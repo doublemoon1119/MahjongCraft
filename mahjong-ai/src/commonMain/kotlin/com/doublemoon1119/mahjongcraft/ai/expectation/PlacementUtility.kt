@@ -87,11 +87,11 @@ internal class PlacementUtility private constructor(
         /**
          * 在 [considersPlacement] 且目前為原定最後一局或延長局時啟用名次換算。
          *
-         * @param ranking 規則的整場排名順序。
-         * @param stepPoints 名次每升降一位相當的點數。
          * @param snapshot 用來讀取目前玩家分數與賽程位置的桌況快照。
          * @param selfId 評估者的玩家識別碼。
+         * @param ranking 規則的整場排名順序。
          * @param considersPlacement 是否允許啟用名次換算。
+         * @param stepPoints 名次每升降一位相當的點數。
          * @return 依目前賽程與設定建立的點數／名次換算器。
          */
         fun from(

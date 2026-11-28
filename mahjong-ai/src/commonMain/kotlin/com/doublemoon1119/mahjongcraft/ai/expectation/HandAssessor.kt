@@ -133,8 +133,8 @@ internal class HandAssessor(
     /**
      * 評估 [hand] 的和牌前景。
      *
-     * @param view 評估時使用的假設視角。
      * @param hand 要評估的手牌。
+     * @param view 評估時使用的假設視角。
      * @param declarations 假設和牌前已經宣告的動作。
      * @return 該手牌的向聽數與和牌前景評估。
      */

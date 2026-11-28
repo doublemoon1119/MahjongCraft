@@ -387,6 +387,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * 其餘五面沿用內建牌體材質圖集。有效自訂模型的各面材質與 UV 則由模型自行定義。
      *
      * @param faceTextureId 動態解析的正面貼圖。
+     * @param coverTextureId 其餘五面使用的牌體材質圖集。
      * @param matrices 目前的模型矩陣。
      * @param vertexConsumers 提供正面貼圖與牌體材質圖集的頂點緩衝。
      * @param light 世界光照值。

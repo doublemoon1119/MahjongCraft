@@ -161,10 +161,10 @@ class StandardMeldSearch(private val targetMelds: Int) {
         /**
          * 搜尋 [counts] 的 [start] 到 [end]（不含）這組牌可達的組合。
          *
-         * @param connected 是否為數牌（可組成順子與順子搭子）。
          * @param counts 這組牌共用的計數陣列。
          * @param start 這組牌的起始格。
          * @param end 這組牌結束位置（不含）。
+         * @param connected 是否為數牌（可組成順子與順子搭子）。
          * @param states 記憶搜尋狀態的空表。牌少到直接搜尋較快，或某一格超過 4 張時為 null。
          * @return 此組牌可達的面子與搭子組合。
          */
@@ -208,9 +208,9 @@ class StandardMeldSearch(private val targetMelds: Int) {
         /**
          * 從 [index] 取出 [offsets] 指定的牌組成一組後，剩下的牌可達的組合加上這一組。
          *
+         * @param index 組合中第一張牌的位置。
          * @param offsets 相對於 [index] 要各取走一張的位置。
          * @param meld 這一組是面子（true）還是搭子（false）。
-         * @param index 組合中第一張牌的位置。
          * @return 扣除該組牌後可達組合，再加入面子或搭子的一組結果。
          */
         private fun withTaken(index: Int, offsets: IntArray, meld: Boolean): Long {

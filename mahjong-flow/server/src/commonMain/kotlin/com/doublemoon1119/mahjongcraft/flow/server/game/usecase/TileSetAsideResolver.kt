@@ -80,9 +80,9 @@ internal object TileSetAsideResolver {
      * @param playerId 執行動作的玩家。
      * @param action 移出手牌的擴充動作。
      * @param setAsideTile 規則指定要移出的牌。
-     * @param componentRegistry 正式組件定義與純效果來源。
      * @param module 對局採用的規則模組。
      * @param pendingFollowUpDraws 摸牌後自動處理還沒詢問過規則的牌與來源。開啟搶和視窗時保存在視窗中，放過後繼續詢問。
+     * @param componentRegistry 正式組件定義與純效果來源。
      * @return 這次動作的去向。
      */
     fun resolve(

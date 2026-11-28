@@ -16,7 +16,6 @@ import kotlin.uuid.Uuid
  *
  * 負責管理所有參與玩家、牌山、規則配置以及跨規則通用的局數資訊。
  *
- * @property components 此對象攜帶的規則組件。
  * @property id 當前遊戲的唯一識別碼
  * @property players 參與遊戲的玩家列表。
  * @property config 當前遊戲的規則配置，包含物理參數與計分規則。
@@ -46,6 +45,7 @@ import kotlin.uuid.Uuid
  * @property roundSerial 這一局是本場對局開始的第幾局，從 `0` 起算。每開一局加一，連莊與流局重來的局也算。
  * @property discardOrder 本局全桌打出的牌，依打出先後排列。各家牌河中的每張牌（包含被鳴走的）都剛好出現一次，
  * 每局重新開始時為空清單。
+ * @property components 此對象攜帶的規則組件。
  */
 data class TableState(
     val id: Uuid,

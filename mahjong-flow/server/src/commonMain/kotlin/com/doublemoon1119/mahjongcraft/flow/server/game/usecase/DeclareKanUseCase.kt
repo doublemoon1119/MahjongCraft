@@ -57,12 +57,12 @@ import kotlin.uuid.Uuid
  * - 加槓沿用 `Hand.upgradeToAddedKan` 保留的原碰副露來源方位。
  * - 明槓（[GameAction.KanType.OPEN_KAN]，反應別人的捨牌）不在本用例範圍內，走 [RespondToDiscardUseCase]。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DeclareKanUseCase(
     private val gameRepository: GameRepository,

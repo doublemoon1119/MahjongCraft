@@ -14,6 +14,7 @@ import java.nio.file.Path
  * @property scenarioId 對局情境識別碼，寫在每一列。
  * @property pace 推進節奏，寫在每一列。
  * @property historyMode 歷史處理方式，寫在每一列。
+ * @property writer 寫入檔案的緩衝 writer，每列寫入後 flush。
  */
 class StressTimeSeriesFile private constructor(
     val path: Path,

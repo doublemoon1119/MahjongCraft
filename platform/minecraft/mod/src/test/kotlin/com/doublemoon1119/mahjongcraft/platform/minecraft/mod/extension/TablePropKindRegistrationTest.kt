@@ -68,7 +68,7 @@ class TablePropKindRegistrationTest {
     /**
      * 不讀寫世界的測試種類。
      *
-     * @property id 桌面物件種類識別碼。
+     * @param id 桌面物件種類識別碼。
      */
     private class FakeKind(id: String) : TablePropKind {
         override val definition = TablePropKindDefinition(id, TablePropDimensions(0.1, 0.1, 0.1))

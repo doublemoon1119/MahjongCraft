@@ -58,14 +58,14 @@ import kotlin.uuid.Uuid
  * 逐位贏家詳情與最終共用排行的 client-only billboard renderer。
  *
  * @param context Minecraft renderer factory 提供的 client context。
- * @param templateRegistry 提供贏家詳情版面模板與欄位 provider。
- * @param portraitRenderer 繪製玩家頭像。
- * @param tileFaceRenderer 繪製版面中的牌張。
- * @param playerNames 依桌子與玩家 ID 解析顯示名稱。
- * @param configStore 提供胡牌結算面板可見性設定。
- * @param indicatorTextResolver 解析排名中的付款原因指示器文字與顏色。
- * @param tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
- * @param tileAssets 查詢牌面樣式指定的牌身與牌背外觀。
+ * @property templateRegistry 提供贏家詳情版面模板與欄位 provider。
+ * @property portraitRenderer 繪製玩家頭像。
+ * @property tileFaceRenderer 繪製版面中的牌張。
+ * @property playerNames 依桌子與玩家 ID 解析顯示名稱。
+ * @property configStore 提供胡牌結算面板可見性設定。
+ * @property indicatorTextResolver 解析排名中的付款原因指示器文字與顏色。
+ * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
+ * @property tileAssets 查詢牌面樣式指定的牌身與牌背外觀。
  */
 class WinSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -903,6 +903,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param alpha 牌面透明度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供牌面頂點緩衝。
+     * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun renderTile(
         asset: String,

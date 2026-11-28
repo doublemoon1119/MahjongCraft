@@ -24,12 +24,12 @@ import kotlin.uuid.Uuid
  * 負責處理玩家的摸牌請求，包含回合驗證、牌山狀態更新以及快照與事件的同步。摸牌後在同一筆寫入內交給
  * [DrawFollowUpApplier] 依規則自動處理，例如摸到花牌時自動移出並補牌。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DrawTileUseCase(
     private val gameRepository: GameRepository,

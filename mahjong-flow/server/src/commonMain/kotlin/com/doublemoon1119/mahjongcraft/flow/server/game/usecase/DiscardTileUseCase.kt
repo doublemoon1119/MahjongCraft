@@ -36,7 +36,6 @@ import kotlin.uuid.Uuid
  * - 沒有任何人可以吃／碰／槓／榮和這張牌時，另外透過 [postActionExhaustiveDrawResolverRegistry]
  *   檢查是否構成主動觸發的途中流局，例如日麻的四風連打。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -44,6 +43,7 @@ import kotlin.uuid.Uuid
  * @property postActionExhaustiveDrawResolverRegistry 捨牌完成後主動觸發途中流局的判定 registry。
  * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DiscardTileUseCase(
     private val gameRepository: GameRepository,

@@ -32,7 +32,6 @@ import kotlin.uuid.Uuid
  * 規則只提供純宣告效果，權威驗證、反應判定、流局檢查與副作用由這個用例統一處理，
  * 整個命令只會對對局寫入一次。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局資料倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -40,6 +39,7 @@ import kotlin.uuid.Uuid
  * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局判定。
  * @property eventPublisher 對局事件發布器。
  * @property presentationPublisher 對局呈現發布器。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DeclareAndDiscardUseCase(
     private val gameRepository: GameRepository,

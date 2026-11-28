@@ -44,6 +44,7 @@ import kotlin.time.Duration.Companion.seconds
  * @param parentScope 提供 client 排程的父作用域。關閉只取消本瀏覽自己的子作用域。
  * @property json 含已登記擴充網路格式的編碼，用來估算快取內容大小。
  * @property now 判斷間隔的單調時間來源，不使用可被調整的日曆時鐘。
+ * @property requestGate 讓查詢遵守伺服器公布的最短間隔。null 時不等待。
  * @property beforeDetailQuery 在詳細資料傳送前等待同 session 的其他唯讀查詢釋放配額。
  */
 internal class HistoryBrowseController(

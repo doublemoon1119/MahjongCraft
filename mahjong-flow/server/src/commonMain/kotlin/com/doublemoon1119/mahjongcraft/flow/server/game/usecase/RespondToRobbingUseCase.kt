@@ -57,7 +57,6 @@ import kotlin.uuid.Uuid
  * 回應驗證只接受 [GameAction.Ron]／[GameAction.Pass]。`LegalActionValidator.getLegalActions` 的反應分支不分辨
  * `sourceAction` 是不是捨牌，會一併算出吃／碰／明槓資格。這張牌不是捨牌，這些在搶和情境下都不合法。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -66,6 +65,7 @@ import kotlin.uuid.Uuid
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class RespondToRobbingUseCase(
     private val gameRepository: GameRepository,

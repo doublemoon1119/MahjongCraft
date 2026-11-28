@@ -28,8 +28,8 @@ import kotlin.uuid.Uuid
 /**
  * [GameVisibilityPolicy] 的預設實作。
  *
- * @property componentRegistry 以明確定義裁切玩家及對局組件。
  * @property moduleRegistry 取得規則模組，用來裁切玩家狀態、額外可見牌面與逐張手牌姿態。
+ * @property componentRegistry 以明確定義裁切玩家及對局組件。
  */
 class GameVisibilityPolicyImpl(
     private val moduleRegistry: MahjongModuleRegistry,

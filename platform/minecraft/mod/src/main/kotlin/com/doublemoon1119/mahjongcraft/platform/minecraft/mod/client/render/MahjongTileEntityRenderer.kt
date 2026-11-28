@@ -50,14 +50,14 @@ import kotlin.uuid.toKotlinUuid
  * 之後才進行，對觀察者看不到牌面的隱藏牌天然不會觸發，不需要另外處理保密。
  *
  * @param context Minecraft renderer 建立時提供的 client context。
- * @param stateStore 本機已收到的對局快照，用於解析管理中牌張的可見牌面。
- * @param tileAssetRegistry 將牌張轉為註冊 asset key 的 registry。
- * @param tileFaceRenderer 疊加牌面角落標籤的共用 renderer。
- * @param tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
- * @param moduleRegistry 依對局規則判斷加值牌的 registry。
- * @param decisionPromptStore 提供目前選牌合法候選牌集合，以決定手牌是否降低亮度。
- * @param configStore 提供牌面提示等用戶端顯示設定。
- * @param handTileLayoutController 提供本人牌張本幀的絕對位置與姿態。
+ * @property stateStore 本機已收到的對局快照，用於解析管理中牌張的可見牌面。
+ * @property tileAssetRegistry 將牌張轉為註冊 asset key 的 registry。
+ * @property tileFaceRenderer 疊加牌面角落標籤的共用 renderer。
+ * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
+ * @property moduleRegistry 依對局規則判斷加值牌的 registry。
+ * @property decisionPromptStore 提供目前選牌合法候選牌集合，以決定手牌是否降低亮度。
+ * @property configStore 提供牌面提示等用戶端顯示設定。
+ * @property handTileLayoutController 提供本人牌張本幀的絕對位置與姿態。
  */
 class MahjongTileEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -361,13 +361,13 @@ class MahjongTileEntityRenderer(
      * 以牌面中心為錨點畫一張直立的提示牌。
      *
      * @param assetKey 牌面資產 key。
-     * @param appearance 目前牌局公開的牌組外觀。
      * @param centerX 牌面中心 X 座標。
      * @param centerY 牌面中心 Y 座標。
      * @param alpha 顯示透明度。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供牌面頂點緩衝。
+     * @param appearance 目前牌局公開的牌組外觀。
      */
     private fun renderPopupTile(
         assetKey: String,

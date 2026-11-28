@@ -30,6 +30,7 @@ import net.minecraft.server.level.ServerLevel
  * @property tileWallPresenter 清理牌牆呈現。
  * @property playerAreaPresenter 清理所有正式管理中的牌，包含手牌、副露與牌河。
  * @property tablePropPresenter 清理桌面規則物件。
+ * @property tablePropRefreshQueue 桌子載入後排入重新建立桌面規則物件的請求。
  */
 class TableLocationValidationService(
     private val locations: TableLocationRegistry,

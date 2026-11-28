@@ -283,7 +283,7 @@ class AbortGameUseCaseTest {
 /**
  * 移除快照前先經過會檢查取消的掛起點，其餘照 [delegate] 處理。
  *
- * @param delegate 實際保存快照的 repository。
+ * @property delegate 實際保存快照的 repository。
  */
 private class CancellationCheckingGameSnapshots(private val delegate: GameSnapshotRepository) : GameSnapshotRepository by delegate {
     override suspend fun removeSnapshotIf(

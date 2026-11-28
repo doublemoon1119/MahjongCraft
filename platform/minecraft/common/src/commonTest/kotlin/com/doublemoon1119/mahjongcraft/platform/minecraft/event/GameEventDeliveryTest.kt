@@ -771,7 +771,11 @@ class GameEventDeliveryTest {
      * @param locations 提供桌子位置的測試來源。
      * @param reporter 收集交付診斷的測試回報器。
      * @param failurePolicy 判斷監聽者失敗能否隔離的規則。
+     * @param roundSettled 本局結算監聽端點。
+     * @param matchEnded 終局監聽端點。
+     * @param eventBatchCommitted 整批事件提交監聽端點。
      * @param ruleResultsResolved 規則結果監聽端點。
+     * @param projector 把已提交的對局事實轉成事件的投影器。
      * @return 配置完成的事件交付器。
      */
     private fun delivery(

@@ -24,7 +24,7 @@ import kotlin.math.sin
  * 在桌面上方以 billboard 呈現整組放大 3D 骰子與合計點數。
  *
  * @param context Minecraft entity renderer 共用資源。
- * @param configStore 控制擲骰結果面板可見性的客戶端設定。
+ * @property configStore 控制擲骰結果面板可見性的客戶端設定。
  */
 class DiceRollPresentationEntityRenderer(
     context: EntityRendererProvider.Context,

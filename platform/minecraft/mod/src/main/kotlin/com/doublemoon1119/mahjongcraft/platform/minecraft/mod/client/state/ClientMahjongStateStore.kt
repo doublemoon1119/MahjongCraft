@@ -92,7 +92,7 @@ private data class ClientTableState(
  * 任何因為 entity tracking 觸發被動旁觀的其他桌子也會推播資料進來。用單一全域欄位存放的話，不相干
  * 桌子的推播會互相覆蓋（例如旁邊桌子隨便一個動作，就把自己正在看的房間資料洗掉、連帶把畫面關掉）。
  *
- * @param networkRegistries 網路 DTO 與領域快照轉換所需的 registry。
+ * @property networkRegistries 網路 DTO 與領域快照轉換所需的 registry。
  */
 class ClientMahjongStateStore(
     private val networkRegistries: NetworkDtoRegistries,

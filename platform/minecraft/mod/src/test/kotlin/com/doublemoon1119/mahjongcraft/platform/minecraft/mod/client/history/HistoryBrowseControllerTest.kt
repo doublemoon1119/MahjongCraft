@@ -986,12 +986,12 @@ class HistoryBrowseControllerTest {
          * @param requestId 回應所配對的要求識別碼。
          * @param entries 回應中的清單摘要。
          * @param nextCursor 下一頁游標。
-         * @param previousCursor 上一頁游標。
-         * @param totalCount 符合條件的對局總數。
-         * @param firstEntryIndex 回應頁在完整結果中的起始位置。
          * @param errorCode 回應中的穩定錯誤碼。
          * @param allowAll 伺服器目前允許全部紀錄查詢。
          * @param allowStressTest 伺服器目前允許壓力測試紀錄查詢。
+         * @param previousCursor 上一頁游標。
+         * @param totalCount 符合條件的對局總數。
+         * @param firstEntryIndex 回應頁在完整結果中的起始位置。
          */
         fun respondList(
             requestId: String = listRequests.last().requestId,

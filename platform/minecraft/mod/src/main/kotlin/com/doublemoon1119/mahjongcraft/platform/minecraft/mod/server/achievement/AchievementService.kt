@@ -21,9 +21,9 @@ import kotlinx.coroutines.launch
  *
  * @property scope 執行授予的協程 scope。隨 server session 結束取消。
  * @property dispatchers 取得伺服器主執行緒 dispatcher。
+ * @param resolverRegistry 提供規則專屬成果判定器。
  * @property gateway 把成果交給原版統計與進度系統。
  * @property failurePolicy 判斷規則成果判定與授予失敗能否隔離。
- * @param resolverRegistry 提供規則專屬成果判定器。
  */
 class AchievementService(
     private val scope: AppCoroutineScope,

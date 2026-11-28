@@ -10,7 +10,6 @@ import kotlinx.serialization.Serializable
 /**
  * [TableStateSnapshot] 的 observer-specific 網路 DTO。
  *
- * @property componentViews 本次允許交付的具型別規則資料。
  * @property id 對局 UUID 字串。
  * @property players 玩家快照。
  * @property config 本局規則設定。
@@ -28,6 +27,7 @@ import kotlinx.serialization.Serializable
  * @property publicEvidenceTileIds 由對局事件明確公開過的牌張 UUID 字串。
  * @property tilePoseStates 規則描述的逐張共同姿態，不含原始授權名單。
  * @property latestDiscardTileId 本局最後打出、仍留在牌河的牌 UUID 字串。沒有時為 `null`。
+ * @property componentViews 本次允許交付的具型別規則資料。
  */
 @Serializable
 data class TableStateSnapshotDto(

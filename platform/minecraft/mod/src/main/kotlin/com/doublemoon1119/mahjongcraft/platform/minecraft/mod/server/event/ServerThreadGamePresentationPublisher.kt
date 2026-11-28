@@ -164,15 +164,15 @@ import kotlin.uuid.toJavaUuid
  * @property tableLocationRegistry 麻將桌最後已知位置索引。
  * @property serverHolder 目前運行中的 server，供世界／方塊狀態查詢使用。
  * @property playerIdentities 真人最後已知普通名稱來源。
+ * @property busyTracker 查詢／標記該桌是否呈現動畫播放中，供輸入分派入口與自動操作心跳擋下操作，見
+ *   [TablePresentationBusyTracker] KDoc。
  * @property openingOperations 開局呈現操作的生命週期追蹤器。
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property winCelebrationAdjusters 和牌演出開始前調整展示請求。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
- * @property busyTracker 查詢／標記該桌是否呈現動畫播放中，供輸入分派入口與自動操作心跳擋下操作，見
- *   [TablePresentationBusyTracker] KDoc。
  * @property gameRepository 唯讀取得桌況、手牌與副露，建立呈現資料。不透過此元件修改權威狀態。
- * @property componentRegistry 解析所有來源的牌張組件。
  * @property moduleRegistry 解析對局採用的規則模組，取得 [publishWinCelebration] 算牌序需要的 `tileOrder`。
+ * @property componentRegistry 解析所有來源的牌張組件。
  * @property effectScheduler 胡牌慶祝演出降臨特效（粒子聚合光柱）的排程器。
  * @property showcaseScheduler 胡牌手牌展示排程器。
  * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。

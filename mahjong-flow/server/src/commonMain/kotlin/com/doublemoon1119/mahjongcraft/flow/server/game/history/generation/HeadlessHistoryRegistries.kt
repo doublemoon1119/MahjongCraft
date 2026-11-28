@@ -14,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 /**
  * [HeadlessFlowHistoryRuntime] 使用的規則整合，一律是執行環境已完成登記並凍結的 registry。
  *
- * @property componentRegistry 與正式對局相同的組件登記與生命週期。
  * @property moduleRegistry 規則模組。
+ * @property componentRegistry 與正式對局相同的組件登記與生命週期。
  * @property aiStrategyRegistry AI 策略。
  * @property winCelebrationCueResolverRegistry 胡牌演出提示。
  * @property postActionExhaustiveDrawResolverRegistry 動作後的途中流局判定。

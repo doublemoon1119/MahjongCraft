@@ -35,12 +35,12 @@ import kotlin.uuid.Uuid
  * - 多位玩家同時可以榮和時，依一炮多響設定決定開放給誰。判定為途中流局時，這次動作視為未成立。
  * - 沒人可以榮和時直接套用、收付並依規則補牌。補到的牌再交給 [DrawFollowUpApplier] 依規則自動處理。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DeclareTileSetAsideUseCase(
     private val gameRepository: GameRepository,

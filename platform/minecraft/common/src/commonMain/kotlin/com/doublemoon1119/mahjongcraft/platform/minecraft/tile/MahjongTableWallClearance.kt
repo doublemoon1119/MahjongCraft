@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
  * 由 [MahjongTileTableLayout.wallClearance] 依規則回報的牌牆位置建立，以不含桌子世界朝向的桌面座標保存。
  *
  * @property stacksPerSide 牌牆每面的墩數。
+ * @property footprints 牌牆每張牌可能佔到的位置與朝向，以桌面座標表示。
  */
 class MahjongTableWallClearance internal constructor(
     val stacksPerSide: Int,

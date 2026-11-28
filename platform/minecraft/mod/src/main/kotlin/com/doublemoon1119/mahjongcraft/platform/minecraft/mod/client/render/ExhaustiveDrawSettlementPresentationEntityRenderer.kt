@@ -33,12 +33,12 @@ import kotlin.uuid.Uuid as KotlinUuid
  * 統一流局結算的 client-only billboard 排行榜。
  *
  * @param context Minecraft entity renderer 共用資源。
- * @param reasonDisplayNames 流局原因的本地化顯示名稱。
- * @param portraitRenderer 共用真人／AI 頭像 renderer。
- * @param tileFaceRenderer 共用牌面 renderer。
- * @param playerNames 共用玩家顯示名稱解析器。
- * @param configStore 控制流局結算呈現可見性的客戶端設定。
- * @param tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
+ * @property reasonDisplayNames 流局原因的本地化顯示名稱。
+ * @property portraitRenderer 共用真人／AI 頭像 renderer。
+ * @property tileFaceRenderer 共用牌面 renderer。
+ * @property playerNames 共用玩家顯示名稱解析器。
+ * @property configStore 控制流局結算呈現可見性的客戶端設定。
+ * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  */
 class ExhaustiveDrawSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -353,6 +353,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param alpha 此列透明度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
+     * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun drawInformationRow(
         player: ExhaustiveDrawSettlementPlayerSnapshot,
@@ -435,6 +436,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param alpha 牌面透明度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
+     * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun renderTileFace(
         assetKey: String,

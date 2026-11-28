@@ -150,6 +150,7 @@ internal fun taiwanCatalogueExamples(type: TaiwanTaiType): List<RuleCatalogueExa
  *
  * @param tiles 和牌前的十六張牌。
  * @param winning 獨立顯示的和牌張。
+ * @param description 牌例說明的翻譯鍵。沒有說明時為 null。
  * @return 明確標記為完整手牌的牌例。
  */
 private fun full(

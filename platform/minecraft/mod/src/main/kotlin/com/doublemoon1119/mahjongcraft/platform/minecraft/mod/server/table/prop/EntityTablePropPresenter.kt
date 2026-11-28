@@ -34,8 +34,8 @@ import kotlin.uuid.Uuid
  *
  * @property serverHolder 取得目前伺服器世界。
  * @property spawnGateway 透過平台入口生成桌面物件 entity。
- * @property refreshQueue 保存實體尚未載入時延後重新呈現。
  * @property kindRegistry 查詢規則桌面物件種類實作。
+ * @property refreshQueue 保存實體尚未載入時延後重新呈現。
  */
 class EntityTablePropPresenter(
     private val serverHolder: ServerHolder,

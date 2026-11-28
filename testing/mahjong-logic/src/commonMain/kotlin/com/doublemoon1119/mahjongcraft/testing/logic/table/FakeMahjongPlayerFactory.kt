@@ -24,8 +24,8 @@ object FakeMahjongPlayerFactory {
      * @param id 玩家唯一識別碼，預設隨機產生。
      * @param hand 初始手牌，預設建立新的空 [Hand]。
      * @param discardPile 該玩家的牌河實體，預設為 [FakeDiscardPile]。
-     * @param components 初始玩家組件。
      * @param tileAreas 初始移出牌區。
+     * @param components 初始玩家組件。
      * @return 使用指定牌河的 [MahjongPlayer] 實體；未指定時使用預設的 [FakeDiscardPile]。
      */
     fun create(

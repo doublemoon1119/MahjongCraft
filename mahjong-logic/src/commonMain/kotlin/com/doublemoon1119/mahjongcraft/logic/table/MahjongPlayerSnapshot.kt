@@ -10,7 +10,6 @@ import kotlin.uuid.Uuid
 /**
  * [MahjongPlayer] 對指定觀察者的不可變可見快照。
  *
- * @property componentViews 已按讀取者裁切的規則資料，不含原始權威組件。
  * @property id 玩家的唯一識別碼
  * @property initialSeatIndex 整場固定的起家座位順位。
  * @property seatWind 本局由規則指派的自風／門風。
@@ -18,6 +17,7 @@ import kotlin.uuid.Uuid
  * @property discardPile 已按讀取者裁切的牌河快照。
  * @property tileAreas 依區域及區域內順序排列、已裁切牌面的移出牌區。
  * @property score 當前分數
+ * @property componentViews 已按讀取者裁切的規則資料，不含原始權威組件。
  */
 data class MahjongPlayerSnapshot(
     val id: Uuid,

@@ -27,8 +27,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 /**
  * 使用 extension 初始化完成後的 registry 建立隔離生成環境，讓生成的對局與正式對局使用同一套規則登記。
  *
- * @property componentRegistry 正式啟動已完成登記的組件規格。
  * @property moduleRegistry 規則模組。
+ * @property componentRegistry 正式啟動已完成登記的組件規格。
  * @property aiStrategies AI 策略。
  * @property winCelebrationCueResolvers 胡牌演出提示。
  * @property postActionExhaustiveDrawResolvers 動作後的途中流局判定。

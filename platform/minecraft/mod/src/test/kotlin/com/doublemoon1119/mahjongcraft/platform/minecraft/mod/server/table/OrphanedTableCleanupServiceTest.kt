@@ -407,6 +407,7 @@ class OrphanedTableCleanupServiceTest {
      *
      * @param policy 測試使用的缺失桌子清理政策。
      * @param recordHistory 是否啟用歷史記錄資格以驗證待寫事件與終止狀態。
+     * @param roomSnapshots 保存房間快照的 repository，供測試確認清理後快照已移除。
      */
     private class Fixture(
         policy: OrphanedTablePolicy,

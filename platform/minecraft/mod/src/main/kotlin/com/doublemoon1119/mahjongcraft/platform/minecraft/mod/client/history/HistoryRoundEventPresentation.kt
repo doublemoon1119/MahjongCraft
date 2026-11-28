@@ -667,10 +667,10 @@ internal data class HistoryOutcomePresentation(
  *
  * @property seatIndex 玩家座位。
  * @property score 結算後的絕對分數。沒有保存該玩家分數時為 null。
- * @property scoreChange 該筆交易的權威分數差。缺少可信的前後資料時為 null。
- * @property detailFields 該玩家已保存的和牌明細。缺少時為空，不重新計分。
  * @property beneficiary 是否屬於結算受益玩家。
  * @property responsible 是否屬於結算責任玩家。
+ * @property scoreChange 該筆交易的權威分數差。缺少可信的前後資料時為 null。
+ * @property detailFields 該玩家已保存的和牌明細。缺少時為空，不重新計分。
  */
 internal data class HistoryOutcomeRowPresentation(
     val seatIndex: Int,

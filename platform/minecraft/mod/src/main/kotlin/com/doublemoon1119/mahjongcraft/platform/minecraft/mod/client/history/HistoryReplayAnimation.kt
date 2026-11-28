@@ -27,7 +27,7 @@ import kotlin.uuid.Uuid
  *
  * @property roundNumber 局序號。
  * @property toStep 動畫結束時的步數。
- * @param before 這一步開始時的擺放，依局內牌索引。
+ * @property before 這一步開始時的擺放，依局內牌索引。
  * @param after 這一步結束時的擺放，依局內牌索引。
  * @param reveals 這一步開始攤牌的手牌。
  * @property winningTiles 這一步要放胡牌特效的和牌張，依局內牌索引。沒有時為空。

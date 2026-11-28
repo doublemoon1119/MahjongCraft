@@ -11,11 +11,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile
  * 牌牆超出、相鄰牌牆的端點頂在它的側邊，形成風車形。`0` 為標準錯開。
  * @property meldArea 副露擺放的區域。移出手牌的牌（例如花牌）接在副露後面。
  * @property claimedTileSideways 副露中被鳴的牌是否依來源方向橫放。`false` 時全部直立。
+ * @property addedKan 加槓補上的牌的擺法。[TableAddedKanPlacement.BESIDE_CLAIMED_TILE] 需要 [claimedTileSideways]，
+ * 且副露放在桌角。
  * @property discardArea 牌河的擺法。
  * @property highlightsLatestDiscard 是否讓最後打出、仍留在牌河的那張牌外框持續發光，方便在牌河裡找到它。玩家可以在
  * 自己的顯示設定關掉，但規則沒開時無法打開。
- * @property addedKan 加槓補上的牌的擺法。[TableAddedKanPlacement.BESIDE_CLAIMED_TILE] 需要 [claimedTileSideways]，
- * 且副露放在桌角。
  */
 data class TableTileLayoutProfile(
     val wallInset: Double = 0.0,

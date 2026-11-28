@@ -391,6 +391,7 @@ class CommittedFactsDispatcherTest {
          * 記錄監聽者拋出的例外。
          *
          * @param event 發生失敗的事件。
+         * @param listener 拋出例外的監聽者。
          * @param cause 監聽者拋出的原因。
          */
         override fun listenerFailed(

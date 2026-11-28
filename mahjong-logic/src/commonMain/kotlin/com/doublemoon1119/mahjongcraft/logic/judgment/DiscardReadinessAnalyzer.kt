@@ -49,10 +49,10 @@ interface DiscardReadinessAnalyzer {
     /**
      * 逐張候選投影指定動作成立後的捨牌分析。不需要動作專屬語意的規則沿用一般分析。
      *
-     * @param action 玩家已明確選擇、但尚未完成其選牌階段的動作。
-     * @param visibleTiles 這位玩家看得到牌面的每一張牌。
      * @param tableState 目前的權威桌況。
      * @param player 欲分析的玩家。
+     * @param action 玩家已明確選擇、但尚未完成其選牌階段的動作。
+     * @param visibleTiles 這位玩家看得到牌面的每一張牌。
      * @return 依立牌順序排列的動作後捨牌分析。
      */
     fun analyzeForAction(

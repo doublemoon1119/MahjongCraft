@@ -438,6 +438,7 @@ class GameDecisionTimerManagerTest {
          * 建立單一玩家正在 [PlayerDecisionPhase.RULE_DECISION] 的遊戲。
          *
          * @param playerId 玩家識別碼。
+         * @param timeSource 這個規則選擇步驟使用的思考時間來源。
          * @return 該玩家等待局前確認的測試遊戲。
          */
         fun ruleDecisionGame(

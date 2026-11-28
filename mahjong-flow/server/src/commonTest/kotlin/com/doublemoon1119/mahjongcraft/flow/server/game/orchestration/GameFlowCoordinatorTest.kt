@@ -159,6 +159,7 @@ class GameFlowCoordinatorTest {
      * @param ruleDecisionResolvers 規則選擇的解析器。預設沒有任何規則選擇。
      * @param extraCommandHandlers 另外登記擴充命令 handler 的方式。
      * @param ruleModuleDecorator 覆寫測試日麻模組的行為。未提供時使用內建規則註冊。
+     * @param failurePolicy 判斷擴充與 AI 策略失敗能否隔離的規則。
      * @property gameRepo 保存測試對局與已提交事實的資料倉庫。
      * @property moduleRegistry 內建規則註冊中心。
      * @property snapshotRepo 記錄同步快照的倉庫。
@@ -1411,6 +1412,7 @@ class GameFlowCoordinatorTest {
      * @param winningTile 本次摸入的和牌張。
      * @param settlementDetail 結算要求保留的明細範圍。
      * @param handTiles 不含和牌張的立牌牌種。
+     * @param ruleDecisionResolvers 規則選擇的解析器。預設沒有任何規則選擇。
      * @return 自摸及續局指令套用後的測試環境。
      */
     private suspend fun runContinuingWinTsumo(

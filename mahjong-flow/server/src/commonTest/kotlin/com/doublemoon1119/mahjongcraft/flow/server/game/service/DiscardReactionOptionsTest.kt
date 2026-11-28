@@ -195,6 +195,8 @@ class DiscardReactionOptionsTest {
      * 建立包含捨牌反應視窗的測試桌況。
      *
      * @param includePon 是否讓測試規則提供合法碰資格。
+     * @param includeRon 是否讓測試規則提供合法榮和資格。
+     * @param abortiveDrawReason 多人榮和時規則宣告的途中流局原因。null 表示不流局。
      */
     private fun createFixture(
         includePon: Boolean = true,
@@ -264,8 +266,10 @@ class DiscardReactionOptionsTest {
     /**
      * 只替換反應資格查詢的測試規則模組，其餘行為委派給正式日麻規則。
      *
-     * @param delegate 實際提供其他規則行為的日麻規則模組。
-     * @param includePon 是否在捨牌反應資格中提供合法碰。
+     * @property delegate 實際提供其他規則行為的日麻規則模組。
+     * @property includePon 是否在捨牌反應資格中提供合法碰。
+     * @property includeRon 是否在捨牌反應資格中提供合法榮和。
+     * @property abortiveDrawReason 多人榮和時宣告的途中流局原因。null 表示不流局。
      */
     private class TestRuleModule(
         private val delegate: MahjongRuleModule<RiichiRuleConfig>,

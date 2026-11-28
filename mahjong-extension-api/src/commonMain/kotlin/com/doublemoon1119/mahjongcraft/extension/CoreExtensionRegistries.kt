@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistry
  * @property componentRegistry 組件、適用對象與衍生效果的登記。
  * @property networkRegistries 網路 DTO registry 集合。
  * @property persistenceRegistries 權威狀態 persistence registry 集合。
+ * @property winCelebrationCueResolverRegistry 胡牌呈現提示 resolver registry。
  * @property gameActionAiRegistry 擴充動作 AI handler registry。
  * @property aiStrategyRegistry AI 策略 registry。
  * @property opponentModelRegistry AI 對手模型 registry。
@@ -40,7 +41,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistry
  * @property winRoundContinuationResolverRegistry 胡牌後續流程 resolver registry。
  * @property winSettlementDetailResolverRegistry 胡牌結算詳情 resolver registry。
  * @property gameEventPublicMarkerResolverRegistry 公開遊戲事件標記 resolver registry。
- * @property winCelebrationCueResolverRegistry 胡牌呈現提示 resolver registry。
  */
 class CoreExtensionRegistries(
     // 規則與牌種

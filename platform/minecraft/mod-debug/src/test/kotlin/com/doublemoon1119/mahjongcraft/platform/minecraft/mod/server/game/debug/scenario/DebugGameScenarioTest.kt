@@ -417,12 +417,7 @@ class DebugGameScenarioTest {
         }
     }
 
-    /**
-     * 建立測試所需的正式日麻遊戲、module registry 與 validator。
-     *
-     * @param config 情境使用的日麻規則設定。
-     * @return 同時持有遊戲輸入、模組 registry 與驗證器的 fixture。
-     */
+    /** 不砌牌牆的開局與槓情境沒有牌牆布局，開局也不擲骰。 */
     @Test
     fun `washizu opening and kan scenarios have no wall layout`() {
         val fixture = createFixture(RiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0))
@@ -439,6 +434,12 @@ class DebugGameScenarioTest {
         assertEquals(DebugGameScenarioPresentation.StaticWall, kan.presentation)
     }
 
+    /**
+     * 建立測試所需的正式日麻遊戲、module registry 與 validator。
+     *
+     * @param config 情境使用的日麻規則設定。
+     * @return 同時持有遊戲輸入、模組 registry 與驗證器的 fixture。
+     */
     private fun createFixture(config: RiichiRuleConfig = RiichiRuleConfig()): Fixture {
         val playerIds = List(4) { Uuid.random() }
         val module = RiichiRuleModule("mahjongcraft:riichi", config)

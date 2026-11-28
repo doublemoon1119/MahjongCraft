@@ -105,10 +105,10 @@ internal object ExpectationFixtures {
     /**
      * 一位日麻玩家。
      *
-     * @param discards 牌河，依打出順序。
-     * @param riichi 是否已宣告立直。
      * @param wind 玩家自風與起始座位。
      * @param hand 玩家的手牌，預設為空手牌。
+     * @param discards 牌河，依打出順序。
+     * @param riichi 是否已宣告立直。
      * @return 以日麻規則狀態與測試分數建立的玩家。
      */
     fun player(
@@ -126,8 +126,8 @@ internal object ExpectationFixtures {
     /**
      * 依座位順序排列的桌況，第一位為莊家。
      *
-     * @param liveTiles 牌山中扣除王牌後還能摸的張數。
      * @param players 依座位順序排列的玩家清單。第一位作為莊家。
+     * @param liveTiles 牌山中扣除王牌後還能摸的張數。
      * @return 以日麻設定與指定牌山建立的桌況。
      */
     fun table(players: List<MahjongPlayer>, liveTiles: Int = 56): TableState = FakeTableStateFactory.create(

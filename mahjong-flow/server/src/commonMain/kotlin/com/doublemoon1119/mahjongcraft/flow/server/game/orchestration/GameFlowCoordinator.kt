@@ -90,12 +90,12 @@ import kotlin.uuid.Uuid
  * @property presentationBusyGate 查詢平台是否仍在呈現需要等待的內容。[driveAutomatedPlayers] 與
  *   [resumePendingGameTransition] 都會在推進權威流程前檢查，忙碌時直接返回並留待後續心跳重試。
  *   實作由平台層提供，理由見 [GamePresentationBusyGate] KDoc。
- * @property ruleDecisionAiDriver 解析下一筆自動規則選擇提交。
- * @property advanceAutomaticRuleDecisionUseCase 收斂無須玩家輸入的規則選擇步驟。
- * @property beginRuleDecisionUseCase 在一般流局結算前與本局結算後開啟規則選擇視窗。
  * @property abortGameUseCase 無法安全繼續時中止原場次並還原房間。
  * @property automaticCommandResolver 從同一份權威桌況取得安全代打命令。
  * @property failurePolicy 判斷流程中擴充失敗是否能隔離。取消與致命錯誤原樣外傳。
+ * @property ruleDecisionAiDriver 解析下一筆自動規則選擇提交。
+ * @property advanceAutomaticRuleDecisionUseCase 收斂無須玩家輸入的規則選擇步驟。
+ * @property beginRuleDecisionUseCase 在一般流局結算前與本局結算後開啟規則選擇視窗。
  */
 class GameFlowCoordinator(
     private val gameActionRouter: GameActionRouter,

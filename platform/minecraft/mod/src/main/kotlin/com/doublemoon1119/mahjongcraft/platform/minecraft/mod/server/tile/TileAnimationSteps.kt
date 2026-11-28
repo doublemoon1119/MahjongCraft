@@ -45,8 +45,8 @@ object TileAnimationSteps {
      * @param flipAbsoluteGameTime 這批牌共用的翻牌絕對 tick。
      * @param playDealSound 是否為此牌播放發牌聲。
      * @param playFlipSound 是否為此牌播放翻牌聲。
-     * @param fromWall 是否從既有牌牆抬起。無牌牆時直接在手牌格位落下。
      * @param endPose 翻牌動畫結束後的姿態。一般發牌為直立。
+     * @param fromWall 是否從既有牌牆抬起。無牌牆時直接在手牌格位落下。
      */
     fun scheduleDealBatch(
         tile: MahjongTileEntity,

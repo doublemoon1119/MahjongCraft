@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
 /**
  * [MahjongPlayer] 的完整 persistence DTO。
  *
- * @property tileAreas 玩家各個移出牌區，包含區域身分與有序牌張。
- * @property components 規則組件的具型別保存資料。
  * @property id 玩家 UUID 字串。
+ * @property components 規則組件的具型別保存資料。
+ * @property tileAreas 玩家各個移出牌區，包含區域身分與有序牌張。
  * @property initialSeatIndex 玩家在對局開始時的座位索引。
  * @property hand 玩家的手牌。
  * @property discardPile 玩家牌河的 registry DTO。

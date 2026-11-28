@@ -32,10 +32,10 @@ import kotlin.uuid.Uuid
  * 與回合結算共用視覺語言，但以冠軍為主角的 client-only 終局頒獎面板。
  *
  * @param context Minecraft renderer factory 提供的 client context。
- * @param templates 提供內建與擴充頒獎面板模板。
- * @param portraitRenderer 繪製玩家頭像。
- * @param playerNames 依桌子及玩家 ID 解析顯示名稱。
- * @param configStore 提供終局頒獎面板的可見性設定。
+ * @property templates 提供內建與擴充頒獎面板模板。
+ * @property portraitRenderer 繪製玩家頭像。
+ * @property playerNames 依桌子及玩家 ID 解析顯示名稱。
+ * @property configStore 提供終局頒獎面板的可見性設定。
  */
 class MatchSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,

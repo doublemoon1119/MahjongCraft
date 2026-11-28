@@ -167,7 +167,7 @@ class CustomDiscardClaimIntegrationTest {
     /**
      * 自訂鳴牌的記憶體環境，所有玩家的牌與候選都由同一份桌況建立。
      *
-     * @param count 鳴牌需要的本人手牌數。
+     * @property count 鳴牌需要的本人手牌數。
      * @param priorities 兩位回應者的反應優先值。
      */
     private class Fixture(private val count: Int, priorities: Pair<Int, Int> = 100 to 100) {

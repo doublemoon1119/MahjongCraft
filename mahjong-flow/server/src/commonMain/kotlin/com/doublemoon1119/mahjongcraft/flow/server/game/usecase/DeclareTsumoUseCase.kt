@@ -48,7 +48,6 @@ import kotlin.uuid.Uuid
  * - 已允許自摸卻無法取得結算時，回報規則契約錯誤，不把這次和牌當成零分結果。
  * - 本局結束後是否連莊、換莊或開新局，由後續流程處理。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與點數結算邏輯。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -57,6 +56,7 @@ import kotlin.uuid.Uuid
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DeclareTsumoUseCase(
     private val gameRepository: GameRepository,

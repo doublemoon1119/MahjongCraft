@@ -193,9 +193,9 @@ internal object DrawFollowUpApplier {
      * @param playerId 摸牌的玩家。
      * @param source 這次摸牌的來源。
      * @param drawnTiles 這次依摸取順序摸到的牌。
-     * @param componentRegistry 正式組件定義與純效果來源。
      * @param module 對局採用的規則模組。
      * @param resumedDraws 搶和視窗暫停前還沒詢問過的牌與它們各自的來源。排在 [drawnTiles] 之前詢問。
+     * @param componentRegistry 正式組件定義與純效果來源。
      * @return 整串自動處理的結果。規則不處理時沒有任何步驟。
      * @throws RuleContractViolationException 規則要求的處理無法完成時。
      */

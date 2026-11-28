@@ -42,11 +42,11 @@ fun tileAssetKeysById(
  * [tableState] 為 `null`（桌況已不存在）時仍會回傳聽牌資產——那份資料來自請求本身。手牌平移需要查詢
  * 桌況，因此為空。
  *
+ * @param request 權威結算請求。
+ * @param tableState 目前權威桌況。已不存在時傳 `null`。
  * @param cornerWidthsBySeat 各座位副露角落被規則桌面物件佔用的寬度。沒有列出的座位視為 `0.0`。
  * @param tileLayout 該規則的桌面牌位配置。
  * @param wallClearance 牌牆在這一局剩下時間裡可能佔到的範圍。沒有實體牌牆時為 null。
- * @param request 權威結算請求。
- * @param tableState 目前權威桌況。已不存在時傳 `null`。
  * @param revealedTileFaces 公開手牌經公共讀取者裁切的牌面。
  * @param tileAssetRegistry 牌種與素材 key 對照 registry。
  * @return 可用於建立結算舞台的分座位牌面與手牌平移輸入。

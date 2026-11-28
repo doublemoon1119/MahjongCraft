@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
  * 固定桌邊基準的 `0`、`1`、`2`、`3` 分別是局部南、東、北、西。莊家基準則由莊家實際桌邊起算。
  * 所有方向最後仍隨桌子朝向轉成世界方向，不是世界固定南北。
  *
- * @param sides 各邏輯面的桌邊。由建立入口複製與驗證。
+ * @property sides 各邏輯面的桌邊。由建立入口複製與驗證。
  */
 class MahjongTileWallSideLayout private constructor(private val sides: List<MahjongTableSide>) {
     /** 這份配置包含的牌牆面數。 */

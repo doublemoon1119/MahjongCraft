@@ -60,7 +60,6 @@ import kotlin.uuid.Uuid
  * - 榮和結算後手牌即結束。本用例只改動分數、贏家的 `actionHistory` 與供託相關的對局組件，
  *   `currentPlayerIndex` 不變，不像吃／碰／槓那樣把回合交給得標玩家。連莊、過莊、開下一局等後續流程由對局協調器銜接。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -71,6 +70,7 @@ import kotlin.uuid.Uuid
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
  * @property postActionExhaustiveDrawResolverRegistry 捨牌反應後流局解析器 registry。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class RespondToDiscardUseCase(
     private val gameRepository: GameRepository,

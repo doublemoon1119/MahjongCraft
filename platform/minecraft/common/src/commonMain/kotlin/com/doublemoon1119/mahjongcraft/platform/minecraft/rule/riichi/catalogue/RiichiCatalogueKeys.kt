@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiYaku
  * 日麻目錄的固定分類，排列順序與列表呈現一致。
  *
  * @property id namespaced 分類識別碼，逐列寫明，不依 enum 名稱或 ordinal 推導。
+ * @property nameKey 分類名稱的翻譯鍵。
  */
 internal enum class RiichiCatalogueCategory(
     val id: String,

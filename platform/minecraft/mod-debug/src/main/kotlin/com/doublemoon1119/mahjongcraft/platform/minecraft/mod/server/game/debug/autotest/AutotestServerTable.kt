@@ -38,7 +38,7 @@ import kotlin.uuid.toKotlinUuid
  * @property rule 規則模組識別碼。
  * @property botName 這張牌桌房主的機器人名稱。
  * @property position 牌桌控制方塊的位置。
- * @param seedNumbers 這張牌桌依序開的每一場對局的種子編號。
+ * @property seedNumbers 這張牌桌依序開的每一場對局的種子編號。
  */
 internal class AutotestServerTable(val rule: String, val botName: String, val position: BlockPos, private val seedNumbers: List<Int>) {
     /** 牌桌識別碼，放好牌桌之前為 null。 */

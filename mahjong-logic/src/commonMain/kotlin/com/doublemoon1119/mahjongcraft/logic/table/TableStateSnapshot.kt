@@ -15,7 +15,6 @@ import kotlin.uuid.Uuid
 /**
  * [TableState] 對指定觀察者的不可變可見快照。
  *
- * @property componentViews 已按讀取者裁切的規則資料，不含原始權威組件。
  * @property id 桌局的唯一識別碼
  * @property players 所有玩家的快照列表
  * @property config 當前桌局使用的規則配置
@@ -35,6 +34,7 @@ import kotlin.uuid.Uuid
  * @property tilePoseStates 規則要求的逐張共同姿態，不攜帶原始授權名單。
  * @property latestDiscardTileId 本局最後打出、仍留在牌河的牌。這張牌被鳴走或胡走、本局已經結束，或本局還沒有人打牌時
  *   為 null。
+ * @property componentViews 已按讀取者裁切的規則資料，不含原始權威組件。
  */
 data class TableStateSnapshot(
     val id: Uuid,

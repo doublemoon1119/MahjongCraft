@@ -38,10 +38,10 @@ internal object WallRevealDecisionApplier {
      *
      * @param tableState 套用決策前的候選桌況。
      * @param checkpoint 本次檢查所處的規則 checkpoint。
-     * @param componentRegistry 正式組件與效果來源的登記。
      * @param module 對局採用的規則模組。
      * @param actorPlayerId 觸發 checkpoint 的玩家識別碼，沒有玩家觸發時為 null。
      * @param sourceAction 觸發 checkpoint 的動作，沒有對應動作時為 null。
+     * @param componentRegistry 正式組件與效果來源的登記。
      * @return 套用後的桌況與新公開牌張，或規則拒絕結果。
      */
     fun apply(

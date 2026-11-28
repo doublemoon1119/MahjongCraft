@@ -56,11 +56,11 @@ import kotlin.uuid.toKotlinUuid
  * @property feedbackPublisher 操作結果的一次性回饋。
  * @property busyTracker 查詢該桌是否正在播放呈現動畫（例如擲骰），播放期間擋下玩家操作，避免畫面出現
  *   跟動畫不一致的桌況。
+ * @property promptFactory 從權威狀態建立私人操作 prompt。
  * @property presentationPublisher 選牌需要多選（`maxCount > 1`）時，通知平台呈現層生成／清除選牌確認
  *   面板 entity。
  * @property actionContextResolver 玩家目前操作情境的權威解析器。
  * @property actionCommandMapper 將合法動作與選牌結果轉成 Flow 命令的共用 mapper。
- * @property promptFactory 從權威狀態建立私人操作 prompt。
  * @property moduleRegistry 依對局設定解析規則模組。
  * @property json 決策提交回覆使用的序列化設定。
  * @property failurePolicy 判斷命令執行中丟出的失敗能否記錄後回覆拒絕。協程取消與無法隔離的失敗原樣往外傳。
