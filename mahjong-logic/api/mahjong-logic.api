@@ -2492,6 +2492,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/TableStateSnapsho
 	public static final fun toSnapshot (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Set;Z)Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;
 	public static synthetic fun toSnapshot$default (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Set;ZILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;
 	public static final fun visibleTiles (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lcom/doublemoon1119/mahjongcraft/logic/tile/TileInterpretationPolicy;)Ljava/util/List;
+	public static final fun visibleTilesOutsideDrawPool (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lcom/doublemoon1119/mahjongcraft/logic/tile/TileInterpretationPolicy;)Ljava/util/List;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshotTileMapperKt {

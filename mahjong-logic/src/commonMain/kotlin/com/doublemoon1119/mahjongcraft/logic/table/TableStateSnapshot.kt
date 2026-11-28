@@ -132,6 +132,24 @@ fun TableStateSnapshot.visibleTiles(interpretation: TileInterpretationPolicy): L
 }.distinctBy { it.id }
 
 /**
+ * 計算還沒看到的牌時要扣除的可見牌：[visibleTiles] 去掉牌山中仍可能被摸到的牌。
+ *
+ * - 玩家區域（手牌、副露、牌河、移出手牌擺在桌上的牌）的可見牌都列入。
+ * - 牌山中已公開的牌只有在規則表明不能摸取時才列入，例如日麻的寶牌指示牌。規則沒有這樣表明的公開牌山牌仍可能被摸到，
+ *   所以不列入，算剩餘張數時仍算在可摸的牌裡。
+ * - 看不到牌面的牌不參與判斷，也不使用權威牌山中隱藏的用途。
+ *
+ * @param interpretation 本局規則對已知牌面與公開用途的解讀方式。
+ * @return 依牌張 ID 去重的牌張。
+ */
+fun TableStateSnapshot.visibleTilesOutsideDrawPool(interpretation: TileInterpretationPolicy): List<IdentifiedTile> {
+    val possiblyDrawableIds = tileWall.tiles.filter { tile ->
+        tile.face?.let { !interpretation.isUnavailableForDraw(it) } == true
+    }.mapTo(mutableSetOf()) { it.id }
+    return visibleTiles(interpretation).filterNot { it.id in possiblyDrawableIds }
+}
+
+/**
  * 這位玩家手上看得到牌面的牌：立牌、剛摸到的牌、副露與移出手牌公開擺在桌上的牌，依牌張 ID 去重。
  *
  * 立牌與暗槓是否看得到，由建立快照時的可見範圍決定。

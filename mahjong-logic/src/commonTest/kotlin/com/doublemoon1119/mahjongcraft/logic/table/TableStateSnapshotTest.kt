@@ -5,8 +5,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.logic.tile.internal.IdentityTileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -273,5 +275,37 @@ class TableStateSnapshotTest {
 
         assertEquals((listOf(standing, setAsideTile) + meldTiles).map { it.id }.toSet(), ownView.heldTiles(IdentityTileInterpretationPolicy).map { it.id }.toSet())
         assertEquals((listOf(setAsideTile) + meldTiles).map { it.id }.toSet(), otherView.heldTiles(IdentityTileInterpretationPolicy).map { it.id }.toSet())
+    }
+
+    /** 扣除的可見牌包含玩家區域的牌與規則表明不能摸的公開牌山牌，不包含仍可能摸到的公開牌山牌與看不到牌面的牌。 */
+    @Test
+    fun `tiles outside the draw pool skip revealed wall tiles that can still be drawn`() {
+        val ownTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
+        val riverTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
+        val undrawableWallTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
+        val drawableWallTile = FakeIdentifiedTileFactory.create(Tile.Honor.West)
+        val hiddenWallTile = FakeIdentifiedTileFactory.create(Tile.Honor.Green)
+        val observer = FakeMahjongPlayerFactory.create(
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = listOf(ownTile)),
+            discardPile = FakeDiscardPile().discardTile(riverTile),
+        )
+        val table = FakeTableStateFactory.create(
+            players = listOf(observer, FakeMahjongPlayerFactory.create(Wind.SOUTH)),
+            tileWall = TileWall(listOf(undrawableWallTile, drawableWallTile, hiddenWallTile)),
+        ).copy(publicTileEvidenceIds = setOf(undrawableWallTile.id, drawableWallTile.id))
+        val interpretation = object : TileInterpretationPolicy {
+            override fun canonicalize(tile: Tile): Tile = tile
+
+            override fun isUnavailableForDraw(face: TileFaceView): Boolean = face.tile == Tile.Honor.Red
+        }
+
+        val snapshot = table.toSnapshot(setOf(observer.id))
+
+        assertEquals(
+            expected = setOf(ownTile.id, riverTile.id, undrawableWallTile.id),
+            actual = snapshot.visibleTilesOutsideDrawPool(interpretation).map { it.id }.toSet(),
+        )
+        assertTrue(drawableWallTile.id in snapshot.visibleTiles(interpretation).map { it.id })
     }
 }
