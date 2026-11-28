@@ -122,6 +122,9 @@ class HistoryOutboxWriter(
     /** 此 session 最後一份成功統計。失敗回覆須明示舊快照。 */
     @Volatile private var cachedStorageSnapshot: HistoryStorageSnapshot? = null
 
+    /** 上一次清理用完回收批數上限時仍有空頁待回收。背景工作在下一輪接續清理，不等待維護間隔。 */
+    @Volatile private var recoveryPending = false
+
     /** 最近一次統計嘗試的政策，失敗也記錄以避免每個 tick 重試。 */
     private var attemptedStoragePolicy: HistoryRetentionPolicy? = null
 
@@ -317,6 +320,7 @@ class HistoryOutboxWriter(
         try {
             before = activeDatabase.measureDiskUsage()
             val result = retentionService.run(activeDatabase, policy) { committed = Math.addExact(committed, it.toLong()) }
+            recoveryPending = result.recoveryIncomplete
             logDiskLimitTransition(result, policy)
             knownGaps = activeDatabase.readGaps()
             synchronizedStops = activeDatabase.readRecordingStops()
@@ -770,7 +774,8 @@ class HistoryOutboxWriter(
                 try {
                     val wrote = retentionCoordinator.withPolicy { policy ->
                         val pressure = measured(HistoryWriterStage.DISK_USAGE) { opened.measureDiskUsage() }.totalBytes > policy.maxDiskBytes
-                        if (lastPolicy != policy || maintenanceMark.elapsedNow() >= MAINTENANCE_INTERVAL || (pressure && store.isHistoryStorageAvailable)) {
+                        val maintenanceDue = lastPolicy != policy || maintenanceMark.elapsedNow() >= MAINTENANCE_INTERVAL || recoveryPending
+                        if (maintenanceDue || (pressure && store.isHistoryStorageAvailable)) {
                             measured(HistoryWriterStage.MAINTENANCE) {
                                 synchronizeRecordingDecisions(opened)
                                 val snapshot = store.snapshot()
@@ -882,6 +887,7 @@ class HistoryOutboxWriter(
         managementJob = null
         cachedStorageSnapshot = null
         attemptedStoragePolicy = null
+        recoveryPending = false
         database = null
         connected = false
     }
@@ -902,6 +908,7 @@ class HistoryOutboxWriter(
             store.applyHistoryStorageAvailability(false)
             throw error
         }
+        recoveryPending = result.recoveryIncomplete
         if (result.removedMatches > 0) {
             logger.info(
                 "Automatic history cleanup removed {} match(es); diskBeforeBytes={}, diskAfterBytes={}",
