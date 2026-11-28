@@ -65,7 +65,8 @@ number of matching kinds. Players who reveal their hand also add custom gold tok
 ## Compatibility boundaries
 
 The examples use only MahjongCraft's public API, the packages listed in
-[Finding the API](../mahjong-extension-api/README.md#finding-the-api).
+[Finding the API](../mahjong-extension-api/README.md#finding-the-api). Each example module's `check` runs
+`verifyPublicApiUsage`, which fails when example code uses any other MahjongCraft type.
 
 The examples do not claim to implement the following future work:
 

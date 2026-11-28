@@ -49,7 +49,7 @@ subpackage, is MahjongCraft's own code and may change without notice. Package na
 - To show a rule in Minecraft, see the [Minecraft platform guide](../platform/minecraft/README.md). Its
   entrypoints are `MinecraftMahjongExtension` for settings shared by every Minecraft version, such as tile
   appearance and settlement layouts, and `NativeMahjongExtension` for entities, rendering and seats.
-- The [examples](../example/README.md) use only these packages.
+- The [examples](../example/README.md) use only these packages; a build check enforces it.
 
 ## Dependencies
 

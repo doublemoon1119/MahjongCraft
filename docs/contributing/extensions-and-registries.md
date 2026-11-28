@@ -441,6 +441,12 @@ in its own guide rather than extending this shared policy with platform-specific
 - Modules use `mahjongcraft.public-api-abi`, backed by Kotlin's built-in ABI validation. Commit the
   reference signatures in each module's `api/` directory. `check`, and therefore `build`, checks them
   automatically; normal builds must not regenerate them.
+- `check` also runs two reference checks that read compiled class files, including types that appear
+  only in type arguments:
+  - `verifyPublicApiReferences`, in each protected module, fails when a protected signature uses a
+    MahjongCraft type that no module's reference signatures list.
+  - `verifyPublicApiUsage`, in each example module, fails when example code uses a MahjongCraft type
+    outside the protected API. Examples show what third parties can do, so they follow the same limit.
 - Run `./gradlew checkKotlinAbi` with the intended platform target. The core target checks the loaded
   core modules; a platform target also checks its adapter's protected surfaces. New adapters exposing
   protected APIs must apply the convention and add reference signatures.
