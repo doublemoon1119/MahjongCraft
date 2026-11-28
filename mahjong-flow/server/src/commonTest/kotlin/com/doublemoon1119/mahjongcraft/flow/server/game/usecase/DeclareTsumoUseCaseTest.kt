@@ -261,7 +261,7 @@ class DeclareTsumoUseCaseTest {
         )
         val table = FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(winner),
+            players = listOf(winner) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
             currentPlayerIndex = 0,
         )
@@ -365,7 +365,7 @@ class DeclareTsumoUseCaseTest {
         val other = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
         val table = FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(winner, other),
+            players = listOf(winner, other) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
             currentPlayerIndex = 0,
         )
@@ -401,7 +401,7 @@ class DeclareTsumoUseCaseTest {
         val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         val table = FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(dealer, winner),
+            players = listOf(dealer, winner) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
             currentPlayerIndex = 1,
         )
@@ -441,7 +441,7 @@ class DeclareTsumoUseCaseTest {
         fixtures.gameRepo.setTableState(
             state = FakeTableStateFactory.create(
                 id = gameId,
-                players = listOf(dealer, winner),
+                players = listOf(dealer, winner) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
                 config = RiichiRuleConfig(),
                 currentPlayerIndex = 1,
             ),

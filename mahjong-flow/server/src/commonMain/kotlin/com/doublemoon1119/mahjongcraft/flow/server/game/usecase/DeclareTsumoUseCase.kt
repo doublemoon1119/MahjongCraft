@@ -159,10 +159,14 @@ class DeclareTsumoUseCase(
                         candidatePlayerIds = listOf(playerId),
                         resolutions = mapOf(playerId to tsumoResult),
                     )
+                    val scores = WinSettlementScores.resolve(
+                        ruleId = module.id,
+                        players = stateForSettlement.players,
+                        settlements = mapOf(playerId to tsumoResult.settlement),
+                        extraDeltas = extras.scoreDeltas,
+                    )
                     val updatedPlayers = stateForSettlement.players.map { p ->
-                        val handDelta = if (p.id == playerId) tsumoResult.totalGained else -(tsumoResult.paymentsByPlayerId[p.id] ?: 0)
-                        val delta = handDelta + (extras.scoreDeltas[p.id] ?: 0)
-                        val scored = if (delta == 0) p else p.copy(score = p.score + delta)
+                        val scored = scores[p.id]?.let { p.copy(score = it) } ?: p
                         if (p.id == playerId) scored.recordAction(GameAction.Tsumo) else scored
                     }
                     val newState = stateForSettlement.copy(

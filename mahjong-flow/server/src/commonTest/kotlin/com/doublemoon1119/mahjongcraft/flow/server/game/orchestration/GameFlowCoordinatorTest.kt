@@ -89,6 +89,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
@@ -478,6 +479,32 @@ class GameFlowCoordinatorTest {
     ) : MahjongRuleModule<RiichiRuleConfig> by delegate {
         /** 模擬流局結算執行中協程被取消。 */
         override fun declareExhaustiveDraw(tableState: TableState): ExhaustiveDrawSettlementResult = throw CancellationException("cancelled during settlement")
+    }
+
+    /**
+     * 保留日麻合法動作判定與手牌價值，把和牌結算換成指定的付款。
+     *
+     * @property delegate 提供其餘正常日麻行為的規則模組。
+     * @property settlement 依贏家產生替代結算的函式。
+     */
+    private class RewrittenWinSettlementRuleModule(
+        private val delegate: RiichiRuleModule,
+        private val settlement: (winnerId: Uuid) -> WinSettlementResult,
+    ) : MahjongRuleModule<RiichiRuleConfig> by delegate {
+        /** 以替代結算回應自摸。 */
+        override fun declareTsumo(
+            tableState: TableState,
+            player: MahjongPlayer,
+        ) = delegate.declareTsumo(tableState, player)?.copy(settlement = settlement(player.id))
+
+        /** 以替代結算回應榮和。 */
+        override fun declareRon(
+            tableState: TableState,
+            player: MahjongPlayer,
+            winningTile: IdentifiedTile,
+            discarderId: Uuid,
+            isRobbingKan: Boolean,
+        ) = delegate.declareRon(tableState, player, winningTile, discarderId, isRobbingKan)?.copy(settlement = settlement(player.id))
     }
 
     /**
@@ -1109,9 +1136,57 @@ class GameFlowCoordinatorTest {
         assertMissingWinSettlementAborts(isTsumo = false)
     }
 
+    /** 自摸結算向本場以外的玩家收款時，中止對局而不是只替贏家加分。 */
+    @Test
+    fun `tsumo settlement charging a player outside the game aborts the match`() = runTest {
+        val fixtures = Fixtures(
+            ruleModuleDecorator = { RewrittenWinSettlementRuleModule(it) { WinSettlementResult(1000, mapOf(Uuid.random() to 1000)) } },
+        )
+
+        assertWinSettlementAborts(fixtures, isTsumo = true, reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED)
+    }
+
+    /** 榮和結算讓分數超出整數範圍時，中止對局而不是讓分數正負反轉。 */
+    @Test
+    fun `ron settlement that overflows a score aborts the match`() = runTest {
+        var discarderId: Uuid? = null
+        val fixtures = Fixtures(
+            ruleModuleDecorator = { module ->
+                RewrittenWinSettlementRuleModule(module) { WinSettlementResult(Int.MAX_VALUE, mapOf(checkNotNull(discarderId) to Int.MAX_VALUE)) }
+            },
+        )
+
+        assertWinSettlementAborts(
+            fixtures = fixtures,
+            isTsumo = false,
+            reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
+            onDiscarder = { discarderId = it },
+        )
+    }
+
     /** 建立確實有大三元的手牌，驗證結算失敗會經正式命令入口收尾。 */
     private suspend fun assertMissingWinSettlementAborts(isTsumo: Boolean) {
-        val fixtures = Fixtures(ruleModuleDecorator = ::MissingWinSettlementRuleModule)
+        assertWinSettlementAborts(
+            fixtures = Fixtures(ruleModuleDecorator = ::MissingWinSettlementRuleModule),
+            isTsumo = isTsumo,
+            reasonId = GameAbortReasonIds.MISSING_WIN_SETTLEMENT,
+        )
+    }
+
+    /**
+     * 建立確實有大三元的手牌，送出自摸或榮和，驗證結算不合法時經正式命令入口中止對局。
+     *
+     * @param fixtures 使用指定規則模組的測試環境。
+     * @param isTsumo 送出自摸還是榮和。
+     * @param reasonId 預期的中止原因。
+     * @param onDiscarder 取得放銃者識別碼，供規則產生結算。
+     */
+    private suspend fun assertWinSettlementAborts(
+        fixtures: Fixtures,
+        isTsumo: Boolean,
+        reasonId: String,
+        onDiscarder: (Uuid) -> Unit = {},
+    ) {
         val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
         val winner = FakeMahjongPlayerFactory.create(
             initialSeat = Wind.EAST,
@@ -1120,12 +1195,13 @@ class GameFlowCoordinatorTest {
                 lastDrawn = winningTile.takeIf { isTsumo },
             ),
             components = riichiDeclarationComponents(),
-        )
+        ).copy(score = 25000)
         val other = FakeMahjongPlayerFactory.create(
             initialSeat = Wind.SOUTH,
             discardPile = if (isTsumo) FakeDiscardPile() else FakeDiscardPile().discardTile(winningTile),
             components = riichiDeclarationComponents(),
-        )
+        ).copy(score = 25000)
+        onDiscarder(other.id)
         val table = FakeTableStateFactory.create(
             id = gameId,
             players = listOf(winner, other),
@@ -1155,7 +1231,7 @@ class GameFlowCoordinatorTest {
             },
         )
 
-        assertEquals(Outcome.Error(GameError.MatchAborted(gameId, GameAbortReasonIds.MISSING_WIN_SETTLEMENT)), result)
+        assertEquals(Outcome.Error(GameError.MatchAborted(gameId, reasonId)), result)
         assertEquals(null, fixtures.gameRepo.getGame(gameId))
         assertTrue(fixtures.presentationPublisher.getPublishedWinPresentations(gameId).isEmpty())
     }
@@ -1177,7 +1253,15 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         ).copy(score = 25000)
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents()).copy(score = 25000)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(winner, other), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
+        val bystanders = listOf(Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
+        }
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(winner, other) + bystanders,
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 0,
+        )
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.coordinator.dispatchThenDrive(gameId, winnerId, GameCommand.Tsumo)
@@ -1458,11 +1542,13 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         ).copy(score = 25000)
         val other = FakeMahjongPlayerFactory.create(id = otherId, initialSeat = Wind.SOUTH, components = riichiDeclarationComponents()).copy(score = 25000)
-        // 三人桌：連續兩次中途胡牌之後仍必須留下至少一位 active 玩家，否則 ContinueRound 不合法。
-        val bystander = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST, components = riichiDeclarationComponents()).copy(score = 25000)
+        // 連續兩次中途胡牌之後仍必須留下至少一位 active 玩家，否則 ContinueRound 不合法。
+        val bystanders = listOf(Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
+        }
         val table = FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(winner, other, bystander),
+            players = listOf(winner, other) + bystanders,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
             currentPlayerIndex = 0,
         )
