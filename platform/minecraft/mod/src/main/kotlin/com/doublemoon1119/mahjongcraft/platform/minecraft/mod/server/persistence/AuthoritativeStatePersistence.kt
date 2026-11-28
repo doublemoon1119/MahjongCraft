@@ -181,8 +181,9 @@ class AuthoritativeStatePersistence(
 
     /** 停止 dirty 轉送。Minecraft 仍持有 state，會在既有世界保存流程中寫入磁碟。 */
     suspend fun detach() {
-        store.setDirtyListener {}
+        // 先解除本 session 的保存容器，等待鎖時被取消也不會讓下一次 attach 誤判為已接上。
         savedData = null
+        store.setDirtyListener {}
         logger.debug("Detached authoritative persistence from the current server session")
     }
 
@@ -192,14 +193,18 @@ class AuthoritativeStatePersistence(
      * @param server 要載入權威狀態的 Minecraft 伺服器。
      * @return 成功接上時為 true。無法讀取、已停用麻將功能時為 false。
      */
-    suspend fun attachOrDisable(server: MinecraftServer): Boolean = attachAuthoritativeStateOrDisable(
-        attach = { attach(server) },
-        markUnavailable = store::markUnavailable,
-        report = { problem ->
-            logger.warn("Mahjong features are disabled for this session; {} was left unchanged", problem.file)
-            dataStatus.report(problem)
-        },
-    )
+    suspend fun attachOrDisable(server: MinecraftServer): Boolean {
+        // 已經接上是收尾流程的錯誤，不是存檔讀不到，不回報成資料問題。
+        check(savedData == null) { "Authoritative persistence is already attached to a server session" }
+        return attachAuthoritativeStateOrDisable(
+            attach = { attach(server) },
+            markUnavailable = store::markUnavailable,
+            report = { problem ->
+                logger.warn("Mahjong features are disabled for this session; {} was left unchanged", problem.file)
+                dataStatus.report(problem)
+            },
+        )
+    }
 }
 
 /**

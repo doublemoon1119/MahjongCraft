@@ -824,36 +824,64 @@ class HistoryOutboxWriter(
 
     /** 停止背景工作並有界嘗試提交最後的待寫事件。未提交者仍留在世界存檔。 */
     suspend fun detach() = sessionMutex.withLock {
-        currentSessionId = null
-        synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
-        attachedServer = null
-        worker?.cancelAndJoin()
-        managementJob?.cancelAndJoin()
-        worker = null
-        retentionCoordinator.withPolicy {
-            val transfers = store.snapshot().historyRecordingState.transfersByMatchId
-            transfers.forEach { (id, transfer) ->
-                store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId))
-            }
-        }
-        cachedStorageSnapshot = null
-        attemptedStoragePolicy = null
-        val activeDatabase = database ?: return@withLock
-        withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
-            withContext(dispatchers.io) {
-                try {
-                    retentionCoordinator.withPolicy { policy ->
-                        while (store.isHistoryStorageAvailable && activeDatabase.measureDiskUsage().totalBytes <= policy.maxDiskBytes && flushOneBatch(activeDatabase)) {
-                            /* 已提交事件逐批確認，容量不足時保持待寫狀態。 */
-                        }
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    logger.error("History outbox shutdown flush failed; pending events remain in the authoritative save", error)
+        try {
+            currentSessionId = null
+            synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
+            attachedServer = null
+            worker?.cancelAndJoin()
+            managementJob?.cancelAndJoin()
+            worker = null
+            retentionCoordinator.withPolicy {
+                val transfers = store.snapshot().historyRecordingState.transfersByMatchId
+                transfers.forEach { (id, transfer) ->
+                    store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId))
                 }
             }
-        } ?: logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
+            cachedStorageSnapshot = null
+            attemptedStoragePolicy = null
+            val activeDatabase = database ?: return@withLock
+            withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
+                withContext(dispatchers.io) {
+                    try {
+                        retentionCoordinator.withPolicy { policy ->
+                            while (store.isHistoryStorageAvailable && activeDatabase.measureDiskUsage().totalBytes <= policy.maxDiskBytes && flushOneBatch(activeDatabase)) {
+                                /* 已提交事件逐批確認，容量不足時保持待寫狀態。 */
+                            }
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        logger.error("History outbox shutdown flush failed; pending events remain in the authoritative save", error)
+                    }
+                }
+            } ?: logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
+        } finally {
+            // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。
+            resetSession()
+        }
+    }
+
+    /**
+     * 不做最後寫入，直接結束目前 session 並回到未接上的狀態。關服收尾逾時後使用。
+     *
+     * 尚未寫入資料庫的事件仍留在權威存檔的待寫佇列，下次接上時繼續寫入。已經解除接線時不做任何事。
+     */
+    suspend fun releaseSession() = sessionMutex.withLock {
+        if (currentSessionId == null && worker == null && database == null) return@withLock
+        resetSession()
+    }
+
+    /** 取消背景工作並清除 session 欄位，不等待工作結束。 */
+    private fun resetSession() {
+        currentSessionId = null
+        attachedServer = null
+        synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
+        worker?.cancel()
+        managementJob?.cancel()
+        worker = null
+        managementJob = null
+        cachedStorageSnapshot = null
+        attemptedStoragePolicy = null
         database = null
         connected = false
     }

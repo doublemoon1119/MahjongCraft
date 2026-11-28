@@ -243,6 +243,10 @@ class MahjongCraftBootstrap(
                     StopStep("clear opening presentation state") { gamePresentationPublisher.clearOpeningSession() },
                     StopStep("settle decision timers") { decisionTimerManager.settleAll() },
                     StopStep("detach history writer") { historyWriter.detach() },
+                ),
+                // 前面的步驟逾時也一定執行：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
+                finalSteps = listOf(
+                    StopStep("release history writer") { historyWriter.releaseSession() },
                     StopStep("detach authoritative state") { statePersistence.detach() },
                     StopStep("clear session state") { stateCleaner.clear() },
                 ),

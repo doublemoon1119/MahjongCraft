@@ -174,6 +174,43 @@ class ServerStopRunnerTest {
         assertEquals(listOf("first", "cancelled"), log)
     }
 
+    /** 一般步驟逾時被取消後，最後的收尾步驟仍依序執行。 */
+    @Test
+    fun `final steps run after the other steps time out`() {
+        val log = mutableListOf<String>()
+
+        val unfinished = executor.submit<List<String>> {
+            runner.run(
+                steps = listOf(
+                    StopStep("wait forever") { awaitCancellation() },
+                    StopStep("skipped") { log += "skipped" },
+                ),
+                finalSteps = listOf(
+                    StopStep("release") { log += "release" },
+                    StopStep("clear") { log += "clear" },
+                ),
+                timeout = 200.milliseconds,
+            )
+        }
+
+        assertEquals(listOf("wait forever", "skipped"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("release", "clear"), log)
+    }
+
+    /** 最後的收尾步驟有自己的時限，卡住時也會放行並回報。 */
+    @Test
+    fun `final steps give up after their own timeout`() {
+        val unfinished = executor.submit<List<String>> {
+            runner.run(
+                steps = emptyList(),
+                finalSteps = listOf(StopStep("stuck final") { awaitCancellation() }),
+                finalTimeout = 200.milliseconds,
+            )
+        }
+
+        assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
+    }
+
     /** 步驟依清單順序執行。單一步驟失敗只回報該步驟，之後的步驟照常執行。 */
     @Test
     fun `steps run in order and a failing step does not stop the rest`() {

@@ -90,6 +90,9 @@ Steps that need fixed situations create them instead of waiting for them by chan
   way, so its fixtures script every round. A fixture whose script cannot be followed fails and is not
   archived.
 - The replay step finds the steps to show by the kind of event in the replay, not by step numbers.
+- The stop timeout step holds the history retention lock while leaving the world, so the shutdown cleanup
+  that detaches the history writer runs past its time limit. It then enters the world again in the same game
+  process and checks that mahjong is still available.
 
 Steps drive the main mod's screens only through its public entry points; the history screens offer
 `HistoryScreenAutomation` for opening pages and moving through a replay.

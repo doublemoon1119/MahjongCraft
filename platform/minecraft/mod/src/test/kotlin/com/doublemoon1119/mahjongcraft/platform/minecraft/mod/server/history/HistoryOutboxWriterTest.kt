@@ -20,9 +20,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
@@ -32,6 +35,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -176,6 +180,52 @@ class HistoryOutboxWriterTest {
         assertEquals(2L, store.snapshot().historyRecordingState.firstMissingSequenceByMatchId[event.matchId])
         assertEquals(2L, SqliteHistoryDatabase.open(path).readGaps()[event.matchId.toString()])
         assertFalse(store.isHistoryRecordingEnabled)
+    }
+
+    /** 解除接線時在等待保留政策鎖期間被取消，writer 仍回到未接上的狀態，可以重新接上。 */
+    @Test
+    fun `a detach cancelled while waiting for the retention lock still allows reattaching`() = runBlocking {
+        val coordinator = HistoryRetentionCoordinator()
+        val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
+        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+        writer.attach(path)
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Default) {
+            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                holding.complete(Unit)
+                release.await()
+            }
+        }
+        holding.await()
+
+        val detaching = launch(Dispatchers.Default) { writer.detach() }
+        withTimeout(5.seconds) {
+            // detach 一開始就清掉 session 識別碼，接著停在被佔住的保留政策鎖前。
+            while (writer.currentSessionId != null) delay(10.milliseconds)
+        }
+        detaching.cancelAndJoin()
+        release.complete(Unit)
+        holder.join()
+
+        writer.attach(path)
+        assertNull(writer.lastError)
+        writer.detach()
+    }
+
+    /** 不做最後寫入直接結束 session 後，writer 可以重新接上。 */
+    @Test
+    fun `a released session can be attached again`() = runBlocking {
+        val writer = writer(AuthoritativeStateStore())
+        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+        writer.attach(path)
+
+        writer.releaseSession()
+        writer.releaseSession()
+
+        writer.attach(path)
+        assertNull(writer.lastError)
+        writer.detach()
     }
 
     /** 已寫入的同鍵異內容不可被重送覆寫，待寫事件與原始資料均保留。 */
@@ -485,12 +535,14 @@ class HistoryOutboxWriterTest {
      * @param store 受測的權威歷史來源。
      * @param configState 此 session 的有效設定。
      * @param observer 接收背景工作各環節的 observer。null 時不量測。
+     * @param retentionCoordinator 排序保留政策與清理的協調器。
      * @return 未附加資料庫的 writer。
      */
     private fun writer(
         store: AuthoritativeStateStore,
         configState: MinecraftServerConfigState = MinecraftServerConfigState(),
         observer: HistoryWriterObserver? = null,
+        retentionCoordinator: HistoryRetentionCoordinator = HistoryRetentionCoordinator(),
     ): HistoryOutboxWriter = HistoryOutboxWriter(
         store = store,
         registries = bundledPersistenceRegistries(),
@@ -498,7 +550,7 @@ class HistoryOutboxWriterTest {
         locations = TableLocationRegistry(),
         presentationNotes = ReplayPresentationNotes.NONE,
         configState = configState,
-        retentionCoordinator = HistoryRetentionCoordinator(),
+        retentionCoordinator = retentionCoordinator,
         dispatchers = object : CoroutineDispatchers {
             override val default: CoroutineDispatcher = Dispatchers.Default
             override val io: CoroutineDispatcher = Dispatchers.IO
