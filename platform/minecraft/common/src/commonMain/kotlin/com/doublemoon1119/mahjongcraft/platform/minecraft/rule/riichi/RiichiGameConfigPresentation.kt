@@ -123,6 +123,7 @@ internal fun riichiGameConfigPresentation(): GameConfigPresentationDefinition = 
             minimum = 0,
             maximum = 100_000,
             step = 100,
+            multipleOf = 100,
             read = { (it.ruleConfig as RiichiRuleConfig).scoreConfig.notenPenaltyUnit },
             update = { config, number -> config.withRiichiScore { copy(notenPenaltyUnit = number) } },
         ),

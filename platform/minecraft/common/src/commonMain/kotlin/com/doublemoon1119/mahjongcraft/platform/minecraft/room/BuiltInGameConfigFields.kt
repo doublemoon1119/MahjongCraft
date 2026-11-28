@@ -73,6 +73,7 @@ internal object BuiltInGameConfigFields {
      * @param minimum 可輸入的最小值。
      * @param maximum 可輸入的最大值。
      * @param step 一般輸入的步進值。
+     * @param multipleOf 值必須是這個數的倍數。預設為 1，不限制。
      * @param read 從遊戲設定讀取整數值的函式。
      * @param update 將新整數值寫回遊戲設定的函式。
      * @return 使用整數輸入編輯器的欄位定義。
@@ -85,6 +86,7 @@ internal object BuiltInGameConfigFields {
         minimum: Int,
         maximum: Int,
         step: Int = 1,
+        multipleOf: Int = 1,
         read: (GameConfig) -> Int,
         update: (GameConfig, Int) -> GameConfig,
     ): GameConfigFieldDefinition = GameConfigFieldDefinition(
@@ -92,7 +94,7 @@ internal object BuiltInGameConfigFields {
         categoryId = category,
         nameTranslationKey = nameKey,
         descriptionTranslationKey = descriptionKey,
-        editor = GameConfigEditorSpec.IntegerInput(minimum = minimum, maximum = maximum, step = step),
+        editor = GameConfigEditorSpec.IntegerInput(minimum = minimum, maximum = maximum, step = step, multipleOf = multipleOf),
         isEditable = true,
         read = { GameConfigPresentationValue.IntegerValue(read(it)) },
         update = { config, value -> update(config, requireNotNull((value as GameConfigPresentationValue.IntegerValue).number)) },

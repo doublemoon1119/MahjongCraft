@@ -77,14 +77,16 @@ class RoomConfigSubmissionTest {
         assertEquals(RoomConfigSubmission.Result.Invalid, review(threePlayerWithRedFives, threePlayer, presentations, modules))
     }
 
-    /** 數值超出編輯器範圍或選項不在清單內時整份拒絕。 */
+    /** 數值超出編輯器範圍、不是要求的倍數，或選項不在清單內時整份拒絕。 */
     @Test
     fun `values the room screen cannot produce are rejected`() {
         val overflow = current.copy(ruleConfig = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(initialScore = Int.MAX_VALUE)))
         val unknownOption = current.copy(ruleConfig = RiichiRuleConfig(redDoraCount = 7))
+        val unevenPenalty = current.copy(ruleConfig = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(notenPenaltyUnit = 1001)))
 
         assertEquals(RoomConfigSubmission.Result.Invalid, review(overflow))
         assertEquals(RoomConfigSubmission.Result.Invalid, review(unknownOption))
+        assertEquals(RoomConfigSubmission.Result.Invalid, review(unevenPenalty))
     }
 
     /** 改動房間畫面上沒有編輯器的內容時整份拒絕。 */
@@ -300,7 +302,7 @@ class RoomConfigSubmissionTest {
         assertEquals(RoomConfigSubmission.Result.Accepted(submitted), review(submitted))
     }
 
-    /** 編輯器判斷值的種類與限制。整數只檢查範圍與可否為空。 */
+    /** 編輯器判斷值的種類與限制。整數檢查範圍、可否為空與倍數，不檢查步長。 */
     @Test
     fun `editor specs accept only values they can produce`() {
         val integer = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 10, step = 5)
@@ -310,6 +312,9 @@ class RoomConfigSubmissionTest {
         assertEquals(true, integer.accepts(GameConfigPresentationValue.IntegerValue(3)))
         assertEquals(false, integer.accepts(GameConfigPresentationValue.IntegerValue(11)))
         assertEquals(false, integer.accepts(GameConfigPresentationValue.IntegerValue(null)))
+        val hundreds = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 10_000, step = 100, multipleOf = 100)
+        assertEquals(true, hundreds.accepts(GameConfigPresentationValue.IntegerValue(1200)))
+        assertEquals(false, hundreds.accepts(GameConfigPresentationValue.IntegerValue(1250)))
         assertEquals(true, nullableInteger.accepts(GameConfigPresentationValue.IntegerValue(null)))
         assertEquals(true, choice.accepts(GameConfigPresentationValue.ChoiceValue("test:b")))
         assertEquals(false, choice.accepts(GameConfigPresentationValue.ChoiceValue("other:b")))

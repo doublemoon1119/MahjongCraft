@@ -7,7 +7,7 @@ sealed interface GameConfigEditorSpec {
     /**
      * 判斷欄位值是否為此編輯器能產生的值。房間畫面驗證輸入與伺服器驗證送來的設定共用此判斷。
      *
-     * 整數只檢查範圍與可否為空，不檢查步長，因為玩家可以直接輸入數字。
+     * 整數檢查範圍、可否為空，以及 [IntegerInput.multipleOf]。不檢查步長，因為玩家可以直接輸入數字。
      *
      * @param value 要判斷的欄位值。
      * @return 值的種類相符且落在編輯器限制內時為 true。
@@ -16,7 +16,7 @@ sealed interface GameConfigEditorSpec {
         BooleanToggle -> value is GameConfigPresentationValue.BooleanValue
         is IntegerInput ->
             value is GameConfigPresentationValue.IntegerValue &&
-                (value.number?.let { it in minimum..maximum } ?: nullable)
+                (value.number?.let { it in minimum..maximum && it % multipleOf == 0 } ?: nullable)
         is SingleChoice -> value is GameConfigPresentationValue.ChoiceValue && value.optionId in optionIds
         is MultiChoice ->
             value is GameConfigPresentationValue.MultiChoiceValue &&
@@ -47,6 +47,7 @@ sealed interface GameConfigEditorSpec {
      * @property minimum 最小值。
      * @property maximum 最大值。
      * @property step 輸入步進值。
+     * @property multipleOf 值必須是這個數的倍數，例如點數只能以 100 為單位時為 100。預設為 1，不限制。
      * @property nullable 是否允許空值。
      * @property unitTranslationKey 單位翻譯鍵。
      */
@@ -54,12 +55,14 @@ sealed interface GameConfigEditorSpec {
         val minimum: Int,
         val maximum: Int,
         val step: Int = 1,
+        val multipleOf: Int = 1,
         val nullable: Boolean = false,
         val unitTranslationKey: String? = null,
     ) : GameConfigEditorSpec {
         init {
             require(minimum <= maximum) { "Config integer minimum must not exceed maximum" }
             require(step > 0) { "Config integer step must be positive" }
+            require(multipleOf > 0) { "Config integer multiple must be positive" }
         }
     }
 

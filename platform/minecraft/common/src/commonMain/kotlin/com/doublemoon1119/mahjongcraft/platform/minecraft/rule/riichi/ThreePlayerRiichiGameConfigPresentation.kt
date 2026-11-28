@@ -120,6 +120,7 @@ internal fun threePlayerRiichiGameConfigPresentation(): GameConfigPresentationDe
             minimum = 0,
             maximum = 100_000,
             step = 100,
+            multipleOf = 100,
             read = { (it.ruleConfig as ThreePlayerRiichiRuleConfig).scoreConfig.notenPenaltyUnit },
             update = { config, number -> config.withThreePlayerRiichiScore { copy(notenPenaltyUnit = number) } },
         ),
