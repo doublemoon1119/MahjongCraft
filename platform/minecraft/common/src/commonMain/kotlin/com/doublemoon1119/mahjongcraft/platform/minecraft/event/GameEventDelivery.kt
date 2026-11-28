@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultsResolvedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.ActionsPerformedListener
@@ -24,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RuleResultsR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.TableLocation
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
@@ -320,7 +320,7 @@ class GameEventDelivery(
             try {
                 invoke(listener)
             } catch (cause: Throwable) {
-                if (cause !is CancellationException && !failurePolicy.isIsolatable(cause)) throw cause
+                if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                 report {
                     if (event == null) {
                         reporter.batchListenerFailed(pending.batch, listener, cause)

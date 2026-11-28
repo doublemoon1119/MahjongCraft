@@ -39,9 +39,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -270,6 +272,24 @@ class GameEventProjectorTest {
         assertIs<RoundCompletedEvent>(result.batch?.events?.single())
     }
 
+    /** 同步呼叫的標記解析器丟出取消例外時與一般失敗一樣隔離，終局事件照常交付。 */
+    @Test
+    fun `a cancellation thrown by a marker resolver is isolated`() {
+        val result = GameEventProjector(registry, markerResolvers = matchEndMarkers { throw CancellationException("test cancellation") })
+            .projectBatchResult(matchCompletedFacts())
+
+        assertTrue(result.extensionDataFailed)
+        assertIs<MatchEndedEvent>(result.batch?.events?.single())
+    }
+
+    /** 標記解析器丟出嚴重錯誤時不隔離，原樣往外傳。 */
+    @Test
+    fun `a fatal marker failure propagates`() {
+        val projector = GameEventProjector(registry, markerResolvers = matchEndMarkers { throw TestFatalError() })
+
+        assertFailsWith<TestFatalError> { projector.projectBatchResult(matchCompletedFacts()) }
+    }
+
     /** 交易內的和牌詳情解析失敗時，這次投影標記為規則附加資料不完整，事件照常交付。 */
     @Test
     fun `unavailable win details mark the projection`() {
@@ -281,6 +301,23 @@ class GameEventProjectorTest {
         assertTrue(result.extensionDataFailed)
         assertIs<MatchEndedEvent>(result.batch?.events?.single())
         assertEquals(false, GameEventProjector(registry).projectBatchResult(facts).extensionDataFailed)
+    }
+
+    /**
+     * 建立只提供終局標記的解析器登記表。
+     *
+     * @param resolve 終局標記的解析。
+     * @return 已登記測試規則的登記表。
+     */
+    private fun matchEndMarkers(resolve: () -> List<RulePublicEventMarker>): GameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry().apply {
+        register(
+            definition = GameEventPublicMarkerResolverDefinition(
+                ruleModuleId = RULE_MODULE_ID,
+                resolver = object : GameEventPublicMarkerResolver {
+                    override fun resolveMatchEndMarkers(context: MatchEndPublicMarkerContext): List<RulePublicEventMarker> = resolve()
+                },
+            ),
+        )
     }
 
     /**
@@ -297,6 +334,9 @@ class GameEventProjectorTest {
             facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000)))),
         )
     }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class TestFatalError : Error("test fatal error")
 
     /** 規則在流局交易寫入本局結算摘要時，流局結算使用這份摘要。 */
     @Test

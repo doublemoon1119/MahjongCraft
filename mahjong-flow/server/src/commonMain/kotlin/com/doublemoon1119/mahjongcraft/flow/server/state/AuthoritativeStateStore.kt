@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
@@ -39,6 +41,7 @@ import kotlin.uuid.Uuid
  * @property historyRecordingObserver 接收每次交易記錄歷史事件的耗時與事件數，null 時不量測。
  * @property tilePresentationResolver 解算每筆交易提交後的牌張呈現，null 時牌譜不含牌張呈現。
  * @property failureReporter 接收交易中已隔離的牌譜記錄與提交通知失敗。
+ * @property failurePolicy 判斷提交通知接收者丟出的失敗能否隔離。不可隔離的失敗在交易提交後原樣往外傳。
  */
 class AuthoritativeStateStore(
     historyRecordingEnabled: Boolean = false,
@@ -47,6 +50,7 @@ class AuthoritativeStateStore(
     private val historyRecordingObserver: HistoryRecordingObserver? = null,
     private val tilePresentationResolver: HistoryTilePresentationResolver? = null,
     private val failureReporter: AuthoritativeStateFailureReporter = AuthoritativeStateFailureReporter.NONE,
+    private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
 ) {
     init {
         require(maxPendingHistoryEvents >= 0) { "Pending history capacity must not be negative" }
@@ -632,17 +636,31 @@ class AuthoritativeStateStore(
                     )
                     notification = pending
                     committedFacts.forEach { facts ->
-                        runCatching { pending.listener.onCommitted(pending.sequence, facts) }
-                            .onFailure(failureReporter::onCommittedFactsListenerFailed)
+                        notifyCommittedFactsListener { pending.listener.onCommitted(pending.sequence, facts) }
                     }
                 }
                 update.result
             }
         } finally {
             notification?.let { pending ->
-                runCatching { pending.listener.onReleased(pending.sequence) }
-                    .onFailure(failureReporter::onCommittedFactsListenerFailed)
+                notifyCommittedFactsListener { pending.listener.onReleased(pending.sequence) }
             }
+        }
+    }
+
+    /**
+     * 呼叫提交通知接收者。可隔離的失敗回報後繼續，其他失敗原樣往外傳。
+     *
+     * 接收者是同步呼叫，丟出的取消例外不代表交易被取消，與可隔離的失敗一樣處理。
+     *
+     * @param notify 呼叫接收者。
+     */
+    private inline fun notifyCommittedFactsListener(notify: () -> Unit) {
+        try {
+            notify()
+        } catch (failure: Throwable) {
+            if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
+            failureReporter.onCommittedFactsListenerFailed(failure)
         }
     }
 

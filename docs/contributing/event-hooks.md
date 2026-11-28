@@ -87,8 +87,10 @@ Rules provide additional markers through `GameEventPublicMarkerResolver`, regist
 after states and an explicit winner or match-end context. It must be synchronous, read-only, reentrant
 and fast: projection runs inside the authoritative lock. Do not perform I/O, query repositories, send
 messages or grant achievements. Missing resolvers produce empty markers. An isolatable failure discards
-that call's markers and reports a diagnostic without discarding the core event. Cancellation and fatal
-failures are not converted to empty markers.
+that call's markers and reports a diagnostic without discarding the core event. The resolver is called
+synchronously, so a cancellation exception it throws is isolated the same way. Fatal failures are not
+converted to empty markers: they propagate out of the transaction notification, and the committed state
+is not rolled back.
 
 The resolver also supplies `resolvePrevalentWindId` when a rule uses a public prevalent wind. Without
 an explicit value, `roundContext.prevalentWindId` is `null`; a default wind in internal table state

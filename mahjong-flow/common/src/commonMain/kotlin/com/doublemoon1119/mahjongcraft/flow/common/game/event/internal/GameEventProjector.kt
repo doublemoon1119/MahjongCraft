@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultDetail
 import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultsResolvedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.WinMethod
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameActionEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameWinEventProjector
@@ -382,7 +383,7 @@ class GameEventProjector(
                 NamespacedId.requireValid(it) { "Public prevalent wind ID must be namespaced: $it" }
             }
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             reportMarkerFailure(ruleId, facts.matchId, "round_context", null, cause)
             null
         }
@@ -417,7 +418,7 @@ class GameEventProjector(
                 PublicEventMarker.create(marker.id, marker.playerId, marker.quantity?.let { EventQuantity.create(it.unitId, it.amount) })
             }
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             reportMarkerFailure(ruleId, facts.matchId, kind, winnerId, cause)
             emptyList()
         }
@@ -428,7 +429,7 @@ class GameEventProjector(
         try {
             projectionReporter.markerFailed(ruleId, matchId, kind, winnerId, cause)
         } catch (reportFailure: Throwable) {
-            if (!failurePolicy.isIsolatable(reportFailure)) throw reportFailure
+            if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) throw reportFailure
         }
     }
 

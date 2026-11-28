@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjectionReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
@@ -32,7 +33,7 @@ import kotlin.uuid.Uuid
  * @property locations 由記憶體位置索引提供事件產生當下的桌子位置。
  * @property reporter 回報事件交付失敗的診斷元件。
  * @property exclusions 由 debug 流程共用的場次排除名單。
- * @property failurePolicy 判斷第三方事件監聽者丟出的失敗能否隔離。
+ * @property failurePolicy 判斷第三方事件監聽者與事件投影丟出的失敗能否隔離。
  * @property markerResolvers 與 extension bootstrap 共用的規則公開標記 registry。
  */
 @OptIn(ExperimentalAtomicApi::class)
@@ -112,7 +113,7 @@ class CommittedFactsDispatcher(
         val listener = object : CommittedFactsListener {
             override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
                 if (activeSession.load() !== session || exclusions.contains(facts.matchId)) return
-                runCatching {
+                try {
                     delivery.onCommitted(
                         sessionId = sessionId,
                         sequence = sequence,
@@ -121,7 +122,9 @@ class CommittedFactsDispatcher(
                             achievementService.consume(batch) { activeSession.load() === session }
                         },
                     )
-                }.onFailure { cause ->
+                } catch (cause: Throwable) {
+                    // 事件投影會呼叫規則擴充；不可隔離的失敗（例如嚴重錯誤）原樣往外傳。
+                    if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                     logger.warn(
                         "Dispatching game events failed for match {} at venue {}",
                         facts.matchId,

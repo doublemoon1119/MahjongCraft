@@ -33,8 +33,8 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -152,9 +152,9 @@ class GameEventCapabilitiesTest {
         assertEquals(1, calls)
     }
 
-    /** 無效或失敗的標記不吞掉核心結算。取消不能偽裝成空標記。 */
+    /** 無效或失敗的標記不吞掉核心結算。同步呼叫的解析器丟出取消例外時，也與一般失敗一樣改用空標記。 */
     @Test
-    fun `invalid markers are diagnosed and cancellation propagates`() {
+    fun `invalid markers and cancellations are diagnosed without dropping the settlement`() {
         val failures = mutableListOf<Throwable>()
         val reporter = object : GameEventProjectionReporter {
             override fun markerFailed(ruleModuleId: String, matchId: Uuid, eventKind: String, winnerId: Uuid?, cause: Throwable) {
@@ -171,7 +171,10 @@ class GameEventCapabilitiesTest {
         val cancelling = object : GameEventPublicMarkerResolver {
             override fun resolveWinMarkers(context: WinPublicMarkerContext): List<RulePublicEventMarker> = throw CancellationException("cancel")
         }
-        assertFailsWith<CancellationException> { projector(registry(cancelling)).project(facts(win("example:win"))) }
+        val afterCancellation = GameEventProjector(modules, markerResolvers = registry(cancelling), projectionReporter = reporter)
+            .project(facts(win("example:win"))).filterIsInstance<RoundSettledEvent>().single()
+        assertEquals(emptyList(), afterCancellation.winGroups.single().winners.single().publicMarkers)
+        assertIs<CancellationException>(failures.last())
     }
 
     /** 沒有公開語意的普通摸牌不建立空批次。 */

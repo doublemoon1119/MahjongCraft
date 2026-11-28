@@ -736,6 +736,40 @@ class AuthoritativeStateStoreTest {
         assertEquals(listOf(LISTENER_FAILURE_MESSAGE), reporter.listenerFailures.map { it.message })
     }
 
+    /** 接收者丟出嚴重錯誤時不吞掉：交易已提交，錯誤往外傳，解鎖通知照常送出。 */
+    @Test
+    fun `a fatal listener failure propagates after the commit`() = runTest {
+        val reporter = RecordingFailureReporter()
+        val store = AuthoritativeStateStore(failureReporter = reporter)
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        var released = false
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw TestFatalError()
+
+                override fun onReleased(sequence: Long) {
+                    released = true
+                }
+            },
+        )
+
+        assertFailsWith<TestFatalError> {
+            repository.updateGame(
+                gameId = tableState.id,
+                history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
+            ) { current -> current!!.copy(isMatchOver = true) to Unit }
+        }
+
+        assertTrue(store.getGame(tableState.id)!!.isMatchOver)
+        assertTrue(released)
+        assertTrue(reporter.listenerFailures.isEmpty())
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class TestFatalError : Error("test fatal error")
+
     /** 對局中途出現、沒有開局事實的新場次不從中途建立歷史。 */
     @Test
     fun `new match without an opening fact is not recorded`() = runTest {
