@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
@@ -134,8 +135,13 @@ class MahjongAutoDrawServiceTest {
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )
-        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY).apply {
-            registerBuiltInAiStrategies(moduleRegistry, ExtensionGameActionAiRegistry(moduleRegistry), OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) })
+        val aiStrategyServices = RegisteredAiStrategyServices(
+            moduleRegistry = moduleRegistry,
+            extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
+            opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) },
+        )
+        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
+            registerBuiltInAiStrategies()
         }
         val ruleDecisions = RuleDecisionTestUseCases(
             gameRepository = gameRepo,

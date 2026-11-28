@@ -87,6 +87,7 @@ open class ExampleMinecraftMahjongExtension :
 
     override fun registerAiStrategyDisplayNames(registry: AiStrategyDisplayNameRegistrar) {
         registry.register(AiStrategyDisplayNameDefinition(ExampleAiStrategyIds.TSUMOGIRI, ExampleMinecraftMessageKeys.AI_NAME))
+        registry.register(AiStrategyDisplayNameDefinition(ExampleAiStrategyIds.CAUTIOUS, ExampleMinecraftMessageKeys.AI_CAUTIOUS_NAME))
     }
 
     override fun registerGameActionVocabulary(registry: GameActionVocabularyRegistrar) {

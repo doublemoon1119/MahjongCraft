@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistryImpl
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -50,7 +51,7 @@ class CoreExtensionRegistriesTest {
         assertTrue(registries.winSettlementDetailResolverRegistry.isFrozen)
         assertTrue(registries.gameEventPublicMarkerResolverRegistry.isFrozen)
         assertFailsWith<IllegalStateException> {
-            registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(registries.gameActionAiRegistry) })
+            registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(it) })
         }
         assertFailsWith<IllegalStateException> {
             registries.opponentModelRegistry.register(OpponentModelDefinition("example:late") { _, depth -> NeutralOpponentModel(depth) })
@@ -102,7 +103,7 @@ class CoreExtensionRegistriesTest {
     fun `registration snapshot tracks ai strategies`() {
         val registries = registries()
         val before = registries.registrationSnapshot()
-        registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition(RandomAiStrategy.KEY) { RandomAiStrategy(registries.gameActionAiRegistry) })
+        registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition(RandomAiStrategy.KEY) { RandomAiStrategy(it) })
 
         assertEquals(
             expected = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(RandomAiStrategy.KEY))),
@@ -149,7 +150,7 @@ class CoreExtensionRegistriesTest {
         persistenceRegistries = emptyPersistenceRegistries(),
         winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(),
         gameActionAiRegistry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl()),
-        aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY),
+        aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices()),
         opponentModelRegistry = OpponentModelRegistry(),
         gameActionCommandFactoryRegistry = ExtensionGameActionCommandFactoryRegistry(),
         gameCommandRegistry = ExtensionGameCommandExecutorRegistry(),

@@ -59,6 +59,7 @@ class ExampleMinecraftResourcesTest {
         ExampleMinecraftMessageKeys.RULE_NAME,
         ExampleMinecraftMessageKeys.RULE_DESCRIPTION,
         ExampleMinecraftMessageKeys.AI_NAME,
+        ExampleMinecraftMessageKeys.AI_CAUTIOUS_NAME,
         ExampleMinecraftMessageKeys.TILE_INVERTED_ONE_MAN,
         ExampleMinecraftMessageKeys.REVEAL_HAND,
         ExampleMinecraftMessageKeys.REVEAL_HAND_DESCRIPTION,

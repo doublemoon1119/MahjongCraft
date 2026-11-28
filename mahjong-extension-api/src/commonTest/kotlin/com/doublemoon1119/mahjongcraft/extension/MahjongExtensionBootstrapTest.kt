@@ -57,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistry
 import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistryImpl
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -72,7 +73,7 @@ class MahjongExtensionBootstrapTest {
         val networkRegistries = TestNetworkDtoRegistries()
         val persistenceRegistries = bundledPersistenceRegistries()
         val tileTypeRegistry = TileTypeRegistryImpl()
-        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY)
+        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices())
         val opponentModelRegistry = OpponentModelRegistry()
         val calls = mutableListOf<String>()
         val extension = RecordingExtension(calls)
@@ -117,7 +118,7 @@ class MahjongExtensionBootstrapTest {
             tileTypeRegistry.register(TileTypeDefinition(TileTypeId.parse("example:late")))
         }
         assertFailsWith<IllegalStateException> {
-            aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())) })
+            aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(it) })
         }
         assertEquals(setOf(RecordingExtension.RULE_MODULE_ID), opponentModelRegistry.registrationKeys)
         assertFailsWith<IllegalStateException> {
@@ -261,9 +262,7 @@ class MahjongExtensionBootstrapTest {
         )
         tileTypeRegistry.register(TileTypeDefinition(TileTypeId.parse("example:after_failure")))
         registries.aiStrategyRegistry.register(
-            definition = MahjongAiStrategyDefinition("example:after_failure") {
-                RandomAiStrategy(ExtensionGameActionAiRegistry(registries.moduleRegistry))
-            },
+            definition = MahjongAiStrategyDefinition("example:after_failure") { RandomAiStrategy(it) },
         )
         registries.opponentModelRegistry.register(OpponentModelDefinition("example:after_failure") { _, depth -> NeutralOpponentModel(depth) })
     }
@@ -363,7 +362,7 @@ private fun testCoreRegistries(
     tileTypeRegistry: TileTypeRegistry = TileTypeRegistryImpl(),
     networkRegistries: NetworkDtoRegistries = TestNetworkDtoRegistries(),
     persistenceRegistries: PersistenceRegistries = bundledPersistenceRegistries(),
-    aiStrategyRegistry: MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY),
+    aiStrategyRegistry: MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices()),
     opponentModelRegistry: OpponentModelRegistry = OpponentModelRegistry(),
 ): CoreExtensionRegistries = CoreExtensionRegistries(
     moduleRegistry = moduleRegistry,
@@ -419,7 +418,7 @@ private class RecordingExtension(
 
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
         calls += "strategy"
-        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())) })
+        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(it) })
     }
 
     override fun registerOpponentModels(registry: OpponentModelRegistrar) {
@@ -467,7 +466,7 @@ private class StrategyExtension(override val id: String) : MahjongExtension {
     override fun registerPersistenceDtos(registries: PersistenceRegistrars) = Unit
 
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
-        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())) })
+        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(it) })
     }
 
     /** 兩個測試 extension 共用的常數。 */

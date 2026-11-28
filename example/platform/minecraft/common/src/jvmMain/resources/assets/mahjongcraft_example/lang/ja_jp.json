@@ -15,6 +15,7 @@
   "mahjongcraft_example.action.reveal_hand.description": "牌を引いた後に手牌を公開できます\n手牌とこれから引く牌は局の終了まで公開されます\n続けて打て、点数は変わりません",
   "mahjongcraft_example.actor.item_hint": "空いているサンプルの座席に使うと人形を座らせます",
   "mahjongcraft_example.actor.owner_hint": "設置したプレイヤーが主催する部屋にのみ参加します",
+  "mahjongcraft_example.ai.cautious.name": "慎重",
   "mahjongcraft_example.ai.tsumogiri.name": "ツモ切り",
   "mahjongcraft_example.catalogue.basics.bonus": "ボーナス牌と支払い",
   "mahjongcraft_example.catalogue.basics.bonus.description": "各局の開始時に、山で使う牌の種類より1種類少ないボーナス牌を選び、卓の中央に表示します\nツモ和了すると他の全員が支払います。標準は10点で、和了した手にボーナス牌が1種類あるごとに1点増えます\n同じボーナス牌が何枚あっても1種類として数えます",

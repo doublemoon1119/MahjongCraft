@@ -73,6 +73,7 @@ class ExampleMinecraftRegistrationTest {
         assertEquals(ExampleMinecraftMessageKeys.RULE_NAME, rules.find(ExamplePairingIds.RULE_MODULE))
         assertEquals(ExampleMinecraftMessageKeys.TILE_INVERTED_ONE_MAN, tiles.find(ExamplePairingIds.INVERTED_ONE_MAN))
         assertEquals(ExampleMinecraftMessageKeys.AI_NAME, strategies.find(ExampleAiStrategyIds.TSUMOGIRI))
+        assertEquals(ExampleMinecraftMessageKeys.AI_CAUTIOUS_NAME, strategies.find(ExampleAiStrategyIds.CAUTIOUS))
         val revealHand = assertNotNull(actions.find(ExamplePairingIds.RULE_MODULE, ExamplePairingIds.REVEAL_HAND_ACTION))
         assertEquals(ExampleMinecraftMessageKeys.REVEAL_HAND, revealHand.labelKey)
         assertEquals(ExampleMinecraftMessageKeys.REVEAL_HAND_DESCRIPTION, revealHand.descriptionKey)

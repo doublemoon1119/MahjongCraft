@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
@@ -58,7 +60,7 @@ class ComponentDiscardDecisionTest {
         }
         val level = InformationLevel.BEGINNER.copy(winValueDetail = 1.0)
         val decision = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, module, NeutralOpponentModel(ReadingDepth.BASIC), context)
-            .decide(ExpectationFixtures.extensionRegistry)
+            .decide(ExpectationFixtures.services)
 
         assertEquals(GameCommand.Discard(ordinary.id), decision)
     }

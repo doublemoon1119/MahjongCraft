@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
@@ -105,6 +107,7 @@ import org.koin.plugin.module.dsl.single
  * 各 registry 的內容由 extension bootstrap 登記。`:mahjong-ai` 比照 `:mahjong-logic` 不依賴 Koin，其 registry 在這裡明確建立：
  *
  * - AI 策略 registry 在未知或未指定策略時退回初級。內建策略由 extension bootstrap 登記。
+ * - 策略建立時收到的執行期服務由規則模組、擴充動作 AI 與對手模型三個 registry 提供。
  * - 對手模型 registry 在規則沒有登記時使用不具規則知識的對手模型。
  * - AI 決策執行器的容量依 runtime 平行度計算，同時存在的策略工作上限為 AI 執行緒數的 [AiDecisionExecutor.CAPACITY_PER_THREAD] 倍。
  * - 單局推進管理器以 [AutomatedAdvanceManager.forCoordinator] 將協調器組成推進 callback，
@@ -114,7 +117,8 @@ val flowServerModule = module {
     includes(flowCommonModule)
 
     single<ExtensionGameActionAiRegistry>()
-    single<MahjongAiStrategyRegistry> { MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER) }
+    single<AiStrategyServices> { RegisteredAiStrategyServices(moduleRegistry = get(), extensionActionRegistry = get(), opponentModelRegistry = get()) }
+    single<MahjongAiStrategyRegistry> { MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER, services = get()) }
     single<OpponentModelRegistry>()
     single {
         val dispatchers = get<CoroutineDispatchers>()

@@ -11,7 +11,11 @@
 - Choose rule decision submissions with deterministic fallbacks.
 - Provide the random strategy and an expected-value strategy configured for
   beginner, intermediate, and advanced information levels by the bundled
-  extensions.
+  extensions. Third-party extensions can register the expected-value strategy
+  with their own information level and parameters.
+- Pass every strategy factory the same runtime services, built-in or not: the
+  match's rule module, the opponent models and the commands for rule-specific
+  actions.
 
 ## Boundaries
 

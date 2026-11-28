@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -124,7 +125,7 @@ class DebugScriptedAiStrategyTest {
     /** 所有腳本 AI 皆可由 registry 解析。 */
     @Test
     fun `registration exposes every scripted strategy`() {
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = DebugScriptedAiStrategy.TSUMOGIRI_KEY)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = DebugScriptedAiStrategy.TSUMOGIRI_KEY, services = emptyAiStrategyServices())
         DebugMahjongExtension(winRoundContinuationState = DebugWinRoundContinuationState()).registerAiStrategies(registry)
 
         assertEquals(

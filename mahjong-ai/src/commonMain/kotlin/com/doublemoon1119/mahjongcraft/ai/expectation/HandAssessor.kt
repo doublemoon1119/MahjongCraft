@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand

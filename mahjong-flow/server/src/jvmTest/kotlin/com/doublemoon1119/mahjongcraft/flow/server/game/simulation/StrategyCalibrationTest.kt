@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.simulation
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationParameters
-import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
@@ -54,22 +54,12 @@ class StrategyCalibrationTest {
         val matches = System.getenv(MATCHES_VARIABLE)?.toIntOrNull() ?: return@runTest
         val parallelism = (System.getenv(PARALLELISM_VARIABLE)?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors())
             .coerceIn(1, matches.coerceAtLeast(1))
-        val simulator = MatchSimulator(RiichiRuleConfig(gameLength = RiichiGameLength.East)) { registry, runtime ->
-            registry.registerBuiltInAiStrategies(
-                moduleRegistry = runtime.moduleRegistry,
-                extensionActionRegistry = runtime.extensionActionRegistry,
-                opponentModelRegistry = runtime.opponentModelRegistry,
-            )
+        val simulator = MatchSimulator(RiichiRuleConfig(gameLength = RiichiGameLength.East)) { registry, _ ->
+            registry.registerBuiltInAiStrategies()
             CANDIDATES.forEach { candidate ->
                 registry.register(
-                    definition = MahjongAiStrategyDefinition(candidate.key) {
-                        ExpectedValueAiStrategy(
-                            level = candidate.level,
-                            moduleRegistry = runtime.moduleRegistry,
-                            extensionActionRegistry = runtime.extensionActionRegistry,
-                            opponentModels = runtime.opponentModelRegistry,
-                            parameters = candidate.parameters,
-                        )
+                    definition = MahjongAiStrategyDefinition(candidate.key) { services ->
+                        ExpectedValueAiStrategy(level = candidate.level, services = services, parameters = candidate.parameters)
                     },
                 )
             }

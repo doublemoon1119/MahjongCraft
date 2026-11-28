@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.ai.expectation
+package com.doublemoon1119.mahjongcraft.ai.api.expectation
 
 /** 放銃損失列入計算的對手範圍。 */
 enum class DefenseScope {

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.ai.expectation
+package com.doublemoon1119.mahjongcraft.ai.api.expectation
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 

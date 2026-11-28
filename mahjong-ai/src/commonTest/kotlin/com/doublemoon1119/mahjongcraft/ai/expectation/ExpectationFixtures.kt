@@ -1,8 +1,13 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -51,6 +56,13 @@ internal object ExpectationFixtures {
         BundledRiichiExtension.registerOpponentModels(this)
         freeze()
     }
+
+    /** 使用上面三個登記表的策略執行期服務。 */
+    val services: AiStrategyServices = RegisteredAiStrategyServices(
+        moduleRegistry = moduleRegistry,
+        extensionActionRegistry = extensionRegistry,
+        opponentModelRegistry = opponentModelRegistry,
+    )
 
     /**
      * 內建日麻以 [level] 的讀牌深度建立的對手模型。
@@ -172,9 +184,7 @@ internal object ExpectationFixtures {
         parameters: ExpectationParameters = ExpectationParameters.DEFAULT,
     ): ExpectedValueAiStrategy = ExpectedValueAiStrategy(
         level = level,
-        moduleRegistry = moduleRegistry,
-        extensionActionRegistry = extensionRegistry,
-        opponentModels = opponentModelRegistry,
+        services = services,
         parameters = parameters,
     )
 }

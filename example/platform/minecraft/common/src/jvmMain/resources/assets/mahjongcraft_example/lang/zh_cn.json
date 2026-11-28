@@ -15,6 +15,7 @@
   "mahjongcraft_example.action.reveal_hand.description": "摸牌后可以摊牌，让所有玩家看到你的手牌和之后摸到的牌，直到本局结束\n仍可继续打牌，不影响分数",
   "mahjongcraft_example.actor.item_hint": "对空的示例座位使用，可创建人偶并入座",
   "mahjongcraft_example.actor.owner_hint": "只会加入放置者主持的房间",
+  "mahjongcraft_example.ai.cautious.name": "谨慎",
   "mahjongcraft_example.ai.tsumogiri.name": "摸切",
   "mahjongcraft_example.catalogue.basics.bonus": "加分牌与付款",
   "mahjongcraft_example.catalogue.basics.bonus.description": "每局开始时，从牌山用到的牌种中选出比种类数少一种的加分牌，显示在桌子中央\n自摸时其他每位玩家都要付款，标准是 10 点，和牌手上每有一种加分牌再多付 1 点\n同一种加分牌有好几张只算一次",

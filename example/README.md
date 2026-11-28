@@ -45,7 +45,7 @@ those parts of the build scripts are not meant to be copied.
 | Optional rule decision | Two-tile exchange | [rule decision tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/decision) |
 | Extension action and command | Once-per-round hand reveal | [action tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/action) |
 | Tile component and style body | Optional public tile faces | [pairing tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRuleCoreTest.kt) |
-| AI strategy | Tsumogiri strategy | [AI test](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ai/ExampleTsumogiriAiStrategyTest.kt) |
+| AI strategy | Tsumogiri strategy and a tuned built-in expected-value strategy | [AI tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ai) |
 | Network and persistence registration | Example-owned DTOs and mappings | [round-trip test](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ExampleFormatRoundTripTest.kt) |
 | Minecraft presentation | Names, settings, history text and tile assets | [common adapter](platform/minecraft/common/README.md) |
 | Public table props | Saved bonus tiles and custom hand-reveal tokens | [table prop guide](platform/minecraft/README.md#bonus-tiles-and-table-props) |

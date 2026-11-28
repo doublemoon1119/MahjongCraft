@@ -1,8 +1,12 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.DefenseScope
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.toOwnHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
@@ -148,11 +152,11 @@ internal class ExpectedValueEvaluator(
     /**
      * 依 [AiDecisionContext.phase] 決定要送出的命令。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 依本次決策情境選出的命令。
      */
-    fun decide(extensionRegistry: ExtensionGameActionAiRegistry): GameCommand = when (context.phase) {
-        AiDecisionPhase.OwnTurn -> decideOwnTurn(extensionRegistry)
+    fun decide(services: AiStrategyServices): GameCommand = when (context.phase) {
+        AiDecisionPhase.OwnTurn -> decideOwnTurn(services)
         AiDecisionPhase.RespondingToDiscard -> decideDiscardResponse()
         AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(
             action = context.legalActions.firstOrNull { it is GameAction.Ron } ?: GameAction.Pass,
@@ -254,16 +258,16 @@ internal class ExpectedValueEvaluator(
      *
      * 移出手牌的動作排在最前面：期望值與打出其他牌相同時優先移出，因為之後還會補一張牌。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 自摸命令、途中流局宣告，或最佳候選的命令。
      */
-    private fun decideOwnTurn(extensionRegistry: ExtensionGameActionAiRegistry): GameCommand {
+    private fun decideOwnTurn(services: AiStrategyServices): GameCommand {
         if (GameAction.Tsumo in context.legalActions) return GameCommand.Tsumo
         val best = choose(
             candidates = buildList {
-                addAll(setAsideCandidates(extensionRegistry))
+                addAll(setAsideCandidates(services))
                 addAll(discardCandidates())
-                addAll(declarationCandidates(extensionRegistry))
+                addAll(declarationCandidates(services))
                 addAll(selfKanCandidates())
             },
         )
@@ -299,12 +303,12 @@ internal class ExpectedValueEvaluator(
     /**
      * 規則擴充動作中說明了會打出哪張牌的候選。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 可用於宣告後捨牌比較的候選。
      */
-    private fun declarationCandidates(extensionRegistry: ExtensionGameActionAiRegistry): List<DecisionCandidate> = context.legalActions
+    private fun declarationCandidates(services: AiStrategyServices): List<DecisionCandidate> = context.legalActions
         .filterIsInstance<GameAction.Extension>()
-        .flatMap { extensionRegistry.createCandidates(it.value, context) }
+        .flatMap { services.extensionCommandCandidates(it.value, context) }
         .mapNotNull { candidate ->
             val tileId = candidate.discardTileId ?: return@mapNotNull null
             if (context.discardableTileIds?.contains(tileId) == false) return@mapNotNull null
@@ -315,12 +319,12 @@ internal class ExpectedValueEvaluator(
     /**
      * 規則擴充動作中說明了會移出手牌哪張牌的候選。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 可用於移出手牌比較的候選。
      */
-    private fun setAsideCandidates(extensionRegistry: ExtensionGameActionAiRegistry): List<DecisionCandidate> = context.legalActions
+    private fun setAsideCandidates(services: AiStrategyServices): List<DecisionCandidate> = context.legalActions
         .filterIsInstance<GameAction.Extension>()
-        .flatMap { extensionRegistry.createCandidates(it.value, context) }
+        .flatMap { services.extensionCommandCandidates(it.value, context) }
         .mapNotNull { candidate -> candidate.setAsideTileId?.let { DecisionCandidate.SetAside(it, candidate.command) } }
 
     /** 自己回合的暗槓與加槓。 */

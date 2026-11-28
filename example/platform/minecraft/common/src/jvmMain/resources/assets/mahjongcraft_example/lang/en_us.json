@@ -15,6 +15,7 @@
   "mahjongcraft_example.action.reveal_hand.description": "After drawing, reveal your hand. Your current hand and future draws stay visible until this round ends. You can keep playing; it does not change your score.",
   "mahjongcraft_example.actor.item_hint": "Use on an empty example seat to create a seated actor.",
   "mahjongcraft_example.actor.owner_hint": "Only joins rooms hosted by the player who placed it.",
+  "mahjongcraft_example.ai.cautious.name": "Cautious",
   "mahjongcraft_example.ai.tsumogiri.name": "Tsumogiri",
   "mahjongcraft_example.catalogue.basics.bonus": "Bonus Tiles and Payment",
   "mahjongcraft_example.catalogue.basics.bonus.description": "At the start of each hand, bonus kinds one fewer than the kinds in the wall are chosen and shown in the middle of the table. On a self-draw every other player pays, 10 points as standard, plus one point for each bonus kind in the winning hand. Several copies of one bonus kind count once.",

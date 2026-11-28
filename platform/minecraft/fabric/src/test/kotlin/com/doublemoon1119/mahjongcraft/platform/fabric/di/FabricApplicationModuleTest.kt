@@ -186,7 +186,7 @@ class FabricApplicationModuleTest {
             override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
                 registry.register(
                     definition = MahjongAiStrategyDefinition("example:custom_strategy") {
-                        RandomAiStrategy(koin.get<ExtensionGameActionAiRegistry>())
+                        RandomAiStrategy(it)
                     },
                 )
             }
@@ -219,7 +219,7 @@ class FabricApplicationModuleTest {
         assertFailsWith<IllegalStateException> {
             strategyRegistry.register(
                 definition = MahjongAiStrategyDefinition("example:late") {
-                    RandomAiStrategy(koin.get<ExtensionGameActionAiRegistry>())
+                    RandomAiStrategy(it)
                 },
             )
         }

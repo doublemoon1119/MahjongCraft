@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.aiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHistoryRegistries
 import kotlinx.coroutines.test.runTest
@@ -148,7 +149,7 @@ class HistoryFixturesTest {
         val runtime = HistoryFixtureRuntime.create(
             fixture = fixture,
             registries = bundledHeadlessHistoryRegistries(core),
-            extensionActions = core.gameActionAiRegistry,
+            aiStrategyServices = core.aiStrategyServices(),
             failurePolicy = ExtensionFailurePolicy.Default,
         )
         val facts = mutableListOf<HistoryFact>()

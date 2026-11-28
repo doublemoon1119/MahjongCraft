@@ -2,8 +2,10 @@ package com.doublemoon1119.mahjongcraft.ai
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
@@ -43,6 +45,9 @@ class RandomAiStrategyTest {
 
     /** 不登記額外動作的明確測試 registry。 */
     private val extensionActionRegistry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())
+
+    /** 只把擴充動作交給 [extensionActionRegistry] 轉換的執行期服務。 */
+    private val services = servicesWith(extensionActionRegistry)
 
     private val selfId = Uuid.random()
 
@@ -84,7 +89,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test responding to discard picks one of the legal actions`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val ronAction = GameAction.Ron(Uuid.random())
         val context = contextWithHand(
             hand = Hand(),
@@ -104,7 +109,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test responding to discard defaults to pass when legal actions is empty`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val reactionId = Uuid.random()
         val context = contextWithHand(
             hand = Hand(),
@@ -121,7 +126,7 @@ class RandomAiStrategyTest {
     /** 擴充反應必須從呼叫端提供的完整命令中選取，不能自行拼出沒有選牌的命令。 */
     @Test
     fun `test responding to discard uses concrete custom reaction command`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val reactionId = Uuid.random()
         val selectedTileIds = listOf(Uuid.random(), Uuid.random())
         val command = GameCommand.RespondToDiscard(
@@ -148,7 +153,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test responding to chankan picks one of the legal actions`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val ronAction = GameAction.Ron(Uuid.random())
         val context = contextWithHand(Hand(), AiDecisionPhase.RespondingToRobbing, listOf(ronAction, GameAction.Pass), reactionId = Uuid.random())
 
@@ -163,7 +168,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test responding to chankan defaults to pass when legal actions is empty`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val reactionId = Uuid.random()
         val context = contextWithHand(Hand(), AiDecisionPhase.RespondingToRobbing, emptyList(), reactionId = reactionId)
 
@@ -179,7 +184,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn always discards when only riichi and pass are legal`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val onlyTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val hand = Hand(tiles = listOf(onlyTile))
         val context = contextWithHand(hand, AiDecisionPhase.OwnTurn, listOf(RIICHI_GAME_ACTION, GameAction.Pass))
@@ -194,7 +199,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn discard picks from standing tiles and last drawn`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val standingTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.South)
         val hand = Hand(tiles = listOf(standingTile), lastDrawn = lastDrawn)
@@ -211,7 +216,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn obeys discardable tiles`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
+        val strategy = RandomAiStrategy(services, Random(1))
         val standingTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val allowedTile = FakeIdentifiedTileFactory.create(Tile.Honor.South)
         val hand = Hand(tiles = listOf(standingTile), lastDrawn = allowedTile)
@@ -233,7 +238,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn can select tsumo when legal across many trials`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(42))
+        val strategy = RandomAiStrategy(services, Random(42))
         val tile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val hand = Hand(tiles = listOf(tile))
         val results = List(200) {
@@ -250,7 +255,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn can select kan when legal across many trials`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(42))
+        val strategy = RandomAiStrategy(services, Random(42))
         val tile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val hand = Hand(tiles = listOf(tile))
         val kanAction = GameAction.Kan(GameAction.KanType.CLOSED_KAN, tile.id, emptyList())
@@ -271,7 +276,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn can select kyuushu kyuuhai when legal across many trials`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(42))
+        val strategy = RandomAiStrategy(services, Random(42))
         val tile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val hand = Hand(tiles = listOf(tile))
         val exhaustiveDrawAction = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai)
@@ -289,7 +294,7 @@ class RandomAiStrategyTest {
      */
     @Test
     fun `test own turn skips unregistered extension action`() = runTest {
-        val strategy = RandomAiStrategy(extensionActionRegistry, Random(42))
+        val strategy = RandomAiStrategy(services, Random(42))
         val tile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val hand = Hand(tiles = listOf(tile))
         val results = List(200) {
@@ -307,7 +312,7 @@ class RandomAiStrategyTest {
             register(ExtensionGameActionAiDefinition(TestExtensionAction::class) { _, _, _ -> listOf(ExtensionCommandCandidate(GameCommand.Extension(TestExtensionCommand))) })
             freeze()
         }
-        val strategy = RandomAiStrategy(registry, Random(42))
+        val strategy = RandomAiStrategy(servicesWith(registry), Random(42))
         val hand = Hand(tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East)))
         val results = List(200) {
             strategy.decideGameCommand(
@@ -320,4 +325,16 @@ class RandomAiStrategyTest {
 
         assertTrue(results.any { it == GameCommand.Extension(TestExtensionCommand) })
     }
+
+    /**
+     * 建立以 [registry] 轉換擴充動作的執行期服務。
+     *
+     * @param registry 擴充動作的轉換方式。
+     * @return 執行期服務。
+     */
+    private fun servicesWith(registry: ExtensionGameActionAiRegistry): AiStrategyServices = RegisteredAiStrategyServices(
+        moduleRegistry = MahjongModuleRegistryImpl(),
+        extensionActionRegistry = registry,
+        opponentModelRegistry = OpponentModelRegistry(),
+    )
 }

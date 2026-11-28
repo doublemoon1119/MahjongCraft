@@ -19,7 +19,7 @@ import kotlin.random.Random
  */
 fun seededRandomMoveHeadlessHistoryRegistries(seed: Int): HeadlessHistoryRegistries {
     val core = bundledCoreExtensionRegistries()
-    val strategy = RandomAiStrategy(core.gameActionAiRegistry, Random(seed))
+    val strategy = RandomAiStrategy(core.aiStrategyServices(), Random(seed))
     val strategies = object : MahjongAiStrategyRegistry by core.aiStrategyRegistry {
         override fun resolve(key: String?): MahjongAiStrategy = strategy
     }

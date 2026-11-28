@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.defaultSubmission
@@ -26,11 +26,11 @@ import kotlin.uuid.Uuid
  * - 腳本要求的動作此時不合法時，記下原因，改用預設的決定讓對局繼續。
  *
  * @property script 這次產生的腳本進度。
- * @property extensionActions 把立直等規則擴充動作轉成命令。
+ * @property services 把立直等規則擴充動作轉成命令。
  */
 class HistoryFixtureAiStrategy(
     private val script: HistoryFixtureScript,
-    private val extensionActions: ExtensionGameActionAiRegistry,
+    private val services: AiStrategyServices,
 ) : MahjongAiStrategy {
     override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand {
         val self = context.snapshot.players.first { it.id == context.selfId }
@@ -72,7 +72,7 @@ class HistoryFixtureAiStrategy(
             is HistoryFixtureAction.Discard -> handTiles(context).firstOrNull { it.tile == action.tile.tile && discardable(context, it.id) }?.let { GameCommand.Discard(it.id) }
             is HistoryFixtureAction.Riichi -> context.legalActions.filterIsInstance<GameAction.Extension>()
                 .filter { it.value.id == RiichiGameAction.Riichi.id }
-                .flatMap { extensionActions.createCandidates(it.value, context) }
+                .flatMap { services.extensionCommandCandidates(it.value, context) }
                 .firstOrNull { candidate -> handTiles(context).any { it.id == candidate.discardTileId && it.tile == action.tile.tile } }
                 ?.command
             HistoryFixtureAction.Tsumo -> GameCommand.Tsumo.takeIf { GameAction.Tsumo in context.legalActions }
@@ -80,7 +80,7 @@ class HistoryFixtureAiStrategy(
             is HistoryFixtureAction.AddedKan -> kan(context, GameAction.KanType.ADDED_KAN, action.tile.tile)
             HistoryFixtureAction.PullNorth -> context.legalActions.filterIsInstance<GameAction.Extension>()
                 .filter { it.value.id == RiichiGameAction.PullNorth.id }
-                .flatMap { extensionActions.createCandidates(it.value, context) }
+                .flatMap { services.extensionCommandCandidates(it.value, context) }
                 .firstOrNull()
                 ?.command
             HistoryFixtureAction.DeclareExhaustiveDraw -> context.legalActions.filterIsInstance<GameAction.ExhaustiveDraw>().firstOrNull()?.let { GameCommand.DeclareExhaustiveDraw(it.reason) }

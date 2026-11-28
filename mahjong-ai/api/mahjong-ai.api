@@ -1,3 +1,94 @@
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope : java/lang/Enum {
+	public static final field ALL Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+	public static final field HIGH_THREAT_ONLY Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+	public static final field NONE Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters$Companion;
+	public fun <init> ()V
+	public fun <init> (DIIDDIIDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;DZ)V
+	public synthetic fun <init> (DIIDDIIDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;DZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component10 ()D
+	public final fun component11 ()Z
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()D
+	public final fun component9 ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
+	public final fun copy (DIIDDIIDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;DZ)Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;DIIDDIIDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;DZILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAbortiveDrawWinProbability ()D
+	public final fun getAttackTurnsPerShanten ()I
+	public final fun getFutureRiskHighThreatOnly ()Z
+	public final fun getFutureRiskTiles ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
+	public final fun getHighThreatReadyProbability ()D
+	public final fun getLockedFutureRiskFactor ()D
+	public final fun getOpponentDiscardDiscount ()D
+	public final fun getPlacementStepPoints ()I
+	public final fun getRoundEndRatePerOpponent ()D
+	public final fun getTypicalAdvanceTiles ()I
+	public final fun getTypicalWaitTiles ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters$Companion {
+	public final fun getDEFAULT ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectedValueAiStrategy : com/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategy {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun decideGameCommand (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getLevel ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+	public final fun getParameters ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles : java/lang/Enum {
+	public static final field AVERAGE Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
+	public static final field SAFEST Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel$Companion;
+	public fun <init> (ZDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;ZZLcom/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth;)V
+	public final fun component1 ()Z
+	public final fun component2 ()D
+	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Lcom/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth;
+	public final fun copy (ZDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;ZZLcom/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth;)Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;ZDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;ZZLcom/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConsidersFutureRisk ()Z
+	public final fun getConsidersPlacement ()Z
+	public final fun getCountsVisibleTiles ()Z
+	public final fun getDefenseScope ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseScope;
+	public final fun getReadingDepth ()Lcom/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth;
+	public final fun getWinValueDetail ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel$Companion {
+	public final fun getADVANCED ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+	public final fun getBEGINNER ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+	public final fun getINTERMEDIATE ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+}
+
 public final class com/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPhase;Ljava/util/List;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/List;)V
 	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPhase;Ljava/util/List;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -46,6 +137,12 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPh
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices {
+	public abstract fun extensionCommandCandidates (Lcom/doublemoon1119/mahjongcraft/logic/base/ExtensionGameAction;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext;)Ljava/util/List;
+	public abstract fun opponentModel (Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/OpponentModel;
+	public abstract fun ruleModule (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;)Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;
+}
+
 public final class com/doublemoon1119/mahjongcraft/ai/api/extension/ExtensionCommandCandidate {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction$Extension;Lkotlin/uuid/Uuid;)V
 	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction$Extension;Lkotlin/uuid/Uuid;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -87,13 +184,13 @@ public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/extension
 }
 
 public final class com/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition {
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lkotlin/jvm/functions/Function0;
-	public final fun copy (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition;
+	public final fun component2 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategyDefinition;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getFactory ()Lkotlin/jvm/functions/Function0;
+	public final fun getFactory ()Lkotlin/jvm/functions/Function1;
 	public final fun getKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

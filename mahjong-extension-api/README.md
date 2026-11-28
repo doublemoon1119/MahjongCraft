@@ -40,7 +40,10 @@ subpackage, is MahjongCraft's own code and may change without notice. Package na
     `ExtensionGameCommandContext`, which declares and discards, sets a tile aside, or applies an action
     whose effect the extension defines. MahjongCraft records the history, syncs snapshots and notifies
     observers.
-  - AI strategies and opponent models use `ai.api.extension`.
+  - AI strategies and opponent models use `ai.api.extension`. A strategy factory receives
+    `AiStrategyServices`, which give the match's rule module, the opponent models and the commands for
+    rule-specific actions. To reuse the built-in expected-value strategy with other settings, use
+    `ai.api.expectation`.
   - Network and save formats for extension data use `flow.network.dto.api.extension` and
     `flow.persistence.format.api.extension`.
   - Round, history and event data that resolvers receive live in `flow.common.game.model`,

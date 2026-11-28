@@ -256,11 +256,7 @@ abstract class DebugDevelopmentAssemblyContract {
         val sources = MahjongExtensionBootstrap.registerAndFreeze(
             extensions = BundledMahjongExtensions.all + extension,
             registries = core,
-            builtIn = BuiltInMahjongExtension(
-                moduleRegistry = core.moduleRegistry,
-                extensionActionRegistry = core.gameActionAiRegistry,
-                opponentModelRegistry = core.opponentModelRegistry,
-            ),
+            builtIn = BuiltInMahjongExtension(),
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
         )
         MinecraftMahjongExtensionBootstrap.registerAndFreeze(

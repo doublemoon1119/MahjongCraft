@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.ai
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -12,11 +13,11 @@ import kotlin.uuid.Uuid
  *
  * 除了 [random] 之外沒有可變狀態。預設的 [Random.Default] 可跨執行緒使用，注入其他亂數來源時也必須可跨執行緒使用。
  *
- * @property extensionActionRegistry 將規則 extension 動作轉成可執行命令的註冊表。
+ * @property services 將規則擴充動作轉成可執行命令。
  * @property random 用於所有隨機選擇的亂數來源，測試時可注入固定種子的實例讓行為可預期。
  */
 class RandomAiStrategy(
-    private val extensionActionRegistry: ExtensionGameActionAiRegistry,
+    private val services: AiStrategyServices,
     private val random: Random = Random.Default,
 ) : MahjongAiStrategy {
     /** 隨機策略的登記識別碼。 */
@@ -65,7 +66,7 @@ class RandomAiStrategy(
         GameAction.Tsumo -> listOf(GameCommand.Tsumo)
         is GameAction.Kan -> listOf(GameCommand.Kan(type, tileId))
         is GameAction.ExhaustiveDraw -> listOf(GameCommand.DeclareExhaustiveDraw(reason))
-        is GameAction.Extension -> extensionActionRegistry.createCandidates(value, context).map { it.command }
+        is GameAction.Extension -> services.extensionCommandCandidates(value, context).map { it.command }
         else -> emptyList()
     }
 

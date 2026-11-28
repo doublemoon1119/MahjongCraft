@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import kotlin.math.pow
 

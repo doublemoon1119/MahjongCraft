@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.ai.expectation
+package com.doublemoon1119.mahjongcraft.ai.api.expectation
 
 /**
  * 期望值計算使用的估計參數。內建的三個等級都使用 [DEFAULT]，數值以 AI 對局模擬的統計結果校準。

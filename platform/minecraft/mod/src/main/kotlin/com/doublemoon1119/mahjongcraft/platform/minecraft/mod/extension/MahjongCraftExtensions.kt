@@ -100,11 +100,7 @@ internal object MahjongCraftExtensions {
                 addAll(discoveredExtensions)
             },
             registries = coreRegistries,
-            builtIn = BuiltInMahjongExtension(
-                moduleRegistry = coreRegistries.moduleRegistry,
-                extensionActionRegistry = coreRegistries.gameActionAiRegistry,
-                opponentModelRegistry = coreRegistries.opponentModelRegistry,
-            ),
+            builtIn = BuiltInMahjongExtension(),
             failurePolicy = failurePolicy,
         )
 

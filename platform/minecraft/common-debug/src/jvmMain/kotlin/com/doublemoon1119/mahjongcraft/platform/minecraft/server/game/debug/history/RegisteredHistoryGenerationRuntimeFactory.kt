@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
@@ -38,7 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
  * @property gameCommands 擴充命令 handler。
  * @property ruleDecisionResolvers 規則選擇流程，例如補花。
  * @property failurePolicy 判斷 AI 策略丟出的失敗能否改用固定結果。
- * @property extensionActions 測試牌譜的腳本 AI 把立直等規則擴充動作轉成命令。
+ * @property aiStrategyServices 測試牌譜的腳本 AI 把立直等規則擴充動作轉成命令時使用的服務。
  */
 class RegisteredHistoryGenerationRuntimeFactory(
     private val moduleRegistry: MahjongModuleRegistry,
@@ -52,7 +52,7 @@ class RegisteredHistoryGenerationRuntimeFactory(
     private val gameCommands: ExtensionGameCommandExecutorRegistry,
     private val ruleDecisionResolvers: RuleDecisionResolverRegistry,
     private val failurePolicy: ExtensionFailurePolicy,
-    private val extensionActions: ExtensionGameActionAiRegistry,
+    private val aiStrategyServices: AiStrategyServices,
 ) : HistoryGenerationRuntimeFactory,
     HistoryFixtureRuntimeFactory {
     /**
@@ -64,7 +64,7 @@ class RegisteredHistoryGenerationRuntimeFactory(
     override suspend fun createFixture(fixture: HistoryFixture): HistoryFixtureRuntime = HistoryFixtureRuntime.create(
         fixture = fixture,
         registries = registries(),
-        extensionActions = extensionActions,
+        aiStrategyServices = aiStrategyServices,
         failurePolicy = failurePolicy,
     )
 

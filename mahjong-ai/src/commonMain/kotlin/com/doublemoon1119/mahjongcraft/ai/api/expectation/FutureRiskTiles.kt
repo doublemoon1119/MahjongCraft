@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.ai.expectation
+package com.doublemoon1119.mahjongcraft.ai.api.expectation
 
 /** 可換牌的手牌估計後續風險時，假設之後打出的牌。 */
 enum class FutureRiskTiles {

@@ -78,6 +78,15 @@ is no drawn tile, it chooses the first standing tile. Reaction decisions use
 the legal actions supplied by the decision context, and rule decisions use the
 public default submission. It is an integration example, not a competitive AI.
 
+## Cautious strategy
+
+The cautious strategy reuses the built-in expected-value strategy with its own information level
+and parameters: it starts from the advanced level, also counts the risk of later discards, assumes
+the safest tiles are discarded next and treats opponents as threats sooner. The strategy factory
+receives the `AiStrategyServices` the platform passes to every strategy, which give the match's rule
+module, the opponent models and the commands for rule-specific actions such as riichi, so the
+strategy works with any installed rule.
+
 ## Hand disclosure and pose
 
 The reveal action adds the optional `HAND_REVEALED` player component. A registered pure tile effect
@@ -106,7 +115,7 @@ for shared validation.
 | Rule decision | Optional simultaneous two-tile exchange |
 | Extension action and command | Once-per-round hand reveal |
 | Typed components and tile effects | Saved bonus tiles, hand reveal and optional public tile faces |
-| AI strategy | Tsumogiri decision context |
+| AI strategy | Tsumogiri decision context and a tuned built-in expected-value strategy |
 | Network and persistence codecs | Example configuration, state, action and tile data |
 | Settlement and history presentation | Supplied by the Minecraft adapter |
 
