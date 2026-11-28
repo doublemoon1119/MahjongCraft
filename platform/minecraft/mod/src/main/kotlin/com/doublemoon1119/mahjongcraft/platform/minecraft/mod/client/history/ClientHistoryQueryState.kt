@@ -59,4 +59,11 @@ sealed interface ClientHistoryQueryState {
      * @property requestId 未送出的要求識別碼。
      */
     data class SendFailed(val requestId: String) : ClientHistoryQueryState
+
+    /**
+     * 收到的回覆過大或無法解碼而被丟棄，不等到逾時。
+     *
+     * @property requestId 被結束的要求識別碼。
+     */
+    data class Unreadable(val requestId: String) : ClientHistoryQueryState
 }

@@ -203,6 +203,21 @@ class ClientHistoryQueryCoordinator(
     }
 
     /**
+     * 某種回應過大或無法解碼而被丟棄時，結束目前同種類的要求。
+     *
+     * 被丟棄的回應讀不到識別碼，因此無法確認它屬於目前的要求；同一連線上同種類的回應通常會以同樣方式失敗，
+     * 所以直接結束目前的要求，不讓畫面等到逾時。
+     *
+     * @param kind 被丟棄的回應種類。
+     */
+    internal fun rejectResponse(kind: HistoryQueryKind) {
+        val requestId = correlation.completePending(kind) ?: return
+        pendingRoundEvents = null
+        pendingRoundState = null
+        mutableState.value = ClientHistoryQueryState.Unreadable(requestId)
+    }
+
+    /**
      * 只取消識別碼相符的待回應要求，不推進工作階段版本。
      *
      * @param requestId 要取消的要求識別碼。

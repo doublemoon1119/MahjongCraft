@@ -157,7 +157,7 @@ internal class HistoryRoundEventsScreen(
             .build()
             .also {
                 it.icon = PixelIcon.PLAY
-                it.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, ruleInstalled()))
+                it.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, replayBlockedReason()))
                 it.visible = false
                 it.clickClip = { x, y -> layout.containsCard(x, y, layout.contentTop, layout.viewportHeight) }
                 addWidget(it)
@@ -289,29 +289,39 @@ internal class HistoryRoundEventsScreen(
         refreshButton?.tooltip = tooltip
         initialButton?.active = canQuery && status == HistoryBrowseStatus.Ready
         initialButton?.tooltip = tooltip
-        val installed = ruleInstalled()
-        replayButton?.active = installed && canQuery && status == HistoryBrowseStatus.Ready
-        replayButton?.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_TOOLTIP, installed))
-        replayButtons.values.forEach { it.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, installed)) }
+        val blockedReason = replayBlockedReason()
+        replayButton?.active = blockedReason == null && canQuery && status == HistoryBrowseStatus.Ready
+        replayButton?.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_TOOLTIP, blockedReason))
+        replayButtons.values.forEach { it.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, blockedReason)) }
     }
 
     /**
-     * 這台電腦是否裝有這場對局使用的規則。沒裝時回放按鈕停用。
+     * 這場對局無法在這台電腦回放的原因。有原因時回放按鈕停用。
      *
-     * @return 裝有該規則或無從判斷時為 true。
+     * - 這台電腦沒有裝這場對局使用的規則。
+     * - 規則設定已讀到，但這台電腦無法使用。規則設定還沒讀到時無從判斷，不停用。
+     *
+     * @return 原因的翻譯鍵。可以回放或無從判斷時為 null。
      */
-    private fun ruleInstalled(): Boolean = session.ruleInstalled(session.controller.state.value.summary?.detail?.summary?.ruleId)
+    private fun replayBlockedReason(): String? {
+        val summary = session.controller.state.value.summary?.detail?.summary
+        return when {
+            !session.ruleInstalled(summary?.ruleId) -> MinecraftHistoryScreenKeys.REPLAY_RULE_NOT_INSTALLED
+            session.ruleSettingsUnusable(summary?.matchId) -> MinecraftHistoryScreenKeys.REPLAY_RULE_SETTINGS_UNUSABLE
+            else -> null
+        }
+    }
 
     /**
-     * 回放按鈕的提示框。這台電腦沒有這場對局的規則時寫出無法回放的原因。
+     * 回放按鈕的提示框。無法回放時寫出原因。
      *
      * @param descriptionKey 按鈕說明的翻譯鍵。
-     * @param installed 這台電腦是否裝有這場對局的規則。
+     * @param blockedReason 無法回放的原因翻譯鍵。可以回放時為 null。
      * @return 提示文字。
      */
-    private fun replayTooltip(descriptionKey: String, installed: Boolean): Component = ControlTooltip.description(
+    private fun replayTooltip(descriptionKey: String, blockedReason: String?): Component = ControlTooltip.description(
         description = Component.translatable(descriptionKey),
-        notice = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_RULE_NOT_INSTALLED).takeUnless { installed },
+        notice = blockedReason?.let(Component::translatable),
     )
 
     /**
@@ -461,7 +471,7 @@ internal class HistoryRoundEventsScreen(
         val pointerY = if (pointerInside) mouseY else OFFSCREEN_POINTER
         var tooltip: List<Component>? = null
         val canQuery = session.controller.canQueryRound()
-        val canReplay = canQuery && ruleInstalled()
+        val canReplay = canQuery && replayBlockedReason() == null
         cards.forEach { card ->
             if (top + card.height >= layout.contentTop && top < layout.contentBottom) {
                 val hovered = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), top, card.height - 4)

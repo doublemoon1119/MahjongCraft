@@ -1026,6 +1026,10 @@ internal class HistoryBrowseController(
                 if (result.requestId != request.requestId) return
                 fail(HistoryBrowseFailure.SEND_FAILED)
             }
+            is ClientHistoryQueryState.Unreadable -> {
+                if (result.requestId != request.requestId) return
+                fail(HistoryBrowseFailure.UNREADABLE_RESPONSE)
+            }
             else -> return
         }
         finish()

@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.Cli
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.ClientHistoryChatEntryStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.ClientHistoryQueryCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.ClientHistoryQuerySettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryQueryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
@@ -186,8 +187,16 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.historyQuerySettings.registerClientReceiver(json, historyQuerySettings::apply)
         val historyArchiveStatus = koin.get<ClientHistoryArchiveStatusCoordinator>()
         val historyChatEntries = koin.get<ClientHistoryChatEntryStore>()
-        MahjongChannels.historyListResponse.registerClientReceiver(json, historyQueries::applyList)
-        MahjongChannels.historySummaryResponse.registerClientReceiver(json, historyQueries::applySummary)
+        MahjongChannels.historyListResponse.registerClientReceiver(
+            json = json,
+            onRejected = { historyQueries.rejectResponse(HistoryQueryKind.LIST) },
+            handler = historyQueries::applyList,
+        )
+        MahjongChannels.historySummaryResponse.registerClientReceiver(
+            json = json,
+            onRejected = { historyQueries.rejectResponse(HistoryQueryKind.SUMMARY) },
+            handler = historyQueries::applySummary,
+        )
         MahjongChannels.aiCharacterHistory.registerClientReceiver(json) { payload ->
             if (!historyQueries.acceptsCharacterAppearance(payload.requestId, payload.matchId) || payload.players.size > AiCharacterSyncPayload.MAX_PLAYERS) return@registerClientReceiver
             try {
@@ -198,9 +207,21 @@ class MahjongCraftClientBootstrap(
                 logger.warn("Rejected invalid historical character appearance", cause)
             }
         }
-        MahjongChannels.historyRuleSettingsResponse.registerClientReceiver(json, historyQueries::applyRuleSettings)
-        MahjongChannels.historyRoundEventsResponse.registerClientReceiver(json, historyQueries::applyRoundEvents)
-        MahjongChannels.historyRoundStateResponse.registerClientReceiver(json, historyQueries::applyRoundState)
+        MahjongChannels.historyRuleSettingsResponse.registerClientReceiver(
+            json = json,
+            onRejected = { historyQueries.rejectResponse(HistoryQueryKind.RULE_SETTINGS) },
+            handler = historyQueries::applyRuleSettings,
+        )
+        MahjongChannels.historyRoundEventsResponse.registerClientReceiver(
+            json = json,
+            onRejected = { historyQueries.rejectResponse(HistoryQueryKind.ROUND_EVENTS) },
+            handler = historyQueries::applyRoundEvents,
+        )
+        MahjongChannels.historyRoundStateResponse.registerClientReceiver(
+            json = json,
+            onRejected = { historyQueries.rejectResponse(HistoryQueryKind.ROUND_STATE) },
+            handler = historyQueries::applyRoundState,
+        )
         MahjongChannels.historyArchiveStatusResponse.registerClientReceiver(json, historyArchiveStatus::apply)
         val networkRegistries = koin.get<NetworkDtoRegistries>()
         val stateStore = koin.get<ClientMahjongStateStore>()

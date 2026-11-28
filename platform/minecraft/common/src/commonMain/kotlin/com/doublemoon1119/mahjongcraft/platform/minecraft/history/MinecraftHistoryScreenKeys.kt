@@ -209,6 +209,9 @@ object MinecraftHistoryScreenKeys {
     /** 查詢失敗：客戶端逾時。 */
     const val FAILURE_CLIENT_TIMEOUT = "mahjongcraft.history_screen.failure.client_timeout"
 
+    /** 查詢失敗：收到的回覆無法讀取。 */
+    const val FAILURE_UNREADABLE_RESPONSE = "mahjongcraft.history_screen.failure.unreadable_response"
+
     /** 保存狀態：保存中。 */
     const val ARCHIVE_STATUS_PENDING = "mahjongcraft.history_screen.archive_status.pending"
 
@@ -793,6 +796,9 @@ object MinecraftHistoryScreenKeys {
 
     /** 這台電腦沒有裝這場對局使用的規則，無法回放的說明。 */
     const val REPLAY_RULE_NOT_INSTALLED = "mahjongcraft.history_screen.replay.rule_not_installed"
+
+    /** 這台電腦裝有規則但無法使用這場對局的規則設定，無法回放的說明。 */
+    const val REPLAY_RULE_SETTINGS_UNUSABLE = "mahjongcraft.history_screen.replay.rule_settings_unusable"
 
     /** 這一步的牌桌擺不出來時的說明。 */
     const val REPLAY_ARRANGEMENT_FAILED = "mahjongcraft.history_screen.replay.arrangement_failed"

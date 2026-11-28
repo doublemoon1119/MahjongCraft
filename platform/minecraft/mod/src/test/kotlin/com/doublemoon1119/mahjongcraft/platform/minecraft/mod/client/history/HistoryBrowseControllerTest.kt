@@ -772,6 +772,18 @@ class HistoryBrowseControllerTest {
         assertEquals(HistoryBrowseStatus.Ready, controller.state.value.list.status)
     }
 
+    /** 回覆無法讀取時立即標示 UNREADABLE_RESPONSE，不等到逾時。 */
+    @Test
+    fun `an unreadable response fails the query without waiting for the timeout`() = runTest {
+        val transport = FakeHistoryQueryTransport()
+        val controller = controller(transport)
+        controller.open()
+        runCurrent()
+        transport.emit(ClientHistoryQueryState.Unreadable(transport.listRequests.last().requestId))
+        runCurrent()
+        assertEquals(HistoryBrowseStatus.Failed(HistoryBrowseFailure.UNREADABLE_RESPONSE), controller.state.value.list.status)
+    }
+
     /** session 清除會關閉瀏覽、清空內容並丟棄遲到回應。 */
     @Test
     fun `test session clear closes and discards content`() = runTest {

@@ -99,6 +99,20 @@ class ClientHistoryQueryCoordinatorTest {
         assertFalse(coordinator.cancel(requestId))
     }
 
+    /** 同種類的回應被丟棄時立即結束目前要求，不等到逾時；其他種類的丟棄不影響目前要求。 */
+    @Test
+    fun `a rejected response ends the pending request of the same kind`() {
+        val coordinator = ClientHistoryQueryCoordinator(FakeHistoryQuerySender(), ClientHistoryQuerySettings())
+        val requestId = coordinator.querySummary(HistorySummaryRequestDto("caller-id", "match-id", scope = HistoryQueryScopeDto.OWN))
+
+        coordinator.rejectResponse(HistoryQueryKind.LIST)
+        assertEquals(ClientHistoryQueryState.Loading(requestId), coordinator.state.value)
+
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY)
+        assertEquals(ClientHistoryQueryState.Unreadable(requestId), coordinator.state.value)
+        assertFalse(coordinator.cancel(requestId))
+    }
+
     /** 取消相符要求後回到閒置狀態，且不推進工作階段版本。 */
     @Test
     fun `test matching cancellation returns idle without session change`() {

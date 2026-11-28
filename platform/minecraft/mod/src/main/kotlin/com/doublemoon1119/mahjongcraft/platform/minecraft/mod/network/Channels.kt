@@ -115,7 +115,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
     /** 收送封包使用的頻道識別碼。 */
     val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_CLIENT) }
 
-    /** 記錄丟棄過大回應的 logger。 */
+    /** 記錄丟棄過大或無法解碼的回應的 logger。 */
     private val logger = mahjongCraftLogger(S2CChannel::class)
 
     /** 這個頻道是否已以警告記錄過丟棄過大的回應。之後改用 debug，避免洗版。 */
@@ -142,10 +142,30 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
      * @param json 線路序列化設定。
      * @param handler 主執行緒上的接收處理。
      */
-    fun registerClientReceiver(json: NetworkJson, handler: (T) -> Unit) {
+    fun registerClientReceiver(json: NetworkJson, handler: (T) -> Unit) = registerClientReceiver(json = json, onRejected = null, handler = handler)
+
+    /**
+     * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，連線已切換時不套用舊回覆。
+     *
+     * 回覆過大或無法解碼時：
+     * - 有 [onRejected] 時記錄警告並在主執行緒上呼叫它，讓等待回覆的畫面立刻得知，不必等到逾時。
+     * - 沒有 [onRejected] 時，過大的回覆只記錄診斷，解碼失敗照常拋出。
+     *
+     * @param json 線路序列化設定。
+     * @param onRejected 回覆過大或無法解碼而被丟棄時，在主執行緒上的處理。
+     * @param handler 主執行緒上的接收處理。
+     */
+    fun registerClientReceiver(json: NetworkJson, onRejected: (() -> Unit)?, handler: (T) -> Unit) {
         ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
+            val client = Minecraft.getInstance()
+
+            /** 在主執行緒上通知丟棄。連線已切換時不通知。 */
+            fun reject() {
+                if (onRejected != null) client.execute { if (client.connection === connection) onRejected() }
+            }
             if (maxPayloadBytes != null && buf.readableBytes() > maxPayloadBytes + MAX_STRING_PREFIX_BYTES) {
                 reportOversized(buf.readableBytes(), maxPayloadBytes)
+                reject()
                 return@registerClientReceiver
             }
             val raw = buf.readUtf(MAX_PAYLOAD_LENGTH)
@@ -153,12 +173,22 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
                 val rawBytes = raw.toByteArray(Charsets.UTF_8).size
                 if (rawBytes > maxPayloadBytes) {
                     reportOversized(rawBytes, maxPayloadBytes)
+                    reject()
                     return@registerClientReceiver
                 }
             }
-            val client = Minecraft.getInstance()
             client.execute {
-                if (client.connection === connection) handler(json.decodeFromString(serializer, raw))
+                if (client.connection !== connection) return@execute
+                val value = try {
+                    json.decodeFromString(serializer, raw)
+                } catch (error: IllegalArgumentException) {
+                    // kotlinx.serialization 的解碼失敗與 DTO 的建構檢查都是 IllegalArgumentException。
+                    if (onRejected == null) throw error
+                    logger.warn("Dropped a message on {} that could not be decoded", channelId, error)
+                    onRejected()
+                    return@execute
+                }
+                handler(value)
             }
         }
     }

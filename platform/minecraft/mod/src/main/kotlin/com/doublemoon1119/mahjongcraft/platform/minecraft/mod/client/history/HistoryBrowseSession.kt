@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
@@ -114,6 +115,9 @@ internal class HistoryBrowseSession(
     /** 本次瀏覽中每位玩家獨立的手牌顯示選擇。 */
     private val handSorting = HistoryHandSorting()
 
+    /** 記錄規則設定無法使用的 logger。 */
+    private val logger = mahjongCraftLogger(HistoryBrowseSession::class)
+
     /** 上次解析的規則設定，避免每幀重複解碼。 */
     private var moduleConfig: GameConfigDto? = null
 
@@ -200,13 +204,40 @@ internal class HistoryBrowseSession(
      * 取得這場對局的規則模組，供牌桌場景擺牌。
      *
      * @param state 目前歷史桌況。
-     * @return 規則模組。規則設定還沒讀到或無法解碼時為 null。
+     * @return 規則模組。規則設定還沒讀到或無法使用時為 null。
      */
-    fun ruleModule(state: HistoryRoundStateDto): MahjongRuleModule<*>? {
-        val config = controller.state.value.ruleSettings?.takeIf { it.matchId == state.identity.matchId }?.config
+    fun ruleModule(state: HistoryRoundStateDto): MahjongRuleModule<*>? = ruleModule(state.identity.matchId)
+
+    /**
+     * 這場對局的規則設定已讀到，但這台電腦無法使用，例如規則或擴充的版本與伺服器不同。
+     *
+     * @param matchId 對局 ID。沒有選取對局時為 null。
+     * @return 規則設定已讀到卻換不成規則模組時為 true。還沒讀到時為 false。
+     */
+    fun ruleSettingsUnusable(matchId: String?): Boolean {
+        if (matchId == null) return false
+        val settings = controller.state.value.ruleSettings?.takeIf { it.matchId == matchId } ?: return false
+        return settings.status == HistoryBrowseStatus.Ready && ruleModule(matchId) == null
+    }
+
+    /**
+     * 取得對局的規則模組。同一份規則設定只解析一次，無法使用時記錄一次原因。
+     *
+     * @param matchId 對局 ID。
+     * @return 規則模組。規則設定還沒讀到或無法使用時為 null。
+     */
+    private fun ruleModule(matchId: String): MahjongRuleModule<*>? {
+        val config = controller.state.value.ruleSettings?.takeIf { it.matchId == matchId }?.config
         if (config != moduleConfig) {
             moduleConfig = config
-            cachedModule = config?.let { runCatching { moduleRegistry.getModule(it.toDomain(networkRegistries).ruleConfig) }.getOrNull() }
+            cachedModule = config?.let { dto ->
+                try {
+                    moduleRegistry.getModule(dto.toDomain(networkRegistries).ruleConfig)
+                } catch (error: RuntimeException) {
+                    logger.warn("The rule settings of history match {} cannot be used in this game", matchId, error)
+                    null
+                }
+            }
         }
         return cachedModule
     }

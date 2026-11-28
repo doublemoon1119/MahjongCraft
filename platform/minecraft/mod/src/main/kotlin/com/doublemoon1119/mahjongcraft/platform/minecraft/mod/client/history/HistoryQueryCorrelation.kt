@@ -53,6 +53,20 @@ internal class HistoryQueryCorrelation {
     }
 
     /**
+     * 結束目前指定種類的要求，用於這種回應被丟棄而無法配對識別碼時。
+     *
+     * @param kind 被丟棄的回應種類。
+     * @return 被結束的要求識別碼。目前沒有這種要求時為 null。
+     */
+    fun completePending(kind: HistoryQueryKind): String? {
+        val requestId = pendingId ?: return null
+        if (pendingKind != kind) return null
+        pendingId = null
+        pendingKind = null
+        return requestId
+    }
+
+    /**
      * 只取消目前相同識別碼的要求。
      *
      * @param requestId 要取消的要求識別碼。
