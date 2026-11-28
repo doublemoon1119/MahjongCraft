@@ -9,8 +9,9 @@ It is not a Gradle project: each version's example mod module, the
 [Minecraft 1.20.1 mod example](../v1.20.1/mod/README.md) and the
 [Minecraft 1.21.1 mod example](../v1.21.1/mod/README.md), compiles it together with its own sources against
 vanilla Minecraft only, so using a loader API fails its build. Each loader's example adapter, such as the
-[shared Fabric example](../fabric/README.md) built for each version and the
-[Forge 1.20.1 example](../v1.20.1/forge/README.md), compiles these sources together with its own and packages
+[shared Fabric example](../fabric/README.md) built for each version, the
+[Forge 1.20.1 example](../v1.20.1/forge/README.md) and the
+[NeoForge 1.21.1 example](../v1.21.1/neoforge/README.md), compiles these sources together with its own and packages
 them into one mod.
 
 It also lists what the example registers: blocks, items, entity types, the table block entity type,
@@ -19,8 +20,8 @@ written against two small interfaces, `ExampleRegistrar` and `ExampleRendererReg
 loader's example adapter implements them. Objects created during registration become available only
 after the adapter has written them to the registry.
 
-These two interfaces belong to the example, not to MahjongCraft. They exist only so that the Fabric
-and Forge examples share one list of content. A mod for a single loader registers its content the
+These two interfaces belong to the example, not to MahjongCraft. They exist only so that the Fabric,
+Forge and NeoForge examples share one list of content. A mod for a single loader registers its content the
 usual way for that loader, such as Fabric's `Registry.register` or Forge's `DeferredRegister`.
 
 Calls whose API differs between Minecraft versions go through the example's own `vanilla` package:

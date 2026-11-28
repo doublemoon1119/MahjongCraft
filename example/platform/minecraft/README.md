@@ -94,17 +94,15 @@ Successful compilation alone is not evidence that a rule or another extension ca
 
 The loader-specific entries are the Fabric
 [`ExampleMod.kt`](fabric/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/fabric/ExampleMod.kt), shared by
-every Minecraft version, and the Forge 1.20.1
-[`ExampleMod.kt`](v1.20.1/forge/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/forge/ExampleMod.kt),
+every Minecraft version, the Forge 1.20.1
+[`ExampleMod.kt`](v1.20.1/forge/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/forge/ExampleMod.kt)
+and the NeoForge 1.21.1
+[`ExampleMod.kt`](v1.21.1/neoforge/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/neoforge/ExampleMod.kt),
 and the observer test shared by every version and loader is
 [`ExampleGameEventChatTest.kt`](mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/mod/event/ExampleGameEventChatTest.kt).
 The shared Minecraft registration and its test are
 [`ExampleMinecraftMahjongExtension.kt`](common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExampleMinecraftMahjongExtension.kt)
 and [`ExampleMinecraftRegistrationTest.kt`](common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExampleMinecraftRegistrationTest.kt).
-
-The Fabric 1.20.1 packaged dedicated-server startup smoke test has already passed.
-It does not establish support for other adapters or replace the manual
-checks above or prove every world interaction.
 
 ## Furniture and Events
 
@@ -133,9 +131,8 @@ matches stop notifying, events are not replayed after registration, and old-sess
 discarded. A start is not guaranteed to have a matching end. An aborted match is shown separately
 from a normally completed match. Do not use debug commands for the ordinary event-delivery check.
 
-The example demonstrates usable seat APIs. The public API ABI check records the seating
-contracts for the adapter being verified; it does not promise compatibility with another version
-or loader, and it does not cover unrelated rule, AI or appearance types.
+The seat APIs the example uses are part of MahjongCraft's protected public API. Each Minecraft
+version records its own signatures; that does not promise compatibility with another version.
 
 ### Place a seat for a standing bot
 
@@ -153,9 +150,9 @@ is registered separately and remains responsible for validating the actual sitti
 
 ## Example Actors and Benches
 
-The current Fabric 1.20.1 adapter demonstrates a mod-owned actor using the vanilla armor-stand model.
-It does not turn ordinary armor stands into Mahjong players or use the product's debug adapter.
-Other version/loader adapters need their own native registration and checks.
+Every adapter demonstrates a mod-owned actor using the vanilla armor-stand model; its code is shared
+by every Minecraft version and loader. It does not turn ordinary armor stands into Mahjong players or
+use the product's debug adapter.
 
 1. Take **Example Actor** and a chair, bench or cushion from the example creative tab.
 2. Create a room at a table. Use the actor item on an empty example seat at any standard table side.
@@ -231,8 +228,7 @@ Two matching copies of the same rank count once. The win panel lists the bonus p
 The shared [prop describer](common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingTableProps.kt)
 reads the saved selection. It also requests one custom gold hand-reveal token per revealed player.
 Both kinds use the same central layout. The public tile kind comes from MahjongCraft; the token's
-native kind, entity and renderer belong entirely to the example. The Minecraft 1.20.1 example registers
-them in
+native kind, entity and renderer belong entirely to the example, which registers them in
 [`ExampleNativeMahjongExtension`](mod/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/mod/ExampleNativeMahjongExtension.kt).
 
 To see these props in game, use a disposable example world:

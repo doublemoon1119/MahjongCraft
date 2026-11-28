@@ -129,9 +129,9 @@ presented: `mahjongcraft_example:pairing/reveal_hand`. The hand-reveal command i
 a separate ID because it is a different serialized type.
 
 The example is not a released compatibility surface. Changing its development
-IDs does not add aliases or migrations for old development data. The event and
-seating APIs have explicit public baselines; this rule and its AI remain outside
-that guarantee.
+IDs does not add aliases or migrations for old development data. MahjongCraft's
+public API has signature baselines; this example's own rule and AI are not part
+of that guarantee.
 
 See the [Minecraft example guide](../platform/minecraft/README.md) for build,
 run and isolation instructions.

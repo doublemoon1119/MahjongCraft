@@ -34,12 +34,12 @@ kind of change you are making; the rules in them apply even when this file does 
 - If it fails on ktlint violations, run `./gradlew ktlintFormat` to auto-fix them instead of fixing
   them by hand.
 - Run `./gradlew detektAll` before committing. It runs detekt with type resolution, limited to the rules
-  enabled in `config/detekt/detekt.yml` (KDoc layout, unnecessary fully qualified names, unused private
-  declarations, coroutine handling such as rethrowing a caught cancellation, exception handling such as
-  keeping the cause when wrapping an exception, and likely bugs such as unnecessary null checks or formatting
-  that depends on the system locale). `build` does not run detekt, and detekt does not auto-fix; fix the reported
-  code, or suppress an intentional exception at the declaration with `@Suppress("RuleName")` and a comment
-  stating the reason.
+  enabled in `config/detekt/detekt.yml` (KDoc layout, named arguments in calls that span several lines,
+  unnecessary fully qualified names, unused private declarations, coroutine handling such as rethrowing a
+  caught cancellation, exception handling such as keeping the cause when wrapping an exception, and likely
+  bugs such as unnecessary null checks or formatting that depends on the system locale). `build` does not
+  run detekt, and detekt does not auto-fix; fix the reported code, or suppress an intentional exception at
+  the declaration with `@Suppress("RuleName")` and a comment stating the reason.
 - `./gradlew build` also verifies the Minecraft language files (`platform/minecraft/common/.../lang/`)
   are sorted by translation key. If it fails, run `./gradlew sortMinecraftLangFiles` to auto-fix instead
   of reordering entries by hand. This check reads that fixed directory directly and always runs
@@ -80,7 +80,7 @@ kind of change you are making; the rules in them apply even when this file does 
     - `ci`: Changes to CI/CD configuration and scripts
   - Example:
     ```
-    feat(application-server): implement AddAiPlayerUseCase
+    feat(flow-server): implement AddAiPlayerUseCase
 
     Add a new use case that allows the room host to add an AI player.
     The AI player receives a generated UUID and is automatically marked

@@ -62,60 +62,8 @@ Built-in registrations belong to `BuiltInNativeMahjongExtension`; the bootstrap 
 construct replacement registries or provide a reduced initialization path for tests.
 Failure aborts startup without rolling back completed layers or retrying partial registration.
 
-## Mahjong tables
+## Mahjong tables and seats
 
-A Fabric table implements the [common table contract](../common/README.md#table-contract) on its
-controller block entity and `MahjongTableStructureBlock` on every block of the table, including the
-controller, which returns its own position. MahjongCraft uses the structure block to find the table
-when any of its blocks is broken; the break policy then applies to the whole table.
-
-The table's own callbacks call `MahjongTables`; no built-in table class needs to be extended:
-
-```kotlin
-override fun use(/* ... */): InteractionResult = MahjongTables.interact(world, pos, state, player)
-
-// In the controller block; pos is the controller position.
-override fun onRemove(state: BlockState, world: Level, pos: BlockPos, newState: BlockState, moved: Boolean) {
-    if (!state.`is`(newState.block)) MahjongTables.onControllerRemoved(world, pos)
-    super.onRemove(state, world, pos, newState, moved)
-}
-```
-
-Call `onControllerRemoved` once per removal, while the controller block entity still exists.
-The block entity forwards the state to `readNbt` and `writeNbt` from its own save and load methods;
-MahjongCraft chooses the NBT keys. `MahjongTables.playSpaceCells` lists the play layer for checking
-a model during design. These functions are specific to Fabric; another loader provides its own.
-
-## Seat providers
-
-Fabric integrations can register a fixed-seat provider through
-`SeatProviderRegistrar`. Register an ID in the integration's namespace during extension
-initialization; MahjongCraft freezes the registry once every extension has registered:
-
-```kotlin
-registry.register(RegisteredSeatProvider("example:furniture", provider, priority = 0))
-```
-
-The provider resolves only the requested table seat. It may recognize a block, an entity, or a
-particular slot on a multi-seat object, but it must not scan for a replacement chair or claim a
-foreign passenger. The returned `SeatTarget` must expose a stable `SeatIdentity`, finite
-geometry, occupancy inspection, and a revalidated `trySit` operation.
-
-Seat providers run on the server thread and own the Minecraft-specific work: checking loaded
-chunks and collision space, moving the rider, and creating or removing only resources owned by
-the provider. A normal refusal must leave the rider unchanged. If another passenger occupies
-the target, return `OCCUPIED`; if space is blocked, return `BLOCKED` or `FAILED` as appropriate.
-
-The registry is a Fabric API. An integration targeting another loader must use that loader's
-corresponding registry and adapter. MahjongCraft does not
-maintain compatibility adapters for every furniture mod, and registering a provider does not
-grant permission to remove or control entities owned by another mod.
-
-Opening a game currently resolves online players only; world AI representatives are a separate
-integration. Built-in stools accept riders already in their world. Cross-world players may use
-the checked standing fallback, but are not first teleported into a stool to attempt mounting.
-Non-player cross-world transfer remains the responsibility of the entity's lifecycle adapter.
-
-Provider exceptions stop automatic seating for that rider because occupancy could not be
-confirmed. Other riders are still processed. Recovery is deliberately limited: MahjongCraft
-does not forcibly remove an unknown vehicle or search the world for another safe position.
+Table hooks and seat providers work the same on every loader. See
+[Mahjong tables](../mod/README.md#mahjong-tables) and [Seat providers](../mod/README.md#seat-providers)
+in the shared Minecraft mod sources.

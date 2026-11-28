@@ -41,7 +41,7 @@ sealed interface PresentationValue {
     ) : PresentationValue
 
     /**
-     * 玩家識別快照。renderer 可安全顯示 FACE 與名稱，不需要接觸 PlayerEntity。
+     * 玩家識別快照。renderer 可安全顯示 FACE 與名稱，不需要接觸 `Player`。
      *
      * @property playerId 玩家 ID。
      * @property displayName 顯示名稱。

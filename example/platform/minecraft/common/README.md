@@ -7,7 +7,8 @@ settlement text, tile appearance and character descriptions through public exten
 
 Translations are provided in Traditional Chinese, Simplified Chinese, English and Japanese.
 Shared resources also provide the furniture models, names, creative-tab title and event-chat labels.
-The furniture models reuse vanilla oak and blue-wool textures; native behavior belongs to the loader.
+The furniture models reuse vanilla oak and blue-wool textures; native behavior belongs to the
+[shared Minecraft example](../mod/README.md).
 The rule contributes only its own settings; MahjongCraft adds shared turn and spectating settings.
 The rule-decision time setting is present only while the optional two-tile exchange is enabled.
 
@@ -34,7 +35,7 @@ These shared registrations do not depend on a particular Minecraft version or lo
 A translated label supplies display text; it does not implement the underlying rule or action.
 Keep the rule and action IDs aligned with the platform-independent extension, and keep translation
 keys separate from those IDs. Native prop kinds, furniture and event-chat output belong to the
-loader adapter; follow the [parent guide](../README.md) to that adapter's documentation.
+[shared Minecraft example](../mod/README.md), which calls Minecraft but no loader API.
 
 ## Multi-choice Room Setting
 
@@ -50,10 +51,8 @@ The presentation maps explicit namespaced option IDs to those values and transla
 it does not add a second generic settings payload. See
 [`ExamplePairingGameConfigPresentation.kt`](src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/room/ExamplePairingGameConfigPresentation.kt).
 
-The default wall now contains all eight ranks for every supported player count.
-This changes the previous smaller two- and three-player default walls.
-The example's stored configuration has a required selection field. Older development
-saves without it are rejected safely; their format version is unchanged before release.
+The default wall contains all eight ranks for every supported player count.
+The example's stored configuration has a required selection field.
 
 ## Tile Resources
 
@@ -87,7 +86,7 @@ and [`ExampleTileResourcesTest.kt`](src/jvmTest/kotlin/com/doublemoon1119/mahjon
 The tile model inherits the standard parent at
 [`mahjong_tile_base.json`](../../../../platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/models/item/mahjong_tile_base.json).
 Furniture model JSON belongs to the example namespace and reuses vanilla oak-plank and blue-wool
-textures; the loader module supplies their native behavior.
+textures; the shared Minecraft example supplies their native behavior.
 
 ## Tile Corner Labels
 
@@ -108,9 +107,6 @@ Register them in `MinecraftMahjongExtension.registerTileLabels` with a `TileLabe
 Register labels during extension initialization. A duplicate asset key or registration after the
 registry is frozen is rejected. A tile without a registered label simply has no corner text.
 Label positions follow the standard tile model; this callback does not change tile geometry.
-
-This callback is usable by extensions, but it is not part of the ABI-protected surfaces listed in the
-[public API compatibility guide](../../../../docs/contributing/extensions-and-registries.md#public-api-compatibility).
 
 The inverted one-character tile uses a red `1` at the top left and no text at the top right.
 Its `forced` flag stays at the default `false`, so the hint follows the player's label setting.

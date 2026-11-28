@@ -37,7 +37,7 @@ require-forge-loader = "[47,)"
 require-forge-kotlinforforge = "[4.13,)"
 
 # 開發執行時可選載入的相容測試模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得；
-# ModMenu 同時是 ModMenu 整合的編譯依賴，但不打包。
+# ModMenu 與 Iris 同時是編譯依賴（ModMenu 整合與光影陰影 pass 的檢查），但不打包。
 mod-menu = "7.2.2"
 iris = "1.7.6+1.20.1"
 sodium = "mc1.20.1-0.5.13-fabric"

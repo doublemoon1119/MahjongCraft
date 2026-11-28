@@ -136,8 +136,10 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 
 ## Rule Decision Windows
 
-- A rule decision resolver is asked at four timings, and returns a step only when players should choose:
+- A rule decision resolver is asked at five timings, and returns a step only when players should choose:
   - `ROUND_START`: after the deal; play starts once the window closes.
+  - `DRAW_FOLLOW_UP`: after the rule's follow-ups to a draw, such as replacing flower tiles, have been
+    applied and before ordinary play resumes; the rule finishes those follow-ups once the window closes.
   - `BEFORE_EXHAUSTIVE_DRAW`: the wall has run out and before the ordinary draw is settled; the draw is
     settled once the window closes.
   - `WIN_CONTINUES`: after a win that does not end the round; the remaining players continue once the
@@ -145,7 +147,7 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   - `ROUND_END`: after the round is settled; the next round, or the end of the match, follows once the
     window closes.
 - Return `null` for every timing the rule does not use. A resolver that only checks its own options and
-  ignores the timing opens the same choice at all four.
+  ignores the timing opens the same choice at every one of them.
 - A window holds every step from opening until the last step resolves. Each step gets its own window ID;
   a submission naming another window is rejected, even when the step ID repeats. Do not rely on step IDs
   to tell one round's choice from the next.
@@ -340,7 +342,7 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   are robbed or cancelled. Player changes plus the pot deposit must add up to zero; keep the pot balance
   in a table component and pay it out from the rule's settlement.
 - `onPlayerDrew`, `onPlayerDiscarded`, `onPlayerDeclinedWin`, `beforeDiscardClaimed` and
-  `onMeldClaimed` return player-component patches; `onMeldClaimed` keys them by player ID. A hook
+  `onMeldCompleted` return player-component patches; `onMeldCompleted` keys them by player ID. A hook
   cannot change scores, hands or discards; use the scoring policy or a declaration cost instead.
 
 ## Koin Registration
