@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
@@ -118,7 +119,7 @@ class BundledMahjongExtensionsTest {
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry(),
             ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
             winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
-            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(componentRegistry),
+            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
             gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
         )
     }

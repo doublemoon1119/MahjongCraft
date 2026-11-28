@@ -25,3 +25,14 @@ fun interface ExtensionFailurePolicy {
         }
     }
 }
+
+/**
+ * 判斷同步呼叫擴充程式碼時拋出的 [failure] 能否隔離。
+ *
+ * 同步呼叫不在協程中執行，擴充丟出的取消例外不代表呼叫端被取消，與可以隔離的失敗一樣處理。
+ * 其他失敗依 [ExtensionFailurePolicy.isIsolatable] 判斷。
+ *
+ * @param failure 呼叫擴充程式碼時拋出的失敗。
+ * @return 可以記錄後改用失敗處理繼續執行時為 true。
+ */
+fun ExtensionFailurePolicy.isIsolatableInSynchronousCall(failure: Throwable): Boolean = failure is CancellationException || isIsolatable(failure)

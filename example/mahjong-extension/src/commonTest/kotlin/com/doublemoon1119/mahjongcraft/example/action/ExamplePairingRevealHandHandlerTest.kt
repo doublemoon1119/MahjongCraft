@@ -207,7 +207,6 @@ class ExamplePairingRevealHandHandlerTest {
                     postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                     eventPublisher = events,
                     presentationPublisher = presentations,
-
                     componentRegistry = componentRegistry,
                 ),
             )

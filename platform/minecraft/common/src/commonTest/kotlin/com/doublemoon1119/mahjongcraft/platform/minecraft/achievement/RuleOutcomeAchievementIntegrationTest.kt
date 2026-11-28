@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPu
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
@@ -69,7 +71,7 @@ class RuleOutcomeAchievementIntegrationTest {
             BundledRiichiExtension.registerPostReactionRoundOutcomeResolvers(this)
             freeze()
         }
-        val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+        val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
@@ -85,7 +87,7 @@ class RuleOutcomeAchievementIntegrationTest {
         repository.updateGame(game.id, history = { _, _, _ -> emptyList() }) { game to Unit }
 
         val result = useCase(game.id)
-        assertTrue(result is Outcome.Success && result.value?.id == RiichiRoundOutcomeIds.NAGASHI_MANGAN)
+        assertTrue(result is Outcome.Success && result.value?.outcome?.id == RiichiRoundOutcomeIds.NAGASHI_MANGAN)
         val facts = assertNotNull(submitted.lastOrNull())
         val winnerId = game.tableState.players.first().id
         assertAchievements(

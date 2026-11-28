@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSett
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
@@ -132,7 +133,7 @@ internal class SimulationRuntime(
     }
 
     /** 胡牌詳情。 */
-    private val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+    private val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
         BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
         BundledTaiwanExtension.registerWinSettlementDetailResolvers(this)
         freeze()
@@ -195,7 +196,6 @@ internal class SimulationRuntime(
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
     )
@@ -211,7 +211,6 @@ internal class SimulationRuntime(
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
         declareTsumoUseCase = DeclareTsumoUseCase(
@@ -223,7 +222,6 @@ internal class SimulationRuntime(
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
         declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
@@ -238,7 +236,6 @@ internal class SimulationRuntime(
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
         respondToRobbingUseCase = RespondToRobbingUseCase(
@@ -250,7 +247,6 @@ internal class SimulationRuntime(
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
         declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher),
@@ -285,7 +281,6 @@ internal class SimulationRuntime(
         gameActionRouter = router,
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
-        winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
         declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher),
         resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
             gameRepository = gameRepository,

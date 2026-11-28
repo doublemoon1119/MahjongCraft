@@ -345,6 +345,29 @@ class GameEventDeliveryTest {
         assertSame(assertNotNull(publicBatch), internalBatch)
     }
 
+    /** 交易內的和牌詳情無法取得時，公開事件照常交付，但這筆交易不交給內建成果。 */
+    @Test
+    fun `unavailable win details suppress only built in processing for that batch`() {
+        val scheduler = ManualScheduler()
+        var delivered = false
+        var builtInCalled = false
+        val delivery = delivery(scheduler, endpoint { _, _ -> delivered = true })
+        val session = delivery.startSession()
+        val facts = startFacts()
+
+        delivery.onCommitted(
+            sessionId = session,
+            sequence = 1,
+            facts = facts.copy(facts = facts.facts.map { it.copy(extensionDataUnavailable = true) }),
+            onBatchDelivered = { builtInCalled = true },
+        )
+        delivery.onReleased(session, 1)
+        scheduler.runNext()
+
+        assertTrue(delivered)
+        assertFalse(builtInCalled)
+    }
+
     /** 可隔離的第三方監聽失敗，不會阻擋同筆交易的內建成果接收端。 */
     @Test
     fun `listener failure does not block the built in consumer`() {

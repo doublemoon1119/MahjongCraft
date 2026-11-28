@@ -168,6 +168,7 @@ class RespondToDiscardUseCase(
                                             responsiblePlayerIds = listOfNotNull(resolution.ronDiscarderId),
                                             winningTileId = winSettlementWinningTileId(settlement),
                                         ),
+                                        extensionDataUnavailable = settlement.detailsUnavailable,
                                     ),
                                 )
                             }

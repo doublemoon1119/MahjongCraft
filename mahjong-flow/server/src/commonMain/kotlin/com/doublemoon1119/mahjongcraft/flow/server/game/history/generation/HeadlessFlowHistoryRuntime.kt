@@ -252,7 +252,6 @@ class HeadlessFlowHistoryRuntime private constructor(
                 gameActionRouter = router,
                 gameRepository = decisionRepository,
                 moduleRegistry = moduleRegistry,
-                winSettlementDetailResolverRegistry = winDetails,
                 declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents),
                 resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
                     gameRepository = gameRepository,

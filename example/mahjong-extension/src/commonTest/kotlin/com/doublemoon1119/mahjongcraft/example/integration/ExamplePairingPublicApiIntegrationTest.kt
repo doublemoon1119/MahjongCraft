@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingBonusTiles
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponents
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
@@ -25,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSync
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
@@ -303,7 +305,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
-
                 componentRegistry = componentRegistry,
             ),
         )
@@ -396,8 +397,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 presentationPublisher = presentations,
                 winPresentationHandoff = WinPresentationHandoff(),
                 winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl().apply { freeze() },
-                winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply { freeze() },
-
+                winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { freeze() },
                 componentRegistry = componentRegistry,
             )
             discardTileUseCase = DiscardTileUseCase(
@@ -408,7 +408,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
-
                 componentRegistry = componentRegistry,
             )
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents)

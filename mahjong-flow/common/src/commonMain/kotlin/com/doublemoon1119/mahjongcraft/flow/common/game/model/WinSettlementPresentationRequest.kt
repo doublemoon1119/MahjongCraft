@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
  * @property paymentReasonIdsByPlayerId 排行中付款方式有別於一般結算的玩家，對應規則提供的付款原因 ID
  * （見 [WinSettlementResult.paymentReasonIdsByPlayerId]）。呈現層依 ID 查出顯示文字，不認識任何規則。
  * key 必須是 [ranking] 中的玩家。
+ * @property detailsUnavailable 規則的詳情解析失敗，[winners] 的詳情欄位以空清單代替。贏家、分數與名次不受影響。
  */
 data class WinSettlementPresentationRequest(
     val outcomeId: String,
@@ -26,6 +27,7 @@ data class WinSettlementPresentationRequest(
     val ranking: ScoreRankingPresentation,
     val includesWinnerDetails: Boolean = true,
     val paymentReasonIdsByPlayerId: Map<Uuid, String> = emptyMap(),
+    val detailsUnavailable: Boolean = false,
 ) {
     init {
         require(winners.isNotEmpty())

@@ -233,9 +233,9 @@ class GameEventProjectorTest {
         fail = false
         val recovered = failingProjector.projectBatchResult(facts)
 
-        assertTrue(failed.markersFailed)
+        assertTrue(failed.extensionDataFailed)
         assertIs<MatchEndedEvent>(failed.batch?.events?.single())
-        assertEquals(false, recovered.markersFailed)
+        assertEquals(false, recovered.extensionDataFailed)
         assertIs<MatchEndedEvent>(recovered.batch?.events?.single())
     }
 
@@ -266,8 +266,36 @@ class GameEventProjectorTest {
 
         val result = GameEventProjector(registry, markerResolvers = failingMarkers).projectBatchResult(facts)
 
-        assertTrue(result.markersFailed)
+        assertTrue(result.extensionDataFailed)
         assertIs<RoundCompletedEvent>(result.batch?.events?.single())
+    }
+
+    /** 交易內的和牌詳情解析失敗時，這次投影標記為規則附加資料不完整，事件照常交付。 */
+    @Test
+    fun `unavailable win details mark the projection`() {
+        val facts = matchCompletedFacts()
+        val flagged = facts.copy(facts = facts.facts.map { it.copy(extensionDataUnavailable = true) })
+
+        val result = GameEventProjector(registry).projectBatchResult(flagged)
+
+        assertTrue(result.extensionDataFailed)
+        assertIs<MatchEndedEvent>(result.batch?.events?.single())
+        assertEquals(false, GameEventProjector(registry).projectBatchResult(facts).extensionDataFailed)
+    }
+
+    /**
+     * 建立一筆終局交易。
+     *
+     * @return 只含終局事實的已提交交易。
+     */
+    private fun matchCompletedFacts(): CommittedGameFacts {
+        val game = game(scores(30_000, 25_000, 25_000, 20_000))
+        return CommittedGameFacts(
+            venueId = game.id,
+            previousGame = game,
+            game = game,
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000)))),
+        )
     }
 
     /** 規則在流局交易寫入本局結算摘要時，流局結算使用這份摘要。 */

@@ -119,7 +119,7 @@ class GameEventDelivery(
             batch = batch,
             context = context,
             sessionId = sessionId,
-            onBatchDelivered = onBatchDelivered.takeIf { !projection.markersFailed },
+            onBatchDelivered = onBatchDelivered.takeIf { !projection.extensionDataFailed },
         )
         while (true) {
             val loaded = state.load()

@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
@@ -22,8 +21,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSe
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
@@ -71,8 +68,6 @@ import kotlin.uuid.Uuid
  * @property gameActionRouter 玩家發起命令的路由入口。
  * @property gameRepository 權威對局數據倉庫，用於判斷是否需要銜接。
  * @property moduleRegistry 麻將規則模組註冊中心。
- * @property winSettlementDetailResolverRegistry 特殊 win-equivalent outcome（例如流局滿貫）的胡牌
- *   詳情解析 registry，用於 [WinSettlementPresentationRequestFactory.createSpecialOutcome]。
  * @property declareExhaustiveDrawUseCase 一般流局結算用例。
  * @property resolvePostReactionRoundOutcomeUseCase 反應完成後解析規則專屬回合結果的用例。
  * @property resolveWinRoundContinuationUseCase 胡牌即時結算完成後，判定本局後續是否結束的用例。
@@ -101,7 +96,6 @@ class GameFlowCoordinator(
     private val gameActionRouter: GameActionRouter,
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val winSettlementDetailResolverRegistry: WinSettlementDetailResolverRegistry,
     private val declareExhaustiveDrawUseCase: DeclareExhaustiveDrawUseCase,
     private val resolvePostReactionRoundOutcomeUseCase: ResolvePostReactionRoundOutcomeUseCase,
     private val resolveWinRoundContinuationUseCase: ResolveWinRoundContinuationUseCase,
@@ -576,19 +570,8 @@ class GameFlowCoordinator(
                 )
             }
             if (specialOutcome is Outcome.Success && specialOutcome.value != null) {
-                val resolved = requireNotNull(specialOutcome.value)
-                if (resolved.presentationClassification == RoundOutcomePresentationClassification.WIN_EQUIVALENT) {
-                    presentationPublisher.publishWinSettlement(
-                        gameId = gameId,
-                        request = WinSettlementPresentationRequestFactory.createSpecialOutcome(
-                            previousState = previousState,
-                            outcome = resolved,
-                            module = moduleRegistry.getModule(previousState.config),
-                            aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty(),
-                            detailResolverRegistry = winSettlementDetailResolverRegistry,
-                            revealsWinnerHands = true,
-                        ),
-                    )
+                requireNotNull(specialOutcome.value).winSettlement?.let { settlement ->
+                    presentationPublisher.publishWinSettlement(gameId = gameId, request = settlement)
                 }
                 chainAdvanceRound(gameId)
                 return result

@@ -135,7 +135,9 @@ markers, including riichi and ippatsu on natural yakuman wins.
 Generic and rule-specific outcomes are combined before granting. A rule-specific resolver failure
 suppresses all built-in achievements for that transaction while public delivery continues. A marker
 or public round-context projection failure also suppresses the transaction's built-in achievements,
-so missing data cannot silently produce partial awards. Core events still reach external listeners.
+so missing data cannot silently produce partial awards. The same applies when a rule's win detail
+resolver fails: the win still settles, its details are empty in the history, the settlement screen and
+events, and the transaction grants no built-in achievements. Core events still reach external listeners.
 An absent optional marker resolver is not a projection failure. There is no facts-based achievement
 bridge or separate private delivery for transactions without public events.
 

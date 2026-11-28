@@ -124,7 +124,6 @@ class ExtensionGameCommandExecutorTest {
             postActionExhaustiveDrawResolverRegistry = resolverRegistry,
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
     }

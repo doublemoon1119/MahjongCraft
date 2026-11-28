@@ -2,23 +2,31 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
+import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
@@ -33,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
@@ -71,10 +80,12 @@ class DeclareTsumoUseCaseTest {
      * 提供自摸結算測試所需的 repository、事件與演出替身。
      *
      * @property winCelebrationCueResolverRegistry 提供和牌演出 cue 的登記表。測試可注入替身。
+     * @property failsDetails 是否改登記一律解析失敗的日麻詳情解析器。
      */
     private class Fixtures(
         val winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry =
             bundledWinCelebrationCueResolverRegistry(),
+        val failsDetails: Boolean = false,
     ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
@@ -83,8 +94,25 @@ class DeclareTsumoUseCaseTest {
         val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
-        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
-            BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
+            if (failsDetails) {
+                register(
+                    definition = WinSettlementDetailResolverDefinition(
+                        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+                        resolver = object : WinSettlementDetailResolver {
+                            override fun resolve(
+                                state: TableState,
+                                winnerId: Uuid,
+                                responsiblePlayerId: Uuid?,
+                                handValue: HandValueResult,
+                                publicFace: (TileValue) -> TileFaceView,
+                            ): List<WinSettlementDetailField> = error("test detail failure")
+                        },
+                    ),
+                )
+            } else {
+                BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+            }
             freeze()
         }
         val useCase = DeclareTsumoUseCase(
@@ -96,7 +124,6 @@ class DeclareTsumoUseCaseTest {
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
     }
@@ -175,6 +202,40 @@ class DeclareTsumoUseCaseTest {
         assertEquals(winnerId, settled.winDetails.single().playerId)
         assertEquals(BuiltInRoundOutcomeIds.TSUMO, settled.outcomeId)
         assertTrue(settled.winDetails.single().detailFields.isNotEmpty())
+    }
+
+    /** 詳情解析失敗時自摸照常結算，分數不變；牌譜詳情為空並標記這筆和牌的詳情無法取得。 */
+    @Test
+    fun `a failed detail resolver leaves the self-draw settlement unchanged`() = runTest {
+        val fixtures = Fixtures(failsDetails = true)
+        val winner = FakeMahjongPlayerFactory.create(
+            id = winnerId,
+            initialSeat = Wind.EAST,
+            hand = daisangenHand(),
+            discardPile = priorDiscardPile(),
+            components = riichiDeclarationComponents(),
+        ).copy(score = 25000)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it).copy(score = 25000) }
+        fixtures.gameRepo.setTableState(
+            state = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(winner) + others,
+                config = RiichiRuleConfig(),
+                currentPlayerIndex = 0,
+                components = riichiTableComponents(potPoints = 0),
+            ),
+        )
+
+        val result = fixtures.useCase(gameId, winnerId)
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        val newState = fixtures.gameRepo.getTableState(gameId)!!
+        assertEquals(25000 + 48000, newState.players.first { it.id == winnerId }.score)
+        others.forEach { other -> assertEquals(25000 - 16000, newState.players.first { it.id == other.id }.score) }
+        val settledDraft = fixtures.gameRepo.historyDrafts.single { it.fact is HistoryFact.WinSettled }
+        assertTrue(settledDraft.extensionDataUnavailable)
+        assertTrue((settledDraft.fact as HistoryFact.WinSettled).winDetails.single().detailFields.isEmpty())
+        assertTrue(assertNotNull(fixtures.winPresentationHandoff.take(gameId, setOf(winnerId))).settlement.detailsUnavailable)
     }
 
     /**

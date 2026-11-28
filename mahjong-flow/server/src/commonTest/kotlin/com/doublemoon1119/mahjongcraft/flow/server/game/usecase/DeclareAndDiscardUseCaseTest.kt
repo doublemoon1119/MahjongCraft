@@ -177,7 +177,6 @@ class DeclareAndDiscardUseCaseTest {
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-
             componentRegistry = componentRegistry,
         )
     }

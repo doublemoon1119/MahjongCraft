@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameWinEventProjec
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.MatchEndPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.RulePublicEventMarker
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.WinPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -89,7 +90,10 @@ class GameEventProjector(
             projectionReporter = trackingReporter,
             failurePolicy = failurePolicy,
         ).projectBatch(facts)
-        return GameEventProjectionResult(batch, markersFailed)
+        return GameEventProjectionResult(
+            batch = batch,
+            extensionDataFailed = markersFailed || facts.facts.any(HistoryEventDraft::extensionDataUnavailable),
+        )
     }
 
     /**

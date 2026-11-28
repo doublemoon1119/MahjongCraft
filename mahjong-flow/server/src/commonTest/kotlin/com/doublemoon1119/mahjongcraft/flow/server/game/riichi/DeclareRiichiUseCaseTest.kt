@@ -101,7 +101,6 @@ class DeclareRiichiUseCaseTest {
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
         val useCase = DeclareRiichiUseCase(context = context)

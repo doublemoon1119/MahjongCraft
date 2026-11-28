@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
@@ -57,14 +58,13 @@ class AdvanceAutomaticRuleDecisionUseCase(
                 ?: return@updateGame currentGame to AutomaticRuleDecisionUpdate(emptyList())
             var updated = currentGame
             val presentationSteps = mutableListOf<TableStep>()
-            val wins = mutableListOf<RuleDecisionWin>()
+            val wins = mutableListOf<Pair<RuleDecisionWin, WinSettlementPresentationRequest>>()
             val drafts = buildList {
                 repeat(MAX_AUTOMATIC_RULE_DECISION_STEPS) {
                     val currentRuleDecision = updated.pendingRuleDecision
                         ?: return@repeat
                     if (currentRuleDecision.participantPlayerIds.isNotEmpty()) return@repeat
                     val resolution = resolver.resolve(updated.tableState, currentRuleDecision, module)
-                    resolution.win?.let(wins::add)
                     updated = RuleDecisionWindows.advance(updated, currentRuleDecision, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
                     presentationSteps += resolution.steps + TableStep(updated.tableState, emptyList())
                     add(
@@ -80,15 +80,9 @@ class AdvanceAutomaticRuleDecisionUseCase(
                     )
                     addAll(resolution.replacementHistoryDrafts(currentRuleDecision.timing))
                     resolution.win?.let { win ->
-                        add(
-                            element = winPresentationStager.historyDraft(
-                                previousState = currentGame.tableState,
-                                currentState = updated.tableState,
-                                module = module,
-                                aiPlayerIds = currentGame.aiPlayerIds,
-                                win = win,
-                            ),
-                        )
+                        val settlement = winPresentationStager.settlement(currentGame.tableState, updated.tableState, module, currentGame.aiPlayerIds, win)
+                        wins += win to settlement
+                        add(winPresentationStager.historyDraft(win, settlement))
                     }
                 }
             }
@@ -108,18 +102,8 @@ class AdvanceAutomaticRuleDecisionUseCase(
         }
         if (update.changed) {
             update.presentationUpdate?.let { presentation ->
-                val module = moduleRegistry.getModule(presentation.current.config)
                 presentation.publish(presentationPublisher)
-                update.win?.let { win ->
-                    winPresentationStager.stage(
-                        gameId = gameId,
-                        previousState = presentation.previous,
-                        currentState = presentation.current,
-                        module = module,
-                        aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty(),
-                        win = win,
-                    )
-                }
+                update.win?.let { (win, settlement) -> winPresentationStager.stage(gameId, presentation.current, win, settlement) }
             }
             snapshotSynchronizer.syncAll(gameId)
         }
@@ -131,12 +115,12 @@ class AdvanceAutomaticRuleDecisionUseCase(
      *
      * @property historyDrafts 此次收斂需要記錄的自動步驟事實。
      * @property presentationUpdate 此次收斂的桌況差異。沒有待處理步驟時為 null。
-     * @property win 自動步驟直接成立的和牌。沒有時為 null。
+     * @property win 自動步驟直接成立的和牌，以及交易內建立、牌譜與畫面共用的結算呈現。沒有時為 null。
      */
     private data class AutomaticRuleDecisionUpdate(
         val historyDrafts: List<HistoryEventDraft>,
         val presentationUpdate: RuleDecisionPresentationUpdate? = null,
-        val win: RuleDecisionWin? = null,
+        val win: Pair<RuleDecisionWin, WinSettlementPresentationRequest>? = null,
     ) {
         /** 是否至少完成一個選擇步驟。 */
         val changed: Boolean get() = historyDrafts.isNotEmpty()

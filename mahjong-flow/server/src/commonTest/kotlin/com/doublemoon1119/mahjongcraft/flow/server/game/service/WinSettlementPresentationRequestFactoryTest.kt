@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
@@ -32,8 +34,10 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 /** 驗證一般和牌與視同和牌結果的手牌、付款原因及 AI 標記轉換。 */
@@ -45,7 +49,7 @@ class WinSettlementPresentationRequestFactoryTest {
     private val module = RiichiRuleModule("mahjongcraft:riichi", config)
 
     /** 未額外註冊規則明細的解析器集合。 */
-    private val detailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry)
+    private val detailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)
 
     /**
      * 驗證副露牌只出現在 [WinSettlementWinnerPresentation.melds]，
@@ -132,7 +136,7 @@ class WinSettlementPresentationRequestFactoryTest {
             transitionDirective = RoundTransitionDirective.PassToNextSeat,
             presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
         )
-        val registry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+        val registry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             register(
                 definition = WinSettlementDetailResolverDefinition(
                     ruleModuleId = module.id,
@@ -281,7 +285,7 @@ class WinSettlementPresentationRequestFactoryTest {
     /** 驗證流局滿貫透過 [WinSettlementDetailResolverRegistry] 取得日麻規則 ID 與役種欄位。 */
     @Test
     fun `dispatches nagashi mangan special outcome through the registry`() {
-        val registry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply { BundledRiichiExtension.registerWinSettlementDetailResolvers(this) }
+        val registry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { BundledRiichiExtension.registerWinSettlementDetailResolvers(this) }
         val winner = FakeMahjongPlayerFactory.create()
         val state = FakeTableStateFactory.create(
             players = listOf(winner) + List(3) { FakeMahjongPlayerFactory.create() },
@@ -330,6 +334,107 @@ class WinSettlementPresentationRequestFactoryTest {
         )
 
         assertEquals(emptyMap(), request.paymentReasonIdsByPlayerId)
+    }
+
+    /** 詳情解析器丟出例外時，和牌照常結算：詳情為空、標記無法取得，並回報失敗。 */
+    @Test
+    fun `an ordinary win keeps its settlement when the detail resolver fails`() {
+        val state = fourPlayerState()
+        val (winner, _, discarder, _) = state.players
+        val reported = mutableListOf<Pair<String, Uuid?>>()
+
+        val request = createRequest(
+            state = state,
+            responsiblePlayerId = discarder.id,
+            resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id))),
+            registry = failingRegistry(reported) { error("test detail failure") },
+        )
+
+        assertEquals(winner.id, request.winners.single().playerId)
+        assertEquals(1000, request.winners.single().totalScore)
+        assertEquals(emptyList(), request.winners.single().detailFields)
+        assertTrue(request.detailsUnavailable)
+        assertEquals(listOf<Pair<String, Uuid?>>(module.id to winner.id), reported)
+    }
+
+    /** 回傳重複欄位 ID 也算解析失敗，和牌照常結算。 */
+    @Test
+    fun `duplicate detail field IDs count as a failed resolution`() {
+        val state = fourPlayerState()
+        val (winner, _, discarder, _) = state.players
+        val field = WinSettlementDetailField("test:field", WinSettlementDetailValue.Entries(emptyList()))
+
+        val request = createRequest(
+            state = state,
+            responsiblePlayerId = discarder.id,
+            resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id))),
+            registry = failingRegistry(mutableListOf()) { listOf(field, field) },
+        )
+
+        assertEquals(emptyList(), request.winners.single().detailFields)
+        assertTrue(request.detailsUnavailable)
+    }
+
+    /** 同步呼叫的詳情解析器丟出取消例外時與一般失敗一樣隔離。 */
+    @Test
+    fun `a cancellation thrown by a detail resolver is isolated`() {
+        val state = fourPlayerState()
+        val (winner, _, discarder, _) = state.players
+
+        val request = createRequest(
+            state = state,
+            responsiblePlayerId = discarder.id,
+            resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id))),
+            registry = failingRegistry(mutableListOf()) { throw CancellationException("test cancellation") },
+        )
+
+        assertTrue(request.detailsUnavailable)
+    }
+
+    /** 詳情解析器丟出嚴重錯誤時不隔離，原樣往外傳。 */
+    @Test
+    fun `a fatal detail resolver failure propagates`() {
+        val state = fourPlayerState()
+        val (winner, _, discarder, _) = state.players
+
+        assertFailsWith<TestFatalError> {
+            createRequest(
+                state = state,
+                responsiblePlayerId = discarder.id,
+                resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id))),
+                registry = failingRegistry(mutableListOf()) { throw TestFatalError() },
+            )
+        }
+    }
+
+    /** 特殊結果的詳情解析失敗時，贏家與分數照常保留，詳情為空並標記無法取得。 */
+    @Test
+    fun `a special outcome keeps its settlement when the detail resolver fails`() {
+        val state = fourPlayerState()
+        val winner = state.players.first()
+        val outcome = ResolvedRoundOutcome(
+            id = "test:special_outcome",
+            settledTableState = state,
+            beneficiaryPlayerIds = setOf(winner.id),
+            scoreDeltas = state.players.associate { it.id to 0 },
+            transitionDirective = RoundTransitionDirective.PassToNextSeat,
+            presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
+        )
+        val reported = mutableListOf<Pair<String, Uuid?>>()
+
+        val request = WinSettlementPresentationRequestFactory.createSpecialOutcome(
+            previousState = state,
+            outcome = outcome,
+            module = module,
+            aiPlayerIds = emptySet(),
+            detailResolverRegistry = failingRegistry(reported) { error("test special failure") },
+            revealsWinnerHands = true,
+        )
+
+        assertEquals(winner.id, request.winners.single().playerId)
+        assertEquals(emptyList(), request.winners.single().detailFields)
+        assertTrue(request.detailsUnavailable)
+        assertEquals(listOf<Pair<String, Uuid?>>(module.id to null), reported)
     }
 
     /** 未註冊規則詳情時仍保留贏家、分數排行與結算流程，只省略規則專屬欄位。 */
@@ -419,6 +524,7 @@ class WinSettlementPresentationRequestFactoryTest {
      * @param responsiblePlayerId 放銃者。為 null 時建立自摸呈現請求。
      * @param resolutions 每位贏家的權威結算結果。
      * @param aiPlayerIds AI 玩家識別碼。
+     * @param registry 解析規則詳情的登記表。
      * @return 建立的胡牌結算呈現請求。
      */
     private fun createRequest(
@@ -426,6 +532,7 @@ class WinSettlementPresentationRequestFactoryTest {
         responsiblePlayerId: Uuid?,
         resolutions: Map<Uuid, WinResolutionResult>,
         aiPlayerIds: Set<Uuid> = emptySet(),
+        registry: WinSettlementDetailResolverRegistry = detailResolverRegistry,
     ) = WinSettlementPresentationRequestFactory.create(
         previousState = state,
         currentState = state,
@@ -436,7 +543,7 @@ class WinSettlementPresentationRequestFactoryTest {
         winningTileId = Uuid.random(),
         responsiblePlayerId = responsiblePlayerId,
         resolutions = resolutions,
-        detailResolverRegistry = detailResolverRegistry,
+        detailResolverRegistry = registry,
     )
 
     /**
@@ -457,4 +564,44 @@ class WinSettlementPresentationRequestFactoryTest {
         ),
         handValueResult = object : HandValueResult {},
     )
+
+    /**
+     * 建立日麻詳情解析器以 [details] 回應的登記表，失敗回報記進 [reported]。
+     *
+     * @param reported 收到的失敗回報：規則 ID 與贏家。
+     * @param details 一般和牌與特殊結果共用的詳情解析。
+     * @return 已登記測試解析器的登記表。
+     */
+    private fun failingRegistry(
+        reported: MutableList<Pair<String, Uuid?>>,
+        details: () -> List<WinSettlementDetailField>,
+    ) = WinSettlementDetailResolverRegistry(
+        componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        failurePolicy = ExtensionFailurePolicy.Default,
+        failureReporter = { ruleModuleId, winnerId, _ -> reported += ruleModuleId to winnerId },
+    ).apply {
+        register(
+            definition = WinSettlementDetailResolverDefinition(
+                ruleModuleId = module.id,
+                resolver = object : WinSettlementDetailResolver {
+                    override fun resolve(
+                        state: TableState,
+                        winnerId: Uuid,
+                        responsiblePlayerId: Uuid?,
+                        handValue: HandValueResult,
+                        publicFace: (TileValue) -> TileFaceView,
+                    ): List<WinSettlementDetailField> = details()
+
+                    override fun resolveSpecialOutcome(
+                        state: TableState,
+                        outcome: ResolvedRoundOutcome,
+                        publicFace: (TileValue) -> TileFaceView,
+                    ): List<WinSettlementDetailField> = details()
+                },
+            ),
+        )
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class TestFatalError : Error("test fatal error")
 }

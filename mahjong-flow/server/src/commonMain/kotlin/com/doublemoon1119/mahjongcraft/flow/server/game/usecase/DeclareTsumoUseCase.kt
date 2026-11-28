@@ -100,6 +100,7 @@ class DeclareTsumoUseCase(
                                 winDetails = winSettlementHistoryDetails(settled.settlement),
                                 winningTileId = winSettlementWinningTileId(settled.settlement),
                             ),
+                            extensionDataUnavailable = settled.settlement.detailsUnavailable,
                         ),
                     )
                 } else {

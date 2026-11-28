@@ -18,8 +18,9 @@ import kotlin.uuid.Uuid
 object WinSettlementPresentationRequestFactory {
     /**
      * 建立不偽造翻符或胡牌張的 win-equivalent 特殊 outcome request。
-     * 規則專屬欄位交由 [detailResolverRegistry] 解析。沒有解析器或不支援該結果時，詳情欄位為空，
-     * 但贏家、分數與名次仍照常保留。[aiPlayerIds] 為由 AI 操控的玩家。
+     * 規則專屬欄位交由 [detailResolverRegistry] 解析。沒有解析器、不支援該結果或解析失敗時，詳情欄位為空，
+     * 但贏家、分數與名次仍照常保留。解析失敗時標記 [WinSettlementPresentationRequest.detailsUnavailable]。
+     * [aiPlayerIds] 為由 AI 操控的玩家。
      *
      * @param previousState 特殊結算前的權威桌況。
      * @param outcome 已完成結算的特殊回合結果。
@@ -40,7 +41,8 @@ object WinSettlementPresentationRequestFactory {
         val currentState = outcome.settledTableState
         val previousRanks = roundRanksByPlayer(previousState, module)
         val currentRanks = roundRanksByPlayer(currentState, module)
-        val detailFields = detailResolverRegistry.resolveSpecialOutcome(module.id, currentState, outcome)
+        val resolvedFields = detailResolverRegistry.resolveSpecialOutcome(module.id, currentState, outcome)
+        val detailFields = resolvedFields.orEmpty()
         return WinSettlementPresentationRequest(
             outcomeId = outcome.id,
             ruleModuleId = module.id,
@@ -59,6 +61,7 @@ object WinSettlementPresentationRequestFactory {
                     detailFields = detailFields,
                 )
             },
+            detailsUnavailable = resolvedFields == null,
             ranking = ScoreRankingPresentation(
                 players = currentState.players.mapIndexed { seatIndex, player ->
                     val previous = previousState.players.first { it.id == player.id }
@@ -77,8 +80,9 @@ object WinSettlementPresentationRequestFactory {
     }
 
     /**
-     * 建立一般自摸／榮和 request。規則專屬欄位交由 [detailResolverRegistry] 解析。沒有解析器時，
-     * 詳情欄位為空，但共用的贏家、分數、名次與付款資料仍照常建立。[aiPlayerIds] 為由 AI 操控的玩家。
+     * 建立一般自摸／榮和 request。規則專屬欄位交由 [detailResolverRegistry] 解析。沒有解析器或解析失敗時，
+     * 詳情欄位為空，但共用的贏家、分數、名次與付款資料仍照常建立。任一贏家解析失敗時標記
+     * [WinSettlementPresentationRequest.detailsUnavailable]。[aiPlayerIds] 為由 AI 操控的玩家。
      *
      * @param previousState 胡牌結算前的權威桌況。
      * @param currentState 胡牌結算後的權威桌況。
@@ -106,7 +110,7 @@ object WinSettlementPresentationRequestFactory {
     ): WinSettlementPresentationRequest {
         val previousRanks = roundRanksByPlayer(previousState, module)
         val currentRanks = roundRanksByPlayer(currentState, module)
-        val detailFields = resolutions.mapValues { (winnerId, resolution) ->
+        val resolvedFields = resolutions.mapValues { (winnerId, resolution) ->
             detailResolverRegistry.resolve(module.id, currentState, winnerId, responsiblePlayerId, resolution.handValueResult)
         }
         return WinSettlementPresentationRequest(
@@ -124,7 +128,7 @@ object WinSettlementPresentationRequestFactory {
                     // 和牌時整手公開，暗槓照公開形式呈現。
                     melds = player.hand.melds.map { it.toPresentation(revealsClosedKanTiles = true) },
                     winningTileId = winningTileId,
-                    detailFields = detailFields.getValue(winnerId),
+                    detailFields = resolvedFields.getValue(winnerId).orEmpty(),
                 )
             },
             ranking = ScoreRankingPresentation(
@@ -142,6 +146,7 @@ object WinSettlementPresentationRequestFactory {
                 },
             ),
             paymentReasonIdsByPlayerId = mergePaymentReasons(currentState, responsiblePlayerId, resolutions),
+            detailsUnavailable = resolvedFields.values.any { it == null },
         )
     }
 
