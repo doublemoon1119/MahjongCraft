@@ -11,7 +11,9 @@ import kotlin.uuid.Uuid
  * 判斷對局是否因所有真人都離線而暫停，並累計暫停的時間。
  *
  * - 對局有真人座位、而且所有真人都離線時算暫停。只有 AI 的對局不受影響。
- * - 每次判斷到仍在暫停時，把距離上次判斷經過的時間累加到 [Game.offlinePauseElapsed]。第一次判斷到暫停時只記下時刻。
+ * - 每次判斷到仍在暫停時，把距離上次判斷經過的時間累加到 [Game.offlinePauseElapsed]。第一次判斷到暫停時只記下時刻，
+ *   暫停從這一刻開始計算。
+ * - 判斷到有真人重新上線時，把距離上次判斷經過的時間也累加進去，再結束暫停。
  * - 以 [clock] 量測，伺服器停止期間不計入；重新啟動後從下一次判斷開始重新計算。
  *
  * @property gameRepository 讀取對局的真人座位並寫回累計時間。
@@ -36,7 +38,9 @@ class OfflineMatchPause(
         val game = gameRepository.getGame(gameId)
         val humans = game?.humanPlayerIds.orEmpty()
         if (game == null || humans.isEmpty() || humans.any(presence::isOnline)) {
-            marks.remove(gameId)
+            val ended = marks.remove(gameId)
+            // 暫停結束：最後一段（上次判斷到現在）也算進暫停時間。
+            if (game != null && ended != null && ended.matchId == game.matchId) addElapsed(gameId, game.matchId, clock.now() - ended.at)
             return false
         }
         val now = clock.now()
@@ -48,13 +52,23 @@ class OfflineMatchPause(
             marks.keys.retainAll(gameIds)
             return true
         }
-        val elapsed = now - previous.at
-        if (elapsed.isPositive()) {
-            gameRepository.updateGame(gameId) { game ->
-                (game?.copy(offlinePauseElapsed = game.offlinePauseElapsed + elapsed) ?: game) to Unit
-            }
-        }
+        addElapsed(gameId, game.matchId, now - previous.at)
         return true
+    }
+
+    /**
+     * 把一段暫停時間累加到仍是同一場的對局。
+     *
+     * @param gameId 對局識別碼。
+     * @param matchId 這段暫停所屬的場次。對局已換到下一場時不累加。
+     * @param elapsed 這段暫停的時間。不是正值時不累加。
+     */
+    private suspend fun addElapsed(gameId: Uuid, matchId: Uuid, elapsed: Duration) {
+        if (!elapsed.isPositive()) return
+        gameRepository.updateGame(gameId) { game ->
+            val updated = game?.takeIf { it.matchId == matchId }?.let { it.copy(offlinePauseElapsed = it.offlinePauseElapsed + elapsed) }
+            (updated ?: game) to Unit
+        }
     }
 
     /**
