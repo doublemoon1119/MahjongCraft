@@ -760,6 +760,7 @@ internal class SqliteHistoryDatabase private constructor(
      * 依已驗證的 Flow 查詢要求讀取安全摘要，不解碼 Replay 內容。
      *
      * 往前取一頁時以相反順序查詢再反轉，回傳的列一律依顯示順序排列。另以相同篩選條件計算總列數。
+     * 游標那一側已經沒有符合的列、但仍有其他符合的列時（例如翻頁途中舊牌譜被清理），往後翻改回最後一頁，往前翻改回第一頁。
      *
      * @param query 已完成權限驗證、範圍限制與游標驗證的查詢。
      * @return 有界 keyset 摘要頁。
@@ -996,6 +997,11 @@ internal class SqliteHistoryDatabase private constructor(
         }
         val hasMore = rows.size > query.pageSize
         val entries = rows.take(query.pageSize).let { if (backward) it.asReversed().toList() else it }
+        if (entries.isEmpty() && query.cursor != null && totalCount > 0) {
+            // 游標一側的列都已被清理時，改回最接近的有效頁：往後翻改回最後一頁，往前翻改回第一頁。
+            val nearest = if (backward) SqliteHistoryPageDirection.AFTER else SqliteHistoryPageDirection.BEFORE
+            return@transaction readHistoryQueryPage(query.copy(cursor = null, direction = nearest))
+        }
 
         /**
          * 取得一列在排序中的位置。
@@ -1012,8 +1018,7 @@ internal class SqliteHistoryDatabase private constructor(
             }
             return SqliteHistoryCursor(sortValue, entry.matchId, sortValue == null)
         }
-        // 從游標往一邊取頁時，游標本身就在另一邊，因此另一邊一定還有列；本頁沒有列時沿用原游標。
-        val towardCursor = query.cursor?.let { cursor -> (if (backward) entries.lastOrNull() else entries.firstOrNull())?.let(::positionOf) ?: cursor }
+        val towardCursor = query.cursor?.let { (if (backward) entries.lastOrNull() else entries.firstOrNull())?.let(::positionOf) }
         val awayFromCursor = if (hasMore) (if (backward) entries.firstOrNull() else entries.lastOrNull())?.let(::positionOf) else null
         val firstEntryIndex = when {
             entries.isEmpty() -> 0

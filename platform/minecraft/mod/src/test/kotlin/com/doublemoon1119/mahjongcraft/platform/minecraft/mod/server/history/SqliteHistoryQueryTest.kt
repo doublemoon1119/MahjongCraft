@@ -147,6 +147,58 @@ class SqliteHistoryQueryTest {
         assertTrue(database.readSummaryPage(cursor = HistorySummaryCursor(1L, "q'abc")).entries.any { it.matchId == quotedId })
     }
 
+    /** 往後翻頁時後面的牌譜都已被清理，改回最後一頁，不回傳空頁。 */
+    @Test
+    fun `history query returns the last page when every later match was removed`() {
+        val database = openDatabase()
+        insertOwnedMatches(database.path, count = 5)
+        val query = SqliteHistoryQuery(
+            playerId = "owner",
+            includeAll = false,
+            sortField = SqliteHistorySortField.ENDED_AT,
+            sortDirection = SqliteHistorySortDirection.DESC,
+            pageSize = 2,
+        )
+        val first = database.readHistoryQueryPage(query)
+        assertEquals(listOf("match-5", "match-4"), first.entries.map { it.matchId })
+        (1..3).forEach { deleteMatch(database.path, "match-$it") }
+
+        val next = database.readHistoryQueryPage(query.copy(cursor = assertNotNull(first.nextCursor)))
+        assertEquals(listOf("match-5", "match-4"), next.entries.map { it.matchId })
+        assertEquals(1, next.firstEntryIndex)
+        assertEquals(2, next.totalCount)
+        assertNull(next.nextCursor)
+        assertNull(next.previousCursor)
+    }
+
+    /** 往前翻頁時前面的牌譜都已被清理，改回第一頁，游標那一筆仍然可以看到。 */
+    @Test
+    fun `history query returns the first page when every earlier match was removed`() {
+        val database = openDatabase()
+        insertOwnedMatches(database.path, count = 5)
+        val query = SqliteHistoryQuery(
+            playerId = "owner",
+            includeAll = false,
+            sortField = SqliteHistorySortField.ENDED_AT,
+            sortDirection = SqliteHistorySortDirection.DESC,
+            pageSize = 2,
+        )
+        val first = database.readHistoryQueryPage(query)
+        val second = database.readHistoryQueryPage(query.copy(cursor = assertNotNull(first.nextCursor)))
+        assertEquals(listOf("match-3", "match-2"), second.entries.map { it.matchId })
+        (4..5).forEach { deleteMatch(database.path, "match-$it") }
+
+        val previous = database.readHistoryQueryPage(
+            query = query.copy(cursor = assertNotNull(second.previousCursor), direction = SqliteHistoryPageDirection.BEFORE),
+        )
+        assertEquals(listOf("match-3", "match-2"), previous.entries.map { it.matchId })
+        assertEquals(1, previous.firstEntryIndex)
+        assertEquals(3, previous.totalCount)
+        assertNull(previous.previousCursor)
+        val last = database.readHistoryQueryPage(query.copy(cursor = assertNotNull(previous.nextCursor)))
+        assertEquals(listOf("match-1"), last.entries.map { it.matchId })
+    }
+
     /** OWN 查詢必須使用 SQL 參與者條件、套用完整性篩選並產生 keyset 游標。 */
     @Test
     fun `test history query applies ownership integrity and pagination`() {
@@ -475,6 +527,21 @@ class SqliteHistoryQueryTest {
                     assertEquals(0, rows.getInt(1))
                 }
             }
+        }
+    }
+
+    /**
+     * 寫入 `match-1` 到 `match-<count>`，都屬於 `owner`，編號越大結束得越晚。
+     *
+     * @param path 資料庫檔案位置。
+     * @param count 場數。
+     */
+    private fun insertOwnedMatches(path: Path, count: Int) {
+        for (index in 1..count) {
+            val id = "match-$index"
+            insertMatch(path, id, 1L, index.toLong() + 1L)
+            insertReplay(path, id, "{}")
+            insertParticipant(path, id, 0, "owner")
         }
     }
 
