@@ -53,7 +53,7 @@ object TaiwanPaymentCalculator {
      * - 包牌者本人放槍：照常由他付。
      * - 別人放槍：包牌者與放槍者平分。除不盡時包牌者多付一點。
      *
-     * 包牌者一律標示包牌付款原因。
+     * 包牌者有付款時標示包牌付款原因。沒有任何付款時（例如底分與每台分數都是 0）照原本的結算回傳。
      *
      * @param settlement [calculate] 算出的一般付款。
      * @param paoPlayerId 包牌者。
@@ -65,6 +65,7 @@ object TaiwanPaymentCalculator {
         paoPlayerId: Uuid,
         discarderId: Uuid?,
     ): WinSettlementResult {
+        if (settlement.totalGained == 0) return settlement
         val payments = when (discarderId) {
             null -> mapOf(paoPlayerId to settlement.totalGained)
             paoPlayerId -> settlement.paymentsByPlayerId
@@ -76,7 +77,7 @@ object TaiwanPaymentCalculator {
         return WinSettlementResult(
             totalGained = settlement.totalGained,
             paymentsByPlayerId = payments,
-            paymentReasonIdsByPlayerId = mapOf(paoPlayerId to BuiltInPaymentReasonIds.PAO),
+            paymentReasonIdsByPlayerId = mapOf(paoPlayerId to BuiltInPaymentReasonIds.PAO).filterKeys { it in payments },
         )
     }
 }
