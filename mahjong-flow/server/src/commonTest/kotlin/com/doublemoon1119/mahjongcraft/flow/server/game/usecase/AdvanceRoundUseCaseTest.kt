@@ -422,6 +422,10 @@ class AdvanceRoundUseCaseTest {
             expected = (1..advanceResult.tableState.players.size).toList(),
             actual = matchSettlement.players.map { it.finalRank }.sorted(),
         )
+        // 四家同分：名次照規則的同分決勝（起家順位），牌譜記下與終局畫面相同的名次。
+        val completed = fixtures.gameRepo.historyDrafts.mapNotNull { it.fact as? HistoryFact.MatchCompleted }.single()
+        assertEquals(mapOf(dealer.id to 1, p2.id to 2, p3.id to 3, p4.id to 4), completed.finalRanksByPlayerId)
+        assertEquals(matchSettlement.players.associate { it.playerId to it.finalRank }, completed.finalRanksByPlayerId)
         assertEquals(
             expected = table,
             actual = advanceResult.tableState,

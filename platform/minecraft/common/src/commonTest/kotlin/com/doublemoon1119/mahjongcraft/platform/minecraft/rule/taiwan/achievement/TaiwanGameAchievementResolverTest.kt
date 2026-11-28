@@ -99,7 +99,7 @@ class TaiwanGameAchievementResolverTest {
         val game = taiwanGame()
         val scores = game.tableState.players.associate { it.id to it.score }
 
-        val completed = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED, scores))
+        val completed = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED, scores, emptyMap()))
         val aborted = resolve(game, HistoryFact.MatchAborted("mahjongcraft:table_missing"))
 
         assertEquals(game.tableState.players.associate { it.id to setOf(TaiwanAchievementIds.MATCH_COMPLETED) }, completed)

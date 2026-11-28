@@ -546,12 +546,14 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/Hist
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted : com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact {
-	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$MatchCompleted;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFinalRanksByPlayerId ()Ljava/util/Map;
 	public final fun getFinalScoresByPlayerId ()Ljava/util/Map;
 	public final fun getReasonId ()Ljava/lang/String;
 	public fun hashCode ()I

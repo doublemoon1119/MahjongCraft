@@ -184,7 +184,7 @@ class GameEventDeliveryTest {
         val session = delivery.startSession()
         val facts = startFacts().copy(
             previousGame = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted("test:completed", game.tableState.players.associate { it.id to it.score }))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted("test:completed", game.tableState.players.associate { it.id to it.score }, emptyMap()))),
         )
         delivery.onCommitted(session, 1, facts) { internalCalls++ }
         assertEquals(0, internalCalls)
@@ -259,7 +259,7 @@ class GameEventDeliveryTest {
             previousGame = game,
             facts = startFacts().facts + listOf(
                 HistoryEventDraft(null, HistoryFact.WinSettled(outcomeId = "test:win", winDetails = emptyList())),
-                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap())),
+                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = emptyMap())),
             ),
         )
         val session = delivery.startSession()
@@ -311,7 +311,7 @@ class GameEventDeliveryTest {
             previousGame = game,
             facts = startFacts().facts + listOf(
                 HistoryEventDraft(null, HistoryFact.WinSettled(outcomeId = "test:win", winDetails = emptyList())),
-                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap())),
+                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = emptyMap())),
             ),
         )
         val session = delivery.startSession()

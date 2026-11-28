@@ -146,7 +146,7 @@ class HistoryArchiveServiceTest {
                 transactionFirstSequence = 4,
                 occurredAtEpochMillis = 400,
                 actorPlayerId = null,
-                fact = HistoryFact.MatchCompleted("test:complete", emptyMap()),
+                fact = HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap()),
             ),
             HistoryOutboxEvent(
                 matchId = matchId,
@@ -207,7 +207,7 @@ class HistoryArchiveServiceTest {
         val table = FakeTableStateFactory.create(id = tableId, players = players, config = RiichiRuleConfig())
         val events = listOf(
             HistoryOutboxEvent(matchId, tableId, 1, 1, occurredAtEpochMillis = 100, actorPlayerId = null, fact = HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
-            HistoryOutboxEvent(matchId, tableId, 1, 2, occurredAtEpochMillis = 200, actorPlayerId = null, fact = HistoryFact.MatchCompleted("test:complete", emptyMap())),
+            HistoryOutboxEvent(matchId, tableId, 1, 2, occurredAtEpochMillis = 200, actorPlayerId = null, fact = HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap())),
             HistoryOutboxEvent(matchId, tableId, 1, 3, occurredAtEpochMillis = 300, actorPlayerId = null, fact = HistoryFact.ReturnedToRoom),
         )
         val registries = bundledPersistenceRegistries()
@@ -301,6 +301,7 @@ class HistoryArchiveServiceTest {
                         fact = HistoryFact.MatchCompleted(
                             reasonId = "mahjongcraft:test_complete",
                             finalScoresByPlayerId = after!!.tableState.players.associate { it.id to it.score },
+                            finalRanksByPlayerId = emptyMap(),
                         ),
                     ),
                 )
@@ -570,7 +571,7 @@ class HistoryArchiveServiceTest {
             val facts = listOf(
                 HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()),
                 HistoryFact.RoundStarted(table),
-                HistoryFact.MatchCompleted("test:complete", emptyMap()),
+                HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap()),
                 HistoryFact.ReturnedToRoom,
             )
             return facts.mapIndexed { index, fact ->

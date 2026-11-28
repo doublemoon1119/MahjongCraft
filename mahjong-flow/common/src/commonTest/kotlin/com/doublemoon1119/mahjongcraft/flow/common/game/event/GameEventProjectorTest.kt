@@ -199,7 +199,7 @@ class GameEventProjectorTest {
         val committed = scores(31_000, 24_000, 25_000, 20_000)
 
         val event = assertIs<MatchEndedEvent>(
-            value = project(game, game, HistoryFact.MatchCompleted(REASON_ID, committed)).single(),
+            value = project(game, game, HistoryFact.MatchCompleted(REASON_ID, committed, emptyMap())).single(),
         )
 
         assertEquals(committed, event.completedScores)
@@ -228,7 +228,7 @@ class GameEventProjectorTest {
             venueId = game.id,
             previousGame = game,
             game = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000)))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), emptyMap()))),
         )
 
         val failed = failingProjector.projectBatchResult(facts)
@@ -331,7 +331,7 @@ class GameEventProjectorTest {
             venueId = game.id,
             previousGame = game,
             game = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000)))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), emptyMap()))),
         )
     }
 
@@ -403,7 +403,7 @@ class GameEventProjectorTest {
     fun `a completed match ranks the standings by the match ranking`() {
         val game = game(scores(30_000, 25_000, 25_000, 20_000)).let { it.copy(tableState = it.tableState.withSeatWinds(Wind.SOUTH, Wind.WEST, Wind.EAST, Wind.NORTH)) }
 
-        val event = assertIs<MatchEndedEvent>(project(game, game, HistoryFact.MatchCompleted(REASON_ID, game.tableState.players.associate { it.id to it.score })).single())
+        val event = assertIs<MatchEndedEvent>(project(game, game, HistoryFact.MatchCompleted(REASON_ID, game.tableState.players.associate { it.id to it.score }, emptyMap())).single())
 
         assertEquals(MatchCompletion.COMPLETED, event.completion)
         assertEquals(REASON_ID, event.reasonId)
@@ -474,7 +474,7 @@ class GameEventProjectorTest {
                 .single(),
         )
         val started = assertIs<MatchStartedEvent>(project(null, before, HistoryFact.MatchStarted(before.tableState, GameFlowConfig(), emptyMap())).single())
-        val ended = assertIs<MatchEndedEvent>(project(after, after, HistoryFact.MatchCompleted(REASON_ID, emptyMap())).single())
+        val ended = assertIs<MatchEndedEvent>(project(after, after, HistoryFact.MatchCompleted(REASON_ID, emptyMap(), emptyMap())).single())
 
         assertFails { (settled.beneficiaryPlayerIds as MutableSet<Uuid>).clear() }
         assertFails { (settled.beneficiaryPlayerIds.iterator() as MutableIterator<Uuid>).apply { next() }.remove() }

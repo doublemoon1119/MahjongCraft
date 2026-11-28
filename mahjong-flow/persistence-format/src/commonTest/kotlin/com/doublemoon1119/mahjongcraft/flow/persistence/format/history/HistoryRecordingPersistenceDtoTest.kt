@@ -427,7 +427,7 @@ class HistoryRecordingPersistenceDtoTest {
                     sequence = 1L,
                     occurredAtEpochMillis = 123L,
                     actorPlayerId = null,
-                    fact = HistoryFactPersistenceDto.MatchCompleted("test", mapOf("invalid-player-id" to 1)),
+                    fact = HistoryFactPersistenceDto.MatchCompleted("test", mapOf("invalid-player-id" to 1), emptyMap()),
                     transactionFirstSequence = 1L,
                 ),
                 HistoryOutboxEventPersistenceDto(

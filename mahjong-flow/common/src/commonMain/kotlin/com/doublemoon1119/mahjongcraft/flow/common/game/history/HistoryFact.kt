@@ -155,12 +155,19 @@ sealed interface HistoryFact {
     ) : HistoryFact
 
     /**
-     * 整場結束時的原因與最終分數。排名仍由該規則決定。
+     * 整場結束時的原因、最終分數與名次。
+     *
+     * 名次在終局當下由規則算出並記下，之後的畫面與封存都使用這份結果，不因規則日後更新而改變。
      *
      * @property reasonId 完整的終局原因 ID。
      * @property finalScoresByPlayerId 以玩家 UUID 索引的最終分數。
+     * @property finalRanksByPlayerId 以玩家 UUID 索引的最終名次，從 1 開始。
      */
-    data class MatchCompleted(val reasonId: String, val finalScoresByPlayerId: Map<Uuid, Int>) : HistoryFact
+    data class MatchCompleted(
+        val reasonId: String,
+        val finalScoresByPlayerId: Map<Uuid, Int>,
+        val finalRanksByPlayerId: Map<Uuid, Int>,
+    ) : HistoryFact
 
     /**
      * 尚未正常結束的對局被移除時提交的終止事實。不代表完成結算或可封存的完整對局。

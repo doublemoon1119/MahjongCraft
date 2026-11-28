@@ -166,6 +166,7 @@ class CompactReplayCompletionTest {
         fact = HistoryFact.MatchCompleted(
             reasonId = "mahjongcraft:test_complete",
             finalScoresByPlayerId = table.players.associate { it.id to it.score },
+            finalRanksByPlayerId = emptyMap(),
         ),
     )
 }

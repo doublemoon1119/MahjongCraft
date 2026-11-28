@@ -191,7 +191,7 @@ class GameEventCapabilitiesTest {
                 element = RulePublicEventMarker("example:threshold", quantity = RulePublicEventQuantity("example:points", -100)),
             )
         }
-        val event = projector(registry(resolver)).project(facts(HistoryEventDraft(null, HistoryFact.MatchCompleted("example:end", mapOf(winner to 1)))))
+        val event = projector(registry(resolver)).project(facts(HistoryEventDraft(null, HistoryFact.MatchCompleted("example:end", mapOf(winner to 1), emptyMap()))))
             .filterIsInstance<MatchEndedEvent>().single()
         assertEquals(setOf(winner), event.completedPlayerIds)
         assertEquals(-100, event.publicMarkers.single().quantity?.amount)

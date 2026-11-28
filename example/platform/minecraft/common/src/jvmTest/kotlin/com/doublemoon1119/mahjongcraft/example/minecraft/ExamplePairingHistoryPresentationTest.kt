@@ -88,6 +88,7 @@ class ExamplePairingHistoryPresentationTest {
                 fact = HistoryFact.MatchCompleted(
                     reasonId = "mahjongcraft_example:completed",
                     finalScoresByPlayerId = table.players.associate { it.id to it.score },
+                    finalRanksByPlayerId = emptyMap(),
                 ),
             ),
         )

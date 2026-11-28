@@ -110,7 +110,7 @@ class AuthoritativeHistoryTransferTest {
         assertFailsWith<IllegalArgumentException> { store.finishHistoryTransfer(game.matchId, terminal) }
         val completeBatch = listOf(
             event(game, 1, HistoryFact.MatchStarted(game.tableState, game.flowConfig, game.aiPlayerStrategyKeys)),
-            event(game, 2, HistoryFact.MatchCompleted("test:completed", emptyMap())),
+            event(game, 2, HistoryFact.MatchCompleted("test:completed", emptyMap(), emptyMap())),
             event(game, 3, HistoryFact.ReturnedToRoom),
         )
         assertEquals(HistoryTransferResult.ACCEPTED, store.appendHistoryTransfer(game.matchId, completeBatch))

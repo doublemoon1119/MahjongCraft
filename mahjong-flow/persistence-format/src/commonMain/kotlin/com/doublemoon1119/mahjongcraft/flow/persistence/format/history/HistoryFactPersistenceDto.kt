@@ -205,12 +205,14 @@ sealed interface HistoryFactPersistenceDto {
      *
      * @property reasonId 對局結束原因的 namespaced key。
      * @property finalScoresByPlayerId 各玩家最終分數，鍵為玩家 UUID 字串。
+     * @property finalRanksByPlayerId 各玩家最終名次，鍵為玩家 UUID 字串。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.MATCH_COMPLETED)
     data class MatchCompleted(
         val reasonId: String,
         val finalScoresByPlayerId: Map<String, Int>,
+        val finalRanksByPlayerId: Map<String, Int>,
     ) : HistoryFactPersistenceDto
 
     /**

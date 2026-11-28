@@ -99,6 +99,7 @@ class AdvanceRoundUseCase(
                             fact = HistoryFact.MatchCompleted(
                                 reasonId = checkNotNull(after.matchEndReasonId),
                                 finalScoresByPlayerId = after.tableState.players.associate { it.id to it.score },
+                                finalRanksByPlayerId = checkNotNull(result.value.finalRankByPlayerId),
                             ),
                         )
                     } else {
@@ -166,8 +167,13 @@ class AdvanceRoundUseCase(
                             },
                             components = extras.components,
                         )
+                        // 終局名次在這裡算一次，牌譜、終局畫面與封存共用。
+                        val finalRankByPlayerId = finalState.players.sortedWith(module.compareForMatchRanking())
+                            .mapIndexed { index, player -> player.id to index + 1 }
+                            .toMap()
                         val advanceOutcome = AdvanceRoundOutcome(
                             result = AdvanceRoundResult(finalState, isMatchOver = true),
+                            finalRankByPlayerId = finalRankByPlayerId,
                             wallStructure = null,
                             initialPhysicalWallLayout = null,
                             dealOrderHandTileIdsBySeatIndex = emptyMap(),
@@ -255,9 +261,7 @@ class AdvanceRoundUseCase(
             eventPublisher.publishToAllObservers(gameId, newState.players.map { it.id }, lastDealerId, GameAction.MatchEnded)
             val presentationModule = moduleRegistry.getModule(newState.config)
             val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-            val finalRankById = newState.players.sortedWith(presentationModule.compareForMatchRanking())
-                .mapIndexed { index, player -> player.id to index + 1 }
-                .toMap()
+            val finalRankById = checkNotNull(advanceOutcome.finalRankByPlayerId)
             presentationPublisher.publishMatchSettlement(
                 gameId = gameId,
                 request = MatchSettlementPresentationRequest(
@@ -344,6 +348,7 @@ class AdvanceRoundUseCase(
      * 已結束（沒有開新的一局）時固定為空 map，不會被用到。
      *
      * @property result 對呼叫端回傳的回合推進結果。
+     * @property finalRankByPlayerId 整場結束時規則算出的最終名次，牌譜與終局畫面共用。沒有結束時為 null。
      * @property wallStructure 新局的牌牆位置。沒有開新局時為 null。
      * @property initialPhysicalWallLayout 新局開始時的實體牌牆排列。沒有開新局時為 null。
      * @property dealOrderHandTileIdsBySeatIndex 按座位索引的發牌順序牌識別碼。沒有開新局時為空 map。
@@ -351,6 +356,7 @@ class AdvanceRoundUseCase(
      */
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
+        val finalRankByPlayerId: Map<Uuid, Int>? = null,
         val wallStructure: Map<Uuid, TileWallPosition>?,
         val initialPhysicalWallLayout: TileWallPhysicalLayout?,
         val dealOrderHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,

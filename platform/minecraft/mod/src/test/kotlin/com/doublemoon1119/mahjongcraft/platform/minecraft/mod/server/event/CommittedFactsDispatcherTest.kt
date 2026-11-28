@@ -194,7 +194,7 @@ class CommittedFactsDispatcherTest {
                             ),
                             HistoryEventDraft(
                                 actorPlayerId = null,
-                                fact = HistoryFact.MatchCompleted("mahjongcraft:completed", emptyMap()),
+                                fact = HistoryFact.MatchCompleted("mahjongcraft:completed", emptyMap(), emptyMap()),
                             ),
                         )
                     },

@@ -73,7 +73,7 @@ class CompactReplayCodecTest {
             HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 2, 2, 200, first.playerId, HistoryFact.DiceRolled(first)),
             HistoryOutboxEvent(matchId, state.id, 1, 3, 2, 200, second.playerId, HistoryFact.DiceRolled(second)),
-            HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 400, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score })),
+            HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 400, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 5, 5, 500, null, HistoryFact.ReturnedToRoom),
         )
         val registries = bundledPersistenceRegistries()
@@ -139,7 +139,7 @@ class CompactReplayCodecTest {
         val matchId = Uuid.random()
         val events = listOf(
             HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), emptyMap())),
-            HistoryOutboxEvent(matchId, state.id, 1, 2, 2, 200, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score })),
+            HistoryOutboxEvent(matchId, state.id, 1, 2, 2, 200, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 300, null, HistoryFact.ReturnedToRoom),
         )
         val registries = bundledPersistenceRegistries()
@@ -172,7 +172,7 @@ class CompactReplayCodecTest {
         val events = listOf(
             HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 2, 1, 100, null, HistoryFact.TilePresentationChanged(tiles.associate { it.id to shared })),
-            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 200, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score })),
+            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 200, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 300, null, HistoryFact.ReturnedToRoom),
         )
         val registries = bundledPersistenceRegistries()
@@ -213,7 +213,7 @@ class CompactReplayCodecTest {
         val events = listOf(
             HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 2, 1, 100, null, HistoryFact.TilePresentationChanged(presentations)),
-            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 200, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score })),
+            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 200, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 300, null, HistoryFact.ReturnedToRoom),
         )
         val registries = bundledPersistenceRegistries()

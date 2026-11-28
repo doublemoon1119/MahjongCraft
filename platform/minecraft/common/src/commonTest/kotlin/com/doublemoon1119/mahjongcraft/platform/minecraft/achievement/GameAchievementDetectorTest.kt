@@ -314,7 +314,7 @@ class GameAchievementDetectorTest {
         val (_, top, bottom) = players
 
         val result = detector()
-            .detect(facts(game, HistoryFact.MatchCompleted("mahjongcraft:completed", players.associate { it.id to it.score })))
+            .detect(facts(game, HistoryFact.MatchCompleted("mahjongcraft:completed", players.associate { it.id to it.score }, emptyMap())))
             .associate { it.playerId to it.achievementIds }
 
         assertTrue(result.values.all { BuiltInAchievementIds.MATCH_COMPLETED in it })

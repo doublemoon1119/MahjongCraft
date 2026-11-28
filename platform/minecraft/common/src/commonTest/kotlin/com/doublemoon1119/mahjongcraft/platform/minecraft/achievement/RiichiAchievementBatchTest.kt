@@ -74,6 +74,7 @@ class RiichiAchievementBatchTest {
             fact = HistoryFact.MatchCompleted(
                 reasonId = "mahjongcraft:completed",
                 finalScoresByPlayerId = fourPlayerGame.tableState.players.associateWith { it.score }.mapKeys { it.key.id },
+                finalRanksByPlayerId = emptyMap(),
             ),
         )
 

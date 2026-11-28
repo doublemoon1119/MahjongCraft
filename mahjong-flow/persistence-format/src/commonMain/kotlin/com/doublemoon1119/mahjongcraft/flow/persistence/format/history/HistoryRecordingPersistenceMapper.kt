@@ -248,6 +248,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.MatchCompleted -> HistoryFactPersistenceDto.MatchCompleted(
             reasonId = fact.reasonId,
             finalScoresByPlayerId = fact.finalScoresByPlayerId.mapKeys { it.key.toString() },
+            finalRanksByPlayerId = fact.finalRanksByPlayerId.mapKeys { it.key.toString() },
         )
         is HistoryFact.MatchAborted -> HistoryFactPersistenceDto.MatchAborted(fact.reasonId)
         is HistoryFact.WinContinuationResolved -> HistoryFactPersistenceDto.WinContinuationResolved(
@@ -330,6 +331,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.MatchCompleted -> HistoryFact.MatchCompleted(
             reasonId = dto.reasonId,
             finalScoresByPlayerId = dto.finalScoresByPlayerId.mapKeys { Uuid.parse(it.key) },
+            finalRanksByPlayerId = dto.finalRanksByPlayerId.mapKeys { Uuid.parse(it.key) },
         )
         is HistoryFactPersistenceDto.MatchAborted -> HistoryFact.MatchAborted(dto.reasonId)
         is HistoryFactPersistenceDto.WinContinuationResolved -> HistoryFact.WinContinuationResolved(

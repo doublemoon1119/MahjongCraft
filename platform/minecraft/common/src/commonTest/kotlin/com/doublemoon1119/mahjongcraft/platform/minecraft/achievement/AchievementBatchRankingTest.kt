@@ -168,6 +168,7 @@ class AchievementBatchRankingTest {
                 fact = HistoryFact.MatchCompleted(
                     reasonId = "mahjongcraft:completed",
                     finalScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                    finalRanksByPlayerId = emptyMap(),
                 ),
             ),
         ),

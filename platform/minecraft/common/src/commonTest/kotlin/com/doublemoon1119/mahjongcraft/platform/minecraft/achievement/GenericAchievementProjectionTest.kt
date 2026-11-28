@@ -353,6 +353,7 @@ class GenericAchievementProjectionTest {
                     HistoryFact.MatchCompleted(
                         reasonId = "example:complete",
                         finalScoresByPlayerId = players.associate { it.id to it.score },
+                        finalRanksByPlayerId = emptyMap(),
                     ),
                 ),
                 achievements = players.associate { it.id to setOf(BuiltInAchievementIds.MATCH_COMPLETED) } + (winner to setOf(BuiltInAchievementIds.MATCH_COMPLETED, BuiltInAchievementIds.FIRST_PLACE)) + (players[3].id to setOf(BuiltInAchievementIds.MATCH_COMPLETED, BuiltInAchievementIds.LAST_PLACE)),
@@ -362,7 +363,7 @@ class GenericAchievementProjectionTest {
                 label = "partial completion keys",
                 facts = committed(
                     game = game,
-                    HistoryFact.MatchCompleted("example:complete", mapOf(winner to players[0].score)),
+                    HistoryFact.MatchCompleted("example:complete", mapOf(winner to players[0].score), emptyMap()),
                 ),
                 achievements = mapOf(
                     winner to setOf(
@@ -375,7 +376,7 @@ class GenericAchievementProjectionTest {
             ),
             ExpectedCase(
                 label = "empty completion keys",
-                facts = committed(game, HistoryFact.MatchCompleted("example:complete", emptyMap())),
+                facts = committed(game, HistoryFact.MatchCompleted("example:complete", emptyMap(), emptyMap())),
                 achievements = mapOf(
                     winner to setOf(BuiltInAchievementIds.FIRST_PLACE),
                     players[3].id to setOf(BuiltInAchievementIds.LAST_PLACE),

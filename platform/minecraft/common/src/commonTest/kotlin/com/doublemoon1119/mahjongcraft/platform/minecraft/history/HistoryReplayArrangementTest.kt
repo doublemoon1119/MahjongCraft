@@ -98,7 +98,7 @@ class HistoryReplayArrangementTest {
         val events = listOf(
             HistoryOutboxEvent(matchId, table.id, 1, 1L, 1L, 0L, null, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
             HistoryOutboxEvent(matchId, table.id, 1, 2L, 2L, 1L, null, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:discard", changed))),
-            HistoryOutboxEvent(matchId, table.id, 1, 3L, 3L, 2L, null, HistoryFact.MatchCompleted("test:completed", changed.players.associate { it.id to it.score })),
+            HistoryOutboxEvent(matchId, table.id, 1, 3L, 3L, 2L, null, HistoryFact.MatchCompleted("test:completed", changed.players.associate { it.id to it.score }, emptyMap())),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, recorder)
