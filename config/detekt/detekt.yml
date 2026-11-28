@@ -121,6 +121,9 @@ mahjongcraft:
     active: true
   KDocTagSpacing:
     active: true
+  # @param and @property tags must name, order and cover every parameter of the declaration.
+  KDocParameterTags:
+    active: true
   # Arguments of calls that span several lines must be named.
   MultilineCallArgumentName:
     active: true
