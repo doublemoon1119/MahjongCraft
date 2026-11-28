@@ -9,9 +9,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Vertica
  * - 寬視窗：左邊是場景與下緣的交易說明，右欄上方是視角與手牌選擇器、下方是交易列表。
  *   場景下方是進度條與播放控制列，最底下是四格按鈕。
  * - 窄視窗：場景佔滿寬度，選擇器疊在場景左上角，交易列表由標題列旁的按鈕叫出、疊在場景右側。
+ * - 矮視窗：放不下選擇器與交易列表時只保留場景、進度條、播放控制列與底部四格按鈕，交易說明與選擇器不顯示。
  * - 全螢幕：場景佔滿整個視窗，進度條與播放控制列疊在場景底部，交易說明與其他控制項不顯示。
  *
  * @property fullscreen 是否為全螢幕版面。
+ * @property playbackOnly 是否為只保留播放控制的矮視窗版面。
  * @property wide 是否為寬視窗版面。
  * @property scene 場景範圍。
  * @property caption 目前交易說明。
@@ -31,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Vertica
  */
 internal data class HistoryReplayLayout(
     val fullscreen: Boolean,
+    val playbackOnly: Boolean,
     val wide: Boolean,
     val scene: HistoryScreenLayout.Bounds,
     val caption: HistoryScreenLayout.Bounds,
@@ -58,6 +61,18 @@ internal data class HistoryReplayLayout(
         val x = controls.x + (0 until index).sumOf { controlButtonWidth(it) + CONTROL_GAP }
         return HistoryScreenLayout.Bounds(x = x, y = controls.y, width = controlButtonWidth(index), height = controls.height)
     }
+
+    /** 是否顯示交易說明、視角與手牌選擇器及可見性按鈕。 */
+    val sideControlsShown: Boolean
+        get() = !fullscreen && !playbackOnly
+
+    /**
+     * 交易列表是否顯示。
+     *
+     * @param listOpen 窄視窗的交易列表是否已叫出。
+     * @return 寬視窗或已叫出時為 true。全螢幕與矮視窗版面不顯示。
+     */
+    fun listShown(listOpen: Boolean): Boolean = sideControlsShown && (wide || listOpen)
 
     /** 播放控制按鈕右側、計數文字的左界。 */
     val counterX: Int
@@ -133,11 +148,20 @@ internal data class HistoryReplayLayout(
         /** 窄視窗交易列表的最大寬度。 */
         const val COMPACT_LIST_MAX_WIDTH: Int = 160
 
+        /** 窄視窗交易列表至少要有的寬度，放不下時改用只保留播放控制的版面。 */
+        const val COMPACT_LIST_MIN_WIDTH: Int = 64
+
         /** 窄視窗叫出交易列表按鈕的寬度。 */
         const val LIST_TOGGLE_WIDTH: Int = 64
 
         /** 全螢幕切換按鈕的邊長。 */
         const val FULLSCREEN_TOGGLE_SIZE: Int = 16
+
+        /** 交易列表至少要有的高度，放不下時改用只保留播放控制的版面。 */
+        const val MIN_LIST_HEIGHT: Int = FormScreenLayout.BUTTON_HEIGHT
+
+        /** 沒有顯示的控制項使用的範圍。 */
+        private val HIDDEN = HistoryScreenLayout.Bounds(x = 0, y = 0, width = 0, height = 0)
 
         /**
          * 場景右上角全螢幕切換按鈕的位置。
@@ -167,18 +191,18 @@ internal data class HistoryReplayLayout(
             val controlsY = (height - margin - FormScreenLayout.BUTTON_HEIGHT).coerceAtLeast(0)
             val progress = HistoryScreenLayout.Bounds(x = left, y = (controlsY - GAP - PROGRESS_HEIGHT).coerceAtLeast(0), width = right - left, height = PROGRESS_HEIGHT)
             val scene = HistoryScreenLayout.Bounds(x = 0, y = 0, width = width, height = height)
-            val hidden = HistoryScreenLayout.Bounds(x = 0, y = 0, width = 0, height = 0)
             val barTop = (progress.y - GAP).coerceAtLeast(0)
             return HistoryReplayLayout(
                 fullscreen = true,
+                playbackOnly = false,
                 wide = false,
                 scene = scene,
-                caption = hidden,
-                viewSelector = hidden,
-                handSelector = hidden,
-                visibilityButton = hidden,
+                caption = HIDDEN,
+                viewSelector = HIDDEN,
+                handSelector = HIDDEN,
+                visibilityButton = HIDDEN,
                 selectorLabelWidth = 0,
-                list = hidden,
+                list = HIDDEN,
                 listScrollbarX = 0,
                 listToggle = null,
                 progress = progress,
@@ -210,6 +234,28 @@ internal data class HistoryReplayLayout(
             val captionY = (progress.y - GAP - CAPTION_HEIGHT).coerceAtLeast(top)
             val wide = width >= WIDE_MIN_WIDTH
             val labelSpace = labelWidth + GAP
+            // 窄視窗的交易列表從選擇器右邊開始，叫出時不蓋住選擇器。
+            val compactSelectorRight = left + GAP + labelSpace + COMPACT_SELECTOR_WIDTH
+            val compactListWidth = minOf((right - left) / 2, COMPACT_LIST_MAX_WIDTH, right - compactSelectorRight)
+            val sideFits = if (wide) {
+                captionY + CAPTION_HEIGHT - (top + (FormScreenLayout.BUTTON_HEIGHT + GAP) * SIDE_CONTROL_ROWS) >= MIN_LIST_HEIGHT
+            } else {
+                // 疊在場景上的三列選擇器要在場景內，叫出的交易列表也要有最小高度。
+                captionY - top >= GAP * 4 + COMPACT_SELECTOR_HEIGHT * 3 &&
+                    captionY - top - GAP * 3 - FULLSCREEN_TOGGLE_SIZE >= MIN_LIST_HEIGHT &&
+                    compactListWidth >= COMPACT_LIST_MIN_WIDTH
+            }
+            if (!sideFits) {
+                return playbackOnly(
+                    top = top,
+                    left = left,
+                    right = right,
+                    progress = progress,
+                    controls = controls,
+                    footerTop = frame.footerTop,
+                    speedSelectorWidth = speedSelectorWidth,
+                )
+            }
             return if (wide) {
                 val sideWidth = ((right - left) * SIDE_RATIO).toInt().coerceIn(SIDE_MIN_WIDTH, SIDE_MAX_WIDTH)
                 val sideLeft = right - sideWidth
@@ -219,6 +265,7 @@ internal data class HistoryReplayLayout(
                 val scene = HistoryScreenLayout.Bounds(x = left, y = top, width = sceneRight - left, height = (captionY - top).coerceAtLeast(0))
                 HistoryReplayLayout(
                     fullscreen = false,
+                    playbackOnly = false,
                     wide = true,
                     scene = scene,
                     caption = HistoryScreenLayout.Bounds(x = left, y = captionY, width = sceneRight - left, height = CAPTION_HEIGHT),
@@ -254,11 +301,12 @@ internal data class HistoryReplayLayout(
             } else {
                 val sceneWidth = right - left
                 val sceneHeight = (captionY - top).coerceAtLeast(0)
-                val listWidth = (sceneWidth / 2).coerceAtMost(COMPACT_LIST_MAX_WIDTH)
+                val listWidth = compactListWidth
                 val scrollbarX = right - GAP - VerticalScrollbar.WIDTH
                 val scene = HistoryScreenLayout.Bounds(x = left, y = top, width = sceneWidth, height = sceneHeight)
                 HistoryReplayLayout(
                     fullscreen = false,
+                    playbackOnly = false,
                     wide = false,
                     scene = scene,
                     caption = HistoryScreenLayout.Bounds(x = left, y = captionY, width = sceneWidth, height = CAPTION_HEIGHT),
@@ -293,6 +341,50 @@ internal data class HistoryReplayLayout(
                     controlBar = null,
                 )
             }
+        }
+
+        /**
+         * 矮視窗版面：場景佔滿進度條上方的空間，不顯示交易說明、選擇器與交易列表。
+         *
+         * @param top 內容上界。
+         * @param left 內容左界。
+         * @param right 內容右界。
+         * @param progress 進度條範圍。
+         * @param controls 播放控制列範圍。
+         * @param footerTop 底部四格按鈕的上界。
+         * @param speedSelectorWidth 速度選擇器完整顯示最寬選項所需的寬度。
+         * @return 版面。
+         */
+        private fun playbackOnly(
+            top: Int,
+            left: Int,
+            right: Int,
+            progress: HistoryScreenLayout.Bounds,
+            controls: HistoryScreenLayout.Bounds,
+            footerTop: Int,
+            speedSelectorWidth: Int,
+        ): HistoryReplayLayout {
+            val scene = HistoryScreenLayout.Bounds(x = left, y = top, width = right - left, height = (progress.y - GAP - top).coerceAtLeast(0))
+            return HistoryReplayLayout(
+                fullscreen = false,
+                playbackOnly = true,
+                wide = false,
+                scene = scene,
+                caption = HIDDEN,
+                viewSelector = HIDDEN,
+                handSelector = HIDDEN,
+                visibilityButton = HIDDEN,
+                selectorLabelWidth = 0,
+                list = HIDDEN,
+                listScrollbarX = 0,
+                listToggle = null,
+                progress = progress,
+                controls = controls,
+                footerTop = footerTop,
+                speedSelectorWidth = speedSelectorWidth,
+                fullscreenToggle = fullscreenToggle(scene),
+                controlBar = null,
+            )
         }
     }
 }

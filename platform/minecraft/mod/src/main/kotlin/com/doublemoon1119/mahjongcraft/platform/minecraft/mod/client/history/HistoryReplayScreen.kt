@@ -292,6 +292,9 @@ internal class HistoryReplayScreen(
         if (fullscreen) {
             // 全螢幕只留播放控制；視角、手牌、交易列表與底部按鈕回到一般版面才出現。
             listOfNotNull(viewButton, handButton, visibilityButton, listButton, previousRoundButton, nextRoundButton, backButton).forEach { it.visible = false }
+        } else if (layout.playbackOnly) {
+            // 矮視窗放不下選擇器，只留播放控制與底部按鈕；視窗拉高後回到一般版面。
+            listOf(viewButton, handButton, visibilityButton).forEach { it.visible = false }
         }
     }
 
@@ -365,12 +368,12 @@ internal class HistoryReplayScreen(
         renderScene(context, replay, pointerX, pointerY)
         renderSettlement(context, replay, pointerX, pointerY)?.let { tooltip = it }
         layout.controlBar?.let { bar -> context.fill(bar.x, bar.y, bar.right, bar.bottom, faded(CONTROL_BAR_BACKGROUND)) }
-        if (!layout.fullscreen) {
+        if (layout.sideControlsShown) {
             renderCaption(context, replay, rows)
-            if (layout.wide || listOpen) tooltip = renderList(context, replay, rows, pointerX, pointerY)
             renderSelectorLabels(context)
-            renderRoundNumber(context, replay)
         }
+        if (layout.listShown(listOpen)) tooltip = renderList(context, replay, rows, pointerX, pointerY)
+        if (!layout.fullscreen) renderRoundNumber(context, replay)
         if (controlsShown()) {
             renderSpeedLabel(context)
             renderProgress(context, replay, rows, pointerX, pointerY)?.let { tooltip = it }
@@ -1410,7 +1413,7 @@ internal class HistoryReplayScreen(
             moveTo(stepAt(mouseX, stepCount))
             return true
         }
-        if (!layout.fullscreen && (layout.wide || listOpen)) {
+        if (layout.listShown(listOpen)) {
             val list = layout.list
             val contentHeight = rows(replay).size * ROW_STEP
             val bar = listScrollbar(contentHeight)
@@ -1589,7 +1592,7 @@ internal class HistoryReplayScreen(
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         if (dropdown.mouseScrolled(font, height, amount)) return true
         val list = layout.list
-        if (!layout.fullscreen && (layout.wide || listOpen) && mouseX >= list.x && mouseX < layout.listScrollbarX + VerticalScrollbar.WIDTH && mouseY >= list.y && mouseY < list.bottom) {
+        if (layout.listShown(listOpen) && mouseX >= list.x && mouseX < layout.listScrollbarX + VerticalScrollbar.WIDTH && mouseY >= list.y && mouseY < list.bottom) {
             listScroll -= amount * ROW_STEP
             playback.scrolled()
             return true

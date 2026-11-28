@@ -65,6 +65,75 @@ class HistoryReplayLayoutTest {
         assertTrue(layout.fullscreenToggle.y >= layout.scene.y && layout.fullscreenToggle.bottom <= layout.scene.bottom)
     }
 
+    /** 各種寬度與矮到高的視窗中，畫面上的控制項兩兩不重疊，也都在視窗內，所以點到的就是看到的那一個。 */
+    @Test
+    fun `visible controls never overlap from short to tall windows`() {
+        for (width in listOf(214, 360, 480)) {
+            for (height in 120..300) {
+                val layout = HistoryReplayLayout.measure(width = width, height = height, labelWidth = LABEL_WIDTH, speedSelectorWidth = SPEED_WIDTH)
+                val controls = visibleControls(layout, width, height)
+                controls.forEach { (name, bounds) ->
+                    assertTrue(bounds.x >= 0 && bounds.y >= 0 && bounds.right <= width && bounds.bottom <= height, "$name is outside a ${width}x$height window")
+                }
+                controls.forEachIndexed { index, (name, bounds) ->
+                    controls.drop(index + 1).forEach { (otherName, other) ->
+                        assertFalse(overlaps(bounds, other), "$name overlaps $otherName in a ${width}x$height window")
+                    }
+                }
+            }
+        }
+    }
+
+    /** 放不下選擇器時只留播放控制，常見的視窗高度仍使用完整版面。 */
+    @Test
+    fun `only short windows drop the selectors and the list`() {
+        val short = HistoryReplayLayout.measure(width = 480, height = 150, labelWidth = LABEL_WIDTH, speedSelectorWidth = SPEED_WIDTH)
+        assertTrue(short.playbackOnly)
+        assertFalse(short.sideControlsShown)
+        assertFalse(short.listShown(listOpen = true))
+        assertNull(short.listToggle)
+        assertTrue(short.scene.bottom <= short.progress.y)
+        for (width in listOf(360, 480)) {
+            val regular = HistoryReplayLayout.measure(width = width, height = 240, labelWidth = LABEL_WIDTH, speedSelectorWidth = SPEED_WIDTH)
+            assertFalse(regular.playbackOnly)
+            assertTrue(regular.sideControlsShown)
+        }
+    }
+
+    /**
+     * 列出版面中會畫出來、可以點的控制項，以及交易說明與交易列表。窄視窗的交易列表以叫出的狀態列入。
+     *
+     * @param layout 受測版面。
+     * @param width 視窗寬度。
+     * @param height 視窗高度。
+     * @return 名稱與範圍。
+     */
+    private fun visibleControls(layout: HistoryReplayLayout, width: Int, height: Int): List<Pair<String, HistoryScreenLayout.Bounds>> = buildList {
+        repeat(HistoryReplayLayout.CONTROL_BUTTONS) { add("control button $it" to layout.controlButton(it)) }
+        add("speed selector" to layout.speedSelector())
+        add("progress bar" to layout.progress)
+        add("fullscreen toggle" to layout.fullscreenToggle)
+        val frame = HistoryPageFrame(windowWidth = width, windowHeight = height)
+        repeat(HistoryPageFrame.FOOTER_SLOTS) { add("footer slot $it" to frame.footerSlot(it)) }
+        layout.listToggle?.let { add("list toggle" to it) }
+        if (layout.sideControlsShown) {
+            add("caption" to layout.caption)
+            add("view selector" to layout.viewSelector)
+            add("hand selector" to layout.handSelector)
+            add("visibility button" to layout.visibilityButton)
+        }
+        if (layout.listShown(listOpen = true)) add("transaction list" to layout.list)
+    }
+
+    /**
+     * 兩個範圍是否有重疊的面積。只相鄰不算重疊。
+     *
+     * @param a 第一個範圍。
+     * @param b 第二個範圍。
+     * @return 有重疊時為 true。
+     */
+    private fun overlaps(a: HistoryScreenLayout.Bounds, b: HistoryScreenLayout.Bounds): Boolean = a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom
+
     /** 測試用的尺寸。 */
     private companion object {
         /** 測試用的標籤寬度。 */
