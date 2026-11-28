@@ -11,16 +11,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
-import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -41,8 +38,8 @@ import kotlin.uuid.Uuid
  * - 合法性確認後，先檢查有沒有其他玩家可以搶槓。是否允許搶槓以及哪些和牌形能搶，由規則模組的合法動作判定器決定。
  * - 有人可以搶時開一次反應視窗（[TableState.pendingRobbingReaction]），副露暫緩套用，交給 [RespondToRobbingUseCase] 解析。
  * - 沒人可以搶時直接套用（[SelfDeclarationApplier]）。
- * - 多位玩家同時可搶時，依 [MahjongRuleConfig.multiRonPolicy] 決定實際開放給誰，與一般捨牌榮和共用同一套判定
- *   （見 [DiscardReactionResolver]）。判定為途中流局時，這次加槓視為未成立，不開反應視窗、不套用副露。
+ * - 每位能搶的玩家都拿到選項。多人宣告時依 [MahjongRuleConfig.multiRonPolicy] 判定，與一般捨牌榮和相同，
+ *   見 [DeclaredRonResolver]。
  *
  * 套用副露之後：
  *
@@ -113,9 +110,6 @@ class DeclareKanUseCase(
                         )
                     }
                     result.value.followUp?.let { drafts += it.historyDrafts(playerId, before, after) }
-                    result.value.abortiveDrawReason?.let { reason ->
-                        drafts += acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(reason), before, after)
-                    }
                     drafts
                 } else {
                     emptyList<HistoryEventDraft>()
@@ -160,54 +154,14 @@ class DeclareKanUseCase(
                         module = module,
                     )
 
-                    // 搶槓多響（罕見：多位玩家同時可搶同一次加槓）依 MultiRonPolicy 決定實際開放給誰，
-                    // 跟一般捨牌榮和共用同一套判定（見 DiscardReactionResolver）——搶槓本質上就是
-                    // 「榮和一張牌，只是牌的來源是加槓而非捨牌」，沒有理由用不同規則。
-                    val ronResolution = when (ronEligiblePlayerIds.size) {
-                        0, 1 -> null
-                        2 -> state.config.multiRonPolicy.doubleRonResolution
-                        else -> state.config.multiRonPolicy.tripleRonResolution
-                    }
-                    val ronWinningPlayerIds = when (ronResolution) {
-                        null, RonResolution.ALL_WINNERS -> ronEligiblePlayerIds
-                        RonResolution.NEAREST_WINNER -> setOf(
-                            element = state.nearestPlayerInTurnOrder(
-                                fromPlayerId = playerId,
-                                candidateIds = ronEligiblePlayerIds,
-                            ),
-                        )
-
-                        RonResolution.ABORTIVE_DRAW -> emptySet()
-                    }
-                    val abortiveDrawReason = if (ronResolution == RonResolution.ABORTIVE_DRAW) {
-                        RuleHookResultValidator.requireMultiRonAbortiveDrawReason(module)
-                    } else {
-                        null
-                    }
-
-                    if (abortiveDrawReason != null) {
-                        // 多響流局：這次加槓視為未成立（比照 RespondToRobbingUseCase 既有的「搶槓
-                        // 成功時，暗槓/加槓視為未成立」原則），不套用 SelfDeclarationApplier、不補
-                        // 嶺上牌，直接記錄流局。
-                        val newState = state.recordAbortiveDraw(abortiveDrawReason, declarerId = null, module = module)
-                        return@update newState to Outcome.Success(
-                            value = KanResult(
-                                tableState = newState,
-                                kanAction = kanAction,
-                                abortiveDrawReason = abortiveDrawReason,
-                                steps = listOf(TableStep(newState, listOf(TableStepEvent.ActionDeclared(playerId, kanAction)))),
-                            ),
-                        )
-                    }
-
-                    if (ronWinningPlayerIds.isNotEmpty()) {
+                    if (ronEligiblePlayerIds.isNotEmpty()) {
                         val newState = state.copy(
                             turnPhase = TurnPhase.AwaitingRobbingReaction(
                                 reaction = PendingRobbingReaction(
                                     declarerId = playerId,
                                     declaredAction = kanAction,
                                     robbedTile = declaredTile,
-                                    eligiblePlayerIds = ronWinningPlayerIds,
+                                    eligiblePlayerIds = ronEligiblePlayerIds,
                                 ),
                             ),
                             publicTileEvidenceIds = buildSet {
@@ -265,8 +219,7 @@ class DeclareKanUseCase(
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
 
-        // 3. 廣播槓牌宣告；若無人可搶槓、副露已直接套用，依序再廣播補摸嶺上牌事件；若搶槓多響
-        //    依規則設定判定為流局，則改廣播流局事件（此時副露未套用，不會有補摸嶺上牌事件）
+        // 3. 廣播槓牌宣告；若無人可搶槓、副露已直接套用，依序再廣播補摸嶺上牌事件
         val seatedPlayerIds = newState.players.map { it.id }
         eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, result.kanAction)
         result.followUp?.let { followUp ->
@@ -275,9 +228,6 @@ class DeclareKanUseCase(
                 eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, followUpAction)
             }
         }
-        result.abortiveDrawReason?.let { reason ->
-            eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.ExhaustiveDraw(reason))
-        }
 
         // 4. 依序呈現槓的成立、補牌與補牌後的自動處理
         presentationPublisher.publishTableSteps(gameId, result.steps)
@@ -285,11 +235,9 @@ class DeclareKanUseCase(
     }
 
     /**
-     * `update` 區塊內部使用的中繼結果，讓 [kanAction]/[applied]/[abortiveDrawReason] 能跟著
-     * [tableState] 一起帶出 `gameRepository.update` 的作用域，供廣播事件時使用。[applied] 為
-     * false 代表這次宣告開啟了搶槓反應視窗、或搶槓多響判定為流局，副露與嶺上摸牌皆尚未套用，不應
-     * 廣播 [GameAction.Draw]。[abortiveDrawReason] 非 null 代表搶槓多響依規則設定判定為流局，這次
-     * 加槓視為未成立。
+     * `update` 區塊內部使用的中繼結果，讓 [kanAction]/[applied] 能跟著 [tableState] 一起帶出
+     * `gameRepository.update` 的作用域，供廣播事件時使用。[applied] 為 false 代表這次宣告開啟了搶槓反應視窗，
+     * 副露與嶺上摸牌皆尚未套用，不應廣播 [GameAction.Draw]。
      *
      * @property tableState 此次原子更新後的權威桌況。
      * @property kanAction 規則判定成立的槓動作。
@@ -297,7 +245,6 @@ class DeclareKanUseCase(
      * @property drawnTiles 槓成立後補到的牌。沒有補牌時為空清單。
      * @property scoring 槓成立當下的點數收付。沒有成立或不收付時為 null。
      * @property followUp 補牌之後的自動處理。沒有補牌時為 null。
-     * @property abortiveDrawReason 搶槓多響成立的途中流局原因。未發生時為 null。
      * @property steps 依序呈現的步驟。開啟搶槓反應視窗時只有槓已移入副露、尚未補牌的候選桌況。
      */
     private data class KanResult(
@@ -307,7 +254,6 @@ class DeclareKanUseCase(
         val drawnTiles: List<IdentifiedTile> = emptyList(),
         val scoring: AppliedActionScoring? = null,
         val followUp: DrawFollowUpApplier.Result? = null,
-        val abortiveDrawReason: ExhaustiveDrawReason? = null,
         val steps: List<TableStep>,
     )
 }

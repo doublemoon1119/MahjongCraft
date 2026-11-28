@@ -170,7 +170,7 @@ class GameInitializerPlayerCountTest {
             reason = reason,
         )
 
-        override fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason? = delegate.resolveMultiRonAbortiveDraw()
+        override fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason? = delegate.resolveMultiRonAbortiveDraw(declaredPlayerCount)
     }
 
     /**

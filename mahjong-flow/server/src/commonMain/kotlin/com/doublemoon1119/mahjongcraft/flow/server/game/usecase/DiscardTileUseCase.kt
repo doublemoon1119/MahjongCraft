@@ -14,12 +14,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import kotlin.uuid.Uuid
 
@@ -28,8 +29,7 @@ import kotlin.uuid.Uuid
  *
  * 負責處理玩家的捨牌請求，包含回合驗證、手牌與牌河狀態更新，以及快照與事件的同步。
  *
- * - 捨牌後的反應資格、一炮多響時開放給誰，以及 [RonResolution.ABORTIVE_DRAW] 是否直接觸發流局，
- *   與其他會打出一張牌的宣告用例共用，交給 [DiscardReactionResolver] 處理。
+ * - 捨牌後的反應資格與其他會打出一張牌的宣告用例共用，交給 [DiscardReactionResolver] 處理。
  * - 規則可透過 [MahjongRuleModule.discardableTileIds] 限定這次可以打出的牌。
  * - 玩家摸牌後原本可以自摸卻選擇捨牌時，一律呼叫 [MahjongRuleModule.onPlayerDeclinedWin]，由規則決定是否產生後果。
  * - 捨牌套用後呼叫 [MahjongRuleModule.onPlayerDiscarded]，讓規則更新捨牌造成的規則狀態。
@@ -70,7 +70,7 @@ class DiscardTileUseCase(
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
                     listOf(acceptedActionHistoryDraft(playerId, GameAction.Discard(tileId), before, after, listOf(tileId))) +
-                        result.value.resolution.abortiveDrawReason?.let { reason ->
+                        result.value.abortiveDrawReason?.let { reason ->
                             listOf(acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(reason), before, after))
                         }.orEmpty()
                 } else {
@@ -154,64 +154,38 @@ class DiscardTileUseCase(
                         val updatedPlayers = state.players.map { if (it.id == playerId) updatedPlayer else it }
                         val stateAfterDiscard = state.copy(players = updatedPlayers, discardOrder = state.discardOrder + tileId)
 
-                        val resolved =
-                            DiscardReactionResolver.resolve(state, stateAfterDiscard, module, playerId, discardedTile)
-
-                        val revealResult = if (
-                            resolved.abortiveDrawReason == null && resolved.tableState.pendingReaction == null
-                        ) {
-                            WallRevealDecisionApplier.apply(
-                                tableState = resolved.tableState,
-                                checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
-                                module = module,
-                                actorPlayerId = playerId,
-                                sourceAction = GameAction.Discard(tileId),
-                                componentRegistry = componentRegistry,
-                            )
-                        } else {
-                            WallRevealDecisionApplier.Result.Applied(resolved.tableState)
+                        val resolved = DiscardReactionResolver.resolve(stateAfterDiscard, module, playerId, discardedTile)
+                        if (resolved.pendingReaction != null) {
+                            return@update resolved to Outcome.Success(DiscardResult(resolved, abortiveDrawReason = null))
                         }
+
+                        // 沒有人可反應：公開牌牆，再檢查是否構成主動觸發的途中流局。
+                        val revealResult = WallRevealDecisionApplier.apply(
+                            tableState = resolved,
+                            checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
+                            module = module,
+                            actorPlayerId = playerId,
+                            sourceAction = GameAction.Discard(tileId),
+                            componentRegistry = componentRegistry,
+                        )
                         if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
                             return@update state to Outcome.Error(
                                 error = GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId),
                             )
                         }
                         revealResult as WallRevealDecisionApplier.Result.Applied
-                        val resolvedAfterReveal = resolved.copy(tableState = revealResult.tableState)
-
-                        // 沒有觸發一炮多響流局、也沒有人可反應時，額外檢查是否構成主動觸發的途中流局。
-                        val postActionExhaustiveDrawReason =
-                            if (
-                                resolvedAfterReveal.abortiveDrawReason == null &&
-                                resolvedAfterReveal.tableState.pendingReaction == null
-                            ) {
-                                postActionExhaustiveDrawResolverRegistry.resolve(
-                                    context = CompletedGameActionContext(
-                                        actorPlayerId = playerId,
-                                        action = GameAction.Discard(tileId),
-                                        tableState = resolvedAfterReveal.tableState,
-                                    ),
-                                    ruleModule = module,
-                                )
-                            } else {
-                                null
-                            }
-                        val finalResult = if (postActionExhaustiveDrawReason != null) {
-                            resolvedAfterReveal.copy(
-                                tableState = resolvedAfterReveal.tableState.recordAbortiveDraw(
-                                    reason = postActionExhaustiveDrawReason,
-                                    declarerId = null,
-                                    module = module,
-                                ),
-                                abortiveDrawReason = postActionExhaustiveDrawReason,
-                            )
-                        } else {
-                            resolvedAfterReveal
-                        }
-
-                        finalResult.tableState to Outcome.Success(
-                            value = DiscardResult(finalResult),
+                        val abortiveDrawReason = postActionExhaustiveDrawResolverRegistry.resolve(
+                            context = CompletedGameActionContext(
+                                actorPlayerId = playerId,
+                                action = GameAction.Discard(tileId),
+                                tableState = revealResult.tableState,
+                            ),
+                            ruleModule = module,
                         )
+                        val finalState = abortiveDrawReason?.let {
+                            revealResult.tableState.recordAbortiveDraw(reason = it, declarerId = null, module = module)
+                        } ?: revealResult.tableState
+                        finalState to Outcome.Success(DiscardResult(finalState, abortiveDrawReason))
                     }
                 }
             }
@@ -219,7 +193,7 @@ class DiscardTileUseCase(
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        val newState = result.resolution.tableState
+        val newState = result.tableState
 
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
@@ -227,7 +201,7 @@ class DiscardTileUseCase(
         // 3. 通知在場玩家與旁觀者；流局有觸發時，先廣播捨牌事件、再接著廣播流局事件
         val seatedPlayerIds = newState.players.map { it.id }
         eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.Discard(tileId))
-        result.resolution.abortiveDrawReason?.let { reason ->
+        result.abortiveDrawReason?.let { reason ->
             eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.ExhaustiveDraw(reason))
         }
 
@@ -240,9 +214,11 @@ class DiscardTileUseCase(
     /**
      * 將捨牌反應結果帶出原子更新區塊。
      *
-     * @property resolution 捨牌後的反應裁定結果。
+     * @property tableState 本次交易提交的權威桌況。
+     * @property abortiveDrawReason 捨牌完成後主動觸發的途中流局原因。沒有流局時為 null。
      */
     private data class DiscardResult(
-        val resolution: DiscardReactionResolver.Result,
+        val tableState: TableState,
+        val abortiveDrawReason: ExhaustiveDrawReason?,
     )
 }

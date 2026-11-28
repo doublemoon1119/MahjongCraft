@@ -91,7 +91,7 @@ class ExamplePairingRuleModule(
         isRobbingKan: Boolean,
     ): WinResolutionResult? = null
 
-    override fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason? = null
+    override fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason? = null
 
     override fun collectStickPot(tableState: TableState): PointPotCollection? = null
 

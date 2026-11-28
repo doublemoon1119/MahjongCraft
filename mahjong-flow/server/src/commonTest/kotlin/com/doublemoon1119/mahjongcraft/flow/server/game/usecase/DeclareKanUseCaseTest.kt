@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPendingKanDoraReveal
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
@@ -784,11 +783,9 @@ class DeclareKanUseCaseTest {
         assertEquals(setOf(robber1Id, robber2Id), pending.eligiblePlayerIds)
     }
 
-    /**
-     * 驗證雙人同時可搶槓、規則設定為頭跳時，只留下順位最接近宣告者下家的那一位。
-     */
+    /** 雙人同時可搶槓、設定為頭跳時，兩人都拿到搶槓選項。頭跳等宣告後才在宣告者中取最近一家。 */
     @Test
-    fun `test double chankan keeps only nearest winner under nearest-winner policy`() = runTest {
+    fun `test double chankan offers every robber the option under nearest-winner policy`() = runTest {
         val fixtures = Fixtures()
         val white1 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
         val white2 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
@@ -824,16 +821,15 @@ class DeclareKanUseCaseTest {
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val pending = fixtures.gameRepo.getTableState(gameId)!!.pendingRobbingReaction
         assertNotNull(pending)
-        assertEquals(setOf(robber1Id), pending.eligiblePlayerIds, "Only the nearest robber should remain eligible.")
+        assertEquals(setOf(robber1Id, robber2Id), pending.eligiblePlayerIds)
     }
 
     /**
-     * 驗證雙人同時可搶槓、規則設定為途中流局時：不開反應視窗、加槓視為未成立（副露維持原本的
-     * PON，未升級為 ADDED_KAN，牌山也未被抽取），全員的 `actionHistory` 記錄
-     * `ExhaustiveDraw(SanchaHou)`，且事件依序廣播 Kan 再廣播 ExhaustiveDraw。
+     * 雙人同時可搶槓、設定為途中流局時，宣告加槓當下不流局：兩人都拿到搶槓選項，副露暫緩套用、不補牌，
+     * 只廣播加槓宣告。流局要等宣告後才判定。
      */
     @Test
-    fun `test double chankan aborts as a draw under abortive-draw policy`() = runTest {
+    fun `test double chankan opens the robbing window under abortive-draw policy`() = runTest {
         val fixtures = Fixtures()
         val white1 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
         val white2 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
@@ -868,25 +864,10 @@ class DeclareKanUseCaseTest {
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
-        assertEquals(null, newState.pendingRobbingReaction, "The multi-ron abortive draw should resolve immediately, not open a window.")
-        assertEquals(2, newState.tileWall.remainingCount, "No rinshan tile should be drawn; the kan is voided.")
-
-        val unchangedDeclarer = newState.players.first { it.id == playerId }
-        assertEquals(MeldType.Pon, unchangedDeclarer.hand.melds.single().type, "The added kan must not be applied.")
-        assertEquals(white4, unchangedDeclarer.hand.lastDrawn)
-
-        newState.players.forEach { player ->
-            assertEquals(
-                expected = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.SanchaHou),
-                actual = player.actionHistory.last(),
-                message = "Every player should have the abortive draw recorded.",
-            )
-        }
-
-        assertEquals(
-            expected = listOf(expectedKan, GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.SanchaHou)),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, robber1Id, playerId),
-        )
+        assertEquals(setOf(robber1Id, robber2Id), assertNotNull(newState.pendingRobbingReaction).eligiblePlayerIds)
+        assertEquals(2, newState.tileWall.remainingCount, "No rinshan tile is drawn while robbing is pending.")
+        assertEquals(MeldType.Pon, newState.players.first { it.id == playerId }.hand.melds.single().type)
+        assertEquals(listOf(expectedKan), fixtures.eventPublisher.getNotifiedActions(gameId, robber1Id, playerId))
     }
 
     /**

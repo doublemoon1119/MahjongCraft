@@ -55,7 +55,7 @@ import kotlin.uuid.Uuid
  *
  * - 對應 [DiscardTileUseCase] 捨牌後開啟的 `TableState.pendingReaction`。每位有資格的玩家各自呼叫一次本用例記錄回應。
  * - 優先順序由規則提供，同級時再比較規則的次順位與距離捨牌者的座次。
- * - 吃、碰、明槓與擴充副露使用同一條裁定流程。榮和沿用開啟視窗時決定的多家和牌資格。
+ * - 吃、碰、明槓與擴充副露使用同一條裁定流程。多人宣告榮和時，依宣告的人數套用一炮多響設定。
  * - 所有人都選擇過牌時，回合交給下一位玩家。
  * - 榮和結算後手牌即結束。本用例只改動分數、贏家的 `actionHistory` 與供託相關的對局組件，
  *   `currentPlayerIndex` 不變，不像吃／碰／槓那樣把回合交給得標玩家。連莊、過莊、開下一局等後續流程由對局協調器銜接。
@@ -436,7 +436,8 @@ class RespondToDiscardUseCase(
     /**
      * 所有有資格的玩家皆已回應，進行結算：找出優先權最高的非過牌回應套用鳴牌，或在全員過牌時單純推進回合。
      *
-     * 沒有人榮和時，這張捨牌記入打牌者以外每位仍在本局玩家的放過清單。鳴牌者隨即清除自己的清單。
+     * - 榮和優先時，依宣告榮和的玩家套用一炮多響設定，見 [DeclaredRonResolver]。
+     * - 沒有人榮和時，這張捨牌記入打牌者以外每位仍在本局玩家的放過清單。鳴牌者隨即清除自己的清單。
      */
     private fun resolvePendingReaction(
         state: TableState,
@@ -470,12 +471,25 @@ class RespondToDiscardUseCase(
                 },
         )
         val winningResponse = rankedResponses.firstOrNull()
-        val ronWinnerIds = if (winningResponse?.value?.action is GameAction.Ron) {
-            responses.filterValues { it.action is GameAction.Ron }.keys
+        val ronDecision = if (winningResponse?.value?.action is GameAction.Ron) {
+            DeclaredRonResolver.resolve(
+                state = state,
+                module = module,
+                sourcePlayerId = pendingReaction.discarderId,
+                declaredPlayerIds = responses.filterValues { it.action is GameAction.Ron }.keys,
+            )
         } else {
-            emptySet()
+            null
         }
-        if (ronWinnerIds.isNotEmpty()) {
+        if (ronDecision is DeclaredRonResolver.Decision.AbortiveDraw) {
+            return RespondResult(
+                tableState = state.copy(players = respondedPlayers).recordAbortiveDraw(ronDecision.reason, declarerId = null, module = module),
+                abortiveDrawReason = ronDecision.reason,
+                abortiveDrawActorId = pendingReaction.discarderId,
+            )
+        }
+        if (ronDecision is DeclaredRonResolver.Decision.Win) {
+            val ronWinnerIds = ronDecision.winnerIds
             val resolved = RonSettlementResolver.resolve(
                 state = state,
                 players = respondedPlayers,

@@ -1,11 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
-import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.PendingFollowUpDraw
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
@@ -14,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlin.uuid.Uuid
 
 /**
- * 決定一次移出手牌動作的去向：開啟搶和視窗、因一炮多響判定流局，或直接套用並補牌。
+ * 決定一次移出手牌動作的去向：開啟搶和視窗，或直接套用並補牌。
  *
  * 玩家自行宣告與摸牌後的自動處理共用這個判定。宣告的合法性由呼叫端先檢查。
  */
@@ -35,19 +32,6 @@ internal object TileSetAsideResolver {
             val tableState: TableState,
             override val setAsideTile: IdentifiedTile,
             val declaredState: TableState?,
-        ) : Resolution
-
-        /**
-         * 多位玩家可以榮和，依一炮多響設定判定流局。這次動作視為未成立。
-         *
-         * @property tableState 已記錄流局的權威桌況。
-         * @property setAsideTile 這次要移出手牌的牌。
-         * @property reason 流局原因。
-         */
-        data class AbortiveDraw(
-            val tableState: TableState,
-            override val setAsideTile: IdentifiedTile,
-            val reason: ExhaustiveDrawReason,
         ) : Resolution
 
         /**
@@ -102,25 +86,7 @@ internal object TileSetAsideResolver {
             robbedTile = setAsideTile,
             module = module,
         )
-        val ronResolution = when (ronEligiblePlayerIds.size) {
-            0, 1 -> null
-            2 -> state.config.multiRonPolicy.doubleRonResolution
-            else -> state.config.multiRonPolicy.tripleRonResolution
-        }
-        val ronWinningPlayerIds = when (ronResolution) {
-            null, RonResolution.ALL_WINNERS -> ronEligiblePlayerIds
-            RonResolution.NEAREST_WINNER -> setOf(state.nearestPlayerInTurnOrder(playerId, ronEligiblePlayerIds))
-            RonResolution.ABORTIVE_DRAW -> emptySet()
-        }
-        val abortiveDrawReason = if (ronResolution == RonResolution.ABORTIVE_DRAW) RuleHookResultValidator.requireMultiRonAbortiveDrawReason(module) else null
-        if (abortiveDrawReason != null) {
-            return Resolution.AbortiveDraw(
-                tableState = state.recordAbortiveDraw(abortiveDrawReason, declarerId = null, module = module),
-                setAsideTile = setAsideTile,
-                reason = abortiveDrawReason,
-            )
-        }
-        if (ronWinningPlayerIds.isNotEmpty()) {
+        if (ronEligiblePlayerIds.isNotEmpty()) {
             return Resolution.RobbingWindowOpened(
                 tableState = state.copy(
                     turnPhase = TurnPhase.AwaitingRobbingReaction(
@@ -128,7 +94,7 @@ internal object TileSetAsideResolver {
                             declarerId = playerId,
                             declaredAction = action,
                             robbedTile = setAsideTile,
-                            eligiblePlayerIds = ronWinningPlayerIds,
+                            eligiblePlayerIds = ronEligiblePlayerIds,
                             pendingFollowUpDraws = pendingFollowUpDraws,
                         ),
                     ),

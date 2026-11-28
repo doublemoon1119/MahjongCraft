@@ -294,6 +294,15 @@ object BundledRiichiExtension : MahjongExtension {
                 toDomain = { RiichiExhaustiveDrawReason.SanchaHou },
             ),
         )
+        registries.exhaustiveDrawReason.register(
+            definition = DtoDefinition(
+                domainClass = RiichiExhaustiveDrawReason.DoubleRonAbort::class,
+                dtoClass = RiichiExhaustiveDrawReasonDto.DoubleRonAbort::class,
+                serializer = RiichiExhaustiveDrawReasonDto.DoubleRonAbort.serializer(),
+                toDto = { RiichiExhaustiveDrawReasonDto.DoubleRonAbort },
+                toDomain = { RiichiExhaustiveDrawReason.DoubleRonAbort },
+            ),
+        )
         registries.extensionGameAction.register(
             definition = DtoDefinition(
                 domainClass = RiichiGameAction.Riichi::class,
@@ -502,6 +511,15 @@ object BundledRiichiExtension : MahjongExtension {
                 serializer = RiichiExhaustiveDrawReasonPersistenceDto.serializer(),
                 toDto = { RiichiExhaustiveDrawReasonPersistenceDto(RiichiExhaustiveDrawReasonPersistenceValue.SANCHA_HOU) },
                 toDomain = { RiichiExhaustiveDrawReason.SanchaHou },
+            ),
+        )
+        registries.exhaustiveDrawReasons.register(
+            definition = PersistenceDtoDefinition(
+                typeKey = RiichiExhaustiveDrawReason.DoubleRonAbort.id,
+                domainClass = RiichiExhaustiveDrawReason.DoubleRonAbort::class,
+                serializer = RiichiExhaustiveDrawReasonPersistenceDto.serializer(),
+                toDto = { RiichiExhaustiveDrawReasonPersistenceDto(RiichiExhaustiveDrawReasonPersistenceValue.DOUBLE_RON_ABORT) },
+                toDomain = { RiichiExhaustiveDrawReason.DoubleRonAbort },
             ),
         )
         registries.extensionGameActions.register(

@@ -535,15 +535,16 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     ): List<RevealedHandSettlement> = emptyList()
 
     /**
-     * 多家和依 [MahjongRuleConfig.multiRonPolicy] 判定為流局（[RonResolution.ABORTIVE_DRAW]）時，
+     * 多家宣告榮和而依 [MahjongRuleConfig.multiRonPolicy] 判定為流局（[RonResolution.ABORTIVE_DRAW]）時，
      * 該規則對應的具體流局原因。
      *
      * 不支援此流局類型的規則可回傳 null，但其多家和政策不得選擇 [RonResolution.ABORTIVE_DRAW]。
      * 已選擇流局卻未提供原因時，Flow 會視為規則契約錯誤，不把和牌改成過牌或繼續打。
      *
+     * @param declaredPlayerCount 宣告榮和的人數，至少 2。
      * @return 該規則對應的流局原因，若此規則不支援則為 null。
      */
-    fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason?
+    fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason?
 
     /**
      * 判斷一張已知牌面目前是否為規則視為加值的牌，例如日麻的寶牌。

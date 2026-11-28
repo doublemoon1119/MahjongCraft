@@ -177,6 +177,12 @@ object BundledRiichiMinecraftExtension : MinecraftMahjongExtension {
         registry.register(ExhaustiveDrawReasonDisplayNameDefinition(RiichiExhaustiveDrawReason.SuuchaRiichi.id, RiichiTranslationKeys.EXHAUSTIVE_DRAW_SUUCHA_RIICHI))
         registry.register(ExhaustiveDrawReasonDisplayNameDefinition(RiichiExhaustiveDrawReason.SanchaHou.id, RiichiTranslationKeys.EXHAUSTIVE_DRAW_SANCHA_HOU))
         registry.register(
+            definition = ExhaustiveDrawReasonDisplayNameDefinition(
+                reasonId = RiichiExhaustiveDrawReason.DoubleRonAbort.id,
+                translationKey = RiichiTranslationKeys.EXHAUSTIVE_DRAW_DOUBLE_RON_ABORT,
+            ),
+        )
+        registry.register(
             definition = ExhaustiveDrawSettlementStatusLabelsDefinition(
                 reasonId = RiichiExhaustiveDrawReason.Normal.id,
                 labels = ExhaustiveDrawSettlementStatusLabels(

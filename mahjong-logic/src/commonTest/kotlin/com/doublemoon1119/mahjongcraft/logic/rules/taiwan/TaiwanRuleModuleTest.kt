@@ -237,7 +237,7 @@ class TaiwanRuleModuleTest {
      */
     @Test
     fun `test resolveMultiRonAbortiveDraw returns null`() {
-        assertNull(module.resolveMultiRonAbortiveDraw())
+        assertNull(module.resolveMultiRonAbortiveDraw(declaredPlayerCount = 2))
     }
 
     /**

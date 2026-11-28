@@ -73,17 +73,11 @@ internal object DrawFollowUpApplier {
         ) : Ending
 
         /**
-         * 本局以流局結束：規則決定結束，或搶和時依一炮多響設定判定流局。
+         * 規則決定以流局結束本局。
          *
          * @property reason 流局原因。
-         * @property interruptedAction 因一炮多響判定流局而未成立的移出手牌動作。規則直接結束時為 null。
-         * @property interruptedTile [interruptedAction] 要移出的牌。規則直接結束時為 null。
          */
-        data class RoundEnded(
-            val reason: ExhaustiveDrawReason,
-            val interruptedAction: GameAction.Extension?,
-            val interruptedTile: IdentifiedTile?,
-        ) : Ending
+        data class RoundEnded(val reason: ExhaustiveDrawReason) : Ending
     }
 
     /**
@@ -102,13 +96,13 @@ internal object DrawFollowUpApplier {
         val isEmpty: Boolean
             get() = steps.isEmpty() && ending == Ending.PlayerTurn
 
-        /** 依序完成的動作，供通知觀察者。包含暫停或未成立的移出與結束本局的流局。 */
+        /** 依序完成的動作，供通知觀察者。包含暫停的移出與結束本局的流局。 */
         val publishedActions: List<GameAction>
             get() = steps.flatMap { step -> listOf(step.action, GameAction.Draw) } + when (val end = ending) {
                 Ending.PlayerTurn -> emptyList()
                 is Ending.RobbingWindowOpened -> listOf(end.action)
                 is Ending.RuleDecisionRequired -> listOf(end.action)
-                is Ending.RoundEnded -> listOfNotNull(end.interruptedAction) + GameAction.ExhaustiveDraw(end.reason)
+                is Ending.RoundEnded -> listOf(GameAction.ExhaustiveDraw(end.reason))
             }
 
         /**
@@ -133,12 +127,7 @@ internal object DrawFollowUpApplier {
                     add(acceptedActionHistoryDraft(playerId, end.action, before, after, listOf(end.setAsideTile.id)))
                     end.scoring?.let { add(actionScoredHistoryDraft(it)) }
                 }
-                is Ending.RoundEnded -> {
-                    if (end.interruptedAction != null && end.interruptedTile != null) {
-                        add(acceptedActionHistoryDraft(playerId, end.interruptedAction, before, after, listOf(end.interruptedTile.id)))
-                    }
-                    add(acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(end.reason), before, after))
-                }
+                is Ending.RoundEnded -> add(acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(end.reason), before, after))
             }
         }
 
@@ -231,7 +220,7 @@ internal object DrawFollowUpApplier {
                 is DrawFollowUpDecision.EndRound -> return Result(
                     tableState = current.recordAbortiveDraw(decision.reason, declarerId = playerId, module = module),
                     steps = steps,
-                    ending = Ending.RoundEnded(decision.reason, interruptedAction = null, interruptedTile = null),
+                    ending = Ending.RoundEnded(decision.reason),
                 )
 
                 is DrawFollowUpDecision.SetAside -> {
@@ -255,12 +244,6 @@ internal object DrawFollowUpApplier {
                             tableState = resolution.tableState,
                             steps = steps,
                             ending = Ending.RobbingWindowOpened(action, setAsideTile, resolution.declaredState),
-                        )
-
-                        is TileSetAsideResolver.Resolution.AbortiveDraw -> return Result(
-                            tableState = resolution.tableState,
-                            steps = steps,
-                            ending = Ending.RoundEnded(resolution.reason, action, setAsideTile),
                         )
 
                         is TileSetAsideResolver.Resolution.Rejected ->

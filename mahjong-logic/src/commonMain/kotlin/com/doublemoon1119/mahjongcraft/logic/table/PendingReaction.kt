@@ -12,8 +12,8 @@ import kotlin.uuid.Uuid
  * @property discarderId 本次捨牌的玩家 Uuid。
  * @property tileId 本次被捨棄、等待被回應的牌的唯一識別碼。
  * @property eligiblePlayerIds 有資格對本次捨牌做出回應的玩家 Uuid 集合。
- * @property ronPlayerIds 這個視窗允許榮和的玩家。依多家和規則開窗時決定，必須是 [eligiblePlayerIds] 的子集合。
- * 其他玩家即使規則上能和，也只能選擇鳴牌或過。
+ * @property ronPlayerIds 這個視窗允許榮和的玩家，必須是 [eligiblePlayerIds] 的子集合。其他玩家只能選擇鳴牌或過。
+ * 多家宣告榮和時的處理在視窗結束時依宣告人數決定，不在開窗時限制人數。
  * @property id 本次視窗的識別碼。建立後連同回應保存，不在查詢選項時重新產生。
  * @property responses 目前已收到的回應，鍵為玩家 Uuid。
  * @property selectedTileIds 各玩家提交的實體選牌，與動作本身分開保存。鍵必須是已回應的玩家。

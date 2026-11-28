@@ -180,41 +180,31 @@ class DeclareAndDiscardUseCase(
                 ),
                 source = "declarationDiscardPolicy",
             )
-            val resolved = DiscardReactionResolver.resolve(state, updatedState, module, playerId, discard.tile)
-            val revealResult = if (resolved.abortiveDrawReason == null && resolved.tableState.pendingReaction == null) {
-                WallRevealDecisionApplier.apply(
-                    tableState = resolved.tableState,
-                    checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
-                    module = module,
-                    actorPlayerId = playerId,
-                    sourceAction = GameAction.Discard(tileId),
-                    componentRegistry = componentRegistry,
-                )
-            } else {
-                WallRevealDecisionApplier.Result.Applied(resolved.tableState)
+            val resolved = DiscardReactionResolver.resolve(updatedState, module, playerId, discard.tile)
+            if (resolved.pendingReaction != null) {
+                return@update resolved to Outcome.Success(InvocationResult(resolved, abortiveDrawReason = null))
             }
+            val revealResult = WallRevealDecisionApplier.apply(
+                tableState = resolved,
+                checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
+                module = module,
+                actorPlayerId = playerId,
+                sourceAction = GameAction.Discard(tileId),
+                componentRegistry = componentRegistry,
+            )
             if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
                 return@update state to Outcome.Error(GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId))
             }
             revealResult as WallRevealDecisionApplier.Result.Applied
             val stateAfterReveal = revealResult.tableState
-            val abortive = if (resolved.abortiveDrawReason == null && resolved.tableState.pendingReaction == null) {
-                postActionExhaustiveDrawResolverRegistry.resolve(
-                    context = CompletedGameActionContext(playerId, GameAction.Discard(tileId), stateAfterReveal),
-                    ruleModule = module,
-                )
-            } else {
-                null
-            }
+            val abortive = postActionExhaustiveDrawResolverRegistry.resolve(
+                context = CompletedGameActionContext(playerId, GameAction.Discard(tileId), stateAfterReveal),
+                ruleModule = module,
+            )
             val finalState = abortive?.let {
                 stateAfterReveal.recordAbortiveDraw(it, declarerId = null, module = module)
             } ?: stateAfterReveal
-            finalState to Outcome.Success(
-                value = InvocationResult(
-                    tableState = finalState,
-                    abortiveDrawReason = resolved.abortiveDrawReason ?: abortive,
-                ),
-            )
+            finalState to Outcome.Success(InvocationResult(tableState = finalState, abortiveDrawReason = abortive))
         }
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value

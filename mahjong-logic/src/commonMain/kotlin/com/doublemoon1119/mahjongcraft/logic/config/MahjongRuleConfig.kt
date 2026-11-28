@@ -45,7 +45,7 @@ interface MahjongRuleConfig {
     val maxPlayers: Int
 
     /**
-     * 一炮多響（同一張捨牌同時被多位玩家榮和）時的結算方式。
+     * 一炮多響（同一張牌有多位玩家宣告榮和）時的結算方式。
      */
     val multiRonPolicy: MultiRonPolicy
 

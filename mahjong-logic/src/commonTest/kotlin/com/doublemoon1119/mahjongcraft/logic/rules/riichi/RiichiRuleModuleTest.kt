@@ -1170,12 +1170,11 @@ class RiichiRuleModuleTest {
         assertEquals(expectedDeltas, result?.scoreDeltas)
     }
 
-    /**
-     * 驗證多家和判定為流局時，日本麻將對應的具體流局原因固定為三家和了。
-     */
+    /** 三家宣告而流局時為三家和了，兩家宣告時為雙響流局。 */
     @Test
-    fun `test resolveMultiRonAbortiveDraw returns SanchaHou`() {
-        assertEquals(RiichiExhaustiveDrawReason.SanchaHou, module.resolveMultiRonAbortiveDraw())
+    fun `multi ron abortive draw reason follows the declared count`() {
+        assertEquals(RiichiExhaustiveDrawReason.SanchaHou, module.resolveMultiRonAbortiveDraw(declaredPlayerCount = 3))
+        assertEquals(RiichiExhaustiveDrawReason.DoubleRonAbort, module.resolveMultiRonAbortiveDraw(declaredPlayerCount = 2))
     }
 
     /**

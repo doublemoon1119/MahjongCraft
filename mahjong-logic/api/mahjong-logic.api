@@ -1433,7 +1433,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public fun onPlayerDrew (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public fun resolveAbortiveDrawRevealedHands (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;)Ljava/util/List;
 	public fun resolveComboBonusPayments (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/module/WinResolutionResult;)Ljava/util/Map;
-	public abstract fun resolveMultiRonAbortiveDraw ()Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;
+	public abstract fun resolveMultiRonAbortiveDraw (I)Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;
 	public fun resolveRoundTransition (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionContext;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
 	public fun tileRegionComponents (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileAreaEntry;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
 	public fun tileSetAsideBy (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction$Extension;)Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
