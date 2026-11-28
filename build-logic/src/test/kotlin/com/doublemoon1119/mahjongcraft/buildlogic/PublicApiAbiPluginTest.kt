@@ -74,6 +74,32 @@ class PublicApiAbiPluginTest {
         assertTrue(runner(root, "checkKotlinAbi").buildAndFail().output.contains("PublicExtension"))
     }
 
+    /** 納入整個套件後，排除的子套件與 `internal` 子套件不出現在基準中，巢狀類別仍保留。 */
+    @Test
+    fun `excluded names are left out of an included package`() = withFixture { root ->
+        writeJvmFixture(
+            root,
+            publicApiConfiguration = """
+                publicApiAbi {
+                    includedNames.add("fixture.api.**")
+                    excludedNames.add("fixture.api.other.**")
+                }
+            """.trimIndent(),
+        )
+        root.resolve(SEATING_SOURCE).writeText(
+            "package fixture.api.seating\n\nclass PublicSeat {\n    class Nested\n}\n",
+        )
+        root.resolve("src/main/kotlin/fixture/api/seating/internal/SharedHelper.kt").also { it.parentFile.mkdirs() }
+            .writeText("package fixture.api.seating.internal\n\nclass SharedHelper\n")
+
+        runner(root, "updateKotlinAbi").build()
+
+        val baselineText = root.resolve("api/fixture.api").readText()
+        assertTrue(baselineText.contains("fixture/api/seating/PublicSeat\$Nested"), baselineText)
+        assertTrue(!baselineText.contains("fixture/api/other/PublicOther"), baselineText)
+        assertTrue(!baselineText.contains("fixture/api/seating/internal/SharedHelper"), baselineText)
+    }
+
     /** 未設定或明確設定空範圍時，ABI 任務應明確報錯而不是跳過檢查。 */
     @Test
     fun `missing and empty public api ranges fail clearly`() = withFixture { root ->
