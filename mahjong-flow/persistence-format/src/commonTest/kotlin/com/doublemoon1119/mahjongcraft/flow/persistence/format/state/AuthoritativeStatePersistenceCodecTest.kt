@@ -43,6 +43,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -187,6 +188,35 @@ class AuthoritativeStatePersistenceCodecTest {
 
         assertTrue(decoded.rooms.isEmpty())
         assertEquals(mapOf(venueId to game), decoded.games)
+    }
+
+    /** 場地 ID 只差大小寫時拒絕載入，不讓它和另一筆房間互相覆蓋。 */
+    @Test
+    fun `a venue ID in uppercase is rejected`() {
+        val room = createRoom()
+        val saved = codec.encode(listOf(room), emptyList())
+
+        assertFails { codec.decode(saved.replace(room.id.toString(), room.id.toString().uppercase())) }
+    }
+
+    /** 省略連字號的場地 ID 拒絕載入。 */
+    @Test
+    fun `a venue ID without hyphens is rejected`() {
+        val room = createRoom()
+        val saved = codec.encode(listOf(room), emptyList())
+
+        assertFails { codec.decode(saved.replace(room.id.toString(), room.id.toString().replace("-", ""))) }
+    }
+
+    /** 兩筆房間使用同一個鍵時拒絕載入，不悄悄只留下其中一筆。 */
+    @Test
+    fun `duplicate JSON keys are rejected`() {
+        val first = createRoom()
+        val second = createRoom()
+        val saved = codec.encode(listOf(first, second), emptyList())
+        val duplicated = saved.replace(second.id.toString(), first.id.toString())
+
+        assertFailsWith<IllegalArgumentException> { codec.decode(duplicated) }
     }
 
     /** 驗證損壞 JSON 由 codec 在進入 adapter 狀態載入前拒絕。 */

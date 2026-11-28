@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.requireNoDuplicateJsonKeys
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.SkippedHistoryEventReporter
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.migration.buildBuiltInPersistenceMigrationRegistry
@@ -55,11 +56,14 @@ class AuthoritativeStatePersistenceCodec(
     /**
      * 將 JSON 字串 migration 至目前 schema，驗證後還原完整 Room／Game 狀態。
      *
+     * 任何物件重複使用同一個鍵時拒絕載入，不讓同鍵的兩筆資料被合併成一筆。
+     *
      * @param encoded 權威狀態 JSON 字串。
      * @return 驗證並還原的 Room、Game 與歷史記錄狀態。
      */
     fun decode(encoded: String): DecodedAuthoritativeState {
         val envelope = persistenceJson.decodeFromString(PersistenceEnvelopeDto.serializer(), encoded)
+        requireNoDuplicateJsonKeys(encoded)
         val currentEnvelope = migrationRegistry.migrate(envelope)
         val state = currentEnvelope.decodeCurrentAuthoritativeState()
         return DecodedAuthoritativeState(

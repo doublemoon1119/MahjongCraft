@@ -9,9 +9,13 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.room.RoomPersiste
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.serialization.Serializable
+import kotlin.uuid.Uuid
 
 /**
  * 同批保存所有 [Room] 與 [TableState] 的伺服器權威狀態 DTO。
+ *
+ * 索引一律是標準寫法的 UUID 字串（小寫、帶連字號），只差大小寫或省略連字號的索引會被拒絕，
+ * 避免兩筆其實相同的場地在還原時互相覆蓋。
  *
  * @property rooms 以 Room UUID 字串索引的等待階段狀態。
  * @property games 以 Game UUID 字串索引的進行中狀態。
@@ -28,6 +32,7 @@ data class AuthoritativeStatePersistenceDto(
     val historyRecordingState: HistoryRecordingPersistenceDto,
 ) {
     init {
+        require(rooms.keys.all(::isCanonicalUuid) && games.keys.all(::isCanonicalUuid)) { "Venue IDs must use the canonical UUID form" }
         require(rooms.all { (id, room) -> id == room.id }) { "Room persistence index must match its DTO ID" }
         require(games.all { (id, game) -> id == game.id }) { "Game persistence index must match its DTO ID" }
         require(games.keys == gameFlowConfigs.keys) { "Every game must have exactly one flow config" }
@@ -56,3 +61,11 @@ data class AuthoritativeStatePersistenceDto(
         }
     }
 }
+
+/**
+ * 判斷 [value] 是否為標準寫法的 UUID 字串。
+ *
+ * @param value 欲檢查的字串。
+ * @return 可以解析成 UUID，且與解析結果的標準寫法完全相同時為 true。
+ */
+private fun isCanonicalUuid(value: String): Boolean = runCatching { Uuid.parse(value).toString() == value }.getOrDefault(false)
