@@ -47,4 +47,37 @@ class HistoryRecordingTransferPersistenceTest {
         assertTrue(encoded.contains("transfersByMatchId"))
         assertEquals(state, mapper.decode(decodedDto, failOnSkippedHistoryEvent))
     }
+
+    /** 轉移批次有無法解碼的事件時仍能載入：場地與完成旗標照常還原，批次改為空清單並回報略過的事件。 */
+    @Test
+    fun `an unreadable transfer batch does not block loading`() {
+        val matchId = Uuid.random()
+        val venueId = Uuid.random()
+        val event = HistoryOutboxEvent(
+            matchId = matchId,
+            venueId = venueId,
+            roundNumber = 1,
+            sequence = 7L,
+            occurredAtEpochMillis = 123L,
+            actorPlayerId = null,
+            fact = HistoryFact.ReturnedToRoom,
+        )
+        val state = HistoryRecordingState(
+            nextSequenceByMatchId = mapOf(matchId to 8L),
+            transfersByMatchId = mapOf(matchId to HistoryRecordingTransfer(venueId, listOf(event), matchCompleted = true)),
+        )
+        val mapper = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries())
+        val dto = mapper.encode(state, failOnSkippedHistoryEvent)
+        val unreadable = dto.copy(
+            transfersByMatchId = dto.transfersByMatchId.mapValues { (_, transfer) ->
+                transfer.copy(lastAcceptedBatch = transfer.lastAcceptedBatch.map { it.copy(actorPlayerId = "not-a-player-id") })
+            },
+        )
+        val skipped = mutableListOf<Pair<Uuid, Long>>()
+
+        val restored = mapper.decode(unreadable) { id, sequence, _ -> skipped += id to sequence }
+
+        assertEquals(HistoryRecordingTransfer(venueId, emptyList(), matchCompleted = true), restored.transfersByMatchId.getValue(matchId))
+        assertEquals(listOf(matchId to 7L), skipped)
+    }
 }
