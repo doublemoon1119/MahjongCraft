@@ -421,6 +421,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 componentRegistry = componentRegistry,
                 beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepository, moduleRegistry, snapshotSynchronizer),
                 absenceSettings = MatchAbsenceSettings.DISABLED,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = store,

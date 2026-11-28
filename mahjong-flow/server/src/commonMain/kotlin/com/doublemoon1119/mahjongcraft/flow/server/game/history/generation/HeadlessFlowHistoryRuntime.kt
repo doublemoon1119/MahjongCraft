@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
@@ -278,6 +279,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                     beginRuleDecisionUseCase = beginRuleDecision,
                     roundRandomnessSource = roundRandomnessSource,
                     absenceSettings = MatchAbsenceSettings.DISABLED,
+                    failurePolicy = ExtensionFailurePolicy.Default,
                 ),
                 returnToRoomUseCase = ReturnToRoomUseCase(store, rooms, roomEvents, presentation),
                 aiTurnDriver = ai,
@@ -304,6 +306,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                     handSortPreferenceStore = handSort,
                 ),
                 beginRuleDecisionUseCase = beginRuleDecision,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             val start = StartGameUseCase(
                 authoritativeStateStore = store,

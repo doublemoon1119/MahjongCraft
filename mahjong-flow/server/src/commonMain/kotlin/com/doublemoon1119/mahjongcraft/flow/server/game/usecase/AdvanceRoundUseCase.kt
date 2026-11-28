@@ -76,7 +76,7 @@ class AdvanceRoundUseCase(
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
-    private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
+    private val failurePolicy: ExtensionFailurePolicy,
     private val roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
     private val absenceSettings: MatchAbsenceSettings,
 ) {

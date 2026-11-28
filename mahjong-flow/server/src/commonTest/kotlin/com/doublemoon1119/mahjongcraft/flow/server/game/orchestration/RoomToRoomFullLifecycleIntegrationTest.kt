@@ -295,6 +295,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 beginRuleDecisionUseCase = ruleDecisions.begin,
                 absenceSettings = MatchAbsenceSettings.DISABLED,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = store,
@@ -323,6 +324,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             ruleDecisionAiDriver = ruleDecisions.aiDriver,
             advanceAutomaticRuleDecisionUseCase = ruleDecisions.advanceAutomatic,
             beginRuleDecisionUseCase = ruleDecisions.begin,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
     }
 

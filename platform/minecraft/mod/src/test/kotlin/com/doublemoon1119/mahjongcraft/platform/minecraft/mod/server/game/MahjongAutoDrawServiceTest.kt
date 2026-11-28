@@ -255,6 +255,7 @@ class MahjongAutoDrawServiceTest {
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 beginRuleDecisionUseCase = ruleDecisions.begin,
                 absenceSettings = MatchAbsenceSettings.DISABLED,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = store,
@@ -283,6 +284,7 @@ class MahjongAutoDrawServiceTest {
             ruleDecisionAiDriver = ruleDecisions.aiDriver,
             advanceAutomaticRuleDecisionUseCase = ruleDecisions.advanceAutomatic,
             beginRuleDecisionUseCase = ruleDecisions.begin,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
         val autoDrawService = MahjongAutoDrawService(
             gameRepository = gameRepo,

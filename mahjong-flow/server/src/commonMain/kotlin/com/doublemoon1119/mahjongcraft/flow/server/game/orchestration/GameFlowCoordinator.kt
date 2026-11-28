@@ -111,7 +111,7 @@ class GameFlowCoordinator(
     private val presentationBusyGate: GamePresentationBusyGate,
     private val abortGameUseCase: GameAbortHandler,
     private val automaticCommandResolver: AutomaticGameCommandResolver,
-    private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
+    private val failurePolicy: ExtensionFailurePolicy,
     private val ruleDecisionAiDriver: RuleDecisionAiDriver,
     private val advanceAutomaticRuleDecisionUseCase: AdvanceAutomaticRuleDecisionUseCase,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,

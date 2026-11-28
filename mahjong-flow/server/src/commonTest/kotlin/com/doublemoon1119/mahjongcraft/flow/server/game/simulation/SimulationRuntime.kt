@@ -306,6 +306,7 @@ internal class SimulationRuntime(
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             beginRuleDecisionUseCase = beginRuleDecisionUseCase,
             absenceSettings = MatchAbsenceSettings.DISABLED,
+            failurePolicy = ExtensionFailurePolicy.Default,
         ),
         returnToRoomUseCase = ReturnToRoomUseCase(
             authoritativeStateStore = AuthoritativeStateStore(),
@@ -355,6 +356,7 @@ internal class SimulationRuntime(
             handSortPreferenceStore = handSortPreferenceStore,
         ),
         beginRuleDecisionUseCase = beginRuleDecisionUseCase,
+        failurePolicy = ExtensionFailurePolicy.Default,
     )
 
     /**

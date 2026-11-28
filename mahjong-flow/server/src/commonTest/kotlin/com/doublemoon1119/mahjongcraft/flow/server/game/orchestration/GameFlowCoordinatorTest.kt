@@ -385,6 +385,7 @@ class GameFlowCoordinatorTest {
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 beginRuleDecisionUseCase = beginRuleDecisionUseCase,
                 absenceSettings = MatchAbsenceSettings.DISABLED,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             // FakeGameRepository 是獨立於 AuthoritativeStateStore 的測試替身，這裡的 ReturnToRoomUseCase
             // 因此接不到同一份對局資料，對本檔案的測試而言只是滿足建構子的無害 no-op；真的驗證

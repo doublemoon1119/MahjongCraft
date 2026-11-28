@@ -131,6 +131,7 @@ class RuleOutcomeAchievementIntegrationTest {
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(repository, modules, synchronizer),
             absenceSettings = MatchAbsenceSettings.DISABLED,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
         assertTrue(useCase(game.id) is Outcome.Success, "The real progression should end a busted match")
 
