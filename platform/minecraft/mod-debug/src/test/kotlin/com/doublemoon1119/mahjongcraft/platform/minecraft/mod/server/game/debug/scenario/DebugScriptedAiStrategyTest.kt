@@ -25,7 +25,7 @@ import kotlin.uuid.Uuid
 /** 驗證 debug 情境腳本 AI 的固定行為。 */
 class DebugScriptedAiStrategyTest {
     /** 捨牌反應測試共用的視窗識別碼。 */
-    private val discardReactionId = Uuid.random()
+    private val reactionId = Uuid.random()
 
     /** 策略所操控的玩家識別碼。 */
     private val selfId = Uuid.random()
@@ -43,11 +43,11 @@ class DebugScriptedAiStrategyTest {
         val ron = GameAction.Ron(Uuid.random())
 
         assertEquals(
-            expected = GameCommand.RespondToDiscard(GameAction.Pass, discardReactionId),
+            expected = GameCommand.RespondToDiscard(GameAction.Pass, reactionId),
             actual = strategy.decideGameCommand(context(AiDecisionPhase.RespondingToDiscard, listOf(ron, GameAction.Pass))),
         )
         assertEquals(
-            expected = GameCommand.RespondToRobbing(GameAction.Pass),
+            expected = GameCommand.RespondToRobbing(GameAction.Pass, reactionId),
             actual = strategy.decideGameCommand(context(AiDecisionPhase.RespondingToRobbing, listOf(ron, GameAction.Pass))),
         )
     }
@@ -108,8 +108,8 @@ class DebugScriptedAiStrategyTest {
     @Test
     fun `win first strategy takes an offered ron or tsumo`() = runTest {
         val strategy = DebugScriptedAiStrategy(declaresKanFirst = false, winsFirst = true)
-        val ronCommand = GameCommand.RespondToDiscard(GameAction.Ron(Uuid.random()), discardReactionId)
-        val passCommand = GameCommand.RespondToDiscard(GameAction.Pass, discardReactionId)
+        val ronCommand = GameCommand.RespondToDiscard(GameAction.Ron(Uuid.random()), reactionId)
+        val passCommand = GameCommand.RespondToDiscard(GameAction.Pass, reactionId)
 
         assertEquals(
             expected = ronCommand,
@@ -161,7 +161,7 @@ class DebugScriptedAiStrategyTest {
             selfId = selfId,
             phase = phase,
             legalActions = legalActions,
-            discardReactionId = discardReactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard },
+            reactionId = reactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard || phase == AiDecisionPhase.RespondingToRobbing },
             discardReactionCommands = reactionCommands,
         )
     }

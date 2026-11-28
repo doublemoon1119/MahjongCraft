@@ -95,6 +95,7 @@ internal object TileSetAsideResolver {
                             declaredAction = action,
                             robbedTile = setAsideTile,
                             eligiblePlayerIds = ronEligiblePlayerIds,
+                            id = Uuid.random(),
                             pendingFollowUpDraws = pendingFollowUpDraws,
                         ),
                     ),

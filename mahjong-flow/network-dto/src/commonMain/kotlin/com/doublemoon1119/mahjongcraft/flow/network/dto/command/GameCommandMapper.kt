@@ -25,7 +25,7 @@ fun GameCommand.toDto(registries: NetworkDtoConverter): GameCommandDto = when (t
         reactionId = reactionId.toString(),
         selectedTileIds = selectedTileIds.map(Uuid::toString),
     )
-    is GameCommand.RespondToRobbing -> GameCommandDto.RespondToRobbing(action.toDto(registries))
+    is GameCommand.RespondToRobbing -> GameCommandDto.RespondToRobbing(action.toDto(registries), reactionId.toString())
     is GameCommand.DeclareExhaustiveDraw -> GameCommandDto.DeclareExhaustiveDraw(reason.toDto(registries))
 }
 
@@ -47,6 +47,6 @@ fun GameCommandDto.toDomain(registries: NetworkDtoConverter): GameCommand = when
         reactionId = Uuid.parse(reactionId),
         selectedTileIds = selectedTileIds.map(Uuid::parse),
     )
-    is GameCommandDto.RespondToRobbing -> GameCommand.RespondToRobbing(action.toDomain(registries))
+    is GameCommandDto.RespondToRobbing -> GameCommand.RespondToRobbing(action.toDomain(registries), Uuid.parse(reactionId))
     is GameCommandDto.DeclareExhaustiveDraw -> GameCommand.DeclareExhaustiveDraw(reason.toDomain(registries))
 }

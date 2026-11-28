@@ -117,8 +117,8 @@ class MatchSimulationSmokeTest {
     private class DiscardsForeignTileStrategy : MahjongAiStrategy {
         override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand = when (context.phase) {
             AiDecisionPhase.OwnTurn -> GameCommand.Discard(Uuid.random())
-            AiDecisionPhase.RespondingToDiscard -> GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.discardReactionId))
-            AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass)
+            AiDecisionPhase.RespondingToDiscard -> GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.reactionId))
+            AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass, checkNotNull(context.reactionId))
         }
     }
 

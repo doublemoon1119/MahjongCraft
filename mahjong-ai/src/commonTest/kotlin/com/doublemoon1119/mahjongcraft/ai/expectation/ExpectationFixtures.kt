@@ -29,7 +29,7 @@ import kotlin.uuid.Uuid
 /** 期望值計算測試共用的日麻桌況。 */
 internal object ExpectationFixtures {
     /** 反應視窗測試共用的穩定識別碼。 */
-    val discardReactionId: Uuid = Uuid.random()
+    val reactionId: Uuid = Uuid.random()
 
     /** 內建日麻規則模組。 */
     val module: RiichiRuleModule = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig())
@@ -157,7 +157,7 @@ internal object ExpectationFixtures {
         phase = phase,
         legalActions = legalActions,
         discardableTileIds = module.discardableTileIds(table, table.players.first { it.id == self.id }),
-        discardReactionId = discardReactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard },
+        reactionId = reactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard || phase == AiDecisionPhase.RespondingToRobbing },
     )
 
     /**

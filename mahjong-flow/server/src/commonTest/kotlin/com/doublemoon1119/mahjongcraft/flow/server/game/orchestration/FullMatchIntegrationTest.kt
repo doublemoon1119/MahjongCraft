@@ -105,13 +105,14 @@ class FullMatchIntegrationTest {
                 GameCommand.RespondToDiscard(
                     action = context.legalActions.firstOrNull { it is GameAction.Ron }
                         ?: GameAction.Pass,
-                    reactionId = checkNotNull(context.discardReactionId),
+                    reactionId = checkNotNull(context.reactionId),
                 )
 
             AiDecisionPhase.RespondingToRobbing ->
                 GameCommand.RespondToRobbing(
                     action = context.legalActions.firstOrNull { it is GameAction.Ron }
                         ?: GameAction.Pass,
+                    reactionId = checkNotNull(context.reactionId),
                 )
 
             AiDecisionPhase.OwnTurn -> {

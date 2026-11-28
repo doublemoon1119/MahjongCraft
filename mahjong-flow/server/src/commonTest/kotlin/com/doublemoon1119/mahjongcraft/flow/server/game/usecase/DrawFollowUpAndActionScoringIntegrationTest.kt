@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
@@ -677,7 +678,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val declareSetAside = DeclareTileSetAsideUseCase(repository, modules, snapshots, events, presentation, componentRegistry = registries.componentRegistry)
 
         /** 正式搶和回應用例。 */
-        val respondToRobbing = RespondToRobbingUseCase(
+        private val respondToRobbingUseCase = RespondToRobbingUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
             snapshotSynchronizer = snapshots,
@@ -688,6 +689,21 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply { freeze() },
 
             componentRegistry = registries.componentRegistry,
+        )
+
+        /**
+         * 以目前搶和視窗的識別碼提交回應。
+         *
+         * @param gameId 測試對局。
+         * @param playerId 提交回應的玩家。
+         * @param action 提交的回應。
+         * @return 用例的執行結果。
+         */
+        suspend fun respondToRobbing(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> = respondToRobbingUseCase(
+            gameId = gameId,
+            playerId = playerId,
+            action = action,
+            reactionId = repository.getTableState(gameId)?.pendingRobbingReaction?.id ?: Uuid.random(),
         )
 
         /** 正式捨牌反應用例。 */

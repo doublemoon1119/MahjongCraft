@@ -527,7 +527,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             selfId = playerId,
             phase = phase,
             legalActions = legalActions,
-            discardReactionId = game.tableState.pendingReaction?.id,
+            reactionId = game.tableState.pendingReaction?.id ?: game.tableState.pendingRobbingReaction?.id,
         )
         return strategy.decideGameCommand(context)
     }
@@ -554,11 +554,14 @@ class RoomToRoomFullLifecycleIntegrationTest {
             AiDecisionPhase.RespondingToDiscard ->
                 GameCommand.RespondToDiscard(
                     action = context.legalActions.firstOrNull { it is GameAction.Ron } ?: GameAction.Pass,
-                    reactionId = checkNotNull(context.discardReactionId),
+                    reactionId = checkNotNull(context.reactionId),
                 )
 
             AiDecisionPhase.RespondingToRobbing ->
-                GameCommand.RespondToRobbing(context.legalActions.firstOrNull { it is GameAction.Ron } ?: GameAction.Pass)
+                GameCommand.RespondToRobbing(
+                    action = context.legalActions.firstOrNull { it is GameAction.Ron } ?: GameAction.Pass,
+                    reactionId = checkNotNull(context.reactionId),
+                )
 
             AiDecisionPhase.OwnTurn -> {
                 if (context.legalActions.contains(GameAction.Tsumo)) {

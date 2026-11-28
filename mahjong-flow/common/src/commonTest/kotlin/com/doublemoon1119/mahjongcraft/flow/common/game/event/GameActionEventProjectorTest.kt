@@ -175,6 +175,7 @@ class GameActionEventProjectorTest {
                         declaredAction = action,
                         robbedTile = tile(Tile.Numeric(Tile.Suit.Dot, 5)),
                         eligiblePlayerIds = setOf(otherPlayerId),
+                        id = Uuid.random(),
                     ),
                 ),
             ),

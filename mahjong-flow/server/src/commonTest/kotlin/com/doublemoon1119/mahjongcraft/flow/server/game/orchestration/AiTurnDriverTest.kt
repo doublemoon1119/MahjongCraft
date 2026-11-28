@@ -130,7 +130,8 @@ class AiTurnDriverTest {
      */
     @Test
     fun `test pending chankan with eligible ai returns respond to chankan`() = runTest {
-        val fixtures = Fixtures(strategyCommand = GameCommand.RespondToRobbing(GameAction.Pass))
+        val windowId = Uuid.random()
+        val fixtures = Fixtures(strategyCommand = GameCommand.RespondToRobbing(GameAction.Pass, windowId))
         val declarerId = Uuid.random()
         val aiId = Uuid.random()
         val robbedTile = FakeIdentifiedTileFactory.create(Tile.Honor.White)
@@ -151,14 +152,15 @@ class AiTurnDriverTest {
             players = listOf(declarer, ai),
             config = RiichiRuleConfig(),
             currentPlayerIndex = 0,
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedTile, setOf(aiId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedTile, setOf(aiId), id = windowId),
         )
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         val result = fixtures.driver.resolveNextAction(gameId)
 
-        assertEquals(aiId to GameCommand.RespondToRobbing(GameAction.Pass), result?.let { it.playerId to it.command })
+        assertEquals(aiId to GameCommand.RespondToRobbing(GameAction.Pass, windowId), result?.let { it.playerId to it.command })
         assertEquals(AiDecisionPhase.RespondingToRobbing, fixtures.strategy.lastContext?.phase)
+        assertEquals(windowId, fixtures.strategy.lastContext?.reactionId)
         assertEquals(aiId, fixtures.strategy.lastContext?.selfId)
         val snapshot = assertNotNull(fixtures.strategy.lastContext?.snapshot)
         assertNotNull(snapshot.players.single { it.id == aiId }.hand.standingTiles.single().tile)
@@ -182,7 +184,7 @@ class AiTurnDriverTest {
             players = listOf(declarer, human),
             config = RiichiRuleConfig(),
             currentPlayerIndex = 0,
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedTile, setOf(humanId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedTile, setOf(humanId), id = Uuid.random()),
         )
         fixtures.gameRepo.setTableState(table)
 
@@ -215,6 +217,7 @@ class AiTurnDriverTest {
                 robbedTile = robbedTile,
                 eligiblePlayerIds = setOf(aiId),
                 responses = mapOf(aiId to GameAction.Pass),
+                id = Uuid.random(),
             ),
         )
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))

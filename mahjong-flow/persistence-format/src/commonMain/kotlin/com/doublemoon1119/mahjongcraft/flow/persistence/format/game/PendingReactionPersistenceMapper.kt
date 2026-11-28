@@ -69,6 +69,7 @@ fun PendingRobbingReaction.toPersistenceDto(
     declaredAction = declaredAction.toPersistenceDto(exhaustiveDrawReasonRegistry, extensionGameActionRegistry),
     robbedTile = robbedTile.toPersistenceDto(componentRegistry),
     eligiblePlayerIds = eligiblePlayerIds.map(Uuid::toString).toSet(),
+    id = id.toString(),
     responses = responses.mapKeys { it.key.toString() }.mapValues {
         it.value.toPersistenceDto(exhaustiveDrawReasonRegistry, extensionGameActionRegistry)
     },
@@ -92,6 +93,7 @@ fun PendingRobbingReactionPersistenceDto.toDomain(
     declaredAction = declaredAction.toDomain(exhaustiveDrawReasonRegistry, extensionGameActionRegistry),
     robbedTile = robbedTile.toDomain(componentRegistry),
     eligiblePlayerIds = eligiblePlayerIds.map(Uuid::parse).toSet(),
+    id = Uuid.parse(id),
     responses = responses.mapKeys { Uuid.parse(it.key) }.mapValues {
         it.value.toDomain(exhaustiveDrawReasonRegistry, extensionGameActionRegistry)
     },

@@ -394,7 +394,7 @@ class GameActionRouterTest {
             reservedWallTiles = reservedWallTiles,
             currentPlayerIndex = 0,
             components = riichiTableComponents(potPoints = 0),
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId), id = Uuid.random()),
         )
     }
 
@@ -431,7 +431,7 @@ class GameActionRouterTest {
         val respondentId = Uuid.random()
         fixtures.gameRepo.setTableState(discardReactionTable(discarderId, respondentId))
 
-        val result = fixtures.router(gameId, respondentId, GameCommand.RespondToRobbing(GameAction.Pass))
+        val result = fixtures.router(gameId, respondentId, GameCommand.RespondToRobbing(GameAction.Pass, Uuid.random()))
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.IllegalAction(respondentId, gameId, GameAction.Pass), result.error)
@@ -449,7 +449,11 @@ class GameActionRouterTest {
         val rinshanTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
         fixtures.gameRepo.setTableState(chankanTable(declarerId, robberId, listOf(rinshanTile)))
 
-        val result = fixtures.router(gameId, robberId, GameCommand.RespondToRobbing(GameAction.Pass))
+        val result = fixtures.router(
+            gameId = gameId,
+            playerId = robberId,
+            command = GameCommand.RespondToRobbing(GameAction.Pass, checkNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingRobbingReaction).id),
+        )
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertNull(fixtures.gameRepo.getTableState(gameId)!!.pendingRobbingReaction)

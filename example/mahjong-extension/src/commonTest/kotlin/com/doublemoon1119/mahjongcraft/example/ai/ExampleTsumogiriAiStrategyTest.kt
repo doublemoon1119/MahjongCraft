@@ -31,7 +31,7 @@ class ExampleTsumogiriAiStrategyTest {
      * @param phase AI 所處的決策階段。
      * @param legalActions 呼叫端提供的合法動作。
      * @param discardableTileIds 規則允許打出的牌。null 表示未限制。
-     * @param discardReactionId 捨牌反應視窗的識別碼。不是回應捨牌時為 null。
+     * @param reactionId 捨牌反應視窗的識別碼。不是回應捨牌時為 null。
      * @return 可供策略使用的決策情境。
      */
     private fun context(
@@ -39,7 +39,7 @@ class ExampleTsumogiriAiStrategyTest {
         phase: AiDecisionPhase = AiDecisionPhase.OwnTurn,
         legalActions: List<GameAction> = emptyList(),
         discardableTileIds: Set<Uuid>? = null,
-        discardReactionId: Uuid? = null,
+        reactionId: Uuid? = null,
     ): AiDecisionContext {
         val player = FakeMahjongPlayerFactory.create(id = selfId, hand = hand)
         val table = FakeTableStateFactory.create(players = listOf(player))
@@ -49,7 +49,7 @@ class ExampleTsumogiriAiStrategyTest {
             phase = phase,
             legalActions = legalActions,
             discardableTileIds = discardableTileIds,
-            discardReactionId = discardReactionId,
+            reactionId = reactionId,
         )
     }
 
@@ -108,7 +108,7 @@ class ExampleTsumogiriAiStrategyTest {
                 hand = Hand(),
                 phase = AiDecisionPhase.RespondingToDiscard,
                 legalActions = listOf(GameAction.Ron(Uuid.random()), GameAction.Pass),
-                discardReactionId = reactionId,
+                reactionId = reactionId,
             ),
         )
 
@@ -119,18 +119,19 @@ class ExampleTsumogiriAiStrategyTest {
     @Test
     fun `reactions choose first legal action when pass is unavailable`() = runTest {
         val action = GameAction.Ron(Uuid.random())
+        val reactionId = Uuid.random()
         val command = strategy.decideGameCommand(
-            context = context(hand = Hand(), phase = AiDecisionPhase.RespondingToRobbing, legalActions = listOf(action)),
+            context = context(hand = Hand(), phase = AiDecisionPhase.RespondingToRobbing, legalActions = listOf(action), reactionId = reactionId),
         )
 
-        assertEquals(GameCommand.RespondToRobbing(action), command)
+        assertEquals(GameCommand.RespondToRobbing(action, reactionId), command)
     }
 
     /** 驗證合法反應清單為空時明確報錯。 */
     @Test
     fun `reactions reject an empty legal action list`() = runTest {
         assertFailsWith<IllegalStateException> {
-            strategy.decideGameCommand(context(hand = Hand(), phase = AiDecisionPhase.RespondingToDiscard, discardReactionId = Uuid.random()))
+            strategy.decideGameCommand(context(hand = Hand(), phase = AiDecisionPhase.RespondingToDiscard, reactionId = Uuid.random()))
         }
     }
 }

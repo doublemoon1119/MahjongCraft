@@ -12,10 +12,10 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionCo
 	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext;Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPhase;Ljava/util/List;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDiscardReactionCommands ()Ljava/util/List;
-	public final fun getDiscardReactionId ()Lkotlin/uuid/Uuid;
 	public final fun getDiscardableTileIds ()Ljava/util/Set;
 	public final fun getLegalActions ()Ljava/util/List;
 	public final fun getPhase ()Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPhase;
+	public final fun getReactionId ()Lkotlin/uuid/Uuid;
 	public final fun getSelfId ()Lkotlin/uuid/Uuid;
 	public final fun getSnapshot ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;
 	public fun hashCode ()I

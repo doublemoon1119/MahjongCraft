@@ -29,11 +29,11 @@ class RandomAiStrategy(
         AiDecisionPhase.RespondingToDiscard ->
             context.discardReactionCommands.randomOrNull(random)
                 ?: context.legalActions.mapNotNull { action ->
-                    action.toBuiltinDiscardReactionCommand(checkNotNull(context.discardReactionId))
+                    action.toBuiltinDiscardReactionCommand(checkNotNull(context.reactionId))
                 }.randomOrNull(random)
-                ?: GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.discardReactionId))
+                ?: GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.reactionId))
         AiDecisionPhase.RespondingToRobbing ->
-            GameCommand.RespondToRobbing(context.legalActions.randomOrNull(random) ?: GameAction.Pass)
+            GameCommand.RespondToRobbing(context.legalActions.randomOrNull(random) ?: GameAction.Pass, checkNotNull(context.reactionId))
         AiDecisionPhase.OwnTurn -> decideOwnTurn(context)
     }
 

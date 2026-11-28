@@ -295,6 +295,7 @@ class DrawTileUseCaseTest {
                         declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, discarded.id, emptyList()),
                         robbedTile = discarded,
                         eligiblePlayerIds = setOf(currentPlayerId),
+                        id = Uuid.random(),
                     ),
                 ),
             ),

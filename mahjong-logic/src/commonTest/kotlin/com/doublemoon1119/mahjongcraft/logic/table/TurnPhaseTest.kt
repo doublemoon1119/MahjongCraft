@@ -55,6 +55,7 @@ class TurnPhaseTest {
             declaredAction = GameAction.Pass,
             robbedTile = FakeIdentifiedTileFactory.create(Tile.Honor.White),
             eligiblePlayerIds = setOf(players[1].id),
+            id = Uuid.random(),
         )
 
         val discardWaiting = FakeTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDiscardReaction(reaction))

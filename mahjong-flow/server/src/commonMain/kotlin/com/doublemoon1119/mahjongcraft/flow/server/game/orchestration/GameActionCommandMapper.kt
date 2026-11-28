@@ -31,7 +31,7 @@ class GameActionCommandMapper(
             is PlayerActionContext.RobbingReaction -> return if (
                 selectedTileIds.isEmpty() && (action is GameAction.Ron || action == GameAction.Pass)
             ) {
-                GameCommand.RespondToRobbing(action)
+                GameCommand.RespondToRobbing(action, context.pending.id)
             } else {
                 null
             }

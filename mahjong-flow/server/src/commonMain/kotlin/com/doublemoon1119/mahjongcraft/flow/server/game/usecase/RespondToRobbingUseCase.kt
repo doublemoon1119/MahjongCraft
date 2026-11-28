@@ -88,9 +88,15 @@ class RespondToRobbingUseCase(
      * @param gameId 對局 Uuid。
      * @param playerId 發起回應的玩家 Uuid。
      * @param action 欲執行的回應動作（[GameAction.Pass] 或 [GameAction.Ron]）。
+     * @param reactionId 提交時所回應的搶和視窗識別碼。與目前視窗不同時拒絕。
      * @return 回應結果，成功時為 [Unit]，失敗時為 [GameError]。
      */
-    suspend operator fun invoke(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> {
+    suspend operator fun invoke(
+        gameId: Uuid,
+        playerId: Uuid,
+        action: GameAction,
+        reactionId: Uuid,
+    ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
         val outcome = gameRepository.update(
@@ -175,6 +181,8 @@ class RespondToRobbingUseCase(
                 state.players.none { it.id == playerId } ->
                     state to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
                 pending == null ->
+                    state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                pending.id != reactionId ->
                     state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
                 playerId !in pending.eligiblePlayerIds ->
                     state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))

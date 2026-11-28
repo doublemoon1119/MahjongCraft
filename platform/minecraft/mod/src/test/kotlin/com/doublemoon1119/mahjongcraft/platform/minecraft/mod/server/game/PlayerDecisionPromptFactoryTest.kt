@@ -4,7 +4,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -71,6 +78,21 @@ class PlayerDecisionPromptFactoryTest {
         val original = candidate(GameAction.Tsumo)
         val replacement = original.copy(token = "replacement-token")
         assertNotEquals(buildKey(listOf(original).decisionIdentity()), buildKey(listOf(replacement).decisionIdentity()))
+    }
+
+    /** 同一張牌先後開啟的兩個搶和視窗，決策參考不同，舊視窗的提示不會沿用到新視窗。 */
+    @Test
+    fun `successive robbing windows on the same tile produce different references`() {
+        val tile = FakeIdentifiedTileFactory.create(Tile.Honor.North)
+        val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.SOUTH)
+        val window = PendingRobbingReaction(Uuid.random(), GameAction.Extension(TestExtensionAction), tile, setOf(playerId), id = Uuid.random())
+        val first = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = window.declarerId, initialSeat = Wind.EAST), player), pendingRobbingReaction = window)
+        val second = first.copy(turnPhase = TurnPhase.AwaitingRobbingReaction(window.copy(id = Uuid.random())))
+
+        assertNotEquals(
+            illegal = decisionReference(PlayerDecisionPhase.ROBBING_REACTION, first, player, ruleDecisionId = null),
+            actual = decisionReference(PlayerDecisionPhase.ROBBING_REACTION, second, player, ruleDecisionId = null),
+        )
     }
 
     /**

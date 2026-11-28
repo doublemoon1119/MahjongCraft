@@ -53,7 +53,7 @@ class RandomAiStrategyTest {
      * @param phase AI 所處的決策階段。
      * @param legalActions 該階段提供的合法動作。
      * @param discardableTileIds 規則允許打出的牌。null 表示未限制。
-     * @param discardReactionId 捨牌反應視窗的識別碼。不是回應捨牌時為 null。
+     * @param reactionId 捨牌反應視窗的識別碼。不是回應捨牌時為 null。
      * @param discardReactionCommands 回應捨牌時可提交的完整反應命令。
      * @return 對應輸入的 AI 決策情境。
      */
@@ -62,7 +62,7 @@ class RandomAiStrategyTest {
         phase: AiDecisionPhase,
         legalActions: List<GameAction>,
         discardableTileIds: Set<Uuid>? = null,
-        discardReactionId: Uuid? = null,
+        reactionId: Uuid? = null,
         discardReactionCommands: List<GameCommand.RespondToDiscard> = emptyList(),
     ): AiDecisionContext {
         val self = FakeMahjongPlayerFactory.create(id = selfId, hand = hand)
@@ -73,7 +73,7 @@ class RandomAiStrategyTest {
             phase = phase,
             legalActions = legalActions,
             discardableTileIds = discardableTileIds,
-            discardReactionId = discardReactionId,
+            reactionId = reactionId,
             discardReactionCommands = discardReactionCommands,
         )
     }
@@ -90,7 +90,7 @@ class RandomAiStrategyTest {
             hand = Hand(),
             phase = AiDecisionPhase.RespondingToDiscard,
             legalActions = listOf(ronAction, GameAction.Pass),
-            discardReactionId = Uuid.random(),
+            reactionId = Uuid.random(),
         )
 
         val result = strategy.decideGameCommand(context)
@@ -110,7 +110,7 @@ class RandomAiStrategyTest {
             hand = Hand(),
             phase = AiDecisionPhase.RespondingToDiscard,
             legalActions = emptyList(),
-            discardReactionId = reactionId,
+            reactionId = reactionId,
         )
 
         val result = strategy.decideGameCommand(context)
@@ -134,7 +134,7 @@ class RandomAiStrategyTest {
                 hand = Hand(),
                 phase = AiDecisionPhase.RespondingToDiscard,
                 legalActions = listOf(GameAction.Extension(TestExtensionAction)),
-                discardReactionId = reactionId,
+                reactionId = reactionId,
                 discardReactionCommands = listOf(command),
             ),
         )
@@ -150,7 +150,7 @@ class RandomAiStrategyTest {
     fun `test responding to chankan picks one of the legal actions`() = runTest {
         val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
         val ronAction = GameAction.Ron(Uuid.random())
-        val context = contextWithHand(Hand(), AiDecisionPhase.RespondingToRobbing, listOf(ronAction, GameAction.Pass))
+        val context = contextWithHand(Hand(), AiDecisionPhase.RespondingToRobbing, listOf(ronAction, GameAction.Pass), reactionId = Uuid.random())
 
         val result = strategy.decideGameCommand(context)
 
@@ -164,11 +164,12 @@ class RandomAiStrategyTest {
     @Test
     fun `test responding to chankan defaults to pass when legal actions is empty`() = runTest {
         val strategy = RandomAiStrategy(extensionActionRegistry, Random(1))
-        val context = contextWithHand(Hand(), AiDecisionPhase.RespondingToRobbing, emptyList())
+        val reactionId = Uuid.random()
+        val context = contextWithHand(Hand(), AiDecisionPhase.RespondingToRobbing, emptyList(), reactionId = reactionId)
 
         val result = strategy.decideGameCommand(context)
 
-        assertEquals(GameCommand.RespondToRobbing(GameAction.Pass), result)
+        assertEquals(GameCommand.RespondToRobbing(GameAction.Pass, reactionId), result)
     }
 
     /**

@@ -884,6 +884,7 @@ class DeclareKanUseCaseTest {
             declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, Uuid.random(), emptyList()),
             robbedTile = FakeIdentifiedTileFactory.create(Tile.Honor.White),
             eligiblePlayerIds = setOf(Uuid.random()),
+            id = Uuid.random(),
         )
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
             .copy(turnPhase = TurnPhase.AwaitingRobbingReaction(existingPending))

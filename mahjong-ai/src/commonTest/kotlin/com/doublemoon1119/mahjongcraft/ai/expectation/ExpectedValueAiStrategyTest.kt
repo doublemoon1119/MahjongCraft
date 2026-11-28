@@ -5,11 +5,11 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.context
-import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.discardReactionId
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.hand
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.m
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.p
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.player
+import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.reactionId
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.s
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.strategy
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.table
@@ -149,7 +149,7 @@ class ExpectedValueAiStrategyTest {
             context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass)),
         )
 
-        assertEquals(GameCommand.RespondToDiscard(pon, discardReactionId, pon.withTiles), command)
+        assertEquals(GameCommand.RespondToDiscard(pon, reactionId, pon.withTiles), command)
     }
 
     /** 吃有兩個用牌選項時（例如透明與不透明的五萬），策略從合法選項中挑一個吃，不因選項變多而放棄。 */
@@ -169,7 +169,7 @@ class ExpectedValueAiStrategyTest {
         )
 
         assertTrue(
-            actual = command in choices.map { GameCommand.RespondToDiscard(it, discardReactionId, it.withTiles) },
+            actual = command in choices.map { GameCommand.RespondToDiscard(it, reactionId, it.withTiles) },
             message = "$command",
         )
     }
@@ -183,7 +183,7 @@ class ExpectedValueAiStrategyTest {
             val command = strategy(level).decideGameCommand(
                 context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass)),
             )
-            assertEquals(GameCommand.RespondToDiscard(GameAction.Pass, discardReactionId), command, "$level")
+            assertEquals(GameCommand.RespondToDiscard(GameAction.Pass, reactionId), command, "$level")
         }
     }
 
@@ -203,13 +203,13 @@ class ExpectedValueAiStrategyTest {
                 actual = strategy(level).decideGameCommand(context(table, self, legalActions = listOf(GameAction.Tsumo))),
             )
             assertEquals(
-                expected = GameCommand.RespondToDiscard(ron, discardReactionId),
+                expected = GameCommand.RespondToDiscard(ron, reactionId),
                 actual = strategy(level).decideGameCommand(
                     context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(GameAction.Pass, ron)),
                 ),
             )
             assertEquals(
-                expected = GameCommand.RespondToRobbing(ron),
+                expected = GameCommand.RespondToRobbing(ron, reactionId),
                 actual = strategy(level).decideGameCommand(
                     context = context(table, self, phase = AiDecisionPhase.RespondingToRobbing, legalActions = listOf(GameAction.Pass, ron)),
                 ),

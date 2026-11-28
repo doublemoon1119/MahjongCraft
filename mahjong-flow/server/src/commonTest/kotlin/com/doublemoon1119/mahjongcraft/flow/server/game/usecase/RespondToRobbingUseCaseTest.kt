@@ -101,7 +101,7 @@ class RespondToRobbingUseCaseTest {
         }
 
         /** 受測搶槓反應用例。 */
-        val useCase = RespondToRobbingUseCase(
+        val respondToRobbing = RespondToRobbingUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
@@ -112,6 +112,21 @@ class RespondToRobbingUseCaseTest {
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
 
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        )
+
+        /**
+         * 以目前搶槓視窗的識別碼提交回應。沒有視窗的拒絕案例仍交由用例檢查。
+         *
+         * @param gameId 測試對局。
+         * @param playerId 提交回應的玩家。
+         * @param action 提交的回應。
+         * @return 用例的執行結果。
+         */
+        suspend fun useCase(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> = respondToRobbing(
+            gameId = gameId,
+            playerId = playerId,
+            action = action,
+            reactionId = gameRepo.getTableState(gameId)?.pendingRobbingReaction?.id ?: Uuid.random(),
         )
     }
 
@@ -190,7 +205,7 @@ class RespondToRobbingUseCaseTest {
             reservedWallTiles = reservedWallTiles,
             currentPlayerIndex = 0,
             components = riichiTableComponents(potPoints = 0),
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId), id = Uuid.random()),
         ).withFirstKanPhysicalWallLayout()
     }
 
@@ -243,6 +258,20 @@ class RespondToRobbingUseCaseTest {
         )
         assertEquals(robbedWhiteTile.id, staged.celebration.winningTileId)
         assertFalse(staged.celebration.isTsumo)
+    }
+
+    /** 回應舊視窗的過牌不影響目前的搶槓視窗：被拒絕，桌況與牌譜都不變。 */
+    @Test
+    fun `a response to an earlier robbing window does not touch the current one`() = runTest {
+        val fixtures = Fixtures()
+        val table = setUpTable()
+        fixtures.gameRepo.setTableState(table)
+
+        val result = fixtures.respondToRobbing(gameId, robberId, GameAction.Pass, reactionId = Uuid.random())
+
+        assertEquals(GameError.IllegalAction(robberId, gameId, GameAction.Pass), (result as Outcome.Error).error)
+        assertEquals(table, fixtures.gameRepo.getTableState(gameId))
+        assertTrue(fixtures.gameRepo.historyDrafts.isEmpty())
     }
 
     /** 頭跳只在宣告者中取最近一家：最近的南家不搶時，較遠的西家可以搶槓和牌。 */
@@ -506,6 +535,7 @@ class RespondToRobbingUseCaseTest {
                 robbedTile = robbedWhiteTile,
                 eligiblePlayerIds = setOf(robberId, otherEligibleId),
                 responses = mapOf(robberId to GameAction.Pass),
+                id = Uuid.random(),
             ),
         )
         fixtures.gameRepo.setTableState(table)

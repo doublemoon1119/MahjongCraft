@@ -76,6 +76,7 @@ class GameDecisionAuthorityResolverTest {
                     ),
                     robbedTile = robbedTile,
                     eligiblePlayerIds = setOf(playerId),
+                    id = Uuid.random(),
                 ),
             ),
             flowConfig = GameFlowConfig(),

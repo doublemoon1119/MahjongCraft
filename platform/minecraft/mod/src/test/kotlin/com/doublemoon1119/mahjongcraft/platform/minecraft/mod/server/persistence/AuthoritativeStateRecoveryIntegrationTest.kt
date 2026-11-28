@@ -215,6 +215,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
                     ),
                     robbedTile = robbedTile,
                     eligiblePlayerIds = setOf(firstResponder.id, secondResponder.id),
+                    id = Uuid.random(),
                 ),
             ),
         )
@@ -634,6 +635,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
             },
 
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-        )(gameId, playerId, GameAction.Pass)
+        )(gameId, playerId, GameAction.Pass, reactionId = checkNotNull(gameRepository.getTableState(gameId)?.pendingRobbingReaction).id)
     }
 }

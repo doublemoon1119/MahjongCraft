@@ -33,8 +33,8 @@ class DebugScriptedAiStrategy(
     override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand = when (context.phase) {
         AiDecisionPhase.RespondingToDiscard ->
             context.discardReactionCommands.firstOrNull { winsFirst && it.action is GameAction.Ron }
-                ?: GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.discardReactionId))
-        AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass)
+                ?: GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.reactionId))
+        AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass, checkNotNull(context.reactionId))
         AiDecisionPhase.OwnTurn -> decideOwnTurn(context)
     }
 

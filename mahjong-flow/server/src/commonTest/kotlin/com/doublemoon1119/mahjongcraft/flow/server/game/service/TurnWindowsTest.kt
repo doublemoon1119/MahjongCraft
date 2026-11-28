@@ -64,6 +64,7 @@ class TurnWindowsTest {
             declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, drawn.id, emptyList()),
             robbedTile = drawn,
             eligiblePlayerIds = setOf(otherId),
+            id = Uuid.random(),
         )
         listOf(
             table().copy(turnPhase = TurnPhase.AwaitingDiscardReaction(pendingDiscard)),

@@ -131,6 +131,7 @@ class DiscardTileUseCaseTest {
                     declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, handTile.id, emptyList()),
                     robbedTile = handTile,
                     eligiblePlayerIds = setOf(otherPlayerId),
+                    id = Uuid.random(),
                 ),
             ),
         )

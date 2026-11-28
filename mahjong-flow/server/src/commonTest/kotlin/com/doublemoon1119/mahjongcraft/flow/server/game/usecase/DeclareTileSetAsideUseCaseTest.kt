@@ -67,7 +67,7 @@ class DeclareTileSetAsideUseCaseTest {
      * @property presentationPublisher 記錄呈現要求的替身。
      * @property winPresentationHandoff 暫存和牌呈現要求的元件。
      * @property useCase 受測拔北用例。
-     * @property respondToRobbing 處理搶北視窗回應的用例。
+     * @property respondToRobbingUseCase 處理搶北視窗回應的用例。
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
@@ -77,7 +77,7 @@ class DeclareTileSetAsideUseCaseTest {
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val useCase = DeclareTileSetAsideUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
-        val respondToRobbing = RespondToRobbingUseCase(
+        val respondToRobbingUseCase = RespondToRobbingUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
@@ -91,6 +91,21 @@ class DeclareTileSetAsideUseCaseTest {
             },
 
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        )
+
+        /**
+         * 以目前搶和視窗的識別碼提交回應。
+         *
+         * @param gameId 測試對局。
+         * @param playerId 提交回應的玩家。
+         * @param action 提交的回應。
+         * @return 用例的執行結果。
+         */
+        suspend fun respondToRobbing(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> = respondToRobbingUseCase(
+            gameId = gameId,
+            playerId = playerId,
+            action = action,
+            reactionId = gameRepo.getTableState(gameId)?.pendingRobbingReaction?.id ?: Uuid.random(),
         )
     }
 

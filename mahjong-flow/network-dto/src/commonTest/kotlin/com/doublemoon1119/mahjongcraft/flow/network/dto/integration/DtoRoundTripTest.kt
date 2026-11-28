@@ -164,7 +164,7 @@ class DtoRoundTripTest {
             GameCommand.RespondToDiscard(GameAction.Ron(tileId), tileId),
             GameCommand.RespondToDiscard(GameAction.Pon(tileId, selectedTileIds), Uuid.random(), selectedTileIds),
             GameCommand.RespondToDiscard(RIICHI_GAME_ACTION, Uuid.random(), selectedTileIds),
-            GameCommand.RespondToRobbing(GameAction.Pass),
+            GameCommand.RespondToRobbing(GameAction.Pass, Uuid.random()),
             GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai),
         )
 

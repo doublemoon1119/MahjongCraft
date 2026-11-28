@@ -2065,20 +2065,22 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/PendingReaction {
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction {
-	public fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Ljava/util/Map;Ljava/util/List;)V
-	public synthetic fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Ljava/util/Map;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/List;)V
+	public synthetic fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lkotlin/uuid/Uuid;
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
 	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
 	public final fun component4 ()Ljava/util/Set;
-	public final fun component5 ()Ljava/util/Map;
-	public final fun component6 ()Ljava/util/List;
-	public final fun copy (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Ljava/util/Map;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction;
+	public final fun component5 ()Lkotlin/uuid/Uuid;
+	public final fun component6 ()Ljava/util/Map;
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/PendingRobbingReaction;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDeclaredAction ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
 	public final fun getDeclarerId ()Lkotlin/uuid/Uuid;
 	public final fun getEligiblePlayerIds ()Ljava/util/Set;
+	public final fun getId ()Lkotlin/uuid/Uuid;
 	public final fun getPendingFollowUpDraws ()Ljava/util/List;
 	public final fun getResponses ()Ljava/util/Map;
 	public final fun getRobbedTile ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;

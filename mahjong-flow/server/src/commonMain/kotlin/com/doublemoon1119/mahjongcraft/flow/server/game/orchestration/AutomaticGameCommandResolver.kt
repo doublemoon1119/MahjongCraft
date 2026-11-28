@@ -36,7 +36,7 @@ class AutomaticGameCommandResolver(
         if (context != null) {
             return when (context) {
                 is PlayerActionContext.RobbingReaction ->
-                    resolvePass(state, playerId, GameCommand::RespondToRobbing)
+                    resolvePass(state, playerId) { action -> GameCommand.RespondToRobbing(action, context.pending.id) }
 
                 is PlayerActionContext.DiscardReaction ->
                     resolvePass(state, playerId) { action -> GameCommand.RespondToDiscard(action, context.pending.id) }

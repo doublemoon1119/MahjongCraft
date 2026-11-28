@@ -162,6 +162,7 @@ class DeclareKanUseCase(
                                     declaredAction = kanAction,
                                     robbedTile = declaredTile,
                                     eligiblePlayerIds = ronEligiblePlayerIds,
+                                    id = Uuid.random(),
                                 ),
                             ),
                             publicTileEvidenceIds = buildSet {

@@ -156,6 +156,7 @@ internal class ExpectedValueEvaluator(
         AiDecisionPhase.RespondingToDiscard -> decideDiscardResponse()
         AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(
             action = context.legalActions.firstOrNull { it is GameAction.Ron } ?: GameAction.Pass,
+            reactionId = checkNotNull(context.reactionId),
         )
     }
 
@@ -276,9 +277,9 @@ internal class ExpectedValueEvaluator(
     /** 回應他家捨牌：能榮和就榮和，否則比較過與各種鳴牌。 */
     private fun decideDiscardResponse(): GameCommand {
         context.legalActions.firstOrNull { it is GameAction.Ron }?.let {
-            return GameCommand.RespondToDiscard(it, checkNotNull(context.discardReactionId))
+            return GameCommand.RespondToDiscard(it, checkNotNull(context.reactionId))
         }
-        val pass = DecisionCandidate.Pass(GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.discardReactionId)))
+        val pass = DecisionCandidate.Pass(GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.reactionId)))
         return choose(listOf(pass) + claimCandidates()).candidate.command
     }
 
@@ -355,7 +356,7 @@ internal class ExpectedValueEvaluator(
             meldType = meldType,
             claimedTile = claimedTile.toKnownTile(interpretation) ?: return@mapNotNull null,
             handTileIds = withTiles,
-            command = GameCommand.RespondToDiscard(action, checkNotNull(context.discardReactionId), withTiles),
+            command = GameCommand.RespondToDiscard(action, checkNotNull(context.reactionId), withTiles),
         )
     }
 

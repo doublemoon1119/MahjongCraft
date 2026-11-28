@@ -18,9 +18,9 @@ class ExampleTsumogiriAiStrategy : MahjongAiStrategy {
     override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand = when (context.phase) {
         AiDecisionPhase.OwnTurn -> decideOwnTurn(context)
         AiDecisionPhase.RespondingToDiscard ->
-            GameCommand.RespondToDiscard(context.legalActions.chooseReaction(), checkNotNull(context.discardReactionId))
+            GameCommand.RespondToDiscard(context.legalActions.chooseReaction(), checkNotNull(context.reactionId))
         AiDecisionPhase.RespondingToRobbing ->
-            GameCommand.RespondToRobbing(context.legalActions.chooseReaction())
+            GameCommand.RespondToRobbing(context.legalActions.chooseReaction(), checkNotNull(context.reactionId))
     }
 
     /**

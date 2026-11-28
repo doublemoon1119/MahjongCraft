@@ -197,9 +197,9 @@ class RiichiSimulationAssertionsTest {
         override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand = when (context.phase) {
             AiDecisionPhase.RespondingToDiscard -> GameCommand.RespondToDiscard(
                 action = context.legalActions.filterIsInstance<GameAction.Ron>().single(),
-                reactionId = checkNotNull(context.discardReactionId),
+                reactionId = checkNotNull(context.reactionId),
             )
-            AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass)
+            AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass, checkNotNull(context.reactionId))
             AiDecisionPhase.OwnTurn -> error("The fixed ron scenario should end before an own turn")
         }
     }

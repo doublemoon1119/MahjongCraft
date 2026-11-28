@@ -41,9 +41,9 @@ class HistoryFixtureAiStrategy(
                 val ron = context.legalActions.firstOrNull { it is GameAction.Ron }
                 if (ron != null && script.next(self.seatWind) == HistoryFixtureAction.Ron) {
                     script.consume(self.seatWind)
-                    GameCommand.RespondToRobbing(ron)
+                    GameCommand.RespondToRobbing(ron, checkNotNull(context.reactionId))
                 } else {
-                    GameCommand.RespondToRobbing(GameAction.Pass)
+                    GameCommand.RespondToRobbing(GameAction.Pass, checkNotNull(context.reactionId))
                 }
             }
         }
@@ -103,7 +103,7 @@ class HistoryFixtureAiStrategy(
      * @return 回應命令。
      */
     private fun respondToDiscard(context: AiDecisionContext, wind: Wind): GameCommand {
-        val reactionId = checkNotNull(context.discardReactionId)
+        val reactionId = checkNotNull(context.reactionId)
         val hand = handTiles(context).associate { it.id to it.tile }
         val action = script.next(wind)?.takeUnless(HistoryFixtureAction::ownTurn)
         val chosen = when (action) {

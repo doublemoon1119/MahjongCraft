@@ -1214,12 +1214,14 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/GameCo
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing : com/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lkotlin/uuid/Uuid;)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
-	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing;
+	public final fun component2 ()Lkotlin/uuid/Uuid;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand$RespondToRobbing;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAction ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
+	public final fun getReactionId ()Lkotlin/uuid/Uuid;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

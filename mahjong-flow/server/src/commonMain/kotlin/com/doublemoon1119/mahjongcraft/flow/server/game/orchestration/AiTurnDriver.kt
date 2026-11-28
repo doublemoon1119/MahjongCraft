@@ -108,7 +108,11 @@ class AiTurnDriver(
             phase = phase,
             legalActions = legalActions,
             discardableTileIds = moduleRegistry.getModule(state.config).discardableTileIds(state, player),
-            discardReactionId = state.pendingReaction?.id.takeIf { phase == AiDecisionPhase.RespondingToDiscard },
+            reactionId = when (phase) {
+                AiDecisionPhase.RespondingToDiscard -> state.pendingReaction?.id
+                AiDecisionPhase.RespondingToRobbing -> state.pendingRobbingReaction?.id
+                else -> null
+            },
             discardReactionCommands = if (phase == AiDecisionPhase.RespondingToDiscard) {
                 val pending = state.pendingReaction
                 if (pending == null) {

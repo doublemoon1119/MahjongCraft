@@ -1899,7 +1899,7 @@ class GameFlowCoordinatorTest {
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
             reservedWallTiles = reservedWallTiles,
             currentPlayerIndex = 0,
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId), id = Uuid.random()),
             components = riichiTableComponents(potPoints = 0),
         )
     }
@@ -1914,9 +1914,9 @@ class GameFlowCoordinatorTest {
         val robberId = Uuid.random()
         val table = chankanTable(declarerId, robberId, emptyList(), ronReadyHand())
         fixtures.gameRepo.setTableState(table)
-        val robbedTileId = table.pendingRobbingReaction!!.robbedTile.id
+        val pending = table.pendingRobbingReaction!!
 
-        val result = fixtures.coordinator.dispatchThenDrive(gameId, robberId, GameCommand.RespondToRobbing(GameAction.Ron(robbedTileId)))
+        val result = fixtures.coordinator.dispatchThenDrive(gameId, robberId, GameCommand.RespondToRobbing(GameAction.Ron(pending.robbedTile.id), pending.id))
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -1937,7 +1937,7 @@ class GameFlowCoordinatorTest {
         val table = chankanTable(declarerId, robberId, listOf(rinshanTile), ronReadyHand())
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.coordinator.dispatchThenDrive(gameId, robberId, GameCommand.RespondToRobbing(GameAction.Pass))
+        val result = fixtures.coordinator.dispatchThenDrive(gameId, robberId, GameCommand.RespondToRobbing(GameAction.Pass, table.pendingRobbingReaction!!.id))
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
