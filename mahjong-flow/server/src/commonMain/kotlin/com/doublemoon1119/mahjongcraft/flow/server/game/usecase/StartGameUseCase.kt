@@ -8,8 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -18,11 +18,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.component.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
-import com.doublemoon1119.mahjongcraft.logic.tile.component.publicFaceUpWallTileIds
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
 import kotlin.uuid.Uuid
 
 /**

@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import kotlin.uuid.Uuid
-
 /**
  * 計算整桌牌擺放所需的桌子位置與桌況。
  *

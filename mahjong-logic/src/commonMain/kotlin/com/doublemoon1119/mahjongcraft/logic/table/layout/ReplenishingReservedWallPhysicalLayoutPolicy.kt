@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.SingleSideReservedWallTrackPlanner
 import kotlin.math.ceil
 import kotlin.uuid.Uuid
-
 /**
  * 將保留區集中到開門附近，並在每次補牌後把一般摸牌區尾端補回保留區的共用實體布局。
  *

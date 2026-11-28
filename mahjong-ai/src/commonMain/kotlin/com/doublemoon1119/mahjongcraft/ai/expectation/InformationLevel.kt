@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
+
 /**
  * AI 期望值計算可使用的資訊範圍。
  *

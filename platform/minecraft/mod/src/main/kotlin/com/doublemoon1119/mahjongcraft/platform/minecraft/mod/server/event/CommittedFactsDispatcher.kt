@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjectionReporter
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjectionReporter
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry

@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
-
 /**
  * 物件旋轉後的保守占用盒。Y 是物件底部，水平位置是中心。
  *

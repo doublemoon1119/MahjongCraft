@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameCommandExecutorRegistrar
 import kotlin.reflect.KClass
-
 /** 管理擴充命令與其 handler 建立方式的可凍結註冊表。擴充只透過 [ExtensionGameCommandExecutorRegistrar] 登記。 */
 class ExtensionGameCommandExecutorRegistry : ExtensionGameCommandExecutorRegistrar {
     /**

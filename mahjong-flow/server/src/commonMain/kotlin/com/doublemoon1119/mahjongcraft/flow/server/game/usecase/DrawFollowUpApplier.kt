@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException

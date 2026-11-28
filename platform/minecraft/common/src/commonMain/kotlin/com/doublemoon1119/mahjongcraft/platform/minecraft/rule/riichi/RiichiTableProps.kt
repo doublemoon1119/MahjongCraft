@@ -5,16 +5,16 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTileFaces
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropKinds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriber
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropTileFaces
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 

@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.component
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.ComponentPersistenceRegistrar
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentStringPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.TileFaceAccessPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import kotlin.uuid.Uuid
-
 /**
  * 透過與第三方相同的入口登記規則中立的標準組件保存轉換。
  *

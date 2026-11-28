@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.lifecycle
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService

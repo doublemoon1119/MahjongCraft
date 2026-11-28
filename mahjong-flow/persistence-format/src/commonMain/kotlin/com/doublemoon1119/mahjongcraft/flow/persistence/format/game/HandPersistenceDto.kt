@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import kotlinx.serialization.Serializable
-
 /**
  * [Hand] 的完整 persistence DTO，保留立牌、副露與最後摸牌的區分。
  *

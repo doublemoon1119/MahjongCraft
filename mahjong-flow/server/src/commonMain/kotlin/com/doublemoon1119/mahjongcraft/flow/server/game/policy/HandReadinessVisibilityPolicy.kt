@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.HandReadinessSnapshot
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.visibleTilesOutsideDrawPool
+import com.doublemoon1119.mahjongcraft.logic.table.internal.visibleTilesOutsideDrawPool
 import kotlin.uuid.Uuid
 
 /**

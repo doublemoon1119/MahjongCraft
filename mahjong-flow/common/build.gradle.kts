@@ -5,8 +5,21 @@ plugins {
 
 publicApiAbi {
     includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.flow.api.event.**",
-        "com.doublemoon1119.mahjongcraft.flow.api.registration.**",
+        "com.doublemoon1119.mahjongcraft.flow.api.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.model.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.history.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.event.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.room.model.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.random.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.result.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.error.**",
+    )
+    // 規則專屬的資料與牌譜查詢、重播不屬於擴充使用的牌局資料。
+    excludedNames.addAll(
+        "com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.history.query.**",
+        "com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.**",
     )
 }
 

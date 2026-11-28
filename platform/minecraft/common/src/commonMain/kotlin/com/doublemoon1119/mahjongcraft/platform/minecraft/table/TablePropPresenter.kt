@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import kotlin.uuid.Uuid
-
 /**
  * 將規則描述的桌面物件同步到 Minecraft 世界的版本 adapter 邊界。
  *

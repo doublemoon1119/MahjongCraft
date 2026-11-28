@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 
 /** 擴充登記規則選擇解析器時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RuleDecisionResolverRegistrar {

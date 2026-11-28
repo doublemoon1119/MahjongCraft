@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongTableSide
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 
 /**
  * 已解析的邏輯牌牆面與桌子局部側面的對應，不依玩家人數推算牌牆面數。

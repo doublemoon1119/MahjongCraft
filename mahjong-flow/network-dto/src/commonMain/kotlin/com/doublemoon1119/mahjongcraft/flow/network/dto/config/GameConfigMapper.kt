@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.network.dto.config
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDto
 

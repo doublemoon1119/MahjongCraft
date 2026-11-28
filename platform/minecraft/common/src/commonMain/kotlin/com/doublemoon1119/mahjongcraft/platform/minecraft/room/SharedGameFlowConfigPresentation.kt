@@ -4,11 +4,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.BuiltInGameConfigFields.choiceField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.BuiltInGameConfigFields.intField
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-
 /**
  * 各規則共用的出牌時間、觀戰設定，以及由規則選擇流程提供的選用規則選擇時間。
  *

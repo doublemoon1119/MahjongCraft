@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryDiscardMarkerDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryDiscardMarkerDisplayDefinition
 /** [HistoryDiscardMarkerDisplayRegistry] 的記憶體實作。 */
 class HistoryDiscardMarkerDisplayRegistryImpl : HistoryDiscardMarkerDisplayRegistry {
     private val displays = mutableMapOf<String, HistoryDiscardMarkerDisplay>()

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.api.registration
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 
 /** 擴充登記 AI 策略時取得的登記介面。解析與凍結由 MahjongCraft 進行。 */
 interface MahjongAiStrategyRegistrar {

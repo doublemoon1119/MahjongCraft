@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import kotlin.time.Duration
 
 /**

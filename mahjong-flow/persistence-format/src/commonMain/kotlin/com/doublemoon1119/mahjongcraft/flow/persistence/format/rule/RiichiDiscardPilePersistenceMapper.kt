@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.rule
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceConverter
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 

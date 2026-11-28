@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryAc
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionReplayMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 
 /**
  * 判斷牌譜交易在回放時的標記種類。

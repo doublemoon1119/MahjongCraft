@@ -1,17 +1,17 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryPlayerChange
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming

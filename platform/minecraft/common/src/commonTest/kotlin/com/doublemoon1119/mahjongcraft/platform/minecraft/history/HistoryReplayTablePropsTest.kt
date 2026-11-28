@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

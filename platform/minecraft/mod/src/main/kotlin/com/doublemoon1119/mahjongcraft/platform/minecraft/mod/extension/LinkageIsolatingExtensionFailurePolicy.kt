@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 
 /**
  * 擴充失敗判斷：除了一般例外，也隔離 JVM 的類別連結錯誤（[LinkageError]）。

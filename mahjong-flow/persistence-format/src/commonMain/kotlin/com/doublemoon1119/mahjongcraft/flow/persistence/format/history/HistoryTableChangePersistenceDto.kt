@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.TypedPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.IdentifiedTilePersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.OpeningDiceRollPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.RevealedHandSettlementPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TurnPhasePersistenceDto

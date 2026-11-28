@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.ExhaustiveDrawReasonDisplayNameRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawSettlementStatusLabels
 /** 將完整流局原因 ID 映射至 Minecraft translation key，以及這種流局的玩家結算身分用語。擴充只透過 [ExhaustiveDrawReasonDisplayNameRegistrar] 登記。 */
 interface ExhaustiveDrawReasonDisplayNameRegistry : ExhaustiveDrawReasonDisplayNameRegistrar {
 

@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.command
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

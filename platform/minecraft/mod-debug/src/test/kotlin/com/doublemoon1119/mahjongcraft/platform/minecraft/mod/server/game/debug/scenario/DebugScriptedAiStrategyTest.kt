@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

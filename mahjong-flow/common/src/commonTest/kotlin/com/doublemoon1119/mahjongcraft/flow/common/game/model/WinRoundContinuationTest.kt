@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.applyTo
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -8,7 +9,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.uuid.Uuid
-
 /** [WinRoundDirective.ContinueRound.applyTo] 的驗證與套用行為測試。 */
 class WinRoundContinuationTest {
     private val fourPlayers = List(4) { FakeMahjongPlayerFactory.create() }

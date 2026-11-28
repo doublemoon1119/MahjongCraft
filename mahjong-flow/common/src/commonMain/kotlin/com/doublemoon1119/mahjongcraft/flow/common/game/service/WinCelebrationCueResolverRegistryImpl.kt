@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
-
 /** [WinCelebrationCueResolverRegistry] 的記憶體實作。 */
 class WinCelebrationCueResolverRegistryImpl : WinCelebrationCueResolverRegistry {
     /** 依規則模組 ID 登記的胡牌展示理由 resolver。 */

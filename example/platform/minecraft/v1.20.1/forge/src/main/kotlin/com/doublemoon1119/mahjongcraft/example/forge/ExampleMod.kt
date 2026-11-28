@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.event.ExampleGameEv
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurniture
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleItemGroups
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.table.ExampleHandRevealChipEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.world.InteractionResult
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent
@@ -14,6 +13,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.loading.FMLEnvironment
+import org.slf4j.LoggerFactory
 import thedarkcolour.kotlinforforge.forge.MOD_BUS
 
 /**
@@ -24,7 +24,7 @@ import thedarkcolour.kotlinforforge.forge.MOD_BUS
 @Mod(ExampleExtensionIds.MOD_ID)
 object ExampleMod {
     /** 範例 mod 載入狀態的記錄器。 */
-    private val logger = mahjongCraftLogger(ExampleMod::class)
+    private val logger = LoggerFactory.getLogger(ExampleMod::class.java)
 
     init {
         val registrar = ForgeExampleRegistrar(ExampleExtensionIds.MOD_ID)

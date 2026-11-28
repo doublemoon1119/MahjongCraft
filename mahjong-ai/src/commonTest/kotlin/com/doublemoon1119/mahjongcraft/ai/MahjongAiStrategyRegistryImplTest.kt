@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.ai
 
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
-
 /**
  * [MahjongAiStrategyRegistryImpl] 的單元測試類別。
  */

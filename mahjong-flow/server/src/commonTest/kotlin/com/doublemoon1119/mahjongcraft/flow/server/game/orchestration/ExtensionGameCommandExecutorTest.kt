@@ -3,12 +3,14 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
@@ -21,7 +23,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** 驗證擴充命令依各執行環境的流程服務建立 handler 並執行。 */
 class ExtensionGameCommandExecutorTest {
     /** 擴充命令使用的對局識別碼。 */
@@ -115,7 +116,7 @@ class ExtensionGameCommandExecutorTest {
         val resolverRegistry = PostActionExhaustiveDrawResolverRegistry()
         val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
-        return ExtensionGameCommandContext(
+        return DefaultExtensionGameCommandContext(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
@@ -123,17 +124,6 @@ class ExtensionGameCommandExecutorTest {
             postActionExhaustiveDrawResolverRegistry = resolverRegistry,
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-            declareAndDiscardUseCase = DeclareAndDiscardUseCase(
-                gameRepository = gameRepository,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = resolverRegistry,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
 
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )

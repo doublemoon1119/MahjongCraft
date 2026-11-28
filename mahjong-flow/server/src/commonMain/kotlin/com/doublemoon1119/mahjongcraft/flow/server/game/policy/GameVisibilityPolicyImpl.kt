@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
@@ -18,11 +18,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
-import com.doublemoon1119.mahjongcraft.logic.tile.component.ResolvedTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
-import com.doublemoon1119.mahjongcraft.logic.tile.component.defaultTileRegionComponents
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.ResolvedTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.defaultTileRegionComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
 import kotlin.uuid.Uuid
 
 /**

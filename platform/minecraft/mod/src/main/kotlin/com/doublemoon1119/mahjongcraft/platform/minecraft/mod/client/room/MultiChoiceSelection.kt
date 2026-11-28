@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 
 /** 多選子畫面使用的純選取規則，避免 UI 元件自行複製上下限判斷。 */
 internal object MultiChoiceSelection {

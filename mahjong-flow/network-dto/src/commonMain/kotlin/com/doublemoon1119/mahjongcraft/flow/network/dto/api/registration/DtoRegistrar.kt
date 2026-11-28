@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.DtoDefinition
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 
 /**
  * 擴充登記一類網路 DTO 時取得的登記介面。轉換、序列化查詢與凍結由 MahjongCraft 進行。

@@ -1,31 +1,28 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHandDisclosure
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -34,8 +31,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
@@ -57,7 +62,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomatic
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
@@ -71,6 +75,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbing
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -83,8 +88,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -135,7 +140,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
-
 /**
  * [GameFlowCoordinator] 的單元測試類別。
  *
@@ -227,7 +231,7 @@ class GameFlowCoordinatorTest {
                 extraCommandHandlers(this)
                 freeze()
             },
-            context = ExtensionGameCommandContext(
+            context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
@@ -235,17 +239,6 @@ class GameFlowCoordinatorTest {
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
                 eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
-                declareAndDiscardUseCase = DeclareAndDiscardUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    handSortPreferenceStore = handSortPreferenceStore,
-                    postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                    eventPublisher = eventPublisher,
-                    presentationPublisher = presentationPublisher,
-
-                    componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-                ),
 
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
@@ -2350,8 +2343,10 @@ class GameFlowCoordinatorTest {
                                 playerId: Uuid,
                                 command: DoubleWriteCommand,
                             ): Outcome<Unit, GameError> {
-                                context.gameRepository.updateGame(gameId) { it?.copy(automaticControlRevision = it.automaticControlRevision + 1) to Unit }
-                                runCatching { context.gameRepository.updateGame(gameId) { it?.copy(isMatchOver = true) to Unit } }
+                                val action = GameAction.Extension(DoubleWriteAction)
+                                val nextSerial: (Game) -> Outcome<TableState, GameError> = { Outcome.Success(it.tableState.copy(roundSerial = it.tableState.roundSerial + 1)) }
+                                context.applyAction(gameId, playerId, action, nextSerial)
+                                runCatching { context.applyAction(gameId, playerId, action, nextSerial) }
                                 return Outcome.Success(Unit)
                             }
                         }
@@ -2379,8 +2374,7 @@ class GameFlowCoordinatorTest {
         assertEquals(1, strategy.calls, "A contract violation must not be decided again.")
         assertEquals(GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, fixtures.abortReason)
         val abortedGame = assertNotNull(fixtures.abortedGame)
-        assertEquals(1L, abortedGame.automaticControlRevision, "The first write stays committed.")
-        assertFalse(abortedGame.isMatchOver, "The swallowed second write must not mark the match over.")
+        assertEquals(table.roundSerial + 1, abortedGame.tableState.roundSerial, "Only the first write stays committed.")
         assertNull(fixtures.gameRepo.getGame(gameId))
         val diagnostic = assertNotNull(fixtures.abortDiagnostic)
         assertTrue("Caused by: " in diagnostic && "ExpectedGameWrittenTwiceException" in diagnostic, diagnostic)
@@ -2465,6 +2459,11 @@ class GameFlowCoordinatorTest {
             calls++
             return command
         }
+    }
+
+    /** 連續寫入兩次的擴充命令所宣告的動作。 */
+    private data object DoubleWriteAction : ExtensionGameAction {
+        override val id: String = "test:double_write"
     }
 
     /** 對同一局寫入兩次的測試用擴充命令。 */

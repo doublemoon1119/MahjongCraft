@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TableTileLayoutProfileRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 /** 依規則模組識別碼查詢桌面牌位配置。擴充只透過 [TableTileLayoutProfileRegistrar] 登記。 */
 interface TableTileLayoutProfileRegistry : TableTileLayoutProfileRegistrar {
     /**

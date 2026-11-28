@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
-
 /**
  * AI 策略登記中心介面，管理策略 key 與其建構方式的對照關係。
  *

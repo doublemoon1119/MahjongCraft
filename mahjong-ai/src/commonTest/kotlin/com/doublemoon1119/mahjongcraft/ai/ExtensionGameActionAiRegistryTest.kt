@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.ai
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
@@ -14,7 +17,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
-
 /** 驗證擴充動作 AI handler 收到的規則模組與這一局的設定一致。 */
 class ExtensionGameActionAiRegistryTest {
     private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }

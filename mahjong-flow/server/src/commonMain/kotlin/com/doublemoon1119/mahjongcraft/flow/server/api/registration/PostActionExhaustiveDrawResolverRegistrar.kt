@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 
 /** 擴充登記動作後的流局解析器時取得的登記介面。解析與凍結由 MahjongCraft 進行。 */
 interface PostActionExhaustiveDrawResolverRegistrar {

@@ -23,11 +23,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidatorImpl
-import com.doublemoon1119.mahjongcraft.logic.component.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness

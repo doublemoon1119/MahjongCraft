@@ -3,13 +3,13 @@ package com.doublemoon1119.mahjongcraft.logic.module
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.module.internal.DefaultDiscardReactionPolicy
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
-
 /** 驗證內建捨牌反應 policy 不遺漏來源牌且保留完整選牌。 */
 class DefaultDiscardReactionPolicyTest {
     /** 內建鳴牌效果會把來源捨牌列為公開牌。 */

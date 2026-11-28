@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import kotlin.uuid.Uuid
 
 /** 權威中止完成後，由執行環境清理呈現、通知參與者並記錄診斷。 */

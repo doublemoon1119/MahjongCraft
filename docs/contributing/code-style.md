@@ -94,6 +94,7 @@
   package instead of calling `LoggerFactory.getLogger` directly. The logger is named
   `MahjongCraft/<OwnerClass>`, without dots, so logs that print only the last segment of a logger name still
   show the mod and the class.
+- Example code is not MahjongCraft and creates its own loggers, because the helper is not public API.
 - Declare the logger as `private val logger`. Do not use other names such as `LOGGER`.
 - Declare it as an instance member by default. Put it in the companion object only when the class creates many
   instances (for example, one entity per tile) or when functions in the companion object also log.

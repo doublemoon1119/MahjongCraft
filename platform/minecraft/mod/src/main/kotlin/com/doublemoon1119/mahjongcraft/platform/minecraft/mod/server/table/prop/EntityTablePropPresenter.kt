@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.intersectsTablePropCenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.updateTablePropScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys

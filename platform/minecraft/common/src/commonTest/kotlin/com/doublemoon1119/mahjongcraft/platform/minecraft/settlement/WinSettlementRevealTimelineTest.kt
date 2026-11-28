@@ -1,10 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAnimationEffect
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimeline
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiWinSettlementTemplates
 import kotlin.test.Test
 import kotlin.test.assertEquals
-
 /** 驗證逐條揭示之後的時間完全由版面決定，且內建模板與改寫前的節奏相同。 */
 class WinSettlementRevealTimelineTest {
     /** 測試用的揭示後摘要欄位。 */

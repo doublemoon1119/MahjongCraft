@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
 /**
  * 登記所有規則共用的牌張組件：牌面授權、姿態、外觀與透明牌，以及透明牌的效果與投影。
  *

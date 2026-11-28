@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelColor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
+
 /**
  * 建立一般牌使用的右上角紅色標籤。
  *

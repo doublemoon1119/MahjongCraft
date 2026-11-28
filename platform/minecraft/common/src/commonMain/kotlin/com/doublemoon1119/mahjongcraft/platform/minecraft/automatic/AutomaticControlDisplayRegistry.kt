@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.automatic
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.AutomaticControlDisplayRegistrar
-
 /** 管理自動操作 Minecraft 顯示資料的凍結式 registry。擴充只透過 [AutomaticControlDisplayRegistrar] 登記。 */
 interface AutomaticControlDisplayRegistry : AutomaticControlDisplayRegistrar {
 

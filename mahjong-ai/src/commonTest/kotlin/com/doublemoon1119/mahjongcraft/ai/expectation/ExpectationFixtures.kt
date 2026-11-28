@@ -1,15 +1,16 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
@@ -25,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapsh
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.uuid.Uuid
-
 /** 期望值計算測試共用的日麻桌況。 */
 internal object ExpectationFixtures {
     /** 反應視窗測試共用的穩定識別碼。 */

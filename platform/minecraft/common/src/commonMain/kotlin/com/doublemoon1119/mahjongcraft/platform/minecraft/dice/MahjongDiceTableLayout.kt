@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.dice
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 import kotlin.uuid.Uuid
-
 /** 兩款 3×3 麻將桌共用的兩顆／三顆正式骰子位置計算。 */
 object MahjongDiceTableLayout {
     /** 桌面上有預先驗證擺放位置的骰子數量。規則一次擲出其他數量時無法呈現。 */

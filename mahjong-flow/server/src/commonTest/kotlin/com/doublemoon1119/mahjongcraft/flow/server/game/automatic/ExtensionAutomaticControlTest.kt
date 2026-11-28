@@ -19,8 +19,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlAction
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction

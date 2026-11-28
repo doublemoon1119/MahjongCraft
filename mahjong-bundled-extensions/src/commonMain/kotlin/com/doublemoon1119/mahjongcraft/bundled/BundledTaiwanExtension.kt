@@ -1,18 +1,18 @@
 package com.doublemoon1119.mahjongcraft.bundled
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.taiwan.TaiwanOpponentModel
 import com.doublemoon1119.mahjongcraft.ai.taiwan.TaiwanReadyDeclarationAiHandler
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.network.dto.component.ComponentViewNetworkDefinition
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.TaiwanDeclareReadyCommandDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.TaiwanExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.TaiwanGameActionDto
@@ -24,10 +24,12 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.TaiwanScoreC
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.toTaiwanDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceDtoDefinition
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentUnitPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.BuiltInDiscardPilePersistenceKeys
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.TaiwanDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.TaiwanExhaustiveDrawReasonPersistenceDto
@@ -39,15 +41,15 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.TaiwanReadyD
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.TaiwanRuleConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameActionCommandFactoryRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameCommandExecutorRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandHandlerDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFourKansResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFourWindsResolver
@@ -128,7 +130,7 @@ object BundledTaiwanExtension : MahjongExtension {
                         gameId: Uuid,
                         playerId: Uuid,
                         command: TaiwanDeclareReadyCommand,
-                    ): Outcome<Unit, GameError> = context.declareAndDiscardUseCase(
+                    ): Outcome<Unit, GameError> = context.declareAndDiscard(
                         gameId = gameId,
                         playerId = playerId,
                         action = TAIWAN_DECLARE_READY_ACTION,

@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.EntryEmphasis
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.FallbackWinSettlementDetailTextFormatter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementDetailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.FallbackWinSettlementDetailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatter
 
 /** 內建日麻胡牌詳情的顯示文字。 */
 internal object RiichiWinSettlementDetailTexts {

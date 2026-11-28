@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryPruningConfirmation
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryPruningConfirmation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import org.jetbrains.exposed.v1.core.ColumnType

@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.component
 
+import com.doublemoon1119.mahjongcraft.flow.network.dto.component.internal.ComponentViewNetworkRegistry
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.MeldSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
@@ -23,7 +24,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.uuid.Uuid
-
 /** 驗證網路只還原裁切後的值，且實際序列化使用同一份動態登記。 */
 class ComponentViewNetworkRegistryTest {
     /** 可在格式建立後登記，編解碼結果仍保持具型別的公開值。 */

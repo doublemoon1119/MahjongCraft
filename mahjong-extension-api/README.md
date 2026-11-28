@@ -21,12 +21,35 @@ relevant platform API.
 
 Extension registration is separate from game-event subscriptions. Read-only
 event types live in [Flow common](../mahjong-flow/common/README.md), and
-platform modules provide their subscription/context APIs. The stable
-compatibility scope covers the `MahjongExtension` entrypoint and the
-registrars it passes, plus the designated event, seating and table surfaces;
-the rule types an extension registers are not covered. See
+platform modules provide their subscription/context APIs. See
 [Public API Compatibility](../docs/contributing/extensions-and-registries.md#public-api-compatibility) for
-signature checks and their target and behavioral limits.
+what the compatibility promise covers and how it is checked.
+
+## Finding the API
+
+Extensions may use public types in the packages below. Anything else, including every `internal`
+subpackage, is MahjongCraft's own code and may change without notice. Package names are relative to
+`com.doublemoon1119.mahjongcraft`.
+
+- To add a rule, start from `MahjongExtension` in this module. Each callback receives a registrar from
+  the owning module's `api.registration` package.
+  - Rule modules, tile types and components are registered through `logic.api.registration`. Rules read
+    and produce the match data in `logic.base`, `logic.table`, `logic.judgment`, `logic.module`,
+    `logic.component`, `logic.config` and `logic.tile`, including their subpackages.
+  - Custom actions and commands use `flow.server.api.extension`. A command handler receives an
+    `ExtensionGameCommandContext`, which declares and discards, sets a tile aside, or applies an action
+    whose effect the extension defines. MahjongCraft records the history, syncs snapshots and notifies
+    observers.
+  - AI strategies and opponent models use `ai.api.extension`.
+  - Network and save formats for extension data use `flow.network.dto.api.extension` and
+    `flow.persistence.format.api.extension`.
+  - Round, history and event data that resolvers receive live in `flow.common.game.model`,
+    `flow.common.game.history` and `flow.common.game.event`; presentation steps live in
+    `flow.api.extension`.
+- To show a rule in Minecraft, see the [Minecraft platform guide](../platform/minecraft/README.md). Its
+  entrypoints are `MinecraftMahjongExtension` for settings shared by every Minecraft version, such as tile
+  appearance and settlement layouts, and `NativeMahjongExtension` for entities, rendering and seats.
+- The [examples](../example/README.md) use only these packages.
 
 ## Dependencies
 

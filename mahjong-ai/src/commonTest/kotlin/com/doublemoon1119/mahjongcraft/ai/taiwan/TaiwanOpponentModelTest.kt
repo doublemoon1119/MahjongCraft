@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.taiwan
 
-import com.doublemoon1119.mahjongcraft.ai.expectation.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType

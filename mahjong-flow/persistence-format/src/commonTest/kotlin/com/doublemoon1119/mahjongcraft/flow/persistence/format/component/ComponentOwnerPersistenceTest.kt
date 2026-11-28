@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.component
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentBooleanPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
@@ -24,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRe
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
-
 /** 驗證玩家、桌況與副露使用同一套保存轉換，且不丟失副露身分。 */
 class ComponentOwnerPersistenceTest {
     /** 完整 JSON 往返同時保留多個對象的組件與副露 ID。 */

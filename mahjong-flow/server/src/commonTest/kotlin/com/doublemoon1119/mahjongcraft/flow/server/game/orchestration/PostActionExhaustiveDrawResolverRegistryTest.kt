@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -12,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** [PostActionExhaustiveDrawResolverRegistry] 的順序、規則隔離與凍結測試。 */
 class PostActionExhaustiveDrawResolverRegistryTest {
     /** 驗證 resolver 依 priority、ID 穩定排序，且只執行目前規則的項目。 */

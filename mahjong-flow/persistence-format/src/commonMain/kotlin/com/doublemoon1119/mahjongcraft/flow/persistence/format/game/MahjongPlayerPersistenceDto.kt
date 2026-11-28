@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TilePersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import kotlinx.serialization.Serializable
-
 /**
  * [MahjongPlayer] 的完整 persistence DTO。
  *

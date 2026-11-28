@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
@@ -17,17 +17,16 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPol
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.component.initializeRuleComponents
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializationResult
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializationResult
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
@@ -200,7 +199,7 @@ class ExamplePairingRevealHandHandlerTest {
             val presentations = FakeGamePresentationPublisher()
             executor = ExtensionGameCommandExecutor(
                 registry = handlers,
-                context = ExtensionGameCommandContext(
+                context = DefaultExtensionGameCommandContext(
                     gameRepository = repository,
                     moduleRegistry = moduleRegistry,
                     snapshotSynchronizer = snapshotSynchronizer,
@@ -208,17 +207,6 @@ class ExamplePairingRevealHandHandlerTest {
                     postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                     eventPublisher = events,
                     presentationPublisher = presentations,
-                    declareAndDiscardUseCase = DeclareAndDiscardUseCase(
-                        gameRepository = repository,
-                        moduleRegistry = moduleRegistry,
-                        snapshotSynchronizer = snapshotSynchronizer,
-                        handSortPreferenceStore = handSort,
-                        postActionExhaustiveDrawResolverRegistry = postActionResolvers,
-                        eventPublisher = events,
-                        presentationPublisher = presentations,
-
-                        componentRegistry = componentRegistry,
-                    ),
 
                     componentRegistry = componentRegistry,
                 ),

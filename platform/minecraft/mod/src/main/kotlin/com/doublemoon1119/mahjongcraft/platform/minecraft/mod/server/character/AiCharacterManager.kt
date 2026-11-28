@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterBindingKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterLookFocus
@@ -23,11 +26,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer

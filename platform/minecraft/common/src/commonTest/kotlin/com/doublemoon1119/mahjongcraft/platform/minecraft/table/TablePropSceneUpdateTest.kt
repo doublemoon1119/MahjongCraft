@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-
 /** 驗證桌面物件場景更新在成功與失敗時都維持完整狀態。 */
 class TablePropSceneUpdateTest {
     /** 相符的既有物件應保留，不應重新建立或生成。 */

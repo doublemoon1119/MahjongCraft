@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSourceContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.PlayerPortraitSourceRegistrar
-
 /** 依 priority 與穩定 provider ID 解析玩家 portrait 的凍結式 registry。擴充只透過 [PlayerPortraitSourceRegistrar] 登記。 */
 interface PlayerPortraitSourceRegistry : PlayerPortraitSourceRegistrar {
     /** 由已登記內容推得的登記識別碼。 */

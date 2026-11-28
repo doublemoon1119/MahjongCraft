@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.ai.riichi
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.ExtensionCommandCandidate
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiHandler
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiHandler
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

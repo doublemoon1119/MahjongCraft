@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.toOwnHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -15,8 +16,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
-import com.doublemoon1119.mahjongcraft.logic.base.toKnownTile
-import com.doublemoon1119.mahjongcraft.logic.base.toSnapshot
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toKnownTile
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationEffect
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -26,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.DiscardEntrySnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
 import kotlin.math.min
 import kotlin.uuid.Uuid
-
 /**
  * 一次 AI 決策的期望值計算。
  *

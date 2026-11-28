@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.ai.AiStrategyDisplayNameDefinition
 
 /** 擴充登記AI 策略名稱時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface AiStrategyDisplayNameRegistrar {

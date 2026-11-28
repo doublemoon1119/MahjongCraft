@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlAction
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.visibleTilesOutsideDrawPool
+import com.doublemoon1119.mahjongcraft.logic.table.internal.visibleTilesOutsideDrawPool
 import kotlin.uuid.Uuid
 
 /**

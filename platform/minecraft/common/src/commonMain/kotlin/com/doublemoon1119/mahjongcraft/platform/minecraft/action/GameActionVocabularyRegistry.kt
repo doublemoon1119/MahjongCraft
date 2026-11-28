@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.action
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameActionVocabularyRegistrar
-
 /**
  * 管理各規則動作用語的凍結式 registry。擴充只透過 [GameActionVocabularyRegistrar] 登記。
  *

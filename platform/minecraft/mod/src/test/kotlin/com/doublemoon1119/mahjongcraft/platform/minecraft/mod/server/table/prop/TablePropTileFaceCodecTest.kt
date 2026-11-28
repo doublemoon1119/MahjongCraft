@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.registerBuiltInComponentViewPersistence
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.component
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toDomain
@@ -22,7 +25,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** 驗證組件保存不吞掉未知資料，也不混淆牌張與捨牌紀錄。 */
 class ComponentPersistenceRegistryTest {
     /** 多種已登記組件經過實際 JSON 編解碼後仍保留原值。 */

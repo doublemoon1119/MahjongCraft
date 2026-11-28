@@ -18,6 +18,9 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.TileComponentChange
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.applyTileComponentChange
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -26,7 +29,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.uuid.Uuid
-
 /** 驗證同一張牌換區域與修改特性時，身分、組件及歷史版本互不混淆。 */
 class TileComponentMovementTest {
     /** 提供內建移出牌接點的三人日麻規則。 */

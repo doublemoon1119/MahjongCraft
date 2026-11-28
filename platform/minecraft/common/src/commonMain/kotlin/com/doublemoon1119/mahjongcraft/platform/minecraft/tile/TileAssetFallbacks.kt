@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
+
 /**
  * 依素材 key 尋找牌面角落標籤。外觀樣式的素材沒有自己的標籤時沿用基本牌面的標籤。
  *

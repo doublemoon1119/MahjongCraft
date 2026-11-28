@@ -1,5 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAnimationEffect
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRevealSequence
+
 /**
  * 建立獨立的宣告式布局快照，避免呼叫端修改已登記模板。
  *

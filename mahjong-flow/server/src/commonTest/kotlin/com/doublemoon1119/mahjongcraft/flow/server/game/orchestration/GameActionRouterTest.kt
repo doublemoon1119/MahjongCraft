@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinP
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
@@ -29,7 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -57,7 +56,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /**
  * [GameActionRouter] 的單元測試類別。
  *
@@ -110,7 +108,7 @@ class GameActionRouterTest {
                 BundledRiichiExtension.registerGameCommandHandlers(this)
                 freeze()
             },
-            context = ExtensionGameCommandContext(
+            context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
@@ -118,17 +116,6 @@ class GameActionRouterTest {
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
                 eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
-                declareAndDiscardUseCase = DeclareAndDiscardUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    handSortPreferenceStore = handSortPreferenceStore,
-                    postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                    eventPublisher = eventPublisher,
-                    presentationPublisher = presentationPublisher,
-
-                    componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-                ),
 
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),

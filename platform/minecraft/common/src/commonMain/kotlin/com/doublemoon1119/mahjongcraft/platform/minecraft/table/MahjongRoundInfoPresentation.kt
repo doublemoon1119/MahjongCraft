@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import kotlin.uuid.Uuid
-
 /**
  * 已由伺服器決定的桌面中央局況顯示資料。
  *

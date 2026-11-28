@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.api.registration
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 
 /** 擴充登記擴充動作 AI 處理方式時取得的登記介面。查詢、建立候選與凍結由 MahjongCraft 進行。 */

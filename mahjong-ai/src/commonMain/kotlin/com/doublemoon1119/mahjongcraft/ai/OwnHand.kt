@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldSnapshot
-import com.doublemoon1119.mahjongcraft.logic.base.toKnownTile
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toKnownTile
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 
 /**

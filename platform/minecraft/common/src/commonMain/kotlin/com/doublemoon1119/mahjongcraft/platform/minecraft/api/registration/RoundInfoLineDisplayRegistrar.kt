@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineProviderDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoMessageDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
 
 /** 擴充登記局況資訊行時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RoundInfoLineDisplayRegistrar {

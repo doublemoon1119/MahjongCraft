@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TilePersistenceDto
 import kotlinx.serialization.Serializable
-
 /** 流局公開手牌與等待牌的持久化表示。 */
 @Serializable
 data class RevealedHandSettlementPersistenceDto(

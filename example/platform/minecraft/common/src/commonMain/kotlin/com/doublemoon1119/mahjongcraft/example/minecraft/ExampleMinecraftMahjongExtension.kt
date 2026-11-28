@@ -13,10 +13,12 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.tile.registerExampleTil
 import com.doublemoon1119.mahjongcraft.example.minecraft.tile.registerExampleTileEmojis
 import com.doublemoon1119.mahjongcraft.example.minecraft.tile.registerExampleTileLabels
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionReplayMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabulary
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.ai.AiStrategyDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.AiCharacterRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.AiStrategyDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.ExhaustiveDrawReasonDisplayNameRegistrar
@@ -32,13 +34,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileEmojiRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileLabelRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.WinSettlementPresentationTemplateRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.RuleModuleDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawReasonDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriberDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameDefinition
 
 /** 結合共用範例與 Minecraft 呈現的入口，供各版本與 loader 的轉接層繼承。 */
 open class ExampleMinecraftMahjongExtension :

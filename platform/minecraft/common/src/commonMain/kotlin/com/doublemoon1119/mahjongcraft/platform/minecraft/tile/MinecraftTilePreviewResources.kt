@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
+
 /** 平面牌背預覽使用的素材 token，不屬於可登記或保存的牌種 asset key。 */
 const val TILE_BACK_PREVIEW_ASSET_KEY: String = "back"
 

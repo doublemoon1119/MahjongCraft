@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRevealSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementDetailSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementMeldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
@@ -14,10 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettleme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTemplateKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTimelineAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementRevealSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.detailTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry

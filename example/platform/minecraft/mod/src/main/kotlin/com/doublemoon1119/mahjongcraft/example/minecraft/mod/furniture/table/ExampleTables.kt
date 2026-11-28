@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.table
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.table.ExampleFlatTableDesign
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleBlockEntityTypes
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.copyBlockProperties

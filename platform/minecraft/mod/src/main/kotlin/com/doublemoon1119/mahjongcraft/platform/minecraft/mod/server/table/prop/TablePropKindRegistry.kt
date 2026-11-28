@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropKindRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropKindDefinition
 
 /** 依 [TablePropKind.id] 登記規則桌面物件種類。擴充只透過 [TablePropKindRegistrar] 登記。 */
 interface TablePropKindRegistry : TablePropKindRegistrar {

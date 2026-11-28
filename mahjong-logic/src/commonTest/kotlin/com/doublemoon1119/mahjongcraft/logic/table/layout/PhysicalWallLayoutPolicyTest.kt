@@ -5,6 +5,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.ContinuousPhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.PhysicalWallLayoutReasonIds
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.createInitialLayoutValidated
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.resolveTransitionValidated
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -13,7 +17,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
-
 /** [PhysicalWallLayoutPolicy] 規則中立契約與驗證測試。 */
 class PhysicalWallLayoutPolicyTest {
     /** 預設 continuous policy 應直接保留牌牆拓樸格位。 */

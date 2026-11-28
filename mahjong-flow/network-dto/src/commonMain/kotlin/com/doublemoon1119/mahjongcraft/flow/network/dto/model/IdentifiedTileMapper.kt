@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.model
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import kotlin.uuid.Uuid

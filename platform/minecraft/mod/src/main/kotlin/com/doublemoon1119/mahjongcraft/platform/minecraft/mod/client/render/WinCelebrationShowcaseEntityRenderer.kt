@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcaseVisualLayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.BOB_HEIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.BOB_SPEED
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.ELYTRA_APPEAR_TICK
@@ -30,8 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setLight
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setNormal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setUv
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.ShowcaseVisualLayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer

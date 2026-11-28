@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.rule
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.DiscardEntryPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardPile
 import kotlinx.serialization.Serializable
-
 /**
  * [TaiwanDiscardPile] 的完整 persistence DTO。
  *

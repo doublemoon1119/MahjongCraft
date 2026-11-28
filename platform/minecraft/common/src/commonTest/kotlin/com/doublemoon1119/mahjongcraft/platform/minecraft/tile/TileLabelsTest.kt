@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelColor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
 /** 驗證內建牌面角落標籤的顏色與文字規則（赤牌／花牌的固定配色規則）。 */
 class TileLabelsTest {
     private val registry = TileLabelRegistryImpl().apply {

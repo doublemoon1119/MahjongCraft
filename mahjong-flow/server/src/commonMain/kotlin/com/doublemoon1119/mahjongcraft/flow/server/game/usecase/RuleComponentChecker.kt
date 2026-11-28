@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentOwnerType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.component.applyPatch
-import com.doublemoon1119.mahjongcraft.logic.component.initializeCreatedRecords
+import com.doublemoon1119.mahjongcraft.logic.component.internal.applyPatch
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeCreatedRecords
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid

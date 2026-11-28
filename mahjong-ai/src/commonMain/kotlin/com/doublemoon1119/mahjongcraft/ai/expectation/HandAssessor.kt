@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -15,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.module.WinValue
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 import kotlin.uuid.Uuid
-
 /**
  * 一手等待摸牌的手牌的評估結果。
  *

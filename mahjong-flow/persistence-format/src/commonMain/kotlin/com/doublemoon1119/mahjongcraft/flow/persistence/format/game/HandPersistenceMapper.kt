@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceConverter
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.MeldTypeId
 import kotlin.uuid.Uuid
-
 /**
  * 將 [IdentifiedTile] 轉換成持久化 DTO。
  *

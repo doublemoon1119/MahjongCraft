@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.bundled
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiDeclarationAiHandler
 import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiPullNorthAiHandler
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMarkerResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
@@ -15,11 +16,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.riichi.RiichiWinCelebrationCueResolver
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.network.dto.component.ComponentViewNetworkDefinition
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.RiichiDeclarationViewDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.RiichiDoraIndicatorViewDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.RiichiExhaustiveDrawReasonDto
@@ -39,12 +39,14 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.toRiichiDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.toThreePlayerRiichiDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceDtoDefinition
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentIntPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentUnitPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentViewPersistenceDefinition
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.BuiltInDiscardPilePersistenceKeys
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.RiichiDeclarationPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.RiichiDiscardPilePersistenceDto
@@ -58,14 +60,15 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.RiichiWallPr
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.ThreePlayerRiichiRuleConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameActionCommandFactoryRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameCommandExecutorRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostReactionRoundOutcomeResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandHandlerDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiNagashiManganOutcomeResolver
@@ -73,8 +76,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiSuuchaRiich
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiSuufonRendaResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiSuukanNagareResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTileSetAsideUseCase
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
@@ -546,13 +547,11 @@ object BundledRiichiExtension : MahjongExtension {
         registry.register(ExtensionGameActionCommandFactoryDefinition(RiichiGameAction.PullNorth::class) { _, _ -> RiichiPullNorthCommand })
     }
 
-    /** 每個執行環境以自己的流程服務建立 [DeclareRiichiUseCase] 與拔北用的 [DeclareTileSetAsideUseCase]。 */
+    /** 立直交給 [DeclareRiichiUseCase]，拔北交給執行環境的移出手牌操作。 */
     override fun registerGameCommandHandlers(registry: ExtensionGameCommandExecutorRegistrar) {
         registry.register(
             definition = ExtensionGameCommandHandlerDefinition(RiichiGameCommand::class) { context ->
-                val declareRiichiUseCase = DeclareRiichiUseCase(
-                    declareAndDiscardUseCase = context.declareAndDiscardUseCase,
-                )
+                val declareRiichiUseCase = DeclareRiichiUseCase(context = context)
                 object : ExtensionGameCommandHandler<RiichiGameCommand> {
                     override suspend fun execute(
                         gameId: Uuid,
@@ -564,20 +563,12 @@ object BundledRiichiExtension : MahjongExtension {
         )
         registry.register(
             definition = ExtensionGameCommandHandlerDefinition(RiichiPullNorthCommand::class) { context ->
-                val declareTileSetAsideUseCase = DeclareTileSetAsideUseCase(
-                    gameRepository = context.gameRepository,
-                    moduleRegistry = context.moduleRegistry,
-                    snapshotSynchronizer = context.snapshotSynchronizer,
-                    eventPublisher = context.eventPublisher,
-                    presentationPublisher = context.presentationPublisher,
-                    componentRegistry = context.componentRegistry,
-                )
                 object : ExtensionGameCommandHandler<RiichiPullNorthCommand> {
                     override suspend fun execute(
                         gameId: Uuid,
                         playerId: Uuid,
                         command: RiichiPullNorthCommand,
-                    ): Outcome<Unit, GameError> = declareTileSetAsideUseCase(gameId, playerId, RIICHI_PULL_NORTH_GAME_ACTION)
+                    ): Outcome<Unit, GameError> = context.declareTileSetAside(gameId, playerId, RIICHI_PULL_NORTH_GAME_ACTION)
                 }
             },
         )

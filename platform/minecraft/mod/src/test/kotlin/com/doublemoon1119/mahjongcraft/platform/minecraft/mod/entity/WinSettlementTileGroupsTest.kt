@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

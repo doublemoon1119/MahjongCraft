@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.core
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceConverter
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.emptyPersistenceRegistries
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
-
 /** 驗證保存格式 registry 轉換時把所屬的唯讀轉換交給已登記的轉換函式。 */
 class PersistenceDtoRegistryConverterTest {
     /** 轉換函式在編碼與解碼時都收到所屬整組 registry 的轉換。 */

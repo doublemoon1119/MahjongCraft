@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.showcase
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.WinCelebrationShowcaseRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 /** 宣告式胡牌展示定義註冊中心。展示理由選不出已登記的定義時，該位贏家不播放展示。擴充只透過 [WinCelebrationShowcaseRegistrar] 登記。 */
 interface WinCelebrationShowcaseRegistry : WinCelebrationShowcaseRegistrar {
     /** 由已登記內容推得的登記識別碼。 */

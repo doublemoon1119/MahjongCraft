@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropKindDefinition
 
 /** [TablePropKindRegistry] 的記憶體實作。 */
 class TablePropKindRegistryImpl : TablePropKindRegistry {

@@ -95,7 +95,7 @@ The client receives cropped faces and pose values, not the raw component collect
 See
 [`ExamplePairingComponentRegistration.kt`](src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingComponentRegistration.kt)
 for the effect and round lifecycle, and
-[`TileComponentResolver.kt`](../../mahjong-logic/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/logic/tile/component/TileComponentResolver.kt)
+[`TileComponentResolver.kt`](../../mahjong-logic/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/logic/tile/component/internal/TileComponentResolver.kt)
 for shared validation.
 
 ## Public capability map

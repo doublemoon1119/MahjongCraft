@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.di
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricLoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modCommonModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy

@@ -4,10 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-
 /**
  * 將具型別的局況資訊編碼，供 entity tracking 與 NBT 持久化使用。
  *

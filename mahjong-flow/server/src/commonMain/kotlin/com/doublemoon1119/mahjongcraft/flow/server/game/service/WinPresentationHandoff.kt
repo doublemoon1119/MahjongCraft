@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrent.concurrentMutableMap
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SettledWinPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import kotlin.uuid.Uuid
 
 /**

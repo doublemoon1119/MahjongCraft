@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.component
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.ComponentViewNetworkRegistrar
-import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponentViews
-
+import com.doublemoon1119.mahjongcraft.flow.network.dto.component.internal.TransparentTileViewDto
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
 /**
  * 登記規則中立內建組件對外值的網路格式。
  *

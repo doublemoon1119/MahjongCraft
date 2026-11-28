@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.forge
 
 import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.forge.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.forge.di.forgeServerModule
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeExtensionDiscovery

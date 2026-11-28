@@ -1,6 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriberDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTableProps
 import kotlin.test.Test
@@ -8,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-
 /** 驗證規則桌面物件描述的登記流程。 */
 class TablePropDescriberRegistryTest {
     /** 驗證內建日麻與第三方規則的描述都透過同一個 registry 查到。 */

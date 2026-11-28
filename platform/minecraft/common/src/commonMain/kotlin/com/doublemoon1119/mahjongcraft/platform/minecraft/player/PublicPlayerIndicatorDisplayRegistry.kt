@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.PublicPlayerIndicatorDisplayRegistrar
-
 /** 玩家相關公開標記（indicator、option、付款原因）完整 namespaced ID 的凍結式 Minecraft 顯示 registry。擴充只透過 [PublicPlayerIndicatorDisplayRegistrar] 登記。 */
 interface PublicPlayerIndicatorDisplayRegistry : PublicPlayerIndicatorDisplayRegistrar {
 

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
 
 /** 擴充登記反應後的局結果解析器時取得的登記介面。解析與凍結由 MahjongCraft 進行。 */
 interface PostReactionRoundOutcomeResolverRegistrar {

@@ -2,12 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.logic.module.requireValidAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
-
 /**
  * 進行中遊戲的 flow 層權威狀態。
  *

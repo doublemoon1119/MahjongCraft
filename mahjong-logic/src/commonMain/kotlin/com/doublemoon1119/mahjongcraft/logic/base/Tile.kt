@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeRegistry
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistry
 
 /**
  * 定義麻將牌的基本模型。

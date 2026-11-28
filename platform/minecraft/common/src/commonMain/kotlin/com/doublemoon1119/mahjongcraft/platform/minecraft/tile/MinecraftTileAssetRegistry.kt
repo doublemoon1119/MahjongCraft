@@ -3,7 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.MinecraftTileAssetRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileResources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 /**
  * 管理 [TileTypeId] 對應 Minecraft 素材識別字串與資源描述的 runtime registry。擴充只透過 [MinecraftTileAssetRegistrar] 登記。
  *

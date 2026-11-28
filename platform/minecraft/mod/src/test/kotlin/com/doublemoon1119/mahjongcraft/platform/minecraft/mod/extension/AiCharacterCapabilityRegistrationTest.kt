@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterCapabilityDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterProvider

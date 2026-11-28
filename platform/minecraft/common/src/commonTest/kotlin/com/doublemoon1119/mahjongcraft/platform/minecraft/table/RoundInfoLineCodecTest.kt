@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -10,7 +12,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-
 /** 驗證局況顯示行在同步與保存時使用的參數格式。 */
 class RoundInfoLineCodecTest {
     /** 數字、風位、內建與擴充牌及規則文字都能編碼往返，並保留必要欄位。 */

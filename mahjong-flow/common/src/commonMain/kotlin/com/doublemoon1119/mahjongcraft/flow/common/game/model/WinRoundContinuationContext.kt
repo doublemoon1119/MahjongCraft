@@ -5,7 +5,7 @@ import kotlin.uuid.Uuid
 
 /**
  * 一次胡牌（自摸／榮和，含搶槓。不含流局）即時結算完成後，供
- * `com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolver` 判斷本局
+ * `com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver` 判斷本局
  * 是否真的結束的規則中立上下文。
  *
  * - 一炮多響只在全部贏家的分數都已結算進 [settledTableState] 之後呼叫一次，不逐位呼叫。

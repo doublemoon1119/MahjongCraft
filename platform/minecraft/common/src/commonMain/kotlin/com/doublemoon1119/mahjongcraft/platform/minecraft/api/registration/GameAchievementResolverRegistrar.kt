@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
 
 /** 擴充登記進度解析器時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface GameAchievementResolverRegistrar {

@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.showcase
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcasePalette
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-
 /** 宣告式役滿展示 registry 與 definition 邊界測試。 */
 class WinCelebrationShowcaseRegistryTest {
     /** 內建 definition 使用八秒正式展示。 */

@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-
 /**
  * 依規則模組 ID 管理對手模型的可凍結登記表。擴充只透過 [OpponentModelRegistrar] 登記。
  *

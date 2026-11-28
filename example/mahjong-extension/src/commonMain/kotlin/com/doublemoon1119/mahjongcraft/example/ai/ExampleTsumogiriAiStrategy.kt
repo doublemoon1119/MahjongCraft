@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.example.ai
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiContext
-import com.doublemoon1119.mahjongcraft.ai.defaultSubmission
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.defaultSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 

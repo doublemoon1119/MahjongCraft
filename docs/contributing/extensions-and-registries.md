@@ -306,7 +306,7 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   nearest seat after the discarder. Do not compare priorities by subtraction. Winning reactions still use
   the shared multi-winner settlement path; a discard can belong to only one claimed meld.
 - A declaration that also discards a tile uses
-  `ExtensionGameCommandContext.declareAndDiscardUseCase`. Its handler supplies the action and
+  `ExtensionGameCommandContext.declareAndDiscard`. Its handler supplies the action and
   discard ID, not a second repository write or its own publications. `declarationDiscardPolicy`
   returns a player-component patch, the new discard record's components, a table-component patch and
   the declared cost. An empty patch keeps the current components; removals must be listed
@@ -396,14 +396,27 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 
 ### What is protected
 
-ABI protection is opt-in and exact. Each module lists the packages or individual types it promises to
-keep stable in `publicApiAbi.includedNames`. Public declarations outside those lists are not protected
-automatically. A type referenced by a protected signature needs its own matching entry to be protected
-as a separate API surface.
+One rule decides what extensions may rely on: a public type in a package on a module's protection list
+is a promise to extensions. Everything else may change without notice.
 
-The core modules protect `api.event` in Flow common, `api.registration` in the modules that provide
-registrars, and the exact `MahjongExtension` entrypoint. Platform adapters document their additional
-contracts in their own guides. For example, see the
+- Each module lists its protected packages in `publicApiAbi.includedNames`, normally as whole packages
+  (`package.**`; a single `*` does not reach nested classes). `publicApiAbi.excludedNames` leaves out
+  subpackages that are not part of the promise.
+- `internal` subpackages are never protected, even inside a protected package. Public types that
+  MahjongCraft modules share with each other but extensions must not use live there, for example
+  `logic.module.internal.MahjongModuleRegistryImpl`.
+- Where a type lives depends on what it is:
+  - Extension points, such as the definitions, resolvers, handlers and converters an extension
+    registers, live in the module's `api` packages: `api.registration` for registrars, `api.extension`
+    for core extension points, and `api.<area>` in the Minecraft modules, for example `api.tile`. Their
+    original packages also hold internal code, so whole-package protection would promise too much.
+  - Match data that rules read and produce, such as tiles, hands, tables, rounds and history, stays in
+    its own packages, for example `logic.base` and `flow.common.game.model`, and those packages are
+    protected as a whole. Public types in them that extensions do not need move to an `internal`
+    subpackage.
+- When adding a public type, decide which kind it is and place it accordingly.
+
+Platform adapters list their protected packages in their own guides. For example, see the
 [Minecraft API scope](minecraft-presentation.md#public-api-compatibility). A new platform records its scope
 in its own guide rather than extending this shared policy with platform-specific type lists.
 

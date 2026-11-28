@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.logic.table
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 /**
  * 規則中立的線性牌堆值物件。
  *

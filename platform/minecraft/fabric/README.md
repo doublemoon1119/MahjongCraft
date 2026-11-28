@@ -64,7 +64,7 @@ Failure aborts startup without rolling back completed layers or retrying partial
 
 ## Mahjong tables
 
-A Fabric table implements the [common table contract](../../common/README.md#table-contract) on its
+A Fabric table implements the [common table contract](../common/README.md#table-contract) on its
 controller block entity and `MahjongTableStructureBlock` on every block of the table, including the
 controller, which returns its own position. MahjongCraft uses the structure block to find the table
 when any of its blocks is broken; the break policy then applies to the whole table.

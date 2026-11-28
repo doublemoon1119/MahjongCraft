@@ -64,8 +64,8 @@ number of matching kinds. Players who reveal their hand also add custom gold tok
 
 ## Compatibility boundaries
 
-The event and seating APIs have explicit binary-compatibility baselines. Rule, strategy, appearance
-and other example APIs currently have no new binary-compatibility promise.
+The examples use only MahjongCraft's public API, the packages listed in
+[Finding the API](../mahjong-extension-api/README.md#finding-the-api).
 
 The examples do not claim to implement the following future work:
 

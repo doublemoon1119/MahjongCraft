@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
 
 /**
  * 已截取的公開模型圖片，關閉時只釋放圖片資源。

@@ -6,7 +6,8 @@ plugins {
 
 publicApiAbi {
     includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.**",
+        "com.doublemoon1119.mahjongcraft.flow.persistence.format.api.**",
+        "com.doublemoon1119.mahjongcraft.flow.persistence.format.component.**",
     )
 }
 

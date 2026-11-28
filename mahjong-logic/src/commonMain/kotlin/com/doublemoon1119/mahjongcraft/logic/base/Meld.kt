@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
+import com.doublemoon1119.mahjongcraft.logic.base.internal.containsClaimedTile
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import kotlin.uuid.Uuid
-
 /**
  * 代表玩家的副露（鳴牌組合）。
  *

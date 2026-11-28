@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
-import com.doublemoon1119.mahjongcraft.logic.base.PublicHandOrder
+import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableAddedKanPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableMeldArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.meldDisplayDirection
 import kotlin.uuid.Uuid
-
 /**
  * 一位玩家牌區每張牌的最終位置：立牌、摸牌位、副露與移出的牌。
  *

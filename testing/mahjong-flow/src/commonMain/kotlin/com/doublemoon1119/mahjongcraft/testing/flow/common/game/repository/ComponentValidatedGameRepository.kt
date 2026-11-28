@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.component.requireRegisteredComponents
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.internal.requireRegisteredComponents
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 
 /**

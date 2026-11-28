@@ -183,10 +183,10 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/ta
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropKind {
-	public abstract fun contentOf (Lnet/minecraft/world/entity/Entity;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/table/TablePropContent;
-	public abstract fun create (Lnet/minecraft/server/level/ServerLevel;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
+	public abstract fun contentOf (Lnet/minecraft/world/entity/Entity;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropContent;
+	public abstract fun create (Lnet/minecraft/server/level/ServerLevel;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
 	public abstract fun findManaged (Lnet/minecraft/server/level/ServerLevel;Lkotlin/uuid/Uuid;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;
-	public abstract fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/table/TablePropKindDefinition;
+	public abstract fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;
 	public fun getId ()Ljava/lang/String;
 	public fun onSpawned (Lnet/minecraft/world/entity/Entity;)V
 	public abstract fun placementIdOf (Lnet/minecraft/world/entity/Entity;)Ljava/lang/String;
@@ -194,14 +194,14 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/table/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider;)V
-	public final fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/table/TablePropKindDefinition;
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider;)V
+	public final fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider {
-	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
+	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/extension/NativeMahjongClientExtension {

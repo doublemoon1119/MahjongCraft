@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.context
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.discardReactionId
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.hand
@@ -38,7 +40,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-
 /** 以日麻固定手牌驗證三個資訊等級的期望值決策。 */
 class ExpectedValueAiStrategyTest {
     /** 三個內建等級。 */

@@ -1,8 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.table
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePropIdentityNbt
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
@@ -43,17 +41,28 @@ class ExampleHandRevealChipEntity(
     /** 晶片不能被玩家點選。 */
     override fun isPickable(): Boolean = false
 
-    /** 保存桌面同步所需的管理身分。 */
+    /** 保存桌面同步所需的管理身分：所屬桌子、桌面物件 ID 與建立它的規則。 */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
-        ManagedTableNbt.write(nbt, managedTableId)
-        TablePropIdentityNbt.write(nbt, placementId, tablePropRuleModuleId)
+        managedTableId?.let { nbt.putString(NBT_KEY_TABLE_ID, it.toString()) }
+        nbt.putString(NBT_KEY_PLACEMENT_ID, placementId)
+        nbt.putString(NBT_KEY_RULE_MODULE_ID, tablePropRuleModuleId)
     }
 
-    /** 還原桌面同步所需的管理身分。 */
+    /** 還原桌面同步所需的管理身分。欄位缺少或桌子 ID 無效時留空，交由桌面物件同步移除重建。 */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
-        managedTableId = ManagedTableNbt.read(nbt)
-        val identity = TablePropIdentityNbt.read(nbt)
-        placementId = identity?.placementId.orEmpty()
-        tablePropRuleModuleId = identity?.ruleModuleId.orEmpty()
+        managedTableId = Uuid.parseOrNull(nbt.getString(NBT_KEY_TABLE_ID))
+        placementId = nbt.getString(NBT_KEY_PLACEMENT_ID)
+        tablePropRuleModuleId = nbt.getString(NBT_KEY_RULE_MODULE_ID)
+    }
+
+    private companion object {
+        /** 所屬桌子 UUID 的保存鍵。 */
+        const val NBT_KEY_TABLE_ID = "TableId"
+
+        /** 桌面物件 ID 的保存鍵。 */
+        const val NBT_KEY_PLACEMENT_ID = "PlacementId"
+
+        /** 建立此籌碼的規則模組 ID 的保存鍵。 */
+        const val NBT_KEY_RULE_MODULE_ID = "RuleModuleId"
     }
 }

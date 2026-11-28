@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import kotlinx.serialization.Serializable
-
 /**
  * [PendingRobbingReaction] 的完整 persistence DTO。
  *

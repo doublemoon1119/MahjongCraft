@@ -5,7 +5,14 @@ plugins {
 
 publicApiAbi {
     includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.logic.api.registration.**",
+        "com.doublemoon1119.mahjongcraft.logic.api.**",
+        "com.doublemoon1119.mahjongcraft.logic.base.**",
+        "com.doublemoon1119.mahjongcraft.logic.component.**",
+        "com.doublemoon1119.mahjongcraft.logic.config.**",
+        "com.doublemoon1119.mahjongcraft.logic.judgment.**",
+        "com.doublemoon1119.mahjongcraft.logic.module.**",
+        "com.doublemoon1119.mahjongcraft.logic.table.**",
+        "com.doublemoon1119.mahjongcraft.logic.tile.**",
     )
 }
 

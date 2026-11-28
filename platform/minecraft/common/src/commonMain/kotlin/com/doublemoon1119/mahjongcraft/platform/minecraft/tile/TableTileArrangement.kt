@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
 import kotlin.math.abs
 import kotlin.uuid.Uuid
-
 /**
  * 依一份桌況算出整桌每張牌的位置與姿態：牌牆、保留區、立牌、摸牌位、副露、移出的牌與牌河。
  *

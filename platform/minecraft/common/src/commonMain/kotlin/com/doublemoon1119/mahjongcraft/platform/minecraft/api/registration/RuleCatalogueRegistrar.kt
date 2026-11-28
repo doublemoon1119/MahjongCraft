@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueProvider
 
 /** 擴充登記規則一覽時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RuleCatalogueRegistrar {

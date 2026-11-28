@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealContext
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealDecision
-import com.doublemoon1119.mahjongcraft.logic.tile.component.publicFaceUpWallTileIds
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
 import kotlin.uuid.Uuid
 
 /** 將規則提供的牌牆公開決策驗證後，原子套用至候選桌況。 */

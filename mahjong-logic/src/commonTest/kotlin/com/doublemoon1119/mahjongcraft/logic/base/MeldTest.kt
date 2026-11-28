@@ -6,7 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /**
  * 針對 [Hand] 中的副露（鳴牌）相關邏輯進行單元測試。
  *

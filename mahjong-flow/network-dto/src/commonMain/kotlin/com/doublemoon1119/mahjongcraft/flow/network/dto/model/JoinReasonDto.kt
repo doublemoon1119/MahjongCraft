@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import kotlinx.serialization.Serializable
 
 /** [JoinReason] 的網路 DTO。 */

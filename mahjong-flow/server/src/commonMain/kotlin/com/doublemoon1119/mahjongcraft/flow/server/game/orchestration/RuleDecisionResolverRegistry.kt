@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-
 /** 規則選擇解析器的可凍結註冊表。擴充只透過 [RuleDecisionResolverRegistrar] 登記。 */
 class RuleDecisionResolverRegistry : RuleDecisionResolverRegistrar {
     /** 依規則模組 ID 索引的解析器。 */

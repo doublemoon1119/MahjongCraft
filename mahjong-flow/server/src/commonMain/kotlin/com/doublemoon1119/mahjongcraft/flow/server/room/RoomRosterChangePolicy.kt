@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 
 /** 不讀取外部狀態的名冊變更檢查。呼叫時可能持有權威鎖。 */
 fun interface RoomRosterChangePolicy {
