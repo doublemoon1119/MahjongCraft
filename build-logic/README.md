@@ -4,10 +4,11 @@
 
 `build-logic` is an included Gradle build containing MahjongCraft convention and platform-target plugins.
 
-The `detekt-rules` subproject provides MahjongCraft's KDoc layout checks. It is loaded only through
+The `detekt-rules` subproject provides MahjongCraft's own detekt rules. It is loaded only through
 `detektPlugins`, not through a game module's runtime dependencies. Run `./gradlew -p build-logic build`
 to test the rules and convention integration. The project-wide `detektAll` task checks multiline KDoc
-opening lines and spacing before block tags; `build` does not run detekt and the rules do not auto-format.
+opening lines, spacing before block tags and named arguments in calls that span several lines; `build`
+does not run detekt and the rules do not auto-format.
 
 The root settings include this build for plugin resolution and dependency substitution,
 so `detektPlugins` can use the local rules JAR without publishing it.
@@ -26,17 +27,21 @@ conventions that depend on `detekt-rules` itself.
 - Configure Minecraft version mod and loader projects.
 - Provide the opt-in `mahjongcraft.public-api-abi` convention for Kotlin's built-in public API signature checks.
   Each module lists the exact packages or types it promises to keep stable; the convention does not make every
-  public class in the repository a compatibility guarantee.
+  public class in the repository a compatibility guarantee. The convention also adds
+  `verifyPublicApiReferences` to `check`, and Kotlin modules under `example/` get `verifyPublicApiUsage`; see
+  [Public API Compatibility](../docs/contributing/extensions-and-registries.md#checking-a-change).
 - Parse and validate the platform target catalog.
 - Select core-only or platform-specific project graphs.
 - Load declared example modules only with the explicit `mahjongcraftExample=true` switch.
 - Keep loader metadata configurable without changing the default product identity or archive name.
 - Provide target-management and repository-verification plugins with separate responsibilities.
 
-Repository checks include README presence, release-train version policy, sorted Minecraft language keys,
-and forbidden temporary-document references in source.
-`verifyModuleReadmes` checks that required files exist with the exact name;
-it does not validate their prose, links, or commands.
+Repository checks include README presence, Markdown links, release-train version policy, versions that
+platform runtimes provide, the JSON format boundary, sorted and used Minecraft language keys, and
+forbidden temporary-document references in source.
+`verifyModuleReadmes` checks that required files exist with the exact name, and `verifyMarkdownLinks` that
+relative links in tracked Markdown files reach an existing file and heading; neither validates prose or
+commands.
 
 ## Boundaries
 
@@ -47,14 +52,16 @@ not inferred by scanning directories.
 
 ## Dependencies
 
-The included build uses Gradle APIs, the Kotlin Gradle plugin, ktlint, detekt, KToml,
-and Kotlin Serialization. Its serialization compiler follows Gradle's embedded Kotlin version.
+The included build uses Gradle APIs, the Kotlin Gradle plugin, ktlint, detekt, Kover, KToml,
+Kotlin Serialization and ASM, which reads class files for the public API reference checks. Its
+serialization compiler follows Gradle's embedded Kotlin version.
 
 ## Testing
 
 Gradle TestKit covers catalog validation, target selection and precedence, selecting several targets,
 optional example modules, loader metadata isolation, local target management, repository verification,
-and public API ABI filtering and failure detection for JVM and KMP modules. Run the included build's tests with
+public API ABI filtering and failure detection for JVM and KMP modules, and the public API reference and
+example usage checks. Run the included build's tests with
 `./gradlew -p build-logic test`, in addition to the project-wide checks documented in
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
