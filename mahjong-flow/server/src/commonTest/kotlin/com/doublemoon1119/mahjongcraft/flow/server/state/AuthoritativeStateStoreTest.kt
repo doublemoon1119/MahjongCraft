@@ -788,6 +788,36 @@ class AuthoritativeStateStoreTest {
         assertTrue(store.getGame(tableState.id)!!.isMatchOver)
     }
 
+    /** 在延後提交後錯誤的情境中，接收者的嚴重錯誤不打斷交易：交易照常回傳，錯誤在情境結束時才丟出。 */
+    @Test
+    fun `a fatal listener failure is rethrown after the deferring block finishes`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw TestFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+        var finishedAfterCommit = false
+
+        assertFailsWith<TestFatalError> {
+            deferringCommitFailures {
+                repository.updateGame(
+                    gameId = tableState.id,
+                    history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
+                ) { current -> current!!.copy(isMatchOver = true) to Unit }
+                finishedAfterCommit = true
+            }
+        }
+
+        assertTrue(finishedAfterCommit, "Work after the commit must run before the failure is rethrown")
+        assertTrue(store.getGame(tableState.id)!!.isMatchOver)
+    }
+
     /** 接收者丟出嚴重錯誤時不吞掉：交易已提交，錯誤往外傳，解鎖通知照常送出。 */
     @Test
     fun `a fatal listener failure propagates after the commit`() = runTest {

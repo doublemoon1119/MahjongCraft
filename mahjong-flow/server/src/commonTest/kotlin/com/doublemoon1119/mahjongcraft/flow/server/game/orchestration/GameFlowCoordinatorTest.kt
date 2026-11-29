@@ -1290,6 +1290,45 @@ class GameFlowCoordinatorTest {
     }
 
     /**
+     * 自摸交易提交後通知接收者時發生不可隔離的錯誤，命令仍完成收尾：結算呈現照常發布、局間轉換照常排定，
+     * 錯誤在收尾完成後才往外丟。之後平台的心跳照常接續到下一局。
+     */
+    @Test
+    fun `a fatal failure after the tsumo commit still finishes the round before it is rethrown`() = runTest {
+        val fixtures = Fixtures()
+        val winnerId = Uuid.random()
+        val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
+        val winner = FakeMahjongPlayerFactory.create(
+            id = winnerId,
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = daisangenTiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = winningTile),
+            discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
+            components = riichiDeclarationComponents(),
+        ).copy(score = 25000)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
+        }
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(winner) + others,
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 0,
+        )
+        fixtures.gameRepo.setTableState(table)
+        fixtures.gameRepo.committedFactsFailure = PostCommitFatalError()
+
+        assertFailsWith<PostCommitFatalError> { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo) }
+
+        assertEquals(1, fixtures.presentationPublisher.getPublishedWinPresentations(gameId).size)
+        assertEquals(null, fixtures.winPresentationHandoff.take(gameId, setOf(winnerId)), "The handoff must be consumed.")
+        assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingTransition, "The round transition must be scheduled.")
+
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        val newState = fixtures.gameRepo.getTableState(gameId)!!
+        assertTrue(newState.players.first { it.id == winnerId }.actionHistory.isEmpty(), "The next hand must be dealt.")
+    }
+
+    /**
      * 驗證規則模組登記了 [WinRoundContinuationResolver] 且回傳 [WinRoundDirective.ContinueRound]
      * 時，自摸不會結束本局：不銜接 `AdvanceRoundUseCase`（`pendingTransition` 維持 null、贏家的
      * `Tsumo` 記錄原樣保留，不會被新一手牌重置），改為原子套用 `finishedPlayerIds`／
@@ -2674,3 +2713,6 @@ private class MutableMonotonicClock : MonotonicClock {
     /** 回傳測試指定的單調時間。 */
     override fun now(): Duration = now
 }
+
+/** 模擬交易提交後通知接收者時發生的不可隔離錯誤。 */
+private class PostCommitFatalError : Error("post-commit fatal error")

@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -510,6 +511,8 @@ class AuthoritativeStateStore(
      *   [CommittedFactsListener.onReleased] 在交易鎖釋放後呼叫。
      * - 新場次只有在同一交易提交 [HistoryFact.MatchStarted] 時才依記錄政策決定資格。
      *   沒有開局事實的新場次一律為 [HistoryRecordingDecision.EXCLUDED_NO_OPENING]，不從中途建立歷史。
+     * - 接收者丟出不可隔離的錯誤時交易已經提交。協程情境中有 [CommitFailureDeferral] 時記下錯誤、照常回傳結果，
+     *   由呼叫端完成收尾後丟出；沒有時立刻往外傳。
      *
      * @param T 交易回傳結果的型別。
      * @param waitForLock 是否等待其他交易。false 時忙碌即拒絕，避免沿用等待前的外部預檢。
@@ -523,6 +526,7 @@ class AuthoritativeStateStore(
         block: suspend (AuthoritativeStateSnapshot) -> AuthoritativeStateUpdate<T>,
     ): T {
         var notification: CommittedFactsNotification? = null
+        val deferral = currentCoroutineContext()[CommitFailureDeferral]
         return try {
             withWriteLock(waitForLock) {
                 if (!isAvailable) throw AuthoritativeStateUnavailableException()
@@ -654,35 +658,43 @@ class AuthoritativeStateStore(
                     )
                     notification = pending
                     committedFacts.forEach { facts ->
-                        notifyCommittedFactsListener { pending.listener.onCommitted(pending.sequence, facts) }
+                        notifyCommittedFactsListener(deferral) { pending.listener.onCommitted(pending.sequence, facts) }
                     }
                 }
                 update.result
             }
         } finally {
             notification?.let { pending ->
-                notifyCommittedFactsListener { pending.listener.onReleased(pending.sequence) }
+                notifyCommittedFactsListener(deferral) { pending.listener.onReleased(pending.sequence) }
             }
         }
     }
 
     /**
-     * 呼叫提交通知接收者。可隔離的失敗回報後繼續，其他失敗原樣往外傳。
+     * 呼叫提交通知接收者。可隔離的失敗回報後繼續。其他失敗記進 [deferral]，沒有容器時原樣往外傳。
      *
      * 接收者與失敗回報器都是同步呼叫，丟出的取消例外不代表交易被取消，與可隔離的失敗一樣處理。回報器本身可隔離的失敗
      * 直接略過，不讓已提交的交易因為回報失敗而往外丟。
      *
+     * @param deferral 呼叫端提供的提交後錯誤容器。有的話不可隔離的錯誤記在這裡，不往外丟。
      * @param notify 呼叫接收者。
      */
-    private inline fun notifyCommittedFactsListener(notify: () -> Unit) {
+    private inline fun notifyCommittedFactsListener(deferral: CommitFailureDeferral?, notify: () -> Unit) {
         try {
             notify()
         } catch (failure: Throwable) {
-            if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
+            if (!failurePolicy.isIsolatableInSynchronousCall(failure)) {
+                if (deferral == null) throw failure
+                deferral.record(failure)
+                return
+            }
             try {
                 failureReporter.onCommittedFactsListenerFailed(failure)
             } catch (reportFailure: Throwable) {
-                if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) throw reportFailure
+                if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) {
+                    if (deferral == null) throw reportFailure
+                    deferral.record(reportFailure)
+                }
             }
         }
     }

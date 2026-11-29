@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiv
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundContinuationUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
@@ -133,12 +134,30 @@ class GameFlowCoordinator(
      * @param initiatedByPlayer 玩家自己送出時為 true，成功後記成玩家這一局主動操作過，見 [Game.roundActivity]。平台代替玩家送出的
      * 機械動作，例如伺服器替真人自動摸牌，傳 false，不算玩家主動操作。
      * @return 命令結果。規則契約錯誤導致中止時，回傳 [GameError.MatchAborted]。
+     * @throws Throwable 交易提交之後通知接收者時發生的不可隔離錯誤。命令的收尾（快照同步、結算呈現交接與局間銜接）
+     *   完成後才丟出，見 [deferringCommitFailures]。
      */
     suspend fun dispatch(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
         initiatedByPlayer: Boolean = true,
+    ): Outcome<Unit, GameError> = deferringCommitFailures { dispatchCommand(gameId, playerId, command, initiatedByPlayer) }
+
+    /**
+     * [dispatch] 的本體。交易提交後才發生的嚴重錯誤由 [dispatch] 在收尾完成後丟出。
+     *
+     * @param gameId 對局 Uuid。
+     * @param playerId 發起操作的玩家 Uuid。
+     * @param command 欲執行的操作。
+     * @param initiatedByPlayer 玩家自己送出時為 true。
+     * @return 命令結果。
+     */
+    private suspend fun dispatchCommand(
+        gameId: Uuid,
+        playerId: Uuid,
+        command: GameCommand,
+        initiatedByPlayer: Boolean,
     ): Outcome<Unit, GameError> {
         val game = gameRepository.getGame(gameId)
             ?: return Outcome.Error(GameError.GameNotFound(gameId))
@@ -168,7 +187,14 @@ class GameFlowCoordinator(
      *
      * @param gameId 欲推進的遊戲。
      */
-    internal suspend fun driveAutomatedPlayers(gameId: Uuid) {
+    internal suspend fun driveAutomatedPlayers(gameId: Uuid) = deferringCommitFailures { driveAutomatedPlayersWithin(gameId) }
+
+    /**
+     * [driveAutomatedPlayers] 的本體。交易提交後才發生的嚴重錯誤由 [driveAutomatedPlayers] 在收尾完成後丟出。
+     *
+     * @param gameId 欲驅動的對局。
+     */
+    private suspend fun driveAutomatedPlayersWithin(gameId: Uuid) {
         val matchId = currentMatchId(gameId) ?: return
         repeat(MAX_ITERATIONS) {
             if (currentMatchId(gameId) != matchId) return
@@ -200,7 +226,15 @@ class GameFlowCoordinator(
      * @return 權威 [Game] 或其待完成流程確實改變時為 `true`。沒有可推進的工作、呈現忙碌或命令
      *   未造成狀態變更時為 `false`。
      */
-    internal suspend fun advanceAutomatedPlayerStep(gameId: Uuid): Boolean {
+    internal suspend fun advanceAutomatedPlayerStep(gameId: Uuid): Boolean = deferringCommitFailures { advanceAutomatedPlayerStepWithin(gameId) }
+
+    /**
+     * [advanceAutomatedPlayerStep] 的本體。交易提交後才發生的嚴重錯誤由 [advanceAutomatedPlayerStep] 在收尾完成後丟出。
+     *
+     * @param gameId 欲推進的遊戲。
+     * @return 權威 [Game] 或其待完成流程確實改變時為 `true`。
+     */
+    private suspend fun advanceAutomatedPlayerStepWithin(gameId: Uuid): Boolean {
         val basis = gameRepository.getGame(gameId) ?: return false
         return try {
             advanceAutomatedPlayerStepUnchecked(gameId)
@@ -288,7 +322,15 @@ class GameFlowCoordinator(
      * @param gameId 欲收斂待完成流程的對局。
      * @return 是否偵測到待完成的遊戲流程。
      */
-    suspend fun resumePendingGameTransition(gameId: Uuid): Boolean {
+    suspend fun resumePendingGameTransition(gameId: Uuid): Boolean = deferringCommitFailures { resumePendingGameTransitionWithin(gameId) }
+
+    /**
+     * [resumePendingGameTransition] 的本體。交易提交後才發生的嚴重錯誤由 [resumePendingGameTransition] 在收尾完成後丟出。
+     *
+     * @param gameId 欲收斂待完成流程的對局。
+     * @return 是否偵測到待完成的遊戲流程。
+     */
+    private suspend fun resumePendingGameTransitionWithin(gameId: Uuid): Boolean {
         if (presentationBusyGate.isBusy(gameId)) return false
         // 中途胡牌的呈現不一定阻塞其他玩家繼續摸打（因此 driveAutomatedPlayers 刻意不查這一項），但本局要等
         // 它結束才真的換局，否則尚未呈現完的結算會被新一局的開局呈現取代。

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,6 +29,13 @@ class FakeGameRepository : GameRepository {
 
     /** 比照正式 store，每筆有事實的交易提交的前後對局與事實。 */
     val committedFacts: MutableList<CommittedGameFacts> = mutableListOf()
+
+    /**
+     * 下一筆有事實的交易提交後，模擬提交通知接收者丟出的不可隔離錯誤。丟出一次後清除。
+     *
+     * 與權威狀態儲存相同：協程情境中有 [CommitFailureDeferral] 時記下錯誤、照常回傳，沒有時立刻丟出。
+     */
+    var committedFactsFailure: Throwable? = null
 
     override suspend fun getGame(gameId: Uuid): Game? = games[gameId]
 
@@ -89,7 +97,13 @@ class FakeGameRepository : GameRepository {
         if (next == null) games.remove(gameId) else games[gameId] = next
         val drafts = history(previous, next, result)
         historyDrafts += drafts
-        if (drafts.isNotEmpty() && (previous != null || next != null)) committedFacts += CommittedGameFacts(gameId, previous, next, drafts)
+        if (drafts.isNotEmpty() && (previous != null || next != null)) {
+            committedFacts += CommittedGameFacts(gameId, previous, next, drafts)
+            committedFactsFailure?.let { failure ->
+                committedFactsFailure = null
+                currentCoroutineContext()[CommitFailureDeferral]?.record(failure) ?: throw failure
+            }
+        }
         return result
     }
 
