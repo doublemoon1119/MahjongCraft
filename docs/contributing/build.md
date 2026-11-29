@@ -173,9 +173,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   `CI (core) result`:
   - `Detect changes` compares a push with the commit the branch pointed to before it, and a pull request with
     where it branched off its base. When every changed file is Markdown outside any `src/` folder and was
-    modified or added, the workflow skips every other job. A deleted or renamed file, Markdown under `src/`,
-    any other file, a manual run, or a push it cannot compare, such as the first push of a new branch, runs
-    everything. The rules and their test are in `.github/actions/detect-changes/`.
+    modified or added, the workflow skips every other job except the repository checks of `CI (core)`. A
+    deleted or renamed file, Markdown under `src/`, any other file, a manual run, or a push it cannot
+    compare, such as the first push of a new branch, runs everything. The rules and their test are in
+    `.github/actions/detect-changes/`.
   - A build script that packages Markdown from outside `src/` must also exclude those files in
     `detect-changes.sh`, or a change to them alone would skip CI.
   - The result job always runs. It passes when every job passed or was skipped, and fails when any failed or
@@ -201,6 +202,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     `build/ci/artifacts/`; a target without distributable files, such as `core`, uploads only the coverage
     report. Each platform's build convention decides what is distributable. All uploads are kept for seven days
     and are not releases.
+- `CI (core)` also has a job that does not depend on a target:
+  - `Repository checks` runs `verifyMarkdownLinks` and `verifyModuleReadmes` with the `core` target on every
+    change, a change to Markdown alone included, since that is the change most likely to break a link. The
+    checks read files only, so the job installs no target JDK.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
 - What a platform's workflow adds is described in that platform's build guide; for Minecraft see
