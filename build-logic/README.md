@@ -64,7 +64,7 @@ optional example modules, loader metadata isolation, local target management, re
 public API ABI filtering and failure detection for JVM and KMP modules, and the public API reference and
 example usage checks. Run the included build's tests with
 `./gradlew -p build-logic test`, in addition to the project-wide checks documented in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+[CONTRIBUTING.md](../CONTRIBUTING.md). CI runs `./gradlew -p build-logic build` in its `Build logic` job.
 
 Run included-build commands from the repository root.
 The `build` command above also builds and tests the custom-rule subproject.

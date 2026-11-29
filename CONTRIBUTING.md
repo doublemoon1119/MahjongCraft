@@ -57,8 +57,11 @@ kind of change you are making; the rules in them apply even when this file does 
   recheck their whole dependency graph, which catches a Koin registration another module changed without
   changing its public API. Without it, which is the default outside CI, those modules check the graph only
   when they recompile themselves, so ordinary builds do not recompile them every time.
-- CI reruns the same verification for every target on pushes and pull requests (see
-  [Build](docs/contributing/build.md#continuous-integration)); it does not replace this local check.
+- When the change touches `build-logic`, including its detekt rules, also run `./gradlew -p build-logic build`.
+  The root build compiles `build-logic` but does not run its tests.
+- CI reruns the same verification for every target on pushes and pull requests, and also builds and tests
+  `build-logic` (see [Build](docs/contributing/build.md#continuous-integration)); it does not replace this
+  local check.
 - Compiler warnings (e.g. redundant casts, deprecated calls) fail the build, in Kotlin and Java, locally
   and in CI. Fix the code. When the flagged code is intended, suppress that one warning at the declaration
   with `@Suppress("WARNING_NAME")` and state the reason in a comment or the KDoc; do not relax the warning for
