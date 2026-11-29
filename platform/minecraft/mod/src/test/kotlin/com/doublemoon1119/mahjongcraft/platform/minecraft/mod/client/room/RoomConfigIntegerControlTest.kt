@@ -224,6 +224,15 @@ class RoomConfigIntegerControlTest {
         assertEquals(1000, RoomConfigIntegerControl.decrement(current = 5000, editor = editor, shiftHeld = false))
     }
 
+    /** 剛超出範圍的舊值按住 Shift 時也只回到最近的端點，不跳到另一端。 */
+    @Test
+    fun `shift steps from just outside the range return to the nearest end`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, step = 100, multipleOf = 100)
+
+        assertEquals(100, RoomConfigIntegerControl.increment(current = 99, editor = editor, shiftHeld = true))
+        assertEquals(1000, RoomConfigIntegerControl.decrement(current = 1001, editor = editor, shiftHeld = true))
+    }
+
     /** 可為 null 的欄位低於下限時，減號清成未設定。 */
     @Test
     fun `decrement from a value below a nullable range clears it`() {

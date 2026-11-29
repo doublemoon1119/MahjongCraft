@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEdi
  *   步長加減後不是倍數時，加號往上、減號往下取最近的倍數。範圍兩端不是倍數時，以範圍內最外側的倍數為界。
  * - 可為 null 的欄位（例如「不限制」）把 null 視為比最小的合法值更低的一個狀態：從最小的合法值再往下減會清成
  *   null，從 null 往上加會回到最小的合法值，因此玩家永遠有辦法回到有值的狀態。不可為 null 的欄位則在兩端各自停住。
- * - 目前的值不在合法範圍內時（例如規格改窄前留下的舊值），加減結果一律限制在合法範圍內：低於下限時加號回到最小的
- *   合法值，高於上限時減號回到最大的合法值。
+ * - 目前的值不在合法範圍內時（例如規格改窄前留下的舊值），往範圍方向按一下就回到最近的端點，不論是否按住 Shift：
+ *   低於下限時加號回到最小的合法值，高於上限時減號回到最大的合法值。
  * - 範圍內沒有任何倍數時，兩個按鈕都不能用。
  */
 internal object RoomConfigIntegerControl {
@@ -69,8 +69,8 @@ internal object RoomConfigIntegerControl {
      * @param current 目前數值。null 代表未設定。
      * @param editor 整數欄位的步長、範圍、倍數與可空規格。
      * @param shiftHeld 是否使用 Shift 加速調整。
-     * @return 新值，限制在最小與最大的合法值之間。已經是最小的合法值且欄位可為 null 時回傳 `null` 代表清成未設定，
-     *   目前已是 `null` 時維持 `null`。範圍內沒有合法值時不變。
+     * @return 新值，限制在最小與最大的合法值之間。高於最大的合法值時回到最大的合法值。已經是最小的合法值且欄位可為
+     *   null 時回傳 `null` 代表清成未設定，目前已是 `null` 時維持 `null`。範圍內沒有合法值時不變。
      */
     fun decrement(
         current: Int?,
@@ -82,6 +82,7 @@ internal object RoomConfigIntegerControl {
         return when {
             current == null -> null
             editor.nullable && current <= lowest -> null
+            current > highest -> highest
             else -> floorToMultiple(current - adjustment(editor = editor, shiftHeld = shiftHeld), editor.multipleOf)
                 .coerceIn(lowest.toLong(), highest.toLong())
                 .toInt()
@@ -94,7 +95,8 @@ internal object RoomConfigIntegerControl {
      * @param current 目前數值。null 代表未設定。
      * @param editor 整數欄位的步長、範圍與倍數規格。
      * @param shiftHeld 是否使用 Shift 加速調整。
-     * @return 新值，限制在最小與最大的合法值之間。目前為 `null` 時回到最小的合法值。範圍內沒有合法值時不變。
+     * @return 新值，限制在最小與最大的合法值之間。目前為 `null` 或低於最小的合法值時回到最小的合法值。範圍內沒有合法值時
+     *   不變。
      */
     fun increment(
         current: Int?,
@@ -103,7 +105,7 @@ internal object RoomConfigIntegerControl {
     ): Int? {
         val lowest = lowestValid(editor) ?: return current
         val highest = highestValid(editor) ?: return current
-        return if (current == null) {
+        return if (current == null || current < lowest) {
             lowest
         } else {
             ceilToMultiple(current + adjustment(editor = editor, shiftHeld = shiftHeld), editor.multipleOf)
