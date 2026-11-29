@@ -7,12 +7,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.Guide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.scrollScreen
 import org.koin.core.context.GlobalContext
+import org.lwjgl.glfw.GLFW
 
 /**
  * 從正式的入口逐一打開本 mod 的獨立畫面。
  *
  * - 截圖，往下捲動後再截一張，最後以 Esc 的方式關閉並確認回到遊戲畫面。
  * - 只檢查打開、捲動與關閉時沒有出錯，畫面內容由截圖確認。
+ * - 另外檢查攻略在按住場景轉動時重建（例如切換語言），舊的拖曳會結束。
  */
 internal object AutotestScreensStep : AutotestStep {
     override val id: String = "screens"
@@ -27,6 +29,7 @@ internal object AutotestScreensStep : AutotestStep {
             TourScreen("rule-catalogue", "RuleCatalogueScreen") { koin.get<RuleCatalogueScreenController>().openGeneral() },
         )
         screens.forEach { screen -> if (!context.tour(screen)) return }
+        if (!context.guideSceneDragEndsOnRebuild()) return
         context.configSubScreens()
     }
 
@@ -52,6 +55,36 @@ internal object AutotestScreensStep : AutotestStep {
         screenshot("unsaved-changes")
         if (!check("The change is discarded", pressButton(MinecraftClientConfigScreenKeys.DISCARD_CHANGES))) return
         check("Discarding closes the config screen", waitUntil(SCREEN_TIMEOUT) { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
+    }
+
+    /**
+     * 在攻略以真實的滑鼠事件檢查：按住可轉動的場景時畫面重建，之後移動滑鼠不會再轉動；重新按下可以照常轉動。
+     *
+     * 重建直接呼叫畫面的初始化，和切換語言時的重建相同，不經過改變視窗大小的入口。
+     *
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.guideSceneDragEndsOnRebuild(): Boolean {
+        val guide = GlobalContext.get().get<GuideScreenController>()
+        guide.openFromCommand()
+        if (!check("The guide opens for the scene drag check", waitForScreen("GuideScreen"))) return false
+        waitTicks(SCREEN_SETTLE_TICKS)
+        val screen = checkNotNull(client.screen)
+        val (x, y, before) = guide.automationRevealRotatableScene() ?: return check("The guide shows a rotatable scene", false)
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.init(client, screen.width, screen.height)
+        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+        val dragged = guide.automationSceneYaw()
+        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        if (!check("A guide scene rotation ends when the guide is rebuilt", dragged == before, "yaw $before -> $dragged")) return false
+        val (againX, againY, start) = guide.automationRevealRotatableScene() ?: return check("The guide shows a rotatable scene again", false)
+        screen.mouseClicked(againX, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(againX + SCENE_DRAG_PIXELS, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+        val rotated = guide.automationSceneYaw()
+        screen.mouseReleased(againX + SCENE_DRAG_PIXELS, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        if (!check("A new press on a guide scene rotates it", rotated != null && rotated != start, "yaw $start -> $rotated")) return false
+        screen.onClose()
+        return check("The guide closes after the scene drag check", waitUntil(SCREEN_TIMEOUT) { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
     }
 
     /**
@@ -85,4 +118,7 @@ internal object AutotestScreensStep : AutotestStep {
 
     /** 每次往下捲動的量。 */
     private const val SCROLL_DELTA = -10.0
+
+    /** 檢查場景轉動時往右拖曳的距離。 */
+    private const val SCENE_DRAG_PIXELS = 60.0
 }
