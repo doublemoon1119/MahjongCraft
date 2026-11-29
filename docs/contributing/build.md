@@ -140,6 +140,24 @@
   version.
 - There is no coverage threshold.
 
+## Opt-In Measurements
+
+Some JVM tests measure rather than check, and run only when a `MAHJONGCRAFT_*` environment variable asks for
+them. Without the variable the test returns at once, so the normal build plays no extra matches. The variables
+are inputs of every test task: a new value runs the test again, and `--rerun` repeats a run with the same value.
+Both measurements are in `:mahjong-flow:mahjong-flow-server` and run with the `core` target:
+
+- `MAHJONGCRAFT_SIMULATION_MATCHES` plays that many AI matches in `MatchSimulationStatisticsTest` and reports win,
+  deal-in and placement statistics per strategy. The test's KDoc lists its other variables.
+- `MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES` plays that many batches of East-only and East-South matches in
+  `CompactReplayCapacityTest`, from 1 to 25, and logs the size distribution of their replays for each length.
+  Run it with `--info` to see the log.
+
+```shell
+MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
+  :mahjong-flow:mahjong-flow-server:jvmTest --tests "*CompactReplayCapacityTest*" --info
+```
+
 ## Continuous Integration
 
 - CI is split by platform: `.github/workflows/ci-core.yml` verifies the built-in `core` target, and each

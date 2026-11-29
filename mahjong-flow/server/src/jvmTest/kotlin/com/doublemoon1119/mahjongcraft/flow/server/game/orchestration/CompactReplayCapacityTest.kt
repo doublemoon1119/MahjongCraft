@@ -20,7 +20,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
-import org.junit.Assume.assumeTrue
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.logging.Logger
@@ -64,15 +63,24 @@ class CompactReplayCapacityTest {
     }
 
     /**
-     * 以即時完整對局統計容量分布。只在設定 `MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES` 時執行，平常略過。
+     * 以即時完整對局統計容量分布。一般建置不設定環境變數，因此這個測試會直接結束、不打任何一場。
      *
-     * 每批打完一組東風戰與半莊戰，並同樣驗證逐交易還原。
+     * 每批打完一組東風戰與半莊戰，並同樣驗證逐交易還原。啟用方式：把 `MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES`
+     * 設為 1 到 [MAX_MEASUREMENT_BATCHES] 的批數後執行這個測試，結果寫入測試記錄：
+     *
+     * ```
+     * # PowerShell
+     * $env:MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES = "5"
+     * ./gradlew -PmahjongcraftTarget=core :mahjong-flow:mahjong-flow-server:jvmTest --tests "*CompactReplayCapacityTest*" --info
+     *
+     * # bash
+     * MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core :mahjong-flow:mahjong-flow-server:jvmTest      *     --tests "*CompactReplayCapacityTest*" --info
+     * ```
      */
     @Test
     fun `random full matches report replay capacity distribution`() = runBlocking {
-        val configuredBatches = System.getenv(MEASUREMENT_BATCHES_ENV)
-        assumeTrue("Set $MEASUREMENT_BATCHES_ENV to measure replay capacity", configuredBatches != null)
-        val batches = checkNotNull(configuredBatches).toIntOrNull() ?: error("$MEASUREMENT_BATCHES_ENV must be an integer")
+        val configuredBatches = System.getenv(MEASUREMENT_BATCHES_ENV) ?: return@runBlocking
+        val batches = configuredBatches.toIntOrNull() ?: error("$MEASUREMENT_BATCHES_ENV must be an integer")
         require(batches in 1..MAX_MEASUREMENT_BATCHES) { "$MEASUREMENT_BATCHES_ENV must be between 1 and $MAX_MEASUREMENT_BATCHES" }
         val grouped = linkedMapOf<RiichiGameLength, MutableList<Measurement>>()
         repeat(batches) {
