@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -314,7 +315,7 @@ class GameAchievementDetectorTest {
         val (_, top, bottom) = players
 
         val result = detector()
-            .detect(facts(game, HistoryFact.MatchCompleted("mahjongcraft:completed", players.associate { it.id to it.score }, emptyMap())))
+            .detect(facts(game, HistoryFact.MatchCompleted("mahjongcraft:completed", players.associate { it.id to it.score }, bundledMatchRanks(game.tableState))))
             .associate { it.playerId to it.achievementIds }
 
         assertTrue(result.values.all { BuiltInAchievementIds.MATCH_COMPLETED in it })

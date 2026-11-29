@@ -41,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchiev
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.detect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -245,7 +246,7 @@ class RiichiGameAchievementResolverTest {
         val (busted, second, third, fourth) = game.tableState.players
         val scores = mapOf(busted.id to -35_000, second.id to 10_000, third.id to 50_000, fourth.id to 75_000)
 
-        val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, scores, emptyMap()))
+        val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, scores, bundledMatchRanks(game.tableState)))
 
         assertEquals(
             expected = setOf(
@@ -266,7 +267,7 @@ class RiichiGameAchievementResolverTest {
         val (busted, second, third, fourth) = game.tableState.players
         val scores = mapOf(busted.id to -5_000, second.id to 30_000, third.id to 35_000, fourth.id to 40_000)
 
-        val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, scores, emptyMap()))
+        val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, scores, bundledMatchRanks(game.tableState)))
 
         assertEquals(setOf(RiichiAchievementIds.MATCH_COMPLETED, RiichiAchievementIds.BUSTED), result.getValue(busted.id))
     }
@@ -400,7 +401,7 @@ class RiichiGameAchievementResolverTest {
             fact = HistoryFact.MatchCompleted(
                 reasonId = BuiltInMatchEndReasonIds.PLAYER_BUSTED,
                 finalScoresByPlayerId = mapOf(player.id to score, second.id to 10_000, third.id to 20_000, fourth.id to 30_000),
-                finalRanksByPlayerId = emptyMap(),
+                finalRanksByPlayerId = bundledMatchRanks(game.tableState),
             ),
         ).getValue(player.id)
 
@@ -433,9 +434,9 @@ class RiichiGameAchievementResolverTest {
     fun `partial completion and far bust boundaries retain exact committed scores`() {
         val game = riichiGame()
         val player = game.tableState.players.first()
-        assertTrue(resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, emptyMap(), emptyMap())).isEmpty())
+        assertTrue(resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, emptyMap(), bundledMatchRanks(game.tableState))).isEmpty())
         listOf(-29_999, -30_000, -30_001).forEach { score ->
-            val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, mapOf(player.id to score), emptyMap()))
+            val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, mapOf(player.id to score), bundledMatchRanks(game.tableState)))
             assertEquals(setOf(player.id), result.keys)
             assertEquals(score <= -30_000, RiichiAchievementIds.BUSTED_FAR in result.getValue(player.id))
         }
@@ -448,7 +449,7 @@ class RiichiGameAchievementResolverTest {
             val game = gameOf(RiichiRuleConfig(scoreConfig = RiichiScoreConfig(bustThreshold = threshold)))
             val player = game.tableState.players.first()
             listOf(-101, -100).forEach { score ->
-                val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, mapOf(player.id to score), emptyMap()))
+                val result = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.PLAYER_BUSTED, mapOf(player.id to score), bundledMatchRanks(game.tableState)))
                 assertEquals(threshold != null && score < threshold, RiichiAchievementIds.BUSTED in result.getValue(player.id))
             }
         }

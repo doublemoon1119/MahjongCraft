@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -194,7 +195,7 @@ class CommittedFactsDispatcherTest {
                             ),
                             HistoryEventDraft(
                                 actorPlayerId = null,
-                                fact = HistoryFact.MatchCompleted("mahjongcraft:completed", emptyMap(), emptyMap()),
+                                fact = HistoryFact.MatchCompleted("mahjongcraft:completed", emptyMap(), bundledMatchRanks(activeGame.tableState)),
                             ),
                         )
                     },

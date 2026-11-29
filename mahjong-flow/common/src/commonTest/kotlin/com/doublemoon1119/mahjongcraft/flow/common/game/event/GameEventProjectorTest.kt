@@ -199,7 +199,7 @@ class GameEventProjectorTest {
         val committed = scores(31_000, 24_000, 25_000, 20_000)
 
         val event = assertIs<MatchEndedEvent>(
-            value = project(game, game, HistoryFact.MatchCompleted(REASON_ID, committed, emptyMap())).single(),
+            value = project(game, game, HistoryFact.MatchCompleted(REASON_ID, committed, ranks(1, 3, 2, 4))).single(),
         )
 
         assertEquals(committed, event.completedScores)
@@ -228,7 +228,7 @@ class GameEventProjectorTest {
             venueId = game.id,
             previousGame = game,
             game = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), emptyMap()))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), ranks(1, 2, 3, 4)))),
         )
 
         val failed = failingProjector.projectBatchResult(facts)
@@ -331,7 +331,7 @@ class GameEventProjectorTest {
             venueId = game.id,
             previousGame = game,
             game = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), emptyMap()))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), ranks(1, 2, 3, 4)))),
         )
     }
 
@@ -398,16 +398,19 @@ class GameEventProjectorTest {
         assertEquals(1, eventCount)
     }
 
-    /** 正常打完時依規則的終局排名列出名次，同分時起家座位較前者名次較前。 */
+    /**
+     * 正常打完時直接使用終局事實提交的名次，不依規則重新排名。這裡同分的南家與西家，提交的名次與規則依起家座位排出的順序相反。
+     */
     @Test
-    fun `a completed match ranks the standings by the match ranking`() {
+    fun `a completed match lists the committed final ranks`() {
         val game = game(scores(30_000, 25_000, 25_000, 20_000)).let { it.copy(tableState = it.tableState.withSeatWinds(Wind.SOUTH, Wind.WEST, Wind.EAST, Wind.NORTH)) }
+        val committedScores = game.tableState.players.associate { it.id to it.score }
 
-        val event = assertIs<MatchEndedEvent>(project(game, game, HistoryFact.MatchCompleted(REASON_ID, game.tableState.players.associate { it.id to it.score }, emptyMap())).single())
+        val event = assertIs<MatchEndedEvent>(project(game, game, HistoryFact.MatchCompleted(REASON_ID, committedScores, ranks(1, 3, 2, 4))).single())
 
         assertEquals(MatchCompletion.COMPLETED, event.completion)
         assertEquals(REASON_ID, event.reasonId)
-        assertEquals(listOf(east, south, west, north), event.standings.map { it.playerId })
+        assertEquals(listOf(east, west, south, north), event.standings.map { it.playerId })
         assertEquals(listOf(1, 2, 3, 4), event.standings.map { it.rank })
         assertEquals(listOf(30_000, 25_000, 25_000, 20_000), event.standings.map { it.score })
     }
@@ -474,7 +477,7 @@ class GameEventProjectorTest {
                 .single(),
         )
         val started = assertIs<MatchStartedEvent>(project(null, before, HistoryFact.MatchStarted(before.tableState, GameFlowConfig(), emptyMap())).single())
-        val ended = assertIs<MatchEndedEvent>(project(after, after, HistoryFact.MatchCompleted(REASON_ID, emptyMap(), emptyMap())).single())
+        val ended = assertIs<MatchEndedEvent>(project(after, after, HistoryFact.MatchCompleted(REASON_ID, emptyMap(), ranks(2, 1, 3, 4))).single())
 
         assertFails { (settled.beneficiaryPlayerIds as MutableSet<Uuid>).clear() }
         assertFails { (settled.beneficiaryPlayerIds.iterator() as MutableIterator<Uuid>).apply { next() }.remove() }
@@ -504,6 +507,14 @@ class GameEventProjectorTest {
      * @return 依玩家 UUID 索引的分數。
      */
     private fun scores(vararg values: Int): Map<Uuid, Int> = listOf(east, south, west, north).zip(values.toList()).toMap()
+
+    /**
+     * 依東南西北的順序建立終局名次。
+     *
+     * @param values 四位玩家的名次，從 1 開始。
+     * @return 依玩家 UUID 索引的名次。
+     */
+    private fun ranks(vararg values: Int): Map<Uuid, Int> = listOf(east, south, west, north).zip(values.toList()).toMap()
 
     /**
      * 以 [scores] 建立日麻的桌況。

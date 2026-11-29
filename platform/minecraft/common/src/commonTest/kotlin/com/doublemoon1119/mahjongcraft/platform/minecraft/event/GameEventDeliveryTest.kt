@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RoundComplet
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RoundSettledListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RuleResultsResolvedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
@@ -184,7 +185,7 @@ class GameEventDeliveryTest {
         val session = delivery.startSession()
         val facts = startFacts().copy(
             previousGame = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted("test:completed", game.tableState.players.associate { it.id to it.score }, emptyMap()))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted("test:completed", game.tableState.players.associate { it.id to it.score }, bundledMatchRanks(game.tableState)))),
         )
         delivery.onCommitted(session, 1, facts) { internalCalls++ }
         assertEquals(0, internalCalls)
@@ -259,7 +260,7 @@ class GameEventDeliveryTest {
             previousGame = game,
             facts = startFacts().facts + listOf(
                 HistoryEventDraft(null, HistoryFact.WinSettled(outcomeId = "test:win", winDetails = emptyList())),
-                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = emptyMap())),
+                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = bundledMatchRanks(game.tableState))),
             ),
         )
         val session = delivery.startSession()
@@ -311,7 +312,7 @@ class GameEventDeliveryTest {
             previousGame = game,
             facts = startFacts().facts + listOf(
                 HistoryEventDraft(null, HistoryFact.WinSettled(outcomeId = "test:win", winDetails = emptyList())),
-                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = emptyMap())),
+                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = bundledMatchRanks(game.tableState))),
             ),
         )
         val session = delivery.startSession()

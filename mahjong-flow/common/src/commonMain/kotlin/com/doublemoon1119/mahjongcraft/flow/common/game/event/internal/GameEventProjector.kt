@@ -150,6 +150,7 @@ class GameEventProjector(
                     facts = facts,
                     completedPlayerIds = fact.finalScoresByPlayerId.keys,
                     completedScores = fact.finalScoresByPlayerId,
+                    completedRanks = fact.finalRanksByPlayerId,
                 )
                 is HistoryFact.RoundCompleted -> completed += roundCompleted(facts, module, fact.summary)
                 is HistoryFact.MatchAborted -> Unit
@@ -300,7 +301,7 @@ class GameEventProjector(
     }
 
     /**
-     * 由指定對局快照建立終局名次，不重新結算分數。
+     * 由指定對局快照建立對局結束事件，不重新結算分數。正常終局使用已提交的名次，中止的對局依規則當場排名。
      *
      * @param game 終局或移除前的對局快照。
      * @param module 提供終局排名比較器的規則模組。
@@ -309,7 +310,8 @@ class GameEventProjector(
      * @param facts 產生終局標記的前後來源。
      * @param completedPlayerIds 正常完成名單。中止時為空。
      * @param completedScores 正常終局提交的明確分數。中止時為空。
-     * @return 依規則排名的對局結束事件。
+     * @param completedRanks 正常終局提交的名次。正常終局直接使用，不重新排名。中止時為空，改依規則當場排名。
+     * @return 依名次排列的對局結束事件。
      */
     private fun matchEnded(
         game: Game,
@@ -319,6 +321,7 @@ class GameEventProjector(
         facts: CommittedGameFacts,
         completedPlayerIds: Set<Uuid> = emptySet(),
         completedScores: Map<Uuid, Int> = emptyMap(),
+        completedRanks: Map<Uuid, Int> = emptyMap(),
     ): MatchEndedEvent = MatchEndedEvent.create(
         eventId = newEventId(),
         matchId = game.matchId,
@@ -326,8 +329,14 @@ class GameEventProjector(
         ruleModuleId = module.id,
         completion = completion,
         reasonId = reasonId,
-        standings = game.tableState.players.sortedWith(module.compareForMatchRanking()).mapIndexed { index, player ->
-            MatchStanding.create(playerId = player.id, isAi = game.isAi(player.id), score = player.score, rank = index + 1)
+        standings = if (completion == MatchCompletion.COMPLETED) {
+            game.tableState.players.sortedBy { completedRanks.getValue(it.id) }.map { player ->
+                MatchStanding.create(playerId = player.id, isAi = game.isAi(player.id), score = player.score, rank = completedRanks.getValue(player.id))
+            }
+        } else {
+            game.tableState.players.sortedWith(module.compareForMatchRanking()).mapIndexed { index, player ->
+                MatchStanding.create(playerId = player.id, isAi = game.isAi(player.id), score = player.score, rank = index + 1)
+            }
         },
         roundContext = roundContext(facts, module.id, (facts.previousGame ?: game).tableState),
         publicMarkers = publicMarkers(facts, module.id, "match_end", null) { resolver ->

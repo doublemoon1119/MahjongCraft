@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -99,7 +100,7 @@ class TaiwanGameAchievementResolverTest {
         val game = taiwanGame()
         val scores = game.tableState.players.associate { it.id to it.score }
 
-        val completed = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED, scores, emptyMap()))
+        val completed = resolve(game, HistoryFact.MatchCompleted(BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED, scores, bundledMatchRanks(game.tableState)))
         val aborted = resolve(game, HistoryFact.MatchAborted("mahjongcraft:table_missing"))
 
         assertEquals(game.tableState.players.associate { it.id to setOf(TaiwanAchievementIds.MATCH_COMPLETED) }, completed)

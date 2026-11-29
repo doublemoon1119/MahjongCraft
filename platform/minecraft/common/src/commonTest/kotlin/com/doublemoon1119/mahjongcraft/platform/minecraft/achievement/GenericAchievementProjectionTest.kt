@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -353,7 +354,7 @@ class GenericAchievementProjectionTest {
                     HistoryFact.MatchCompleted(
                         reasonId = "example:complete",
                         finalScoresByPlayerId = players.associate { it.id to it.score },
-                        finalRanksByPlayerId = emptyMap(),
+                        finalRanksByPlayerId = bundledMatchRanks(game.tableState),
                     ),
                 ),
                 achievements = players.associate { it.id to setOf(BuiltInAchievementIds.MATCH_COMPLETED) } + (winner to setOf(BuiltInAchievementIds.MATCH_COMPLETED, BuiltInAchievementIds.FIRST_PLACE)) + (players[3].id to setOf(BuiltInAchievementIds.MATCH_COMPLETED, BuiltInAchievementIds.LAST_PLACE)),
@@ -363,7 +364,7 @@ class GenericAchievementProjectionTest {
                 label = "partial completion keys",
                 facts = committed(
                     game = game,
-                    HistoryFact.MatchCompleted("example:complete", mapOf(winner to players[0].score), emptyMap()),
+                    HistoryFact.MatchCompleted("example:complete", mapOf(winner to players[0].score), bundledMatchRanks(game.tableState)),
                 ),
                 achievements = mapOf(
                     winner to setOf(
@@ -376,7 +377,7 @@ class GenericAchievementProjectionTest {
             ),
             ExpectedCase(
                 label = "empty completion keys",
-                facts = committed(game, HistoryFact.MatchCompleted("example:complete", emptyMap(), emptyMap())),
+                facts = committed(game, HistoryFact.MatchCompleted("example:complete", emptyMap(), bundledMatchRanks(game.tableState))),
                 achievements = mapOf(
                     winner to setOf(BuiltInAchievementIds.FIRST_PLACE),
                     players[3].id to setOf(BuiltInAchievementIds.LAST_PLACE),
