@@ -394,6 +394,7 @@
   "mahjongcraft.history.command.recording_disabled": "無効",
   "mahjongcraft.history.command.recording_enabled": "有効",
   "mahjongcraft.history.command.recovery_busy": "回収中",
+  "mahjongcraft.history.command.recovery_continuing": "バックグラウンドで回収を継続",
   "mahjongcraft.history.command.removed_matches": "削除した対局",
   "mahjongcraft.history.command.result_completed": "完了",
   "mahjongcraft.history.command.result_partial": "一部完了",

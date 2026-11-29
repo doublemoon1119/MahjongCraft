@@ -394,6 +394,7 @@
   "mahjongcraft.history.command.recording_disabled": "已停用",
   "mahjongcraft.history.command.recording_enabled": "已啟用",
   "mahjongcraft.history.command.recovery_busy": "回收忙碌",
+  "mahjongcraft.history.command.recovery_continuing": "背景繼續回收",
   "mahjongcraft.history.command.removed_matches": "已移除場次",
   "mahjongcraft.history.command.result_completed": "已完成",
   "mahjongcraft.history.command.result_partial": "部分完成",

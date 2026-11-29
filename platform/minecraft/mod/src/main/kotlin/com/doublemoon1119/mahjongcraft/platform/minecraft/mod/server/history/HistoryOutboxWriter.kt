@@ -337,16 +337,18 @@ class HistoryOutboxWriter(
                 diskAfter = result.diskAfter,
                 storageAvailable = result.storageAvailable,
                 recoveryBusy = result.recoveryBusy,
+                recoveryContinuing = result.recoveryIncomplete,
                 incrementalSupported = result.incrementalSupported,
                 completed = true,
             )
             logger.info(
-                "History cleanup completed: removedMatches={}, diskBeforeBytes={}, diskAfterBytes={}, storageAvailable={}, recoveryBusy={}",
+                "History cleanup completed: removedMatches={}, diskBeforeBytes={}, diskAfterBytes={}, storageAvailable={}, recoveryBusy={}, recoveryContinuing={}",
                 report.removedMatches,
                 report.diskBefore?.totalBytes,
                 report.diskAfter?.totalBytes,
                 report.storageAvailable,
                 report.recoveryBusy,
+                report.recoveryContinuing,
             )
             report
         } catch (cancelled: CancellationException) {
@@ -356,7 +358,16 @@ class HistoryOutboxWriter(
             store.applyHistoryStorageAvailability(false)
             val after = runCatching { activeDatabase.measureDiskUsage() }.getOrNull()
             throw HistoryManagementFailure(
-                report = HistoryCleanupReport(committed, before, after, store.isHistoryStorageAvailable, null, null, false),
+                report = HistoryCleanupReport(
+                    removedMatches = committed,
+                    diskBefore = before,
+                    diskAfter = after,
+                    storageAvailable = store.isHistoryStorageAvailable,
+                    recoveryBusy = null,
+                    recoveryContinuing = null,
+                    incrementalSupported = null,
+                    completed = false,
+                ),
                 cause = error,
             )
         }

@@ -394,6 +394,7 @@
   "mahjongcraft.history.command.recording_disabled": "disabled",
   "mahjongcraft.history.command.recording_enabled": "enabled",
   "mahjongcraft.history.command.recovery_busy": "Recovery busy",
+  "mahjongcraft.history.command.recovery_continuing": "Recovery continues in background",
   "mahjongcraft.history.command.removed_matches": "Removed matches",
   "mahjongcraft.history.command.result_completed": "completed",
   "mahjongcraft.history.command.result_partial": "partially completed",
