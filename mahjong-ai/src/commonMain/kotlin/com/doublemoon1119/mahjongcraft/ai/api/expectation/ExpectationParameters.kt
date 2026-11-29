@@ -7,7 +7,7 @@ package com.doublemoon1119.mahjongcraft.ai.api.expectation
  * - 比例與機率（[opponentDiscardDiscount]、[roundEndRatePerOpponent]、[highThreatReadyProbability]、
  *   [abortiveDrawWinProbability]）介於 0 到 1。
  * - 張數、回合數與點數不為負。
- * - [lockedFutureRiskFactor] 是有限值且不為負。
+ * - [lockedFutureRiskFactor] 介於 0 到 [MAX_LOCKED_FUTURE_RISK_FACTOR]。
  *
  * @property opponentDiscardDiscount 對手的一張捨牌相對於自己摸一張牌，成為和牌機會的比例。對手會避開危險牌，因此小於 1。
  * @property typicalWaitTiles 兩向聽以上的手牌推算到聽牌後，假設的聽牌張數。多於還沒看到的牌時以未見牌數計算。
@@ -43,8 +43,8 @@ data class ExpectationParameters(
         require(attackTurnsPerShanten >= 0) { "Attack turns per shanten must not be negative" }
         require(placementStepPoints >= 0) { "Placement step points must not be negative" }
         require(abortiveDrawWinProbability in 0.0..1.0) { "Abortive draw win probability must be between 0 and 1" }
-        require(lockedFutureRiskFactor.isFinite() && lockedFutureRiskFactor >= 0.0) {
-            "Locked future risk factor must be finite and not negative"
+        require(lockedFutureRiskFactor in 0.0..MAX_LOCKED_FUTURE_RISK_FACTOR) {
+            "Locked future risk factor must be between 0 and $MAX_LOCKED_FUTURE_RISK_FACTOR"
         }
     }
 
@@ -52,5 +52,8 @@ data class ExpectationParameters(
     companion object {
         /** 內建等級使用的參數。 */
         val DEFAULT: ExpectationParameters = ExpectationParameters()
+
+        /** [lockedFutureRiskFactor] 的上限。超過時後續風險已遠大於任何和牌價值，再放大也不會改變決策。 */
+        const val MAX_LOCKED_FUTURE_RISK_FACTOR: Double = 10.0
     }
 }

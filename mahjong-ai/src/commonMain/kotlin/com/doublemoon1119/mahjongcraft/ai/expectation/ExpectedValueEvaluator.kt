@@ -47,6 +47,7 @@ import kotlin.uuid.Uuid
  * - 名次換算只用於和牌與放銃的點數。宣告成本在和牌時會以打點的一部分收回，因此以點數計算、不換算名次。
  * - 能和牌時一律和牌。可宣告途中流局時，最佳選項的和牌機率低於
  *   [ExpectationParameters.abortiveDrawWinProbability] 就宣告。
+ * - 期望值不是有限值的選項不參與比較；全部都不是有限值時選擇第一個可評估的選項。
  * - 期望值差距小於 [EXPECTED_VALUE_TIE_TOLERANCE] 時選擇候選清單中較前面的選項：過優先於鳴牌。
  *   捨牌依規則牌序排列，同一種牌優先打出剛摸到的那張。一般捨牌優先於附帶宣告的捨牌，再其次為槓。
  *
@@ -188,14 +189,8 @@ internal class ExpectedValueEvaluator(
      * @return 期望值最高的選項與其評分。
      */
     fun choose(candidates: List<DecisionCandidate>): CandidateScore {
-        var best: CandidateScore? = null
-        scoreAll(candidates).forEach { score ->
-            val current = best
-            if (current == null || score.expectedValue > current.expectedValue + EXPECTED_VALUE_TIE_TOLERANCE) {
-                best = score
-            }
-        }
-        return checkNotNull(best) { "No evaluable decision candidate" }
+        val scores = scoreAll(candidates)
+        return bestScore(scores) ?: checkNotNull(scores.firstOrNull()) { "No evaluable decision candidate" }
     }
 
     /**
@@ -616,9 +611,24 @@ internal class ExpectedValueEvaluator(
             }
     }
 
-    /** [ExpectedValueEvaluator] 的常數。 */
-    private companion object {
+    /** [ExpectedValueEvaluator] 的常數與比較方式。 */
+    internal companion object {
         /** 兩個期望值視為相同的差距上限。 */
         const val EXPECTED_VALUE_TIE_TOLERANCE: Double = 1e-9
+
+        /**
+         * 期望值最高的評分。期望值不是有限值的評分不參與比較，差距在 [EXPECTED_VALUE_TIE_TOLERANCE] 以內時取較前面的評分。
+         *
+         * @param scores 依候選順序排列的評分。
+         * @return 期望值最高的評分。沒有期望值是有限值的評分時為 null。
+         */
+        fun bestScore(scores: List<CandidateScore>): CandidateScore? {
+            var best: CandidateScore? = null
+            scores.filter { it.expectedValue.isFinite() }.forEach { score ->
+                val current = best
+                if (current == null || score.expectedValue > current.expectedValue + EXPECTED_VALUE_TIE_TOLERANCE) best = score
+            }
+            return best
+        }
     }
 }

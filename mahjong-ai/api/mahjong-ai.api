@@ -9,6 +9,7 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/DefenseSco
 
 public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters$Companion;
+	public static final field MAX_LOCKED_FUTURE_RISK_FACTOR D
 	public fun <init> ()V
 	public fun <init> (DIIDDIIDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;DZ)V
 	public synthetic fun <init> (DIIDDIIDLcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;DZILkotlin/jvm/internal/DefaultConstructorMarker;)V

@@ -519,6 +519,26 @@ class ExpectedValueAiStrategyTest {
         }
     }
 
+    /** 期望值不是有限值的評分不參與比較；全部都不是有限值時沒有最佳評分。 */
+    @Test
+    fun `scores that are not finite are left out of the choice`() {
+        val tile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
+        val candidate = DecisionCandidate.Discard(tile = tile, declaration = null, command = GameCommand.Discard(tile.id))
+
+        /**
+         * 建立指定期望值的評分。
+         *
+         * @param value 期望值。
+         * @return 評分。
+         */
+        fun score(value: Double) = CandidateScore(candidate = candidate, expectedValue = value, winProbability = 0.0)
+        val finite = score(-500.0)
+
+        assertEquals(finite, ExpectedValueEvaluator.bestScore(listOf(score(Double.NaN), finite, score(Double.POSITIVE_INFINITY))))
+        assertEquals(finite, ExpectedValueEvaluator.bestScore(listOf(score(Double.NEGATIVE_INFINITY), finite)))
+        assertEquals(null, ExpectedValueEvaluator.bestScore(listOf(score(Double.NaN), score(Double.NEGATIVE_INFINITY))))
+    }
+
     /** 剛好九種么九牌、其他牌也連不起來的手牌和牌機率很低，宣告途中流局。接近聽牌的手牌則繼續。 */
     @Test
     fun `an abortive draw is declared only for a hopeless hand`() = runTest {

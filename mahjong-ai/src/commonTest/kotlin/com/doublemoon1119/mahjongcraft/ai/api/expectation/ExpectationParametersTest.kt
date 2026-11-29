@@ -20,6 +20,7 @@ class ExpectationParametersTest {
             abortiveDrawWinProbability = 0.0,
             lockedFutureRiskFactor = 0.0,
         )
+        ExpectationParameters(lockedFutureRiskFactor = ExpectationParameters.MAX_LOCKED_FUTURE_RISK_FACTOR)
     }
 
     /** 會讓風險或機率計算反轉、超出意義的值都拒絕建立。 */
@@ -35,6 +36,8 @@ class ExpectationParametersTest {
             { ExpectationParameters(typicalAdvanceTiles = -1) },
             { ExpectationParameters(placementStepPoints = -1) },
             { ExpectationParameters(lockedFutureRiskFactor = Double.POSITIVE_INFINITY) },
+            { ExpectationParameters(lockedFutureRiskFactor = Double.MAX_VALUE) },
+            { ExpectationParameters(lockedFutureRiskFactor = ExpectationParameters.MAX_LOCKED_FUTURE_RISK_FACTOR + 0.1) },
             { ExpectationParameters(lockedFutureRiskFactor = -1.0) },
         ).forEach { create -> assertFailsWith<IllegalArgumentException> { create() } }
     }
