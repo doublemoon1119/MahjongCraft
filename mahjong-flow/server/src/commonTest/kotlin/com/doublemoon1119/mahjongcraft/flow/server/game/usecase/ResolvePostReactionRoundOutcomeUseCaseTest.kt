@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRou
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
@@ -35,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -46,10 +48,12 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
     @Test
     fun `a win-equivalent outcome resolves its details once for history and presentation`() = runTest {
         var calls = 0
-        val fixture = Fixture {
-            calls++
-            listOf(DETAIL_FIELD)
-        }
+        val fixture = Fixture(
+            details = {
+                calls++
+                listOf(DETAIL_FIELD)
+            },
+        )
         fixture.repository.setTableState(fixture.table)
 
         val result = assertNotNull((fixture.useCase(fixture.gameId) as Outcome.Success).value)
@@ -67,7 +71,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
     /** 詳情解析失敗時特殊結果照常成立，牌譜與畫面都是空詳情並標記無法取得。 */
     @Test
     fun `a failed detail resolution keeps the outcome and flags the history`() = runTest {
-        val fixture = Fixture { error("test detail failure") }
+        val fixture = Fixture(details = { error("test detail failure") })
         fixture.repository.setTableState(fixture.table)
 
         val result = assertNotNull((fixture.useCase(fixture.gameId) as Outcome.Success).value)
@@ -80,12 +84,47 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         assertTrue((draft.fact as HistoryFact.RuleEffectResolved).winDetails.single().detailFields.isEmpty())
     }
 
+    /** 套用後的分數超出 [Int] 範圍時，以規則錯誤中止，不寫回已溢位的分數。 */
+    @Test
+    fun `an outcome whose settled score overflows is a rule contract violation`() = runTest {
+        val fixture = Fixture(
+            details = { emptyList() },
+            settle = { table, winnerId ->
+                val gain = 12_000
+                table.copy(players = table.players.map { if (it.id == winnerId) it.copy(score = it.score + gain) else it }) to
+                    table.players.associate { it.id to if (it.id == winnerId) gain else 0 }
+            },
+        )
+        fixture.repository.setTableState(
+            state = fixture.table.copy(players = fixture.table.players.map { if (it.id == fixture.winnerId) it.copy(score = Int.MAX_VALUE - 1_000) else it }),
+        )
+
+        assertFailsWith<RuleContractViolationException> { fixture.useCase(fixture.gameId) }
+        assertEquals(Int.MAX_VALUE - 1_000, fixture.repository.getGame(fixture.gameId)?.tableState?.players?.first { it.id == fixture.winnerId }?.score)
+    }
+
+    /** 宣告的分數變化與套用前後的分數不一致時，以規則錯誤中止。 */
+    @Test
+    fun `an outcome whose deltas disagree with its settled scores is a rule contract violation`() = runTest {
+        val fixture = Fixture(
+            details = { emptyList() },
+            settle = { table, winnerId -> table to table.players.associate { it.id to if (it.id == winnerId) 1_000 else 0 } },
+        )
+        fixture.repository.setTableState(fixture.table)
+
+        assertFailsWith<RuleContractViolationException> { fixture.useCase(fixture.gameId) }
+    }
+
     /**
-     * 只有一位贏家、分數不變的和牌等價特殊結果與受測用例。
+     * 只有一位贏家的和牌等價特殊結果與受測用例。
      *
      * @param details 特殊結果的詳情解析。
+     * @param settle 由套用前桌況與贏家算出套用後桌況與宣告的分數變化。預設分數不變。
      */
-    private class Fixture(details: () -> List<WinSettlementDetailField>) {
+    private class Fixture(
+        details: () -> List<WinSettlementDetailField>,
+        settle: (TableState, Uuid) -> Pair<TableState, Map<Uuid, Int>> = { table, _ -> table to table.players.associate { it.id to 0 } },
+    ) {
         /** 保存對局與牌譜草稿的測試倉庫。 */
         val repository = FakeGameRepository()
 
@@ -115,14 +154,17 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
                         override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
                         override val priority: Int = 0
 
-                        override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome = ResolvedRoundOutcome(
-                            id = "test:special_win",
-                            settledTableState = tableState,
-                            beneficiaryPlayerIds = setOf(winnerId),
-                            scoreDeltas = tableState.players.associate { it.id to 0 },
-                            transitionDirective = RoundTransitionDirective.PassToNextSeat,
-                            presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
-                        )
+                        override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome {
+                            val (settledTableState, scoreDeltas) = settle(tableState, winnerId)
+                            return ResolvedRoundOutcome(
+                                id = "test:special_win",
+                                settledTableState = settledTableState,
+                                beneficiaryPlayerIds = setOf(winnerId),
+                                scoreDeltas = scoreDeltas,
+                                transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                                presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
+                            )
+                        }
                     },
                 )
                 freeze()
