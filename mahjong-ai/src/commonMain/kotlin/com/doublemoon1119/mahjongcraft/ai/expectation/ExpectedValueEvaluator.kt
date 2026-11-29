@@ -495,7 +495,8 @@ internal class ExpectedValueEvaluator(
             val cycles = assessment.tenpaiProfile?.expectedCyclesInPlay(outlook.ownDraws, outlook) ?: outlook.ownDraws.toDouble()
             return laterDiscardRisk.averageLoss(unseen) * cycles * parameters.lockedFutureRiskFactor
         }
-        val turns = min(outlook.ownDraws, (assessment.shanten.coerceAtLeast(0) + 1) * parameters.attackTurnsPerShanten)
+        // 以 Long 相乘，攻擊回合數很大時也不溢位，結果不超過自己還能摸的張數。
+        val turns = min(outlook.ownDraws.toLong(), (assessment.shanten.coerceAtLeast(0) + 1L) * parameters.attackTurnsPerShanten).toInt()
         val tiles = hand.tiles.map { assessor.canonical(it.tile) }
         return when (parameters.futureRiskTiles) {
             FutureRiskTiles.AVERAGE -> laterDiscardRisk.averageLoss(tiles) * turns

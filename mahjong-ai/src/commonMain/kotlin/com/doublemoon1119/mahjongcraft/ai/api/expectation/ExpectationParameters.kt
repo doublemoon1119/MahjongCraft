@@ -3,6 +3,12 @@ package com.doublemoon1119.mahjongcraft.ai.api.expectation
 /**
  * 期望值計算使用的估計參數。內建的三個等級都使用 [DEFAULT]，數值以 AI 對局模擬的統計結果校準。
  *
+ * 建立時檢查範圍，超出時拋出 [IllegalArgumentException]：
+ * - 比例與機率（[opponentDiscardDiscount]、[roundEndRatePerOpponent]、[highThreatReadyProbability]、
+ *   [abortiveDrawWinProbability]）介於 0 到 1。
+ * - 張數、回合數與點數不為負。
+ * - [lockedFutureRiskFactor] 是有限值且不為負。
+ *
  * @property opponentDiscardDiscount 對手的一張捨牌相對於自己摸一張牌，成為和牌機會的比例。對手會避開危險牌，因此小於 1。
  * @property typicalWaitTiles 兩向聽以上的手牌推算到聽牌後，假設的聽牌張數。
  * @property typicalAdvanceTiles 兩向聽以上的手牌在第一步之後，每一步假設的有效牌張數。實際有效牌較少時取實際值。
@@ -28,6 +34,20 @@ data class ExpectationParameters(
     val lockedFutureRiskFactor: Double = 1.0,
     val futureRiskHighThreatOnly: Boolean = false,
 ) {
+    init {
+        require(opponentDiscardDiscount in 0.0..1.0) { "Opponent discard discount must be between 0 and 1" }
+        require(typicalWaitTiles >= 0) { "Typical wait tiles must not be negative" }
+        require(typicalAdvanceTiles >= 0) { "Typical advance tiles must not be negative" }
+        require(roundEndRatePerOpponent in 0.0..1.0) { "Round end rate must be between 0 and 1" }
+        require(highThreatReadyProbability in 0.0..1.0) { "High threat ready probability must be between 0 and 1" }
+        require(attackTurnsPerShanten >= 0) { "Attack turns per shanten must not be negative" }
+        require(placementStepPoints >= 0) { "Placement step points must not be negative" }
+        require(abortiveDrawWinProbability in 0.0..1.0) { "Abortive draw win probability must be between 0 and 1" }
+        require(lockedFutureRiskFactor.isFinite() && lockedFutureRiskFactor >= 0.0) {
+            "Locked future risk factor must be finite and not negative"
+        }
+    }
+
     /** [ExpectationParameters] 的固定值。 */
     companion object {
         /** 內建等級使用的參數。 */
