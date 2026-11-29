@@ -19,8 +19,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreaSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
@@ -185,33 +187,78 @@ class ClientMahjongStateStoreTest {
         assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(tableId)?.occupancy)
     }
 
-    /** 手牌分析只隨主動同步快照改變。同步快照先於動作更新抵達時，動作更新不會清掉已是最新的分析。 */
+    /** 動作更新換掉本人手牌後，舊手牌的分析不再回報；對應的主動同步快照抵達後改回報新分析。 */
     @Test
-    fun `private hand analysis follows game snapshots and is kept by game updates`() {
+    fun `hand analysis is withheld after a game update changes the local hand`() {
         val store = ClientMahjongStateStore(registries)
         val tableId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
-            .toSnapshot(visibleHandPlayerIds = setOf(player.id))
-        val analysis = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = null)
-        store.applyGameSnapshot(tableId, snapshot, aiPlayerIds = emptySet(), handReadinessAnalysis = analysis)
-
-        assertEquals(analysis, store.handReadinessAnalysis(tableId))
-
-        store.apply(
-            payload = GameUpdatePayloadDto(
-                gameId = tableId.toString(),
-                actorId = player.id.toString(),
-                action = GameAction.Draw.toDto(registries),
-                snapshot = snapshot.toDto(registries),
-                aiPlayerIds = emptyList(),
-                historyMatchId = null,
-            ),
+        val before = analysisTestSnapshot(tableId, listOf(player), visiblePlayerId = player.id)
+        val after = analysisTestSnapshot(
+            tableId = tableId,
+            players = listOf(player.copy(hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.North)))),
+            visiblePlayerId = player.id,
         )
+        store.applyGameSnapshot(tableId, before, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
 
-        assertEquals(analysis, store.handReadinessAnalysis(tableId))
+        store.apply(gameUpdate(tableId, player.id, after))
+
+        assertNull(store.handReadinessAnalysis(tableId), "An analysis of the previous hand must not be reported")
+        assertEquals(after, store.gameSnapshot(tableId))
+
+        store.applyGameSnapshot(tableId, after, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisB)
+
+        assertEquals(analysisB, store.handReadinessAnalysis(tableId))
+    }
+
+    /** 別家的動作只改變桌況、本人手牌不變時，依舊桌況算出的剩餘張數同樣不再回報。 */
+    @Test
+    fun `hand analysis is withheld after another player's action changes the table`() {
+        val store = ClientMahjongStateStore(registries)
+        val tableId = Uuid.random()
+        val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
+        val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
+        val before = analysisTestSnapshot(tableId, listOf(player, opponent), visiblePlayerId = player.id)
+        val opponentDrew = opponent.copy(hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.North)))
+        val after = analysisTestSnapshot(tableId, listOf(player, opponentDrew), visiblePlayerId = player.id)
+        store.applyGameSnapshot(tableId, before, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
+
+        store.apply(gameUpdate(tableId, opponent.id, after))
+
+        assertNull(store.handReadinessAnalysis(tableId))
+    }
+
+    /** 主動同步快照先於同一份桌況的動作更新抵達時，動作更新不會讓已是最新的分析消失。 */
+    @Test
+    fun `hand analysis that arrives before the matching game update stays reported`() {
+        val store = ClientMahjongStateStore(registries)
+        val tableId = Uuid.random()
+        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
+        val before = analysisTestSnapshot(tableId, listOf(player), visiblePlayerId = player.id)
+        val after = analysisTestSnapshot(
+            tableId = tableId,
+            players = listOf(player.copy(hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.North)))),
+            visiblePlayerId = player.id,
+        )
+        store.applyGameSnapshot(tableId, before, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
+        store.applyGameSnapshot(tableId, after, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisB)
+
+        store.apply(gameUpdate(tableId, player.id, after))
+
+        assertEquals(analysisB, store.handReadinessAnalysis(tableId))
+    }
+
+    /** 主動同步快照不帶分析時清除已保存的分析，之後的動作更新不會讓舊分析重新出現。 */
+    @Test
+    fun `a game snapshot without analysis clears the stored analysis`() {
+        val store = ClientMahjongStateStore(registries)
+        val tableId = Uuid.random()
+        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
+        val snapshot = analysisTestSnapshot(tableId, listOf(player), visiblePlayerId = player.id)
+        store.applyGameSnapshot(tableId, snapshot, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
 
         store.applyGameSnapshot(tableId, snapshot, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
+        store.apply(gameUpdate(tableId, player.id, snapshot))
 
         assertNull(store.handReadinessAnalysis(tableId))
     }
@@ -269,4 +316,38 @@ class ClientMahjongStateStoreTest {
 
         assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(tableId, north.id)?.tile)
     }
+
+    /** 依舊桌況算出的手牌分析。 */
+    private val analysisA = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = "test:before")
+
+    /** 依新桌況算出的手牌分析。 */
+    private val analysisB = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = "test:after")
+
+    /**
+     * 建立只公開 [visiblePlayerId] 手牌的對局快照。
+     *
+     * @param tableId 桌子 UUID。
+     * @param players 對局玩家。
+     * @param visiblePlayerId 看得到自己手牌的玩家。
+     * @return 依該玩家視角裁切的快照。
+     */
+    private fun analysisTestSnapshot(tableId: Uuid, players: List<MahjongPlayer>, visiblePlayerId: Uuid) = FakeTableStateFactory.create(id = tableId, players = players, config = RiichiRuleConfig())
+        .toSnapshot(visibleHandPlayerIds = setOf(visiblePlayerId))
+
+    /**
+     * 建立帶 [snapshot] 的摸牌動作更新。
+     *
+     * @param tableId 桌子 UUID。
+     * @param actorId 動作執行者。
+     * @param snapshot 動作完成後的快照。
+     * @return 動作更新 payload。
+     */
+    private fun gameUpdate(tableId: Uuid, actorId: Uuid, snapshot: TableStateSnapshot) = GameUpdatePayloadDto(
+        gameId = tableId.toString(),
+        actorId = actorId.toString(),
+        action = GameAction.Draw.toDto(registries),
+        snapshot = snapshot.toDto(registries),
+        aiPlayerIds = emptyList(),
+        historyMatchId = null,
+    )
 }
