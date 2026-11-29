@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -72,6 +73,31 @@ class RiichiLegalActionValidatorRiichiTest {
 
         // 驗證
         assertTrue(actions.any { it == RIICHI_GAME_ACTION })
+    }
+
+    /** 供託還放得下一支立直棒時提供立直，已滿時不提供，和宣告的檢查一致。 */
+    @Test
+    fun `test riichi is offered only while the pot has room for a stick`() {
+        val player = FakeMahjongPlayerFactory.create(hand = FakeHandFactory.create(tiles = TENPAI_TILES)).copy(score = 25000)
+
+        /**
+         * 建立指定供託的日麻桌況。
+         *
+         * @param potPoints 場上供託。
+         * @return 只有這位玩家的桌況。
+         */
+        fun table(potPoints: Int) = FakeTableStateFactory.create(
+            players = listOf(player),
+            config = RiichiRuleConfig(),
+            tileWall = nonEmptyWall,
+            components = riichiTableComponents(potPoints = potPoints),
+        )
+        val roomForOne = table(potPoints = RIICHI_MAX_POT_POINTS - RIICHI_STICK_POINTS)
+        val full = table(potPoints = RIICHI_MAX_POT_POINTS)
+
+        assertTrue(RIICHI_GAME_ACTION in validator.getLegalActions(LegalActionTestContexts.ownTurn(roomForOne, player)))
+        // 已滿時照常回傳其他判斷結果，不因供託拋出例外。
+        assertFalse(RIICHI_GAME_ACTION in validator.getLegalActions(LegalActionTestContexts.ownTurn(full, player)))
     }
 
     /**
@@ -515,5 +541,25 @@ class RiichiLegalActionValidatorRiichiTest {
         )
 
         assertEquals(null, validator.tileSelectionRequirement(tableState, player, GameAction.Tsumo))
+    }
+
+    /** 測試共用的手牌。 */
+    private companion object {
+        /** 一萬三張、二到八萬各一張、九萬三張的聽牌手牌。 */
+        val TENPAI_TILES = listOf(
+            Tile.Numeric(Tile.Suit.Character, 1),
+            Tile.Numeric(Tile.Suit.Character, 1),
+            Tile.Numeric(Tile.Suit.Character, 1),
+            Tile.Numeric(Tile.Suit.Character, 2),
+            Tile.Numeric(Tile.Suit.Character, 3),
+            Tile.Numeric(Tile.Suit.Character, 4),
+            Tile.Numeric(Tile.Suit.Character, 5),
+            Tile.Numeric(Tile.Suit.Character, 6),
+            Tile.Numeric(Tile.Suit.Character, 7),
+            Tile.Numeric(Tile.Suit.Character, 8),
+            Tile.Numeric(Tile.Suit.Character, 9),
+            Tile.Numeric(Tile.Suit.Character, 9),
+            Tile.Numeric(Tile.Suit.Character, 9),
+        )
     }
 }
