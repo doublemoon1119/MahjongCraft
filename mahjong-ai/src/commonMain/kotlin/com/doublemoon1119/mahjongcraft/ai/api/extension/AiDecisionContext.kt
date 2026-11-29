@@ -31,8 +31,9 @@ data class AiDecisionContext(
     val discardReactionCommands: List<GameCommand.RespondToDiscard> = emptyList(),
 ) {
     init {
-        require((phase != AiDecisionPhase.RespondingToDiscard && phase != AiDecisionPhase.RespondingToRobbing) || reactionId != null) {
-            "A reaction decision needs the reaction window ID"
+        val isReaction = phase == AiDecisionPhase.RespondingToDiscard || phase == AiDecisionPhase.RespondingToRobbing
+        require(isReaction == (reactionId != null)) {
+            if (isReaction) "A reaction decision needs the reaction window ID" else "Only a reaction decision has a reaction window ID"
         }
     }
 }
