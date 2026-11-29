@@ -189,12 +189,12 @@ class MahjongCraftClientBootstrap(
         val historyChatEntries = koin.get<ClientHistoryChatEntryStore>()
         MahjongChannels.historyListResponse.registerClientReceiver(
             json = json,
-            onRejected = { requestId -> historyQueries.rejectResponse(HistoryQueryKind.LIST, requestId) },
+            onRejected = { reply -> historyQueries.rejectResponse(HistoryQueryKind.LIST, reply) },
             handler = historyQueries::applyList,
         )
         MahjongChannels.historySummaryResponse.registerClientReceiver(
             json = json,
-            onRejected = { requestId -> historyQueries.rejectResponse(HistoryQueryKind.SUMMARY, requestId) },
+            onRejected = { reply -> historyQueries.rejectResponse(HistoryQueryKind.SUMMARY, reply) },
             handler = historyQueries::applySummary,
         )
         MahjongChannels.aiCharacterHistory.registerClientReceiver(json) { payload ->
@@ -209,17 +209,17 @@ class MahjongCraftClientBootstrap(
         }
         MahjongChannels.historyRuleSettingsResponse.registerClientReceiver(
             json = json,
-            onRejected = { requestId -> historyQueries.rejectResponse(HistoryQueryKind.RULE_SETTINGS, requestId) },
+            onRejected = { reply -> historyQueries.rejectResponse(HistoryQueryKind.RULE_SETTINGS, reply) },
             handler = historyQueries::applyRuleSettings,
         )
         MahjongChannels.historyRoundEventsResponse.registerClientReceiver(
             json = json,
-            onRejected = { requestId -> historyQueries.rejectResponse(HistoryQueryKind.ROUND_EVENTS, requestId) },
+            onRejected = { reply -> historyQueries.rejectResponse(HistoryQueryKind.ROUND_EVENTS, reply) },
             handler = historyQueries::applyRoundEvents,
         )
         MahjongChannels.historyRoundStateResponse.registerClientReceiver(
             json = json,
-            onRejected = { requestId -> historyQueries.rejectResponse(HistoryQueryKind.ROUND_STATE, requestId) },
+            onRejected = { reply -> historyQueries.rejectResponse(HistoryQueryKind.ROUND_STATE, reply) },
             handler = historyQueries::applyRoundState,
         )
         MahjongChannels.historyArchiveStatusResponse.registerClientReceiver(json, historyArchiveStatus::apply)

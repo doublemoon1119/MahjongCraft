@@ -19,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirec
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RejectedReply
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -105,10 +107,10 @@ class ClientHistoryQueryCoordinatorTest {
         val coordinator = ClientHistoryQueryCoordinator(FakeHistoryQuerySender(), ClientHistoryQuerySettings())
         val requestId = coordinator.querySummary(HistorySummaryRequestDto("caller-id", "match-id", scope = HistoryQueryScopeDto.OWN))
 
-        coordinator.rejectResponse(HistoryQueryKind.LIST, requestId)
+        coordinator.rejectResponse(HistoryQueryKind.LIST, reply("""{"requestId":"$requestId"}"""))
         assertEquals(ClientHistoryQueryState.Loading(requestId), coordinator.state.value)
 
-        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, requestId)
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, reply("""{"requestId":"$requestId"}"""))
         assertEquals(ClientHistoryQueryState.Unreadable(requestId), coordinator.state.value)
         assertFalse(coordinator.cancel(requestId))
     }
@@ -121,11 +123,45 @@ class ClientHistoryQueryCoordinatorTest {
         coordinator.cancel(earlier)
         val current = coordinator.querySummary(HistorySummaryRequestDto("caller-id", "match-id", scope = HistoryQueryScopeDto.OWN))
 
-        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, earlier)
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, reply("""{"requestId":"$earlier"}"""))
         coordinator.rejectResponse(HistoryQueryKind.SUMMARY, null)
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, reply("""{"detail":null}"""))
 
         assertEquals(ClientHistoryQueryState.Loading(current), coordinator.state.value)
         assertTrue(coordinator.cancel(current))
+    }
+
+    /** 單局事件的壞回覆和正常回覆用同樣的條件核對：對局、局序號與起始交易索引都相符才結束要求。 */
+    @Test
+    fun `a rejected round events response must target the pending round`() {
+        val coordinator = ClientHistoryQueryCoordinator(FakeHistoryQuerySender(), ClientHistoryQuerySettings())
+        val requestId = coordinator.queryRoundEvents(HistoryRoundEventsRequestDto("caller", "match", roundNumber = 2, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 5, limit = 20))
+
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_EVENTS, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":1,"startTransactionIndex":5,"events":"bad"}"""))
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_EVENTS, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":2,"startTransactionIndex":0,"events":"bad"}"""))
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_EVENTS, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":"two","startTransactionIndex":5}"""))
+        assertEquals(ClientHistoryQueryState.Loading(requestId), coordinator.state.value)
+
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_EVENTS, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":2,"startTransactionIndex":5,"events":"bad"}"""))
+        assertEquals(ClientHistoryQueryState.Unreadable(requestId), coordinator.state.value)
+    }
+
+    /** 單局桌況的壞回覆另外核對局內位置，讀不出位置時交給逾時處理。 */
+    @Test
+    fun `a rejected round state response must target the pending position`() {
+        val coordinator = ClientHistoryQueryCoordinator(FakeHistoryQuerySender(), ClientHistoryQuerySettings())
+        val position = HistoryRoundPositionDto.AfterTransaction(index = 3)
+        val requestId = coordinator.queryRoundState(HistoryRoundStateRequestDto("caller", "match", roundNumber = 2, scope = HistoryQueryScopeDto.OWN, position = position, count = 1))
+        val encodedPosition = Json.encodeToString(HistoryRoundPositionDto.serializer(), position)
+        val otherPosition = Json.encodeToString(HistoryRoundPositionDto.serializer(), HistoryRoundPositionDto.Initial)
+
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_STATE, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":1,"position":$encodedPosition,"states":"bad"}"""))
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_STATE, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":2,"position":$otherPosition,"states":"bad"}"""))
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_STATE, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":2,"position":{"type":"unknown"},"states":"bad"}"""))
+        assertEquals(ClientHistoryQueryState.Loading(requestId), coordinator.state.value)
+
+        coordinator.rejectResponse(HistoryQueryKind.ROUND_STATE, reply("""{"requestId":"$requestId","matchId":"match","roundNumber":2,"position":$encodedPosition,"states":"bad"}"""))
+        assertEquals(ClientHistoryQueryState.Unreadable(requestId), coordinator.state.value)
     }
 
     /** 取消相符要求後回到閒置狀態，且不推進工作階段版本。 */
@@ -300,4 +336,12 @@ class ClientHistoryQueryCoordinatorTest {
             roundStateRequest = request
         }
     }
+
+    /**
+     * 從回覆文字讀出被丟棄回覆的最上層欄位。
+     *
+     * @param raw 回覆的 JSON 文字。
+     * @return 讀出的欄位。
+     */
+    private fun reply(raw: String): RejectedReply = requireNotNull(RejectedReply.parse(raw = raw, format = Json))
 }

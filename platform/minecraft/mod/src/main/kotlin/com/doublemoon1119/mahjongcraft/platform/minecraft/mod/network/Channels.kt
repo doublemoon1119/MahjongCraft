@@ -148,21 +148,22 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
      * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，連線已切換時不套用舊回覆。
      *
      * 回覆過大、封包字串讀不出來或無法解碼時：
-     * - 有 [onRejected] 時記錄警告並在主執行緒上呼叫它，附上從原始 JSON 讀出的 `requestId`，讓等待那一筆回覆的畫面
-     *   立刻得知。讀不出識別碼時（例如回覆大到沒有讀取，或封包字串本身損壞）傳入 null，由接收端決定如何處理。
+     * - 有 [onRejected] 時記錄警告並在主執行緒上呼叫它，附上從原始 JSON 讀出的最上層欄位，讓等待那一筆回覆的畫面
+     *   立刻得知。讀不出欄位時（例如回覆大到沒有讀取、封包字串本身損壞，或內容不是 JSON 物件）傳入 null，由接收端決定
+     *   如何處理。
      * - 沒有 [onRejected] 時，過大的回覆只記錄診斷，讀取與解碼失敗照常拋出。
      *
      * @param json 線路序列化設定。
-     * @param onRejected 回覆被丟棄時，在主執行緒上的處理。參數是回覆的 `requestId`，讀不出來時為 null。
+     * @param onRejected 回覆被丟棄時，在主執行緒上的處理。參數是回覆的最上層欄位，讀不出來時為 null。
      * @param handler 主執行緒上的接收處理。
      */
-    fun registerClientReceiver(json: NetworkJson, onRejected: ((requestId: String?) -> Unit)?, handler: (T) -> Unit) {
+    internal fun registerClientReceiver(json: NetworkJson, onRejected: ((reply: RejectedReply?) -> Unit)?, handler: (T) -> Unit) {
         ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
             val client = Minecraft.getInstance()
 
             /** 在主執行緒上通知丟棄。連線已切換時不通知。 */
-            fun reject(requestId: String?) {
-                if (onRejected != null) client.execute { if (client.connection === connection) onRejected(requestId) }
+            fun reject(reply: RejectedReply?) {
+                if (onRejected != null) client.execute { if (client.connection === connection) onRejected(reply) }
             }
             if (maxPayloadBytes != null && buf.readableBytes() > maxPayloadBytes + MAX_STRING_PREFIX_BYTES) {
                 reportOversized(buf.readableBytes(), maxPayloadBytes)
@@ -182,7 +183,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
                 val rawBytes = raw.toByteArray(Charsets.UTF_8).size
                 if (rawBytes > maxPayloadBytes) {
                     reportOversized(rawBytes, maxPayloadBytes)
-                    reject(rejectedRequestId(raw))
+                    reject(RejectedReply.parse(raw = raw, format = json))
                     return@registerClientReceiver
                 }
             }
@@ -194,7 +195,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
                     // kotlinx.serialization 的解碼失敗與 DTO 的建構檢查都是 IllegalArgumentException。
                     if (onRejected == null) throw error
                     logger.warn("Dropped a message on {} that could not be decoded", channelId, error)
-                    onRejected(rejectedRequestId(raw))
+                    onRejected(RejectedReply.parse(raw = raw, format = json))
                     return@execute
                 }
                 handler(value)

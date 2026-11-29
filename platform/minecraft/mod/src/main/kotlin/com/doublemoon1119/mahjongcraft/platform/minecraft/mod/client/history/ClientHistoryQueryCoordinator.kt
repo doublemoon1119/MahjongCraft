@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListReque
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsResponseDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsRequestDto
@@ -11,9 +12,11 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSetti
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RejectedReply
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.builtins.serializer
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
@@ -173,9 +176,7 @@ class ClientHistoryQueryCoordinator(
         val expected = pendingRoundEvents
         if (expected != null &&
             response.requestId == expected.requestId &&
-            response.matchId == expected.matchId &&
-            response.roundNumber == expected.roundNumber &&
-            response.startTransactionIndex == expected.startTransactionIndex &&
+            RoundEventsTarget.of(response) == RoundEventsTarget.of(expected) &&
             correlation.complete(response.requestId, HistoryQueryKind.ROUND_EVENTS)
         ) {
             pendingRoundEvents = null
@@ -192,9 +193,7 @@ class ClientHistoryQueryCoordinator(
         val expected = pendingRoundState
         if (expected != null &&
             response.requestId == expected.requestId &&
-            response.matchId == expected.matchId &&
-            response.roundNumber == expected.roundNumber &&
-            response.position == expected.position &&
+            RoundStateTarget.of(response) == RoundStateTarget.of(expected) &&
             correlation.complete(response.requestId, HistoryQueryKind.ROUND_STATE)
         ) {
             pendingRoundState = null
@@ -205,14 +204,23 @@ class ClientHistoryQueryCoordinator(
     /**
      * 某種回應過大或無法解碼而被丟棄時，結束它所屬的要求。
      *
-     * 和正常回應一樣核對識別碼與種類：只有屬於目前要求的回應會結束它。讀不出識別碼，或回應屬於已經結束的舊要求時，
-     * 不更動目前的要求，由逾時處理。
+     * 和正常回應用同樣的條件核對：識別碼與種類相符，單局事件與單局桌況另外核對對局、局序號與局內位置。下列情況不更動
+     * 目前的要求，由逾時處理：
+     * - 讀不出識別碼或任何一個核對用的欄位。
+     * - 核對用的欄位和目前要求不同。
+     * - 回應屬於已經結束的舊要求。
      *
      * @param kind 被丟棄的回應種類。
-     * @param requestId 從回應讀出的要求識別碼。讀不出來時為 null。
+     * @param reply 從回應讀出的最上層欄位。讀不出來時為 null。
      */
-    internal fun rejectResponse(kind: HistoryQueryKind, requestId: String?) {
-        if (requestId == null || !correlation.complete(requestId, kind)) return
+    internal fun rejectResponse(kind: HistoryQueryKind, reply: RejectedReply?) {
+        val requestId = reply?.requestId ?: return
+        val targetMatches = when (kind) {
+            HistoryQueryKind.ROUND_EVENTS -> pendingRoundEvents.let { it != null && RoundEventsTarget.of(reply) == RoundEventsTarget.of(it) }
+            HistoryQueryKind.ROUND_STATE -> pendingRoundState.let { it != null && RoundStateTarget.of(reply) == RoundStateTarget.of(it) }
+            HistoryQueryKind.LIST, HistoryQueryKind.SUMMARY, HistoryQueryKind.RULE_SETTINGS -> true
+        }
+        if (!targetMatches || !correlation.complete(requestId, kind)) return
         pendingRoundEvents = null
         pendingRoundState = null
         mutableState.value = ClientHistoryQueryState.Unreadable(requestId)
@@ -266,5 +274,53 @@ class ClientHistoryQueryCoordinator(
             mutableState.value = ClientHistoryQueryState.SendFailed(requestId)
         }
         return requestId
+    }
+}
+
+/**
+ * 單局事件要求與回應共同的目標，用來核對回應是否屬於目前的要求。
+ *
+ * @property matchId 對局識別碼。
+ * @property roundNumber 局序號。
+ * @property startTransactionIndex 事件頁的起始交易索引。
+ */
+private data class RoundEventsTarget(val matchId: String, val roundNumber: Int, val startTransactionIndex: Int) {
+    companion object {
+        /** 取得要求的目標。 */
+        fun of(request: HistoryRoundEventsRequestDto) = RoundEventsTarget(request.matchId, request.roundNumber, request.startTransactionIndex)
+
+        /** 取得回應的目標。 */
+        fun of(response: HistoryRoundEventsResponseDto) = RoundEventsTarget(response.matchId, response.roundNumber, response.startTransactionIndex)
+
+        /** 取得被丟棄回應的目標。任何一個欄位讀不出來時為 null。 */
+        fun of(reply: RejectedReply): RoundEventsTarget? = RoundEventsTarget(
+            matchId = reply.field(name = "matchId", deserializer = String.serializer()) ?: return null,
+            roundNumber = reply.field(name = "roundNumber", deserializer = Int.serializer()) ?: return null,
+            startTransactionIndex = reply.field(name = "startTransactionIndex", deserializer = Int.serializer()) ?: return null,
+        )
+    }
+}
+
+/**
+ * 單局桌況要求與回應共同的目標，用來核對回應是否屬於目前的要求。
+ *
+ * @property matchId 對局識別碼。
+ * @property roundNumber 局序號。
+ * @property position 局內位置。
+ */
+private data class RoundStateTarget(val matchId: String, val roundNumber: Int, val position: HistoryRoundPositionDto) {
+    companion object {
+        /** 取得要求的目標。 */
+        fun of(request: HistoryRoundStateRequestDto) = RoundStateTarget(request.matchId, request.roundNumber, request.position)
+
+        /** 取得回應的目標。 */
+        fun of(response: HistoryRoundStateResponseDto) = RoundStateTarget(response.matchId, response.roundNumber, response.position)
+
+        /** 取得被丟棄回應的目標。任何一個欄位讀不出來時為 null。 */
+        fun of(reply: RejectedReply): RoundStateTarget? = RoundStateTarget(
+            matchId = reply.field(name = "matchId", deserializer = String.serializer()) ?: return null,
+            roundNumber = reply.field(name = "roundNumber", deserializer = Int.serializer()) ?: return null,
+            position = reply.field(name = "position", deserializer = HistoryRoundPositionDto.serializer()) ?: return null,
+        )
     }
 }
