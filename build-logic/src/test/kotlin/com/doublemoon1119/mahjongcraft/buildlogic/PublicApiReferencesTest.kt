@@ -143,9 +143,6 @@ class PublicApiReferencesTest {
                 includedNames.add("$PACKAGE.$name.api.**")
             }
 
-            kotlin {
-                jvmToolchain(17)
-            }
 
             $dependencies
             """.trimIndent() + "\n",

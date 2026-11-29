@@ -153,9 +153,6 @@ class PublicApiAbiPluginTest {
                 mavenCentral()
             }
 
-            kotlin {
-                jvmToolchain(17)
-            }
             """.trimIndent() + "\n",
         )
         writeSources(root, "src/main/kotlin")
@@ -183,7 +180,6 @@ class PublicApiAbiPluginTest {
 
             kotlin {
                 jvm()
-                jvmToolchain(17)
             }
             """.trimIndent() + "\n",
         )
