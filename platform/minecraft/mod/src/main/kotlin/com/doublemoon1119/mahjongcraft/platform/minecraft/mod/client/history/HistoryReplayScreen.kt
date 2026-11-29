@@ -790,6 +790,21 @@ internal class HistoryReplayScreen(
         return bounds.x + bounds.width * fraction to bounds.y + bounds.height / 2.0
     }
 
+    /** 自由視角時拖曳轉動的角度，讓自動測試確認場景拖曳的效果。 */
+    val sceneYawOffset: Float get() = yawOffset
+
+    /**
+     * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。
+     *
+     * @return 場景中央的水平與垂直座標。不是自由視角，或中央被結算卡片蓋住時為 null。
+     */
+    fun sceneDragPoint(): Pair<Double, Double>? {
+        val scene = layout.scene
+        val x = scene.x + scene.width / 2.0
+        val y = scene.y + scene.height / 2.0
+        return (x to y).takeIf { viewSeat == null && isOverScene(x, y) }
+    }
+
     /** 開啟可見性子頁，帶入目前各家的名稱與視角。 */
     fun openVisibility() {
         val state = session.controller.state.value.replay?.state ?: return

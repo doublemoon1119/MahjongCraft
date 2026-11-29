@@ -271,6 +271,24 @@ class HistoryScreenController internal constructor(
 
     override fun automationReplayProgressPoint(step: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.progressPoint(step)
 
+    override fun automationReplayScene(): Triple<Double, Double, Float>? {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return null
+        val (x, y) = replay.sceneDragPoint() ?: return null
+        return Triple(x, y, replay.sceneYawOffset)
+    }
+
+    override fun automationExpandRoundStateWall(expanded: Boolean): Boolean {
+        val state = Minecraft.getInstance().screen as? HistoryRoundStateScreen ?: return false
+        state.setWallExpanded(expanded)
+        return true
+    }
+
+    override fun automationRoundStateScrollbar(): Triple<Double, Double, Double>? {
+        val state = Minecraft.getInstance().screen as? HistoryRoundStateScreen ?: return null
+        val (x, y) = state.scrollbarThumbPoint() ?: return null
+        return Triple(x, y, state.scrollOffset)
+    }
+
     override fun automationClose() {
         active?.close()
     }

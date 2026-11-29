@@ -106,6 +106,28 @@ interface HistoryScreenAutomation {
      */
     fun automationReplayProgressPoint(step: Int): Pair<Double, Double>?
 
+    /**
+     * 回放畫面可以按住轉動場景的位置與目前的轉動角度。
+     *
+     * @return 位置的水平、垂直座標與角度。不在回放畫面、不是自由視角或場景中央被蓋住時為 null。
+     */
+    fun automationReplayScene(): Triple<Double, Double, Float>?
+
+    /**
+     * 展開或收起單局桌況畫面的牌牆與保留牌。
+     *
+     * @param expanded 是否展開。
+     * @return 在單局桌況畫面而已切換時為 true。
+     */
+    fun automationExpandRoundStateWall(expanded: Boolean): Boolean
+
+    /**
+     * 單局桌況畫面捲軸滑塊的中心位置與目前的捲動量。
+     *
+     * @return 位置的水平、垂直座標與捲動量。不在單局桌況畫面或內容不需要捲動時為 null。
+     */
+    fun automationRoundStateScrollbar(): Triple<Double, Double, Double>?
+
     /** 結束牌譜瀏覽並關閉畫面。 */
     fun automationClose()
 }
