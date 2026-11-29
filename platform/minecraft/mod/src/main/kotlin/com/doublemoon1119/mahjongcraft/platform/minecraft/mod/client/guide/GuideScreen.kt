@@ -99,9 +99,10 @@ internal class GuideScreen(
     /** 上次建立畫面時的語言，用於偵測語言切換。 */
     private var language: Language = Language.getInstance()
 
-    /** 依目前尺寸、語言與世界配方重新建立控制項並排版，保留頁籤與捲動位置。 */
+    /** 依目前尺寸、語言與世界配方重新建立控制項並排版，保留頁籤與捲動位置。依舊版面開始的場景與捲軸拖曳一併結束。 */
     override fun init() {
         language = Language.getInstance()
+        draggingScene = null
         layout = GuideScreenLayout.of(width = width, height = height)
         minecraft?.let { recipes = GuideRecipes.find(it) }
         recipeIndex = recipeIndex.coerceIn(0, (recipes.size - 1).coerceAtLeast(0))
@@ -534,11 +535,6 @@ internal class GuideScreen(
         val index = draggingScene ?: return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
         yawOffsets[index] = ((yawOffsets[index] ?: 0f) + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
         return true
-    }
-
-    /** 結束場景的轉動拖曳；內容捲軸在重建時結束。 */
-    override fun endPointerDrags() {
-        draggingScene = null
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
