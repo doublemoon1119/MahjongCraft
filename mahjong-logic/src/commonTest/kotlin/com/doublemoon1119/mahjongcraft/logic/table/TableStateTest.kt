@@ -208,11 +208,12 @@ class TableStateTest {
         assertEquals(0, reset.comboCount)
     }
 
-    /** 本場數不能是負數；已是整數最大值時無法再連莊，不會繞成負數讓之後的本場付款被略過。 */
+    /** 本場數只能在 0 到上限之間；已達上限時無法再連莊或延續本場。 */
     @Test
-    fun `test combo count must not be negative or overflow`() {
+    fun `test combo count stays within its limit`() {
         assertFailsWith<IllegalArgumentException> { FakeTableStateFactory.create(players = fourPlayers, comboCount = -1) }
-        val state = FakeTableStateFactory.create(players = fourPlayers, comboCount = Int.MAX_VALUE)
+        assertFailsWith<IllegalArgumentException> { FakeTableStateFactory.create(players = fourPlayers, comboCount = TableState.MAX_COMBO_COUNT + 1) }
+        val state = FakeTableStateFactory.create(players = fourPlayers, comboCount = TableState.MAX_COMBO_COUNT)
 
         assertFailsWith<IllegalStateException> { state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
         assertFailsWith<IllegalStateException> {
@@ -221,6 +222,17 @@ class TableStateTest {
                 directive = RoundTransitionDirective.PassToNextSeat,
             )
         }
+    }
+
+    /** 局序號只能在 0 到上限之間；已達上限時無法再開下一局。 */
+    @Test
+    fun `test round serial stays within its limit`() {
+        assertFailsWith<IllegalArgumentException> {
+            FakeTableStateFactory.create(players = fourPlayers).copy(roundSerial = TableState.MAX_ROUND_COUNT + 1)
+        }
+        val state = FakeTableStateFactory.create(players = fourPlayers).copy(roundSerial = TableState.MAX_ROUND_COUNT)
+
+        assertFailsWith<IllegalStateException> { state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
     }
 
     /** 每開一局，本場局序都加一。連莊、過莊都一樣。 */

@@ -19,7 +19,7 @@ internal fun riichiComboBonusRonPoints(playerCount: Int): Int = RIICHI_COMBO_BON
  * @param comboCount 本場數。
  * @param pointsPerCombo 每一本場的點數。
  * @return 本場點數。
- * @throws IllegalStateException 乘積超出 [Int] 範圍時，例如存檔中的本場數極大。
+ * @throws IllegalStateException 乘積超出 [Int] 範圍時。
  */
 internal fun riichiComboPoints(comboCount: Int, pointsPerCombo: Int): Int = riichiPointsInIntRange(comboCount.toLong() * pointsPerCombo) {
     "Combo bonus of $comboCount combos"

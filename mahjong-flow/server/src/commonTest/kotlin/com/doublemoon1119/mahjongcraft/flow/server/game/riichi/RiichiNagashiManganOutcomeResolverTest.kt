@@ -80,7 +80,7 @@ class RiichiNagashiManganOutcomeResolverTest {
     }
 
     /**
-     * 驗證流局滿貫與本場收入各自在整數範圍內、合併後超出時以規則錯誤中止，不把繞回的點數寫進分數。
+     * 驗證流局滿貫與供託收入各自在整數範圍內、合併後超出時以規則錯誤中止，不把繞回的點數寫進分數。
      * 四家都是 0 點，舊分加變動的前後差與繞回的變動量相同，只檢查前後差看不出問題。
      */
     @Test
@@ -95,9 +95,8 @@ class RiichiNagashiManganOutcomeResolverTest {
         val table = FakeTableStateFactory.create(
             players = listOf(dealer) + others,
             config = module.config,
-            // 其他三家各付 715,827,800 點本場，合計 2,147,483,400 點，加上莊家滿貫 12,000 點後超出整數範圍。
-            comboCount = 7_158_278,
-            components = riichiTableComponents(potPoints = 0),
+            // 莊家收下 2,147,472,000 點供託，加上莊家滿貫 12,000 點後超出整數範圍。
+            components = riichiTableComponents(potPoints = 2_147_472_000),
         )
 
         assertFailsWith<RuleContractViolationException> { RiichiNagashiManganOutcomeResolver().resolve(table, module) }

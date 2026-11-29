@@ -58,17 +58,12 @@ class RiichiComboBonusTest {
         assertEquals(mapOf(seats.east.id to 200, seats.west.id to 200, seats.north.id to 200), payments)
     }
 
-    /** 本場數極大、乘出的點數超出整數範圍時拒絕，不付出繞回後看似正常的點數。 */
+    /** 乘出的本場點數超出整數範圍時拒絕，不回傳繞回後看似正常的點數。 */
     @Test
-    fun `test combo bonus that overflows is rejected`() {
-        val seats = Seats(winnerPao = null, drawn = true)
-        // 每家 50,000,000 × 100 點超出整數範圍，以整數相乘會繞回成 705,032,704 點。
-        val table = seats.table(comboCount = 50_000_000)
-        val resolution = module.declareTsumo(table, seats.winner)
-
-        assertFailsWith<IllegalStateException> {
-            module.resolveComboBonusPayments(tableState = table, winnerId = seats.winner.id, discarderId = null, resolution = resolution)
-        }
+    fun `test combo points that overflow are rejected`() {
+        // 50,000,000 × 100 點超出整數範圍，以整數相乘會繞回成 705,032,704 點。
+        assertFailsWith<IllegalStateException> { riichiComboPoints(comboCount = 50_000_000, pointsPerCombo = RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER) }
+        assertEquals(999_900, riichiComboPoints(comboCount = TableState.MAX_COMBO_COUNT, pointsPerCombo = RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER))
     }
 
     /** 驗證沒有手牌結算的自摸等價結果（流局滿貫）比照一般自摸分攤。 */

@@ -2371,6 +2371,9 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/SupplementalDrawR
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/TableState {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/logic/table/TableState$Companion;
+	public static final field MAX_COMBO_COUNT I
+	public static final field MAX_ROUND_COUNT I
 	public fun <init> (Lkotlin/uuid/Uuid;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;ILcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundPosition;IILcom/doublemoon1119/mahjongcraft/logic/table/TurnPhase;Lcom/doublemoon1119/mahjongcraft/logic/table/opening/WallOpening;Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallPhysicalLayout;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;ILjava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
 	public synthetic fun <init> (Lkotlin/uuid/Uuid;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;ILcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundPosition;IILcom/doublemoon1119/mahjongcraft/logic/table/TurnPhase;Lcom/doublemoon1119/mahjongcraft/logic/table/opening/WallOpening;Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallPhysicalLayout;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;ILjava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun advanceRound (Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundAdvancementResult;
@@ -2439,6 +2442,9 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/TableState {
 	public final fun playersInTurnOrderFrom (Lkotlin/uuid/Uuid;Ljava/util/Set;)Ljava/util/List;
 	public final fun relativeDirectionOf (Lkotlin/uuid/Uuid;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/TableState$Companion {
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot {

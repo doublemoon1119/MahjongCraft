@@ -26,7 +26,7 @@ import kotlin.uuid.Uuid
  * @property prevalentWind 當前的場風（圈風）。
  * @property roundNumber 當前的局數。
  * @property roundPosition 整場對局中的權威局位。既有場風與絕對局數欄位必須與它一致。
- * @property comboCount 連莊次數（日麻：本場數。台麻：連幾），不能是負數。
+ * @property comboCount 連莊次數（日麻：本場數。台麻：連幾），從 `0` 到 [MAX_COMBO_COUNT]。
  * @property currentPlayerIndex 目前輪到執行動作的玩家索引。
  * @property turnPhase 一局目前所處的階段。流程依它判斷玩家可以做什麼。
  * @property wallOpening 本局權威擲骰決定的牌牆開門位置。規則尚未支援開門流程時為 null。
@@ -42,7 +42,7 @@ import kotlin.uuid.Uuid
  * 私人授權不能寫入此集合。牌移動或更換持有人不清除公共證據，換局才清空。
  * @property revealedHandSettlements 本局流局 resolver 第一次計算出的公開手牌與等待牌資料。呈現流程只讀這份結果，
  * 每局重新開始時為空集合。
- * @property roundSerial 這一局是本場對局開始的第幾局，從 `0` 起算。每開一局加一，連莊與流局重來的局也算。
+ * @property roundSerial 這一局是本場對局開始的第幾局，從 `0` 起算，最多 [MAX_ROUND_COUNT]。每開一局加一，連莊與流局重來的局也算。
  * @property discardOrder 本局全桌打出的牌，依打出先後排列。各家牌河中的每張牌（包含被鳴走的）都剛好出現一次，
  * 每局重新開始時為空清單。
  * @property components 此對象攜帶的規則組件。
@@ -89,8 +89,8 @@ data class TableState(
         }
         require(roundPosition.prevalentWind == prevalentWind) { "prevalentWind must match roundPosition" }
         require(roundPosition.roundNumber == roundNumber) { "roundNumber must match roundPosition" }
-        require(roundSerial >= 0) { "roundSerial must not be negative" }
-        require(comboCount >= 0) { "comboCount must not be negative" }
+        require(roundSerial in 0..MAX_ROUND_COUNT) { "roundSerial must be between 0 and $MAX_ROUND_COUNT" }
+        require(comboCount in 0..MAX_COMBO_COUNT) { "comboCount must be between 0 and $MAX_COMBO_COUNT" }
         val discardedTileIds = players.flatMap { player -> player.discardPile.entries.map { it.tile.id } }
         require(discardOrder.size == discardedTileIds.size && discardOrder.toSet() == discardedTileIds.toSet()) {
             "discardOrder must list every discard exactly once"
@@ -281,7 +281,7 @@ data class TableState(
      * @param seatOrder 下一局完整的座位順序。null 表示不換位。
      * @return 下一局初始化所需的權威資料。
      * @throws IllegalArgumentException 局位變化與下一任莊家矛盾、指定的莊家不在本桌或就是現任莊家，或座位順序不是本桌玩家的完整排列。
-     * @throws IllegalStateException 局序號或連莊次數已是 [Int] 的最大值，無法再加一時。
+     * @throws IllegalStateException 局序號或連莊次數已達上限（[MAX_ROUND_COUNT]、[MAX_COMBO_COUNT]），無法再加一時。
      */
     fun advanceRound(
         transition: MatchRoundTransition,
@@ -300,9 +300,9 @@ data class TableState(
                 RoundAdvancementResult(
                     players = nextPlayers,
                     dealerPlayerId = dealerPlayerId,
-                    roundSerial = incremented(roundSerial, "roundSerial"),
+                    roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT, name = "roundSerial"),
                     roundNumber = roundNumber,
-                    comboCount = incremented(comboCount, "comboCount"),
+                    comboCount = incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount"),
                     prevalentWind = prevalentWind,
                     roundPosition = roundPosition,
                 )
@@ -323,9 +323,9 @@ data class TableState(
                 RoundAdvancementResult(
                     players = nextPlayers,
                     dealerPlayerId = nextDealerPlayerId,
-                    roundSerial = incremented(roundSerial, "roundSerial"),
+                    roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT, name = "roundSerial"),
                     roundNumber = transition.nextPosition.roundNumber,
-                    comboCount = if (transition.continuesCombo) incremented(comboCount, "comboCount") else 0,
+                    comboCount = if (transition.continuesCombo) incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount") else 0,
                     prevalentWind = transition.nextPosition.prevalentWind,
                     roundPosition = transition.nextPosition,
                 )
@@ -337,12 +337,25 @@ data class TableState(
      * 把局數類的計數加一。
      *
      * @param value 目前的計數。
+     * @param maximum 計數的上限。
      * @param name 計數名稱，用於錯誤訊息。
      * @return 加一後的計數。
-     * @throws IllegalStateException 已經是 [Int] 的最大值時，例如存檔中的本場數極大。
+     * @throws IllegalStateException 已達上限時。
      */
-    private fun incremented(value: Int, name: String): Int {
-        check(value < Int.MAX_VALUE) { "$name cannot advance past $value" }
+    private fun incremented(value: Int, maximum: Int, name: String): Int {
+        check(value < maximum) { "$name cannot advance past $maximum" }
         return value + 1
+    }
+
+    /** 桌況計數的上限。 */
+    companion object {
+        /**
+         * 連莊次數的上限，遠大於實際對局會出現的次數。限制這個數值讓依本場數計算的點數與擺設都不會超出整數範圍，
+         * 例如存檔被改成極大的本場數時在載入就拒絕。
+         */
+        const val MAX_COMBO_COUNT: Int = 9_999
+
+        /** 一場對局局數的上限，遠大於實際對局會開的局數，讓局數相關的計數加一時不會超出整數範圍。 */
+        const val MAX_ROUND_COUNT: Int = 1_000_000
     }
 }
