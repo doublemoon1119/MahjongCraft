@@ -107,7 +107,7 @@ class DebugGameScenarioLoader(
      * @param playerId 發起指令的玩家識別碼。
      * @param scenarioId 已登記的情境識別碼。
      * @param presentationCount 要重建的呈現次數。
-     * @return 載入成功或拒絕原因。對局排除標記與已提交狀態不因後續失敗回復。
+     * @return 載入成功或拒絕原因。情境建立或驗證失敗時不排除原對局；換上之後的呈現失敗不回復排除標記與已提交狀態。
      */
     private suspend fun loadAndRepeatPresentation(
         playerId: Uuid,
@@ -172,10 +172,10 @@ class DebugGameScenarioLoader(
                 requireNotNull(currentGame) { "The table does not have a running game" }
                 require(!currentGame.isMatchOver) { "The game has already ended" }
                 if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
-                exclusions.exclude(currentGame.matchId)
-                val context = DebugGameScenarioContext(currentGame, playerId, componentRegistry)
-                val result = scenario.build(context).continueAutomaticControls(currentGame).withRuleFlowConfig()
-                validator.validate(context, result)
+                val result = excludingAfterSuccess(matchId = currentGame.matchId, exclusions = exclusions) {
+                    val context = DebugGameScenarioContext(currentGame, playerId, componentRegistry)
+                    scenario.build(context).continueAutomaticControls(currentGame).withRuleFlowConfig().also { validator.validate(context, it) }
+                }
                 result.game to result
             }
             if (loaded != null) return loaded
@@ -223,3 +223,14 @@ class DebugGameScenarioLoader(
         val PRESENTATION_POLL_INTERVAL: Duration = 50.milliseconds
     }
 }
+
+/**
+ * 建立要換上的內容，成功後才把原對局排除在事件派送之外。建立失敗時原對局照常派送事件，例如情境無法替這一桌開出新的一局。
+ *
+ * @param T 建立的內容。
+ * @param matchId 要換掉的原對局。
+ * @param exclusions 不再派送事件的對局。
+ * @param build 建立並驗證要換上的內容。
+ * @return [build] 的結果。
+ */
+internal inline fun <T> excludingAfterSuccess(matchId: Uuid, exclusions: GameEventExclusions, build: () -> T): T = build().also { exclusions.exclude(matchId) }
