@@ -9,6 +9,9 @@ object TaiwanPaymentCalculator {
     /**
      * 計算自摸三家付款或放槍者單獨付款。特殊花胡亦使用相同的付款結構。
      *
+     * 每台點數很高又連莊非常多次時，付款可能超出整數範圍，例如每台 1,000,000 點、連莊上千次。這時拒絕計算，對局以規則錯誤中止，
+     * 不付出繞回的點數。
+     *
      * @param config 底分與每台分數。
      * @param playerIds 四位玩家的不同識別碼。
      * @param winnerId 收款玩家。
@@ -17,6 +20,7 @@ object TaiwanPaymentCalculator {
      * @param dealerStreak 目前已連莊次數，初莊為0。
      * @param discarderId 單獨付款者。自摸或八仙過海為null，七搶一為被搶花者。
      * @return 贏家總收入與每位付款者金額。
+     * @throws IllegalArgumentException 參數不合法，或付款超出整數範圍時。
      */
     fun calculate(
         config: TaiwanScoreConfig,
