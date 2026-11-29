@@ -22,8 +22,9 @@ import org.jetbrains.kotlin.psi.KtTypeParameterListOwner
  * 檢查 KDoc 的 `@param` 與 `@property` 標籤與宣告一致。
  *
  * - 類別 KDoc 以 `@property` 記錄主要建構子中的 `val`／`var` 參數，以 `@param` 記錄其他建構子參數。
+ * - 類別 KDoc 可以用 `@property` 記錄類別本體的屬性，包含與不帶 `val`／`var` 的建構子參數同名的屬性。
  * - 函式與次要建構子以 `@param` 記錄參數。型別參數可以用 `@param` 記錄，但不要求。
- * - 標籤名稱必須存在，順序必須與參數的宣告順序一致。
+ * - 標籤名稱必須存在，順序必須與參數的宣告順序一致。同一種標籤不能重複記錄同一個名稱。
  * - 寫了任何參數標籤的 KDoc 必須記錄每一個參數。覆寫的建構子屬性沿用被覆寫宣告的說明，可以不寫。
  *
  * @param config 規則的 detekt 設定。
@@ -70,12 +71,15 @@ class KDocParameterTagsRule(
         val typeParameterNames = (declaration as? KtTypeParameterListOwner)?.typeParameters.orEmpty().mapNotNull { it.name }.toSet()
         val bodyPropertyNames = (declaration as? KtClass)?.body?.properties.orEmpty().mapNotNull(KtProperty::getName).toSet()
         val documentedParameters = mutableListOf<String>()
+        val seenTags = mutableSetOf<ParameterTag>()
         tags.forEach { tag ->
             val name = tag.subject
             val isProperty = tag.name == PROPERTY_TAG
             val parameter = parameters.firstOrNull { it.name == name }
             when {
                 name == null -> report(comment, "A KDoc @${tag.name} tag must name what it documents.")
+                !seenTags.add(tag) -> report(comment, "The KDoc documents '$name' with @${tag.name} more than once.")
+                isProperty && name in bodyPropertyNames && parameter?.hasValOrVar() != true -> Unit
                 parameter != null -> {
                     val expectsProperty = isClass && parameter.hasValOrVar()
                     if (isProperty != expectsProperty) {
@@ -85,7 +89,6 @@ class KDocParameterTagsRule(
                     documentedParameters += name
                 }
                 !isProperty && name in typeParameterNames -> Unit
-                isProperty && name in bodyPropertyNames -> Unit
                 else -> report(comment, "The KDoc documents '$name', which ${declarationDescription(declaration)} does not declare.")
             }
         }

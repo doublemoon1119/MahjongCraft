@@ -60,9 +60,58 @@ class KDocParameterTagsRuleTest {
              * @property fifth fifth.
              */
             data class Many(val first: Int, val second: Int, val third: Int, val fourth: Int, val fifth: Int)
+
+            /**
+             * A constructor parameter and a body property with the same name.
+             *
+             * @param items source items.
+             * @property items copied items.
+             */
+            class Copied(items: List<Int>) {
+                val items: List<Int> = items.toList()
+            }
+
+            /**
+             * A constructor property and a body extension property with the same name.
+             *
+             * @property count count.
+             */
+            class Counted(private val count: Int) {
+                private val String.count: Int get() = length
+            }
         """.trimIndent()
 
         assertEquals(emptyList(), KDocParameterTagsRule().lint(source).map { it.message })
+    }
+
+    /** 同一種標籤重複記錄同一個名稱時回報，即使名稱對得上參數。 */
+    @Test
+    fun `reports a tag that documents the same name twice`() {
+        val source = """
+            /**
+             * Duplicated parameter.
+             *
+             * @param items source items.
+             * @param items copied items.
+             */
+            class Copied(items: List<Int>) {
+                val items: List<Int> = items.toList()
+            }
+
+            /**
+             * Duplicated property.
+             *
+             * @property id identifier.
+             * @property id identifier again.
+             */
+            class Identified(val id: String)
+        """.trimIndent()
+
+        val messages = KDocParameterTagsRule().lint(source).map { it.message }
+
+        assertEquals(2, messages.size, messages.joinToString("\n"))
+        assertTrue(messages.any { "'items' with @param more than once" in it })
+        assertTrue(messages.any { "'id' with @property more than once" in it })
     }
 
     /** 名稱不存在、種類錯誤、順序錯誤（含覆寫屬性）與缺漏各回報一次。 */
