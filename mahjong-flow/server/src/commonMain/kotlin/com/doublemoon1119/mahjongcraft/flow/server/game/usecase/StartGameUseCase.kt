@@ -112,7 +112,6 @@ class StartGameUseCase(
                                         roomAdmission = room.admission,
                                         aiPlayerStrategyKeys = room.aiPlayerStrategyKeys,
                                         matchSeed = prepared.matchSeed,
-                                        openedRoundCount = 1,
                                     )
                                     ),
                             ),

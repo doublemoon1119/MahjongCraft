@@ -281,7 +281,7 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 驗證下一局的牌山由對局種子與目前已開局數衍生，換局後已開局數加一，讓之後每一局都使用不同的亂數。
+     * 驗證下一局的牌山由對局種子與下一局的局序號衍生，讓每一局都使用不同的亂數。
      */
     @Test
     fun `test advance round deals the next round from the match seed`() = runTest {
@@ -294,10 +294,10 @@ class AdvanceRoundUseCaseTest {
             config = config,
             roundNumber = 1,
             prevalentWind = Wind.EAST,
-        )
+        ).copy(roundSerial = 2)
         fixtures.setCompletedState(table)
         val seed = MatchSeed.fromByteArray(ByteArray(MatchSeed.SIZE_BYTES) { 9 })
-        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(matchSeed = seed, openedRoundCount = 3))
+        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(matchSeed = seed))
 
         val result = fixtures.useCase(gameId)
 
@@ -306,7 +306,7 @@ class AdvanceRoundUseCaseTest {
         val dealtTileIds = (newState.tileWall.getAllTiles() + newState.reservedWallTiles + newState.players.flatMap { it.hand.allTiles }).map { it.id }.toSet()
         val expectedTileIds = RiichiWallFactory(config).create(seed.roundRandomness(roundOrdinal = 3).wall).getAllTiles().map { it.id }.toSet()
         assertEquals(expectedTileIds, dealtTileIds)
-        assertEquals(4, fixtures.gameRepo.getGame(gameId)?.openedRoundCount)
+        assertEquals(3, newState.roundSerial)
         assertEquals(seed, fixtures.gameRepo.getGame(gameId)?.matchSeed)
     }
 
@@ -502,14 +502,13 @@ class AdvanceRoundUseCaseTest {
         assertEquals(TableState.MAX_ROUND_COUNT, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak)
     }
 
-    /** 驗證已開局數到達上限時，不開下一局，以對局進行錯誤回報，不寫入繞回的局數。 */
+    /** 驗證局序號到達上限時，不開下一局，以對局進行錯誤回報，不寫入繞回的局數。 */
     @Test
-    fun `test advance round reports an invalid progression when the opened round count is at its limit`() = runTest {
+    fun `test advance round reports an invalid progression when the round serial is at its limit`() = runTest {
         val fixtures = Fixtures()
-        val table = continuingTable()
+        val table = continuingTable().copy(roundSerial = TableState.MAX_ROUND_COUNT)
         fixtures.setCompletedState(table)
-        val before = checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openedRoundCount = TableState.MAX_ROUND_COUNT)
-        fixtures.gameRepo.setGame(before)
+        val before = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
         val result = fixtures.useCase(gameId)
 

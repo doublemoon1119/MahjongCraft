@@ -134,7 +134,6 @@ fun AuthoritativeStatePersistenceDto.toGames(
         matchId = parseCanonicalUuid(runtimeState.matchId),
         roomAdmission = runtimeState.roomAdmission.toDomain(),
         matchSeed = runtimeState.toMatchSeed(),
-        openedRoundCount = runtimeState.openedRoundCount,
         roundActivity = runtimeState.toRoundActivity(),
         inactiveRoundStreak = runtimeState.inactiveRoundStreak,
         offlinePauseElapsed = runtimeState.offlinePauseElapsed,

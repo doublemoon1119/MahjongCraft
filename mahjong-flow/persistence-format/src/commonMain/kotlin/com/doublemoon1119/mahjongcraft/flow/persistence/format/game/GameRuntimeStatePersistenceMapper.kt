@@ -33,7 +33,6 @@ fun Game.toRuntimeStatePersistenceDto(): GameRuntimeStatePersistenceDto = GameRu
     matchId = matchId.toString(),
     aiPlayerStrategyKeys = aiPlayerStrategyKeys.mapKeys { (playerId, _) -> playerId.toString() },
     matchSeed = matchSeed.toByteArray().toHexString(),
-    openedRoundCount = openedRoundCount,
     activePlayerIds = roundActivity.activePlayerIds.mapTo(mutableSetOf(), Uuid::toString),
     timedOutPlayerIds = roundActivity.timedOutPlayerIds.mapTo(mutableSetOf(), Uuid::toString),
     inactiveRoundStreak = inactiveRoundStreak,

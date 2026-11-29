@@ -191,7 +191,6 @@ class AdvanceRoundUseCase(
                     } else {
                         val continuation = decision as MatchProgressionDecision.ContinueMatch
                         val roundAdvancement = try {
-                            check(game.openedRoundCount < TableState.MAX_ROUND_COUNT) { "Opened round count cannot advance past ${TableState.MAX_ROUND_COUNT}" }
                             state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder)
                         } catch (error: Throwable) {
                             if (!failurePolicy.isIsolatable(error)) throw error
@@ -199,7 +198,7 @@ class AdvanceRoundUseCase(
                                 error = GameError.InvalidMatchProgression(gameId, error.stackTraceToString()),
                             )
                         }
-                        val randomness = roundRandomnessSource.roundRandomness(game.matchSeed, game.openedRoundCount)
+                        val randomness = roundRandomnessSource.roundRandomness(game.matchSeed, roundAdvancement.roundSerial)
                         val initializationResult = GameInitializer.startNextRound(
                             gameId = gameId,
                             roundAdvancement = roundAdvancement,
@@ -236,7 +235,6 @@ class AdvanceRoundUseCase(
                             tableState = newState,
                             enabledAutomaticControlIdsByPlayerId = emptyMap(),
                             automaticControlRevision = game.automaticControlRevision + 1L,
-                            openedRoundCount = game.openedRoundCount + 1,
                             roundActivity = RoundPlayerActivity(),
                             inactiveRoundStreak = inactiveRoundStreak,
                             pendingTransition = null,

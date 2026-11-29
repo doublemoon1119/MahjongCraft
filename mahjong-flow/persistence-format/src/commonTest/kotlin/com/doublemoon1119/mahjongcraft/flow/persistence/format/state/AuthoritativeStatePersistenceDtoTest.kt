@@ -234,11 +234,11 @@ class AuthoritativeStatePersistenceDtoTest {
         assertEquals(mapOf(playerId to "example:strategy"), restored.aiPlayerStrategyKeys)
     }
 
-    /** 驗證對局種子與已開局數會隨權威遊戲保存及恢復，伺服器重開後接著打仍使用同一串亂數。 */
+    /** 驗證對局種子會隨權威遊戲保存及恢復，伺服器重開後接著打仍使用同一串亂數。 */
     @Test
-    fun `match seed and opened round count round-trip`() {
+    fun `match seed round-trips`() {
         val seed = MatchSeed.fromByteArray(ByteArray(MatchSeed.SIZE_BYTES) { (it * 3).toByte() })
-        val game = Game(tableState = createGame(), flowConfig = GameFlowConfig(), matchSeed = seed, openedRoundCount = 5)
+        val game = Game(tableState = createGame(), flowConfig = GameFlowConfig(), matchSeed = seed)
         val state = createAuthoritativeStatePersistenceDto(
             rooms = emptyList(),
             games = listOf(game),
@@ -256,7 +256,6 @@ class AuthoritativeStatePersistenceDtoTest {
         ).getValue(game.id)
 
         assertEquals(seed, restored.matchSeed)
-        assertEquals(5, restored.openedRoundCount)
     }
 
     /** 驗證本局自動操作控制會隨權威遊戲保存及恢復。 */
