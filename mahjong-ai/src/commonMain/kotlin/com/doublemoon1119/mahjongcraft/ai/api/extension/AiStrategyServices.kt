@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
  *
  * - 建立策略時由 [MahjongAiStrategyDefinition.factory] 收到，策略可以保留它供之後每次決策使用。
  * - 所有方法都可能被不同對局同時呼叫，實作可跨執行緒使用。
+ * - 服務轉交給規則登記的轉換方式與對手模型工廠，它們同樣會被同時呼叫，見 [ExtensionGameActionAiHandler] 與 [OpponentModelDefinition]。
  */
 interface AiStrategyServices {
     /**
@@ -16,7 +17,7 @@ interface AiStrategyServices {
      *
      * @param snapshot 決策情境中的桌況快照。
      * @return 對局設定對應的規則模組。
-     * @throws IllegalArgumentException 對局設定對應的規則沒有登記時拋出。
+     * @throws IllegalStateException 對局設定對應的規則沒有登記時拋出，與規則登記表的契約相同。
      */
     fun ruleModule(snapshot: TableStateSnapshot): MahjongRuleModule<*>
 
