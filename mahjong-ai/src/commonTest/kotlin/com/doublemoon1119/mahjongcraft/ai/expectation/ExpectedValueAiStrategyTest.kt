@@ -496,6 +496,29 @@ class ExpectedValueAiStrategyTest {
         assertTrue(safestDama.expectedValue >= defaultDama.expectedValue, "safest $safestDama default $defaultDama")
     }
 
+    /** 假設的聽牌張數多於還沒看到的牌時，遠向聽手牌的和牌機率與期望值仍是有限值，機率介於 0 到 1。 */
+    @Test
+    fun `a typical wait larger than the unseen tiles keeps the estimate finite`() {
+        val self = player(
+            wind = Wind.SOUTH,
+            hand = hand(
+                tiles = listOf(m(1), m(4), m(7), p(2), p(5), p(8), s(3), s(6), s(9), Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.Red),
+                drawn = Tile.Honor.North,
+            ),
+        )
+        val context = context(fourPlayers(self), self)
+        val north = checkNotNull(self.hand.lastDrawn)
+        val discard = DecisionCandidate.Discard(tile = north, declaration = null, command = GameCommand.Discard(north.id))
+        val parameters = ExpectationParameters(typicalWaitTiles = 1000)
+
+        allLevels.forEach { level ->
+            val score = ExpectedValueEvaluator(level, parameters, ExpectationFixtures.module, ExpectationFixtures.opponentModel(level), context).scoreAll(listOf(discard)).single()
+
+            assertTrue(score.expectedValue.isFinite(), "$level expected value ${score.expectedValue}")
+            assertTrue(score.winProbability in 0.0..1.0, "$level win probability ${score.winProbability}")
+        }
+    }
+
     /** 剛好九種么九牌、其他牌也連不起來的手牌和牌機率很低，宣告途中流局。接近聽牌的手牌則繼續。 */
     @Test
     fun `an abortive draw is declared only for a hopeless hand`() = runTest {

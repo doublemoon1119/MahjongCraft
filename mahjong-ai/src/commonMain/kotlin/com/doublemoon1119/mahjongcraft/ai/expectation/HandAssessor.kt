@@ -283,7 +283,8 @@ internal class HandAssessor(
             .filter { kind -> unseen[kind] > 0 && advances(hand, kind, shanten) }
             .sumOf { unseen[it] }
         val firstAdvanceRate = advancingCount.toDouble() / unseen.total
-        val typicalRate = parameters.typicalWaitTiles.toDouble() / unseen.total
+        // 假設的聽牌張數不會多於還沒看到的牌，否則和牌機率會超過 1。
+        val typicalRate = minOf(parameters.typicalWaitTiles, unseen.total).toDouble() / unseen.total
         return HandAssessment(
             shanten = shanten,
             outlook = distantOutlook(
