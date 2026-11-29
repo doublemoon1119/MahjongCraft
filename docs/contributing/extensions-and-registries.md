@@ -449,9 +449,10 @@ in its own guide rather than extending this shared policy with platform-specific
     MahjongCraft type that no module's reference signatures list.
   - `verifyPublicApiUsage`, in each example module, fails when example code uses a MahjongCraft type
     outside the protected API. Examples show what third parties can do, so they follow the same limit.
-    It reads the compiled classes, annotations included, and checks types, not members. Code the
-    compiler copies into the example leaves no reference to its owner, so the check cannot see it: the
-    value of a `const val` and the body of an `inline` function.
+    It reads the compiled classes, including the annotations they keep, and checks types, not members.
+    It cannot see what the compiler leaves out of the classes: an annotation with `SOURCE` retention,
+    and code copied into the example without a reference to its owner, such as the value of a
+    `const val` or the body of an `inline` function.
 - Run `./gradlew checkKotlinAbi` with the intended platform target. The core target checks the loaded
   core modules; a platform target also checks its adapter's protected surfaces. New adapters exposing
   protected APIs must apply the convention and add reference signatures.

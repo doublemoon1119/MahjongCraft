@@ -74,7 +74,7 @@ class CompactReplayCapacityTest {
      * ./gradlew -PmahjongcraftTarget=core :mahjong-flow:mahjong-flow-server:jvmTest --tests "*CompactReplayCapacityTest*" --info
      *
      * # bash
-     * MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core :mahjong-flow:mahjong-flow-server:jvmTest      *     --tests "*CompactReplayCapacityTest*" --info
+     * MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core :mahjong-flow:mahjong-flow-server:jvmTest --tests "*CompactReplayCapacityTest*" --info
      * ```
      */
     @Test
