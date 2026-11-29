@@ -211,6 +211,27 @@ class ServerStopRunnerTest {
         assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
     }
 
+    /** 一個最後收尾步驟卡住到逾時，之後的最後收尾步驟仍各自執行。 */
+    @Test
+    fun `a stuck final step does not skip the final steps after it`() {
+        val log = mutableListOf<String>()
+
+        val unfinished = executor.submit<List<String>> {
+            runner.run(
+                steps = emptyList(),
+                finalSteps = listOf(
+                    StopStep("stuck final") { awaitCancellation() },
+                    StopStep("detach") { log += "detach" },
+                    StopStep("clear") { log += "clear" },
+                ),
+                finalTimeout = 200.milliseconds,
+            )
+        }
+
+        assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("detach", "clear"), log)
+    }
+
     /** 步驟依清單順序執行。單一步驟失敗只回報該步驟，之後的步驟照常執行。 */
     @Test
     fun `steps run in order and a failing step does not stop the rest`() {

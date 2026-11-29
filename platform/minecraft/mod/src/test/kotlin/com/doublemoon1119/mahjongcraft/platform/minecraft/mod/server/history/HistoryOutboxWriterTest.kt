@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -208,6 +209,40 @@ class HistoryOutboxWriterTest {
         release.complete(Unit)
         holder.join()
 
+        writer.attach(path)
+        assertNull(writer.lastError)
+        writer.detach()
+    }
+
+    /**
+     * 接上中的 session 卡在資料庫工作時結束 session，不等待那項工作。工作返回後不發布連線，之後可以接上新的 session。
+     */
+    @Test
+    fun `releasing a session does not wait for work stuck while attaching`() = runBlocking {
+        val coordinator = HistoryRetentionCoordinator()
+        val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
+        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Default) {
+            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                holding.complete(Unit)
+                release.await()
+            }
+        }
+        holding.await()
+        val attaching = async(Dispatchers.Default) { writer.attach(path) }
+        withTimeout(5.seconds) {
+            while (writer.currentSessionId == null) delay(10.milliseconds)
+        }
+
+        withTimeout(1.seconds) { writer.releaseSession() }
+        assertNull(writer.currentSessionId)
+        release.complete(Unit)
+        holder.join()
+
+        assertFalse(attaching.await())
+        assertFalse(writer.status().databaseConnected)
         writer.attach(path)
         assertNull(writer.lastError)
         writer.detach()

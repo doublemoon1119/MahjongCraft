@@ -112,7 +112,12 @@ class HistoryOutboxWriter(
     /** 目前管理工作所屬協程，detach 時取消並等待其停止。 */
     @Volatile private var managementJob: Job? = null
 
-    /** 目前存檔 session 識別碼。重連不改變，切換存檔時失效。 */
+    /**
+     * 目前存檔 session 識別碼。重連不改變，切換存檔時失效。
+     *
+     * - [releaseSession] 不等待 session 鎖就清除它，持有鎖的工作在 I/O 返回後發現 session 已結束，不再發布連線或背景工作。
+     * - 為 null 時留下的連線或背景工作都屬於已結束的 session，下一次接上時一併清除。
+     */
     @Volatile var currentSessionId: Uuid? = null
         private set
 
@@ -684,7 +689,8 @@ class HistoryOutboxWriter(
         cachedStorageSnapshot = null
         attemptedStoragePolicy = null
         lastError = null
-        if (open(HistoryDatabasePath.resolve(server))) HistoryRetryResult.Reconnected else HistoryRetryResult.Failed
+        val sessionId = currentSessionId ?: return@withLock HistoryRetryResult.Failed
+        if (open(HistoryDatabasePath.resolve(server), sessionId)) HistoryRetryResult.Reconnected else HistoryRetryResult.Failed
     }
 
     /**
@@ -701,8 +707,11 @@ class HistoryOutboxWriter(
      * @param server 正式 session 的平台實例。測試可為 null。
      */
     private suspend fun attachSession(path: Path, server: MinecraftServer?) = sessionMutex.withLock {
-        check(currentSessionId == null && worker == null && database == null) { "History writer is already attached" }
-        currentSessionId = Uuid.random()
+        check(currentSessionId == null) { "History writer is already attached" }
+        // 已結束的 session 可能因工作卡在 I/O 而沒有清完，接上新 session 前先清除。
+        resetSession()
+        val sessionId = Uuid.random()
+        currentSessionId = sessionId
         synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
         attachedServer = server
         cachedStorageSnapshot = null
@@ -716,17 +725,21 @@ class HistoryOutboxWriter(
         archiveService.resetSession()
         store.applyHistoryStorageAvailability(true)
         retentionCoordinator.apply(configState.current.history.retentionPolicy())
-        open(path)
+        open(path, sessionId)
     }
 
     /**
      * 開啟、驗證並對帳。失敗時保留原資料與有效記錄政策，並暫停記錄新的歷史事件。
      *
+     * 每段 I/O 返回後確認 [sessionId] 仍是目前 session。session 已結束時不發布連線與背景工作，背景工作也在 session
+     * 結束後停止，不把之後的事件寫進這個資料庫。
+     *
      * @param path 歷史資料庫檔案位置。
+     * @param sessionId 開啟資料庫的 session。
      * @return 是否成功建立背景寫入 session。
      */
     @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
-    private suspend fun open(path: Path): Boolean {
+    private suspend fun open(path: Path, sessionId: Uuid): Boolean {
         val opened = try {
             withContext(dispatchers.io) { SqliteHistoryDatabase.open(path) }
         } catch (cancelled: CancellationException) {
@@ -737,6 +750,7 @@ class HistoryOutboxWriter(
             store.applyHistoryStorageAvailability(false)
             return false
         }
+        if (currentSessionId != sessionId) return false
         database = opened
         try {
             withContext(dispatchers.io) {
@@ -765,12 +779,16 @@ class HistoryOutboxWriter(
             connected = false
             return false
         }
+        if (currentSessionId != sessionId) {
+            database = null
+            return false
+        }
         connected = true
         worker = CoroutineScope(SupervisorJob() + dispatchers.io).launch {
             var retryDelay = INITIAL_RETRY_DELAY
             var maintenanceMark = TimeSource.Monotonic.markNow()
             var lastPolicy: HistoryRetentionPolicy? = null
-            while (true) {
+            while (currentSessionId == sessionId) {
                 try {
                     val wrote = retentionCoordinator.withPolicy { policy ->
                         val pressure = measured(HistoryWriterStage.DISK_USAGE) { opened.measureDiskUsage() }.totalBytes > policy.maxDiskBytes
@@ -867,13 +885,20 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 不做最後寫入，直接結束目前 session 並回到未接上的狀態。關服收尾逾時後使用。
+     * 不做最後寫入，直接結束目前 session 並回到未接上的狀態。關服收尾逾時後使用，不等待 session 鎖。
      *
-     * 尚未寫入資料庫的事件仍留在權威存檔的待寫佇列，下次接上時繼續寫入。已經解除接線時不做任何事。
+     * - 尚未寫入資料庫的事件仍留在權威存檔的待寫佇列，下次接上時繼續寫入。
+     * - 其他工作持有 session 鎖（例如卡在資料庫 I/O）時只結束 session。那項工作返回後不再發布連線，
+     *   留下的欄位在下一次接上時清除。
      */
-    suspend fun releaseSession() = sessionMutex.withLock {
-        if (currentSessionId == null && worker == null && database == null) return@withLock
-        resetSession()
+    fun releaseSession() {
+        currentSessionId = null
+        if (!sessionMutex.tryLock()) return
+        try {
+            resetSession()
+        } finally {
+            sessionMutex.unlock()
+        }
     }
 
     /** 取消背景工作並清除 session 欄位，不等待工作結束。 */

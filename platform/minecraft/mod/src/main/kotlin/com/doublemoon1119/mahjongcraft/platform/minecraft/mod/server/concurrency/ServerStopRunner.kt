@@ -44,9 +44,9 @@ class ServerStopRunner(
      * 依序執行關服收尾並等待它結束，最後一定執行 [finalSteps]。只能在伺服器主執行緒呼叫。
      *
      * @param steps 依序執行的收尾步驟。
-     * @param finalSteps 一般步驟結束或逾時取消之後，一定依序執行的收尾步驟。
+     * @param finalSteps 一般步驟結束或逾時取消之後，一定依序執行的收尾步驟。每一步各自計時，前一步逾時也照樣執行下一步。
      * @param timeout 等待一般步驟的上限。
-     * @param finalTimeout 等待最後收尾步驟的上限。
+     * @param finalTimeout 等待每一個最後收尾步驟的上限。
      * @return 失敗或未在時限內完成的步驟名稱，依步驟順序排列。全部完成時為空清單。
      */
     fun run(
@@ -54,7 +54,8 @@ class ServerStopRunner(
         finalSteps: List<StopStep> = emptyList(),
         timeout: Duration = STOP_TIMEOUT,
         finalTimeout: Duration = FINAL_STEP_TIMEOUT,
-    ): List<String> = runSequence(steps, timeout, "Server stop cleanup") + runSequence(finalSteps, finalTimeout, "Final server stop cleanup")
+    ): List<String> = runSequence(steps, timeout, "Server stop cleanup") +
+        finalSteps.flatMap { step -> runSequence(listOf(step), finalTimeout, "Final server stop cleanup") }
 
     /**
      * 在主執行緒協程依序執行一組步驟，超過時限時取消剩下的步驟。
@@ -107,7 +108,7 @@ class ServerStopRunner(
         /** 等待一般收尾步驟的預設上限。 */
         val STOP_TIMEOUT: Duration = 10.seconds
 
-        /** 等待最後收尾步驟的預設上限。這些步驟只做重設，正常很快結束。 */
+        /** 等待每一個最後收尾步驟的預設上限。這些步驟只做重設，正常很快結束。 */
         val FINAL_STEP_TIMEOUT: Duration = 5.seconds
 
         /** 逾時取消後，讓被取消的收尾回到主執行緒結束的時間。 */
