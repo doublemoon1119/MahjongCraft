@@ -506,7 +506,7 @@ class AdvanceRoundUseCaseTest {
     @Test
     fun `test advance round reports an invalid progression when the round serial is at its limit`() = runTest {
         val fixtures = Fixtures()
-        val table = continuingTable().copy(roundSerial = TableState.MAX_ROUND_COUNT)
+        val table = continuingTable().copy(roundSerial = TableState.MAX_ROUND_COUNT - 1)
         fixtures.setCompletedState(table)
         val before = checkNotNull(fixtures.gameRepo.getGame(gameId))
 

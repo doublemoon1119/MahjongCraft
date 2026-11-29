@@ -42,7 +42,7 @@ import kotlin.uuid.Uuid
  * 私人授權不能寫入此集合。牌移動或更換持有人不清除公共證據，換局才清空。
  * @property revealedHandSettlements 本局流局 resolver 第一次計算出的公開手牌與等待牌資料。呈現流程只讀這份結果，
  * 每局重新開始時為空集合。
- * @property roundSerial 這一局是本場對局開始的第幾局，從 `0` 起算，最多 [MAX_ROUND_COUNT]。每開一局加一，連莊與流局重來的局也算。
+ * @property roundSerial 這一局是本場對局開始的第幾局，從 `0` 起算，小於 [MAX_ROUND_COUNT]，所以一場最多開 [MAX_ROUND_COUNT] 局。每開一局加一，連莊與流局重來的局也算。
  * @property discardOrder 本局全桌打出的牌，依打出先後排列。各家牌河中的每張牌（包含被鳴走的）都剛好出現一次，
  * 每局重新開始時為空清單。
  * @property components 此對象攜帶的規則組件。
@@ -89,7 +89,7 @@ data class TableState(
         }
         require(roundPosition.prevalentWind == prevalentWind) { "prevalentWind must match roundPosition" }
         require(roundPosition.roundNumber == roundNumber) { "roundNumber must match roundPosition" }
-        require(roundSerial in 0..MAX_ROUND_COUNT) { "roundSerial must be between 0 and $MAX_ROUND_COUNT" }
+        require(roundSerial in 0 until MAX_ROUND_COUNT) { "roundSerial must be between 0 and ${MAX_ROUND_COUNT - 1}" }
         require(comboCount in 0..MAX_COMBO_COUNT) { "comboCount must be between 0 and $MAX_COMBO_COUNT" }
         val discardedTileIds = players.flatMap { player -> player.discardPile.entries.map { it.tile.id } }
         require(discardOrder.size == discardedTileIds.size && discardOrder.toSet() == discardedTileIds.toSet()) {
@@ -281,7 +281,7 @@ data class TableState(
      * @param seatOrder 下一局完整的座位順序。null 表示不換位。
      * @return 下一局初始化所需的權威資料。
      * @throws IllegalArgumentException 局位變化與下一任莊家矛盾、指定的莊家不在本桌或就是現任莊家，或座位順序不是本桌玩家的完整排列。
-     * @throws IllegalStateException 局序號或連莊次數已達上限（[MAX_ROUND_COUNT]、[MAX_COMBO_COUNT]），無法再加一時。
+     * @throws IllegalStateException 已開滿 [MAX_ROUND_COUNT] 局，或連莊次數已達 [MAX_COMBO_COUNT] 時。
      */
     fun advanceRound(
         transition: MatchRoundTransition,
@@ -300,7 +300,7 @@ data class TableState(
                 RoundAdvancementResult(
                     players = nextPlayers,
                     dealerPlayerId = dealerPlayerId,
-                    roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT, name = "roundSerial"),
+                    roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT - 1, name = "roundSerial"),
                     roundNumber = roundNumber,
                     comboCount = incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount"),
                     prevalentWind = prevalentWind,
@@ -323,7 +323,7 @@ data class TableState(
                 RoundAdvancementResult(
                     players = nextPlayers,
                     dealerPlayerId = nextDealerPlayerId,
-                    roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT, name = "roundSerial"),
+                    roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT - 1, name = "roundSerial"),
                     roundNumber = transition.nextPosition.roundNumber,
                     comboCount = if (transition.continuesCombo) incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount") else 0,
                     prevalentWind = transition.nextPosition.prevalentWind,

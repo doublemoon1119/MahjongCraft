@@ -224,15 +224,19 @@ class TableStateTest {
         }
     }
 
-    /** 局序號只能在 0 到上限之間；已達上限時無法再開下一局。 */
+    /** 一場最多開上限數量的局：倒數第二局還能開下一局，最後一局就不能再開。 */
     @Test
     fun `test round serial stays within its limit`() {
-        assertFailsWith<IllegalArgumentException> {
-            FakeTableStateFactory.create(players = fourPlayers).copy(roundSerial = TableState.MAX_ROUND_COUNT + 1)
-        }
-        val state = FakeTableStateFactory.create(players = fourPlayers).copy(roundSerial = TableState.MAX_ROUND_COUNT)
+        val base = FakeTableStateFactory.create(players = fourPlayers)
+        assertFailsWith<IllegalArgumentException> { base.copy(roundSerial = TableState.MAX_ROUND_COUNT) }
+        val secondToLast = base.copy(roundSerial = TableState.MAX_ROUND_COUNT - 2)
+        val last = base.copy(roundSerial = TableState.MAX_ROUND_COUNT - 1)
 
-        assertFailsWith<IllegalStateException> { state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
+        assertEquals(
+            expected = TableState.MAX_ROUND_COUNT - 1,
+            actual = secondToLast.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer).roundSerial,
+        )
+        assertFailsWith<IllegalStateException> { last.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
     }
 
     /** 賽程序號只能在 0 到上限之前，讓從一開始的絕對局數一定是正數，繞回的組合在建立時就被拒絕。 */
