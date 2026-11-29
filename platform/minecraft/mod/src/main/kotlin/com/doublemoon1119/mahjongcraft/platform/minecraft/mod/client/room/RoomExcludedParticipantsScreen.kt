@@ -270,6 +270,11 @@ internal class RoomExcludedParticipantsScreen(
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
+    /** 結束清單的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        scroll.endDrag()
+    }
+
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == 0) scroll.endDrag()
         return super.mouseReleased(mouseX, mouseY, button)

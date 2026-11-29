@@ -587,6 +587,11 @@ internal class HistoryRoundStateScreen(
         super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
+    /** 結束內容的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        dragging = false
+    }
+
     /**
      * 結束拖曳。
      *

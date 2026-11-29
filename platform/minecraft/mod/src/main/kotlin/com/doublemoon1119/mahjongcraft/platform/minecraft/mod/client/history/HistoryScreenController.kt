@@ -269,6 +269,8 @@ class HistoryScreenController internal constructor(
         return true
     }
 
+    override fun automationReplayProgressPoint(step: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.progressPoint(step)
+
     override fun automationClose() {
         active?.close()
     }

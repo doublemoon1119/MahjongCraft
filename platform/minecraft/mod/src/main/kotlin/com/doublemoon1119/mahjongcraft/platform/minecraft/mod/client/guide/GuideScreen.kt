@@ -536,6 +536,11 @@ internal class GuideScreen(
         return true
     }
 
+    /** 結束場景的轉動拖曳；內容捲軸在重建時結束。 */
+    override fun endPointerDrags() {
+        draggingScene = null
+    }
+
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             val wasDraggingScene = draggingScene != null

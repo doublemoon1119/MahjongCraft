@@ -215,6 +215,11 @@ class MahjongClientConfigScreen(
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
+    /** 結束設定列表的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        rowScroll.endDrag()
+    }
+
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         rowScroll.endDrag()
         return super.mouseReleased(mouseX, mouseY, button)

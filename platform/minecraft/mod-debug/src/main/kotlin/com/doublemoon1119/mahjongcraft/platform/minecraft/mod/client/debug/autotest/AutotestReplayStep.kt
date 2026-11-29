@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
 import org.koin.core.context.GlobalContext
+import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -19,6 +20,7 @@ import kotlin.time.Duration.Companion.seconds
  * - 從牌譜列表依序打開摘要、規則設定、單局事件、牌面與回放，在回放中跳到要檢查的步驟截圖。
  * - 每份測試牌譜照腳本產生，內容固定。
  * - 要看的步驟依回放中的事件種類找出，不寫死第幾步。
+ * - 第一局回放另外檢查拖曳進度條時切換全螢幕或改變視窗大小，舊的拖曳會結束。
  */
 internal object AutotestReplayStep : AutotestStep {
     override val id: String = "replay"
@@ -31,6 +33,7 @@ internal object AutotestReplayStep : AutotestStep {
         val ponRiichi = matchIds.getValue(HistoryFixtures.RIICHI_PON_RIICHI_IPPATSU_TSUMO)
         if (!context.browseMatch(ponRiichi)) return
         if (!context.replayRound(name = "pon-riichi-tsumo", round = 1, targets = PON_RIICHI_TARGETS)) return
+        if (!context.checkReplayDragsEndOnRebuild()) return
         automation().automationClose()
         if (!context.openAllMatches(matchIds.values)) return
         val ronDraw = matchIds.getValue(HistoryFixtures.RIICHI_RON_THEN_EXHAUSTIVE_DRAW)
@@ -148,6 +151,50 @@ internal object AutotestReplayStep : AutotestStep {
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
         screenshot("$name-panels")
         return check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))
+    }
+
+    /**
+     * 在回放畫面以真實的滑鼠與按鍵事件檢查：按住進度條時切換全螢幕或改變視窗大小，之後移動滑鼠不會換步；放開後重新按下
+     * 進度條可以照常換步。
+     *
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkReplayDragsEndOnRebuild(): Boolean {
+        val screen = client.screen
+        val stepCount = automation().automationSnapshot()?.replayTransactions?.size?.plus(1) ?: 0
+        if (!check("The replay has steps to drag across", screen != null && stepCount >= 3, describe())) return false
+        checkNotNull(screen)
+        val start = 1
+        val last = stepCount - 1
+        val moved = automation().automationReplayTo(start) &&
+            waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == start && it.replayStepReady } == true }
+        if (!check("The replay moves to step $start before dragging", moved, describe())) return false
+
+        /**
+         * 按住進度條的起點，執行版面重建，再把滑鼠拖到新版面的終點。
+         *
+         * @param name 檢查名稱。
+         * @param rebuild 重建版面的操作。
+         * @return 拖曳後步數不變時為 true。
+         */
+        fun dragAcross(name: String, rebuild: () -> Unit): Boolean {
+            val (pressX, pressY) = automation().automationReplayProgressPoint(start) ?: return check("The replay progress bar is shown before $name", false)
+            screen.mouseClicked(pressX, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            val pressed = automation().automationSnapshot()?.replayStep == start
+            rebuild()
+            val (dragX, dragY) = automation().automationReplayProgressPoint(last) ?: return check("The replay progress bar is shown after $name", false)
+            screen.mouseDragged(dragX, dragY, GLFW.GLFW_MOUSE_BUTTON_LEFT, dragX - pressX, dragY - pressY)
+            val step = automation().automationSnapshot()?.replayStep
+            screen.mouseReleased(dragX, dragY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            return check("A progress drag ends when $name", pressed && step == start, "step $step, ${describe()}")
+        }
+        if (!dragAcross("full screen is toggled") { screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0) }) return false
+        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!dragAcross("the window is resized") { screen.resize(client, screen.width, screen.height) }) return false
+        val (x, y) = automation().automationReplayProgressPoint(last) ?: return check("The replay progress bar is shown again", false)
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        return check("A new press on the progress bar moves the replay", automation().automationSnapshot()?.replayStep == last, describe())
     }
 
     /**

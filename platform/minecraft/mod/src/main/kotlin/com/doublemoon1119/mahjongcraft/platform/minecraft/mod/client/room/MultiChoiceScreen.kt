@@ -184,6 +184,11 @@ internal class MultiChoiceScreen(
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
+    /** 結束選項清單的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        scroll.endDrag()
+    }
+
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val handled = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.dragging
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) scroll.endDrag()

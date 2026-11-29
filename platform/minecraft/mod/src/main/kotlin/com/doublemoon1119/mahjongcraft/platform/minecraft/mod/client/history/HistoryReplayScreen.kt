@@ -777,6 +777,19 @@ internal class HistoryReplayScreen(
         return seats.getOrNull(index)?.yaw?.minus(HALF_TURN) ?: (HistoryReplayScene.VIEW_YAW + yawOffset)
     }
 
+    /**
+     * 目前版面中進度條上代表指定步數的位置，讓自動測試以真實的滑鼠事件操作進度條。
+     *
+     * @param step 步數。
+     * @return 位置的水平與垂直座標。沒有回放步數時為 null。
+     */
+    fun progressPoint(step: Int): Pair<Double, Double>? {
+        val stepCount = session.controller.state.value.replay?.stepCount ?: return null
+        val bounds = layout.progress
+        val fraction = if (stepCount <= 1) 0.0 else step.coerceIn(0, stepCount - 1).toDouble() / (stepCount - 1)
+        return bounds.x + bounds.width * fraction to bounds.y + bounds.height / 2.0
+    }
+
     /** 開啟可見性子頁，帶入目前各家的名稱與視角。 */
     fun openVisibility() {
         val state = session.controller.state.value.replay?.state ?: return

@@ -516,11 +516,16 @@ class RoomScreen(
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        endPointerDrags()
+        return super.mouseReleased(mouseX, mouseY, button)
+    }
+
+    /** 結束設定頁、對局資訊與成員清單的捲軸拖曳。 */
+    override fun endPointerDrags() {
         settingsPage.mouseReleased()
         playingInfoDragPlayer?.let { infoScroll(it).endDrag() }
         playingInfoDragPlayer = null
         memberScroll.endDrag()
-        return super.mouseReleased(mouseX, mouseY, button)
     }
 
     /** 下拉清單展開時不讓底層元件排入提示框。 */

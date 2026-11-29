@@ -98,6 +98,14 @@ interface HistoryScreenAutomation {
      */
     fun automationShowReplayPanels(shown: Boolean): Boolean
 
+    /**
+     * 回放畫面目前版面中，進度條上代表指定步數的位置。
+     *
+     * @param step 步數。
+     * @return 位置的水平與垂直座標。不在回放畫面時為 null。
+     */
+    fun automationReplayProgressPoint(step: Int): Pair<Double, Double>?
+
     /** 結束牌譜瀏覽並關閉畫面。 */
     fun automationClose()
 }
