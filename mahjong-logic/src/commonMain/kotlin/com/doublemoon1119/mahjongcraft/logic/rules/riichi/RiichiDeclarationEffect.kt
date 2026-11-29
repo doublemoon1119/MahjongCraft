@@ -23,7 +23,7 @@ fun riichiDeclarationEffect(
     discardResult: Hand.DiscardResult,
 ): DeclarationDiscardEffect {
     val potPoints = tableState.riichiPotPoints()
-    require(potPoints <= Int.MAX_VALUE - RIICHI_STICK_POINTS) { "Riichi pot points overflow" }
+    require(potPoints <= RIICHI_MAX_POT_POINTS - RIICHI_STICK_POINTS) { "Riichi pot points cannot exceed $RIICHI_MAX_POT_POINTS" }
     val declaration = RiichiDeclaration(
         kind = if (tableState.isRiichiFirstGoAround(player)) RiichiDeclarationKind.DOUBLE_RIICHI else RiichiDeclarationKind.RIICHI,
         discardTileId = discardResult.tile.id,

@@ -166,16 +166,17 @@ class RiichiRuleModuleTest {
         assertEquals(RIICHI_STICK_POINTS, effect.cost)
     }
 
-    /** 供託再加一根立直棒會超出整數範圍時拒絕宣告，不產生效果。 */
+    /** 供託再加一根立直棒會超出上限時拒絕宣告，不產生效果；超出上限的供託本身也無法放上桌況。 */
     @Test
-    fun `riichi declaration rejects a pot that would overflow`() {
+    fun `riichi declaration rejects a pot that would exceed its limit`() {
         val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val discardResult = Hand(lastDrawn = discardedTile).discardById(discardedTile.id)!!
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
         val table = FakeTableStateFactory.create(players = listOf(player), config = module.config, components = riichiTableComponents(potPoints = 0))
-            .let { it.copy(components = it.components.with(RiichiTableComponents.POT_POINTS, Int.MAX_VALUE / 1000 * 1000)) }
+            .let { it.copy(components = it.components.with(RiichiTableComponents.POT_POINTS, RIICHI_MAX_POT_POINTS)) }
 
         assertFailsWith<IllegalArgumentException> { riichiDeclarationEffect(table, player, discardResult) }
+        assertFailsWith<IllegalArgumentException> { table.components.with(RiichiTableComponents.POT_POINTS, RIICHI_MAX_POT_POINTS + RIICHI_STICK_POINTS) }
     }
 
     /**

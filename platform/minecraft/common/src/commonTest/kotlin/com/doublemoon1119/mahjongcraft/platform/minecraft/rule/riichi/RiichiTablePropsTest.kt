@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_MAX_POT_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -162,7 +163,7 @@ class RiichiTablePropsTest {
     fun `the dealer corner shows at most a fixed number of sticks`() {
         val step = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
         val manyCombos = state(comboCount = TableState.MAX_COMBO_COUNT, stickPotCount = 3)
-        val fewCombos = state(comboCount = 2, stickPotCount = 2_000_000)
+        val fewCombos = state(comboCount = 2, stickPotCount = RIICHI_MAX_POT_POINTS / RIICHI_STICK_POINTS)
 
         assertEquals(List(RiichiTableProps.MAX_CORNER_STICKS) { "100" }, cornerVariants(manyCombos))
         assertEquals(listOf("100", "100") + List(RiichiTableProps.MAX_CORNER_STICKS - 2) { "1000" }, cornerVariants(fewCombos))

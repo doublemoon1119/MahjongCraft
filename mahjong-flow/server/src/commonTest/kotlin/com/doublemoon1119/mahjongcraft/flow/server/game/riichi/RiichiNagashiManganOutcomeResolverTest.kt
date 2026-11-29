@@ -79,24 +79,21 @@ class RiichiNagashiManganOutcomeResolverTest {
         assertEquals(25000 + 8900, outcome.settledTableState.players.first { it.id == achiever.id }.score)
     }
 
-    /**
-     * 驗證流局滿貫與供託收入各自在整數範圍內、合併後超出時以規則錯誤中止，不把繞回的點數寫進分數。
-     * 四家都是 0 點，舊分加變動的前後差與繞回的變動量相同，只檢查前後差看不出問題。
-     */
+    /** 驗證流局滿貫讓莊家的分數超出整數範圍時以規則錯誤中止，不把繞回的分數寫進桌況。 */
     @Test
-    fun `merged payments that overflow are a rule contract violation`() {
+    fun `a payment that overflows the score is a rule contract violation`() {
         val dealer = FakeMahjongPlayerFactory.create(
             initialSeat = Wind.EAST,
             discardPile = allYaochuuDiscardPile(),
-        ).copy(score = 0)
+        ).copy(score = Int.MAX_VALUE - 5_000)
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = 0)
         }
         val table = FakeTableStateFactory.create(
             players = listOf(dealer) + others,
             config = module.config,
-            // 莊家收下 2,147,472,000 點供託，加上莊家滿貫 12,000 點後超出整數範圍。
-            components = riichiTableComponents(potPoints = 2_147_472_000),
+            // 莊家再收滿貫 12,000 點後超出整數範圍。
+            components = riichiTableComponents(potPoints = 0),
         )
 
         assertFailsWith<RuleContractViolationException> { RiichiNagashiManganOutcomeResolver().resolve(table, module) }
