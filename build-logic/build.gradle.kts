@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.ktoml.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.asm)
+    implementation(libs.commonmark)
     testImplementation(kotlin("test"))
     testImplementation(gradleTestKit())
 }

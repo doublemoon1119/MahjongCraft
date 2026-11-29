@@ -139,6 +139,58 @@ class MarkdownLinkVerificationTest {
         assertEquals(listOf("README.md:5: #fenced"), brokenMarkdownLinks(root, markdownFiles(root)))
     }
 
+    /** 空行後縮排四格的程式碼範例不是參照定義，不檢查其中的連結。 */
+    @Test
+    fun `an indented code example is not a reference definition`() = withFixture { root ->
+        root.resolve("README.md").write(
+            """
+            # Root
+
+                [sample]: missing.md
+            """.trimIndent(),
+        )
+
+        assertEquals(emptyList(), brokenMarkdownLinks(root, markdownFiles(root)))
+    }
+
+    /** 參照定義的目標寫在下一行，或以角括號包住含空白的路徑時，同樣檢查目標。 */
+    @Test
+    fun `wrapped definitions and spaced targets in angle brackets are checked`() = withFixture { root ->
+        root.resolve("docs/my guide.md").write("# Guide\n")
+        root.resolve("README.md").write(
+            """
+            # Root
+            [wrapped]:
+              docs/missing.md
+            [spaced]: <docs/my guide.md>
+            [spaced gone]: <docs/my missing.md>
+            """.trimIndent(),
+        )
+
+        assertEquals(
+            listOf("README.md:3: docs/missing.md", "README.md:5: docs/my missing.md"),
+            brokenMarkdownLinks(root, markdownFiles(root)),
+        )
+    }
+
+    /** 底線式標題與 `#` 開頭的標題一樣產生錨點。 */
+    @Test
+    fun `setext headings produce anchors`() = withFixture { root ->
+        root.resolve("README.md").write(
+            """
+            Overview
+            ========
+
+            Details
+            -------
+
+            [overview](#overview) [details](#details) [missing](#nowhere)
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("README.md:7: #nowhere"), brokenMarkdownLinks(root, markdownFiles(root)))
+    }
+
     /** 建置輸出、執行目錄與 `docs/temp` 中的 Markdown 不在檢查範圍內。 */
     @Test
     fun `generated and temporary directories are skipped`() = withFixture { root ->

@@ -35,6 +35,8 @@ detekt = "2.0.0-alpha.6"
 kover = "0.9.11"
 # 讀取 class 檔，供公開 API 引用檢查比對泛型簽章。
 asm = "9.10.1"
+# 依 CommonMark 規格解析 Markdown，供文件連結檢查找出連結、參照定義、程式碼區塊與標題。
+commonmark = "0.32.0"
 
 # Minecraft build plugins
 # 可建置多個 Minecraft 版本的外掛；各 Minecraft 版本自己的依賴在 gradle/platform/minecraft/<版本>/versions.toml。
@@ -53,6 +55,7 @@ detekt-kotlin-analysis-api = { group = "dev.detekt", name = "detekt-kotlin-analy
 detekt-test = { group = "dev.detekt", name = "detekt-test", version.ref = "detekt" }
 kover-gradle-plugin = { group = "org.jetbrains.kotlinx", name = "kover-gradle-plugin", version.ref = "kover" }
 asm = { group = "org.ow2.asm", name = "asm", version.ref = "asm" }
+commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "commonmark" }
 
 # Kotlin ecosystem libraries
 kotlinx-coroutines = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
