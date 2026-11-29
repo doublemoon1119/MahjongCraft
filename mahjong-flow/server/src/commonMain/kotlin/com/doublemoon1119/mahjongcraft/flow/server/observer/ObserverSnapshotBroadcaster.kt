@@ -230,6 +230,7 @@ class ObserverSnapshotBroadcaster(
         if (game != null) {
             return ObserverSnapshot.OfGame(
                 game = visibilityPolicy.snapshotFor(game, observerId),
+                revision = state.gameRevisions.getValue(id),
                 ruleDecision = visibilityPolicy.ruleDecisionSnapshotFor(game, observerId),
                 handReadinessAnalysis = handReadinessVisibilityPolicy.snapshotFor(game, observerId),
                 aiPlayerIds = game.aiPlayerIds,

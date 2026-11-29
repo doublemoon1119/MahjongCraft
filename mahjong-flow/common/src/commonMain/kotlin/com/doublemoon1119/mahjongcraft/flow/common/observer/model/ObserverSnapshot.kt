@@ -24,12 +24,14 @@ sealed interface ObserverSnapshot {
      * 進行中的對局內容。
      *
      * @property game 依觀看政策裁切過的對局快照。
+     * @property revision 產生這份內容的權威對局版本。對局每次變動都會換成更大的版本，用來判斷收到的內容是否比手上的新。
      * @property ruleDecision 只向本人公開的規則選擇內容。沒有進行中的選擇步驟時為 `null`。
      * @property handReadinessAnalysis 只向該局參與者本人公開的目前手牌分析。沒有聽牌或規則不支援時為 `null`。
      * @property aiPlayerIds 由 AI 操控的玩家。對所有觀察者相同。
      */
     data class OfGame(
         val game: TableStateSnapshot,
+        val revision: Long,
         val ruleDecision: RuleDecisionSnapshot?,
         val handReadinessAnalysis: HandReadinessSnapshot? = null,
         val aiPlayerIds: Set<Uuid> = emptySet(),

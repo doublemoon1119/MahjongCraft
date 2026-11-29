@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloa
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
+import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -27,7 +28,8 @@ import kotlin.uuid.Uuid
  * - 目標玩家不在線或沒有可見快照時不送出。後續同步可取得最新狀態，但不補發這次動作事件。
  * - 對局結束時，場次參與者與記錄決策在交付前依已發布的權威狀態記下一次，不受個別封包是否送出影響。
  *
- * @property gameSnapshotRepository 玩家可見的對局快照來源。
+ * @property gameSnapshotRepository 已登記的對局觀察者。只用來判斷收件人是否觀察這場對局，送出的桌況不取自這裡。
+ * @property visibilityPolicy 依收件人裁切桌況的觀看政策，與主動同步使用同一個。
  * @property tableStateDelivery 統一檢查桌子來源並序列化桌況封包交付的邊界。
  * @property authoritativeStateStore 讀取仍存在的權威對局與歷史記錄資格。
  * @property serverHolder 目前伺服器與有效收件玩家。
@@ -39,6 +41,7 @@ import kotlin.uuid.Uuid
  */
 class GameEventPublisherImpl(
     private val gameSnapshotRepository: GameSnapshotRepository,
+    private val visibilityPolicy: GameVisibilityPolicy,
     private val tableStateDelivery: TableStateDelivery,
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val serverHolder: ServerHolder,
@@ -83,8 +86,11 @@ class GameEventPublisherImpl(
             ticket = ticket,
             prepare = {
                 val player = serverHolder.findPlayer(targetPlayerId) ?: return@prepareAndSend null
-                val snapshot = gameSnapshotRepository.getSnapshot(gameId, targetPlayerId) ?: return@prepareAndSend null
-                val game = authoritativeStateStore.getGame(gameId) ?: return@prepareAndSend null
+                gameSnapshotRepository.getSnapshot(gameId, targetPlayerId) ?: return@prepareAndSend null
+                // 桌況與版本從同一份權威狀態現算，和主動同步一致；快照倉庫的內容可能落後於權威狀態。
+                val state = authoritativeStateStore.state.value
+                val game = state.games[gameId] ?: return@prepareAndSend null
+                val snapshot = visibilityPolicy.snapshotFor(game, targetPlayerId)
                 val endedGame = game.takeIf { action is GameAction.MatchEnded }
                 val aiPlayerIds = game.aiPlayerIds
                 playerIdentities.send(targetPlayerId, snapshot.players.map { it.id }.filterNot { it in aiPlayerIds })
@@ -96,6 +102,7 @@ class GameEventPublisherImpl(
                         actorId = actorId.toString(),
                         action = action.toDto(networkRegistries),
                         snapshot = snapshot.toDto(networkRegistries),
+                        revision = state.gameRevisions.getValue(gameId),
                         aiPlayerIds = aiPlayerIds.map(Uuid::toString),
                         historyMatchId = endedGame?.matchId?.toString(),
                     ),

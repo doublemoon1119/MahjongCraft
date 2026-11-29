@@ -72,6 +72,7 @@ class ObserverSnapshotPacketSender(
                             payload = GameSnapshotSyncPayloadDto(
                                 gameId = id.toString(),
                                 snapshot = snapshot.game.toDto(networkRegistries),
+                                revision = snapshot.revision,
                                 aiPlayerIds = snapshot.aiPlayerIds.map { it.toString() },
                                 ruleDecision = snapshot.ruleDecision?.toDto(),
                                 handReadinessAnalysis = snapshot.handReadinessAnalysis?.let { readiness ->

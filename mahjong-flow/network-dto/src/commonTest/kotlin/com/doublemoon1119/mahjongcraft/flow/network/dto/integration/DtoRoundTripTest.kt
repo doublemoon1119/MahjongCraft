@@ -385,6 +385,7 @@ class DtoRoundTripTest {
             actorId = player.id.toString(),
             action = GameAction.Draw.toDto(registries),
             snapshot = snapshot.toDto(registries),
+            revision = 42L,
             aiPlayerIds = listOf(Uuid.random().toString()),
             historyMatchId = Uuid.random().toString(),
         )
@@ -419,6 +420,7 @@ class DtoRoundTripTest {
         val gamePayload = GameSnapshotSyncPayloadDto(
             gameId = gameSnapshot.id.toString(),
             snapshot = gameSnapshot.toDto(registries),
+            revision = 43L,
             aiPlayerIds = listOf(Uuid.random().toString()),
             handReadinessAnalysis = HandReadinessAnalysisDto(
                 ruleModuleId = "mahjongcraft:riichi",

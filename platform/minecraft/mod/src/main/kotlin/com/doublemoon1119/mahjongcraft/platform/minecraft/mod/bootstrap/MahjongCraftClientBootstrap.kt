@@ -388,6 +388,7 @@ class MahjongCraftClientBootstrap(
             stateStore.applyGameSnapshot(
                 gameId = Uuid.parse(payload.gameId),
                 snapshot = payload.snapshot.toDomain(networkRegistries),
+                revision = payload.revision,
                 aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
                 handReadinessAnalysis = payload.handReadinessAnalysis,
             )

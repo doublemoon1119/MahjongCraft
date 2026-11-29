@@ -89,13 +89,30 @@ class AuthoritativeStateStore(
     /** store 生命週期內下一筆含有效事實交易的通知序號。 */
     private var nextCommittedFactsSequence: Long = 1L
 
-    /** 目前狀態的內部存取捷徑。 */
+    /** 下一次對局變動時指定的版本。整個 store 共用，只會遞增。 */
+    private var nextGameRevision: Long = 1L
+
+    /** 目前狀態的內部存取捷徑。寫入時依對局是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。 */
     private var currentState: AuthoritativeStateSnapshot
         get() = mutableState.value
         set(value) {
             if (!isAvailable) throw AuthoritativeStateUnavailableException()
-            mutableState.value = value
+            mutableState.value = withGameRevisions(previous = mutableState.value, next = value)
         }
+
+    /**
+     * 為下一個狀態指定對局版本。新出現或實例改變的對局取得新的版本，其餘沿用原本的版本。
+     *
+     * @param previous 目前發布的狀態。
+     * @param next 即將發布的狀態。
+     * @return 帶有對局版本的下一個狀態。
+     */
+    private fun withGameRevisions(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): AuthoritativeStateSnapshot {
+        val revisions = next.games.mapValues { (id, game) ->
+            previous.gameRevisions[id]?.takeIf { previous.games[id] === game } ?: nextGameRevision++
+        }
+        return if (revisions == next.gameRevisions) next else next.copy(gameRevisions = revisions)
+    }
 
     /** 目前狀態是否包含尚未由平台保存的變更。 */
     private var dirty = false
@@ -345,8 +362,9 @@ class AuthoritativeStateStore(
                 terminalByMatchId = recording.terminalByMatchId + (id to HistoryRecordingTerminal(historyClock.now().toEpochMilliseconds(), false, transfer.venueId)),
             )
         }
-        currentState = state.copy(historyRecordingState = recording.copy(transfersByMatchId = emptyMap()))
-        dirty = currentState != state
+        val loaded = state.copy(historyRecordingState = recording.copy(transfersByMatchId = emptyMap()))
+        currentState = loaded
+        dirty = loaded != state
     }
 
     /**

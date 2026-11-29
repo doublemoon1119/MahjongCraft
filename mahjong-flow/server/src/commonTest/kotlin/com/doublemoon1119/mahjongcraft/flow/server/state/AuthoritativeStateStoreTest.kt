@@ -712,6 +712,27 @@ class AuthoritativeStateStoreTest {
         assertTrue(released)
     }
 
+    /** 對局只有本身變動時才取得新版本，其他對局或只改紀錄狀態的提交不改變它的版本。版本取自整個 store 遞增的序號。 */
+    @Test
+    fun `a game revision advances only when that game changes`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val first = FakeTableStateFactory.create()
+        val second = FakeTableStateFactory.create()
+        repository.setTableState(first)
+        repository.setTableState(second)
+        val initial = store.state.value.gameRevisions.getValue(first.id)
+
+        repository.updateGame(gameId = second.id) { current -> current!!.copy(isMatchOver = true) to Unit }
+        store.acknowledgeHistoryEvents(setOf(first.id to 0L))
+        assertEquals(initial, store.state.value.gameRevisions.getValue(first.id))
+
+        repository.updateGame(gameId = first.id) { current -> current!!.copy(isMatchOver = true) to Unit }
+        val changed = store.state.value.gameRevisions.getValue(first.id)
+        assertTrue(changed > initial)
+        assertTrue(changed > store.state.value.gameRevisions.getValue(second.id))
+    }
+
     /** 接收者丟出例外時，交易照常提交，並回報接收者的失敗。 */
     @Test
     fun `a failing listener does not undo the transaction`() = runTest {
