@@ -25,6 +25,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableL
  * - 莊家角落：先疊本場棒（百點，支數等於連莊數），再接著疊流局延續下來、尚未被收下的供託（千點）。
  *
  * 場上的供託總數包含這局宣告中的立直棒，所以延續供託的支數是總數扣掉目前立直中的人數。
+ *
+ * 角落最多擺 [MAX_CORNER_STICKS] 根，先擺本場棒，剩下的位置再擺延續供託。超過的棒子不擺，實際的本場數與供託點數不受影響。
  */
 object RiichiTableProps : TablePropDescriber {
     /** 本場棒的面額。 */
@@ -42,19 +44,21 @@ object RiichiTableProps : TablePropDescriber {
     /** 角落一疊每排最多的根數，排滿往上疊一層。 */
     internal const val STICKS_PER_ROW: Int = 4
 
+    /** 角落最多擺出的棒子數，共五層。 */
+    internal const val MAX_CORNER_STICKS: Int = STICKS_PER_ROW * 5
+
     /** 角落一疊相鄰兩根沿排列方向的間距（單位：方塊）。 */
     private const val CORNER_STICK_STEP: Double = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
 
     override fun describe(tableState: TableState, tileFaces: TablePropTileFaces): List<TablePropPlacement> {
-        val pooledStickCount = pooledStickCount(tableState)
+        val comboSticks = tableState.comboCount.coerceAtMost(MAX_CORNER_STICKS)
+        val pooledSticks = pooledStickCount(tableState).coerceAtMost(MAX_CORNER_STICKS - comboSticks)
         val dealerSeatIndex = tableState.dealerIndex
         return buildList {
             val stickGap = if ((tableState.config as? RiichiFamilyRuleConfig)?.buildsWall == false) WALLLESS_RIICHI_STICK_GAP else RIICHI_STICK_CLEARANCE_GAP
             riichiSeatIndices(tableState).mapTo(this) { seat -> riichiStick(seat, stickGap) }
-            repeat(tableState.comboCount) { stackIndex -> add(cornerStick(dealerSeatIndex, stackIndex, COMBO_STICK_VARIANT)) }
-            repeat(pooledStickCount) { poolIndex ->
-                add(cornerStick(dealerSeatIndex, tableState.comboCount + poolIndex, STICK_POT_VARIANT))
-            }
+            repeat(comboSticks) { stackIndex -> add(cornerStick(dealerSeatIndex, stackIndex, COMBO_STICK_VARIANT)) }
+            repeat(pooledSticks) { poolIndex -> add(cornerStick(dealerSeatIndex, comboSticks + poolIndex, STICK_POT_VARIANT)) }
         }
     }
 
@@ -64,7 +68,8 @@ object RiichiTableProps : TablePropDescriber {
      */
     override fun cornerWidth(tableState: TableState, seatIndex: Int): Double {
         if (seatIndex != tableState.dealerIndex) return 0.0
-        val cornerStickCount = tableState.comboCount + pooledStickCount(tableState)
+        // 兩者各自先限制再相加，極大的本場數或供託也不會讓加總繞回。
+        val cornerStickCount = tableState.comboCount.coerceAtMost(STICKS_PER_ROW) + pooledStickCount(tableState).coerceAtMost(STICKS_PER_ROW)
         return cornerStickCount.coerceAtMost(STICKS_PER_ROW) * CORNER_STICK_STEP
     }
 
