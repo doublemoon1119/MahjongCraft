@@ -40,7 +40,8 @@ Repository checks include README presence, Markdown links, release-train version
 platform runtimes provide, the JSON format boundary, sorted and used Minecraft language keys, and
 forbidden temporary-document references in source.
 `verifyModuleReadmes` checks that required files exist with the exact name, and `verifyMarkdownLinks` that
-relative links in tracked Markdown files reach an existing file and heading; neither validates prose or
+relative links reach an existing file and heading. The link check reads every `.md` file in the working
+tree, tracked or not, except build output, run directories and `docs/temp`. Neither validates prose or
 commands.
 
 ## Boundaries

@@ -63,6 +63,82 @@ class MarkdownLinkVerificationTest {
         )
     }
 
+    /** 參照式連結定義、三種連結標題寫法與單引號 HTML 屬性都會檢查；註腳不是連結。 */
+    @Test
+    fun `reference definitions, link titles and single-quoted attributes are checked`() = withFixture { root ->
+        root.resolve("docs/guide.md").write("# Guide\n")
+        root.resolve("README.md").write(
+            """
+            # Root
+            [double](docs/guide.md "Guide") [single](docs/guide.md 'Guide') [paren](docs/guide.md (Guide))
+            [double gone](docs/a.md "Title") [single gone](docs/b.md 'Title') [paren gone](docs/c.md (Title))
+            <a href='docs/guide.md'>guide</a> <img src='docs/d.png'>
+
+            [Guide link][guide] and [missing link][missing].
+            Text with a footnote.[^1]
+
+            [guide]: docs/guide.md "Guide"
+            [missing]: <docs/e.md> 'Missing'
+              [indented]: docs/f.md
+            [^1]: The footnote text, not a link target.
+            """.trimIndent(),
+        )
+
+        assertEquals(
+            listOf(
+                "README.md:3: docs/a.md",
+                "README.md:3: docs/b.md",
+                "README.md:3: docs/c.md",
+                "README.md:4: docs/d.png",
+                "README.md:10: docs/e.md",
+                "README.md:11: docs/f.md",
+            ),
+            brokenMarkdownLinks(root, markdownFiles(root)),
+        )
+    }
+
+    /** `~~~` 也是程式碼區塊；另一種符號或較短的符號不會結束區塊。 */
+    @Test
+    fun `tilde fences and mismatched fence markers keep code out of the check`() = withFixture { root ->
+        root.resolve("README.md").write(
+            """
+            # Root
+            ~~~
+            [tilde](missing-a.md)
+            ```
+            [backtick inside tilde](missing-b.md)
+            ~~~
+            ````markdown
+            ```
+            [shorter fence inside](missing-c.md)
+            ````
+              - item
+                ```
+                [indented](missing-d.md)
+                ```
+            [after](missing-e.md)
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("README.md:15: missing-e.md"), brokenMarkdownLinks(root, markdownFiles(root)))
+    }
+
+    /** 程式碼區塊中的標題不產生錨點，`~~~` 區塊也一樣。 */
+    @Test
+    fun `headings inside tilde fences are not anchors`() = withFixture { root ->
+        root.resolve("README.md").write(
+            """
+            # Root
+            ~~~
+            # Fenced
+            ~~~
+            [fenced](#fenced)
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("README.md:5: #fenced"), brokenMarkdownLinks(root, markdownFiles(root)))
+    }
+
     /** 建置輸出、執行目錄與 `docs/temp` 中的 Markdown 不在檢查範圍內。 */
     @Test
     fun `generated and temporary directories are skipped`() = withFixture { root ->
