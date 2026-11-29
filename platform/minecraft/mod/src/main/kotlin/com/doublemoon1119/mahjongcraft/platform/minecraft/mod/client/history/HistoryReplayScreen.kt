@@ -105,8 +105,8 @@ internal class HistoryReplayScreen(
     /** 自由視角時玩家拖曳轉動的角度。 */
     private var yawOffset = 0f
 
-    /** 是否正在拖曳轉動場景。 */
-    private var draggingScene = false
+    /** 進行中的拖曳。沒有拖曳時為 null，版面重建時結束。 */
+    private var drag: HistoryReplayDrag? = null
 
     /** 場景在放得下桌椅的大小上再放大的倍數。 */
     private var zoom = 1f
@@ -116,9 +116,6 @@ internal class HistoryReplayScreen(
 
     /** 放大後場景往下移動的像素。 */
     private var panY = 0f
-
-    /** 是否正在拖曳平移場景。 */
-    private var draggingPan = false
 
     /** 場景是否全螢幕。 */
     private var fullscreen = false
@@ -131,12 +128,6 @@ internal class HistoryReplayScreen(
 
     /** 控制區目前的不透明度。一般版面固定為 1。 */
     private var controlsAlpha = 1f
-
-    /** 是否正在拖曳進度條。 */
-    private var draggingProgress = false
-
-    /** 是否正在拖曳交易列表捲軸。 */
-    private var draggingListBar = false
 
     /** 拖曳捲軸時滑塊內的抓取位置。 */
     private var listGrabOffset = 0.0
@@ -247,8 +238,9 @@ internal class HistoryReplayScreen(
         }
         clampPan()
         dropdown.close()
-        // 版面重建後先前的列表位置不再適用，結束進行中的列表拖曳。
-        draggingListBar = false
+        // 版面重建後進度條、列表與場景的位置不再適用，結束依舊版面開始的拖曳，等下一次按下再開始。
+        drag = null
+        settlementCard.endDrag()
         clearWidgets()
         controlButtons.clear()
         val actions = listOf(::first, ::previous, ::togglePlay, ::next, ::last)
@@ -383,7 +375,7 @@ internal class HistoryReplayScreen(
         }
         renderWidgets(context, pointerX, pointerY, delta)
         dropdown.render(context, font, height, mouseX, mouseY)
-        if (!dropdown.isOpen && !draggingProgress && !draggingListBar) tooltip?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
+        if (!dropdown.isOpen && drag != HistoryReplayDrag.PROGRESS && drag != HistoryReplayDrag.LIST_BAR) tooltip?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
     }
 
     /**
@@ -401,7 +393,7 @@ internal class HistoryReplayScreen(
         val toggle = layout.fullscreenToggle
         val overControls = (bar != null && mouseY >= bar.y) ||
             (mouseX >= toggle.x && mouseX < toggle.right && mouseY >= toggle.y && mouseY < toggle.bottom)
-        if (!playback.playing || draggingProgress || dropdown.isOpen || overControls) return 1f
+        if (!playback.playing || drag == HistoryReplayDrag.PROGRESS || dropdown.isOpen || overControls) return 1f
         val idle = now - lastActivity
         return ((CONTROLS_HIDE_DELAY + CONTROLS_FADE - idle) / CONTROLS_FADE).toFloat().coerceIn(0f, 1f)
     }
@@ -630,7 +622,7 @@ internal class HistoryReplayScreen(
             roundOver = state.outcome != null,
         )?.takeIf { it !in moving && visibility.latestDiscardHighlightEnabled && session.tileLayoutProfiles.profileFor(module.id).highlightsLatestDiscard }
         val target = renderer.hoveredTileKey.takeIf {
-            !draggingScene && !draggingPan && !dropdown.isOpen && visibility.matchingTileHighlightEnabled
+            drag != HistoryReplayDrag.SCENE && drag != HistoryReplayDrag.PAN && !dropdown.isOpen && visibility.matchingTileHighlightEnabled
         }
         val interpretation = module.createTileInterpretationPolicy()
         val visible = arranged.filterValues { it.pose != TilePose.FACE_DOWN }.keys - moving
@@ -1401,7 +1393,7 @@ internal class HistoryReplayScreen(
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && zoom > 1f && isOverScene(mouseX, mouseY)) {
-            draggingPan = true
+            drag = HistoryReplayDrag.PAN
             return true
         }
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button)
@@ -1411,7 +1403,7 @@ internal class HistoryReplayScreen(
         val progress = layout.progress
         val stepCount = replay.stepCount
         if (stepCount != null && controlsShown() && mouseX >= progress.x && mouseX <= progress.right && mouseY >= progress.y - PROGRESS_HIT_MARGIN && mouseY < progress.bottom + PROGRESS_HIT_MARGIN) {
-            draggingProgress = true
+            drag = HistoryReplayDrag.PROGRESS
             moveTo(stepAt(mouseX, stepCount))
             return true
         }
@@ -1420,7 +1412,7 @@ internal class HistoryReplayScreen(
             val contentHeight = rows(replay).size * ROW_STEP
             val bar = listScrollbar(contentHeight)
             if (bar.maximumScroll > 0 && mouseX >= layout.listScrollbarX - 1 && mouseX < layout.listScrollbarX + VerticalScrollbar.WIDTH + 1 && mouseY >= list.y && mouseY < list.bottom) {
-                draggingListBar = true
+                drag = HistoryReplayDrag.LIST_BAR
                 listGrabOffset = bar.grabOffset(mouseY)
                 dragListBar(mouseY, contentHeight)
                 return true
@@ -1432,7 +1424,7 @@ internal class HistoryReplayScreen(
             }
         }
         if (viewSeat == null && isOverScene(mouseX, mouseY)) {
-            draggingScene = true
+            drag = HistoryReplayDrag.SCENE
             return true
         }
         return false
@@ -1535,16 +1527,16 @@ internal class HistoryReplayScreen(
         if (settlementCard.mouseDragged(mouseY)) return true
         val replay = session.controller.state.value.replay
         when {
-            draggingProgress -> replay?.stepCount?.let { stepCount ->
+            drag == HistoryReplayDrag.PROGRESS -> replay?.stepCount?.let { stepCount ->
                 val step = stepAt(mouseX, stepCount)
                 if (step != replay.step) moveTo(step)
             }
-            layout.listDragActive(draggingListBar, listOpen) -> replay?.let {
+            layout.listDragActive(drag == HistoryReplayDrag.LIST_BAR, listOpen) -> replay?.let {
                 dragListBar(mouseY, rows(it).size * ROW_STEP)
                 playback.scrolled()
             }
-            draggingScene -> yawOffset += deltaX.toFloat() * DRAG_DEGREES_PER_PIXEL
-            draggingPan -> {
+            drag == HistoryReplayDrag.SCENE -> yawOffset += deltaX.toFloat() * DRAG_DEGREES_PER_PIXEL
+            drag == HistoryReplayDrag.PAN -> {
                 panX += deltaX.toFloat()
                 panY += deltaY.toFloat()
                 clampPan()
@@ -1575,11 +1567,8 @@ internal class HistoryReplayScreen(
      */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (settlementCard.mouseReleased()) return true
-        val handled = draggingProgress || draggingListBar || draggingScene || draggingPan
-        draggingProgress = false
-        draggingListBar = false
-        draggingScene = false
-        draggingPan = false
+        val handled = drag != null
+        drag = null
         return handled || super.mouseReleased(mouseX, mouseY, button)
     }
 
