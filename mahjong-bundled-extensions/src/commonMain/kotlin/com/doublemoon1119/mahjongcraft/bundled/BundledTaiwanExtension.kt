@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.ai.taiwan.TaiwanReadyDeclarationAiHandler
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
@@ -198,7 +199,7 @@ object BundledTaiwanExtension : MahjongExtension {
                 dtoClass = TaiwanDeclareReadyCommandDto::class,
                 serializer = TaiwanDeclareReadyCommandDto.serializer(),
                 toDto = { TaiwanDeclareReadyCommandDto(it.tileId.toString()) },
-                toDomain = { TaiwanDeclareReadyCommand(Uuid.parse(it.tileId)) },
+                toDomain = { TaiwanDeclareReadyCommand(parseCanonicalUuid(it.tileId)) },
             ),
         )
         registries.ruleConfig.register(

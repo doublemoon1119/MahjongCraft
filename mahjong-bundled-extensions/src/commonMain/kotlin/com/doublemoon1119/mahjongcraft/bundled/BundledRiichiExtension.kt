@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.riichi.RiichiWinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
@@ -327,7 +328,7 @@ object BundledRiichiExtension : MahjongExtension {
                 dtoClass = RiichiGameCommandDto::class,
                 serializer = RiichiGameCommandDto.serializer(),
                 toDto = { RiichiGameCommandDto(it.tileId.toString()) },
-                toDomain = { RiichiGameCommand(Uuid.parse(it.tileId)) },
+                toDomain = { RiichiGameCommand(parseCanonicalUuid(it.tileId)) },
             ),
         )
         registries.extensionGameCommand.register(

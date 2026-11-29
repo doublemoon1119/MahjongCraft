@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.uuid.Uuid
 
 /** 角色保存資料的固定格式。不使用網路 JSON 設定，也不依賴目前登記的 provider。 */
 class AiCharacterMetadataCodec {
@@ -43,19 +43,19 @@ class AiCharacterMetadataCodec {
      */
     fun decode(encoded: String): AiCharacterMetadata {
         val dto = format.decodeFromString<MetadataDto>(encoded)
-        require(dto.selections.distinctBy { Uuid.parse(it.tableId) }.size == dto.selections.size) { "Duplicate character selection table" }
-        require(dto.matches.distinctBy { Uuid.parse(it.matchId) }.size == dto.matches.size) { "Duplicate character snapshot match" }
-        require(dto.participants.distinctBy { Uuid.parse(it.playerId) }.size == dto.participants.size) { "Duplicate participant appearance" }
+        require(dto.selections.distinctBy { parseCanonicalUuid(it.tableId) }.size == dto.selections.size) { "Duplicate character selection table" }
+        require(dto.matches.distinctBy { parseCanonicalUuid(it.matchId) }.size == dto.matches.size) { "Duplicate character snapshot match" }
+        require(dto.participants.distinctBy { parseCanonicalUuid(it.playerId) }.size == dto.participants.size) { "Duplicate participant appearance" }
         return AiCharacterMetadata(
-            participants = dto.participants.associate { Uuid.parse(it.playerId) to AiCharacterSnapshot(it.characterId, it.definition?.toDefinition(), it.displayName) },
+            participants = dto.participants.associate { parseCanonicalUuid(it.playerId) to AiCharacterSnapshot(it.characterId, it.definition?.toDefinition(), it.displayName) },
             selections = dto.selections.associate { entry ->
-                require(entry.players.distinctBy { Uuid.parse(it.playerId) }.size == entry.players.size) { "Duplicate character selection player" }
-                Uuid.parse(entry.tableId) to entry.players.associate { Uuid.parse(it.playerId) to it.characterId }
+                require(entry.players.distinctBy { parseCanonicalUuid(it.playerId) }.size == entry.players.size) { "Duplicate character selection player" }
+                parseCanonicalUuid(entry.tableId) to entry.players.associate { parseCanonicalUuid(it.playerId) to it.characterId }
             },
             matches = dto.matches.associate { entry ->
-                require(entry.players.distinctBy { Uuid.parse(it.playerId) }.size == entry.players.size) { "Duplicate character snapshot player" }
-                Uuid.parse(entry.matchId) to entry.players.associate { player ->
-                    Uuid.parse(player.playerId) to AiCharacterSnapshot(player.characterId, player.definition?.toDefinition(), player.displayName)
+                require(entry.players.distinctBy { parseCanonicalUuid(it.playerId) }.size == entry.players.size) { "Duplicate character snapshot player" }
+                parseCanonicalUuid(entry.matchId) to entry.players.associate { player ->
+                    parseCanonicalUuid(player.playerId) to AiCharacterSnapshot(player.characterId, player.definition?.toDefinition(), player.displayName)
                 }
             },
         )

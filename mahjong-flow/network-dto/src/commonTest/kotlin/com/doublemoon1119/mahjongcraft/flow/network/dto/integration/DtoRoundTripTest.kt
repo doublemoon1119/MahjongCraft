@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
@@ -97,6 +98,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -172,6 +174,20 @@ class DtoRoundTripTest {
             val encoded = json.encodeToString(GameCommandDto.serializer(), command.toDto(registries))
             val decoded = json.decodeFromString(GameCommandDto.serializer(), encoded).toDomain(registries)
             assertEquals(command, decoded, "GameCommand round-trip failed for $command")
+        }
+    }
+
+    /** 內建規則的立直與台麻聽牌指令只接受標準寫法的牌 ID，大寫或沒有連字號的寫法會被拒絕。 */
+    @Test
+    fun `test bundled extension commands reject non-canonical tile IDs`() {
+        val tileId = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
+        listOf(GameCommand.Extension(RiichiGameCommand(tileId)), GameCommand.Extension(TaiwanDeclareReadyCommand(tileId))).forEach { command ->
+            val encoded = json.encodeToString(GameCommandDto.serializer(), command.toDto(registries))
+            assertEquals(command, json.decodeFromString(GameCommandDto.serializer(), encoded).toDomain(registries))
+            listOf(tileId.toString().uppercase(), tileId.toHexString()).forEach { alias ->
+                val aliased = json.decodeFromString(GameCommandDto.serializer(), encoded.replace(tileId.toString(), alias))
+                assertFailsWith<IllegalArgumentException>("$command with $alias") { aliased.toDomain(registries) }
+            }
         }
     }
 

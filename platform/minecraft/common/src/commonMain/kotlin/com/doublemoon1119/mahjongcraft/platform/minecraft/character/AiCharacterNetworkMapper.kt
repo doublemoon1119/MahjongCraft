@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterPreview
-import kotlin.uuid.Uuid
 
 /**
  * 只轉換已授權的公開角色描述，不使用保存格式當作線路格式。
@@ -44,26 +44,26 @@ fun AiCharacterSnapshotNetworkDto.toCharacterSnapshot(): AiCharacterSnapshot = A
  */
 fun AiCharacterSyncPayload.toSnapshot(): AiCharacterSyncSnapshot {
     require(players.size <= AiCharacterSyncPayload.MAX_PLAYERS) { "Too many character sync players" }
-    val entries = players.map { Uuid.parse(it.playerId) to AiCharacterSnapshot(it.characterId, it.definition?.toDomain(), it.displayName) }
+    val entries = players.map { parseCanonicalUuid(it.playerId) to AiCharacterSnapshot(it.characterId, it.definition?.toDomain(), it.displayName) }
     require(entries.distinctBy { it.first }.size == entries.size) { "Duplicate character player" }
     require(excludedPlayers.size <= RoomAdmissionState.MAX_EXCLUDED_PARTICIPANTS) { "Too many excluded character players" }
     val excluded = excludedPlayers.map {
         val snapshot = it.toCharacterSnapshot()
         require(snapshot.definition?.preview == null && snapshot.definition?.worldCapabilityId == null) { "Excluded appearances cannot contain model capabilities" }
-        Uuid.parse(it.playerId) to snapshot
+        parseCanonicalUuid(it.playerId) to snapshot
     }
     require(excluded.distinctBy { it.first }.size == excluded.size) { "Duplicate excluded character player" }
     require(worldEntityIds.size <= AiCharacterSyncPayload.MAX_PLAYERS) { "Too many world entity references" }
-    val references = worldEntityIds.entries.map { (player, entity) -> Uuid.parse(player) to Uuid.parse(entity) }
+    val references = worldEntityIds.entries.map { (player, entity) -> parseCanonicalUuid(player) to parseCanonicalUuid(entity) }
     require(references.map { it.first }.toSet().size == references.size) { "Duplicate world entity player" }
     return AiCharacterSyncSnapshot(
-        sessionId = Uuid.parse(sessionId),
+        sessionId = parseCanonicalUuid(sessionId),
         revision = revision,
-        tableId = Uuid.parse(tableId),
+        tableId = parseCanonicalUuid(tableId),
         isAvailable = available,
         catalogue = emptyList(),
         players = entries.toMap(),
-        matchId = matchId?.let(Uuid::parse),
+        matchId = matchId?.let(::parseCanonicalUuid),
         excludedPlayers = excluded.toMap(),
         worldEntityIds = references.toMap(),
     )
