@@ -203,6 +203,36 @@ class RoomConfigIntegerControlTest {
         assertNull(RoomConfigIntegerControl.increment(current = null, editor = editor, shiftHeld = false))
     }
 
+    /** 規格改窄前留下、低於下限的舊值，加號回到最小的合法值，之後照常步進。 */
+    @Test
+    fun `increment from a value below the range returns to the lowest accepted value`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, multipleOf = 100)
+
+        assertTrue(RoomConfigIntegerControl.canIncrease(current = -500, editor = editor))
+        assertFalse(RoomConfigIntegerControl.canDecrease(current = -500, editor = editor))
+        assertEquals(100, RoomConfigIntegerControl.increment(current = -500, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.increment(current = -500, editor = editor, shiftHeld = true))
+    }
+
+    /** 高於上限的舊值，減號回到最大的合法值。 */
+    @Test
+    fun `decrement from a value above the range returns to the highest accepted value`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, multipleOf = 100)
+
+        assertFalse(RoomConfigIntegerControl.canIncrease(current = 5000, editor = editor))
+        assertTrue(RoomConfigIntegerControl.canDecrease(current = 5000, editor = editor))
+        assertEquals(1000, RoomConfigIntegerControl.decrement(current = 5000, editor = editor, shiftHeld = false))
+    }
+
+    /** 可為 null 的欄位低於下限時，減號清成未設定。 */
+    @Test
+    fun `decrement from a value below a nullable range clears it`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, multipleOf = 100, nullable = true)
+
+        assertTrue(RoomConfigIntegerControl.canDecrease(current = -500, editor = editor))
+        assertNull(RoomConfigIntegerControl.decrement(current = -500, editor = editor, shiftHeld = false))
+    }
+
     /**
      * 建立不可為 null 的整數欄位規格。
      *

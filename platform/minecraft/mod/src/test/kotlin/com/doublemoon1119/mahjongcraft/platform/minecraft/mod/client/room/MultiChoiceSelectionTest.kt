@@ -35,6 +35,16 @@ class MultiChoiceSelectionTest {
         assertFalse(MultiChoiceSelection.canApply(setOf("unknown:a"), editor))
     }
 
+    /** 舊設定含已移除的選項時，起始選取只保留現有選項，取消其他選項後就能套用。 */
+    @Test
+    fun `initial selection drops options the editor no longer offers`() {
+        val editor = GameConfigEditorSpec.MultiChoice(listOf("example:a", "example:b"), maximumCount = 1)
+        val initial = MultiChoiceSelection.initial(current = setOf("example:a", "example:removed"), editor = editor)
+
+        assertEquals(setOf("example:a"), initial)
+        assertTrue(MultiChoiceSelection.canApply(initial, editor))
+    }
+
     /** 最多可選數量不少於選項總數時才能全選。 */
     @Test
     fun `select all needs room for every option`() {

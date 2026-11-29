@@ -31,7 +31,7 @@ import org.lwjgl.glfw.GLFW
  * @param fieldName 欄位名稱翻譯鍵。
  * @property fieldDescriptionKey 欄位說明翻譯鍵，指向標題時顯示。
  * @property editor 多選欄位的可選項目與數量限制。
- * @param initialSelection 開啟畫面時的選取快照。
+ * @param initialSelection 開啟畫面時的選取快照。不在 [editor] 選項中的項目不帶入。
  * @property onApply 按下完成時以選取結果呼叫。由呼叫端寫回草稿並返回。
  */
 internal class MultiChoiceScreen(
@@ -43,7 +43,7 @@ internal class MultiChoiceScreen(
     private val onApply: (Set<String>) -> Unit,
 ) : MahjongScreen(Component.translatable(fieldName)) {
     /** 只在子畫面內修改的選取草稿。 */
-    private val selected = initialSelection.toMutableSet()
+    private val selected = MultiChoiceSelection.initial(current = initialSelection, editor = editor).toMutableSet()
 
     /** 選項清單的捲動位置。 */
     private val scroll = ScrollState()
