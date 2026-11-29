@@ -13,7 +13,10 @@ class ScoreChangesTest {
     /** 四位各 0 點的玩家。 */
     private val players: List<MahjongPlayer> = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it).copy(score = 0) }
 
+    /** 東家玩家的識別碼。 */
     private val east = players[0].id
+
+    /** 南家玩家的識別碼。 */
     private val south = players[1].id
 
     /** 多筆變動按玩家合併後套用，變動表列出任一筆提到的玩家。 */
@@ -41,6 +44,7 @@ class ScoreChangesTest {
         assertFailsWith<RuleContractViolationException> { ScoreChanges.apply(RULE_ID, rich, mapOf(east to 1000)) }
     }
 
+    /** 測試共用的常數。 */
     private companion object {
         /** 測試用的規則模組識別碼。 */
         const val RULE_ID = "test:rule"
