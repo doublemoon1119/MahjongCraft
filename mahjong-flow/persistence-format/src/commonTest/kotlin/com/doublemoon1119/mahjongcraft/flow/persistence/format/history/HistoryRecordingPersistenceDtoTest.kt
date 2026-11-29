@@ -448,14 +448,14 @@ class HistoryRecordingPersistenceDtoTest {
             formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
         )
 
-        val skipped = mutableListOf<Pair<Uuid, Long>>()
+        val skipped = mutableListOf<Pair<Uuid, Long?>>()
         val decoded = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries()).decode(dto) { skippedMatchId, sequence, _ ->
             skipped += skippedMatchId to sequence
         }
 
         assertEquals(listOf(2L), decoded.pendingEvents.map { it.sequence })
         assertEquals(1L, decoded.firstMissingSequenceByMatchId.getValue(matchId))
-        assertEquals(listOf(matchId to 1L), skipped)
+        assertEquals(listOf<Pair<Uuid, Long?>>(matchId to 1L), skipped)
     }
 
     /** 胡牌詳情的文字、條目與牌參照均可完整往返。 */

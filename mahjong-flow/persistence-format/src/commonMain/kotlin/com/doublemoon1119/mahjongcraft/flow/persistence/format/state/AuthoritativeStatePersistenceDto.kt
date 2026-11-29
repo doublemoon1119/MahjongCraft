@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.GameFlowConfigPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.isCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.GameRuntimeStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceDto
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.room.RoomPersiste
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.serialization.Serializable
-import kotlin.uuid.Uuid
 
 /**
  * 同批保存所有 [Room] 與 [TableState] 的伺服器權威狀態 DTO。
@@ -61,11 +61,3 @@ data class AuthoritativeStatePersistenceDto(
         }
     }
 }
-
-/**
- * 判斷 [value] 是否為標準寫法的 UUID 字串。
- *
- * @param value 欲檢查的字串。
- * @return 可以解析成 UUID，且與解析結果的標準寫法完全相同時為 true。
- */
-private fun isCanonicalUuid(value: String): Boolean = runCatching { Uuid.parse(value).toString() == value }.getOrDefault(false)

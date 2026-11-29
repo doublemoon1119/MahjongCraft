@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.isCanonicalUuid
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,8 @@ import kotlinx.serialization.Serializable
  * @property decisionsByMatchId 各對局固定的歷史記錄決策，值為列舉名稱。
  * @property terminalByMatchId 已不可接續場次的權威終點證據。
  * @property transfersByMatchId 未完成的隔離權威歷史轉移。載入後保留部分紀錄而不重新執行來源。
+ *
+ * 以對局 UUID 為鍵的索引都要求標準寫法的 UUID 字串，見 [isCanonicalUuid]。
  */
 @Serializable
 data class HistoryRecordingPersistenceDto(
@@ -25,6 +28,10 @@ data class HistoryRecordingPersistenceDto(
 ) {
     init {
         require(formatVersion == FORMAT_VERSION) { "Unsupported history outbox format $formatVersion" }
+        require(
+            listOf(nextSequenceByMatchId, firstMissingSequenceByMatchId, decisionsByMatchId, terminalByMatchId, transfersByMatchId)
+                .all { index -> index.keys.all(::isCanonicalUuid) },
+        ) { "Match IDs must use the canonical UUID form" }
     }
 
     /** 待寫事件快照的格式版本與空值。 */

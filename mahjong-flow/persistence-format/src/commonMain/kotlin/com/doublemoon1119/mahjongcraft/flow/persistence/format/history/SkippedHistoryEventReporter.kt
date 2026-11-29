@@ -8,8 +8,8 @@ fun interface SkippedHistoryEventReporter {
      * 一筆待寫歷史事件無法轉換，已略過並標記序號缺口。
      *
      * @param matchId 事件所屬的場次。
-     * @param sequence 被略過的事件序號。
+     * @param sequence 被略過的事件序號。事件內容連序號都讀不出來時為 null。
      * @param failure 轉換時丟出的失敗。
      */
-    fun onSkipped(matchId: Uuid, sequence: Long, failure: Throwable)
+    fun onSkipped(matchId: Uuid, sequence: Long?, failure: Throwable)
 }

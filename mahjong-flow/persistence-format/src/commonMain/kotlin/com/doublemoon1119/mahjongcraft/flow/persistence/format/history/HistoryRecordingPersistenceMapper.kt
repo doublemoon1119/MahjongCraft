@@ -20,11 +20,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlin.uuid.Uuid
 
 /**
@@ -84,7 +89,13 @@ class HistoryRecordingPersistenceMapper(
                 )
             },
             transfersByMatchId = state.transfersByMatchId.mapKeys { it.key.toString() }.mapValues { (_, transfer) ->
-                HistoryRecordingTransferPersistenceDto(transfer.venueId.toString(), transfer.lastAcceptedBatch.map(::encodeEvent), transfer.matchCompleted)
+                HistoryRecordingTransferPersistenceDto(
+                    venueId = transfer.venueId.toString(),
+                    lastAcceptedBatch = transfer.lastAcceptedBatch.map { event ->
+                        persistenceJson.encodeToJsonElement(HistoryOutboxEventPersistenceDto.serializer(), encodeEvent(event))
+                    },
+                    matchCompleted = transfer.matchCompleted,
+                )
             },
         )
     }
@@ -93,7 +104,8 @@ class HistoryRecordingPersistenceMapper(
      * 還原歷史記錄狀態。
      *
      * - 待寫事件內容解碼失敗時，記錄序號缺口並略過該事件。
-     * - 轉移中最近接收的批次只是重試確認用的快取。任一事件解碼失敗時回報並改為空批次，轉移的場地與完成旗標照常還原。
+     * - 轉移中最近接收的批次只是重試確認用的快取。任一事件的內容或欄位格式無法解碼時回報並改為空批次，
+     *   轉移的場地與完成旗標照常還原。
      * - 無效的場次識別碼或其他狀態欄位不會略過，它們的解碼錯誤會向呼叫端傳遞。
      *
      * @param dto 待還原的歷史記錄狀態 DTO。
@@ -136,20 +148,27 @@ class HistoryRecordingPersistenceMapper(
     /**
      * 還原轉移中最近接收的批次。任一事件無法解碼時回報並回傳空批次，讓載入不受批次內容影響。
      *
+     * 事件從尚未解碼的 JSON 開始逐筆解碼，欄位格式錯誤與內容轉換失敗都在這裡處理。
+     *
      * @param matchId 轉移所屬的場次。
-     * @param batch 已保存的批次事件。
+     * @param batch 已保存、尚未解碼的批次事件。
      * @param skippedEventReporter 接收無法解碼的事件與原因。
      * @return 還原的批次。有事件無法解碼時為空清單。
      */
     private fun decodeTransferBatch(
         matchId: Uuid,
-        batch: List<HistoryOutboxEventPersistenceDto>,
+        batch: List<JsonElement>,
         skippedEventReporter: SkippedHistoryEventReporter,
     ): List<HistoryOutboxEvent> {
-        val decoded = batch.map { event -> event to runCatching { decodeEvent(event) } }
+        val decoded = batch.map { element ->
+            element to runCatching { decodeEvent(persistenceJson.decodeFromJsonElement(HistoryOutboxEventPersistenceDto.serializer(), element)) }
+        }
         val failures = decoded.filter { (_, result) -> result.isFailure }
         if (failures.isEmpty()) return decoded.map { (_, result) -> result.getOrThrow() }
-        failures.forEach { (event, result) -> skippedEventReporter.onSkipped(matchId, event.sequence, checkNotNull(result.exceptionOrNull())) }
+        failures.forEach { (element, result) ->
+            val sequence = ((element as? JsonObject)?.get("sequence") as? JsonPrimitive)?.longOrNull
+            skippedEventReporter.onSkipped(matchId, sequence, checkNotNull(result.exceptionOrNull()))
+        }
         return emptyList()
     }
 
