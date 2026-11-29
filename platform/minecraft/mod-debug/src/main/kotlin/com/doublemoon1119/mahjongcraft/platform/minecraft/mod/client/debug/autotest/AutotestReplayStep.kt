@@ -1,7 +1,10 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationSnapshot

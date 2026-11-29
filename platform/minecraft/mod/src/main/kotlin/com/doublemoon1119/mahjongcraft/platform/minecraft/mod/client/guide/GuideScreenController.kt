@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
@@ -74,6 +75,7 @@ class GuideScreenController internal constructor(
      *
      * @return 場景可見部分中央的位置與所有場景的轉動角度總和。不在攻略畫面或目前頁籤沒有可轉動的場景時為 null。
      */
+    @MahjongCraftInternalApi
     fun automationRevealRotatableScene(): Triple<Double, Double, Float>? {
         val guide = Minecraft.getInstance().screen as? GuideScreen ?: return null
         val (x, y) = guide.revealRotatableScene() ?: return null
@@ -85,6 +87,7 @@ class GuideScreenController internal constructor(
      *
      * @return 角度總和。不在攻略畫面時為 null。
      */
+    @MahjongCraftInternalApi
     fun automationSceneYaw(): Float? = (Minecraft.getInstance().screen as? GuideScreen)?.totalSceneYaw
 
     /** 從指令開啟畫面。延到下一個 client tick，避免指令執行後關閉聊天畫面時一併關掉此畫面。 */

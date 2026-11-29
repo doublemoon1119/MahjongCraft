@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+
 /**
  * 供開發工具操作牌譜畫面的入口。
  *
@@ -7,6 +9,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
  * - 只在用戶端主執行緒呼叫。
  * - 沒有開啟牌譜瀏覽，或目前頁面不能這樣切換時，操作回傳 false。
  */
+@MahjongCraftInternalApi
 interface HistoryScreenAutomation {
     /**
      * 目前牌譜瀏覽的狀態。

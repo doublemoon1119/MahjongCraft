@@ -1,6 +1,10 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
@@ -60,7 +64,8 @@ internal object AutotestScreensStep : AutotestStep {
     /**
      * 在攻略以真實的滑鼠事件檢查：按住可轉動的場景時畫面重建，之後移動滑鼠不會再轉動；重新按下可以照常轉動。
      *
-     * 重建直接呼叫畫面的初始化，和切換語言時的重建相同，不經過改變視窗大小的入口。
+     * 先點選有可轉動場景的「準備」頁籤，不受上次停在哪一頁影響。重建直接呼叫畫面的初始化，和切換語言時的重建相同，
+     * 不經過改變視窗大小的入口。
      *
      * @return 全部檢查通過時為 true。
      */
@@ -69,9 +74,11 @@ internal object AutotestScreensStep : AutotestStep {
         guide.openFromCommand()
         if (!check("The guide opens for the scene drag check", waitForScreen("GuideScreen"))) return false
         waitTicks(SCREEN_SETTLE_TICKS)
+        // 已經在這一頁時按下頁籤不會有任何變化，所以不檢查回傳值。
+        pressButton(MinecraftGuideScreenKeys.TAB_SETUP)
         val screen = checkNotNull(client.screen)
         val (x, y, before) = guide.automationRevealRotatableScene() ?: return check("The guide shows a rotatable scene", false)
-        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        if (!check("Pressing the guide scene starts a drag", screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT))) return false
         screen.init(client, screen.width, screen.height)
         screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
         val dragged = guide.automationSceneYaw()
