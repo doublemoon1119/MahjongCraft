@@ -26,7 +26,7 @@ import kotlin.uuid.Uuid
  * @property prevalentWind 當前的場風（圈風）。
  * @property roundNumber 當前的局數。
  * @property roundPosition 整場對局中的權威局位。既有場風與絕對局數欄位必須與它一致。
- * @property comboCount 連莊次數（日麻：本場數。台麻：連幾）。
+ * @property comboCount 連莊次數（日麻：本場數。台麻：連幾），不能是負數。
  * @property currentPlayerIndex 目前輪到執行動作的玩家索引。
  * @property turnPhase 一局目前所處的階段。流程依它判斷玩家可以做什麼。
  * @property wallOpening 本局權威擲骰決定的牌牆開門位置。規則尚未支援開門流程時為 null。
@@ -90,6 +90,7 @@ data class TableState(
         require(roundPosition.prevalentWind == prevalentWind) { "prevalentWind must match roundPosition" }
         require(roundPosition.roundNumber == roundNumber) { "roundNumber must match roundPosition" }
         require(roundSerial >= 0) { "roundSerial must not be negative" }
+        require(comboCount >= 0) { "comboCount must not be negative" }
         val discardedTileIds = players.flatMap { player -> player.discardPile.entries.map { it.tile.id } }
         require(discardOrder.size == discardedTileIds.size && discardOrder.toSet() == discardedTileIds.toSet()) {
             "discardOrder must list every discard exactly once"
@@ -280,6 +281,7 @@ data class TableState(
      * @param seatOrder 下一局完整的座位順序。null 表示不換位。
      * @return 下一局初始化所需的權威資料。
      * @throws IllegalArgumentException 局位變化與下一任莊家矛盾、指定的莊家不在本桌或就是現任莊家，或座位順序不是本桌玩家的完整排列。
+     * @throws IllegalStateException 局序號或連莊次數已是 [Int] 的最大值，無法再加一時。
      */
     fun advanceRound(
         transition: MatchRoundTransition,
@@ -298,9 +300,9 @@ data class TableState(
                 RoundAdvancementResult(
                     players = nextPlayers,
                     dealerPlayerId = dealerPlayerId,
-                    roundSerial = roundSerial + 1,
+                    roundSerial = incremented(roundSerial, "roundSerial"),
                     roundNumber = roundNumber,
-                    comboCount = comboCount + 1,
+                    comboCount = incremented(comboCount, "comboCount"),
                     prevalentWind = prevalentWind,
                     roundPosition = roundPosition,
                 )
@@ -321,13 +323,26 @@ data class TableState(
                 RoundAdvancementResult(
                     players = nextPlayers,
                     dealerPlayerId = nextDealerPlayerId,
-                    roundSerial = roundSerial + 1,
+                    roundSerial = incremented(roundSerial, "roundSerial"),
                     roundNumber = transition.nextPosition.roundNumber,
-                    comboCount = if (transition.continuesCombo) comboCount + 1 else 0,
+                    comboCount = if (transition.continuesCombo) incremented(comboCount, "comboCount") else 0,
                     prevalentWind = transition.nextPosition.prevalentWind,
                     roundPosition = transition.nextPosition,
                 )
             }
         }
+    }
+
+    /**
+     * 把局數類的計數加一。
+     *
+     * @param value 目前的計數。
+     * @param name 計數名稱，用於錯誤訊息。
+     * @return 加一後的計數。
+     * @throws IllegalStateException 已經是 [Int] 的最大值時，例如存檔中的本場數極大。
+     */
+    private fun incremented(value: Int, name: String): Int {
+        check(value < Int.MAX_VALUE) { "$name cannot advance past $value" }
+        return value + 1
     }
 }

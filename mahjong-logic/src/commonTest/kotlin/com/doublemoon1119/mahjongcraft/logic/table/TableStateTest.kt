@@ -208,6 +208,21 @@ class TableStateTest {
         assertEquals(0, reset.comboCount)
     }
 
+    /** 本場數不能是負數；已是整數最大值時無法再連莊，不會繞成負數讓之後的本場付款被略過。 */
+    @Test
+    fun `test combo count must not be negative or overflow`() {
+        assertFailsWith<IllegalArgumentException> { FakeTableStateFactory.create(players = fourPlayers, comboCount = -1) }
+        val state = FakeTableStateFactory.create(players = fourPlayers, comboCount = Int.MAX_VALUE)
+
+        assertFailsWith<IllegalStateException> { state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
+        assertFailsWith<IllegalStateException> {
+            state.advanceRound(
+                transition = MatchRoundTransition.AdvanceTo(nextPosition = MatchRoundPosition(1, Wind.EAST, 2), continuesCombo = true),
+                directive = RoundTransitionDirective.PassToNextSeat,
+            )
+        }
+    }
+
     /** 每開一局，本場局序都加一。連莊、過莊都一樣。 */
     @Test
     fun `test round advancement counts every round including repeats`() {
