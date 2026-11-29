@@ -50,7 +50,8 @@ class MahjongPlayerIdentitySavedDataTest {
     /** 同一位玩家的大寫寫法不是標準 UUID，略過那一筆，不蓋掉標準寫法的名稱。 */
     @Test
     fun `skips an entry whose player ID is not canonical`() {
-        val playerId = UUID.randomUUID()
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val playerId = UUID.fromString("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
         val entries = MahjongPlayerIdentitySavedData.create().apply {
             remember(playerId, "PlayerOne")
         }.writeData(CompoundTag()).getList("Entries", Tag.TAG_COMPOUND.toInt())

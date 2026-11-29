@@ -193,7 +193,7 @@ class AuthoritativeStatePersistenceCodecTest {
     /** 場地 ID 只差大小寫時拒絕載入，不讓它和另一筆房間互相覆蓋。 */
     @Test
     fun `a venue ID in uppercase is rejected`() {
-        val room = createRoom()
+        val room = createRoom(id = LETTERED_ID)
         val saved = codec.encode(listOf(room), emptyList())
 
         assertFails { codec.decode(saved.replace(room.id.toString(), room.id.toString().uppercase())) }
@@ -202,7 +202,7 @@ class AuthoritativeStatePersistenceCodecTest {
     /** 房間裡的玩家 ID 不是標準寫法時拒絕載入，不把它和另一位玩家當成同一人。 */
     @Test
     fun `a room player ID in uppercase is rejected`() {
-        val room = createRoom()
+        val room = createRoom(hostId = LETTERED_ID)
         val saved = codec.encode(listOf(room), emptyList())
 
         assertFails { codec.decode(saved.replace(room.hostId.toString(), room.hostId.toString().uppercase())) }
@@ -211,8 +211,8 @@ class AuthoritativeStatePersistenceCodecTest {
     /** 桌況裡的玩家 ID 不是標準寫法時拒絕載入。 */
     @Test
     fun `a table player ID in uppercase is rejected`() {
-        val game = Game(createGame(), GameFlowConfig())
-        val playerId = game.tableState.players.single().id.toString()
+        val game = Game(createGame(playerId = LETTERED_ID), GameFlowConfig())
+        val playerId = LETTERED_ID.toString()
         val saved = codec.encode(emptyList(), listOf(game))
 
         assertFails { codec.decode(saved.replace(playerId, playerId.uppercase())) }
@@ -336,27 +336,26 @@ class AuthoritativeStatePersistenceCodecTest {
      * 建立使用台麻規則的等待階段房間。
      *
      * @param id 房間的識別碼，省略時隨機產生。
+     * @param hostId 房主的識別碼，省略時隨機產生。
      * @return 僅有房主的測試房間。
      */
-    private fun createRoom(id: Uuid = Uuid.random()): Room {
-        val hostId = Uuid.random()
-        return Room(
-            id = id,
-            hostId = hostId,
-            gameConfig = GameConfig(TaiwanRuleConfig()),
-            playerIds = listOf(hostId),
-        )
-    }
+    private fun createRoom(id: Uuid = Uuid.random(), hostId: Uuid = Uuid.random()): Room = Room(
+        id = id,
+        hostId = hostId,
+        gameConfig = GameConfig(TaiwanRuleConfig()),
+        playerIds = listOf(hostId),
+    )
 
     /**
      * 建立使用台麻規則的最小桌況。
      *
      * @param id 桌況的識別碼，省略時隨機產生。
+     * @param playerId 唯一玩家的識別碼，省略時隨機產生。
      * @return 含一位玩家與空牌山的測試桌況。
      */
-    private fun createGame(id: Uuid = Uuid.random()): TableState {
+    private fun createGame(id: Uuid = Uuid.random(), playerId: Uuid = Uuid.random()): TableState {
         val player = MahjongPlayer(
-            id = Uuid.random(),
+            id = playerId,
             initialSeatIndex = Wind.EAST.ordinal,
             seatWind = Wind.EAST,
             discardPile = TaiwanDiscardPile(),
@@ -369,5 +368,11 @@ class AuthoritativeStatePersistenceCodecTest {
             dealerPlayerId = player.id,
             turnPhase = TurnPhase.AwaitingDraw,
         )
+    }
+
+    /** 測試共用的常數。 */
+    private companion object {
+        /** 含英文字母的識別碼，轉大寫後必定是另一種寫法。 */
+        val LETTERED_ID: Uuid = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
     }
 }

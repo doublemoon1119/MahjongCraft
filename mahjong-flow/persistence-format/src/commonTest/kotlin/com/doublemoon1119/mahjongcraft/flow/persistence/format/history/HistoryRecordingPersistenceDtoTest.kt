@@ -462,7 +462,8 @@ class HistoryRecordingPersistenceDtoTest {
     @Test
     fun `history event with UUID key aliases is skipped`() {
         val matchId = Uuid.random()
-        val playerId = Uuid.random().toString()
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val playerId = "0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f"
         val event = HistoryOutboxEventPersistenceDto(
             matchId = matchId.toString(),
             venueId = Uuid.random().toString(),
@@ -497,7 +498,8 @@ class HistoryRecordingPersistenceDtoTest {
     /** 待寫事件的場次識別碼是大寫時只略過這一筆並在該場次留下缺口，其他事件與存檔照常還原。 */
     @Test
     fun `history event with a non-canonical match ID is skipped with a gap`() {
-        val matchId = Uuid.random()
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val matchId = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
         val venueId = Uuid.random().toString()
         val aliased = HistoryOutboxEventPersistenceDto(
             matchId = matchId.toString().uppercase(),

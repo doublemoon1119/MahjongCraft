@@ -22,7 +22,8 @@ class RoomSnapshotIdentityTest {
         val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
         val json = NetworkJson(registries)
         val host = Uuid.random()
-        val member = Uuid.random()
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val member = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
         val identity = RoomParticipantIdentity("test:entity", Uuid.random())
         val snapshot = Room(
             id = Uuid.random(),
