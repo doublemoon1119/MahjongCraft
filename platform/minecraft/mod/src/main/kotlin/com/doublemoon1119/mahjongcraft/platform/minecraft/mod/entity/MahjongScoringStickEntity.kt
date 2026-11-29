@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
@@ -54,7 +55,7 @@ class MahjongScoringStickEntity(
     var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     /** 是否正在播放由伺服器啟動的掉落動畫，理由同 [MahjongTileEntity.animating]。 */

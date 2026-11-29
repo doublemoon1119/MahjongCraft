@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.model
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import kotlin.uuid.Uuid
 
 /**
@@ -31,11 +32,11 @@ fun RuleDecisionInputSpecDto.toDomain(): RuleDecisionInputSpec = when (this) {
     RuleDecisionInputSpecDto.Confirmation -> RuleDecisionInputSpec.Confirmation
     is RuleDecisionInputSpecDto.SingleChoice -> RuleDecisionInputSpec.SingleChoice(
         optionIds = optionIds,
-        previewTileIdsByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.map(Uuid::parse) },
+        previewTileIdsByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.map(::parseCanonicalUuid) },
         passOptionId = passOptionId,
     )
     is RuleDecisionInputSpecDto.TileSelection -> RuleDecisionInputSpec.TileSelection(
-        eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), Uuid::parse),
+        eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
         minCount = minCount,
         maxCount = maxCount,
     )
@@ -60,5 +61,5 @@ fun RuleDecisionSubmission.toDto(): RuleDecisionSubmissionDto = when (this) {
 fun RuleDecisionSubmissionDto.toDomain(): RuleDecisionSubmission = when (this) {
     RuleDecisionSubmissionDto.Confirmed -> RuleDecisionSubmission.Confirmed
     is RuleDecisionSubmissionDto.Choice -> RuleDecisionSubmission.Choice(optionId)
-    is RuleDecisionSubmissionDto.Tiles -> RuleDecisionSubmission.Tiles(tileIds.mapTo(mutableSetOf(), Uuid::parse))
+    is RuleDecisionSubmissionDto.Tiles -> RuleDecisionSubmission.Tiles(tileIds.mapTo(mutableSetOf(), ::parseCanonicalUuid))
 }

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toPersiste
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceSchema
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toAiPlayerStrategyKeys
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain

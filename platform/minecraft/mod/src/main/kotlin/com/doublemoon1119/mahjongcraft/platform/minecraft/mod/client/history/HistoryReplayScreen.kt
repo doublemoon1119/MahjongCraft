@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
@@ -692,7 +693,7 @@ internal class HistoryReplayScreen(
             val alpha = figureAlpha(player.initialSeatIndex, seat.yaw)
             val playerId = state.identity.players.firstOrNull { it.initialSeatIndex == player.initialSeatIndex }?.playerId
             val participant = playerId?.let { id -> summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) } }
-            val uuid = playerId?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+            val uuid = playerId?.let { parseCanonicalUuidOrNull(it) }
             if (participant?.aiStrategyId != null || uuid == null) {
                 val character = uuid?.let { session.participants.character(it, summary?.matchId) }
                 val model = character?.takeIf { HistoryReplayCharacterAppearance.usesPreviewModel(it.definition) }?.let(session.characterPreviews::sceneModel)

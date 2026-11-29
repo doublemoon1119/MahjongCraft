@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclarationKind
-import kotlin.uuid.Uuid
 
 /**
  * 轉換已公開的立直宣告。
@@ -22,6 +22,6 @@ fun RiichiDeclaration.toDto(): RiichiDeclarationViewDto = RiichiDeclarationViewD
  */
 fun RiichiDeclarationViewDto.toDomain(): RiichiDeclaration = RiichiDeclaration(
     kind = RiichiDeclarationKind.valueOf(kind),
-    discardTileId = Uuid.parse(discardTileId),
+    discardTileId = parseCanonicalUuid(discardTileId),
     isIppatsu = isIppatsu,
 )

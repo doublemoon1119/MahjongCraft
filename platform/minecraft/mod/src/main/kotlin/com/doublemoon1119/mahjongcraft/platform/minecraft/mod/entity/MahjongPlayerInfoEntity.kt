@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -64,7 +66,7 @@ class MahjongPlayerInfoEntity(
 
     /** 莊家玩家 UUID。資料未設定或損壞時為 `null`。 */
     var dealerPlayerId: Uuid?
-        get() = entityData[DEALER_PLAYER_ID].takeIf(String::isNotBlank)?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+        get() = entityData[DEALER_PLAYER_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         set(value) = entityData.set(DEALER_PLAYER_ID, value?.toString().orEmpty())
 
     /** 觀看此桌時的座位方向。未知值使用北向預設。 */
@@ -74,7 +76,7 @@ class MahjongPlayerInfoEntity(
 
     /** 所屬麻將桌。尚未指派或資料損壞時為 `null`。 */
     var managedTableId: Uuid?
-        get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+        get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     /** 所屬桌子的控制方塊位置，用來定期檢查此資訊 entity 是否仍有效。 */
@@ -165,7 +167,7 @@ class MahjongPlayerInfoEntity(
 
     override fun readAdditionalSaveData(nbt: CompoundTag) {
         entityData.set(PLAYERS, nbt.getString(NBT_PLAYERS).ifBlank { "[]" })
-        dealerPlayerId = nbt.getString(NBT_DEALER).takeIf(String::isNotBlank)?.let { Uuid.parse(it) }
+        dealerPlayerId = nbt.getString(NBT_DEALER).takeIf(String::isNotBlank)?.let { parseCanonicalUuid(it) }
         entityData.set(TABLE_FACING, mahjongTableFacingFromNameOrDefault(nbt.getString(NBT_FACING)).name)
         managedTableId = ManagedTableNbt.read(nbt)
         if (nbt.contains(NBT_CONTROLLER_X)) {
@@ -277,7 +279,7 @@ internal data class PlayerEntryDto(
      */
     fun toDomain(): MahjongPlayerInfoEntry? {
         val wind = Wind.entries.firstOrNull { it.name == seatWind } ?: return null
-        val id = runCatching { Uuid.parse(playerId) }.getOrNull() ?: return null
+        val id = parseCanonicalUuidOrNull(playerId) ?: return null
         return runCatching {
             MahjongPlayerInfoEntry(
                 playerId = id,

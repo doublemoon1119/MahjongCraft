@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryPruningConfirmation
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import org.jetbrains.exposed.v1.core.ColumnType
@@ -36,7 +37,6 @@ import java.sql.ResultSet
 import java.sql.SQLException
 import java.sql.Statement
 import javax.sql.DataSource
-import kotlin.uuid.Uuid
 
 /**
  * 一筆尚未封存的權威歷史事件。
@@ -1098,7 +1098,7 @@ internal class SqliteHistoryDatabase private constructor(
         HistoryTombstoneTable.selectAll().map { row ->
             val matchId = row[HistoryTombstoneTable.matchId]
             HistoryPruningConfirmation(
-                matchId = runCatching { Uuid.parse(matchId) }
+                matchId = runCatching { parseCanonicalUuid(matchId) }
                     .getOrElse { throw IllegalStateException("History tombstone has malformed match ID", it) },
                 prunedAtEpochMillis = row[HistoryTombstoneTable.prunedAtEpochMillis],
                 reason = row[HistoryTombstoneTable.reason],

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
-import kotlin.uuid.Uuid
 
 /**
  * 將逐張姿態轉換成網路資料。
@@ -31,7 +31,7 @@ fun TilePose.toDto(): TilePoseDto = when (this) {
  * @return 不攜帶授權名單的姿態。
  */
 fun TilePoseStateDto.toDomain(): TilePoseState = TilePoseState(
-    tileId = Uuid.parse(tileId),
+    tileId = parseCanonicalUuid(tileId),
     pose = pose.toDomain(),
 )
 

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
@@ -46,12 +47,12 @@ class MahjongTileSelectionConfirmEntity(
      * per-player 封包。
      */
     var holderId: Uuid?
-        get() = entityData[HOLDER_ID].takeIf(String::isNotBlank)?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+        get() = entityData[HOLDER_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(HOLDER_ID, value?.toString().orEmpty())
 
     /** 正式牌局所屬麻將桌。未指派時為 `null`，供伺服器端依 [MahjongRoundInfoEntity.managedTableId] 同款模式查找既有 entity。 */
     var managedTableId: Uuid?
-        get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+        get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     /** 這一組拼湊面板中唯一負責實際畫出文字／背景的 instance。其餘只提供碰撞箱，見類別 KDoc。 */
@@ -163,7 +164,7 @@ class MahjongTileSelectionConfirmEntity(
     override fun readAdditionalSaveData(nbt: CompoundTag) {
         holderId = nbt.getString(NBT_KEY_HOLDER_ID)
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         managedTableId = ManagedTableNbt.read(nbt)
         isPrimary = nbt.getBoolean(NBT_KEY_IS_PRIMARY)
         segmentIndex = nbt.getInt(NBT_KEY_SEGMENT_INDEX)

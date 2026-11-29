@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import kotlin.uuid.Uuid
 
 /**

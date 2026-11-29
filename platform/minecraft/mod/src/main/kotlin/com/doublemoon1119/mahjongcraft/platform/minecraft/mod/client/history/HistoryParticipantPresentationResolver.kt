@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
@@ -76,11 +78,11 @@ class HistoryParticipantPresentationResolver(
      * @param value UUID 字串。
      * @return 有效 UUID。格式錯誤時為 null。
      */
-    private fun parseUuid(value: String): Uuid? = runCatching { Uuid.parse(value) }.getOrNull()
+    private fun parseUuid(value: String): Uuid? = parseCanonicalUuidOrNull(value)
 
     /** 共用的未知參與者呈現值。 */
     private companion object {
         /** 避免無效 UUID 使 GUI portrait 缺席。 */
-        val FALLBACK_UUID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000000")
+        val FALLBACK_UUID: Uuid = parseCanonicalUuid("00000000-0000-0000-0000-000000000000")
     }
 }

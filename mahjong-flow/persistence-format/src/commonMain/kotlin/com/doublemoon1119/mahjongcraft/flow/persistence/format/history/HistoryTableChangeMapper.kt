@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChan
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWallChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWallLayoutChange
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.RevealedHandSettlementPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TileWallPhysicalLayoutPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain

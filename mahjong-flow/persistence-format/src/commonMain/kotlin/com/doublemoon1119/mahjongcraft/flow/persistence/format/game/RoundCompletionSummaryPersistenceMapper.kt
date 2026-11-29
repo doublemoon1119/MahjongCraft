@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import kotlin.uuid.Uuid

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
@@ -620,7 +621,7 @@ class WinSettlementPresentationEntityRenderer(
         consumers: MultiBufferSource,
         size: Float = PresentationLayoutSolver.FACE_SIZE,
     ) = portraitRenderer.render(
-        playerId = Uuid.parse(playerId),
+        playerId = parseCanonicalUuid(playerId),
         isAi = isAi,
         x = x,
         y = y,
@@ -862,7 +863,7 @@ class WinSettlementPresentationEntityRenderer(
      *
      * @return 含玩家、分數與名次變化的動畫資料。
      */
-    private fun WinSettlementRankingSnapshot.toRankingPlayer() = ScoreRankingPlayer(Uuid.parse(playerId), seatIndex, isAi, previousScore, currentScore, previousRank, currentRank)
+    private fun WinSettlementRankingSnapshot.toRankingPlayer() = ScoreRankingPlayer(parseCanonicalUuid(playerId), seatIndex, isAi, previousScore, currentScore, previousRank, currentRank)
 
     /**
      * 依目前結算所屬桌子解析玩家顯示名稱。

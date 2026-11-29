@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
@@ -109,7 +110,7 @@ class GameEventPublisherImpl(
                 )
             },
             send = { prepared ->
-                characterSnapshots.sendAuthorized(prepared.player, gameId, prepared.matchId, prepared.payload.snapshot.players.map { Uuid.parse(it.id) }.toSet())
+                characterSnapshots.sendAuthorized(prepared.player, gameId, prepared.matchId, prepared.payload.snapshot.players.map { parseCanonicalUuid(it.id) }.toSet())
                 MahjongChannels.gameUpdate.sendTo(prepared.player, json, prepared.payload)
             },
         )

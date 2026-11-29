@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.isCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.isCanonicalUuid
 import kotlinx.serialization.Serializable
 
 /**

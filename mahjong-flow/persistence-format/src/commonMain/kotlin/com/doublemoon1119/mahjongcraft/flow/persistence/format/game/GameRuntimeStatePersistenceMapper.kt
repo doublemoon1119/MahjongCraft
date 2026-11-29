@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.room.toPersistenceDto
 import kotlin.time.Duration
 import kotlin.uuid.Uuid

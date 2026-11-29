@@ -2,10 +2,10 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import net.minecraft.nbt.CompoundTag
-import kotlin.uuid.Uuid
 
 /** 穩定桌子 UUID 的 NBT 欄位名稱。 */
 private const val NBT_KEY_TABLE_ID: String = "TableId"
@@ -25,7 +25,7 @@ fun MahjongTableControllerState.readNbt(nbt: CompoundTag) {
     restore(
         tableId = nbt.getString(NBT_KEY_TABLE_ID)
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() },
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) },
         presentationBusyUntilGameTime = nbt.getLong(NBT_KEY_PRESENTATION_BUSY_UNTIL_GAME_TIME),
         continuingWinPresentationBusyUntilGameTime = nbt.getLong(NBT_KEY_CONTINUING_WIN_PRESENTATION_BUSY_UNTIL_GAME_TIME),
     )

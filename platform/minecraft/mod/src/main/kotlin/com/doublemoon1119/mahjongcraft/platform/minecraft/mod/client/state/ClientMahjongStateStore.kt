@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
@@ -197,7 +198,7 @@ class ClientMahjongStateStore(
      * @param payload 房間更新事件與其快照。
      */
     fun apply(payload: RoomUpdatePayloadDto) {
-        val tableId = Uuid.parse(payload.roomId)
+        val tableId = parseCanonicalUuid(payload.roomId)
         val event = payload.event
         if (event is RoomUpdateEventDto.Leave && event.reason == LeaveReasonDto.Dissolved) {
             applySnapshotCleared(tableId)
@@ -218,7 +219,7 @@ class ClientMahjongStateStore(
      * @param payload 桌級占用狀態與可選的房間快照。
      */
     fun apply(payload: TableOccupancyPayloadDto) {
-        val tableId = Uuid.parse(payload.tableId)
+        val tableId = parseCanonicalUuid(payload.tableId)
         updateTable(tableId) { current ->
             current.copy(
                 tableOccupancy = payload,
@@ -237,14 +238,14 @@ class ClientMahjongStateStore(
      * @param payload 遊戲狀態更新及 AI 操控玩家清單。
      */
     fun apply(payload: GameUpdatePayloadDto) {
-        val tableId = Uuid.parse(payload.gameId)
+        val tableId = parseCanonicalUuid(payload.gameId)
         if (tables[tableId]?.isOlderThanCurrent(payload.revision) == true) return
         updateTable(tableId) { current ->
             val waitingConfig = current.roomSnapshot?.gameConfig?.toDto(networkRegistries)
             current.withGameSnapshot(
                 snapshot = payload.snapshot.toDomain(networkRegistries),
                 revision = payload.revision,
-                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
+                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
             ).copy(
                 tableOccupancy = current.tableOccupancy?.copy(
                     occupancy = TableOccupancyDto.GAME,

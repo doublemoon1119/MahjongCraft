@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceMapper
@@ -329,7 +330,7 @@ internal class HistoryArchiveService(
             val projected = projectedResults[participant.playerId]
             HistoryParticipantResultRecord(
                 seatIndex = participant.seatIndex,
-                finalScore = projected?.finalScore ?: completionFact.finalScoresByPlayerId[Uuid.parse(participant.playerId)],
+                finalScore = projected?.finalScore ?: completionFact.finalScoresByPlayerId[parseCanonicalUuid(participant.playerId)],
                 finalRank = projected?.finalRank,
             )
         }

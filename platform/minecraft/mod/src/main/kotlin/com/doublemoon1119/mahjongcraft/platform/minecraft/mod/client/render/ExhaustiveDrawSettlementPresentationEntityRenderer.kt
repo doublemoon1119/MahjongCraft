@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -117,7 +118,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             val rankingPresentation = ScoreRankingPresentation(entity.players.map { player -> player.toScoreRankingPlayer() })
             val scoreRows = ScoreRankingAnimation.rows(rankingPresentation, scoreProgress)
             val liveRanks = ScoreRankingAnimation.liveRanks(scoreRows)
-            val snapshotsById = entity.players.associateBy { KotlinUuid.parse(it.playerId) }
+            val snapshotsById = entity.players.associateBy { parseCanonicalUuid(it.playerId) }
             val animatedRows = scoreRows.sortedBy { it.player.previousRank }.mapIndexed { rowIndex, row ->
                 AnimatedRow(
                     player = snapshotsById.getValue(row.player.playerId),
@@ -140,7 +141,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 drawRow(
                     player = player,
                     reasonId = entity.reasonId,
-                    displayedRank = liveRanks.getValue(KotlinUuid.parse(player.playerId)),
+                    displayedRank = liveRanks.getValue(parseCanonicalUuid(player.playerId)),
                     layout = rankingLayout,
                     score = row.score,
                     delta = row.delta,
@@ -413,7 +414,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) = portraitRenderer.render(
-        playerId = KotlinUuid.parse(player.playerId),
+        playerId = parseCanonicalUuid(player.playerId),
         isAi = player.isAi,
         x = x,
         y = y,
@@ -630,7 +631,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @return 共用排行動畫使用的玩家資料。
      */
     private fun ExhaustiveDrawSettlementPlayerSnapshot.toScoreRankingPlayer(): ScoreRankingPlayer = ScoreRankingPlayer(
-        playerId = KotlinUuid.parse(playerId),
+        playerId = parseCanonicalUuid(playerId),
         seatIndex = seatIndex,
         isAi = isAi,
         previousScore = previousScore,

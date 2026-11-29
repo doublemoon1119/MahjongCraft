@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
@@ -160,7 +161,7 @@ class MahjongTableGameActionService(
                 val candidate = candidateResolver.listActionCandidates(playerId)
                     .firstOrNull { it.token == selection.token }
                 val tileIds = selection.tileIds.map { serializedId ->
-                    runCatching { Uuid.parse(serializedId) }.getOrNull()
+                    parseCanonicalUuidOrNull(serializedId)
                 }
                 if (candidate == null || tileIds.any { it == null }) {
                     PlayerDecisionSubmissionResultKindDto.REJECTED
@@ -180,7 +181,7 @@ class MahjongTableGameActionService(
             } ?: PlayerDecisionSubmissionResultKindDto.REJECTED
 
             PlayerDecisionSelectionKindDto.DECISION_TILES -> {
-                val parsedIds = selection.tileIds.map { runCatching { Uuid.parse(it) }.getOrNull() }
+                val parsedIds = selection.tileIds.map { parseCanonicalUuidOrNull(it) }
                 if (parsedIds.any { it == null }) {
                     PlayerDecisionSubmissionResultKindDto.REJECTED
                 } else {
@@ -207,7 +208,7 @@ class MahjongTableGameActionService(
         playerId: Uuid,
         selection: PlayerDecisionSelectionDto,
     ): ResolvedSelectionPrompt? {
-        val gameId = runCatching { Uuid.parse(selection.gameId) }.getOrNull() ?: return null
+        val gameId = parseCanonicalUuidOrNull(selection.gameId) ?: return null
         val game = gameRepository.getGame(gameId) ?: return null
         val ruleDecision = game.pendingRuleDecision
         val phase = game.decisionPhaseFor(playerId, actionContextResolver) ?: return null

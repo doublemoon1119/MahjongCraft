@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -114,7 +115,7 @@ class MahjongTableLocationsSavedData private constructor(
                         require(entryNbt.contains(NBT_KEY_Z, Tag.TAG_INT.toInt())) { "Missing or invalid $NBT_KEY_Z" }
                         require(entryNbt.contains(NBT_KEY_REVISION, Tag.TAG_LONG.toInt())) { "Missing or invalid $NBT_KEY_REVISION" }
                         TableLocationEntry(
-                            tableId = Uuid.parse(entryNbt.getString(NBT_KEY_TABLE_ID)),
+                            tableId = parseCanonicalUuid(entryNbt.getString(NBT_KEY_TABLE_ID)),
                             location = TableLocation(
                                 dimensionId = entryNbt.getString(NBT_KEY_DIMENSION),
                                 x = entryNbt.getInt(NBT_KEY_X),

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.command
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
-import kotlin.uuid.Uuid
 
 /**
  * 將領域資料轉換為網路 DTO。
@@ -41,14 +41,14 @@ fun GameActionDto.toDomain(registries: NetworkDtoConverter): GameAction = when (
     GameActionDto.RoundStarted -> GameAction.RoundStarted
     GameActionDto.MatchEnded -> GameAction.MatchEnded
     is GameActionDto.DiceRolled -> GameAction.DiceRolled(
-        roll = OpeningDiceRoll(rollIndex, Uuid.parse(playerId), DiceRollResult.of(dice)),
+        roll = OpeningDiceRoll(rollIndex, parseCanonicalUuid(playerId), DiceRollResult.of(dice)),
     )
     GameActionDto.Draw -> GameAction.Draw
-    is GameActionDto.Discard -> GameAction.Discard(Uuid.parse(tileId))
-    is GameActionDto.Chi -> GameAction.Chi(Uuid.parse(tileId), withTiles.map { Uuid.parse(it) })
-    is GameActionDto.Pon -> GameAction.Pon(Uuid.parse(tileId), withTiles.map { Uuid.parse(it) })
-    is GameActionDto.Kan -> GameAction.Kan(kanType.toDomain(), Uuid.parse(tileId), withTiles.map { Uuid.parse(it) })
-    is GameActionDto.Ron -> GameAction.Ron(Uuid.parse(tileId))
+    is GameActionDto.Discard -> GameAction.Discard(parseCanonicalUuid(tileId))
+    is GameActionDto.Chi -> GameAction.Chi(parseCanonicalUuid(tileId), withTiles.map { parseCanonicalUuid(it) })
+    is GameActionDto.Pon -> GameAction.Pon(parseCanonicalUuid(tileId), withTiles.map { parseCanonicalUuid(it) })
+    is GameActionDto.Kan -> GameAction.Kan(kanType.toDomain(), parseCanonicalUuid(tileId), withTiles.map { parseCanonicalUuid(it) })
+    is GameActionDto.Ron -> GameAction.Ron(parseCanonicalUuid(tileId))
     GameActionDto.Tsumo -> GameAction.Tsumo
     is GameActionDto.Extension -> GameAction.Extension(value.toDomain(registries))
     GameActionDto.Pass -> GameAction.Pass

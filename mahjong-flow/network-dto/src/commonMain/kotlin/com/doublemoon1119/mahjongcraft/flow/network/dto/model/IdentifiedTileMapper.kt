@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.model
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
-import kotlin.uuid.Uuid
 
 /**
  * 將領域資料轉換為網路 DTO。
@@ -16,7 +16,7 @@ fun IdentifiedTile.toDto(): IdentifiedTileDto = IdentifiedTileDto(id.toString(),
  *
  * @return 轉換後的資料。
  */
-fun IdentifiedTileDto.toDomain(): IdentifiedTile = IdentifiedTile(Uuid.parse(id), tile.toDomain())
+fun IdentifiedTileDto.toDomain(): IdentifiedTile = IdentifiedTile(parseCanonicalUuid(id), tile.toDomain())
 
 /**
  * 將領域資料轉換為網路 DTO。
@@ -32,4 +32,4 @@ fun IdentifiedTileSnapshot.toDto(registries: NetworkDtoConverter): IdentifiedTil
  * @param registries 已登記的公開特徵格式。
  * @return 轉換後的資料。
  */
-fun IdentifiedTileSnapshotDto.toDomain(registries: NetworkDtoConverter): IdentifiedTileSnapshot = IdentifiedTileSnapshot(Uuid.parse(id), face?.toDomain(registries))
+fun IdentifiedTileSnapshotDto.toDomain(registries: NetworkDtoConverter): IdentifiedTileSnapshot = IdentifiedTileSnapshot(parseCanonicalUuid(id), face?.toDomain(registries))

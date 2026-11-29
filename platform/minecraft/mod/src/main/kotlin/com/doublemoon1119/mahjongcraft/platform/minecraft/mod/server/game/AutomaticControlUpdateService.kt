@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
@@ -48,7 +49,7 @@ class AutomaticControlUpdateService(
     ): AutomaticControlUpdateResultDto? {
         if (!ClientRequestIds.isValid(request.requestId)) return null
         if (!dataStatus.isMahjongAvailable) return request.result(AutomaticControlUpdateResultKindDto.UNAVAILABLE)
-        val gameId = runCatching { Uuid.parse(request.gameId) }.getOrNull()
+        val gameId = parseCanonicalUuidOrNull(request.gameId)
             ?: return request.result(AutomaticControlUpdateResultKindDto.UNAVAILABLE)
         val result = updateIsolatingFailures(
             failurePolicy = failurePolicy,

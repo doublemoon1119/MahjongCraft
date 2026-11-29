@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardEntrySnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPileSnapshot
-import kotlin.uuid.Uuid
 
 /**
  * 將已完成可見性裁切的牌河轉成網路資料。
@@ -26,5 +26,5 @@ fun DiscardPileSnapshot.toDto(registries: NetworkDtoConverter): DiscardPileSnaps
  */
 fun DiscardPileSnapshotDto.toDomain(registries: NetworkDtoConverter): DiscardPileSnapshot = DiscardPileSnapshot(
     entries = entries.map { DiscardEntrySnapshot(it.tile.toDomain(registries), it.isTaken, it.publicMarkerIds.toSet()) },
-    sidewaysTileId = sidewaysTileId?.let(Uuid::parse),
+    sidewaysTileId = sidewaysTileId?.let(::parseCanonicalUuid),
 )

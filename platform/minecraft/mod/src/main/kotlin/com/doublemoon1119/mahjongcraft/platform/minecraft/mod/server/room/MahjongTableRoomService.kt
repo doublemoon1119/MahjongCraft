@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
@@ -154,7 +155,7 @@ class MahjongTableRoomService internal constructor(
      */
     fun handleRoomAction(player: ServerPlayer, action: RoomActionDto) {
         if (dataStatus.rejectIfUnavailable(player)) return
-        val tableId = runCatching { Uuid.parse(action.venueId) }.getOrNull() ?: return
+        val tableId = parseCanonicalUuidOrNull(action.venueId) ?: return
         when (action) {
             is RoomActionDto.Create -> createFromScreen(tableId, player)
             is RoomActionDto.Join -> joinFromScreen(tableId, player)
@@ -165,16 +166,16 @@ class MahjongTableRoomService internal constructor(
             -> leaveFromScreen(tableId, player)
             is RoomActionDto.AddAi -> withMatchingMembership(player, tableId) { addAi(it, action.strategyKey) }
             is RoomActionDto.ChangeAiStrategy -> withMatchingMembership(player, tableId) {
-                val targetId = runCatching { Uuid.parse(action.targetPlayerId) }.getOrNull() ?: return@withMatchingMembership
+                val targetId = parseCanonicalUuidOrNull(action.targetPlayerId) ?: return@withMatchingMembership
                 changeAiStrategy(it, targetId, action.strategyKey)
             }
             is RoomActionDto.AllowAllParticipants -> withMatchingMembership(player, tableId) { allowRejoining(it, null) }
             is RoomActionDto.AllowParticipant -> withMatchingMembership(player, tableId) {
-                val targetId = runCatching { Uuid.parse(action.targetPlayerId) }.getOrNull() ?: return@withMatchingMembership
+                val targetId = parseCanonicalUuidOrNull(action.targetPlayerId) ?: return@withMatchingMembership
                 allowRejoining(it, targetId)
             }
             is RoomActionDto.Kick -> withMatchingMembership(player, tableId) {
-                val targetId = runCatching { Uuid.parse(action.targetPlayerId) }.getOrNull() ?: return@withMatchingMembership
+                val targetId = parseCanonicalUuidOrNull(action.targetPlayerId) ?: return@withMatchingMembership
                 kick(it, targetId)
             }
             is RoomActionDto.UpdateConfig -> withMatchingMembership(player, tableId) { member ->

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
@@ -105,7 +106,7 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
             val playerId = state.identity.players.firstOrNull { it.initialSeatIndex == player.initialSeatIndex }?.playerId
             val participant = playerId?.let { id -> summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) } }
             MahjongPlayerInfoEntry(
-                playerId = playerId?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: Uuid.fromLongs(0L, index + 1L),
+                playerId = playerId?.let { parseCanonicalUuidOrNull(it) } ?: Uuid.fromLongs(0L, index + 1L),
                 playerName = name(player.initialSeatIndex).string,
                 isAi = participant?.aiStrategyId != null,
                 seatIndex = index,

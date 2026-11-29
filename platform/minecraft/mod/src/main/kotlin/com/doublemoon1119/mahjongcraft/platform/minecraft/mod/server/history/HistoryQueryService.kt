@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySummaryRequest
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusResponseDto
@@ -235,7 +237,7 @@ class HistoryQueryService(
             canStart = { sameConnection(server, player, source, sessionId) },
             query = {
                 try {
-                    val id = Uuid.parse(matchId)
+                    val id = parseCanonicalUuid(matchId)
                     var result = query(access, WorldSessionHistoryQueryRepository(source.writer, sessionId, identityStore))
                     if (hasContent(result)) {
                         val confirmed = source.writer.confirmRoundPublication(access, id, queryScope, sessionId)
@@ -298,7 +300,7 @@ class HistoryQueryService(
             canStart = { sameConnection(server, player, formalSource(), sessionId) },
             query = {
                 try {
-                    val matchId = Uuid.parse(request.matchId)
+                    val matchId = parseCanonicalUuid(request.matchId)
                     when (val result = writer.archiveStatus(access, matchId, sessionId)) {
                         is HistoryManagementResult.Success -> HistoryArchiveStatusResponseDto(request.requestId, result.value, errorCode = null)
                         else -> HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.MISSING, result.queryErrorCode())
@@ -384,7 +386,7 @@ class HistoryQueryService(
                 val appearances = linkedMapOf<String, AiCharacterHistoryPayload>()
                 var remainingBytes = AiCharacterSyncPayload.MAX_BYTES
                 for (entry in response.entries) {
-                    val domain = HistorySummaryRequest(Uuid.parse(entry.matchId), request.scope.toDomain())
+                    val domain = HistorySummaryRequest(parseCanonicalUuid(entry.matchId), request.scope.toDomain())
                     val result = source.writer.characterAppearances(access, domain, sessionId)
                     val snapshots = when (result) {
                         is HistoryManagementResult.Success -> result.value
@@ -491,7 +493,7 @@ class HistoryQueryService(
             canStart = { sameConnection(server, player, source, sessionId) },
             query = {
                 val response = try {
-                    val domain = HistorySummaryRequest(Uuid.parse(request.matchId), request.scope.toDomain())
+                    val domain = HistorySummaryRequest(parseCanonicalUuid(request.matchId), request.scope.toDomain())
                     val repository = WorldSessionHistoryQueryRepository(source.writer, sessionId, identityStore)
                     when (val result = GetHistorySummaryUseCase(repository, ::policy)(access, domain)) {
                         is HistoryQueryResult.Failure -> HistorySummaryResponseDto(request.requestId, errorCode = result.error.code.toDto(), detail = null)
@@ -501,7 +503,7 @@ class HistoryQueryService(
                     HistorySummaryResponseDto(request.requestId, errorCode = HistoryQueryErrorCodeDto.INVALID_REQUEST, detail = null)
                 }
                 val appearances = if (response.detail != null) {
-                    val domain = HistorySummaryRequest(Uuid.parse(request.matchId), request.scope.toDomain())
+                    val domain = HistorySummaryRequest(parseCanonicalUuid(request.matchId), request.scope.toDomain())
                     when (val appearanceResult = source.writer.characterAppearances(access, domain, sessionId)) {
                         is HistoryManagementResult.Success -> appearanceResult.value
                         else -> emptyMap()
@@ -678,7 +680,7 @@ class HistoryQueryService(
     private suspend fun sendIdentities(player: ServerPlayer, playerIds: Collection<String>) {
         playerIdentities.send(
             targetId = player.uuid.toKotlinUuid(),
-            playerIds = playerIds.mapNotNull { runCatching { Uuid.parse(it) }.getOrNull() },
+            playerIds = playerIds.mapNotNull { parseCanonicalUuidOrNull(it) },
         )
     }
 }

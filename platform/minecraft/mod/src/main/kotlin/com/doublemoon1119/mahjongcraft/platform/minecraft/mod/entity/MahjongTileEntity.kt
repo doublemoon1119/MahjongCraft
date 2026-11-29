@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
@@ -146,7 +147,7 @@ class MahjongTileEntity(
     var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     /** 最近一次捨牌或鳴牌落地後的短暫提示種類。 */
@@ -162,7 +163,7 @@ class MahjongTileEntity(
     val meldActionPopupTiles: List<MeldActionPopupTile>
         get() = entityData[MELD_ACTION_POPUP_TILES].split(";").mapNotNull { encoded ->
             val parts = encoded.split(",")
-            val tileId = parts.getOrNull(0)?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: return@mapNotNull null
+            val tileId = parts.getOrNull(0)?.let { parseCanonicalUuidOrNull(it) } ?: return@mapNotNull null
             MeldActionPopupTile(tileId, claimed = parts.getOrNull(1) == "1")
         }
 

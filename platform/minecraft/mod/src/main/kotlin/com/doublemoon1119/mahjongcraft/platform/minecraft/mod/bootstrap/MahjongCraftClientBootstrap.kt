@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
@@ -113,7 +115,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
 import net.minecraft.client.Minecraft
 import org.koin.core.Koin
-import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -200,9 +201,9 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.aiCharacterHistory.registerClientReceiver(json) { payload ->
             if (!historyQueries.acceptsCharacterAppearance(payload.requestId, payload.matchId) || payload.players.size > AiCharacterSyncPayload.MAX_PLAYERS) return@registerClientReceiver
             try {
-                val players = payload.players.map { Uuid.parse(it.playerId) to it.toCharacterSnapshot() }
+                val players = payload.players.map { parseCanonicalUuid(it.playerId) to it.toCharacterSnapshot() }
                 require(players.distinctBy { it.first }.size == players.size) { "Duplicate historical character player" }
-                koin.get<AiCharacterClientStateStore>().rememberHistory(Uuid.parse(payload.matchId), players.toMap())
+                koin.get<AiCharacterClientStateStore>().rememberHistory(parseCanonicalUuid(payload.matchId), players.toMap())
             } catch (cause: IllegalArgumentException) {
                 logger.warn("Rejected invalid historical character appearance", cause)
             }
@@ -289,7 +290,7 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.playerIdentity.registerClientReceiver(json) { payload ->
             if (payload.entries.size > PlayerIdentityPayload.MAX_ENTRIES) return@registerClientReceiver
             payload.entries.forEach { entry ->
-                val id = runCatching { Uuid.parse(entry.playerId) }.getOrNull()
+                val id = parseCanonicalUuidOrNull(entry.playerId)
                 if (id == null) {
                     if (!reportedInvalidIdentity) logger.debug("Ignored a player name from the server with an invalid player ID: {}", entry.playerId)
                     reportedInvalidIdentity = true
@@ -300,7 +301,7 @@ class MahjongCraftClientBootstrap(
         }
         MahjongChannels.roomUpdate.registerClientReceiver(json, stateStore::apply)
         MahjongChannels.gameUpdate.registerClientReceiver(json) { payload ->
-            val gameId = Uuid.parse(payload.gameId)
+            val gameId = parseCanonicalUuid(payload.gameId)
             stateStore.apply(payload)
             val action = payload.action.toDomain(networkRegistries)
             val newSnapshot = stateStore.gameSnapshot(gameId) ?: return@registerClientReceiver
@@ -324,14 +325,14 @@ class MahjongCraftClientBootstrap(
                 actionVocabularyRegistry = actionVocabulary,
                 roundOutcomeDisplayNameRegistry = roundOutcomeDisplayNames,
                 exhaustiveDrawReasonDisplayNameRegistry = exhaustiveDrawReasonDisplayNames,
-                playerDisplayName = { id, isAi -> playerNames.resolve(Uuid.parse(payload.gameId), id.toString(), isAi) },
+                playerDisplayName = { id, isAi -> playerNames.resolve(parseCanonicalUuid(payload.gameId), id.toString(), isAi) },
             )
             Minecraft.getInstance().player?.sendSystemMessage(message)
         }
         MahjongChannels.roomSnapshot.registerClientReceiver(json) { payload ->
-            automaticControlUpdateCoordinator.clearTable(Uuid.parse(payload.roomId))
+            automaticControlUpdateCoordinator.clearTable(parseCanonicalUuid(payload.roomId))
             stateStore.applyRoomSnapshot(
-                roomId = Uuid.parse(payload.roomId),
+                roomId = parseCanonicalUuid(payload.roomId),
                 snapshot = payload.snapshot.toDomain(networkRegistries),
             )
         }
@@ -345,7 +346,7 @@ class MahjongCraftClientBootstrap(
                         characters = characterState,
                         displayNames = koin.get(),
                         clock = koin.get<PauseAwareClientMonotonicClock>(),
-                        tableId = Uuid.parse(payload.tableId),
+                        tableId = parseCanonicalUuid(payload.tableId),
                         configPresentations = configPresentations,
                         configResolver = configResolver,
                         ruleNames = ruleNames,
@@ -364,15 +365,15 @@ class MahjongCraftClientBootstrap(
             }
         }
         MahjongChannels.snapshotCleared.registerClientReceiver(json) { payload ->
-            characterState.remove(Uuid.parse(payload.id))
-            val tableId = Uuid.parse(payload.id)
+            characterState.remove(parseCanonicalUuid(payload.id))
+            val tableId = parseCanonicalUuid(payload.id)
             stateStore.applySnapshotCleared(tableId)
             automaticControlUpdateCoordinator.clearTable(tableId)
         }
         MahjongChannels.tableSpaceObstruction.registerClientReceiver(json, tableSpaceObstructions::apply)
         MahjongChannels.tableRemoved.registerClientReceiver(json) { payload ->
-            characterState.remove(Uuid.parse(payload.tableId))
-            val tableId = Uuid.parse(payload.tableId)
+            characterState.remove(parseCanonicalUuid(payload.tableId))
+            val tableId = parseCanonicalUuid(payload.tableId)
             stateStore.removeTable(tableId)
             tableSpaceObstructions.clearTable(tableId)
             tileAppearanceResolver.clear(tableId)
@@ -386,10 +387,10 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.privateHandOrder.registerClientReceiver(json, handTileLayoutController::receive)
         MahjongChannels.gameSnapshot.registerClientReceiver(json) { payload ->
             stateStore.applyGameSnapshot(
-                gameId = Uuid.parse(payload.gameId),
+                gameId = parseCanonicalUuid(payload.gameId),
                 snapshot = payload.snapshot.toDomain(networkRegistries),
                 revision = payload.revision,
-                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
+                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
                 handReadinessAnalysis = payload.handReadinessAnalysis,
             )
         }
@@ -460,7 +461,7 @@ class MahjongCraftClientBootstrap(
             )
         }
         MahjongChannels.decisionTimerUpdate.registerClientReceiver(json) { payload ->
-            val gameId = Uuid.parse(payload.gameId)
+            val gameId = parseCanonicalUuid(payload.gameId)
             val status = payload.status
             if (status == null) {
                 decisionTimerStore.stop(gameId)

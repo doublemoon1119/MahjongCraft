@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
@@ -85,7 +86,7 @@ class RoomEventPublisherImpl(
                 )
             },
             send = { prepared ->
-                characterSnapshots.sendAuthorized(prepared.player, roomId, null, prepared.payload.snapshot.playerIds.map(Uuid::parse).toSet())
+                characterSnapshots.sendAuthorized(prepared.player, roomId, null, prepared.payload.snapshot.playerIds.map(::parseCanonicalUuid).toSet())
                 MahjongChannels.roomUpdate.sendTo(prepared.player, json, prepared.payload)
             },
         )

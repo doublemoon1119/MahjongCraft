@@ -39,5 +39,7 @@ class RoomSnapshotIdentityTest {
         assertFailsWith<IllegalArgumentException> { restored.copy(excludedPlayerIds = emptyList()).toDomain(registries) }
         val invalid = mapOf(member.toString() to RoomParticipantIdentityDto("not namespaced", identity.subjectId.toString()))
         assertFailsWith<IllegalArgumentException> { restored.copy(excludedParticipantIdentities = invalid).toDomain(registries) }
+        val aliased = mapOf(member.toString().uppercase() to restored.excludedParticipantIdentities.getValue(member.toString()))
+        assertFailsWith<IllegalArgumentException> { restored.copy(excludedParticipantIdentities = aliased).toDomain(registries) }
     }
 }
