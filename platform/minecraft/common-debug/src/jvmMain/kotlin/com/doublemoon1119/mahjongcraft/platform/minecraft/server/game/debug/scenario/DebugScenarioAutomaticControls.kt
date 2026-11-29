@@ -15,6 +15,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 fun DebugGameScenarioResult.continueAutomaticControls(currentGame: Game): DebugGameScenarioResult = copy(
     game = game.copy(
         enabledAutomaticControlIdsByPlayerId = currentGame.enabledAutomaticControlIdsByPlayerId,
-        automaticControlRevision = currentGame.automaticControlRevision + 1L,
+        automaticControlRevision = currentGame.nextAutomaticControlRevision(),
     ),
 )

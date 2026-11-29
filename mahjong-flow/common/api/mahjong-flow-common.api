@@ -1141,6 +1141,7 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Game {
 	public fun hashCode ()I
 	public final fun isAi (Lkotlin/uuid/Uuid;)Z
 	public final fun isMatchOver ()Z
+	public final fun nextAutomaticControlRevision ()J
 	public fun toString ()Ljava/lang/String;
 }
 

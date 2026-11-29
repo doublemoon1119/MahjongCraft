@@ -190,8 +190,9 @@ class AdvanceRoundUseCase(
                         ) to Outcome.Success(advanceOutcome)
                     } else {
                         val continuation = decision as MatchProgressionDecision.ContinueMatch
-                        val roundAdvancement = try {
-                            state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder)
+                        val (roundAdvancement, nextAutomaticControlRevision) = try {
+                            state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder) to
+                                game.nextAutomaticControlRevision()
                         } catch (error: Throwable) {
                             if (!failurePolicy.isIsolatable(error)) throw error
                             return@updateGame game to Outcome.Error(
@@ -234,7 +235,7 @@ class AdvanceRoundUseCase(
                         game.copy(
                             tableState = newState,
                             enabledAutomaticControlIdsByPlayerId = emptyMap(),
-                            automaticControlRevision = game.automaticControlRevision + 1L,
+                            automaticControlRevision = nextAutomaticControlRevision,
                             roundActivity = RoundPlayerActivity(),
                             inactiveRoundStreak = inactiveRoundStreak,
                             pendingTransition = null,

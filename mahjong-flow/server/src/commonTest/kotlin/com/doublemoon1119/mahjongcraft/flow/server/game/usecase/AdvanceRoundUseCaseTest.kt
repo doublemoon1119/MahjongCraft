@@ -516,6 +516,20 @@ class AdvanceRoundUseCaseTest {
         assertEquals(before, fixtures.gameRepo.getGame(gameId))
     }
 
+    /** 驗證自動操作 revision 已用完時，不開下一局，以對局進行錯誤回報。 */
+    @Test
+    fun `test advance round reports an invalid progression when the automatic control revision is exhausted`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.setCompletedState(continuingTable())
+        val before = checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(automaticControlRevision = Long.MAX_VALUE)
+        fixtures.gameRepo.setGame(before)
+
+        val result = fixtures.useCase(gameId)
+
+        assertTrue(result is Outcome.Error && result.error is GameError.InvalidMatchProgression, "Expected an invalid progression but got $result")
+        assertEquals(before, fixtures.gameRepo.getGame(gameId))
+    }
+
     /** 驗證設定為 0 時不因無人操作結束對局。 */
     @Test
     fun `test advance round ignores inactive rounds when the limit is zero`() = runTest {

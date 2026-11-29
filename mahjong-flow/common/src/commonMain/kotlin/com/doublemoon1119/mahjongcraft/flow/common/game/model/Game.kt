@@ -149,4 +149,15 @@ data class Game(
      * @return 此玩家由 AI 操控時為 `true`，否則為 `false`。
      */
     fun isAi(playerId: Uuid): Boolean = playerId in aiPlayerStrategyKeys
+
+    /**
+     * 下一個自動操作 revision。版號必須保持新舊順序，所以用完時不繞回也不停在最大值。
+     *
+     * @return 目前的 [automaticControlRevision] 加一。
+     * @throws IllegalStateException 版號已是 [Long] 的最大值時，例如存檔被改成這個值。呼叫端不改變狀態並讓這次操作失敗。
+     */
+    fun nextAutomaticControlRevision(): Long {
+        check(automaticControlRevision < Long.MAX_VALUE) { "Automatic control revision is exhausted" }
+        return automaticControlRevision + 1L
+    }
 }
