@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** 驗證日麻本場點數的付款分攤。 */
@@ -55,6 +56,19 @@ class RiichiComboBonusTest {
         )
 
         assertEquals(mapOf(seats.east.id to 200, seats.west.id to 200, seats.north.id to 200), payments)
+    }
+
+    /** 本場數極大、乘出的點數超出整數範圍時拒絕，不付出繞回後看似正常的點數。 */
+    @Test
+    fun `test combo bonus that overflows is rejected`() {
+        val seats = Seats(winnerPao = null, drawn = true)
+        // 每家 50,000,000 × 100 點超出整數範圍，以整數相乘會繞回成 705,032,704 點。
+        val table = seats.table(comboCount = 50_000_000)
+        val resolution = module.declareTsumo(table, seats.winner)
+
+        assertFailsWith<IllegalStateException> {
+            module.resolveComboBonusPayments(tableState = table, winnerId = seats.winner.id, discarderId = null, resolution = resolution)
+        }
     }
 
     /** 驗證沒有手牌結算的自摸等價結果（流局滿貫）比照一般自摸分攤。 */

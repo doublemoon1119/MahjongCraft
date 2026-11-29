@@ -14,6 +14,31 @@ const val RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER: Int = 100
 internal fun riichiComboBonusRonPoints(playerCount: Int): Int = RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER * (playerCount - 1)
 
 /**
+ * 本場數乘上每一本場的點數。
+ *
+ * @param comboCount 本場數。
+ * @param pointsPerCombo 每一本場的點數。
+ * @return 本場點數。
+ * @throws IllegalStateException 乘積超出 [Int] 範圍時，例如存檔中的本場數極大。
+ */
+internal fun riichiComboPoints(comboCount: Int, pointsPerCombo: Int): Int = riichiPointsInIntRange(comboCount.toLong() * pointsPerCombo) {
+    "Combo bonus of $comboCount combos"
+}
+
+/**
+ * 確認點數在 [Int] 範圍內。
+ *
+ * @param points 以 [Long] 算出的點數。
+ * @param subject 點數的描述，用於錯誤訊息。
+ * @return 轉成 [Int] 的點數。
+ * @throws IllegalStateException 超出 [Int] 範圍時。
+ */
+internal inline fun riichiPointsInIntRange(points: Long, subject: () -> String): Int {
+    check(points in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) { "${subject()} overflows: $points" }
+    return points.toInt()
+}
+
+/**
  * 日麻本場的付款分攤。
  *
  * 每本場總額見 [riichiComboBonusRonPoints]。
@@ -28,6 +53,7 @@ internal fun riichiComboBonusRonPoints(playerCount: Int): Int = RIICHI_COMBO_BON
  * @param discarderId 放銃者 Uuid。自摸或流局滿貫為 null。
  * @param paoPlayerId 本次胡牌成立包牌時的責任者 Uuid。沒有包牌時為 null。
  * @return 每位付款者應支付的本場點數。本場數為 0 時回傳空 map。
+ * @throws IllegalStateException 本場點數超出 [Int] 範圍時。
  */
 internal fun riichiComboBonusPayments(
     tableState: TableState,
@@ -37,7 +63,7 @@ internal fun riichiComboBonusPayments(
 ): Map<Uuid, Int> {
     val comboCount = tableState.comboCount
     if (comboCount <= 0) return emptyMap()
-    val fullBonus = comboCount * riichiComboBonusRonPoints(tableState.config.maxPlayers)
+    val fullBonus = riichiComboPoints(comboCount = comboCount, pointsPerCombo = riichiComboBonusRonPoints(tableState.config.maxPlayers))
     return when {
         paoPlayerId != null && (discarderId == null || discarderId == paoPlayerId) -> mapOf(paoPlayerId to fullBonus)
         paoPlayerId != null && discarderId != null -> mapOf(discarderId to fullBonus / 2, paoPlayerId to fullBonus / 2)
@@ -45,7 +71,7 @@ internal fun riichiComboBonusPayments(
         else ->
             tableState.activePlayers
                 .filter { it.id != winnerId }
-                .associate { it.id to comboCount * RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER }
+                .associate { it.id to riichiComboPoints(comboCount = comboCount, pointsPerCombo = RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER) }
     }
 }
 

@@ -72,7 +72,8 @@ class RiichiPositionRules(
         if (!result.qualifyingHan().satisfies(config.minimumWinConstraint)) return WinValue.NotWinnable
 
         val sticks = riichiStickCount(view) + if (declaresRiichi) 1 else 0
-        return WinValue.Points(result.pointResult.totalFor(view.snapshot.players.size) + sticks * RIICHI_STICK_POINTS + comboBonus(view, isTsumo))
+        val total = result.pointResult.totalFor(view.snapshot.players.size).toLong() + sticks.toLong() * RIICHI_STICK_POINTS + comboBonus(view, isTsumo)
+        return WinValue.Points(riichiPointsInIntRange(total) { "Estimated win value" })
     }
 
     override fun declarationEffect(view: PositionView, action: GameAction.Extension): DeclarationEffect = if (action.value == RiichiGameAction.Riichi) {
@@ -127,13 +128,14 @@ class RiichiPositionRules(
      * @param view 目前評估局面。
      * @param isTsumo 是否為自摸。自摸由其他每位玩家各付一份。
      * @return 本場加算點數。
+     * @throws IllegalStateException 本場點數超出 [Int] 範圍時。
      */
     private fun comboBonus(view: PositionView, isTsumo: Boolean): Int {
         val comboCount = view.snapshot.comboCount
         return if (isTsumo) {
-            comboCount * RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER * (view.snapshot.players.size - 1)
+            riichiComboPoints(comboCount = comboCount, pointsPerCombo = RIICHI_COMBO_BONUS_TSUMO_POINTS_PER_PAYER * (view.snapshot.players.size - 1))
         } else {
-            comboCount * riichiComboBonusRonPoints(config.maxPlayers)
+            riichiComboPoints(comboCount = comboCount, pointsPerCombo = riichiComboBonusRonPoints(config.maxPlayers))
         }
     }
 
