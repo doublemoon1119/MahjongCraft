@@ -281,7 +281,7 @@ data class TableState(
      * @param seatOrder 下一局完整的座位順序。null 表示不換位。
      * @return 下一局初始化所需的權威資料。
      * @throws IllegalArgumentException 局位變化與下一任莊家矛盾、指定的莊家不在本桌或就是現任莊家，或座位順序不是本桌玩家的完整排列。
-     * @throws IllegalStateException 已開滿 [MAX_ROUND_COUNT] 局，或連莊次數已達 [MAX_COMBO_COUNT] 時。
+     * @throws IllegalStateException 已開滿 [MAX_ROUND_COUNT] 局，或連莊次數已達 [MAX_COMBO_COUNT] 而下一局仍要累加時。
      */
     fun advanceRound(
         transition: MatchRoundTransition,
