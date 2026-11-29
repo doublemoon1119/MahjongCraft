@@ -10,6 +10,7 @@ import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.FieldVisitor
@@ -17,7 +18,9 @@ import org.objectweb.asm.Handle
 import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
+import org.objectweb.asm.RecordComponentVisitor
 import org.objectweb.asm.Type
+import org.objectweb.asm.TypePath
 import org.objectweb.asm.signature.SignatureReader
 import org.objectweb.asm.signature.SignatureVisitor
 import java.io.File
@@ -25,10 +28,11 @@ import java.io.File
 /**
  * 驗證範例模組的正式程式只使用 MahjongCraft 承諾給擴充的型別。
  *
- * - 讀取 class 檔中所有用到的型別：父型別、成員簽章、程式中呼叫或建立的型別與常數。
+ * - 讀取 class 檔中所有用到的型別：父型別、成員簽章、程式中呼叫或建立的型別與常數，以及註解與註解裡的值。
  * - 名稱以 [referencePackagePrefix] 開頭的型別必須列在某個模組的 ABI 基準中，或屬於 [allowedPackagePrefixes]
  *   （範例自己的套件）或本模組自己的 class 檔。
  * - 只檢查型別，不檢查呼叫的成員是否受保護。
+ * - 編譯時展開的內容不留下擁有者型別，因此查不到，例如 `const val` 的值與內聯函式的本體。
  */
 abstract class VerifyPublicApiUsageTask : DefaultTask() {
     /** 所有模組的 ABI 基準。 */
@@ -76,7 +80,8 @@ abstract class VerifyPublicApiUsageTask : DefaultTask() {
 }
 
 /**
- * 取出 class 檔用到的所有類別型別，包含泛型參數、程式中呼叫的成員擁有者與類別常數。
+ * 取出 class 檔用到的所有類別型別，包含泛型參數、程式中呼叫的成員擁有者、類別常數，
+ * 以及類別、成員、參數與型別上的註解和註解值中的列舉、類別與巢狀註解。
  *
  * @param bytes class 檔內容。
  * @return JVM 內部名稱，巢狀類別以 `$` 連接。
@@ -90,7 +95,57 @@ internal fun referencedTypes(bytes: ByteArray): Set<String> {
         if (name == null) return
         if (name.startsWith("[")) addSignature(name) else types += name
     }
+    val annotationVisitor = object : AnnotationVisitor(Opcodes.ASM9) {
+        override fun visit(name: String?, value: Any?) {
+            if (value is Type) addSignature(value.descriptor)
+        }
+
+        override fun visitEnum(name: String?, descriptor: String, value: String) = addSignature(descriptor)
+
+        override fun visitAnnotation(name: String?, descriptor: String): AnnotationVisitor {
+            addSignature(descriptor)
+            return this
+        }
+
+        override fun visitArray(name: String?): AnnotationVisitor = this
+    }
+    fun annotation(descriptor: String): AnnotationVisitor {
+        addSignature(descriptor)
+        return annotationVisitor
+    }
+    val fieldVisitor = object : FieldVisitor(Opcodes.ASM9) {
+        override fun visitAnnotation(descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitTypeAnnotation(typeRef: Int, typePath: TypePath?, descriptor: String, visible: Boolean) = annotation(descriptor)
+    }
+    val recordComponentVisitor = object : RecordComponentVisitor(Opcodes.ASM9) {
+        override fun visitAnnotation(descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitTypeAnnotation(typeRef: Int, typePath: TypePath?, descriptor: String, visible: Boolean) = annotation(descriptor)
+    }
     val methodVisitor = object : MethodVisitor(Opcodes.ASM9) {
+        override fun visitAnnotation(descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitAnnotationDefault(): AnnotationVisitor = annotationVisitor
+
+        override fun visitParameterAnnotation(parameter: Int, descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitTypeAnnotation(typeRef: Int, typePath: TypePath?, descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitInsnAnnotation(typeRef: Int, typePath: TypePath?, descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitTryCatchAnnotation(typeRef: Int, typePath: TypePath?, descriptor: String, visible: Boolean) = annotation(descriptor)
+
+        override fun visitLocalVariableAnnotation(
+            typeRef: Int,
+            typePath: TypePath?,
+            start: Array<out Label>?,
+            end: Array<out Label>?,
+            index: IntArray?,
+            descriptor: String,
+            visible: Boolean,
+        ) = annotation(descriptor)
+
         override fun visitTypeInsn(opcode: Int, type: String) = addName(type)
 
         override fun visitFieldInsn(opcode: Int, owner: String, name: String, descriptor: String) {
@@ -134,9 +189,18 @@ internal fun referencedTypes(bytes: ByteArray): Set<String> {
                 if (signature != null) addSignature(signature) else (listOfNotNull(superName) + interfaces.orEmpty()).forEach(::addName)
             }
 
-            override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor? {
+            override fun visitAnnotation(descriptor: String, visible: Boolean) = annotation(descriptor)
+
+            override fun visitTypeAnnotation(typeRef: Int, typePath: TypePath?, descriptor: String, visible: Boolean) = annotation(descriptor)
+
+            override fun visitRecordComponent(name: String, descriptor: String, signature: String?): RecordComponentVisitor {
                 addSignature(signature ?: descriptor)
-                return null
+                return recordComponentVisitor
+            }
+
+            override fun visitField(access: Int, name: String, descriptor: String, signature: String?, value: Any?): FieldVisitor {
+                addSignature(signature ?: descriptor)
+                return fieldVisitor
             }
 
             override fun visitMethod(access: Int, name: String, descriptor: String, signature: String?, exceptions: Array<out String>?): MethodVisitor {
