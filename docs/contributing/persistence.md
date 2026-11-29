@@ -54,6 +54,12 @@ Stored data is treated as data MahjongCraft wrote itself. Data that was edited b
 fail cleanly, but it does not have to stay playable, and loading does not have to catch every impossible
 combination of values.
 
+Only what can be checked from the stored data itself is rejected: a value outside its valid range, or
+values that contradict each other. An edit that leaves the data consistent, such as moving a match to a
+later round together with every value that depends on it, cannot be told apart from real play and is
+loaded as that state. Detecting such edits would need integrity protection, such as a signature, which
+stored data does not have.
+
 Failing cleanly means:
 
 - **On load**: the format's class strategy above applies, for example rejecting authoritative state with
