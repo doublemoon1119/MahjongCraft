@@ -104,10 +104,10 @@ class HistoryRecordingPersistenceMapper(
     /**
      * 還原歷史記錄狀態。
      *
-     * - 待寫事件內容解碼失敗時，記錄序號缺口並略過該事件。
+     * - 待寫事件內容解碼失敗時，記錄序號缺口並略過該事件。事件的場次識別碼不是標準寫法時也一樣，缺口記在它代表的場次。
      * - 轉移中最近接收的批次只是重試確認用的快取。任一事件的內容或欄位格式無法解碼時回報並改為空批次，
      *   轉移的場地與完成旗標照常還原。
-     * - 無效的場次識別碼或其他狀態欄位不會略過，它們的解碼錯誤會向呼叫端傳遞。
+     * - 讀不出所屬場次的待寫事件、無效的場次索引或其他狀態欄位不會略過，它們的解碼錯誤會向呼叫端傳遞。
      *
      * @param dto 待還原的歷史記錄狀態 DTO。
      * @param skippedEventReporter 接收解碼失敗而略過的事件與原因。
@@ -116,7 +116,8 @@ class HistoryRecordingPersistenceMapper(
     fun decode(dto: HistoryRecordingPersistenceDto, skippedEventReporter: SkippedHistoryEventReporter): HistoryRecordingState {
         val missing = dto.firstMissingSequenceByMatchId.mapKeys { parseCanonicalUuid(it.key) }.toMutableMap()
         val decoded = dto.pendingEvents.mapNotNull { event ->
-            val matchId = parseCanonicalUuid(event.matchId)
+            // 缺口要記在事件所屬的場次，這裡接受任何寫法；標準寫法由 decodeEvent 檢查，不符時整筆略過。
+            val matchId = Uuid.parse(event.matchId)
             runCatching { decodeEvent(event) }.getOrElse { failure ->
                 skippedEventReporter.onSkipped(matchId, event.sequence, failure)
                 missing[matchId] = minOf(missing[matchId] ?: event.sequence, event.sequence)

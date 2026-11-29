@@ -494,6 +494,41 @@ class HistoryRecordingPersistenceDtoTest {
         assertEquals(listOf<Long?>(1L), skipped)
     }
 
+    /** 待寫事件的場次識別碼是大寫時只略過這一筆並在該場次留下缺口，其他事件與存檔照常還原。 */
+    @Test
+    fun `history event with a non-canonical match ID is skipped with a gap`() {
+        val matchId = Uuid.random()
+        val venueId = Uuid.random().toString()
+        val aliased = HistoryOutboxEventPersistenceDto(
+            matchId = matchId.toString().uppercase(),
+            venueId = venueId,
+            roundNumber = 1,
+            sequence = 1L,
+            occurredAtEpochMillis = 123L,
+            actorPlayerId = null,
+            fact = HistoryFactPersistenceDto.ReturnedToRoom,
+            transactionFirstSequence = 1L,
+        )
+        val dto = HistoryRecordingPersistenceDto(
+            nextSequenceByMatchId = mapOf(matchId.toString() to 3L),
+            pendingEvents = listOf(aliased, aliased.copy(matchId = matchId.toString(), sequence = 2L, transactionFirstSequence = 2L)),
+            firstMissingSequenceByMatchId = emptyMap(),
+            decisionsByMatchId = emptyMap(),
+            terminalByMatchId = emptyMap(),
+            transfersByMatchId = emptyMap(),
+            formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
+        )
+
+        val skipped = mutableListOf<Pair<Uuid, Long?>>()
+        val decoded = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries()).decode(dto) { skippedMatchId, sequence, _ ->
+            skipped += skippedMatchId to sequence
+        }
+
+        assertEquals(listOf(2L), decoded.pendingEvents.map { it.sequence })
+        assertEquals(1L, decoded.firstMissingSequenceByMatchId.getValue(matchId))
+        assertEquals(listOf<Pair<Uuid, Long?>>(matchId to 1L), skipped)
+    }
+
     /** 胡牌詳情的文字、條目與牌參照均可完整往返。 */
     @Test
     fun `win settled details round trip`() {
