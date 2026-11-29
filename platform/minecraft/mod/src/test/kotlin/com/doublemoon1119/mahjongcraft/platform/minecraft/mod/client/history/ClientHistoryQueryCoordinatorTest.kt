@@ -99,18 +99,33 @@ class ClientHistoryQueryCoordinatorTest {
         assertFalse(coordinator.cancel(requestId))
     }
 
-    /** 同種類的回應被丟棄時立即結束目前要求，不等到逾時；其他種類的丟棄不影響目前要求。 */
+    /** 屬於目前要求的回應被丟棄時立即結束它，不等到逾時；種類不同的丟棄不影響目前要求。 */
     @Test
-    fun `a rejected response ends the pending request of the same kind`() {
+    fun `a rejected response ends the pending request it belongs to`() {
         val coordinator = ClientHistoryQueryCoordinator(FakeHistoryQuerySender(), ClientHistoryQuerySettings())
         val requestId = coordinator.querySummary(HistorySummaryRequestDto("caller-id", "match-id", scope = HistoryQueryScopeDto.OWN))
 
-        coordinator.rejectResponse(HistoryQueryKind.LIST)
+        coordinator.rejectResponse(HistoryQueryKind.LIST, requestId)
         assertEquals(ClientHistoryQueryState.Loading(requestId), coordinator.state.value)
 
-        coordinator.rejectResponse(HistoryQueryKind.SUMMARY)
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, requestId)
         assertEquals(ClientHistoryQueryState.Unreadable(requestId), coordinator.state.value)
         assertFalse(coordinator.cancel(requestId))
+    }
+
+    /** 已結束的舊要求遲到的壞回覆，以及讀不出識別碼的壞回覆，都不影響目前同種類的要求。 */
+    @Test
+    fun `a rejected response of an earlier or unknown request keeps the current request`() {
+        val coordinator = ClientHistoryQueryCoordinator(FakeHistoryQuerySender(), ClientHistoryQuerySettings())
+        val earlier = coordinator.querySummary(HistorySummaryRequestDto("caller-id", "match-id", scope = HistoryQueryScopeDto.OWN))
+        coordinator.cancel(earlier)
+        val current = coordinator.querySummary(HistorySummaryRequestDto("caller-id", "match-id", scope = HistoryQueryScopeDto.OWN))
+
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, earlier)
+        coordinator.rejectResponse(HistoryQueryKind.SUMMARY, null)
+
+        assertEquals(ClientHistoryQueryState.Loading(current), coordinator.state.value)
+        assertTrue(coordinator.cancel(current))
     }
 
     /** 取消相符要求後回到閒置狀態，且不推進工作階段版本。 */
