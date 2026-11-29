@@ -247,6 +247,8 @@ internal class HistoryReplayScreen(
         }
         clampPan()
         dropdown.close()
+        // 版面重建後先前的列表位置不再適用，結束進行中的列表拖曳。
+        draggingListBar = false
         clearWidgets()
         controlButtons.clear()
         val actions = listOf(::first, ::previous, ::togglePlay, ::next, ::last)
@@ -1537,7 +1539,7 @@ internal class HistoryReplayScreen(
                 val step = stepAt(mouseX, stepCount)
                 if (step != replay.step) moveTo(step)
             }
-            draggingListBar -> replay?.let {
+            layout.listDragActive(draggingListBar, listOpen) -> replay?.let {
                 dragListBar(mouseY, rows(it).size * ROW_STEP)
                 playback.scrolled()
             }

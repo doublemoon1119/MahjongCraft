@@ -84,6 +84,17 @@ class HistoryReplayLayoutTest {
         }
     }
 
+    /** 列表在矮視窗版面中隱藏後，先前開始的列表拖曳不再捲動它。 */
+    @Test
+    fun `a list drag stops moving the list once the list is hidden`() {
+        val wide = HistoryReplayLayout.measure(width = 480, height = 270, labelWidth = LABEL_WIDTH, speedSelectorWidth = SPEED_WIDTH)
+        val short = HistoryReplayLayout.measure(width = 480, height = 120, labelWidth = LABEL_WIDTH, speedSelectorWidth = SPEED_WIDTH)
+
+        assertTrue(wide.listDragActive(dragging = true, listOpen = false))
+        assertFalse(wide.listDragActive(dragging = false, listOpen = false))
+        assertFalse(short.listDragActive(dragging = true, listOpen = true))
+    }
+
     /** 放不下選擇器時只留播放控制，常見的視窗高度仍使用完整版面。 */
     @Test
     fun `only short windows drop the selectors and the list`() {

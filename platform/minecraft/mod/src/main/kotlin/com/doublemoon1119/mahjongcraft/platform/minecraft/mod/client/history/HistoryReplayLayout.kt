@@ -74,6 +74,15 @@ internal data class HistoryReplayLayout(
      */
     fun listShown(listOpen: Boolean): Boolean = sideControlsShown && (wide || listOpen)
 
+    /**
+     * 拖曳中的列表捲軸是否仍要跟著游標移動。列表隱藏後，先前開始的拖曳不再捲動它。
+     *
+     * @param dragging 是否正在拖曳列表捲軸。
+     * @param listOpen 窄視窗的交易列表是否已叫出。
+     * @return 正在拖曳而且列表仍顯示時為 true。
+     */
+    fun listDragActive(dragging: Boolean, listOpen: Boolean): Boolean = dragging && listShown(listOpen)
+
     /** 播放控制按鈕右側、計數文字的左界。 */
     val counterX: Int
         get() = controlButton(CONTROL_BUTTONS - 1).right + COUNTER_GAP
