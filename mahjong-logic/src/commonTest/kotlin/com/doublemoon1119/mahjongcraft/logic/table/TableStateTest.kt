@@ -235,6 +235,17 @@ class TableStateTest {
         assertFailsWith<IllegalStateException> { state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
     }
 
+    /** 賽程序號只能在 0 到上限之前，讓從一開始的絕對局數一定是正數，繞回的組合在建立時就被拒絕。 */
+    @Test
+    fun `test match round position sequence stays within the round limit`() {
+        assertFailsWith<IllegalArgumentException> { MatchRoundPosition(sequenceIndex = -1, prevalentWind = Wind.EAST, localRoundNumber = 1) }
+        assertFailsWith<IllegalArgumentException> { MatchRoundPosition(sequenceIndex = TableState.MAX_ROUND_COUNT, prevalentWind = Wind.EAST, localRoundNumber = 1) }
+        assertFailsWith<IllegalArgumentException> { MatchRoundPosition(sequenceIndex = Int.MAX_VALUE, prevalentWind = Wind.EAST, localRoundNumber = 1) }
+        val last = MatchRoundPosition(sequenceIndex = TableState.MAX_ROUND_COUNT - 1, prevalentWind = Wind.EAST, localRoundNumber = 1)
+
+        assertEquals(TableState.MAX_ROUND_COUNT, last.roundNumber)
+    }
+
     /** 每開一局，本場局序都加一。連莊、過莊都一樣。 */
     @Test
     fun `test round advancement counts every round including repeats`() {
