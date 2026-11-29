@@ -961,7 +961,7 @@ internal class SqliteHistoryDatabase private constructor(
             $source
             WHERE ${conditions.joinToString(" AND ")}
             ORDER BY $nullOrder, $valueOrder, $idOrder
-            LIMIT ${query.pageSize + 1}
+            LIMIT ${query.pageSize}
         """.trimIndent()
         val rows = mutableListOf<SqliteHistoryQueryEntry>()
         exec(sql, ownerArguments + arguments, explicitStatementType = StatementType.SELECT) { result ->
@@ -995,7 +995,7 @@ internal class SqliteHistoryDatabase private constructor(
                 )
             }
         }
-        val entries = rows.take(query.pageSize).let { if (backward) it.asReversed().toList() else it }
+        val entries = if (backward) rows.asReversed().toList() else rows
         if (entries.isEmpty() && query.cursor != null && totalCount > 0) {
             // 游標一側的列都已被清理時，改回最接近的有效頁：往後翻改回最後一頁，往前翻改回第一頁。
             val nearest = if (backward) SqliteHistoryPageDirection.AFTER else SqliteHistoryPageDirection.BEFORE
