@@ -489,6 +489,34 @@ class AdvanceRoundUseCaseTest {
         assertEquals(RoundPlayerActivity(), game.roundActivity)
     }
 
+    /** 驗證連續無人操作的局數停在上限，不會繞回；不設局數限制時照常開下一局。 */
+    @Test
+    fun `test advance round keeps the inactive round streak at its limit`() = runTest {
+        val fixtures = Fixtures(absenceSettings(inactiveRoundLimit = 0))
+        val table = continuingTable()
+        fixtures.setCompletedState(table, roundActivity = allTimedOut(table), inactiveRoundStreak = TableState.MAX_ROUND_COUNT)
+
+        val result = fixtures.useCase(gameId)
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertEquals(TableState.MAX_ROUND_COUNT, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak)
+    }
+
+    /** 驗證已開局數到達上限時，不開下一局，以對局進行錯誤回報，不寫入繞回的局數。 */
+    @Test
+    fun `test advance round reports an invalid progression when the opened round count is at its limit`() = runTest {
+        val fixtures = Fixtures()
+        val table = continuingTable()
+        fixtures.setCompletedState(table)
+        val before = checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openedRoundCount = TableState.MAX_ROUND_COUNT)
+        fixtures.gameRepo.setGame(before)
+
+        val result = fixtures.useCase(gameId)
+
+        assertTrue(result is Outcome.Error && result.error is GameError.InvalidMatchProgression, "Expected an invalid progression but got $result")
+        assertEquals(before, fixtures.gameRepo.getGame(gameId))
+    }
+
     /** 驗證設定為 0 時不因無人操作結束對局。 */
     @Test
     fun `test advance round ignores inactive rounds when the limit is zero`() = runTest {

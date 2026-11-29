@@ -49,10 +49,11 @@ import kotlin.uuid.Uuid
  * @property matchId 整場對局的穩定識別碼。與場地本身的 [TableState.id] 分離，讓同一場地可承載多場對局歷史。
  * @property roomAdmission 開局前房間的加入限制，回房時原樣還原。
  * @property matchSeed 整場對局衍生座位、牌山與骰子的不公開種子。只存在伺服器，不得送給任何客戶端。
- * @property openedRoundCount 這場對局已經開過的局數，包含連莊與重新開局。下一次開局使用這個數值當局序，
- *   確保每一局都使用不同的亂數。
+ * @property openedRoundCount 這場對局已經開過的局數，包含連莊與重新開局，從 `1` 到 [TableState.MAX_ROUND_COUNT]。
+ *   下一次開局使用這個數值當局序，確保每一局都使用不同的亂數。
  * @property roundActivity 真人玩家在目前這一局怎麼完成決策，換局時清空。
- * @property inactiveRoundStreak 連續幾局所有真人都只有逾時代打、沒有主動操作。任何一局有人主動操作就歸零。
+ * @property inactiveRoundStreak 連續幾局所有真人都只有逾時代打、沒有主動操作，從 `0` 到 [TableState.MAX_ROUND_COUNT]。
+ *   任何一局有人主動操作就歸零。
  * @property offlinePauseElapsed 這場因所有真人都離線而暫停的累計時間。伺服器停止期間不計入。
  */
 data class Game(
@@ -98,11 +99,11 @@ data class Game(
         }
         enabledAutomaticControlIdsByPlayerId.values.forEach(::requireValidAutomaticControlIds)
         require(automaticControlRevision >= 0L) { "Automatic control revision must not be negative" }
-        require(openedRoundCount >= 1) { "A game always has at least its first round opened" }
+        require(openedRoundCount in 1..TableState.MAX_ROUND_COUNT) { "Opened round count must be between 1 and ${TableState.MAX_ROUND_COUNT}" }
         require(roundActivity.activePlayerIds.all { it in playerIds } && roundActivity.timedOutPlayerIds.all { it in playerIds }) {
             "Round activity must only contain game players"
         }
-        require(inactiveRoundStreak >= 0) { "Inactive round streak must not be negative" }
+        require(inactiveRoundStreak in 0..TableState.MAX_ROUND_COUNT) { "Inactive round streak must be between 0 and ${TableState.MAX_ROUND_COUNT}" }
         require(offlinePauseElapsed.isFinite() && !offlinePauseElapsed.isNegative()) {
             "Offline pause time must be finite and not negative"
         }

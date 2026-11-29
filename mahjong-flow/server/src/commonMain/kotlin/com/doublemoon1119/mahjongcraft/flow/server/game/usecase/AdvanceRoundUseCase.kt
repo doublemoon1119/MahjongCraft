@@ -144,7 +144,8 @@ class AdvanceRoundUseCase(
                         )
                     }
 
-                    val inactiveRoundStreak = if (isInactiveRound(game)) game.inactiveRoundStreak + 1 else 0
+                    // 只用來和上限比較，停在可保存的最大值，不會繞回。
+                    val inactiveRoundStreak = if (isInactiveRound(game)) (game.inactiveRoundStreak + 1).coerceAtMost(TableState.MAX_ROUND_COUNT) else 0
                     val inactiveRoundLimit = absenceSettings.inactiveRoundLimit
                     val decision = if (ruleDecision !is MatchProgressionDecision.EndMatch && inactiveRoundLimit > 0 && inactiveRoundStreak >= inactiveRoundLimit) {
                         MatchProgressionDecision.EndMatch(BuiltInMatchEndReasonIds.PLAYERS_INACTIVE)
@@ -190,6 +191,7 @@ class AdvanceRoundUseCase(
                     } else {
                         val continuation = decision as MatchProgressionDecision.ContinueMatch
                         val roundAdvancement = try {
+                            check(game.openedRoundCount < TableState.MAX_ROUND_COUNT) { "Opened round count cannot advance past ${TableState.MAX_ROUND_COUNT}" }
                             state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder)
                         } catch (error: Throwable) {
                             if (!failurePolicy.isIsolatable(error)) throw error
