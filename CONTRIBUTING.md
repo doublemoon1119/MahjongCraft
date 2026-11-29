@@ -72,15 +72,18 @@ kind of change you are making; the rules in them apply even when this file does 
 - **Language**: All commit messages **must be written in English**.
 - **Format**: Strictly follow **Conventional Commits**.
   - Format: `<type>(<scope>): <subject>`
-  - Common types:
+  - Use only these types:
     - `feat`: A new feature
     - `fix`: A bug fix
+    - `perf`: A performance improvement that keeps the behavior unchanged
     - `refactor`: Code change that neither fixes a bug nor adds a feature
     - `style`: Formatting, whitespace, semicolons, etc.
     - `docs`: Documentation only changes
     - `test`: Adding or modifying tests
     - `build`: Changes affecting the build system or external dependencies (e.g., Gradle)
     - `ci`: Changes to CI/CD configuration and scripts
+    - `revert`: Reverting an earlier commit; the body names the commit and explains why
+    - `chore`: Maintenance that fits none of the types above, such as repository settings
   - Example:
     ```
     feat(flow-server): implement AddAiPlayerUseCase
