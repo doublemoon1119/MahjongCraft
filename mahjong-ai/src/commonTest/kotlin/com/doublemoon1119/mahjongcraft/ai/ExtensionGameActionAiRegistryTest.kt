@@ -15,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 /** 驗證擴充動作 AI handler 收到的規則模組與這一局的設定一致。 */
@@ -50,6 +52,24 @@ class ExtensionGameActionAiRegistryTest {
 
         assertEquals(emptyList(), registry.createCandidates(TestAction, contextWith(RiichiRuleConfig())))
         assertNull(registry.registrationKeys.firstOrNull())
+    }
+
+    /** 登記了 handler 的動作在規則沒有登記時丟出契約寫明的 [IllegalStateException]，不呼叫 handler。 */
+    @Test
+    fun `registered action with an unregistered rule fails before the handler runs`() {
+        var handlerCalled = false
+        val registry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl()).apply {
+            register(
+                definition = ExtensionGameActionAiDefinition(TestAction::class) { _, _, _ ->
+                    handlerCalled = true
+                    emptyList()
+                },
+            )
+            freeze()
+        }
+
+        assertFailsWith<IllegalStateException> { registry.createCandidates(TestAction, contextWith(RiichiRuleConfig())) }
+        assertFalse(handlerCalled)
     }
 
     /**

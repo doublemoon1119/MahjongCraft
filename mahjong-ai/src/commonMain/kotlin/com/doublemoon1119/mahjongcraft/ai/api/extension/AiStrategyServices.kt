@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai.api.extension
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 
@@ -9,7 +10,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
  *
  * - 建立策略時由 [MahjongAiStrategyDefinition.factory] 收到，策略可以保留它供之後每次決策使用。
  * - 所有方法都可能被不同對局同時呼叫，實作可跨執行緒使用。
- * - 服務轉交給規則登記的轉換方式與對手模型工廠，它們同樣會被同時呼叫，見 [ExtensionGameActionAiHandler] 與 [OpponentModelDefinition]。
+ * - 服務轉交給規則登記的模組工廠、轉換方式與對手模型工廠，它們同樣會被同時呼叫，見 [MahjongModuleDefinition]、
+ *   [ExtensionGameActionAiHandler] 與 [OpponentModelDefinition]。
  */
 interface AiStrategyServices {
     /**
@@ -26,7 +28,9 @@ interface AiStrategyServices {
      *
      * @param action [AiDecisionContext.legalActions] 中的擴充動作。
      * @param context 本次決策的情境。
-     * @return 規則登記的轉換方式產生的命令候選。規則沒有登記這種動作的轉換方式時為空清單。
+     * @return 規則登記的轉換方式產生的命令候選。沒有登記這種動作的轉換方式時為空清單。
+     * @throws IllegalStateException 登記了這種動作的轉換方式，但 [context] 的對局設定對應的規則沒有登記時拋出，
+     *   和 [ruleModule] 相同。轉換方式需要規則模組，所以會先查規則，再交給轉換方式。
      */
     fun extensionCommandCandidates(action: ExtensionGameAction, context: AiDecisionContext): List<ExtensionCommandCandidate>
 
