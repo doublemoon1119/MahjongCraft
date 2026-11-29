@@ -651,7 +651,8 @@ class AuthoritativeStateStore(
     /**
      * 呼叫提交通知接收者。可隔離的失敗回報後繼續，其他失敗原樣往外傳。
      *
-     * 接收者是同步呼叫，丟出的取消例外不代表交易被取消，與可隔離的失敗一樣處理。
+     * 接收者與失敗回報器都是同步呼叫，丟出的取消例外不代表交易被取消，與可隔離的失敗一樣處理。回報器本身可隔離的失敗
+     * 直接略過，不讓已提交的交易因為回報失敗而往外丟。
      *
      * @param notify 呼叫接收者。
      */
@@ -660,7 +661,11 @@ class AuthoritativeStateStore(
             notify()
         } catch (failure: Throwable) {
             if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
-            failureReporter.onCommittedFactsListenerFailed(failure)
+            try {
+                failureReporter.onCommittedFactsListenerFailed(failure)
+            } catch (reportFailure: Throwable) {
+                if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) throw reportFailure
+            }
         }
     }
 

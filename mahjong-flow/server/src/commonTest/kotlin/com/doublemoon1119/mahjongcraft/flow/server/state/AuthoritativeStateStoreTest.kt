@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.compo
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -734,6 +735,36 @@ class AuthoritativeStateStoreTest {
 
         assertTrue(store.getGame(tableState.id)!!.isMatchOver)
         assertEquals(listOf(LISTENER_FAILURE_MESSAGE), reporter.listenerFailures.map { it.message })
+    }
+
+    /** 回報接收者失敗時回報器本身丟出取消例外，交易照常完成，不往外丟。 */
+    @Test
+    fun `a reporter cancellation while reporting a listener failure does not escape the transaction`() = runTest {
+        val reporter = object : AuthoritativeStateFailureReporter {
+            override fun onHistoryRecordingFailed(matchId: Uuid, failure: Throwable) = Unit
+
+            override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
+
+            override fun onCommittedFactsListenerFailed(failure: Throwable) = throw CancellationException("reporter cancelled")
+        }
+        val store = AuthoritativeStateStore(failureReporter = reporter)
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = error(LISTENER_FAILURE_MESSAGE)
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        repository.updateGame(
+            gameId = tableState.id,
+            history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
+        ) { current -> current!!.copy(isMatchOver = true) to Unit }
+
+        assertTrue(store.getGame(tableState.id)!!.isMatchOver)
     }
 
     /** 接收者丟出嚴重錯誤時不吞掉：交易已提交，錯誤往外傳，解鎖通知照常送出。 */

@@ -335,13 +335,15 @@ class GameEventDelivery(
     /**
      * 隔離回報器本身可以隔離的失敗。
      *
+     * 回報器是同步呼叫，丟出的取消例外不代表交付被取消，與監聽者一樣只略過這次回報。
+     *
      * @param block 欲執行的回報。
      */
     private inline fun report(block: () -> Unit) {
         try {
             block()
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
         }
     }
 

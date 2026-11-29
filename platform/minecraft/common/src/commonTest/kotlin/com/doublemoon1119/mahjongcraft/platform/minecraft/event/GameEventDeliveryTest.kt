@@ -391,6 +391,27 @@ class GameEventDeliveryTest {
         assertEquals(1, calls)
     }
 
+    /** 回報監聽者失敗時回報器本身丟出取消例外，只略過這次回報，下一位監聽者照常收到事件。 */
+    @Test
+    fun `a reporter cancellation while reporting a listener failure does not stop later listeners`() {
+        val scheduler = ManualScheduler()
+        var laterListenerCalled = false
+        val endpoint = MahjongCraftEvent.create<MatchStartedListener>().also {
+            it.register(MatchStartedListener { _, _ -> error("extension listener failed") })
+            it.register(MatchStartedListener { _, _ -> laterListenerCalled = true })
+        }
+        val reporter = RecordingReporter(listenerFailureReportThrows = CancellationException("reporter cancelled"))
+        val delivery = delivery(scheduler, endpoint, reporter = reporter)
+        val session = delivery.startSession()
+
+        delivery.onCommitted(sessionId = session, sequence = 1, facts = startFacts(), onBatchDelivered = {})
+        delivery.onReleased(session, 1)
+        scheduler.runNext()
+
+        assertEquals(1, reporter.listenerFailures)
+        assertTrue(laterListenerCalled)
+    }
+
     /** 內建處理丟出取消例外時只記錄失敗，公開批次監聽者與後續批次照常收到。 */
     @Test
     fun `built in consumer failure does not block listeners or later batches`() {
@@ -908,7 +929,9 @@ class GameEventDeliveryTest {
     }
 
     /** 記錄交付過程發生的位置缺漏與 listener 失敗。 */
-    private class RecordingReporter : GameEventDeliveryReporter {
+    private class RecordingReporter(
+        private val listenerFailureReportThrows: Throwable? = null,
+    ) : GameEventDeliveryReporter {
         /** 找不到位置的事件。 */
         val missingLocations = mutableListOf<Pair<Uuid, Uuid>>()
 
@@ -945,6 +968,7 @@ class GameEventDeliveryTest {
         ) {
             listenerFailures++
             failedEvents += event
+            listenerFailureReportThrows?.let { throw it }
         }
 
         override fun batchListenerFailed(

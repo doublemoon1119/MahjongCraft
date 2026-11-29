@@ -138,8 +138,10 @@ Generic and rule-specific outcomes are combined before granting. A rule-specific
 suppresses all built-in achievements for that transaction while public delivery continues. A marker
 or public round-context projection failure also suppresses the transaction's built-in achievements,
 so missing data cannot silently produce partial awards. The same applies when a rule's win detail
-resolver fails: the win still settles, its details are empty in the history, the settlement screen and
-events, and the transaction grants no built-in achievements. Core events still reach external listeners.
+resolver fails: the win still settles, and the failed winner's details are empty in the history, the
+settlement screen and events. Each winner is resolved separately, so in a multiple ron the other winners
+keep their details. Any failed winner means the transaction grants no built-in achievements. Core events
+still reach external listeners.
 An absent optional marker resolver is not a projection failure. There is no facts-based achievement
 bridge or separate private delivery for transactions without public events.
 
