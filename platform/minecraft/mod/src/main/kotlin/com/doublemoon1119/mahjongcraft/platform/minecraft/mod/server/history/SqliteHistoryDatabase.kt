@@ -995,7 +995,6 @@ internal class SqliteHistoryDatabase private constructor(
                 )
             }
         }
-        val hasMore = rows.size > query.pageSize
         val entries = rows.take(query.pageSize).let { if (backward) it.asReversed().toList() else it }
         if (entries.isEmpty() && query.cursor != null && totalCount > 0) {
             // 游標一側的列都已被清理時，改回最接近的有效頁：往後翻改回最後一頁，往前翻改回第一頁。
@@ -1018,18 +1017,19 @@ internal class SqliteHistoryDatabase private constructor(
             }
             return SqliteHistoryCursor(sortValue, entry.matchId, sortValue == null)
         }
-        val towardCursor = query.cursor?.let { (if (backward) entries.lastOrNull() else entries.firstOrNull())?.let(::positionOf) }
-        val awayFromCursor = if (hasMore) (if (backward) entries.firstOrNull() else entries.lastOrNull())?.let(::positionOf) else null
         val firstEntryIndex = when {
             entries.isEmpty() -> 0
             query.cursor == null -> if (backward) totalCount - entries.size + 1 else 1
             else -> countMatching(cursorPredicate(positionOf(entries.first()), before = true)) + 1
         }
+        // 兩側是否還有資料只看本頁在排序中的位置：前面有列才有上一頁，後面有列才有下一頁，不看翻頁的方向。
+        val hasEntriesBefore = entries.isNotEmpty() && firstEntryIndex > 1
+        val hasEntriesAfter = entries.isNotEmpty() && firstEntryIndex + entries.size - 1 < totalCount
         SqliteHistoryQueryPage(
             entries = entries,
             firstEntryIndex = firstEntryIndex,
-            nextCursor = if (backward) towardCursor else awayFromCursor,
-            previousCursor = if (backward) awayFromCursor else towardCursor,
+            nextCursor = if (hasEntriesAfter) positionOf(entries.last()) else null,
+            previousCursor = if (hasEntriesBefore) positionOf(entries.first()) else null,
             totalCount = totalCount,
         )
     }
