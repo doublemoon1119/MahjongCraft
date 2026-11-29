@@ -77,6 +77,24 @@ class WinSettlementScoresTest {
         )
     }
 
+    /** 最終分數都在範圍內，但合併後的變動量超出整數範圍時拒絕。 */
+    @Test
+    fun `a score change that overflows is rejected even when the final scores fit`() {
+        val extremes = players.map { player ->
+            when (player.id) {
+                east -> player.copy(score = Int.MAX_VALUE)
+                south, west -> player.copy(score = -2_000_000_000)
+                else -> player
+            }
+        }
+        val settlements = mapOf(
+            south to WinSettlementResult(Int.MAX_VALUE, mapOf(east to Int.MAX_VALUE)),
+            west to WinSettlementResult(Int.MAX_VALUE, mapOf(east to Int.MAX_VALUE)),
+        )
+
+        assertFailsWith<RuleContractViolationException> { WinSettlementScores.resolve(RULE_ID, extremes, settlements) }
+    }
+
     /**
      * 斷言結算以規則契約錯誤拒絕。
      *

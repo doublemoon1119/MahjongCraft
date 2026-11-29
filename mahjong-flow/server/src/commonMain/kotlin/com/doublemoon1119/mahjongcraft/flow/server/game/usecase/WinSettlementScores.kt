@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
  * - 付款者都是本場玩家，而且不是這筆的贏家本人。
  * - 付款金額都是正數。
  * - 贏家所得等於付款總額。
- * - 合併所有結算與額外收付後，每位玩家的最終分數仍在 [Int] 範圍內。
+ * - 合併所有結算與額外收付後，每位玩家的變動量與最終分數仍在 [Int] 範圍內。
  */
 internal object WinSettlementScores {
     /**
@@ -24,7 +24,7 @@ internal object WinSettlementScores {
      * @param settlements 以贏家識別碼索引的和牌結算。
      * @param extraDeltas 已驗證的額外收付，例如場上供託與連莊點數。
      * @return 分數有變動的玩家及其新分數。
-     * @throws RuleContractViolationException 結算違反契約或最終分數超出範圍時。
+     * @throws RuleContractViolationException 結算違反契約，或變動量、最終分數超出範圍時。
      */
     fun resolve(
         ruleId: String,
@@ -56,9 +56,8 @@ internal object WinSettlementScores {
         extraDeltas.forEach { (playerId, delta) -> deltas[playerId] = (deltas[playerId] ?: 0L) + delta }
         return players.mapNotNull { player ->
             val delta = deltas[player.id]?.takeIf { it != 0L } ?: return@mapNotNull null
-            val score = player.score.toLong() + delta
-            if (score !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) violation("score of ${player.id} overflows")
-            player.id to score.toInt()
+            ScoreChanges.requireIntRange(ruleId = ruleId, value = delta) { "score change of ${player.id}" }
+            player.id to ScoreChanges.requireIntRange(ruleId = ruleId, value = player.score.toLong() + delta) { "score of ${player.id}" }
         }.toMap()
     }
 }

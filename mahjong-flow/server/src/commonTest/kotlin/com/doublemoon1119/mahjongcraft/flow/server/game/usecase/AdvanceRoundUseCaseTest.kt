@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
@@ -44,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -674,6 +676,27 @@ class AdvanceRoundUseCaseTest {
         val finalB = advanceResult.tableState.players.first { it.id == playerB.id }
         assertEquals(29000, finalA.score, "A sits closer to the starting dealer (South before West) and should win the tie.")
         assertEquals(28000, finalB.score, "B should not receive the stick pot despite the tied score.")
+    }
+
+    /** 驗證終局收下供託後分數超出整數範圍時以規則錯誤中止，不寫入繞回的分數。 */
+    @Test
+    fun `test advance round rejects a leftover stick pot that overflows the top score`() = runTest {
+        val fixtures = Fixtures()
+        val topPlayer = FakeMahjongPlayerFactory.create(Wind.EAST).copy(score = Int.MAX_VALUE - 500)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it).copy(score = 0) }
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(topPlayer) + others,
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
+            roundNumber = 1,
+            comboCount = 0,
+            prevalentWind = Wind.EAST,
+            components = riichiTableComponents(potPoints = 2000),
+        )
+        fixtures.setCompletedState(table)
+
+        assertFailsWith<RuleContractViolationException> { fixtures.useCase(gameId) }
+        assertEquals(table, fixtures.gameRepo.getTableState(gameId))
     }
 
     /**

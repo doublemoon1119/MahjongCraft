@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutco
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScoreChanges
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SettlementExtrasResolver
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -35,13 +36,14 @@ class RiichiNagashiManganOutcomeResolver(
                 candidatePlayerIds = tableState.playersInTurnOrderFrom(tableState.dealerPlayerId, achieverIds),
             )
         }
-        val finalDeltas = tableState.players.associate { player ->
-            player.id to (resolution.scoreDeltas.getValue(player.id) + (extras?.scoreDeltas?.get(player.id) ?: 0))
-        }
+        val scores = ScoreChanges.apply(
+            ruleId = riichiModule.id,
+            players = tableState.players,
+            tableState.players.associate { player -> player.id to resolution.scoreDeltas.getValue(player.id) },
+            extras?.scoreDeltas.orEmpty(),
+        )
         val settledState = tableState.copy(
-            players = tableState.players.map { player ->
-                player.copy(score = player.score + finalDeltas.getValue(player.id))
-            },
+            players = scores.players,
             components = extras?.components ?: tableState.components,
         )
         val dealerId = tableState.dealerPlayerId
@@ -49,7 +51,7 @@ class RiichiNagashiManganOutcomeResolver(
             id = id,
             settledTableState = settledState,
             beneficiaryPlayerIds = resolution.achieverPlayerIds,
-            scoreDeltas = finalDeltas,
+            scoreDeltas = scores.deltas,
             stickPotCollectorPlayerIds = extras?.stickPotRecipientIds.orEmpty(),
             transitionDirective = if (dealerId in resolution.achieverPlayerIds) {
                 RoundTransitionDirective.RepeatDealer

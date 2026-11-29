@@ -98,15 +98,15 @@ class DeclareExhaustiveDrawUseCase(
                             candidatePlayerIds = state.playersInTurnOrderFrom(state.dealerPlayerId, collectorIds),
                         )
                     }
-                    val extraDeltas = extras?.scoreDeltas.orEmpty()
+                    val scores = ScoreChanges.apply(
+                        ruleId = module.id,
+                        players = state.players,
+                        settlement.scoreDeltas,
+                        extras?.scoreDeltas.orEmpty(),
+                    )
 
-                    val finalDeltas = (settlement.scoreDeltas.keys + extraDeltas.keys).associateWith { id ->
-                        (settlement.scoreDeltas[id] ?: 0) + (extraDeltas[id] ?: 0)
-                    }
-
-                    val updatedPlayers = state.players.map { player ->
-                        val withScore = player.copy(score = player.score + (finalDeltas[player.id] ?: 0))
-                        if (player.id in settlement.tenpaiPlayerIds) {
+                    val updatedPlayers = scores.players.map { withScore ->
+                        if (withScore.id in settlement.tenpaiPlayerIds) {
                             withScore.recordAction(GameAction.ExhaustiveDraw(settlement.reason))
                         } else {
                             withScore

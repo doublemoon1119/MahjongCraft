@@ -141,7 +141,7 @@ internal object RuleDecisionWindows {
         val valid = game.ruleDecisionWin == null &&
             resolution.nextStep == null &&
             decision.timing != RuleDecisionTiming.ROUND_END &&
-            win.scoreDeltas == players.associate { player -> player.id to (player.score - previousScores.getValue(player.id)) } &&
+            win.scoreDeltas.mapValues { (_, delta) -> delta.toLong() } == players.associate { player -> player.id to (player.score.toLong() - previousScores.getValue(player.id)) } &&
             win.outcome.winnerPlayerIds.all { winnerId ->
                 val lastAction = players.firstOrNull { it.id == winnerId }?.actionHistory?.lastOrNull()
                 lastAction is GameAction.Tsumo || lastAction is GameAction.Ron

@@ -162,9 +162,7 @@ class AdvanceRoundUseCase(
                             candidatePlayerIds = state.players.sortedWith(module.compareForMatchRanking()).map { it.id },
                         )
                         val finalState = state.copy(
-                            players = state.players.map { player ->
-                                extras.scoreDeltas[player.id]?.let { delta -> player.copy(score = player.score + delta) } ?: player
-                            },
+                            players = ScoreChanges.apply(ruleId = module.id, players = state.players, extras.scoreDeltas).players,
                             components = extras.components,
                         )
                         // 終局名次在這裡算一次，牌譜、終局畫面與封存共用。
