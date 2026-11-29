@@ -437,7 +437,8 @@ class RespondToDiscardUseCase(
     /**
      * 所有有資格的玩家皆已回應，進行結算：找出優先權最高的非過牌回應套用鳴牌，或在全員過牌時單純推進回合。
      *
-     * - 榮和優先時，依宣告榮和的玩家套用一炮多響設定，見 [DeclaredRonResolver]。
+     * - 榮和優先時，依宣告榮和的玩家套用一炮多響設定；只讓部分宣告者和牌時，以實際和牌者和其他鳴牌比較，
+     *   見 [DiscardReactionArbiter]。
      * - 沒有人榮和時，這張捨牌記入打牌者以外每位仍在本局玩家的放過清單。鳴牌者隨即清除自己的清單。
      */
     private fun resolvePendingReaction(
@@ -471,16 +472,16 @@ class RespondToDiscardUseCase(
                     (state.players.indexOfFirst { it.id == entry.key } - discarderIndex + state.players.size) % state.players.size
                 },
         )
-        val winningResponse = rankedResponses.firstOrNull()
-        val ronDecision = if (winningResponse?.value?.action is GameAction.Ron) {
-            DeclaredRonResolver.resolve(
-                state = state,
-                module = module,
-                sourcePlayerId = pendingReaction.discarderId,
-                declaredPlayerIds = responses.filterValues { it.action is GameAction.Ron }.keys,
-            )
-        } else {
-            null
+        val arbitration = DiscardReactionArbiter.arbitrate(
+            state = state,
+            module = module,
+            sourcePlayerId = pendingReaction.discarderId,
+            rankedResponderIds = rankedResponses.map { it.key },
+            ronDeclarerIds = responses.filterValues { it.action is GameAction.Ron }.keys,
+        )
+        val ronDecision = (arbitration as? DiscardReactionArbiter.Result.Ron)?.decision
+        val winningResponse = (arbitration as? DiscardReactionArbiter.Result.Claim)?.let { claim ->
+            rankedResponses.first { it.key == claim.playerId }
         }
         if (ronDecision is DeclaredRonResolver.Decision.AbortiveDraw) {
             return RespondResult(
