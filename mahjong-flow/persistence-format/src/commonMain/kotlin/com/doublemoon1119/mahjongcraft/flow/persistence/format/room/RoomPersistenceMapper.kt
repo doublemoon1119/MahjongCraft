@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import kotlin.uuid.Uuid
 
@@ -36,14 +37,14 @@ fun Room.toPersistenceDto(
 fun RoomPersistenceDto.toDomain(
     ruleConfigRegistry: PersistenceDtoRegistry<MahjongRuleConfig>,
 ): Room = Room(
-    id = Uuid.parse(id),
-    hostId = Uuid.parse(hostId),
+    id = parseCanonicalUuid(id),
+    hostId = parseCanonicalUuid(hostId),
     gameConfig = GameConfig(
         ruleConfig = ruleConfigRegistry.decode(config),
         flowConfig = flowConfig.toDomain(),
     ),
-    playerIds = playerIds.map(Uuid::parse),
-    readyPlayerIds = readyPlayerIds.map(Uuid::parse),
-    aiPlayerStrategyKeys = aiPlayerStrategyKeys.mapKeys { Uuid.parse(it.key) },
+    playerIds = playerIds.map(::parseCanonicalUuid),
+    readyPlayerIds = readyPlayerIds.map(::parseCanonicalUuid),
+    aiPlayerStrategyKeys = aiPlayerStrategyKeys.mapKeys { parseCanonicalUuid(it.key) },
     admission = admission.toDomain(),
 )

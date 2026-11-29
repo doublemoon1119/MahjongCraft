@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileArea
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import kotlin.uuid.Uuid
 
 /**
  * 將 [MahjongPlayer] 轉換成 persistence DTO。
@@ -58,7 +58,7 @@ fun MahjongPlayerPersistenceDto.toDomain(
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
     componentRegistry: ComponentPersistenceRegistry,
 ): MahjongPlayer = MahjongPlayer(
-    id = Uuid.parse(id),
+    id = parseCanonicalUuid(id),
     components = componentRegistry.decode(components),
     tileAreas = PlayerTileAreas(
         areas = tileAreas.map { area ->

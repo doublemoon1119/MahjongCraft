@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.room.toPersistenceDto
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -51,14 +52,14 @@ fun GameRuntimeStatePersistenceDto.toMatchSeed(): MatchSeed = MatchSeed.fromByte
  *
  * @return 轉換後的結果。
  */
-fun GameRuntimeStatePersistenceDto.toAiPlayerStrategyKeys(): Map<Uuid, String> = aiPlayerStrategyKeys.mapKeys { (playerId, _) -> Uuid.parse(playerId) }
+fun GameRuntimeStatePersistenceDto.toAiPlayerStrategyKeys(): Map<Uuid, String> = aiPlayerStrategyKeys.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) }
 
 /**
  * 將 persistence DTO 中的剩餘保留思考時間還原成以玩家 UUID 索引的資料。
  *
  * @return 轉換後的結果。
  */
-fun GameRuntimeStatePersistenceDto.toRemainingReserveByPlayerId(): Map<Uuid, Duration> = remainingReserveByPlayerId.mapKeys { (playerId, _) -> Uuid.parse(playerId) }
+fun GameRuntimeStatePersistenceDto.toRemainingReserveByPlayerId(): Map<Uuid, Duration> = remainingReserveByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) }
 
 /**
  * 將 persistence DTO 中的強制自動操作玩家還原成 UUID 集合。
@@ -67,7 +68,7 @@ fun GameRuntimeStatePersistenceDto.toRemainingReserveByPlayerId(): Map<Uuid, Dur
  */
 fun GameRuntimeStatePersistenceDto.toForcedAutoPlayPlayerIds(): Set<Uuid> = forcedAutoPlayPlayerIds.mapTo(
     destination = mutableSetOf(),
-    transform = Uuid::parse,
+    transform = ::parseCanonicalUuid,
 )
 
 /**
@@ -75,14 +76,14 @@ fun GameRuntimeStatePersistenceDto.toForcedAutoPlayPlayerIds(): Set<Uuid> = forc
  *
  * @return 轉換後的結果。
  */
-fun GameRuntimeStatePersistenceDto.toEnabledAutomaticControlIdsByPlayerId(): Map<Uuid, Set<String>> = enabledAutomaticControlIdsByPlayerId.mapKeys { (playerId, _) -> Uuid.parse(playerId) }
+fun GameRuntimeStatePersistenceDto.toEnabledAutomaticControlIdsByPlayerId(): Map<Uuid, Set<String>> = enabledAutomaticControlIdsByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) }
 
 /**
  * 將 persistence DTO 中的中斷基本思考時間還原成以玩家 UUID 索引的資料。
  *
  * @return 轉換後的結果。
  */
-fun GameRuntimeStatePersistenceDto.toInterruptedBaseByPlayerId(): Map<Uuid, Duration> = interruptedBaseByPlayerId.mapKeys { (playerId, _) -> Uuid.parse(playerId) }
+fun GameRuntimeStatePersistenceDto.toInterruptedBaseByPlayerId(): Map<Uuid, Duration> = interruptedBaseByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) }
 
 /**
  * 將 persistence DTO 中的本局玩家活動還原成領域模型。
@@ -90,6 +91,6 @@ fun GameRuntimeStatePersistenceDto.toInterruptedBaseByPlayerId(): Map<Uuid, Dura
  * @return 轉換後的結果。
  */
 fun GameRuntimeStatePersistenceDto.toRoundActivity(): RoundPlayerActivity = RoundPlayerActivity(
-    activePlayerIds = activePlayerIds.mapTo(mutableSetOf(), Uuid::parse),
-    timedOutPlayerIds = timedOutPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
+    activePlayerIds = activePlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
+    timedOutPlayerIds = timedOutPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
 )

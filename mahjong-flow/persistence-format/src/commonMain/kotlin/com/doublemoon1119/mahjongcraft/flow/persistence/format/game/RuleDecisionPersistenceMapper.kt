@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import kotlin.uuid.Uuid
 
 /**
@@ -29,15 +30,15 @@ fun PendingRuleDecision.toPersistenceDto(): PendingRuleDecisionPersistenceDto = 
  * @return 轉換後的結果。
  */
 fun PendingRuleDecisionPersistenceDto.toDomain(): PendingRuleDecision = PendingRuleDecision(
-    id = Uuid.parse(id),
+    id = parseCanonicalUuid(id),
     timing = timing.toDomain(),
     step = RuleDecisionStep(
         stepId = stepId,
         stepIndex = stepIndex,
-        inputSpecsByPlayerId = inputSpecsByPlayerId.mapKeys { Uuid.parse(it.key) }.mapValues { it.value.toDomain() },
+        inputSpecsByPlayerId = inputSpecsByPlayerId.mapKeys { parseCanonicalUuid(it.key) }.mapValues { it.value.toDomain() },
         timeSource = timeSource.toDomain(),
     ),
-    submissionsByPlayerId = submissionsByPlayerId.mapKeys { Uuid.parse(it.key) }.mapValues { it.value.toDomain() },
+    submissionsByPlayerId = submissionsByPlayerId.mapKeys { parseCanonicalUuid(it.key) }.mapValues { it.value.toDomain() },
 )
 
 /**
@@ -80,11 +81,11 @@ private fun RuleDecisionInputSpecPersistenceDto.toDomain(): RuleDecisionInputSpe
     RuleDecisionInputSpecPersistenceDto.Confirmation -> RuleDecisionInputSpec.Confirmation
     is RuleDecisionInputSpecPersistenceDto.SingleChoice -> RuleDecisionInputSpec.SingleChoice(
         optionIds = optionIds,
-        previewTileIdsByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.map(Uuid::parse) },
+        previewTileIdsByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.map(::parseCanonicalUuid) },
         passOptionId = passOptionId,
     )
     is RuleDecisionInputSpecPersistenceDto.TileSelection -> RuleDecisionInputSpec.TileSelection(
-        eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), Uuid::parse),
+        eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
         minCount = minCount,
         maxCount = maxCount,
     )
@@ -109,5 +110,5 @@ fun RuleDecisionSubmission.toPersistenceDto(): RuleDecisionSubmissionPersistence
 fun RuleDecisionSubmissionPersistenceDto.toDomain(): RuleDecisionSubmission = when (this) {
     RuleDecisionSubmissionPersistenceDto.Confirmed -> RuleDecisionSubmission.Confirmed
     is RuleDecisionSubmissionPersistenceDto.Choice -> RuleDecisionSubmission.Choice(optionId)
-    is RuleDecisionSubmissionPersistenceDto.Tiles -> RuleDecisionSubmission.Tiles(tileIds.mapTo(mutableSetOf(), Uuid::parse))
+    is RuleDecisionSubmissionPersistenceDto.Tiles -> RuleDecisionSubmission.Tiles(tileIds.mapTo(mutableSetOf(), ::parseCanonicalUuid))
 }

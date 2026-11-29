@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceConverter
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
@@ -22,7 +23,7 @@ fun IdentifiedTile.toPersistenceDto(componentRegistry: ComponentPersistenceConve
  * @param componentRegistry 牌張組件的保存轉換。
  * @return 還原的領域模型。
  */
-fun IdentifiedTilePersistenceDto.toDomain(componentRegistry: ComponentPersistenceConverter): IdentifiedTile = IdentifiedTile(Uuid.parse(id), tile.toDomain(), componentRegistry.decode(components))
+fun IdentifiedTilePersistenceDto.toDomain(componentRegistry: ComponentPersistenceConverter): IdentifiedTile = IdentifiedTile(parseCanonicalUuid(id), tile.toDomain(), componentRegistry.decode(components))
 
 /**
  * 將 [Meld] 轉換成持久化 DTO。
@@ -48,14 +49,14 @@ fun Meld.toPersistenceDto(componentRegistry: ComponentPersistenceConverter): Mel
  * @return 還原的領域模型。
  */
 fun MeldPersistenceDto.toDomain(componentRegistry: ComponentPersistenceConverter): Meld = Meld(
-    id = Uuid.parse(id),
+    id = parseCanonicalUuid(id),
     components = componentRegistry.decode(components),
     type = type.toDomain(),
     tiles = tiles.map { it.toDomain(componentRegistry) },
     sourceTile = sourceTile?.toDomain(componentRegistry),
     sourceDirection = sourceDirection.toDomain(),
-    publiclyRevealedTileIds = publiclyRevealedTileIds.map(Uuid::parse).toSet(),
-    faceDownTileIds = faceDownTileIds.map(Uuid::parse).toSet(),
+    publiclyRevealedTileIds = publiclyRevealedTileIds.map(::parseCanonicalUuid).toSet(),
+    faceDownTileIds = faceDownTileIds.map(::parseCanonicalUuid).toSet(),
 )
 
 /** 將副露種類轉成存檔 DTO。 */

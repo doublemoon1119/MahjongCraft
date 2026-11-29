@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -65,14 +66,14 @@ fun GameActionPersistenceDto.toDomain(
     GameActionPersistenceDto.RoundStarted -> GameAction.RoundStarted
     GameActionPersistenceDto.MatchEnded -> GameAction.MatchEnded
     is GameActionPersistenceDto.DiceRolled -> GameAction.DiceRolled(
-        roll = OpeningDiceRoll(rollIndex, Uuid.parse(playerId), DiceRollResult.of(dice)),
+        roll = OpeningDiceRoll(rollIndex, parseCanonicalUuid(playerId), DiceRollResult.of(dice)),
     )
     GameActionPersistenceDto.Draw -> GameAction.Draw
-    is GameActionPersistenceDto.Discard -> GameAction.Discard(Uuid.parse(tileId))
-    is GameActionPersistenceDto.Chi -> GameAction.Chi(Uuid.parse(tileId), withTileIds.map(Uuid::parse))
-    is GameActionPersistenceDto.Pon -> GameAction.Pon(Uuid.parse(tileId), withTileIds.map(Uuid::parse))
+    is GameActionPersistenceDto.Discard -> GameAction.Discard(parseCanonicalUuid(tileId))
+    is GameActionPersistenceDto.Chi -> GameAction.Chi(parseCanonicalUuid(tileId), withTileIds.map(::parseCanonicalUuid))
+    is GameActionPersistenceDto.Pon -> GameAction.Pon(parseCanonicalUuid(tileId), withTileIds.map(::parseCanonicalUuid))
     is GameActionPersistenceDto.Kan -> toDomain()
-    is GameActionPersistenceDto.Ron -> GameAction.Ron(Uuid.parse(tileId))
+    is GameActionPersistenceDto.Ron -> GameAction.Ron(parseCanonicalUuid(tileId))
     GameActionPersistenceDto.Tsumo -> GameAction.Tsumo
     GameActionPersistenceDto.Pass -> GameAction.Pass
     is GameActionPersistenceDto.ExhaustiveDraw -> GameAction.ExhaustiveDraw(exhaustiveDrawReasonRegistry.decode(reason))
@@ -96,8 +97,8 @@ fun GameAction.Kan.toPersistenceDto(): GameActionPersistenceDto.Kan = GameAction
  */
 fun GameActionPersistenceDto.Kan.toDomain(): GameAction.Kan = GameAction.Kan(
     type = kanType.toDomain(),
-    tileId = Uuid.parse(tileId),
-    withTiles = withTileIds.map(Uuid::parse),
+    tileId = parseCanonicalUuid(tileId),
+    withTiles = withTileIds.map(::parseCanonicalUuid),
 )
 
 /** 將槓種類轉成存檔 DTO。 */

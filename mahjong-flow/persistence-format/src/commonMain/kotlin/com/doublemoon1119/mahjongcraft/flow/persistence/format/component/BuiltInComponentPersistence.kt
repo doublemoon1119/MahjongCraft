@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.component
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.ComponentPersistenceRegistrar
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentStringPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.TileFaceAccessPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
@@ -34,7 +35,7 @@ fun registerBuiltInComponentPersistence(registry: ComponentPersistenceRegistrar)
                         require(dto.playerIds.isEmpty())
                         TileFaceAccess.Public
                     }
-                    "PLAYERS" -> TileFaceAccess.Players(dto.playerIds.map(Uuid::parse).toSet())
+                    "PLAYERS" -> TileFaceAccess.Players(dto.playerIds.map(::parseCanonicalUuid).toSet())
                     else -> error("Unknown saved tile access kind: ${dto.kind}")
                 }
             },

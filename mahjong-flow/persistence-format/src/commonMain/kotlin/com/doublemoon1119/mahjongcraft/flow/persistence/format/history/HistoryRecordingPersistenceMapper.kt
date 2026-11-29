@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
@@ -113,9 +114,9 @@ class HistoryRecordingPersistenceMapper(
      * @return 還原的歷史記錄狀態，包含無法解碼事件的序號缺口。
      */
     fun decode(dto: HistoryRecordingPersistenceDto, skippedEventReporter: SkippedHistoryEventReporter): HistoryRecordingState {
-        val missing = dto.firstMissingSequenceByMatchId.mapKeys { Uuid.parse(it.key) }.toMutableMap()
+        val missing = dto.firstMissingSequenceByMatchId.mapKeys { parseCanonicalUuid(it.key) }.toMutableMap()
         val decoded = dto.pendingEvents.mapNotNull { event ->
-            val matchId = Uuid.parse(event.matchId)
+            val matchId = parseCanonicalUuid(event.matchId)
             runCatching { decodeEvent(event) }.getOrElse { failure ->
                 skippedEventReporter.onSkipped(matchId, event.sequence, failure)
                 missing[matchId] = minOf(missing[matchId] ?: event.sequence, event.sequence)
@@ -123,21 +124,21 @@ class HistoryRecordingPersistenceMapper(
             }
         }
         return HistoryRecordingState(
-            nextSequenceByMatchId = dto.nextSequenceByMatchId.mapKeys { Uuid.parse(it.key) },
+            nextSequenceByMatchId = dto.nextSequenceByMatchId.mapKeys { parseCanonicalUuid(it.key) },
             pendingEvents = decoded,
             firstMissingSequenceByMatchId = missing,
-            decisionsByMatchId = dto.decisionsByMatchId.mapKeys { Uuid.parse(it.key) }
+            decisionsByMatchId = dto.decisionsByMatchId.mapKeys { parseCanonicalUuid(it.key) }
                 .mapValues { HistoryRecordingDecision.valueOf(it.value) },
-            terminalByMatchId = dto.terminalByMatchId.mapKeys { Uuid.parse(it.key) }.mapValues { (_, terminal) ->
+            terminalByMatchId = dto.terminalByMatchId.mapKeys { parseCanonicalUuid(it.key) }.mapValues { (_, terminal) ->
                 HistoryRecordingTerminal(
                     endedAtEpochMillis = terminal.endedAtEpochMillis,
                     completed = terminal.completed,
-                    venueId = Uuid.parse(terminal.venueId),
+                    venueId = parseCanonicalUuid(terminal.venueId),
                 )
             },
-            transfersByMatchId = dto.transfersByMatchId.mapKeys { Uuid.parse(it.key) }.mapValues { (matchId, transfer) ->
+            transfersByMatchId = dto.transfersByMatchId.mapKeys { parseCanonicalUuid(it.key) }.mapValues { (matchId, transfer) ->
                 HistoryRecordingTransfer(
-                    venueId = Uuid.parse(transfer.venueId),
+                    venueId = parseCanonicalUuid(transfer.venueId),
                     lastAcceptedBatch = decodeTransferBatch(matchId, transfer.lastAcceptedBatch, skippedEventReporter),
                     matchCompleted = transfer.matchCompleted,
                 )
@@ -196,13 +197,13 @@ class HistoryRecordingPersistenceMapper(
      * @return 還原後的權威歷史事件。
      */
     private fun decodeEvent(dto: HistoryOutboxEventPersistenceDto) = HistoryOutboxEvent(
-        matchId = Uuid.parse(dto.matchId),
-        venueId = Uuid.parse(dto.venueId),
+        matchId = parseCanonicalUuid(dto.matchId),
+        venueId = parseCanonicalUuid(dto.venueId),
         roundNumber = dto.roundNumber,
         sequence = dto.sequence,
         transactionFirstSequence = dto.transactionFirstSequence,
         occurredAtEpochMillis = dto.occurredAtEpochMillis,
-        actorPlayerId = dto.actorPlayerId?.let(Uuid::parse),
+        actorPlayerId = dto.actorPlayerId?.let(::parseCanonicalUuid),
         fact = decodeFact(dto.fact),
     )
 
@@ -299,7 +300,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.MatchStarted -> HistoryFact.MatchStarted(
             tableState = decodeTable(dto.state),
             flowConfig = dto.flowConfig.toDomain(),
-            aiPlayerStrategyKeys = dto.aiPlayerStrategyKeys.mapKeys { (playerId, _) -> Uuid.parse(playerId) },
+            aiPlayerStrategyKeys = dto.aiPlayerStrategyKeys.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) },
         )
         is HistoryFactPersistenceDto.RoundStarted -> HistoryFact.RoundStarted(decodeTable(dto.state))
         is HistoryFactPersistenceDto.DiceRolled -> HistoryFact.DiceRolled(dto.roll.toDomain())
@@ -322,7 +323,7 @@ class HistoryRecordingPersistenceMapper(
             timing = dto.timing.toDomain(),
             round = TileReplacementRound(
                 round = dto.round,
-                removals = dto.removals.map { removal -> TileReplacementRemoval(Uuid.parse(removal.playerId), removal.tileIds.map(Uuid::parse)) },
+                removals = dto.removals.map { removal -> TileReplacementRemoval(parseCanonicalUuid(removal.playerId), removal.tileIds.map(::parseCanonicalUuid)) },
             ),
         )
         is HistoryFactPersistenceDto.ActionAccepted -> HistoryFact.ActionAccepted(
@@ -331,12 +332,12 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.ActionScored -> HistoryFact.ActionScored(
             action = dto.action.toDomain(registries.exhaustiveDrawReasons, registries.extensionGameActions),
-            scoreDeltas = dto.scoreDeltasByPlayerId.mapKeys { Uuid.parse(it.key) },
+            scoreDeltas = dto.scoreDeltasByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
             potDeposit = dto.potDeposit,
         )
         is HistoryFactPersistenceDto.ReactionResolved -> HistoryFact.ReactionResolved(
             resolvedAction = dto.resolvedAction?.toDomain(registries.exhaustiveDrawReasons, registries.extensionGameActions),
-            actorPlayerId = dto.actorPlayerId?.let(Uuid::parse),
+            actorPlayerId = dto.actorPlayerId?.let(::parseCanonicalUuid),
         )
         is HistoryFactPersistenceDto.RoundCompleted -> HistoryFact.RoundCompleted(
             summary = dto.summary.toDomain(),
@@ -344,13 +345,13 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.WinSettled -> HistoryFact.WinSettled(
             outcomeId = dto.outcomeId,
             winDetails = dto.winDetails.map { it.toDomain(registries.componentViews) },
-            responsiblePlayerIds = dto.responsiblePlayerIds.map(Uuid::parse),
-            winningTileId = dto.winningTileId?.let(Uuid::parse),
+            responsiblePlayerIds = dto.responsiblePlayerIds.map(::parseCanonicalUuid),
+            winningTileId = dto.winningTileId?.let(::parseCanonicalUuid),
         )
         is HistoryFactPersistenceDto.MatchCompleted -> HistoryFact.MatchCompleted(
             reasonId = dto.reasonId,
-            finalScoresByPlayerId = dto.finalScoresByPlayerId.mapKeys { Uuid.parse(it.key) },
-            finalRanksByPlayerId = dto.finalRanksByPlayerId.mapKeys { Uuid.parse(it.key) },
+            finalScoresByPlayerId = dto.finalScoresByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
+            finalRanksByPlayerId = dto.finalRanksByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
         )
         is HistoryFactPersistenceDto.MatchAborted -> HistoryFact.MatchAborted(dto.reasonId)
         is HistoryFactPersistenceDto.WinContinuationResolved -> HistoryFact.WinContinuationResolved(
@@ -366,7 +367,7 @@ class HistoryRecordingPersistenceMapper(
             result = HistoryTableChangeMapper(registries).decode(dto.result),
         )
         is HistoryFactPersistenceDto.TilePresentationChanged -> HistoryFact.TilePresentationChanged(
-            presentations = dto.presentations.entries.associate { (tileId, presentation) -> Uuid.parse(tileId) to presentation.toDomain(registries.componentViews) },
+            presentations = dto.presentations.entries.associate { (tileId, presentation) -> parseCanonicalUuid(tileId) to presentation.toDomain(registries.componentViews) },
         )
     }
 
@@ -420,11 +421,11 @@ private fun HistoryWinDetails.toPersistenceDto(componentViews: ComponentViewPers
  * @return 已解析玩家 UUID 與明細值的記錄。
  */
 private fun HistoryWinDetailsPersistenceDto.toDomain(componentViews: ComponentViewPersistenceRegistry) = HistoryWinDetails(
-    playerId = Uuid.parse(playerId),
+    playerId = parseCanonicalUuid(playerId),
     detailFields = detailFields.map { field ->
         WinSettlementDetailField(field.id, field.value.toDomain(componentViews))
     },
-    hand = hand?.let { HistoryWinningHand(it.standingTileIds.map(Uuid::parse), it.winningTileId?.let(Uuid::parse)) },
+    hand = hand?.let { HistoryWinningHand(it.standingTileIds.map(::parseCanonicalUuid), it.winningTileId?.let(::parseCanonicalUuid)) },
 )
 
 /**
@@ -489,8 +490,8 @@ private fun WinRoundDirective.toPersistenceDto(): WinRoundDirectivePersistenceDt
 private fun WinRoundDirectivePersistenceDto.toDomain(): WinRoundDirective = when (this) {
     WinRoundDirectivePersistenceDto.EndRound -> WinRoundDirective.EndRound
     is WinRoundDirectivePersistenceDto.ContinueRound -> WinRoundDirective.ContinueRound(
-        newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(Uuid::parse).toSet(),
-        nextPlayerId = Uuid.parse(nextPlayerId),
+        newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(::parseCanonicalUuid).toSet(),
+        nextPlayerId = parseCanonicalUuid(nextPlayerId),
         settlementDetail = ContinuingWinSettlementDetail.valueOf(settlementDetail),
     )
 }
@@ -507,10 +508,10 @@ private fun HistoryActionResult.toPersistenceDto() = HistoryActionResultPersiste
 
 /** 將動作結果 DTO 還原成 domain 結果。 */
 private fun HistoryActionResultPersistenceDto.toDomain() = HistoryActionResult(
-    affectedTileIds = affectedTileIds.map(Uuid::parse),
-    newlyRevealedTileIds = newlyRevealedTileIds.map(Uuid::parse),
+    affectedTileIds = affectedTileIds.map(::parseCanonicalUuid),
+    newlyRevealedTileIds = newlyRevealedTileIds.map(::parseCanonicalUuid),
     remainingWallTileCount = remainingWallTileCount,
-    reservedWallTileIds = reservedWallTileIds.map(Uuid::parse),
-    scoresByPlayerId = scoresByPlayerId.mapKeys { Uuid.parse(it.key) },
-    nextPlayerId = Uuid.parse(nextPlayerId),
+    reservedWallTileIds = reservedWallTileIds.map(::parseCanonicalUuid),
+    scoresByPlayerId = scoresByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
+    nextPlayerId = parseCanonicalUuid(nextPlayerId),
 )

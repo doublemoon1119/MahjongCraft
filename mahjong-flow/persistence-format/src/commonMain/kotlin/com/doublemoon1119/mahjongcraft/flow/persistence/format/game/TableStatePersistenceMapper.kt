@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -75,12 +76,12 @@ fun TableStatePersistenceDto.toDomain(
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
     componentRegistry: ComponentPersistenceRegistry,
 ): TableState = TableState(
-    id = Uuid.parse(id),
+    id = parseCanonicalUuid(id),
     components = componentRegistry.decode(components),
     players = players.map { it.toDomain(discardPileRegistry, exhaustiveDrawReasonRegistry, extensionGameActionRegistry, componentRegistry) },
     config = ruleConfigRegistry.decode(config),
     tileWall = tileWall.toDomain(componentRegistry),
-    dealerPlayerId = Uuid.parse(dealerPlayerId),
+    dealerPlayerId = parseCanonicalUuid(dealerPlayerId),
     prevalentWind = Wind.valueOf(prevalentWind.name),
     roundNumber = roundNumber,
     roundPosition = roundPosition.toDomain(),
@@ -90,15 +91,15 @@ fun TableStatePersistenceDto.toDomain(
     wallOpening = wallOpening?.toDomain(),
     openingDiceRolls = openingDiceRolls.map { it.toDomain() },
     reservedWallTiles = reservedWallTiles.map { it.toDomain(componentRegistry) },
-    finishedPlayerIds = finishedPlayerIds.map(Uuid::parse).toSet(),
+    finishedPlayerIds = finishedPlayerIds.map(::parseCanonicalUuid).toSet(),
     physicalWallLayout = physicalWallLayout?.toDomain(),
-    publicTileEvidenceIds = publicTileEvidenceIds.map(Uuid::parse).toSet(),
+    publicTileEvidenceIds = publicTileEvidenceIds.map(::parseCanonicalUuid).toSet(),
     revealedHandSettlements = revealedHandSettlements.map { settlement ->
         RevealedHandSettlement(
-            playerId = Uuid.parse(settlement.playerId),
+            playerId = parseCanonicalUuid(settlement.playerId),
             waitingTiles = settlement.waitingTiles.map { it.toDomain() }.toSet(),
         )
     },
     roundSerial = roundSerial,
-    discardOrder = discardOrder.map(Uuid::parse),
+    discardOrder = discardOrder.map(::parseCanonicalUuid),
 )

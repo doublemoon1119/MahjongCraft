@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.rule
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPendingKanDoraReveal
-import kotlin.uuid.Uuid
 
 /**
  * 將等待公開項目轉為 persistence DTO。
@@ -21,7 +21,7 @@ fun RiichiPendingKanDoraReveal.toPersistenceDto(): RiichiPendingKanDoraRevealPer
  * @return 還原後的待公開槓寶牌狀態。
  */
 fun RiichiPendingKanDoraRevealPersistenceDto.toDomain(): RiichiPendingKanDoraReveal = RiichiPendingKanDoraReveal(
-    actorPlayerId = Uuid.parse(actorPlayerId),
+    actorPlayerId = parseCanonicalUuid(actorPlayerId),
     sourceKanType = sourceKanType.toDomain(),
     supplementalDrawNumber = supplementalDrawNumber,
 )

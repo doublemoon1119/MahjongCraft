@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.GameFlowConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryOutboxEventPersistenceDto
@@ -71,7 +72,7 @@ object CompactReplayCodec {
         }
         val header = content[ReplayFormatKeys.HEADER] as? JsonObject ?: error("Replay header must be an object")
         val matchId = header[ReplayFormatKeys.MATCH]?.jsonPrimitive?.contentOrNull
-            ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+            ?.let { runCatching { parseCanonicalUuid(it) }.getOrNull() }
             ?: error("Replay header lacks a valid match ID")
         require(expectedMatchId == matchId) { "Replay match ID does not match the request" }
         val ruleJson = header[ReplayFormatKeys.RULE] ?: error("Replay header lacks rule configuration")

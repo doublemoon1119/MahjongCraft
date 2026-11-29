@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import kotlin.uuid.Uuid
 
 /**
@@ -23,8 +24,8 @@ fun RuleDecisionWinOutcome.toPersistenceDto(): RuleDecisionWinOutcomePersistence
  */
 fun RuleDecisionWinOutcomePersistenceDto.toDomain(): RuleDecisionWinOutcome = RuleDecisionWinOutcome(
     outcomeId = outcomeId,
-    winnerPlayerIds = winnerPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
-    responsiblePlayerIds = responsiblePlayerIds.mapTo(mutableSetOf(), Uuid::parse),
-    winningTileId = Uuid.parse(winningTileId),
+    winnerPlayerIds = winnerPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
+    responsiblePlayerIds = responsiblePlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
+    winningTileId = parseCanonicalUuid(winningTileId),
     revealsWinnerHands = revealsWinnerHands,
 )

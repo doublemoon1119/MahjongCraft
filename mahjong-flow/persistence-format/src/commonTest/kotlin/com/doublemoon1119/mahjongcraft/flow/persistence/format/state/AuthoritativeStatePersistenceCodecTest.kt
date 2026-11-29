@@ -199,6 +199,25 @@ class AuthoritativeStatePersistenceCodecTest {
         assertFails { codec.decode(saved.replace(room.id.toString(), room.id.toString().uppercase())) }
     }
 
+    /** 房間裡的玩家 ID 不是標準寫法時拒絕載入，不把它和另一位玩家當成同一人。 */
+    @Test
+    fun `a room player ID in uppercase is rejected`() {
+        val room = createRoom()
+        val saved = codec.encode(listOf(room), emptyList())
+
+        assertFails { codec.decode(saved.replace(room.hostId.toString(), room.hostId.toString().uppercase())) }
+    }
+
+    /** 桌況裡的玩家 ID 不是標準寫法時拒絕載入。 */
+    @Test
+    fun `a table player ID in uppercase is rejected`() {
+        val game = Game(createGame(), GameFlowConfig())
+        val playerId = game.tableState.players.single().id.toString()
+        val saved = codec.encode(emptyList(), listOf(game))
+
+        assertFails { codec.decode(saved.replace(playerId, playerId.uppercase())) }
+    }
+
     /** 省略連字號的場地 ID 拒絕載入。 */
     @Test
     fun `a venue ID without hyphens is rejected`() {

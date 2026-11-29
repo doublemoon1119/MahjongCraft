@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.PendingFollowUpDraw
 import kotlinx.serialization.Serializable
-import kotlin.uuid.Uuid
 
 /**
  * [PendingFollowUpDraw] 的完整 persistence DTO。
@@ -51,7 +51,7 @@ fun PendingFollowUpDrawPersistenceDto.toDomain(
     exhaustiveDrawReasonRegistry: PersistenceDtoRegistry<ExhaustiveDrawReason>,
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
 ): PendingFollowUpDraw = PendingFollowUpDraw(
-    tileId = Uuid.parse(tileId),
+    tileId = parseCanonicalUuid(tileId),
     source = when (val drawSource = source) {
         DrawSourcePersistenceDto.LiveWall -> DrawSource.LiveWall
         is DrawSourcePersistenceDto.Supplemental -> DrawSource.Supplemental(

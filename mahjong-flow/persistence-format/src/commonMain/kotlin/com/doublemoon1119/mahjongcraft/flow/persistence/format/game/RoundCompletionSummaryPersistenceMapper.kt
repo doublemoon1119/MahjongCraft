@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import kotlin.uuid.Uuid
@@ -26,8 +27,8 @@ fun RoundCompletionSummary.toPersistenceDto(): RoundCompletionSummaryPersistence
 fun RoundCompletionSummaryPersistenceDto.toDomain(): RoundCompletionSummary = RoundCompletionSummary(
     outcomeId = outcomeId,
     classification = RoundCompletionClassification.valueOf(classification.name),
-    beneficiaryPlayerIds = beneficiaryPlayerIds.map(Uuid::parse).toSet(),
-    responsiblePlayerIds = responsiblePlayerIds.map(Uuid::parse).toSet(),
+    beneficiaryPlayerIds = beneficiaryPlayerIds.map(::parseCanonicalUuid).toSet(),
+    responsiblePlayerIds = responsiblePlayerIds.map(::parseCanonicalUuid).toSet(),
     transitionDirective = transitionDirective.toDomain(),
-    settledScoresByPlayerId = settledScoresByPlayerId.mapKeys { (playerId, _) -> Uuid.parse(playerId) },
+    settledScoresByPlayerId = settledScoresByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) },
 )

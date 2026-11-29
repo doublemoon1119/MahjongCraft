@@ -458,6 +458,42 @@ class HistoryRecordingPersistenceDtoTest {
         assertEquals(listOf<Pair<Uuid, Long?>>(matchId to 1L), skipped)
     }
 
+    /** 終局名次以同一位玩家的大小寫兩種寫法為鍵時，整筆事件視為無法解碼而略過，不只留下其中一個名次。 */
+    @Test
+    fun `history event with UUID key aliases is skipped`() {
+        val matchId = Uuid.random()
+        val playerId = Uuid.random().toString()
+        val event = HistoryOutboxEventPersistenceDto(
+            matchId = matchId.toString(),
+            venueId = Uuid.random().toString(),
+            roundNumber = 1,
+            sequence = 1L,
+            occurredAtEpochMillis = 123L,
+            actorPlayerId = null,
+            fact = HistoryFactPersistenceDto.MatchCompleted(
+                reasonId = "test",
+                finalScoresByPlayerId = mapOf(playerId to 30000, playerId.uppercase() to 20000),
+                finalRanksByPlayerId = mapOf(playerId to 1, playerId.uppercase() to 2),
+            ),
+            transactionFirstSequence = 1L,
+        )
+        val dto = HistoryRecordingPersistenceDto(
+            nextSequenceByMatchId = mapOf(matchId.toString() to 2L),
+            pendingEvents = listOf(event),
+            firstMissingSequenceByMatchId = emptyMap(),
+            decisionsByMatchId = emptyMap(),
+            terminalByMatchId = emptyMap(),
+            transfersByMatchId = emptyMap(),
+            formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
+        )
+
+        val skipped = mutableListOf<Long?>()
+        val decoded = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries()).decode(dto) { _, sequence, _ -> skipped += sequence }
+
+        assertEquals(emptyList(), decoded.pendingEvents)
+        assertEquals(listOf<Long?>(1L), skipped)
+    }
+
     /** 胡牌詳情的文字、條目與牌參照均可完整往返。 */
     @Test
     fun `win settled details round trip`() {
