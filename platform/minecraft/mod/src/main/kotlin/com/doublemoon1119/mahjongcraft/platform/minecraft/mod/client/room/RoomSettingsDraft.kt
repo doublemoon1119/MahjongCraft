@@ -117,7 +117,8 @@ internal class RoomSettingsDraft {
     /**
      * 套用欄位的 updater 並更新驗證狀態。
      *
-     * updater 拋出例外代表該值不合法，欄位標記為無效且草稿不變。
+     * 欄位編輯器不接受的值（例如不是規定倍數的整數）與 updater 拋出例外都代表該值不合法，欄位標記為無效且草稿不變。
+     * 伺服器收到設定時以同一份編輯器規格檢查。
      *
      * @param field 要更新的欄位。沒有 updater 時不處理。
      * @param value 欄位的新值。
@@ -125,7 +126,7 @@ internal class RoomSettingsDraft {
     fun updateField(field: GameConfigFieldDefinition, value: GameConfigPresentationValue) {
         val updater = field.update ?: return
         val current = config ?: return
-        val updated = runCatching { updater(current, value) }.getOrNull()
+        val updated = if (field.editor.accepts(value)) runCatching { updater(current, value) }.getOrNull() else null
         applyFieldResult(field.id, updated)
     }
 

@@ -169,6 +169,40 @@ class RoomConfigIntegerControlTest {
         assertEquals(4, RoomConfigIntegerControl.increment(current = 4, editor = editor, shiftHeld = false))
     }
 
+    /** 必須是 100 倍數的欄位，加減以步長 1 調整時直接跳到上一個或下一個倍數，未對齊的值也一樣。 */
+    @Test
+    fun `adjustments land on the next accepted multiple`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 1_000, multipleOf = 100)
+
+        assertEquals(200, RoomConfigIntegerControl.increment(current = 100, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.decrement(current = 200, editor = editor, shiftHeld = false))
+        assertEquals(200, RoomConfigIntegerControl.increment(current = 150, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.decrement(current = 150, editor = editor, shiftHeld = false))
+        assertEquals(1_000, RoomConfigIntegerControl.increment(current = 990, editor = editor, shiftHeld = true))
+    }
+
+    /** 範圍兩端不是倍數時，以範圍內最外側的倍數為界。 */
+    @Test
+    fun `unaligned bounds stop at the outermost accepted multiples`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 50, maximum = 950, multipleOf = 100, nullable = true)
+
+        assertEquals(100, RoomConfigIntegerControl.increment(current = null, editor = editor, shiftHeld = false))
+        assertEquals(900, RoomConfigIntegerControl.increment(current = 800, editor = editor, shiftHeld = true))
+        assertFalse(RoomConfigIntegerControl.canIncrease(current = 900, editor = editor))
+        assertNull(RoomConfigIntegerControl.decrement(current = 100, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.decrement(current = 200, editor = editor, shiftHeld = true))
+    }
+
+    /** 範圍內沒有任何倍數時兩個按鈕都不能用，按下也不改變數值。 */
+    @Test
+    fun `a range without any accepted multiple disables both controls`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 10, maximum = 90, multipleOf = 100, nullable = true)
+
+        assertFalse(RoomConfigIntegerControl.canIncrease(current = null, editor = editor))
+        assertFalse(RoomConfigIntegerControl.canDecrease(current = null, editor = editor))
+        assertNull(RoomConfigIntegerControl.increment(current = null, editor = editor, shiftHeld = false))
+    }
+
     /**
      * 建立不可為 null 的整數欄位規格。
      *
