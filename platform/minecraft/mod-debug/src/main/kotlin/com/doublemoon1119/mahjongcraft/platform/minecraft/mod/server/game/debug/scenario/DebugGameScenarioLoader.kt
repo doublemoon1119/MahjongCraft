@@ -35,7 +35,8 @@ import kotlin.uuid.Uuid
 /**
  * 驗證、一次替換並同步只在開發環境使用的權威對局情境。
  *
- * - 載入情境的場次不再產生進度、統計、事件掛勾與歷史紀錄。
+ * - 嘗試在牌桌上載入情境，原本的場次就不再產生進度、統計、事件掛勾與歷史紀錄，不論載入成功或失敗，和其他經過
+ *   `DebugPlayerTableScope` 的 debug 指令相同。換上的情境場次也一樣。
  * - 牌桌正在播演出，或對局在換局途中時，等到可以換上情境再載入，等待有上限。
  * - 以完整開局呈現的情境（[DebugGameScenarioPresentation.InitialRound]）與正式開局相同：發牌呈現後開啟局首的規則選擇，例如
  *   台灣麻將的補花。
@@ -107,7 +108,7 @@ class DebugGameScenarioLoader(
      * @param playerId 發起指令的玩家識別碼。
      * @param scenarioId 已登記的情境識別碼。
      * @param presentationCount 要重建的呈現次數。
-     * @return 載入成功或拒絕原因。情境建立或驗證失敗時不排除原對局；換上之後的呈現失敗不回復排除標記與已提交狀態。
+     * @return 載入成功或拒絕原因。嘗試載入就排除原本的場次，失敗時也不回復；已提交的狀態不因後續失敗回復。
      */
     private suspend fun loadAndRepeatPresentation(
         playerId: Uuid,
@@ -172,10 +173,10 @@ class DebugGameScenarioLoader(
                 requireNotNull(currentGame) { "The table does not have a running game" }
                 require(!currentGame.isMatchOver) { "The game has already ended" }
                 if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
-                val result = excludingAfterSuccess(matchId = currentGame.matchId, exclusions = exclusions) {
-                    val context = DebugGameScenarioContext(currentGame, playerId, componentRegistry)
-                    scenario.build(context).continueAutomaticControls(currentGame).withRuleFlowConfig().also { validator.validate(context, it) }
-                }
+                exclusions.exclude(currentGame.matchId)
+                val context = DebugGameScenarioContext(currentGame, playerId, componentRegistry)
+                val result = scenario.build(context).continueAutomaticControls(currentGame).withRuleFlowConfig()
+                validator.validate(context, result)
                 result.game to result
             }
             if (loaded != null) return loaded
@@ -223,14 +224,3 @@ class DebugGameScenarioLoader(
         val PRESENTATION_POLL_INTERVAL: Duration = 50.milliseconds
     }
 }
-
-/**
- * 建立要換上的內容，成功後才把原對局排除在事件派送之外。建立失敗時原對局照常派送事件，例如情境無法替這一桌開出新的一局。
- *
- * @param T 建立的內容。
- * @param matchId 要換掉的原對局。
- * @param exclusions 不再派送事件的對局。
- * @param build 建立並驗證要換上的內容。
- * @return [build] 的結果。
- */
-internal inline fun <T> excludingAfterSuccess(matchId: Uuid, exclusions: GameEventExclusions, build: () -> T): T = build().also { exclusions.exclude(matchId) }
