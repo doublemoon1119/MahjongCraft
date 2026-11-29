@@ -97,6 +97,25 @@ class RiichiMatchProgressionPolicyTest {
         )
     }
 
+    /** 原定最後局莊家和牌連莊並居首，但未達返點時，不終局而是繼續連莊。 */
+    @Test
+    fun `dealer top below the target repeats the final regular round`() {
+        val context = context(
+            gameLength = RiichiGameLength.East,
+            roundNumber = 4,
+            prevalentWind = Wind.EAST,
+            phase = MatchRoundPhase.REGULAR,
+            scores = listOf(24_000, 23_000, 24_000, 29_000),
+            directive = RoundTransitionDirective.RepeatDealer,
+            dealerIndex = 3,
+        )
+
+        assertEquals(
+            expected = MatchProgressionDecision.ContinueMatch(MatchRoundTransition.RepeatCurrentRound),
+            actual = policy(context).decide(context),
+        )
+    }
+
     /** 延長局包含莊家的雙響，只有子家達返點並居首時，莊家連莊優先。 */
     @Test
     fun `extra round double ron with the dealer repeats when only a non-dealer reaches the target`() {
