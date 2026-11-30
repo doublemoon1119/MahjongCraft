@@ -79,13 +79,18 @@ internal data class TenpaiProfile(
     /**
      * 剩餘 [cycles] 輪內，這手牌預期還會進行幾輪才和牌或本局結束。
      *
+     * 每輪延續到下一輪的機率為 q 時，結果為 1 + q + … + q^(cycles − 1)，以等比級數公式直接計算，
+     * 計算量與 [cycles] 無關。q 為 1 時為 [cycles]。
+     *
      * @param cycles 可進行的輪數。
      * @param outlook 本局剩餘摸牌與對手捨牌機會的估計。
      * @return 預期進行的輪數。
      */
     fun expectedCyclesInPlay(cycles: Int, outlook: DrawOutlook): Double {
+        if (cycles <= 0) return 0.0
         val carryOver = missRate(outlook) * outlook.continuationRate
-        return (0 until cycles.coerceAtLeast(0)).sumOf { carryOver.pow(it) }
+        if (carryOver >= 1.0) return cycles.toDouble()
+        return (1 - carryOver.pow(cycles)) / (1 - carryOver)
     }
 
     /** [TenpaiProfile] 的建立方式。 */
@@ -192,7 +197,7 @@ internal fun oneShantenOutlook(branches: List<TenpaiBranch>, outlook: DrawOutloo
  *
  * 從目前的向聽前進一步的機率為 [firstAdvanceRate]，之後每一步為 [laterAdvanceRate]，逐步遞推到聽牌。
  * 聽牌之後以 [tenpaiProfile] 計算和牌。向聽數不少於剩餘摸牌次數時，本局已無法和牌，直接回傳 [WinOutlook.NONE]，
- * 因此計算量不超過剩餘摸牌次數。
+ * 因此遞推的步數少於剩餘摸牌次數。每一步仍要處理每個剩餘輪數。
  *
  * @param shanten 目前的向聽數。
  * @param firstAdvanceRate 目前的手牌每次摸牌前進一向聽的機率。

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -96,6 +97,23 @@ class WinOutlookTest {
             actual = distantOutlook(shanten = outlook.ownDraws - 1, firstAdvanceRate = 0.5, laterAdvanceRate = 0.5, tenpaiProfile = profile, outlook = outlook)
                 .winProbability > 0.0,
         )
+    }
+
+    /** 預期進行的輪數以公式計算，與逐輪加總一致，包含每輪必定結束與必定延續的邊界。 */
+    @Test
+    fun `expected cycles in play match the cycle by cycle sum`() {
+        val profiles = listOf(profile, TenpaiProfile.NONE, TenpaiProfile(tsumoRate = 1.0, ronRate = 0.0, tsumoValue = 1000.0, ronValue = 0.0))
+        val outlooks = listOf(outlook, outlook.copy(continuationRate = 1.0), outlook.copy(continuationRate = 0.0))
+        profiles.forEach { tenpai ->
+            outlooks.forEach { draws ->
+                (0..12).forEach { cycles ->
+                    val carryOver = tenpai.missRate(draws) * draws.continuationRate
+                    val expected = (0 until cycles).sumOf { carryOver.pow(it) }
+
+                    assertEquals(expected, tenpai.expectedCyclesInPlay(cycles, draws), 1e-9, "$tenpai $draws $cycles")
+                }
+            }
+        }
     }
 
     /** 第一步之後的有效牌較少時，兩向聽的和牌機率較低。 */
