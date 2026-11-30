@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.context
@@ -19,12 +20,14 @@ import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.reacti
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.s
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.strategy
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.table
+import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
@@ -46,6 +49,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 /** 以日麻固定手牌驗證三個資訊等級的期望值決策。 */
 class ExpectedValueAiStrategyTest {
     /** 三個內建等級。 */
@@ -539,6 +543,39 @@ class ExpectedValueAiStrategyTest {
         assertEquals(null, ExpectedValueEvaluator.bestScore(listOf(score(Double.NaN), score(Double.NEGATIVE_INFINITY))))
     }
 
+    /** 登記的對手模型回傳的危險度不是 0 到 1 的數字時，兩種讀牌深度的決策都以例外失敗，不把它當成估計使用。 */
+    @Test
+    fun `a discard danger outside zero to one fails the decision`() = runTest {
+        val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
+        val context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass))
+        val levels = ReadingDepth.entries.map { InformationLevel.ADVANCED.copy(readingDepth = it) }
+
+        levels.forEach { level -> assertEquals(GameCommand.RespondToDiscard(pon, reactionId, pon.withTiles), strategy(level).decideGameCommand(context)) }
+        levels.flatMap { level -> listOf(Double.NaN, -0.1, 1.5).map { level to it } }.forEach { (level, danger) ->
+            val registry = OpponentModelRegistry().apply {
+                register(
+                    definition = OpponentModelDefinition(ExpectationFixtures.module.id) { module, depth ->
+                        FixedDangerOpponentModel(
+                            delegate = RiichiOpponentModel(rules = module.createPositionRules(), readingDepth = depth),
+                            tile = p(7),
+                            danger = danger,
+                        )
+                    },
+                )
+            }
+            val strategy = ExpectedValueAiStrategy(
+                level = level,
+                services = RegisteredAiStrategyServices(
+                    moduleRegistry = ExpectationFixtures.moduleRegistry,
+                    extensionActionRegistry = ExpectationFixtures.extensionRegistry,
+                    opponentModelRegistry = registry,
+                ),
+            )
+
+            assertFailsWith<IllegalStateException>("$level $danger") { strategy.decideGameCommand(context) }
+        }
+    }
+
     /** 剛好九種么九牌、其他牌也連不起來的手牌和牌機率很低，宣告途中流局。接近聽牌的手牌則繼續。 */
     @Test
     fun `an abortive draw is declared only for a hopeless hand`() = runTest {
@@ -658,6 +695,25 @@ class ExpectedValueAiStrategyTest {
         val claimed = table.players.first { it.id == west.id }.discardPile.entries.last().tile
         val withTiles = seatedSelf.hand.tiles.filter { it.tile == ponTile }.take(2).map { it.id }
         return Triple(table, seatedSelf, GameAction.Pon(tileId = claimed.id, withTiles = withTiles))
+    }
+
+    /**
+     * 對 [tile] 回傳固定的危險度 [danger]，其他估計交給 [delegate] 的對手模型。
+     *
+     * @property delegate 提供其他估計的對手模型。
+     * @property tile 危險度固定的牌面。
+     * @property danger 回傳給 [tile] 的危險度。
+     */
+    private class FixedDangerOpponentModel(
+        private val delegate: OpponentModel,
+        private val tile: Tile,
+        private val danger: Double,
+    ) : OpponentModel by delegate {
+        override fun discardDanger(
+            view: PositionView,
+            opponentId: Uuid,
+            tile: Tile,
+        ): Double = if (tile == this.tile) danger else delegate.discardDanger(view, opponentId, tile)
     }
 
     /** 測試常數。 */

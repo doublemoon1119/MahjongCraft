@@ -32,7 +32,7 @@ interface OpponentModel {
      * @param view 評估所使用、以評估者為中心的局面視角。
      * @param opponentId 可能榮和的對手。
      * @param tile 評估者考慮打出的牌。
-     * @return 對手榮和這張牌的估計機率。
+     * @return 對手榮和這張牌的估計機率。不在 0 到 1 之間或不是數字時，使用這次估計的 AI 決策會失敗。
      */
     fun discardDanger(
         view: PositionView,

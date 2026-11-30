@@ -18,12 +18,12 @@ class OpponentModelRegistryTest {
     private val riichi = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig())
     private val taiwan = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig())
 
-    /** 登記過的規則使用自己的對手模型，其他規則使用 [NeutralOpponentModel]。 */
+    /** 登記過的規則使用自己的對手模型，外面套用危險度範圍檢查。其他規則使用 [NeutralOpponentModel]。 */
     @Test
     fun `registered rules get their own model and others get the neutral one`() {
         val registry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) }
 
-        assertIs<RiichiOpponentModel>(registry.create(riichi, ReadingDepth.BASIC))
+        assertIs<RiichiOpponentModel>(assertIs<DangerCheckedOpponentModel>(registry.create(riichi, ReadingDepth.BASIC)).delegate)
         assertIs<NeutralOpponentModel>(registry.create(taiwan, ReadingDepth.BASIC))
         assertEquals(setOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER), registry.registrationKeys)
     }
@@ -39,12 +39,12 @@ class OpponentModelRegistryTest {
         }
     }
 
-    /** 基本深度直接使用規則自己的模型。進階深度一律在外面套用共用讀牌，登記與未登記的規則皆然。 */
+    /** 基本深度直接使用規則自己的模型（登記的模型只多一層範圍檢查）。進階深度一律在外面套用共用讀牌，登記與未登記的規則皆然。 */
     @Test
     fun `advanced depth layers the shared reading on every model`() {
         val registry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) }
 
-        assertIs<RiichiOpponentModel>(registry.create(riichi, ReadingDepth.BASIC))
+        assertIs<DangerCheckedOpponentModel>(registry.create(riichi, ReadingDepth.BASIC))
         assertIs<ReadingOpponentModel>(registry.create(riichi, ReadingDepth.ADVANCED))
         assertIs<NeutralOpponentModel>(registry.create(taiwan, ReadingDepth.BASIC))
         assertIs<ReadingOpponentModel>(registry.create(taiwan, ReadingDepth.ADVANCED))
