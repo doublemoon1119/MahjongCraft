@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -12,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSync
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -290,6 +292,32 @@ class StartGameUseCaseTest {
         val game = assertNotNull(fixtures.gameRepo.getGame(roomId))
         assertEquals(mapOf(aiId to "mahjongcraft:random"), game.aiPlayerStrategyKeys)
     }
+
+    /** 開局的提交通知丟出嚴重錯誤時，快照同步、開局事件與發牌呈現仍完成，錯誤在收尾後才往外丟。 */
+    @Test
+    fun `a fatal commit notification is rethrown after the opening finishes`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        fixtures.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw StartFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        assertFailsWith<StartFatalError> { fixtures.useCase(roomId, hostId) }
+
+        (listOf(hostId) + guestIds).forEach { playerId ->
+            assertNotNull(fixtures.snapshotRepo.getSnapshot(roomId, playerId), "Player $playerId should receive a game snapshot.")
+            assertTrue(GameAction.GameStarted in fixtures.eventPublisher.getNotifiedActions(roomId, playerId, hostId))
+        }
+        assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+        assertNotNull(fixtures.presentationPublisher.getPublishedGameStartedSeating(roomId))
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class StartFatalError : Error("start fatal error")
 
     /**
      * 驗證開局後每位玩家皆收到一份對局快照，且快照內容對應正確的對局 id。

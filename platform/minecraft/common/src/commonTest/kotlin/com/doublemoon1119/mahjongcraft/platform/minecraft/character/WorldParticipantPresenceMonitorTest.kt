@@ -1,17 +1,40 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -141,6 +164,58 @@ class WorldParticipantPresenceMonitorTest {
         monitor.reconcile(listOf(game))
         assertEquals(1, aborts)
     }
+
+    /**
+     * 正式的中止用例以單場為延後範圍：同一輪有兩場要中止、第一場的提交通知丟出嚴重錯誤時，第一場完成回房後錯誤往外丟，
+     * 第二場不在這一輪中止。
+     */
+    @Test
+    fun `a fatal commit notification stops the round after the first aborted match`() = runTest {
+        val store = AuthoritativeStateStore()
+        val first = game()
+        val second = game()
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (first.id to first) + (second.id to second)), Unit) }
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw AbortFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+        val repository = componentValidatedGameRepository(store)
+        val clock = MonotonicClockImpl()
+        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val abort = AbortGameUseCase(
+            store = store,
+            gameSnapshots = FakeGameSnapshotRepository(),
+            roomSnapshots = FakeRoomSnapshotRepository(),
+            roomEvents = FakeRoomEventPublisher(),
+            presentation = FakeGamePresentationPublisher(),
+            availability = GameDecisionAvailabilityService(
+                busyGate = FakeGamePresentationBusyGate(),
+                timerManager = timers,
+                synchronizationService = DecisionTimerSynchronizationService(timers, repository, FakeDecisionTimerUpdatePublisher()),
+            ),
+            winHandoff = WinPresentationHandoff(),
+            effects = GameAbortEffects.NONE,
+        )
+        val monitor = WorldParticipantPresenceMonitor(
+            active = { true },
+            policy = { MissingAiPlayerPolicy.ABORT_MATCH },
+            tableActive = { true },
+            available = { _, _ -> false },
+            abortHandler = abort,
+        )
+
+        assertFailsWith<AbortFatalError> { monitor.reconcile(listOf(first, second)) }
+
+        assertNull(store.getGame(first.id))
+        assertNotNull(store.getRoom(first.id))
+        assertEquals(second, store.getGame(second.id))
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class AbortFatalError : Error("abort fatal error")
 
     /** 建立兩名世界實體與其他正常席位共用的權威對局。 */
     private fun game(): Game {

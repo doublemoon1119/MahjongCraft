@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotR
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
@@ -71,9 +72,26 @@ class OrphanedTableCleanupService(
      * @param entry 清理請求建立時觀察到的位置索引項目。
      * @param policy 本次清理採用的 orphan table 政策。
      * @param abortReasonId 移除未完成對局時寫入的中途終止原因 ID。
-     * @return 實際採取的清理結果。
+     * @return 實際採取的清理結果。移除對局時提交通知丟出的嚴重錯誤，在位置、成員與觀察者清理完成後才丟出，
+     *   見 [deferringCommitFailures]。
      */
     private suspend fun cleanup(
+        entry: TableLocationEntry,
+        policy: OrphanedTablePolicy,
+        abortReasonId: String,
+    ): OrphanedTableCleanupResult = deferringCommitFailures {
+        cleanupWithin(entry = entry, policy = policy, abortReasonId = abortReasonId)
+    }
+
+    /**
+     * 移除權威狀態並清除衍生資料與位置。參數與結果見 [cleanup]。
+     *
+     * @param entry 清理請求建立時觀察到的位置索引項目。
+     * @param policy 本次清理採用的 orphan table 政策。
+     * @param abortReasonId 移除未完成對局時寫入的中途終止原因 ID。
+     * @return 實際採取的清理結果。
+     */
+    private suspend fun cleanupWithin(
         entry: TableLocationEntry,
         policy: OrphanedTablePolicy,
         abortReasonId: String,

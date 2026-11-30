@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
@@ -36,8 +37,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ToggleReadyUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -580,54 +583,71 @@ class MahjongTableRoomService internal constructor(
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.SeatedParticipantUnavailable)
                 return@launch
             }
-            val startResult = withContext(dispatchers.main) {
-                persistence.withParticipants(
-                    captures = participants,
-                    validate = { room == null || seatedParticipants.prepareStart(room) == participants },
-                    rejected = { Outcome.Error(RoomError.RoomLayoutConflict(tableId)) },
-                ) {
-                    val prepared = if (room != null && participants.isNotEmpty()) {
-                        val prepareResult = startGame.prepare(
-                            room = room,
-                            operatorId = playerId,
-                            matchSeed = matchSeed ?: MatchSeed.generate(),
-                            seatOrder = seatOrder,
-                        )
-                        when (val result = prepareResult) {
-                            is Outcome.Success -> result.value
-                            is Outcome.Error -> return@withParticipants Outcome.Error(result.error)
-                        }
-                    } else {
-                        null
-                    }
-                    val seating = prepared?.let { seatedParticipants.startSeating(it.room, it.playerIds) }
-                    if (prepared != null && seating == null) return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
-                    try {
-                        if (seating != null && !seating.arrange()) return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
-                        if (prepared != null && !seatedParticipants.startSeatsMatch(prepared.room, prepared.playerIds, participants)) {
-                            return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
-                        }
-                        startGame(
-                            roomId = tableId,
-                            operatorId = playerId,
-                            expectedRoom = room,
-                            requireImmediateCommit = participants.isNotEmpty(),
-                            preparedStart = prepared,
-                            matchSeed = matchSeed.takeIf { prepared == null },
-                            seatOrder = seatOrder.takeIf { prepared == null },
-                        )
-                    } finally {
-                        // 已提交的對局不能因後續通知失敗而按舊房間恢復位置。
-                        if (room != null && persistence.characterSnapshot()?.authoritative?.rooms?.get(room.id) == room) seating?.rollback()
-                    }
+            startThenRequestAdvance(
+                start = { startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder) },
+                requestAdvance = advanceManager::request,
+                reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },
+            )
+        }
+    }
+
+    /**
+     * 在主執行緒提交已預檢的開局並完成入座收尾。
+     *
+     * @param tableId 開局的桌子 UUID。
+     * @param playerId 開局者 UUID。
+     * @param room 預檢時的房間。沒有房間時為 null。
+     * @param participants 預檢取得的入座參與者。
+     * @param matchSeed 指定的對局種子。沒有時為 null。
+     * @param seatOrder 指定的座位順序。沒有時為 null。
+     * @return 開局結果，成功時為對局 UUID。
+     */
+    private suspend fun startPreparedGame(
+        tableId: Uuid,
+        playerId: Uuid,
+        room: Room?,
+        participants: List<AiCharacterParticipantCapture>,
+        matchSeed: MatchSeed?,
+        seatOrder: List<Uuid>?,
+    ): Outcome<Uuid, RoomError> = withContext(dispatchers.main) {
+        persistence.withParticipants(
+            captures = participants,
+            validate = { room == null || seatedParticipants.prepareStart(room) == participants },
+            rejected = { Outcome.Error(RoomError.RoomLayoutConflict(tableId)) },
+        ) {
+            val prepared = if (room != null && participants.isNotEmpty()) {
+                val prepareResult = startGame.prepare(
+                    room = room,
+                    operatorId = playerId,
+                    matchSeed = matchSeed ?: MatchSeed.generate(),
+                    seatOrder = seatOrder,
+                )
+                when (val result = prepareResult) {
+                    is Outcome.Success -> result.value
+                    is Outcome.Error -> return@withParticipants Outcome.Error(result.error)
                 }
+            } else {
+                null
             }
-            when (val result = startResult) {
-                is Outcome.Success -> {
-                    val gameId = result.value
-                    advanceManager.request(gameId)
+            val seating = prepared?.let { seatedParticipants.startSeating(it.room, it.playerIds) }
+            if (prepared != null && seating == null) return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
+            try {
+                if (seating != null && !seating.arrange()) return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
+                if (prepared != null && !seatedParticipants.startSeatsMatch(prepared.room, prepared.playerIds, participants)) {
+                    return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
                 }
-                is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(result.error))
+                startGame(
+                    roomId = tableId,
+                    operatorId = playerId,
+                    expectedRoom = room,
+                    requireImmediateCommit = participants.isNotEmpty(),
+                    preparedStart = prepared,
+                    matchSeed = matchSeed.takeIf { prepared == null },
+                    seatOrder = seatOrder.takeIf { prepared == null },
+                )
+            } finally {
+                // 已提交的對局不能因後續通知失敗而按舊房間恢復位置。
+                if (room != null && persistence.characterSnapshot()?.authoritative?.rooms?.get(room.id) == room) seating?.rollback()
             }
         }
     }
@@ -871,5 +891,26 @@ class MahjongTableRoomService internal constructor(
 
     private companion object {
         const val MAX_ROOM_SCREEN_DISTANCE_SQUARED: Double = 64.0
+    }
+}
+
+/**
+ * 執行已預檢的開局 [start]，成功時以 [requestAdvance] 登記推進，失敗時以 [reportFailure] 回覆開局者。
+ *
+ * 開局與成功後的推進登記在同一個提交後錯誤延後範圍內：提交通知丟出嚴重錯誤時，先完成入座收尾與推進登記再往外丟，
+ * 見 [deferringCommitFailures]。
+ *
+ * @param start 提交開局並完成入座收尾，回傳開局結果。
+ * @param requestAdvance 開局成功後登記對局推進。
+ * @param reportFailure 開局失敗時回覆開局者。
+ */
+internal suspend fun startThenRequestAdvance(
+    start: suspend () -> Outcome<Uuid, RoomError>,
+    requestAdvance: (Uuid) -> Unit,
+    reportFailure: (RoomError) -> Unit,
+) = deferringCommitFailures {
+    when (val result = start()) {
+        is Outcome.Success -> requestAdvance(result.value)
+        is Outcome.Error -> reportFailure(result.error)
     }
 }

@@ -79,6 +79,32 @@ class AbortGameUseCaseTest {
         assertTrue(events.none { it is RoundSettledEvent })
     }
 
+    /** 中止的提交通知丟出嚴重錯誤時，本場仍移除舊快照、清除牌張並通知回房，錯誤在收尾後才往外丟。 */
+    @Test
+    fun `a fatal commit notification is rethrown after the abort finishes`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        fixtures.seedSnapshots(game)
+        fixtures.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw AbortFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
+
+        assertNull(fixtures.store.getGame(game.id))
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertNull(fixtures.gameSnapshots.getSnapshot(game.id, game.roomPlayerIds.first()))
+        assertTrue(fixtures.presentation.werePlayerTilesCleared(game.id))
+        assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class AbortFatalError : Error("abort fatal error")
+
     /** 外部清理失敗仍移除舊快照並通知回房，且不吞掉原始錯誤。 */
     @Test
     fun `failed external effects still restore core room notifications`() = runTest {

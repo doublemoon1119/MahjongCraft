@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
@@ -8,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
@@ -53,11 +57,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebra
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -120,6 +127,50 @@ class TableLifecycleServiceTest {
         assertNull(fixture.memberships.getVenueId(fixture.playerId))
         assertEquals(listOf(fixture.tableId), fixture.endedTableIds)
     }
+
+    /** 拆掉進行中的牌桌時提交通知丟出嚴重錯誤：位置、對局與成員照常清除，牌桌結束通知照常送出，錯誤在之後才往外丟。 */
+    @Test
+    fun `player-broken cleanup of a game finishes before a fatal commit notification is rethrown`() = runTest {
+        val fixture = Fixture()
+        fixture.initializeGame()
+        fixture.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw CleanupFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        assertFailsWith<CleanupFatalError> { fixture.lifecycleService.cleanupPlayerBroken(fixture.entry) }
+
+        assertNull(fixture.locations.get(fixture.tableId))
+        assertNull(fixture.store.snapshot().games[fixture.tableId])
+        assertNull(fixture.memberships.getVenueId(fixture.playerId))
+        assertEquals(listOf(fixture.tableId), fixture.endedTableIds)
+    }
+
+    /** 位置遺失清理移除進行中的對局時提交通知丟出嚴重錯誤：位置、對局與成員照常清除，錯誤在之後才往外丟。 */
+    @Test
+    fun `missing table cleanup of a game finishes before a fatal commit notification is rethrown`() = runTest {
+        val fixture = Fixture()
+        fixture.initializeGame()
+        fixture.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw CleanupFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        assertFailsWith<CleanupFatalError> { fixture.cleanupService.cleanupMissing(fixture.entry) }
+
+        assertNull(fixture.locations.get(fixture.tableId))
+        assertNull(fixture.store.snapshot().games[fixture.tableId])
+        assertNull(fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class CleanupFatalError : Error("cleanup fatal error")
 
     /** 清理仍在排隊時同一 UUID 的桌子已在另一位置重新登記，排隊中的清理不得移除新來源。 */
     @Test
@@ -251,6 +302,19 @@ class TableLifecycleServiceTest {
                 playerIds = listOf(playerId),
             )
             store.load(AuthoritativeStateSnapshot(rooms = mapOf(tableId to room)))
+            memberships.claim(playerId, tableId)
+        }
+
+        /** 建立包含進行中對局與 membership 的初始狀態。 */
+        suspend fun initializeGame() {
+            val game = Game(
+                tableState = FakeTableStateFactory.create(
+                    id = tableId,
+                    players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create()),
+                ),
+                flowConfig = GameFlowConfig(),
+            )
+            store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to game)))
             memberships.claim(playerId, tableId)
         }
     }

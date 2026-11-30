@@ -71,12 +71,15 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
 /**
  * 在交易提交之後的嚴重錯誤延後到 [block] 結束才丟出的情境中執行 [block]。已經在這樣的情境中時直接執行。
  *
+ * 會提交對局事實、提交後還有必要收尾的入口都在這個情境中執行，包含平台不經流程協調器直接呼叫的入口。
+ * 範圍要包住提交與之後的收尾，否則提交通知的錯誤會在收尾之前往外丟。
+ *
  * @param T [block] 的結果型別。
  * @param block 會提交交易並完成收尾的工作。
- * @return [block] 的結果。期間有記下的錯誤時不回傳，改為丟出錯誤。
+ * @return [block] 的結果。期間有記下的錯誤時不回傳，改為丟出錯誤，優先順序見 [CommitFailureDeferral.rethrow]。
  */
 @Suppress("SuspendFunSwallowedCancellation") // 取消時先把記下的錯誤附在取消例外上，再把同一個取消往外丟，取消沒有被吞掉。
-internal suspend fun <T> deferringCommitFailures(block: suspend () -> T): T {
+suspend fun <T> deferringCommitFailures(block: suspend () -> T): T {
     if (currentCoroutineContext()[CommitFailureDeferral] != null) return block()
     val deferral = CommitFailureDeferral()
     val result = try {

@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvai
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withContext
  * - 權威資料先完成轉移，再處理呈現與通知。
  * - 權威資料轉移後，清除舊快照與通知回房不受呼叫端取消影響。
  * - 不移除場地，也不釋放仍屬於該房間的參與關係。
+ * - 提交通知丟出的嚴重錯誤在本場的收尾完成後才丟出，見 [deferringCommitFailures]。每次呼叫只涵蓋這一場。
  *
  * @property store 房間與對局共用的權威交易來源。
  * @property gameSnapshots 清除舊場次的觀察者快照。
@@ -52,7 +54,19 @@ class AbortGameUseCase(
      * @param diagnostic 僅提供給管理診斷的說明。
      * @return 本次確實提交中止時為 true。已移除、已正常結束或狀態過期時為 false。
      */
-    override suspend fun abort(expectedGame: Game, reasonId: String, diagnostic: String): Boolean {
+    override suspend fun abort(expectedGame: Game, reasonId: String, diagnostic: String): Boolean = deferringCommitFailures {
+        abortWithin(expectedGame = expectedGame, reasonId = reasonId, diagnostic = diagnostic)
+    }
+
+    /**
+     * 提交中止並完成本場的收尾。參數與結果見 [abort]。
+     *
+     * @param expectedGame 發現錯誤時的權威對局。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 僅提供給管理診斷的說明。
+     * @return 本次確實提交中止時為 true。
+     */
+    private suspend fun abortWithin(expectedGame: Game, reasonId: String, diagnostic: String): Boolean {
         val gameId = expectedGame.id
         val observers = gameSnapshots.getAllObservers(gameId) + expectedGame.roomPlayerIds
         val room = store.update { state ->

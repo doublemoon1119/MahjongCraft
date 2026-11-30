@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -55,21 +56,18 @@ class DebugRoundCommand(
         )
 
     /**
-     * 以流局結束本局，並登記換局讓正式流程接手開下一局。
+     * 以流局結束本局，並登記換局讓正式流程接手開下一局。提交通知丟出的嚴重錯誤在換局登記完成後才丟出，
+     * 見 [deferringCommitFailures]。
      *
      * @param source 指令發起來源。
      * @return 指令執行狀態碼。
      */
     private fun advanceToNextRound(source: CommandSourceStack): Int = playerTableScope.runSuspending(source) { tableId, _ ->
-        gameRepository.getTableState(tableId)
-            ?: return@runSuspending "Game not found"
-        if (declareExhaustiveDrawUseCase(tableId) !is Outcome.Success) {
-            return@runSuspending "This rule does not support an exhaustive draw settlement"
-        }
-        gameRepository.updateGame(tableId) { game ->
-            game?.copy(pendingTransition = PendingGameTransition.AdvanceRound) to Unit
-        }
-        "Ended the round as an exhaustive draw; the next round starts on the next tick"
+        endRoundForNextRound(
+            tableId = tableId,
+            gameRepository = gameRepository,
+            declareExhaustiveDraw = { id -> declareExhaustiveDrawUseCase(id) },
+        )
     }
 
     /**
@@ -123,4 +121,29 @@ class DebugRoundCommand(
         /** 可設定的最大本場數。足以涵蓋積棒疊到多層的呈現驗收。 */
         const val MAX_COMBO_COUNT: Int = 99
     }
+}
+
+/**
+ * 以流局結束 [tableId] 的本局，並登記換局讓正式流程接手開下一局。
+ *
+ * 流局與換局登記在同一個提交後錯誤延後範圍內：提交通知丟出嚴重錯誤時，先登記換局再往外丟，見 [deferringCommitFailures]。
+ *
+ * @param tableId 牌桌識別碼。
+ * @param gameRepository 讀取對局並寫入換局登記。
+ * @param declareExhaustiveDraw 以流局結算本局。
+ * @return 回覆給指令發起者的訊息。
+ */
+internal suspend fun endRoundForNextRound(
+    tableId: Uuid,
+    gameRepository: GameRepository,
+    declareExhaustiveDraw: suspend (Uuid) -> Outcome<*, *>,
+): String = deferringCommitFailures {
+    if (gameRepository.getTableState(tableId) == null) return@deferringCommitFailures "Game not found"
+    if (declareExhaustiveDraw(tableId) !is Outcome.Success) {
+        return@deferringCommitFailures "This rule does not support an exhaustive draw settlement"
+    }
+    gameRepository.updateGame(tableId) { game ->
+        game?.copy(pendingTransition = PendingGameTransition.AdvanceRound) to Unit
+    }
+    "Ended the round as an exhaustive draw; the next round starts on the next tick"
 }

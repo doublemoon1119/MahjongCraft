@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
@@ -70,7 +71,8 @@ class StartGameUseCase(
      *   - null 時依種子隨機排座。
      *   - 必須剛好包含房間的每位玩家各一次，否則拒絕開局。
      *   - 有 [preparedStart] 時座位已決定，不可再指定。
-     * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]。
+     * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]。提交通知丟出的嚴重錯誤在快照同步、
+     *   開局事件與發牌呈現完成後才丟出，見 [deferringCommitFailures]。
      */
     suspend operator fun invoke(
         roomId: Uuid,
@@ -80,6 +82,38 @@ class StartGameUseCase(
         preparedStart: PreparedGameStart? = null,
         matchSeed: MatchSeed? = null,
         seatOrder: List<Uuid>? = null,
+    ): Outcome<Uuid, RoomError> = deferringCommitFailures {
+        start(
+            roomId = roomId,
+            operatorId = operatorId,
+            expectedRoom = expectedRoom,
+            requireImmediateCommit = requireImmediateCommit,
+            preparedStart = preparedStart,
+            matchSeed = matchSeed,
+            seatOrder = seatOrder,
+        )
+    }
+
+    /**
+     * 提交開局並完成開局後的同步、事件與呈現。參數與結果見 [invoke]。
+     *
+     * @param roomId 欲開始的房間 Uuid。
+     * @param operatorId 發起開局請求的玩家 Uuid。
+     * @param expectedRoom 接入端預檢的房間。
+     * @param requireImmediateCommit 是否只允許立即取得交易鎖。
+     * @param preparedStart 預先建立的正式排位。
+     * @param matchSeed 指定這場對局的種子。
+     * @param seatOrder 指定開場的座位順序。
+     * @return 開局結果。
+     */
+    private suspend fun start(
+        roomId: Uuid,
+        operatorId: Uuid,
+        expectedRoom: Room?,
+        requireImmediateCommit: Boolean,
+        preparedStart: PreparedGameStart?,
+        matchSeed: MatchSeed?,
+        seatOrder: List<Uuid>?,
     ): Outcome<Uuid, RoomError> {
         require(preparedStart == null || matchSeed == null) { "A prepared start already decided its match seed" }
         require(preparedStart == null || seatOrder == null) { "A prepared start already decided its seat order" }
