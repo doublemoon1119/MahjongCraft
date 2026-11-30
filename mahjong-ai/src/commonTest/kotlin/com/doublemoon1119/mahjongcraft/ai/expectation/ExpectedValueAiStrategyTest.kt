@@ -524,7 +524,7 @@ class ExpectedValueAiStrategyTest {
         }
     }
 
-    /** 期望值不是有限值的選項不參與比較；全部都不是有限值時選擇第一個選項。 */
+    /** 期望值不是有限值的選項不參與比較；差距在容差內時取前面的選項；全部都不是有限值時選擇第一個選項。 */
     @Test
     fun `options that are not finite are left out of the choice`() {
         /**
@@ -546,14 +546,44 @@ class ExpectedValueAiStrategyTest {
         val finite = score(Tile.Honor.South, -500.0)
         val infinite = score(Tile.Honor.West, Double.POSITIVE_INFINITY)
         val negativeInfinite = score(Tile.Honor.North, Double.NEGATIVE_INFINITY)
+        val tied = score(Tile.Honor.White, -500.0 + ExpectedValueEvaluator.EXPECTED_VALUE_TIE_TOLERANCE / 2)
+        val better = score(Tile.Honor.Green, -499.0)
 
         assertEquals(finite, ExpectedValueEvaluator.bestOrFirst(listOf(notANumber, finite, infinite)) { it.expectedValue })
         assertEquals(finite, ExpectedValueEvaluator.bestOrFirst(listOf(negativeInfinite, finite)) { it.expectedValue })
         assertEquals(notANumber, ExpectedValueEvaluator.bestOrFirst(listOf(notANumber, negativeInfinite, infinite)) { it.expectedValue })
         assertEquals(infinite, ExpectedValueEvaluator.bestOrFirst(listOf(infinite, notANumber)) { it.expectedValue })
+        assertEquals(finite, ExpectedValueEvaluator.bestOrFirst(listOf(finite, tied)) { it.expectedValue })
+        assertEquals(better, ExpectedValueEvaluator.bestOrFirst(listOf(finite, better)) { it.expectedValue })
     }
 
-    /** 登記的對手模型回傳的危險度不是 0 到 1 的數字時，兩種讀牌深度的決策都以例外失敗。 */
+    /** 鳴牌後打出某張牌的評分不是有限值時，改以其他打法評估鳴牌，鳴牌不因此被放棄。 */
+    @Test
+    fun `a claim skips a discard after it that has no finite score`() = runTest {
+        val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
+        val context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass))
+        val level = InformationLevel.ADVANCED
+        val model = AdjustedOpponentModel(delegate = ExpectationFixtures.opponentModel(level), danger = { if (it == p(7)) Double.NaN else null })
+
+        val command = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, ExpectationFixtures.module, model, context).decide(ExpectationFixtures.services)
+
+        assertEquals(GameCommand.RespondToDiscard(pon, reactionId, pon.withTiles), command)
+    }
+
+    /** 所有選項的評分都不是有限值時，選擇候選清單中的第一個選項：回應捨牌時為過。 */
+    @Test
+    fun `a choice with no finite option takes the first candidate`() = runTest {
+        val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
+        val context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass))
+        val level = InformationLevel.ADVANCED
+        val model = AdjustedOpponentModel(delegate = ExpectationFixtures.opponentModel(level), danger = { Double.NaN })
+
+        val command = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, ExpectationFixtures.module, model, context).decide(ExpectationFixtures.services)
+
+        assertEquals(GameCommand.RespondToDiscard(GameAction.Pass, reactionId), command)
+    }
+
+    /** 登記的對手模型回傳的危險度不是 0 到 1 的數字時，兩種讀牌深度的決策都以例外失敗。剛好 0 或 1 則接受。 */
     @Test
     fun `a discard danger outside zero to one fails the decision`() = runTest {
         val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
@@ -567,6 +597,10 @@ class ExpectedValueAiStrategyTest {
                     AdjustedOpponentModel(delegate = riichiModel(module, depth), danger = { if (it == p(7)) danger else null })
                 }
                 assertFailsWith<IllegalStateException>("$level $danger") { strategy.decideGameCommand(context) }
+            }
+            listOf(0.0, 1.0).forEach { danger ->
+                val strategy = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), danger = { danger }) }
+                strategy.decideGameCommand(context)
             }
         }
     }
