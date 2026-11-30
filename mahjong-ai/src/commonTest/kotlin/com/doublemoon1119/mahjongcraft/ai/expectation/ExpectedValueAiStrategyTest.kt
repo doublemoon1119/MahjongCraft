@@ -523,24 +523,33 @@ class ExpectedValueAiStrategyTest {
         }
     }
 
-    /** 期望值不是有限值的評分不參與比較；全部都不是有限值時沒有最佳評分。 */
+    /** 期望值不是有限值的選項不參與比較；全部都不是有限值時選擇第一個選項。 */
     @Test
-    fun `scores that are not finite are left out of the choice`() {
-        val tile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val candidate = DecisionCandidate.Discard(tile = tile, declaration = null, command = GameCommand.Discard(tile.id))
-
+    fun `options that are not finite are left out of the choice`() {
         /**
-         * 建立指定期望值的評分。
+         * 建立打出指定牌面、指定期望值的評分。
          *
+         * @param tile 打出的牌面。
          * @param value 期望值。
          * @return 評分。
          */
-        fun score(value: Double) = CandidateScore(candidate = candidate, expectedValue = value, winProbability = 0.0)
-        val finite = score(-500.0)
+        fun score(tile: Tile, value: Double): CandidateScore {
+            val identified = FakeIdentifiedTileFactory.create(tile)
+            return CandidateScore(
+                candidate = DecisionCandidate.Discard(tile = identified, declaration = null, command = GameCommand.Discard(identified.id)),
+                expectedValue = value,
+                winProbability = 0.0,
+            )
+        }
+        val notANumber = score(Tile.Honor.East, Double.NaN)
+        val finite = score(Tile.Honor.South, -500.0)
+        val infinite = score(Tile.Honor.West, Double.POSITIVE_INFINITY)
+        val negativeInfinite = score(Tile.Honor.North, Double.NEGATIVE_INFINITY)
 
-        assertEquals(finite, ExpectedValueEvaluator.bestScore(listOf(score(Double.NaN), finite, score(Double.POSITIVE_INFINITY))))
-        assertEquals(finite, ExpectedValueEvaluator.bestScore(listOf(score(Double.NEGATIVE_INFINITY), finite)))
-        assertEquals(null, ExpectedValueEvaluator.bestScore(listOf(score(Double.NaN), score(Double.NEGATIVE_INFINITY))))
+        assertEquals(finite, ExpectedValueEvaluator.bestOrFirst(listOf(notANumber, finite, infinite)) { it.expectedValue })
+        assertEquals(finite, ExpectedValueEvaluator.bestOrFirst(listOf(negativeInfinite, finite)) { it.expectedValue })
+        assertEquals(notANumber, ExpectedValueEvaluator.bestOrFirst(listOf(notANumber, negativeInfinite, infinite)) { it.expectedValue })
+        assertEquals(infinite, ExpectedValueEvaluator.bestOrFirst(listOf(infinite, notANumber)) { it.expectedValue })
     }
 
     /** 登記的對手模型回傳的危險度不是 0 到 1 的數字時，兩種讀牌深度的決策都以例外失敗，不把它當成估計使用。 */

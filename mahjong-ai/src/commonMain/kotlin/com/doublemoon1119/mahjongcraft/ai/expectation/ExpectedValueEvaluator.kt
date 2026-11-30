@@ -188,10 +188,7 @@ internal class ExpectedValueEvaluator(
      * @param candidates 要比較的選項，依此順序處理相同期望值。
      * @return 期望值最高的選項與其評分。
      */
-    fun choose(candidates: List<DecisionCandidate>): CandidateScore {
-        val scores = scoreAll(candidates)
-        return bestScore(scores) ?: checkNotNull(scores.firstOrNull()) { "No evaluable decision candidate" }
-    }
+    fun choose(candidates: List<DecisionCandidate>): CandidateScore = bestOrFirst(scoreAll(candidates)) { it.expectedValue }
 
     /**
      * 評估 [candidates] 中可比較的選項，依原本的順序回傳。兩向聽以上的打點套用同一次決策的上限。
@@ -434,7 +431,8 @@ internal class ExpectedValueEvaluator(
                     fixedLoss = risk.immediateLoss(assessor.canonical(discarded.tile)),
                 )
             }
-            .maxByOrNull { scoreOf(it, valueCap = null).expectedValue }
+            .takeIf { it.isNotEmpty() }
+            ?.let { options -> bestOrFirst(options) { scoreOf(it, valueCap = null).expectedValue } }
     }
 
     /**
@@ -617,18 +615,29 @@ internal class ExpectedValueEvaluator(
         const val EXPECTED_VALUE_TIE_TOLERANCE: Double = 1e-9
 
         /**
-         * 期望值最高的評分。期望值不是有限值的評分不參與比較，差距在 [EXPECTED_VALUE_TIE_TOLERANCE] 以內時取較前面的評分。
+         * 期望值最高的選項：
+         * - 期望值不是有限值的選項不參與比較。
+         * - 差距在 [EXPECTED_VALUE_TIE_TOLERANCE] 以內時取較前面的選項。
+         * - 全部都不是有限值時取第一個選項。
          *
-         * @param scores 依候選順序排列的評分。
-         * @return 期望值最高的評分。沒有期望值是有限值的評分時為 null。
+         * @param options 依候選順序排列的選項，至少一個。
+         * @param expectedValue 選項的期望值。
+         * @return 依上述方式選出的選項。
+         * @throws IllegalStateException [options] 為空時。
          */
-        fun bestScore(scores: List<CandidateScore>): CandidateScore? {
-            var best: CandidateScore? = null
-            scores.filter { it.expectedValue.isFinite() }.forEach { score ->
-                val current = best
-                if (current == null || score.expectedValue > current.expectedValue + EXPECTED_VALUE_TIE_TOLERANCE) best = score
+        fun <T> bestOrFirst(options: List<T>, expectedValue: (T) -> Double): T {
+            check(options.isNotEmpty()) { "No evaluable decision candidate" }
+            var bestIndex = 0
+            var bestValue: Double? = null
+            options.forEachIndexed { index, option ->
+                val value = expectedValue(option)
+                val current = bestValue
+                if (value.isFinite() && (current == null || value > current + EXPECTED_VALUE_TIE_TOLERANCE)) {
+                    bestIndex = index
+                    bestValue = value
+                }
             }
-            return best
+            return options[bestIndex]
         }
     }
 }
