@@ -126,6 +126,26 @@ class ExampleMinecraftResourcesTest {
         }
     }
 
+    /** 中日文不以句號（。）接句或結尾，每一行都有文字；拆成一句一行的日文說明行數固定。 */
+    @Test
+    fun `chinese and japanese text keeps one sentence per line`() {
+        listOf("zh_tw", "zh_cn", "ja_jp").forEach { language ->
+            readLanguage(language).forEach { (key, value) ->
+                assertFalse('。' in value, "$key in $language must not contain a full stop")
+                assertTrue(value.split('\n').all { it.isNotBlank() }, "$key in $language must not contain blank lines")
+            }
+        }
+        val japanese = readLanguage("ja_jp")
+        mapOf(
+            "mahjongcraft_example.catalogue.basics.bonus.description" to 4,
+            "mahjongcraft_example.catalogue.basics.draw.description" to 3,
+            "mahjongcraft_example.catalogue.basics.reveal.description" to 3,
+            "mahjongcraft_example.catalogue.basics.winning.description" to 3,
+        ).forEach { (key, count) ->
+            assertEquals(count, japanese.getValue(key).split('\n').size, "$key line count in ja_jp")
+        }
+    }
+
     /** 確認翻譯中的格式佔位符與英文基準一致。 */
     @Test
     fun `language files preserve placeholder positions`() {
