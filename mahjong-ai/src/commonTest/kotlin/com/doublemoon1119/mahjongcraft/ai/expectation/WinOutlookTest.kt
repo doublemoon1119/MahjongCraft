@@ -99,21 +99,29 @@ class WinOutlookTest {
         )
     }
 
-    /** 預期進行的輪數以公式計算，與逐輪加總一致，包含每輪必定結束與必定延續的邊界。 */
+    /**
+     * 預期進行的輪數：沒有輪數時為 0，每輪必定結束時為 1，每輪必定延續時等於輪數，其他情況為 1 + q + … + q^(輪數 − 1)。
+     *
+     * 沒有聽牌時每輪都摸不到和牌，延續到下一輪的機率 q 就是本局的延續率。
+     */
     @Test
-    fun `expected cycles in play match the cycle by cycle sum`() {
-        val profiles = listOf(profile, TenpaiProfile.NONE, TenpaiProfile(tsumoRate = 1.0, ronRate = 0.0, tsumoValue = 1000.0, ronValue = 0.0))
-        val outlooks = listOf(outlook, outlook.copy(continuationRate = 1.0), outlook.copy(continuationRate = 0.0))
-        profiles.forEach { tenpai ->
-            outlooks.forEach { draws ->
-                (0..12).forEach { cycles ->
-                    val carryOver = tenpai.missRate(draws) * draws.continuationRate
-                    val expected = (0 until cycles).sumOf { carryOver.pow(it) }
+    fun `expected cycles in play follow the geometric series`() {
+        /**
+         * 每輪延續機率為 [carryOver] 時，[cycles] 輪內預期進行的輪數。
+         *
+         * @param cycles 可進行的輪數。
+         * @param carryOver 每輪延續到下一輪的機率。
+         * @return 預期進行的輪數。
+         */
+        fun expected(cycles: Int, carryOver: Double): Double = TenpaiProfile.NONE.expectedCyclesInPlay(cycles, outlook.copy(continuationRate = carryOver))
 
-                    assertEquals(expected, tenpai.expectedCyclesInPlay(cycles, draws), 1e-9, "$tenpai $draws $cycles")
-                }
-            }
-        }
+        val nearlyOne = 1 - 2.0.pow(-28)
+        assertEquals(0.0, expected(0, 0.5))
+        assertEquals(0.0, expected(-3, 0.5))
+        assertEquals(1.0, expected(5, 0.0), TOLERANCE)
+        assertEquals(1.75, expected(3, 0.5), TOLERANCE)
+        assertEquals(7.0, expected(7, 1.0))
+        assertEquals(1 + nearlyOne, expected(2, nearlyOne), TOLERANCE)
     }
 
     /** 第一步之後的有效牌較少時，兩向聽的和牌機率較低。 */
@@ -157,5 +165,11 @@ class WinOutlookTest {
 
         assertTrue(wide.expectedCyclesInPlay(10, outlook) < narrow.expectedCyclesInPlay(10, outlook))
         assertTrue(narrow.expectedCyclesInPlay(10, outlook) <= 10.0)
+    }
+
+    /** 測試常數。 */
+    private companion object {
+        /** 浮點計算允許的誤差。小於延續機率接近 1 時直接相減造成的誤差。 */
+        const val TOLERANCE: Double = 1e-12
     }
 }

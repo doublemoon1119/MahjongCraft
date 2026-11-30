@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import kotlin.math.expm1
+import kotlin.math.ln1p
 import kotlin.math.pow
 
 /**
@@ -80,7 +82,7 @@ internal data class TenpaiProfile(
      * 剩餘 [cycles] 輪內，這手牌預期還會進行幾輪才和牌或本局結束。
      *
      * 每輪延續到下一輪的機率為 q 時，結果為 1 + q + … + q^(cycles − 1)，以等比級數公式直接計算，
-     * 計算量與 [cycles] 無關。q 為 1 時為 [cycles]。
+     * 計算量與 [cycles] 無關。q 為 1 時為 [cycles]。q 接近 1 時以 expm1 與 ln1p 計算 1 − q^cycles，避免相減損失精度。
      *
      * @param cycles 可進行的輪數。
      * @param outlook 本局剩餘摸牌與對手捨牌機會的估計。
@@ -90,7 +92,8 @@ internal data class TenpaiProfile(
         if (cycles <= 0) return 0.0
         val carryOver = missRate(outlook) * outlook.continuationRate
         if (carryOver >= 1.0) return cycles.toDouble()
-        return (1 - carryOver.pow(cycles)) / (1 - carryOver)
+        val endRate = 1 - carryOver
+        return -expm1(cycles * ln1p(-endRate)) / endRate
     }
 
     /** [TenpaiProfile] 的建立方式。 */
