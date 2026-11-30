@@ -153,9 +153,10 @@ internal class HandAssessor(
         }
 
         is ShantenResult.NotTenpai -> if (result.shanten == 1) {
+            // 只剩一次以下的摸牌時，摸到聽牌後已沒有和牌機會，不必列舉進張。
             HandAssessment(
                 shanten = 1,
-                outlook = oneShantenOutlook(tenpaiBranches(hand, view, declarations), outlook),
+                outlook = if (outlook.ownDraws <= 1) WinOutlook.NONE else oneShantenOutlook(tenpaiBranches(hand, view, declarations), outlook),
                 tenpaiProfile = null,
             )
         } else {
@@ -202,7 +203,7 @@ internal class HandAssessor(
         declarations: Set<GameAction.Extension>,
         counts: UnseenTileCounts,
     ): TenpaiProfile {
-        val waitValues = waits.map { canonical(it) }.distinct().flatMap { kind ->
+        val waitValues = waits.mapTo(LinkedHashSet()) { canonical(it) }.flatMap { kind ->
             counts.faces(kind).map { (face, count) ->
                 WaitValue(
                     count = count,
@@ -276,7 +277,8 @@ internal class HandAssessor(
      */
     private fun distantHandAssessment(hand: Hand, view: HypotheticalView, shanten: Int): HandAssessment {
         val value = detailedValue(opponentModel.baselineWinValue(view.view, selfId).toDouble())
-        if (unseen.total == 0) {
+        // 向聽數不少於剩餘摸牌次數時已無法和牌，不必試算進張。基準打點仍要取得，同一次決策的打點上限會用到。
+        if (unseen.total == 0 || shanten >= outlook.ownDraws) {
             return HandAssessment(shanten = shanten, outlook = WinOutlook.NONE, tenpaiProfile = null, estimatedValuePerWin = value)
         }
         val advancingCount = unseen.kinds

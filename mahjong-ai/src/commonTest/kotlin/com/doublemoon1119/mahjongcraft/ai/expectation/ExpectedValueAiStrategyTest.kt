@@ -501,6 +501,37 @@ class ExpectedValueAiStrategyTest {
         assertTrue(safestDama.expectedValue >= defaultDama.expectedValue, "safest $safestDama default $defaultDama")
     }
 
+    /** 剩餘摸牌次數不足以聽牌後再和牌時，一向聽與遠向聽的手牌都沒有和牌機會，期望值仍是有限值。 */
+    @Test
+    fun `a hand without enough draws left to win has no win chance`() {
+        val cases = listOf(
+            // 一向聽，自己只剩一次摸牌。
+            Triple(listOf(m(1), m(2), m(3), p(4), p(5), p(6), s(7), s(8), m(6), m(7), s(9), s(9), Tile.Honor.East), 4, 1),
+            // 遠向聽，自己只剩兩次摸牌。
+            Triple(
+                first = listOf(m(1), m(4), m(7), p(2), p(5), p(8), s(3), s(6), s(9), Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.Red),
+                second = 8,
+                third = 2,
+            ),
+        )
+
+        cases.forEach { (tiles, liveTiles, ownDraws) ->
+            val self = player(wind = Wind.SOUTH, hand = hand(tiles = tiles, drawn = Tile.Honor.North))
+            val table = table(listOf(player(Wind.EAST), self, player(Wind.WEST), player(Wind.NORTH)), liveTiles = liveTiles)
+            val context = context(table, self)
+            val north = checkNotNull(self.hand.lastDrawn)
+            val discard = DecisionCandidate.Discard(tile = north, declaration = null, command = GameCommand.Discard(north.id))
+
+            allLevels.forEach { level ->
+                val evaluator = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, ExpectationFixtures.module, ExpectationFixtures.opponentModel(level), context)
+                val score = evaluator.scoreAll(listOf(discard)).single()
+
+                assertEquals(0.0, score.winProbability, "$level with $ownDraws draws")
+                assertTrue(score.expectedValue.isFinite(), "$level with $ownDraws draws")
+            }
+        }
+    }
+
     /** 假設的聽牌張數多於還沒看到的牌時，遠向聽手牌的和牌機率與期望值仍是有限值，機率介於 0 到 1。 */
     @Test
     fun `a typical wait larger than the unseen tiles keeps the estimate finite`() {
