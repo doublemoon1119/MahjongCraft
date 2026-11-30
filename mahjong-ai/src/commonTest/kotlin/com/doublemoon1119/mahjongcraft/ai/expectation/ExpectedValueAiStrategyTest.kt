@@ -557,7 +557,12 @@ class ExpectedValueAiStrategyTest {
         assertEquals(better, ExpectedValueEvaluator.bestOrFirst(listOf(finite, better)) { it.expectedValue })
     }
 
-    /** 鳴牌後打出某張牌的評分不是有限值時，改以其他打法評估鳴牌，鳴牌不因此被放棄。 */
+    /**
+     * 鳴牌後打出某張牌的評分不是有限值時，改以其他打法評估鳴牌，鳴牌不因此被放棄。
+     *
+     * 這張牌也在原本的手牌裡，因此過的評分同樣不是有限值。這裡保護的是鳴牌內部的比較；
+     * 最後挑選取期望值最高者而不是第一個有限值，由過與碰都是有限值的碰牌測試保護。
+     */
     @Test
     fun `a claim skips a discard after it that has no finite score`() = runTest {
         val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
@@ -612,12 +617,40 @@ class ExpectedValueAiStrategyTest {
         val context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass))
 
         allLevels.forEach { level ->
-            val negative = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = -1000) }
-            val zero = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = 0) }
+            val negative = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = { -1000 }) }
+            val zero = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = { 0 }) }
 
             assertFailsWith<IllegalStateException>("$level") { negative.decideGameCommand(context) }
             zero.decideGameCommand(context)
         }
+    }
+
+    /** 只有已立直的高威脅對手回傳負的基準打點時，只防守高威脅對手的中級決策也以例外失敗。0 點則接受。 */
+    @Test
+    fun `a negative baseline win value of a high threat fails the decision`() = runTest {
+        val dealer = player(Wind.EAST, discards = listOf(Tile.Honor.North, Tile.Honor.White, p(7)), riichi = true)
+        val self = player(
+            wind = Wind.SOUTH,
+            hand = hand(
+                tiles = listOf(m(1), m(2), m(3), s(7), s(8), s(9), p(4), p(6), p(7), p(7), m(5), s(5), m(8)),
+                drawn = s(2),
+            ),
+        )
+        val table = table(listOf(dealer, self, player(Wind.WEST), player(Wind.NORTH)), liveTiles = 24)
+        val level = InformationLevel.INTERMEDIATE
+
+        /**
+         * 只把莊家的基準打點改成 [points] 的策略。
+         *
+         * @param points 莊家的基準打點。
+         * @return 使用該對手模型的中級策略。
+         */
+        fun dealerBaseline(points: Int) = strategyWithModel(level) { module, depth ->
+            AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = { if (it == dealer.id) points else null })
+        }
+
+        assertFailsWith<IllegalStateException> { dealerBaseline(-1000).decideGameCommand(context(table, self)) }
+        dealerBaseline(0).decideGameCommand(context(table, self))
     }
 
     /** 剛好九種么九牌、其他牌也連不起來的手牌和牌機率很低，宣告途中流局。接近聽牌的手牌則繼續。 */
@@ -774,14 +807,14 @@ class ExpectedValueAiStrategyTest {
      *
      * @property delegate 提供其他估計的對手模型。
      * @property danger 依牌面改寫的危險度。回傳 null 時使用 [delegate] 的估計。
-     * @property baseline 改寫的基準打點。null 時使用 [delegate] 的估計。
+     * @property baseline 依玩家改寫的基準打點。回傳 null 時使用 [delegate] 的估計。
      */
     private class AdjustedOpponentModel(
         private val delegate: OpponentModel,
         private val danger: (Tile) -> Double? = { null },
-        private val baseline: Int? = null,
+        private val baseline: (Uuid) -> Int? = { null },
     ) : OpponentModel by delegate {
-        override fun baselineWinValue(view: PositionView, playerId: Uuid): Int = baseline ?: delegate.baselineWinValue(view, playerId)
+        override fun baselineWinValue(view: PositionView, playerId: Uuid): Int = baseline(playerId) ?: delegate.baselineWinValue(view, playerId)
 
         override fun discardDanger(
             view: PositionView,
