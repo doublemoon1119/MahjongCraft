@@ -55,6 +55,17 @@ class WinOutlookTest {
         assertTrue(valuePerWin > 1000.0 && valuePerWin < 2000.0, "value per win $valuePerWin")
     }
 
+    /** 幾乎每張未見牌都能和、本局也不會提前結束時，浮點捨入不會讓和牌機率超過 1。 */
+    @Test
+    fun `a near certain win keeps the probability at most one`() {
+        val wide = TenpaiProfile.of(listOf(WaitValue(count = 16, tsumoValue = 1000.0, ronValue = 1000.0)), unseenTotal = 17)
+        val endless = DrawOutlook(ownDraws = 4, ronChancesPerCycle = 3.0, continuationRate = 1.0)
+
+        val result = wide.outlook(4, endless)
+
+        assertTrue(result.winProbability <= 1.0, "win probability ${result.winProbability}")
+    }
+
     /** 一向聽的和牌機率低於同樣聽牌型直接聽牌，兩向聽再更低。 */
     @Test
     fun `each shanten step lowers the win probability`() {

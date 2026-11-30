@@ -5,6 +5,8 @@ import kotlin.math.pow
 /**
  * 一手牌在本局剩餘時間內的和牌前景。
  *
+ * 產生和牌前景的計算把機率限制在 0 到 1，避免浮點捨入讓機率略超過 1。
+ *
  * @property winProbability 本局內和牌的機率。
  * @property expectedValue 和牌機率乘上和牌時的平均點數，扣除聽牌時宣告的成本。
  */
@@ -70,7 +72,7 @@ internal data class TenpaiProfile(
         if (winPerCycle <= 0) return WinOutlook.NONE
         val ronShare = (winPerCycle - tsumoRate).coerceAtLeast(0.0)
         val valuePerWin = (tsumoRate * tsumoValue + ronShare * ronValue) / winPerCycle
-        val winProbability = winPerCycle * expectedCyclesInPlay(cycles, outlook)
+        val winProbability = (winPerCycle * expectedCyclesInPlay(cycles, outlook)).asProbability()
         return WinOutlook(winProbability = winProbability, expectedValue = winProbability * valuePerWin)
     }
 
@@ -182,7 +184,7 @@ internal fun oneShantenOutlook(branches: List<TenpaiBranch>, outlook: DrawOutloo
             expectedValue += weight * afterTenpai.expectedValue
         }
     }
-    return WinOutlook(winProbability = winProbability, expectedValue = expectedValue)
+    return WinOutlook(winProbability = winProbability.asProbability(), expectedValue = expectedValue)
 }
 
 /**
@@ -221,5 +223,13 @@ internal fun distantOutlook(
         }
         previous = current
     }
-    return previous[cycles]
+    val result = previous[cycles]
+    return result.copy(winProbability = result.winProbability.asProbability())
 }
+
+/**
+ * 把浮點捨入後的機率限制在 0 到 1。
+ *
+ * @return 介於 0 到 1 的機率。
+ */
+private fun Double.asProbability(): Double = coerceIn(0.0, 1.0)
