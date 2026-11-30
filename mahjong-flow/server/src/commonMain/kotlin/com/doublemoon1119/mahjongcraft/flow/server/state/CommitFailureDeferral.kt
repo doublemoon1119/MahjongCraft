@@ -41,15 +41,30 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
     }
 
     /**
-     * 丟出記下的第一個錯誤，其餘附在它的 suppressed 中。沒有錯誤時不做任何事。
+     * 丟出最該讓呼叫端看到的錯誤。沒有記下的錯誤也沒有 [primary] 時不做任何事。
      *
-     * @param primary 收尾過程本身丟出的錯誤。有的話優先丟出它，記下的錯誤都附在它的 suppressed 中。
+     * - 有記下的錯誤時，最外層是第一個記下的錯誤，即使 [primary] 也是不可隔離的錯誤。記下的錯誤都不可隔離，呼叫端依最外層的型別
+     *   判斷能否隔離，不能讓收尾的一般錯誤蓋過它。
+     * - 其餘記下的錯誤依發生順序、再接著 [primary]，附在最外層的 suppressed 中。依參考身分略過最外層本身、重複出現的同一個錯誤，
+     *   以及最外層原本就已附加的錯誤（例如同一個錯誤實例被重複使用），訊息相同但不是同一個實例的錯誤照樣保留。
+     * - 沒有記下的錯誤時丟出 [primary]。
+     *
+     * @param primary 收尾過程本身丟出的錯誤。沒有時為 null。
      */
     fun rethrow(primary: Throwable? = null) {
         val recorded = synchronized(failures) { failures.toList() }
-        val first = primary ?: recorded.firstOrNull() ?: return
-        recorded.filter { it !== first }.forEach(first::addSuppressed)
-        throw first
+        val outermost = recorded.firstOrNull() ?: primary ?: return
+        // 同一個錯誤實例可能同時被其他延後範圍丟出，讀取既有的附加錯誤與附加新錯誤要在同一段同步內完成。
+        synchronized(outermost) {
+            val attached = outermost.suppressedExceptions.toMutableList()
+            (recorded.drop(1) + listOfNotNull(primary)).forEach { failure ->
+                if (failure !== outermost && attached.none { it === failure }) {
+                    attached += failure
+                    outermost.addSuppressed(failure)
+                }
+            }
+        }
+        throw outermost
     }
 }
 
