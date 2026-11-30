@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
@@ -38,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileCompone
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TileWallSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -530,6 +532,57 @@ class ExpectedValueAiStrategyTest {
                 assertTrue(score.expectedValue.isFinite(), "$level with $ownDraws draws")
             }
         }
+    }
+
+    /**
+     * 每人超過 64 輪時，評分與剛好 64 輪時相同，63 輪時不同。
+     *
+     * 莊家還沒有捨牌，威脅低，默聽扣除後續風險後仍有正的攻擊價值。立直後不能換牌與默聽可以換牌的後續風險都計入評分，
+     * 因此兩種後續風險的輪數都受上限限制。
+     */
+    @Test
+    fun `the estimate looks ahead at most the draw limit`() {
+        val dealer = player(Wind.EAST)
+        val self = player(
+            wind = Wind.SOUTH,
+            hand = hand(
+                tiles = listOf(m(2), m(3), m(4), p(4), p(5), p(6), p(6), p(7), p(8), s(2), s(3), s(4), s(5)),
+                drawn = m(8),
+            ),
+        )
+        val table = table(listOf(dealer, self, player(Wind.WEST), player(Wind.NORTH)))
+        val baseContext = context(table, self, legalActions = listOf(RIICHI_GAME_ACTION))
+        val eight = checkNotNull(self.hand.lastDrawn)
+        val dama = DecisionCandidate.Discard(tile = eight, declaration = null, command = GameCommand.Discard(eight.id))
+        val riichi = DecisionCandidate.Discard(tile = eight, declaration = RIICHI_GAME_ACTION, command = GameCommand.Extension(RiichiGameCommand(eight.id)))
+        // 可換牌的後續風險輪數取剩餘輪數與攻擊回合數的較小者，攻擊回合數放大後由剩餘輪數決定。
+        val parameters = ExpectationParameters(attackTurnsPerShanten = 200)
+
+        /**
+         * 在同一局面的牌山前端補上蓋著的牌，使每人有 [drawsPerPlayer] 次摸牌後評分。
+         *
+         * @param drawsPerPlayer 每位玩家剩餘的摸牌次數。
+         * @param scoring 估計參數。
+         * @return 依默聽、立直順序排列的評分。
+         */
+        fun scores(drawsPerPlayer: Int, scoring: ExpectationParameters = parameters): List<CandidateScore> {
+            val snapshot = baseContext.snapshot
+            val liveTiles = snapshot.tileWall.tiles.size - snapshot.config.reservedTileCount
+            val hidden = List(drawsPerPlayer * snapshot.players.size - liveTiles) { IdentifiedTileSnapshot(id = Uuid.random(), face = null) }
+            val widened = baseContext.copy(snapshot = snapshot.copy(tileWall = TileWallSnapshot(hidden + snapshot.tileWall.tiles)))
+            return ExpectedValueEvaluator(WITH_FUTURE_RISK, scoring, ExpectationFixtures.module, ExpectationFixtures.opponentModel(WITH_FUTURE_RISK), widened)
+                .scoreAll(listOf(dama, riichi))
+        }
+
+        val atLimit = scores(64)
+        val (damaAtLimit, riichiAtLimit) = atLimit
+        val (damaBelow, riichiBelow) = scores(63)
+
+        assertEquals(atLimit, scores(100))
+        assertNotEquals(damaAtLimit.expectedValue, damaBelow.expectedValue)
+        assertNotEquals(riichiAtLimit.expectedValue, riichiBelow.expectedValue)
+        assertNotEquals(damaAtLimit.expectedValue, scores(64, parameters.copy(attackTurnsPerShanten = 0))[0].expectedValue)
+        assertNotEquals(riichiAtLimit.expectedValue, scores(64, parameters.copy(lockedFutureRiskFactor = 0.0))[1].expectedValue)
     }
 
     /** 假設的聽牌張數多於還沒看到的牌時，遠向聽手牌的和牌機率與期望值仍是有限值，機率介於 0 到 1。 */
