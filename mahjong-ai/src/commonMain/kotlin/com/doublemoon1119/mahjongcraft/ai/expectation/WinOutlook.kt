@@ -191,7 +191,8 @@ internal fun oneShantenOutlook(branches: List<TenpaiBranch>, outlook: DrawOutloo
  * 兩向聽以上的和牌前景。
  *
  * 從目前的向聽前進一步的機率為 [firstAdvanceRate]，之後每一步為 [laterAdvanceRate]，逐步遞推到聽牌。
- * 聽牌之後以 [tenpaiProfile] 計算和牌。
+ * 聽牌之後以 [tenpaiProfile] 計算和牌。向聽數不少於剩餘摸牌次數時，本局已無法和牌，直接回傳 [WinOutlook.NONE]，
+ * 因此計算量不超過剩餘摸牌次數。
  *
  * @param shanten 目前的向聽數。
  * @param firstAdvanceRate 目前的手牌每次摸牌前進一向聽的機率。
@@ -208,6 +209,7 @@ internal fun distantOutlook(
     outlook: DrawOutlook,
 ): WinOutlook {
     val cycles = outlook.ownDraws
+    if (shanten >= cycles) return WinOutlook.NONE
     var previous = (0..cycles).map { tenpaiProfile.outlook(cycles = it, outlook = outlook) }
     for (step in 1..shanten) {
         val advanceRate = if (step == shanten) firstAdvanceRate else laterAdvanceRate

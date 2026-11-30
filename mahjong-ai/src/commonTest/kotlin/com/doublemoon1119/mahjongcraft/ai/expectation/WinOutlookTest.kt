@@ -84,6 +84,20 @@ class WinOutlookTest {
         assertTrue(twoShanten.winProbability > 0.0)
     }
 
+    /** 向聽數不少於剩餘摸牌次數時無法和牌，向聽數很大時也立即得到結果。 */
+    @Test
+    fun `a hand too far from ready for the remaining draws cannot win`() {
+        listOf(outlook.ownDraws, outlook.ownDraws + 1, Int.MAX_VALUE).forEach { shanten ->
+            val result = distantOutlook(shanten = shanten, firstAdvanceRate = 0.5, laterAdvanceRate = 0.5, tenpaiProfile = profile, outlook = outlook)
+
+            assertEquals(WinOutlook.NONE, result, "shanten $shanten")
+        }
+        assertTrue(
+            actual = distantOutlook(shanten = outlook.ownDraws - 1, firstAdvanceRate = 0.5, laterAdvanceRate = 0.5, tenpaiProfile = profile, outlook = outlook)
+                .winProbability > 0.0,
+        )
+    }
+
     /** 第一步之後的有效牌較少時，兩向聽的和牌機率較低。 */
     @Test
     fun `fewer tiles after the first step lower the win probability`() {
