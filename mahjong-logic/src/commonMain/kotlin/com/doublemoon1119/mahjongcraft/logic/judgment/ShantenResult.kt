@@ -20,7 +20,7 @@ sealed class ShantenResult {
     /**
      * 手牌已聽牌（聽牌中）。
      *
-     * @property winningTiles 玩家可以胡的牌列表（即「聽牌」列表）。
+     * @property winningTiles 玩家可以胡的牌列表（即「聽牌」列表）。每種可胡的牌面只列一次，不要重複列出同一張牌。
      */
     data class Tenpai(
         val winningTiles: List<Tile>,
