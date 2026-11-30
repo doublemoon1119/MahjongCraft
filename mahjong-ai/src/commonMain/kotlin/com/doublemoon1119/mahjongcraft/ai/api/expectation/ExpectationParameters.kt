@@ -53,7 +53,7 @@ data class ExpectationParameters(
         /** 內建等級使用的參數。 */
         val DEFAULT: ExpectationParameters = ExpectationParameters()
 
-        /** [lockedFutureRiskFactor] 的上限。超過時後續風險已遠大於任何和牌價值，再放大也不會改變決策。 */
+        /** [lockedFutureRiskFactor] 接受的上限，避免後續風險的乘積溢位成非有限值。 */
         const val MAX_LOCKED_FUTURE_RISK_FACTOR: Double = 10.0
     }
 }
