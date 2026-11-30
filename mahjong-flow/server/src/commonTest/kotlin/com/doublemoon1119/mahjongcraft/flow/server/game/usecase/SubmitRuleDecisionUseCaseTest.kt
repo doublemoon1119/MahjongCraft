@@ -26,6 +26,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinP
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -37,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -48,6 +51,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -102,6 +106,98 @@ class SubmitRuleDecisionUseCaseTest {
         assertIs<Outcome.Success<Unit>>(result)
         assertNull(repository.getGame(table.id)?.pendingRuleDecision)
         assertEquals(table, repository.getGame(table.id)?.tableState)
+    }
+
+    /**
+     * 多人規則選擇尚未收齊時，正式提交不改變共同內容的來源：桌況維持同一個實例，場次、AI 名單、對局設定、本局結算摘要與
+     * 整場是否結束也不變。提交者的選擇、剩餘保留時間與本局活動紀錄可以改變。
+     */
+    @Test
+    fun `an incomplete submission changes only the pending decision`() = runTest {
+        val repository = FakeGameRepository()
+        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val otherId = Uuid.random()
+        val useCase = SubmitRuleDecisionUseCase(
+            gameRepository = repository,
+            moduleRegistry = moduleRegistry,
+            resolverRegistry = RuleDecisionResolverRegistry().apply { register(ConfirmationResolver) },
+            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
+            presentationPublisher = FakeGamePresentationPublisher(),
+            winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
+            handSortPreferenceStore = HandSortPreferenceStore(),
+        )
+        val table = FakeTableStateFactory.create(
+            players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create(id = otherId)),
+            config = RiichiRuleConfig(),
+        )
+        val before = Game(
+            tableState = table,
+            flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
+            pendingRuleDecision = PendingRuleDecision.open(
+                step = RuleDecisionStep(
+                    stepId = "test:confirm",
+                    stepIndex = 0,
+                    inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation, otherId to RuleDecisionInputSpec.Confirmation),
+                ),
+                timing = RuleDecisionTiming.ROUND_START,
+            ),
+        )
+        repository.setGame(game = before)
+
+        val windowId = repository.openWindowId(table.id)
+        val result = repository.runAsSingleWrite(table.id) { useCase(table.id, playerId, windowId, RuleDecisionSubmission.Confirmed) }
+
+        assertIs<Outcome.Success<Unit>>(result)
+        val after = checkNotNull(repository.getGame(table.id))
+        assertSame(before.tableState, after.tableState)
+        assertEquals(before.copy(pendingRuleDecision = after.pendingRuleDecision), after.copy(remainingReserveByPlayerId = before.remainingReserveByPlayerId, roundActivity = before.roundActivity))
+        assertEquals(mapOf(playerId to RuleDecisionSubmission.Confirmed), after.pendingRuleDecision?.submissionsByPlayerId)
+    }
+
+    /** 以權威狀態走正式提交：未收齊時對局版本不變，最後一人提交、規則改變桌況後版本前進。 */
+    @Test
+    fun `the game revision stays until the collected decision changes the table`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val otherId = Uuid.random()
+        val useCase = SubmitRuleDecisionUseCase(
+            gameRepository = repository,
+            moduleRegistry = moduleRegistry,
+            resolverRegistry = RuleDecisionResolverRegistry().apply { register(TableChangingResolver) },
+            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
+            presentationPublisher = FakeGamePresentationPublisher(),
+            winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
+            handSortPreferenceStore = HandSortPreferenceStore(),
+        )
+        val table = FakeTableStateFactory.create(
+            players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create(id = otherId)),
+            config = RiichiRuleConfig(),
+        )
+        val game = Game(
+            tableState = table,
+            flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
+            pendingRuleDecision = PendingRuleDecision.open(
+                step = RuleDecisionStep(
+                    stepId = "test:confirm",
+                    stepIndex = 0,
+                    inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation, otherId to RuleDecisionInputSpec.Confirmation),
+                ),
+                timing = RuleDecisionTiming.ROUND_START,
+            ),
+        )
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+        val windowId = assertNotNull(game.pendingRuleDecision).id
+        val initial = store.state.value.gameRevisions.getValue(game.id)
+
+        assertIs<Outcome.Success<Unit>>(useCase(game.id, playerId, windowId, RuleDecisionSubmission.Confirmed))
+        assertEquals(initial, store.state.value.gameRevisions.getValue(game.id), "An incomplete submission keeps the revision")
+
+        assertIs<Outcome.Success<Unit>>(useCase(game.id, otherId, windowId, RuleDecisionSubmission.Confirmed))
+        val resolved = assertNotNull(store.getGame(game.id))
+        assertNull(resolved.pendingRuleDecision)
+        assertEquals(table.comboCount + 1, resolved.tableState.comboCount)
+        assertTrue(store.state.value.gameRevisions.getValue(game.id) > initial, "The collected decision that changes the table advances the revision")
     }
 
     /** 驗證兩位玩家完成換牌後才更新呈現，且只傳送交換後的牌張資料。 */
@@ -601,6 +697,21 @@ class SubmitRuleDecisionUseCaseTest {
     private companion object {
         /** [ScoreChangingResolver] 替每位玩家加上的分數。 */
         const val SCORE_CHANGE = 1000
+    }
+
+    /** 收齊確認後把本場數加一，代表規則選擇改變了桌況。 */
+    private object TableChangingResolver : RuleDecisionResolver {
+        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+
+        override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = null
+
+        override fun resolve(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            ruleModule: MahjongRuleModule<*>,
+        ): RuleDecisionResolution = RuleDecisionResolution(tableState.copy(comboCount = tableState.comboCount + 1), nextStep = null)
     }
 
     /** 測試用解析器：不建立步驟，並在確認完成後結束選擇流程。 */

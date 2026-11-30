@@ -90,10 +90,10 @@ class AuthoritativeStateStore(
     /** store 生命週期內下一筆含有效事實交易的通知序號。 */
     private var nextCommittedFactsSequence: Long = 1L
 
-    /** 下一次對局變動時指定的版本。整個 store 共用，只會遞增。 */
+    /** 下一次對局出現或共同內容的來源變動時指定的版本。整個 store 共用，只會遞增。 */
     private var nextGameRevision: Long = 1L
 
-    /** 目前狀態的內部存取捷徑。寫入時依對局是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。 */
+    /** 目前狀態的內部存取捷徑。寫入時依對局共同內容的來源是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。 */
     private var currentState: AuthoritativeStateSnapshot
         get() = mutableState.value
         set(value) {
@@ -102,7 +102,11 @@ class AuthoritativeStateStore(
         }
 
     /**
-     * 為下一個狀態指定對局版本。新出現或實例改變的對局取得新的版本，其餘沿用原本的版本。
+     * 為下一個狀態指定對局版本。對局新出現，或 [hasSamePublicContent] 判斷共同內容的來源改變時取得新的版本，其餘沿用原本的版本。
+     *
+     * 判斷看的是共同內容的來源，不是裁切後的結果，因此偏保守：例如桌況換了實例、對局設定的計時改了，即使觀察者看到的內容相同也會換版本。
+     * 反過來，只改不屬於這些來源的資料（例如尚未收齊的規則選擇）時版本不變，其他觀察者收到的內容與版本都和之前相同，
+     * 不會從版本推測出別人做了什麼。
      *
      * @param previous 目前發布的狀態。
      * @param next 即將發布的狀態。
@@ -110,10 +114,34 @@ class AuthoritativeStateStore(
      */
     private fun withGameRevisions(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): AuthoritativeStateSnapshot {
         val revisions = next.games.mapValues { (id, game) ->
-            previous.gameRevisions[id]?.takeIf { previous.games[id] === game } ?: nextGameRevision++
+            val before = previous.games[id]
+            previous.gameRevisions[id]?.takeIf { before != null && before.hasSamePublicContent(game) } ?: nextGameRevision++
         }
         return if (revisions == next.gameRevisions) next else next.copy(gameRevisions = revisions)
     }
+
+    /**
+     * 判斷兩個對局狀態給所有觀察者的共同內容的來源是否相同。
+     *
+     * 來源包含：
+     * - 場次（[Game.matchId]）。
+     * - 桌況（[Game.tableState]，以實例比較），觀察者看到的牌面由它裁切。
+     * - AI 操控的玩家（[Game.aiPlayerIds]）。
+     * - 對局設定（[Game.flowConfig]），其中的旁觀政策會改變裁切結果。
+     * - 本局結算摘要（[Game.roundCompletion]）與整場是否結束（[Game.isMatchOver]），兩者決定手牌分析是否還能提供。
+     *
+     * @param other 要比較的對局狀態。
+     * @return 來源都相同時為 true。
+     */
+    private fun Game.hasSamePublicContent(other: Game): Boolean = this === other ||
+        (
+            matchId == other.matchId &&
+                tableState === other.tableState &&
+                aiPlayerIds == other.aiPlayerIds &&
+                flowConfig == other.flowConfig &&
+                roundCompletion == other.roundCompletion &&
+                isMatchOver == other.isMatchOver
+            )
 
     /** 目前狀態是否包含尚未由平台保存的變更。 */
     private var dirty = false

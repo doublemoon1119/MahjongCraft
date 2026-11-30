@@ -208,6 +208,28 @@ class ClientMahjongStateStoreTest {
         assertEquals(analysisB, store.handReadinessAnalysis(table.id))
     }
 
+    /**
+     * 補登本局結算時桌況不變而版本前進：較新版本的動作更新先到就不再回報舊分析，晚到的舊版本同步不會恢復它，
+     * 之後同版本、不帶分析的同步也維持沒有分析。
+     */
+    @Test
+    fun `a settlement on the same table withholds the earlier analysis`() {
+        val store = ClientMahjongStateStore(registries)
+        val table = AnalysisTable()
+        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
+        assertEquals(analysisA, store.handReadinessAnalysis(table.id))
+
+        store.apply(gameUpdate(table.id, table.player.id, table.before, revision = 2L))
+        assertNull(store.handReadinessAnalysis(table.id), "A newer update on the same table must withhold the earlier analysis")
+
+        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
+        assertNull(store.handReadinessAnalysis(table.id), "A late snapshot of the earlier revision must not restore the analysis")
+
+        store.applyGameSnapshot(table.id, table.before, revision = 2L, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
+        assertNull(store.handReadinessAnalysis(table.id))
+        assertEquals(table.before, store.gameSnapshot(table.id))
+    }
+
     /** 別家的動作讓版本前進時，本人手牌沒變也不再回報依舊版本算出的剩餘張數。 */
     @Test
     fun `hand analysis is withheld after another player's action`() {

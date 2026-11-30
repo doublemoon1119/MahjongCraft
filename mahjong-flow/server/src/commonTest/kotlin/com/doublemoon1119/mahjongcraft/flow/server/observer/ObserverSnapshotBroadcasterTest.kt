@@ -2,6 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
@@ -10,11 +15,16 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPol
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
@@ -25,7 +35,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -363,6 +375,103 @@ class ObserverSnapshotBroadcasterTest {
         assertEquals(setOf(aiId), snapshot.aiPlayerIds)
     }
 
+    /**
+     * 多人規則選擇尚未收齊時有人提交：只有提交者收到更新，版本不變；其他參與者與旁觀者不收到任何封包。
+     * 強制重送時版本仍不變；之後桌況改變時所有人都收到更大的版本。
+     */
+    @Test
+    fun `a private rule decision submission keeps the revision and reaches only the submitter`() = runTest {
+        val store = AuthoritativeStateStore()
+        val audience = MutableAudienceSource()
+        val sender = RecordingSender()
+        val broadcaster = broadcaster(store, audience, sender)
+        val base = game()
+        val otherId = base.tableState.players.last().id
+        val spectatorId = Uuid.random()
+        val pending = PendingRuleDecision(
+            id = Uuid.random(),
+            timing = RuleDecisionTiming.entries.first(),
+            step = RuleDecisionStep(
+                stepId = "mahjongcraft:test_step",
+                stepIndex = 0,
+                inputSpecsByPlayerId = mapOf(hostId to RuleDecisionInputSpec.Confirmation, otherId to RuleDecisionInputSpec.Confirmation),
+            ),
+        )
+        store.setGame(base.copy(pendingRuleDecision = pending))
+        audience.observers = mapOf(id to setOf(hostId, otherId, spectatorId))
+        broadcaster.broadcast()
+        val initial = sender.sent.associate { (_, observer, snapshot) -> observer to assertIs<ObserverSnapshot.OfGame>(snapshot) }
+        val revision = initial.values.map { it.revision }.distinct().single()
+        sender.sent.clear()
+
+        store.setGame(checkNotNull(store.getGame(id)).copy(pendingRuleDecision = pending.copy(submissionsByPlayerId = mapOf(hostId to RuleDecisionSubmission.Confirmed))))
+        broadcaster.broadcast()
+
+        val (_, receiver, snapshot) = sender.sent.single()
+        val submitted = assertIs<ObserverSnapshot.OfGame>(snapshot)
+        assertEquals(hostId, receiver)
+        assertEquals(revision, submitted.revision)
+        assertEquals(RuleDecisionSubmission.Confirmed, submitted.ruleDecision?.ownSubmission)
+
+        sender.sent.clear()
+        broadcaster.requestRefresh(id)
+        broadcaster.broadcast()
+        val refreshed = sender.sent.associate { (_, observer, snapshot) -> observer to assertIs<ObserverSnapshot.OfGame>(snapshot) }
+        assertEquals(setOf(hostId, otherId, spectatorId), refreshed.keys)
+        assertEquals(initial.getValue(otherId), refreshed.getValue(otherId), "Another participant sees exactly the same content")
+        assertEquals(initial.getValue(spectatorId), refreshed.getValue(spectatorId), "A spectator sees exactly the same content")
+        assertEquals(submitted, refreshed.getValue(hostId), "The submitter sees the same content with their own submission")
+
+        sender.sent.clear()
+        store.setGame(checkNotNull(store.getGame(id)).let { game -> game.copy(tableState = game.tableState.copy(comboCount = game.tableState.comboCount + 1)) })
+        broadcaster.broadcast()
+        assertEquals(setOf(hostId, otherId, spectatorId), sender.sent.map { it.second }.toSet())
+        assertTrue(sender.sent.all { assertIs<ObserverSnapshot.OfGame>(it.third).revision > revision })
+    }
+
+    /** 聽牌的參與者先收到手牌分析；同一份桌況補登本局結算摘要時版本前進，參與者不再收到手牌分析。 */
+    @Test
+    fun `registering a round completion advances the revision without hand analysis`() = runTest {
+        val store = AuthoritativeStateStore()
+        val audience = MutableAudienceSource()
+        val sender = RecordingSender()
+        val broadcaster = broadcaster(store, audience, sender)
+        val base = game().let { game ->
+            game.copy(
+                tableState = game.tableState.copy(
+                    players = game.tableState.players.map { player ->
+                        if (player.id == hostId) player.copy(hand = FakeHandFactory.create(tiles = TENPAI_TILES)) else player
+                    },
+                ),
+            )
+        }
+        store.setGame(base)
+        audience.observers = mapOf(id to setOf(hostId))
+        broadcaster.broadcast()
+        val ready = assertIs<ObserverSnapshot.OfGame>(sender.sent.single().third)
+        assertNotNull(ready.handReadinessAnalysis, "A ready hand has an analysis before the settlement")
+        val revision = ready.revision
+        sender.sent.clear()
+
+        store.setGame(
+            game = base.copy(
+                roundCompletion = RoundCompletionSummary(
+                    outcomeId = "test:exhaustive",
+                    classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                    beneficiaryPlayerIds = emptySet(),
+                    transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                    settledScoresByPlayerId = base.tableState.players.associate { it.id to it.score },
+                ),
+            ),
+        )
+        broadcaster.broadcast()
+
+        val settled = assertIs<ObserverSnapshot.OfGame>(sender.sent.single().third)
+        assertSame(base.tableState, checkNotNull(store.getGame(id)).tableState)
+        assertTrue(settled.revision > revision)
+        assertNull(settled.handReadinessAnalysis)
+    }
+
     /** 位置索引先消失時，清理前捕捉的觀察者仍會收到場地失效通知。 */
     @Test
     fun `venue invalidation reaches captured observers after audience disappears`() = runTest {
@@ -592,5 +701,12 @@ class ObserverSnapshotBroadcasterTest {
         sender.sent.drop(1).forEach { (_, _, snapshot) ->
             assertEquals("test:new", assertIs<ObserverSnapshot.OfRoom>(snapshot).room.aiPlayerStrategyKeys.values.single())
         }
+    }
+
+    /** 測試常數。 */
+    private companion object {
+        /** 三組萬子順子、五餅雀頭與四五索搭子，等待三索或六索。 */
+        val TENPAI_TILES = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9).map { Tile.Numeric(Tile.Suit.Character, it) } +
+            listOf(Tile.Numeric(Tile.Suit.Dot, 5), Tile.Numeric(Tile.Suit.Dot, 5), Tile.Numeric(Tile.Suit.Bamboo, 4), Tile.Numeric(Tile.Suit.Bamboo, 5))
     }
 }

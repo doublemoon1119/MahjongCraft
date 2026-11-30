@@ -10,6 +10,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -24,14 +29,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** [GameEventPublisherImpl] 的對局結束證據測試。 */
@@ -65,6 +75,38 @@ class GameEventPublisherImplTest {
         )
 
         assertEquals(setOf(hostId, otherId), writer.recentEndedMatch(game.matchId)?.participantIds)
+    }
+
+    /** 同一份桌況補登流局結算後，流局的對局更新使用補登後的版本，與主動同步使用同一組版本。 */
+    @Test
+    fun `a game update after a settlement on the same table carries the newer revision`() = runTest {
+        val store = AuthoritativeStateStore()
+        val writer = historyWriter(store)
+        val publisher = publisher(store, writer)
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        repository.setTableState(tableState)
+        val playerId = tableState.players.first().id
+        val before = assertNotNull(publisher.gameUpdatePayload(store.state.value, tableState.id, playerId, playerId, GameAction.GameStarted)).revision
+
+        repository.updateGame(gameId = tableState.id) { current ->
+            current!!.copy(
+                roundCompletion = RoundCompletionSummary(
+                    outcomeId = "test:exhaustive",
+                    classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                    beneficiaryPlayerIds = emptySet(),
+                    transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                    settledScoresByPlayerId = current.tableState.players.associate { it.id to it.score },
+                ),
+            ) to Unit
+        }
+        val state = store.state.value
+        val draw = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal)
+        val after = assertNotNull(publisher.gameUpdatePayload(state, tableState.id, playerId, playerId, draw)).revision
+
+        assertSame(tableState, assertNotNull(state.games[tableState.id]).tableState)
+        assertTrue(after > before)
+        assertEquals(state.gameRevisions.getValue(tableState.id), after)
     }
 
     /**
@@ -101,7 +143,7 @@ class GameEventPublisherImplTest {
             historyWriter = historyWriter,
             characterSnapshots = AiCharacterSnapshotDelivery { _, _, _, _ -> error("Rejected delivery must not send character data") },
             json = bundledNetworkJson(),
-            networkRegistries = DefaultNetworkDtoRegistries(),
+            networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
         )
     }
 

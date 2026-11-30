@@ -11,11 +11,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -731,6 +735,67 @@ class AuthoritativeStateStoreTest {
         val changed = store.state.value.gameRevisions.getValue(first.id)
         assertTrue(changed > initial)
         assertTrue(changed > store.state.value.gameRevisions.getValue(second.id))
+    }
+
+    /**
+     * 只改本人才看得到的資料時版本不變，只換 AI 策略而 AI 名單不變時也不變。
+     * 場次、桌況、AI 名單、對局設定、本局結算摘要或整場是否結束任一項改變時版本前進。
+     */
+    @Test
+    fun `a game revision follows only the content every observer sees`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        val playerId = tableState.players.first().id
+
+        /** 目前的對局版本。 */
+        fun revision() = store.state.value.gameRevisions.getValue(tableState.id)
+
+        /**
+         * 以 [transform] 改寫對局並確認確實提交了新狀態。
+         *
+         * @param transform 對局的改寫方式。
+         */
+        suspend fun change(transform: (Game) -> Game) {
+            val before = store.getGame(tableState.id)
+            repository.updateGame(gameId = tableState.id) { current -> transform(current!!) to Unit }
+            assertTrue(store.getGame(tableState.id) != before, "The update must publish a new game state")
+        }
+
+        var current = revision()
+        change { it.copy(forcedAutoPlayPlayerIds = setOf(playerId)) }
+        change { it.copy(automaticControlRevision = it.automaticControlRevision + 1) }
+        change { it.copy(offlinePauseElapsed = 1.milliseconds) }
+        assertEquals(current, revision(), "Private changes keep the revision")
+
+        change { it.copy(aiPlayerStrategyKeys = mapOf(playerId to "mahjongcraft:random")) }
+        assertTrue(revision() > current, "A new AI player advances the revision")
+        current = revision()
+        change { it.copy(aiPlayerStrategyKeys = mapOf(playerId to "mahjongcraft:other")) }
+        assertEquals(current, revision(), "A new strategy for the same AI player keeps the revision")
+
+        listOf<Pair<String, (Game) -> Game>>(
+            "table state" to { it.copy(tableState = it.tableState.copy(comboCount = it.tableState.comboCount + 1)) },
+            "match" to { it.copy(matchId = Uuid.random()) },
+            "flow config" to { it.copy(flowConfig = it.flowConfig.copy(spectatorHandVisibility = SpectatorHandVisibility.HIDDEN)) },
+            "round completion" to { game ->
+                game.copy(
+                    roundCompletion = RoundCompletionSummary(
+                        outcomeId = "test:exhaustive",
+                        classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                        beneficiaryPlayerIds = emptySet(),
+                        transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                        settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                    ),
+                )
+            },
+            "match end" to { it.copy(isMatchOver = true) },
+        ).forEach { (name, transform) ->
+            change(transform)
+            assertTrue(revision() > current, "A $name change advances the revision")
+            current = revision()
+        }
     }
 
     /** 接收者丟出例外時，交易照常提交，並回報接收者的失敗。 */

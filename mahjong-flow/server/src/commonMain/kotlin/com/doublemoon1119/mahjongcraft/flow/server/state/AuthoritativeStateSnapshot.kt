@@ -11,8 +11,10 @@ import kotlin.uuid.Uuid
  * @property rooms 以場地 UUID 索引的等待階段狀態。
  * @property games 以場地 UUID 索引的進行中狀態。
  * @property historyRecordingState 與 Game 生命週期分離的待寫歷史事件。
- * @property gameRevisions 以場地 UUID 索引的對局版本，由 [AuthoritativeStateStore] 在提交時指定。只有對局本身變動的提交
- *   會給它新的版本。版本取自整個 store 遞增的序號，同一個場地換下一場對局也不會變小。只存在記憶體，不保存。
+ * @property gameRevisions 以場地 UUID 索引的對局版本，由 [AuthoritativeStateStore] 在提交時指定。對局新出現，或共同內容的來源
+ *   （場次、桌況實例、AI 操控的玩家、對局設定、本局結算摘要與整場是否結束）改變時給它新的版本；只改其他資料（例如尚未收齊的
+ *   規則選擇）時版本不變。
+ *   版本取自整個 store 遞增的序號，同一個場地換下一場對局也不會變小。只存在記憶體，不保存。
  */
 data class AuthoritativeStateSnapshot(
     val rooms: Map<Uuid, Room> = emptyMap(),
