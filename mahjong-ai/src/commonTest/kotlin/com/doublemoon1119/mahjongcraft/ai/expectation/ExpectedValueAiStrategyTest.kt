@@ -24,15 +24,20 @@ import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
+import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
+import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponents
@@ -503,34 +508,92 @@ class ExpectedValueAiStrategyTest {
         assertTrue(safestDama.expectedValue >= defaultDama.expectedValue, "safest $safestDama default $defaultDama")
     }
 
-    /** 剩餘摸牌次數不足以聽牌後再和牌時，一向聽與遠向聽的手牌都沒有和牌機會，期望值仍是有限值。 */
+    /**
+     * 剩餘摸牌次數不足以聽牌後再和牌時，一向聽與遠向聽的手牌都沒有和牌機會，期望值仍是有限值，
+     * 也不試算假設的進張或預備宣告。摸牌次數足夠時，同一手牌會試算進張，一向聽也會查詢預備宣告。
+     */
     @Test
-    fun `a hand without enough draws left to win has no win chance`() {
-        val cases = listOf(
-            // 一向聽，自己只剩一次摸牌。
-            Triple(listOf(m(1), m(2), m(3), p(4), p(5), p(6), s(7), s(8), m(6), m(7), s(9), s(9), Tile.Honor.East), 4, 1),
-            // 遠向聽，自己只剩兩次摸牌。
-            Triple(
-                first = listOf(m(1), m(4), m(7), p(2), p(5), p(8), s(3), s(6), s(9), Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.Red),
-                second = 8,
-                third = 2,
-            ),
-        )
+    fun `a hand without enough draws left to win skips hypothetical draws`() {
+        val calculator = ExpectationFixtures.module.createShantenCalculator()
+        assertEquals(1, assertIs<ShantenResult.NotTenpai>(calculator.calculate(hand(tiles = ONE_SHANTEN_TILES))).shanten)
+        assertTrue(assertIs<ShantenResult.NotTenpai>(calculator.calculate(hand(tiles = DISTANT_TILES))).shanten >= 2)
 
-        cases.forEach { (tiles, liveTiles, ownDraws) ->
-            val self = player(wind = Wind.SOUTH, hand = hand(tiles = tiles, drawn = Tile.Honor.North))
-            val table = table(listOf(player(Wind.EAST), self, player(Wind.WEST), player(Wind.NORTH)), liveTiles = liveTiles)
-            val context = context(table, self)
-            val north = checkNotNull(self.hand.lastDrawn)
-            val discard = DecisionCandidate.Discard(tile = north, declaration = null, command = GameCommand.Discard(north.id))
-
+        listOf(ONE_SHANTEN_TILES to 1, DISTANT_TILES to 2).forEach { (tiles, ownDraws) ->
+            val isOneShanten = tiles == ONE_SHANTEN_TILES
             allLevels.forEach { level ->
-                val evaluator = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, ExpectationFixtures.module, ExpectationFixtures.opponentModel(level), context)
-                val score = evaluator.scoreAll(listOf(discard)).single()
+                val short = northDiscardSituation(tiles = tiles, liveTiles = ownDraws * 4)
+                assertEquals(ownDraws, DrawOutlook.from(short.context.snapshot, ExpectationParameters.DEFAULT).ownDraws)
+                val shortRules = CountingRiichiModule()
+                val score = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, shortRules, ExpectationFixtures.opponentModel(level), short.context)
+                    .scoreAll(listOf(short.discard))
+                    .single()
 
                 assertEquals(0.0, score.winProbability, "$level with $ownDraws draws")
                 assertTrue(score.expectedValue.isFinite(), "$level with $ownDraws draws")
+                assertEquals(0, shortRules.hypotheticalShantenCalls, "$level with $ownDraws draws")
+                assertEquals(0, shortRules.prospectiveDeclarationCalls, "$level with $ownDraws draws")
+
+                val long = northDiscardSituation(tiles = tiles, liveTiles = 40)
+                val longRules = CountingRiichiModule()
+                ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, longRules, ExpectationFixtures.opponentModel(level), long.context)
+                    .scoreAll(listOf(long.discard))
+
+                assertTrue(longRules.hypotheticalShantenCalls > 0, "$level with enough draws")
+                if (isOneShanten) {
+                    assertTrue(longRules.prospectiveDeclarationCalls > 0, "$level with enough draws")
+                } else {
+                    assertEquals(0, longRules.prospectiveDeclarationCalls, "$level with enough draws")
+                }
             }
+        }
+    }
+
+    /** 遠向聽在摸牌次數不足時，仍取得並檢查捨牌後局面的基準打點：0 點時完成，負值時以例外失敗。 */
+    @Test
+    fun `a distant hand without enough draws still checks its baseline win value`() {
+        val situation = northDiscardSituation(tiles = DISTANT_TILES, liveTiles = 8)
+        val selfId = situation.context.selfId
+
+        allLevels.forEach { level ->
+            /**
+             * 以只改寫捨北後局面基準打點的登記模型評分。
+             *
+             * @param points 捨北後局面的基準打點。
+             * @return 評分結果與捨北後局面的基準打點查詢次數。
+             */
+            fun evaluate(points: Int): Pair<Result<CandidateScore>, Int> {
+                var model: CandidateBaselineModel? = null
+                val registry = OpponentModelRegistry().apply {
+                    register(
+                        definition = OpponentModelDefinition(ruleModuleId = ExpectationFixtures.module.id) { module, depth ->
+                            CandidateBaselineModel(
+                                delegate = riichiModel(module, depth),
+                                selfId = selfId,
+                                discardedTileId = situation.discard.tile.id,
+                                points = points,
+                            ).also { model = it }
+                        },
+                    )
+                }
+                val evaluator = ExpectedValueEvaluator(
+                    level = level,
+                    parameters = ExpectationParameters.DEFAULT,
+                    module = ExpectationFixtures.module,
+                    opponentModel = registry.create(ExpectationFixtures.module, level.readingDepth),
+                    context = situation.context,
+                )
+                val result = runCatching { evaluator.scoreAll(listOf(situation.discard)).single() }
+                return result to checkNotNull(model).candidateCalls
+            }
+
+            val (zero, zeroCalls) = evaluate(0)
+            assertEquals(0.0, zero.getOrThrow().winProbability, "$level")
+            assertTrue(zeroCalls > 0, "$level")
+
+            val (negative, negativeCalls) = evaluate(-1000)
+            val failure = assertIs<IllegalStateException>(negative.exceptionOrNull(), "$level")
+            assertTrue(negativeCalls > 0, "$level")
+            assertTrue(failure.message.orEmpty().contains("-1000 for $selfId"), "$level: ${failure.message}")
         }
     }
 
@@ -907,9 +970,109 @@ class ExpectedValueAiStrategyTest {
         ): Double = danger(tile) ?: delegate.discardDanger(view, opponentId, tile)
     }
 
+    /**
+     * 南家立牌為 [tiles]、剛摸到北，其他三家沒有手牌的局面，以及打出北的候選。
+     *
+     * @param tiles 南家的立牌。
+     * @param liveTiles 牌山中扣除王牌後還能摸的張數。
+     * @return 南家的決策情境與打出北的候選。
+     */
+    private fun northDiscardSituation(tiles: List<Tile>, liveTiles: Int): NorthDiscardSituation {
+        val self = player(wind = Wind.SOUTH, hand = hand(tiles = tiles, drawn = Tile.Honor.North))
+        val table = table(listOf(player(Wind.EAST), self, player(Wind.WEST), player(Wind.NORTH)), liveTiles = liveTiles)
+        val north = checkNotNull(self.hand.lastDrawn)
+        return NorthDiscardSituation(
+            context = context(table, self),
+            discard = DecisionCandidate.Discard(tile = north, declaration = null, command = GameCommand.Discard(north.id)),
+        )
+    }
+
+    /**
+     * 打出剛摸到的北的決策情境。
+     *
+     * @property context 南家的決策情境。
+     * @property discard 打出北的候選。
+     */
+    private data class NorthDiscardSituation(
+        val context: AiDecisionContext,
+        val discard: DecisionCandidate.Discard,
+    )
+
+    /** 記錄假設進張的向聽計算與預備宣告查詢次數的日麻規則模組，其他規則交給內建日麻。 */
+    private class CountingRiichiModule : MahjongRuleModule<RiichiRuleConfig> by ExpectationFixtures.module {
+        /** 手牌含假設摸進的牌（識別碼為 [Uuid.NIL]）的向聽計算次數。 */
+        var hypotheticalShantenCalls: Int = 0
+            private set
+
+        /** 預備宣告的查詢次數。 */
+        var prospectiveDeclarationCalls: Int = 0
+            private set
+
+        override fun createShantenCalculator(): ShantenCalculator {
+            val delegate = ExpectationFixtures.module.createShantenCalculator()
+            return object : ShantenCalculator by delegate {
+                override fun calculate(hand: Hand): ShantenResult {
+                    if (hand.allTiles.any { it.id == Uuid.NIL }) hypotheticalShantenCalls++
+                    return delegate.calculate(hand)
+                }
+            }
+        }
+
+        override fun createPositionRules(): PositionRules {
+            val delegate = ExpectationFixtures.module.createPositionRules()
+            return object : PositionRules by delegate {
+                override fun prospectiveDeclarations(view: PositionView, hand: Hand): Set<GameAction.Extension> {
+                    prospectiveDeclarationCalls++
+                    return delegate.prospectiveDeclarations(view, hand)
+                }
+            }
+        }
+    }
+
+    /**
+     * 只改寫評估者打出指定牌後局面的自己基準打點，其他估計交給 [delegate]。
+     *
+     * 評估者手牌已沒有該牌、牌河最後一張是該牌時，視為打出該牌後的局面。
+     *
+     * @property delegate 提供其他估計的對手模型。
+     * @property selfId 評估者的玩家 ID。
+     * @property discardedTileId 假設打出的牌張 ID。
+     * @property points 打出該牌後局面的基準打點。
+     */
+    private class CandidateBaselineModel(
+        private val delegate: OpponentModel,
+        private val selfId: Uuid,
+        private val discardedTileId: Uuid,
+        private val points: Int,
+    ) : OpponentModel by delegate {
+        /** 打出該牌後局面的基準打點查詢次數。 */
+        var candidateCalls: Int = 0
+            private set
+
+        override fun baselineWinValue(view: PositionView, playerId: Uuid): Int {
+            val evaluator = view.evaluator
+            val isCandidate = playerId == selfId &&
+                view.evaluatorId == selfId &&
+                (evaluator.hand.standingTiles + listOfNotNull(evaluator.hand.lastDrawn)).none { it.id == discardedTileId } &&
+                evaluator.discardPile.entries.lastOrNull()?.tile?.id == discardedTileId
+            if (!isCandidate) return delegate.baselineWinValue(view, playerId)
+            candidateCalls++
+            return points
+        }
+    }
+
     /** 測試常數。 */
     private companion object {
         /** 高級另外計入後續風險，用於驗證後續風險的計算。 */
         val WITH_FUTURE_RISK: InformationLevel = InformationLevel.ADVANCED.copy(considersFutureRisk = true)
+
+        /** 一向聽：打出北後差一張聽牌。 */
+        val ONE_SHANTEN_TILES: List<Tile> = listOf(m(1), m(2), m(3), p(4), p(5), p(6), s(7), s(8), m(6), m(7), s(9), s(9), Tile.Honor.East)
+
+        /** 遠向聽：打出北後沒有對子與搭子。 */
+        val DISTANT_TILES: List<Tile> = listOf(
+            m(1), m(4), m(7), p(2), p(5), p(8), s(3), s(6), s(9),
+            Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.Red,
+        )
     }
 }
