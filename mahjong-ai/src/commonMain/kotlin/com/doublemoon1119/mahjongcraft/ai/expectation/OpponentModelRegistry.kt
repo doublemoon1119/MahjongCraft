@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.ai.expectation
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -14,7 +15,7 @@ import kotlin.uuid.Uuid
  *
  * - 沒有登記的規則使用 [NeutralOpponentModel]。
  * - 內建與第三方規則以同一個 [register] 登記，不具特權。
- * - 登記的模型回傳的危險度不是 0 到 1 的數字時，拋出 [IllegalStateException]，使用該估計的決策失敗。
+ * - 登記的模型回傳的危險度不是 0 到 1 的數字，或基準打點為負數時，拋出 [IllegalStateException]，使用該估計的決策失敗。
  * - 以進階深度建立時，登記的模型外面一律再套用所有規則共用的讀牌（[ReadingOpponentModel]）。
  *   規則自己的模型只需要負責規則專屬的估計。
  */
@@ -63,7 +64,7 @@ class OpponentModelRegistry : OpponentModelRegistrar {
      * @return 該規則與深度對應的對手模型。
      */
     fun create(module: MahjongRuleModule<*>, depth: ReadingDepth): OpponentModel {
-        val registered = factoriesByRuleModuleId[module.id]?.invoke(module, depth)?.let(::DangerCheckedOpponentModel)
+        val registered = factoriesByRuleModuleId[module.id]?.invoke(module, depth)?.let(::ContractCheckedOpponentModel)
         val model = registered ?: NeutralOpponentModel(depth)
         if (depth == ReadingDepth.BASIC) return model
         val interpretation = module.createTileInterpretationPolicy()
@@ -88,11 +89,26 @@ class OpponentModelRegistry : OpponentModelRegistrar {
 }
 
 /**
- * 檢查 [delegate] 的危險度符合 [OpponentModel.discardDanger] 的 0 到 1 範圍，其他估計直接使用 [delegate]。
+ * 檢查 [delegate] 的估計符合 [OpponentModel] 的約定，其他估計直接使用 [delegate]：
+ * - [OpponentModel.baselineWinValue] 不為負數。
+ * - [OpponentModel.discardDanger] 介於 0 到 1。
+ *
+ * 聽牌可能性與預估打點由 [ThreatEstimate] 建立時自行檢查。
  *
  * @property delegate 登記的對手模型。
  */
-internal class DangerCheckedOpponentModel(internal val delegate: OpponentModel) : OpponentModel by delegate {
+internal class ContractCheckedOpponentModel(internal val delegate: OpponentModel) : OpponentModel by delegate {
+    /**
+     * [delegate] 估計的基準打點。
+     *
+     * @throws IllegalStateException [delegate] 回傳負數時。
+     */
+    override fun baselineWinValue(view: PositionView, playerId: Uuid): Int {
+        val points = delegate.baselineWinValue(view, playerId)
+        check(points >= 0) { "Opponent model returned baseline win value $points for $playerId, below 0" }
+        return points
+    }
+
     /**
      * [delegate] 估計的危險度。
      *

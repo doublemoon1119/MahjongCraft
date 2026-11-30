@@ -22,7 +22,7 @@ interface OpponentModel {
      *
      * @param view 評估所使用、以評估者為中心的局面視角。
      * @param playerId 要估算和牌點數的玩家。
-     * @return 該玩家一手和牌的預估點數。
+     * @return 該玩家一手和牌的預估點數，不為負數。為負數時，使用這次估計的 AI 決策會失敗。
      */
     fun baselineWinValue(view: PositionView, playerId: Uuid): Int
 

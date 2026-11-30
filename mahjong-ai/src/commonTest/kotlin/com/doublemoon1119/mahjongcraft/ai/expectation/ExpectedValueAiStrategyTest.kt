@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
@@ -552,7 +553,7 @@ class ExpectedValueAiStrategyTest {
         assertEquals(infinite, ExpectedValueEvaluator.bestOrFirst(listOf(infinite, notANumber)) { it.expectedValue })
     }
 
-    /** 登記的對手模型回傳的危險度不是 0 到 1 的數字時，兩種讀牌深度的決策都以例外失敗，不把它當成估計使用。 */
+    /** 登記的對手模型回傳的危險度不是 0 到 1 的數字時，兩種讀牌深度的決策都以例外失敗。 */
     @Test
     fun `a discard danger outside zero to one fails the decision`() = runTest {
         val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
@@ -560,28 +561,28 @@ class ExpectedValueAiStrategyTest {
         val levels = ReadingDepth.entries.map { InformationLevel.ADVANCED.copy(readingDepth = it) }
 
         levels.forEach { level -> assertEquals(GameCommand.RespondToDiscard(pon, reactionId, pon.withTiles), strategy(level).decideGameCommand(context)) }
-        levels.flatMap { level -> listOf(Double.NaN, -0.1, 1.5).map { level to it } }.forEach { (level, danger) ->
-            val registry = OpponentModelRegistry().apply {
-                register(
-                    definition = OpponentModelDefinition(ExpectationFixtures.module.id) { module, depth ->
-                        FixedDangerOpponentModel(
-                            delegate = RiichiOpponentModel(rules = module.createPositionRules(), readingDepth = depth),
-                            tile = p(7),
-                            danger = danger,
-                        )
-                    },
-                )
+        levels.forEach { level ->
+            listOf(Double.NaN, -0.1, 1.5).forEach { danger ->
+                val strategy = strategyWithModel(level) { module, depth ->
+                    AdjustedOpponentModel(delegate = riichiModel(module, depth), danger = { if (it == p(7)) danger else null })
+                }
+                assertFailsWith<IllegalStateException>("$level $danger") { strategy.decideGameCommand(context) }
             }
-            val strategy = ExpectedValueAiStrategy(
-                level = level,
-                services = RegisteredAiStrategyServices(
-                    moduleRegistry = ExpectationFixtures.moduleRegistry,
-                    extensionActionRegistry = ExpectationFixtures.extensionRegistry,
-                    opponentModelRegistry = registry,
-                ),
-            )
+        }
+    }
 
-            assertFailsWith<IllegalStateException>("$level $danger") { strategy.decideGameCommand(context) }
+    /** 登記的對手模型回傳負的基準打點時，決策以例外失敗。0 點則接受。 */
+    @Test
+    fun `a negative baseline win value fails the decision`() = runTest {
+        val (table, self, pon) = ponSituation(ponTile = Tile.Honor.Red, others = listOf(Tile.Honor.Red, Tile.Honor.Red, m(9)))
+        val context = context(table, self, phase = AiDecisionPhase.RespondingToDiscard, legalActions = listOf(pon, GameAction.Pass))
+
+        allLevels.forEach { level ->
+            val negative = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = -1000) }
+            val zero = strategyWithModel(level) { module, depth -> AdjustedOpponentModel(delegate = riichiModel(module, depth), baseline = 0) }
+
+            assertFailsWith<IllegalStateException>("$level") { negative.decideGameCommand(context) }
+            zero.decideGameCommand(context)
         }
     }
 
@@ -707,22 +708,52 @@ class ExpectedValueAiStrategyTest {
     }
 
     /**
-     * 對 [tile] 回傳固定的危險度 [danger]，其他估計交給 [delegate] 的對手模型。
+     * 建立以 [model] 作為日麻登記對手模型的策略。
+     *
+     * @param level 策略的資訊等級。
+     * @param model 依規則模組與讀牌深度建立對手模型的方式。
+     * @return 使用該對手模型登記的策略。
+     */
+    private fun strategyWithModel(
+        level: InformationLevel,
+        model: (MahjongRuleModule<*>, ReadingDepth) -> OpponentModel,
+    ): ExpectedValueAiStrategy = ExpectedValueAiStrategy(
+        level = level,
+        services = RegisteredAiStrategyServices(
+            moduleRegistry = ExpectationFixtures.moduleRegistry,
+            extensionActionRegistry = ExpectationFixtures.extensionRegistry,
+            opponentModelRegistry = OpponentModelRegistry().apply { register(OpponentModelDefinition(ExpectationFixtures.module.id, model)) },
+        ),
+    )
+
+    /**
+     * 未經登記表包裝的內建日麻對手模型。
+     *
+     * @param module 本局的規則模組。
+     * @param depth 讀牌深度。
+     * @return 日麻對手模型。
+     */
+    private fun riichiModel(module: MahjongRuleModule<*>, depth: ReadingDepth): OpponentModel = RiichiOpponentModel(rules = module.createPositionRules(), readingDepth = depth)
+
+    /**
+     * 改寫部分估計的對手模型，其他估計交給 [delegate]。
      *
      * @property delegate 提供其他估計的對手模型。
-     * @property tile 危險度固定的牌面。
-     * @property danger 回傳給 [tile] 的危險度。
+     * @property danger 依牌面改寫的危險度。回傳 null 時使用 [delegate] 的估計。
+     * @property baseline 改寫的基準打點。null 時使用 [delegate] 的估計。
      */
-    private class FixedDangerOpponentModel(
+    private class AdjustedOpponentModel(
         private val delegate: OpponentModel,
-        private val tile: Tile,
-        private val danger: Double,
+        private val danger: (Tile) -> Double? = { null },
+        private val baseline: Int? = null,
     ) : OpponentModel by delegate {
+        override fun baselineWinValue(view: PositionView, playerId: Uuid): Int = baseline ?: delegate.baselineWinValue(view, playerId)
+
         override fun discardDanger(
             view: PositionView,
             opponentId: Uuid,
             tile: Tile,
-        ): Double = if (tile == this.tile) danger else delegate.discardDanger(view, opponentId, tile)
+        ): Double = danger(tile) ?: delegate.discardDanger(view, opponentId, tile)
     }
 
     /** 測試常數。 */
