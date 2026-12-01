@@ -374,6 +374,28 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   skipped`, which the build keeps at info level so that it does not count as a compiler warning. Do not
   disable `compileSafety` in such a module: that also hides its definitions from the entry-point check.
 
+### Per-world definitions
+
+- Each opened world gets its own `WorldScope` scope, created when the world opens and closed when it is
+  cleaned up. The root graph keeps only definitions that hold no world data and need no world object to
+  build: registries, codecs, lookups and routers. Everything else is per-world.
+- Declare per-world definitions in the `scope<WorldScope>` blocks of the mod module (`worldScopeModule`,
+  `modServerModule`) and debug module, not in `minecraft_common`. The loaders compile the mod sources
+  together with their entry points, so only definitions in that compilation carry their scope name; the
+  compile check cannot match scoped definitions read from another module against providers in this scope.
+- Use `scoped<T>()` inside the scope, never `factory<T>()`: the compile check treats a scope `factory` as an
+  unscoped requirement that cannot see scoped providers. Per-world services hold no per-call state, so one
+  per world behaves the same.
+- Entry points take what they need from `WorldRuntime.services` or a typed attachment, built once while the
+  world is assembled. Do not call `scope.get` at run time. A definition that must take a dependency lazily to
+  avoid a construction cycle registers the lookup with `WorldScopeSource.afterAssembly`, which runs it once
+  before the world is published.
+- What the compile check does not cover, and the loader assembly contracts check at run time instead:
+  - a root definition that depends on a per-world type when the two are declared in different modules;
+  - the debug module, which is loaded with `loadModules`;
+  - that every per-world definition and alias builds through the real opening flow, and that per-world types
+    cannot be resolved from the root graph.
+
 ## Extension Bootstrap
 
 - Bootstraps in the core and platform adapters follow the same workflow: register built-ins through extension

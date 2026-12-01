@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -52,6 +53,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Path
 import java.sql.SQLException
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -173,7 +175,16 @@ class HistoryOutboxWriter(
     private var database: SqliteHistoryDatabase? = null
 
     /** 目前 session 的背景寫入 worker。 */
-    private var worker: Job? = null
+    @Volatile private var worker: Job? = null
+
+    /** 保護 session 的開始、連線發布與撤除狀態。 */
+    private val publication = Any()
+
+    /** 所屬存檔是否已經撤除。撤除後不再開始或發布 session。只在持有 [publication] 時讀寫。 */
+    private var retired = false
+
+    /** 正在由 [detach] 做最後寫入的 session；它的資料庫在最後寫入之後才解除。 */
+    @Volatile private var detachingSessionId: Uuid? = null
 
     /**
      * 開啟目前世界的資料庫。連線狀態不改變資格政策，失敗時待寫事件仍由有界佇列保留。
@@ -691,6 +702,8 @@ class HistoryOutboxWriter(
         worker?.cancelAndJoin()
         managementJob?.cancelAndJoin()
         worker = null
+        database?.close()
+        database = null
         retentionCoordinator.withPolicy {
             val transfers = store.snapshot().historyRecordingState.transfersByMatchId
             transfers.forEach { (id, transfer) ->
@@ -722,7 +735,8 @@ class HistoryOutboxWriter(
         // 已結束的 session 可能因工作卡在 I/O 而沒有清完，接上新 session 前先清除。
         resetSession()
         val sessionId = Uuid.random()
-        currentSessionId = sessionId
+        val started = synchronized(publication) { (!retired).also { if (it) currentSessionId = sessionId } }
+        if (!started) return@withLock false
         synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
         attachedServer = server
         cachedStorageSnapshot = null
@@ -751,9 +765,12 @@ class HistoryOutboxWriter(
      */
     @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
     private suspend fun open(path: Path, sessionId: Uuid): Boolean {
+        // 開好的資料庫先交給這裡，取消時即使結果沒有交回也能收回。
+        val pendingOpen = AtomicReference<SqliteHistoryDatabase?>(null)
         val opened = try {
-            withContext(dispatchers.io) { SqliteHistoryDatabase.open(path) }
+            withContext(dispatchers.io) { SqliteHistoryDatabase.open(path).also(pendingOpen::set) }
         } catch (cancelled: CancellationException) {
+            pendingOpen.get()?.close()
             throw cancelled
         } catch (error: Exception) {
             lastError = error.message ?: error::class.simpleName
@@ -761,7 +778,10 @@ class HistoryOutboxWriter(
             store.applyHistoryStorageAvailability(false)
             return false
         }
-        if (currentSessionId != sessionId) return false
+        if (currentSessionId != sessionId) {
+            opened.close()
+            return false
+        }
         database = opened
         try {
             withContext(dispatchers.io) {
@@ -781,6 +801,7 @@ class HistoryOutboxWriter(
         } catch (cancelled: CancellationException) {
             database = null
             connected = false
+            opened.close()
             throw cancelled
         } catch (error: Exception) {
             lastError = error.message ?: error::class.simpleName
@@ -788,14 +809,10 @@ class HistoryOutboxWriter(
             store.applyHistoryStorageAvailability(false)
             database = null
             connected = false
+            opened.close()
             return false
         }
-        if (currentSessionId != sessionId) {
-            database = null
-            return false
-        }
-        connected = true
-        worker = CoroutineScope(SupervisorJob() + dispatchers.io).launch {
+        val job = CoroutineScope(SupervisorJob() + dispatchers.io).launch(start = CoroutineStart.LAZY) {
             var retryDelay = INITIAL_RETRY_DELAY
             var maintenanceMark = TimeSource.Monotonic.markNow()
             var lastPolicy: HistoryRetentionPolicy? = null
@@ -842,6 +859,7 @@ class HistoryOutboxWriter(
                     store.applyHistoryStorageAvailability(false)
                     connected = false
                     database = null
+                    opened.close()
                     return@launch
                 } catch (error: Exception) {
                     lastError = error.message ?: error::class.simpleName
@@ -853,12 +871,45 @@ class HistoryOutboxWriter(
                 }
             }
         }
+        // 發布與撤除互斥：session 已失效或寫入器已撤除時不發布，由這裡收掉連線並回報失敗。
+        val published = synchronized(publication) {
+            (!retired && currentSessionId == sessionId).also { allowed ->
+                if (allowed) {
+                    connected = true
+                    worker = job
+                }
+            }
+        }
+        if (!published) {
+            job.cancel()
+            database = null
+            connected = false
+            opened.close()
+            return false
+        }
+        // 發布後才失效（例如從其他執行緒放棄）時，背景工作一結束就解除資料庫；正在結束的 session 由 detach 收尾。
+        job.invokeOnCompletion { if (currentSessionId != sessionId && detachingSessionId != sessionId) opened.close() }
+        // 發布到啟動之間被撤除時，工作已被取消、不會啟動：收回自己的發布並回報失敗，不把未啟動的連線當成已接上。
+        // 啟動留在鎖外；最後的狀態檢查在發布鎖內，撤除先取得鎖時一定讀到撤除完成後的狀態。
+        val started = job.start()
+        val stillCurrent = synchronized(publication) { !retired && currentSessionId == sessionId }
+        if (!started || !stillCurrent) {
+            job.cancel()
+            synchronized(publication) {
+                if (worker === job) worker = null
+                connected = false
+            }
+            database = null
+            opened.close()
+            return false
+        }
         return true
     }
 
     /** 停止背景工作並有界嘗試提交最後的待寫事件。未提交者仍留在世界存檔。 */
     suspend fun detach() = sessionMutex.withLock {
         try {
+            detachingSessionId = currentSessionId
             currentSessionId = null
             synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
             attachedServer = null
@@ -896,14 +947,22 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 不做最後寫入，直接結束目前 session 並回到未接上的狀態。關服收尾逾時後使用，不等待 session 鎖。
+     * 不做最後寫入，直接結束目前 session 並回到未接上的狀態。關服收尾逾時後與存檔清理時使用，不等待 session 鎖，可從任何執行緒呼叫。
      *
      * - 尚未寫入資料庫的事件仍留在權威存檔的待寫佇列，下次接上時繼續寫入。
-     * - 其他工作持有 session 鎖（例如卡在資料庫 I/O）時只結束 session。那項工作返回後不再發布連線，
-     *   留下的欄位在下一次接上時清除。
+     * - 一律取消背景工作；資料庫等使用中的操作結束才解除登記。
+     * - 其他工作持有 session 鎖（例如卡在資料庫 I/O）時只結束 session 並取消背景工作。那項工作返回後不再發布連線，
+     *   並解除它持有的資料庫。
      */
     fun releaseSession() {
-        currentSessionId = null
+        synchronized(publication) { currentSessionId = null }
+        cancelAndReset()
+    }
+
+    /** 已使 session 失效之後，取消背景工作，並在 session 鎖空閒時清除 session 欄位。 */
+    private fun cancelAndReset() {
+        worker?.cancel()
+        managementJob?.cancel()
         if (!sessionMutex.tryLock()) return
         try {
             resetSession()
@@ -912,13 +971,28 @@ class HistoryOutboxWriter(
         }
     }
 
-    /** 取消背景工作並清除 session 欄位，不等待工作結束。 */
+    /**
+     * 所屬存檔撤除時呼叫：與 [releaseSession] 相同地結束目前 session，而且不可逆，之後不再開始 session，也不發布進行中的開庫結果。
+     * 與 session 的開始與發布互斥，可從任何執行緒呼叫，可重複呼叫。
+     */
+    fun retire() {
+        // 撤除、連線狀態與 session 失效在同一個臨界區完成，進行中的開庫在啟動後的檢查一定會看到 session 已失效。
+        synchronized(publication) {
+            retired = true
+            connected = false
+            currentSessionId = null
+        }
+        cancelAndReset()
+    }
+
+    /** 取消背景工作並清除 session 欄位，不等待工作結束；資料庫立即要求關閉，等使用中的操作結束才解除登記。 */
     private fun resetSession() {
         currentSessionId = null
         attachedServer = null
         synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
         worker?.cancel()
         managementJob?.cancel()
+        database?.close()
         worker = null
         managementJob = null
         cachedStorageSnapshot = null

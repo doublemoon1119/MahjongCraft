@@ -99,6 +99,7 @@ class StressTestEnvironmentFactory(
      * @param path 新資料庫的檔案路徑。
      * @return 可用的資料庫歷史接收器。開啟失敗時為 null。
      */
+    @Suppress("SuspendFunSwallowedCancellation") // 取消時先放棄已接上的寫入器，再把取消往外丟，取消沒有被吞掉。
     private suspend fun openDatabase(
         store: AuthoritativeStateStore,
         writerTimer: StressWriterTimer,
@@ -118,8 +119,15 @@ class StressTestEnvironmentFactory(
         )
         val sink = StressHistorySink.Database(writer, path)
         sink.close()
-        writer.attach(path)
-        return if (writer.status().databaseConnected) sink else null.also { sink.close() }
+        // 交出接收器之前由這裡負責它：取消時放棄寫入器，不留下背景工作或資料庫登記。
+        val connected = try {
+            writer.attach(path)
+            writer.status().databaseConnected
+        } catch (cancelled: CancellationException) {
+            sink.abandon()
+            throw cancelled
+        }
+        return if (connected) sink else null.also { sink.close() }
     }
 
     /**

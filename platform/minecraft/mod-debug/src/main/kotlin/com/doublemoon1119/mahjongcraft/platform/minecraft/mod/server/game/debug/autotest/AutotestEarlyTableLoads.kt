@@ -108,18 +108,24 @@ internal class AutotestEarlyTableLoads {
     }
 
     /**
-     * 在開啟的存檔登記方塊實體載入與 tick 結束的監聽器。
+     * 在開啟的存檔登記方塊實體載入與 tick 結束的監聽器。監聽器只讀這個存檔的服務；存檔清理後不再保留它。
      *
      * @param runtime 正在組裝的存檔執行環境。
      */
     fun attach(runtime: WorldRuntime) {
-        world = runtime.services
+        val services = runtime.services
+        synchronized(this) { world = services }
+        runtime.resources.onReleased { synchronized(this) { if (world === services) world = null } }
+        val owner = runtime.server
+        // 監聽器只處理這次開啟的伺服器送來的事件，並且只在這個存檔仍是目前登記的存檔時寫入觀測；已清理的存檔晚到的回呼不寫。
         runtime.events.onBlockEntityLoad { blockEntity, level ->
+            if (level.server !== owner || synchronized(this) { world !== services }) return@onBlockEntityLoad
             val location = level.toTableLocation(blockEntity.blockPos)
             if (blockEntity is MahjongTableController && tables.values.any { it.location() == location }) loads += Load(location, nextOrder++)
         }
-        runtime.events.onServerTickEnd {
-            if (startedOrder != null && atTickEnds.size < TICKS_TO_REGISTER) atTickEnds += indexed()
+        runtime.events.onServerTickEnd { server ->
+            if (server !== owner || synchronized(this) { world !== services }) return@onServerTickEnd
+            if (startedOrder != null && atTickEnds.size < TICKS_TO_REGISTER) atTickEnds += indexed(services)
         }
     }
 
@@ -157,8 +163,11 @@ internal class AutotestEarlyTableLoads {
         check("Every table is indexed at its place after the second tick", tables.all { (id, table) -> second[id] == table.location() }, "$second")
     }
 
-    /** @return 位置索引中的各張牌桌。沒有收錄的牌桌為 null。 */
-    private fun indexed(): Map<Uuid, TableLocation?> = tables.keys.associateWith { checkNotNull(world).tableLocationRegistry.get(it)?.location }
+    /**
+     * @param services 要讀的存檔服務。預設為目前登記的存檔。
+     * @return 位置索引中的各張牌桌。沒有收錄的牌桌為 null。
+     */
+    private fun indexed(services: WorldEntryServices = checkNotNull(world)): Map<Uuid, TableLocation?> = tables.keys.associateWith { services.tableLocationRegistry.get(it)?.location }
 
     /**
      * 世界中牌桌位置索引的檔案。

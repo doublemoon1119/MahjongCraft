@@ -16,6 +16,7 @@ import kotlin.uuid.toKotlinUuid
  * - stopping 與 stopped 的監聽器向載入器登記，排在事件路由之後；玩家離線的監聽器登記在這個存檔，排在本體的處理之後。
  * - 每個事件依發生順序取一個序號：機器人的離線必須在 stopping 之後、stopped 之前。
  * - 全部操作都在伺服器主執行緒上執行。
+ * - 存檔清理後不再保存它的執行環境，只保留它的 scope ID 作為比對用的純值。
  *
  * @property holder 保存目前執行環境的 [WorldRuntimeHolder]。
  */
@@ -23,8 +24,11 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
     /** 下一個事件的序號。 */
     private var nextOrder = 0
 
-    /** 這一段開啟的存檔。開啟前為 null。 */
+    /** 這一段開啟的存檔。開啟前與清理後為 null。 */
     private var runtime: WorldRuntime? = null
+
+    /** 這一段開啟的存檔的 scope ID。開啟前為 null。 */
+    private var runtimeId: String? = null
 
     /** 機器人加入後才開始記錄。 */
     private var armed = false
@@ -38,8 +42,8 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
     /** stopping 時的狀態是否符合預期。 */
     private var stoppingAsExpected = false
 
-    /** 機器人的離線事件，記錄序號與送達的執行環境。 */
-    private val disconnects = mutableListOf<Pair<Int, WorldRuntime>>()
+    /** 機器人的離線事件，記錄序號與送達的執行環境的 scope ID。 */
+    private val disconnects = mutableListOf<Pair<Int, String?>>()
 
     /** stopped 的序號與當時查找表是否已經為空。還沒 stopped 時為 null。 */
     private var stopped: Pair<Int, Boolean>? = null
@@ -51,9 +55,12 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
      */
     fun attach(runtime: WorldRuntime) {
         this.runtime = runtime
+        val scopeId = runtime.resources.scopeId
+        runtimeId = scopeId
         runtime.events.onPlayerDisconnect { player ->
-            if (armed && player.uuid.toKotlinUuid() == BOT_ID) disconnects += nextOrder++ to runtime
+            if (armed && player.server === runtime.server && player.uuid.toKotlinUuid() == BOT_ID) disconnects += nextOrder++ to scopeId
         }
+        runtime.resources.onReleased { if (this.runtime === runtime) this.runtime = null }
     }
 
     /**
@@ -103,14 +110,14 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
     fun AutotestServerContext.verify() {
         if (!armed) return
         check("After stopping, the server is cleared, the world stays open and the bot is still online", stoppingAsExpected, stopping ?: "stopping never fired")
-        val delivered = disconnects.map { (order, target) -> "#$order to ${if (target === runtime) "this world" else "another world"}" }
+        val delivered = disconnects.map { (order, target) -> "#$order to ${if (target == runtimeId) "this world" else "another world"}" }
         val disconnect = disconnects.singleOrNull()
         val stoppingAt = stoppingOrder
         val stoppedAt = stopped?.first
         check(
             name = "The shutdown bot's disconnect reaches this world once, between stopping and stopped",
             passed = disconnect != null &&
-                disconnect.second === runtime &&
+                disconnect.second == runtimeId &&
                 stoppingAt != null &&
                 stoppedAt != null &&
                 disconnect.first in (stoppingAt + 1) until stoppedAt,

@@ -1,12 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.di
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
@@ -32,10 +28,8 @@ val flowCommonModule = module {
     single<TileTypeRegistry> { TileTypeRegistryImpl() }
     single<ComponentRegistry> { ComponentRegistryImpl() }
 
-    single<GameSnapshotRepositoryImpl>() bind GameSnapshotRepository::class
     single<WinCelebrationCueResolverRegistryImpl>() bind WinCelebrationCueResolverRegistry::class
 
-    single<RoomSnapshotRepositoryImpl>() bind RoomSnapshotRepository::class
     single<RuleDecisionResolverRegistry>()
     single<GameEventPublicMarkerResolverRegistry>()
 }

@@ -33,6 +33,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -230,6 +232,42 @@ class ServerStopRunnerTest {
 
         assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
         assertEquals(listOf("detach", "clear"), log)
+    }
+
+    /**
+     * 等待本身拋出例外時，那一段的工作被取消，尚未執行的一般步驟不再前進；之後仍嘗試每一個最後步驟，即使前一個最後步驟的等待也拋出例外。
+     * 全部嘗試完才拋出第一個例外，其餘依發生順序為它的 suppressed。
+     *
+     * 以受控的佇列製造「已排入但尚未執行」：拋出例外的等待不處理任何工作。
+     */
+    @Test
+    fun `a failing wait stops the steps and still tries every final step`() {
+        val log = mutableListOf<String>()
+        val pending = ArrayDeque<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                pending += block
+            }
+        }
+        val waitFailures = ArrayDeque(listOf<Throwable?>(IllegalStateException("wait 1"), null, IllegalStateException("wait 2"), null, null))
+        val drain = MainThreadDrain { isDone, _ ->
+            waitFailures.removeFirst()?.let { throw it }
+            while (!isDone()) pending.removeFirst().run()
+            true
+        }
+        val controlled = ServerStopRunner(mainDispatcher = dispatcher, drain = drain)
+
+        val failure = assertFailsWith<IllegalStateException> {
+            controlled.run(
+                steps = listOf(StopStep("first") { log += "first" }, StopStep("second") { log += "second" }),
+                finalSteps = listOf(StopStep("final 1") { log += "final 1" }, StopStep("final 2") { log += "final 2" }),
+            )
+        }
+
+        assertEquals("wait 1", failure.message)
+        assertEquals(listOf("wait 2"), failure.suppressed.map { it.message })
+        assertEquals(listOf("final 2"), log)
+        assertTrue(waitFailures.isEmpty())
     }
 
     /** 步驟依清單順序執行。單一步驟失敗只回報該步驟，之後的步驟照常執行。 */

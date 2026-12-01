@@ -37,6 +37,9 @@ class StressTestEnvironment internal constructor(
 
     /** 停止背景工作。有資料庫時一併刪除資料庫及其附屬檔案。 */
     suspend fun closeAndDelete() = sink.close()
+
+    /** 不等待地取消背景工作並釋放外部資源，不刪除檔案。可從任何執行緒呼叫。 */
+    fun abandon() = sink.abandon()
 }
 
 /**

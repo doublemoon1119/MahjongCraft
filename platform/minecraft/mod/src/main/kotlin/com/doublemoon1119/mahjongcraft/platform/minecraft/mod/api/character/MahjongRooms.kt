@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
 import net.minecraft.world.entity.Entity
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 已登記實體的伺服器端空席查詢，不提供客戶端封包或全服房間目錄。
@@ -9,8 +10,8 @@ import net.minecraft.world.entity.Entity
  * 路徑搜尋與工作範圍由整合者處理，結果不得轉送給未授權的客戶端。
  */
 object MahjongRooms {
-    /** 目前 session 的查詢實作。不對第三方公開生命週期操作。 */
-    private var query: ((Entity, Double) -> List<RoomVacancy>)? = null
+    /** 目前 session 的查詢登記。不對第三方公開生命週期操作。 */
+    private val current = AtomicReference<Registration?>(null)
 
     /**
      * 從實體當下位置查詢附近可加入的等待房間。
@@ -22,15 +23,31 @@ object MahjongRooms {
      * @param maximumDistance 呼叫端要求的更小範圍。超過框架上限不會增加搜尋範圍。
      * @return 此實體可加入的有界席位清單，沒有時不洩漏其他房間存在。
      */
-    fun findVacancies(entity: Entity, maximumDistance: Double = TableInteractionReach.SURVIVAL): List<RoomVacancy> = query?.invoke(entity, maximumDistance).orEmpty()
+    fun findVacancies(entity: Entity, maximumDistance: Double = TableInteractionReach.SURVIVAL): List<RoomVacancy> = current.get()?.handler?.invoke(entity, maximumDistance).orEmpty()
 
     /**
-     * 替換目前 session 的查詢入口。
+     * 安裝目前 session 的查詢入口，取代之前的登記。
      *
-     * @param handler 目前 session 的實作。null 表示停止查詢。
+     * @param handler 目前 session 的實作。
+     * @return 這次的登記，解除時傳給 [uninstall]。
      */
     @JvmSynthetic
-    internal fun install(handler: ((Entity, Double) -> List<RoomVacancy>)?) {
-        query = handler
+    internal fun install(handler: (Entity, Double) -> List<RoomVacancy>): Registration = Registration(handler).also(current::set)
+
+    /**
+     * 只在目前的登記仍是 [registration] 時解除它；之後安裝的登記不受影響。可從任何執行緒呼叫。
+     *
+     * @param registration [install] 回傳的登記。
+     */
+    @JvmSynthetic
+    internal fun uninstall(registration: Registration) {
+        current.compareAndSet(registration, null)
     }
+
+    /**
+     * 一個 session 的查詢實作，也是解除時的登記身分。
+     *
+     * @property handler 查詢實作。
+     */
+    internal class Registration(val handler: (Entity, Double) -> List<RoomVacancy>)
 }

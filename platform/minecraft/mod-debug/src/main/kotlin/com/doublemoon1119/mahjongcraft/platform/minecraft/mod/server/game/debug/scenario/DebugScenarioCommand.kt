@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -21,55 +22,17 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 建立 `/mahjongcraft debug scenario` 指令子樹，由開發環境的指令入口掛載。
+ * `/mahjongcraft debug scenario` 在一個存檔中的處理。指令子樹由 [build] 建立，由開發環境的指令入口掛載。
  *
- * @property registry 可供列舉與補全的除錯情境。
  * @property loader 載入情境與重建演出內容的執行器。
  * @property scope 執行情境載入工作的協程作用域。
  * @property dispatchers 將指令結果切回伺服器主執行緒的分派器。
  */
 class DebugScenarioCommand(
-    private val registry: DebugGameScenarioRegistry,
     private val loader: DebugGameScenarioLoader,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
 ) {
-    /** 建立可掛入既有除錯指令根節點的情境指令節點。 */
-    fun build(): LiteralArgumentBuilder<CommandSourceStack> = literal(SCENARIO_SUBCOMMAND)
-        .then(literal(LIST_SUBCOMMAND).executes(::listScenarios))
-        .then(
-            literal(LOAD_SUBCOMMAND).then(
-                argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
-                    .suggests(::suggestScenarioIds)
-                    .executes(::loadScenario),
-            ),
-        )
-        .then(
-            literal(STRESS_SUBCOMMAND).then(
-                argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
-                    .suggests(::suggestScenarioIds)
-                    .then(
-                        argument(PRESENTATION_COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_PRESENTATION_COUNT, MAX_PRESENTATION_COUNT))
-                            .executes(::stressScenario),
-                    ),
-            ),
-        )
-
-    /**
-     * 將所有情境 ID 輸出至指令來源。
-     *
-     * @param context 指令來源與已解析的引數。
-     * @return 指令成功回傳值。
-     */
-    private fun listScenarios(context: CommandContext<CommandSourceStack>): Int {
-        val message = buildString {
-            appendLine("Debug scenarios:")
-            registry.getAll().forEach { scenario -> appendLine("- ${scenario.id}") }
-        }.trimEnd()
-        context.source.sendSuccess({ Component.literal(message) }, false)
-        return SUCCESS
-    }
-
     /**
      * 非同步載入指定情境，完成後回到伺服器主執行緒輸出結果。
      *
@@ -129,19 +92,60 @@ class DebugScenarioCommand(
         return SUCCESS
     }
 
-    /**
-     * 依情境登錄內容提供 ID 補全。
-     *
-     * @param context 指令情境。補全不依賴其中的來源或引數。
-     * @param builder 接收符合目前輸入的建議項目。
-     * @return 補全建議的非同步結果。
-     */
-    private fun suggestScenarioIds(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-    ): CompletableFuture<Suggestions> = SharedSuggestionProvider.suggest(registry.getAll().map { it.id }, builder)
+    /** 程序常駐的情境指令子樹與節點名稱。 */
+    internal companion object {
+        /**
+         * 建立可掛入既有除錯指令根節點的情境指令節點。列舉與情境 ID 補全只用凍結的情境登錄，沒有存檔時也可用。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @param registry 可供列舉與補全的除錯情境。
+         * @return 情境指令節點。
+         */
+        internal fun build(commands: DebugWorldCommands, registry: DebugGameScenarioRegistry): LiteralArgumentBuilder<CommandSourceStack> = literal(SCENARIO_SUBCOMMAND)
+            .then(literal(LIST_SUBCOMMAND).executes { context -> listScenarios(context, registry) })
+            .then(
+                literal(LOAD_SUBCOMMAND).then(
+                    argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
+                        .suggests { _, builder -> suggestScenarioIds(builder, registry) }
+                        .executes { context -> commands.execute(context.source) { it.scenario.loadScenario(context) } },
+                ),
+            )
+            .then(
+                literal(STRESS_SUBCOMMAND).then(
+                    argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
+                        .suggests { _, builder -> suggestScenarioIds(builder, registry) }
+                        .then(
+                            argument(PRESENTATION_COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_PRESENTATION_COUNT, MAX_PRESENTATION_COUNT))
+                                .executes { context -> commands.execute(context.source) { it.scenario.stressScenario(context) } },
+                        ),
+                ),
+            )
 
-    private companion object {
+        /**
+         * 將所有情境 ID 輸出至指令來源。
+         *
+         * @param context 指令來源與已解析的引數。
+         * @param registry 可供列舉的除錯情境。
+         * @return 指令成功回傳值。
+         */
+        private fun listScenarios(context: CommandContext<CommandSourceStack>, registry: DebugGameScenarioRegistry): Int {
+            val message = buildString {
+                appendLine("Debug scenarios:")
+                registry.getAll().forEach { scenario -> appendLine("- ${scenario.id}") }
+            }.trimEnd()
+            context.source.sendSuccess({ Component.literal(message) }, false)
+            return SUCCESS
+        }
+
+        /**
+         * 依情境登錄內容提供 ID 補全。
+         *
+         * @param builder 接收符合目前輸入的建議項目。
+         * @param registry 可供補全的除錯情境。
+         * @return 補全建議的非同步結果。
+         */
+        private fun suggestScenarioIds(builder: SuggestionsBuilder, registry: DebugGameScenarioRegistry): CompletableFuture<Suggestions> = SharedSuggestionProvider.suggest(registry.getAll().map { it.id }, builder)
+
         /** 指令成功回傳值。 */
         const val SUCCESS: Int = 1
 

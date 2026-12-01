@@ -40,8 +40,10 @@ internal object AutotestStartupFault {
      * @property runId 本輪識別碼。
      * @property injected 是否已經注入失敗。
      * @property published 注入時執行環境是否已經發布。
-     * @property removedAtStopping stopping 之後執行環境是否已經撤除。沒有 stopping 時為 null。
-     * @property removedAtStopped stopped 之後執行環境是否已經撤除。沒有 stopped 時為 null。
+     * @property scopeId 注入時那一次開啟的 Koin scope ID。沒有發布時為 null。
+     * @property cleanup 那一次開啟清理完成時的結果。沒有清理時為 null。
+     * @property removedAtStopping stopping 之後執行環境是否已經撤除，只作診斷。沒有 stopping 時為 null。
+     * @property removedAtStopped stopped 之後執行環境是否已經撤除，只作診斷。沒有 stopped 時為 null。
      * @property started 伺服器是否意外進入 started。
      * @property errors 本 mod 記錄的錯誤。
      */
@@ -50,6 +52,8 @@ internal object AutotestStartupFault {
         val runId: String,
         val injected: Boolean,
         val published: Boolean,
+        val scopeId: String?,
+        val cleanup: Cleanup?,
         val removedAtStopping: Boolean?,
         val removedAtStopped: Boolean?,
         val started: Boolean,
@@ -57,11 +61,28 @@ internal object AutotestStartupFault {
     )
 
     /**
+     * 注入的那一次開啟清理完成時的結果。
+     *
+     * @property removedFromHolder 清理時是否由它自己從發布槽撤除。
+     * @property scopeRetained 清理後 Koin 是否仍保留這個 scope ID。
+     * @property failures 清理中發生的失敗摘要。
+     * @property lifecycleFailures 同一次生命週期處理中、清理之前已收集的失敗摘要，例如停止步驟的失敗。
+     */
+    @Serializable
+    data class Cleanup(
+        val removedFromHolder: Boolean,
+        val scopeRetained: Boolean,
+        val failures: List<String>,
+        val lifecycleFailures: List<String>,
+    )
+
+    /**
      * 在伺服器程序結束後判定執行目錄中的證據。
      *
-     * - 報告屬於本輪，而且已注入、注入時已發布。
-     * - stopping 與 stopped 至少觸發一個，觸發的每一個之後執行環境都已撤除。啟動失敗時原版的關服流程可能在途中出錯，有的載入器因此
-     *   不觸發 stopped。
+     * - 報告屬於本輪，而且已注入、注入時已發布並帶 scope ID。
+     * - 同一個 scope 已經清理：清理時由它自己從發布槽撤除、Koin 不再保留這個 scope ID、清理與之前的停止處理都沒有失敗。
+     *   stopping 與 stopped 時的撤除
+     *   狀態只寫進失敗訊息作診斷。
      * - 伺服器沒有進入 started，本 mod 沒有記錄錯誤。
      * - 有一份崩潰報告的例外標頭（崩潰的例外本身，或它的 `Caused by:` 原因）正好是注入的例外與帶本輪識別碼的訊息。
      *
@@ -81,9 +102,18 @@ internal object AutotestStartupFault {
             if (report.runId != runId) add("The report belongs to run ${report.runId}, not $runId")
             if (!report.injected) add("The startup failure was not injected")
             if (!report.published) add("The world runtime was not published when the failure was injected")
-            val observed = listOfNotNull(report.removedAtStopping, report.removedAtStopped)
-            if (observed.isEmpty() || !observed.all { it }) {
-                add("The world runtime was not removed (after stopping: ${report.removedAtStopping}, after stopped: ${report.removedAtStopped})")
+            if (report.published && report.scopeId == null) add("The report has no scope ID for the published world runtime")
+            val events = "after stopping: ${report.removedAtStopping}, after stopped: ${report.removedAtStopped}"
+            val cleanup = report.cleanup
+            if (cleanup == null) {
+                add("The world runtime of scope ${report.scopeId} was not cleaned up ($events)")
+            } else {
+                if (!cleanup.removedFromHolder) add("The cleanup of scope ${report.scopeId} did not remove the world runtime from the holder ($events)")
+                if (cleanup.scopeRetained) add("Koin still keeps scope ${report.scopeId} after the cleanup")
+                if (cleanup.failures.isNotEmpty()) add("The cleanup of scope ${report.scopeId} failed: ${cleanup.failures.joinToString(" | ")}")
+                if (cleanup.lifecycleFailures.isNotEmpty()) {
+                    add("Stopping scope ${report.scopeId} failed before its cleanup: ${cleanup.lifecycleFailures.joinToString(" | ")}")
+                }
             }
             if (report.started) add("The server started despite the injected failure")
             if (report.errors.isNotEmpty()) add("MahjongCraft logged errors: ${report.errors.joinToString(" | ")}")

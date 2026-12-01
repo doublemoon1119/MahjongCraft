@@ -48,7 +48,9 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         if (!context.check("The first world has a runtime of its own server", first != null)) return
         val firstWorld = checkNotNull(first)
         if (!leave(context, "Left the first world")) return
-        context.check("No world runtime is open after the first world stopped", holder.find(firstWorld.server) == null)
+        // 第一個世界的撤除可能在伺服器結束後才完成；等它離開發布槽再模擬漏收 stopped。
+        val cleared = context.waitUntil(LEAVE_TIMEOUT) { holder.find(firstWorld.server) == null }
+        if (!context.check("No world runtime is open after the first world stopped", cleared)) return
 
         holder.publish(firstWorld)
         if (!context.check("The first world's runtime is published again as if it missed its stopped event", holder.find(firstWorld.server) === firstWorld)) return

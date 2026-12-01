@@ -10,6 +10,8 @@ import java.nio.file.Path
 /**
  * 寫進存檔資料夾的每秒時間序列 CSV。每列寫入後立即 flush，伺服器中途結束也保留已寫的部分。
  *
+ * 寫入與關閉互斥，可從不同執行緒呼叫：關閉會等在途的寫入結束，關閉後的寫入不做事，重複關閉也不做事。
+ *
  * @property path 檔案位置。
  * @property scenarioId 對局情境識別碼，寫在每一列。
  * @property pace 推進節奏，寫在每一列。
@@ -28,12 +30,22 @@ class StressTimeSeriesFile private constructor(
      *
      * @param row 要寫入的彙總資料。
      */
-    fun append(row: StressTimeSeriesRow) {
+    fun append(row: StressTimeSeriesRow) = synchronized(writer) {
+        if (closed) return@synchronized
         writer.write(stressTimeSeriesCsvLine(scenarioId, pace, historyMode, row))
         writer.newLine()
         writer.flush()
     }
-    override fun close() = writer.close()
+
+    override fun close() = synchronized(writer) {
+        if (closed) return@synchronized
+        closed = true
+        writer.close()
+    }
+
+    /** 是否已經關閉。只在持有 [writer] 的鎖時讀寫。 */
+    private var closed = false
+
     companion object {
         /**
          * 建立新檔並寫入標題列。

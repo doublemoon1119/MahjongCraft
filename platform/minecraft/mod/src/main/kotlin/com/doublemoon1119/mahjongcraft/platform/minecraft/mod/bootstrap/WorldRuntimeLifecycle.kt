@@ -3,16 +3,21 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.internal.WinRoundContinuationChain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerLifecycleAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.historyRecordingPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
@@ -21,31 +26,41 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.attachPersistenceState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldFailures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketRoutes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeResources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import org.koin.core.Koin
+import org.koin.core.scope.Scope
+import java.util.UUID
 import kotlin.uuid.toKotlinUuid
 
 /**
  * 每次開啟存檔時建立 [WorldRuntime]，並登記本體在存檔中的事件、封包處理與開服、關服流程。
  *
  * - [install] 在 mod 初始化時呼叫一次：註冊建立執行環境的回呼、事件路由與封包路由。
- * - 伺服器即將啟動的回呼最先註冊，直接向載入器註冊、不經事件路由：回呼先撤除殘留的執行環境，組裝成功後才發布新的。
+ * - 伺服器即將啟動的回呼最先註冊，直接向載入器註冊、不經事件路由：回呼先撤除並清理殘留的執行環境，組裝成功後才發布新的。
+ * - 每次開啟建立一個 [WorldScope]；這次存檔的服務都在其中建立，清理時關閉。
  *
  * @property koin 本體的 Koin 容器。
  * @property developmentTools 開發環境找到的開發工具。正式環境為空。
+ * @property beforePublish 發布前呼叫，只供測試在發布前放入競爭者。
  */
-internal class WorldRuntimeLifecycle(
+@MahjongCraftInternalApi
+class WorldRuntimeLifecycle(
     private val koin: Koin,
     private val developmentTools: List<MahjongCraftDevelopmentEntrypoint>,
+    private val beforePublish: (WorldRuntime) -> Unit = {},
 ) {
     /** 存檔生命週期的記錄器。 */
     private val logger = mahjongCraftLogger(WorldRuntimeLifecycle::class)
@@ -67,19 +82,90 @@ internal class WorldRuntimeLifecycle(
     /**
      * 為即將啟動的伺服器建立這個存檔的 [WorldRuntime]。
      *
-     * - 先撤除上一次殘留的執行環境（上一次若沒有收到 stopped，它仍在 [holder]），撤除後它不再收到任何事件。
-     * - 同一種世界事件依登記順序觸發。
-     * - 全部組裝成功後才發布；組裝途中拋出例外時 [holder] 保持為空，例外照常往外傳。
+     * - 發布中的執行環境已屬於這個伺服器時，拒絕重複開啟並記錄錯誤。
+     * - 先撤除並清理上一次殘留的執行環境（上一次若沒有收到停止事件，它仍在 [holder]）；清理失敗只記錄，新的開啟照常繼續。
+     * - 組裝順序：建立 scope、登記協程 scope 的補償、組成胡牌後續判定、建立服務、登記世界事件與封包、開發工具的第二段、發布。
+     * - 全部組裝成功後才發布；從建立 scope 起任何失敗（包含發布失敗）都清理這個 scope，原始例外照常往外傳，清理的例外為它的
+     *   suppressed。
      *
      * @param server 即將啟動的伺服器。
      */
-    internal fun open(server: MinecraftServer) {
-        holder.clear()?.let { stale -> logger.warn("Discarded a world runtime that never received its stopped event (server {})", stale.server) }
-        val runtime = WorldRuntime(server = server, services = koin.get<WorldEntryServices>())
+    fun open(server: MinecraftServer) {
+        holder.find(server)?.let { stale ->
+            if (stale.server === server) {
+                logger.error("Ignored a second world opening for the same server {}", server)
+                return
+            }
+            logger.warn("Discarded a world runtime that never received its stopped event (server {})", stale.server)
+            val failures = WorldFailures()
+            stale.close(holder, failures)
+            failures.all.forEach { logger.error("Cleaning up the discarded world runtime failed", it) }
+        }
+        val source = WorldScopeSource(server)
+        val scope = koin.createScope<WorldScope>(scopeId = "world-${UUID.randomUUID()}", source = source)
+        val resources = WorldRuntimeResources(koin = koin, scope = scope)
+        try {
+            assemble(server = server, source = source, scope = scope, resources = resources)
+        } catch (failure: Throwable) {
+            val failures = WorldFailures()
+            failures.add(failure)
+            resources.release(removedFromHolder = false, failures = failures)
+            failures.throwIfAny()
+        }
+    }
+
+    /**
+     * 組裝並發布這次開啟的執行環境。
+     *
+     * @param server 即將啟動的伺服器。
+     * @param source 這次開啟的 scope 來源物件。
+     * @param scope 這次開啟的 Koin scope。
+     * @param resources 這次開啟的清理資源。
+     */
+    private fun assemble(server: MinecraftServer, source: WorldScopeSource, scope: Scope, resources: WorldRuntimeResources) {
+        val appScope = scope.get<ServerLifecycleAppCoroutineScope>()
+        resources.registerCompensation("cancel application scope") { appScope.cancel() }
+        val backgroundScope = scope.get<SessionBackgroundScope>()
+        resources.registerCompensation("cancel background scope") { backgroundScope.cancel() }
+        val preparation = DevelopmentWorldPreparationCollector(source)
+        val hooks = try {
+            developmentTools.map { it.prepareWorld(preparation) }
+        } finally {
+            preparation.close()
+        }
+        source.completeWinRoundContinuation(
+            resolution = WinRoundContinuationChain.of(registry = koin.get<WinRoundContinuationResolverRegistry>(), additional = preparation.collected),
+        )
+        val services = scope.get<WorldEntryServices>()
+        registerServiceCompensations(services, resources)
+        val runtime = WorldRuntime(server = server, services = services, resources = resources)
         registerWorldEvents(runtime)
         registerWorldPackets(runtime)
-        developmentTools.forEach { it.initializeWorld(runtime, koin) }
+        val assembly = WorldAssembly(scope)
+        try {
+            hooks.forEach { it.initialize(runtime, assembly) }
+        } finally {
+            assembly.close()
+        }
+        source.completeAssembly()
+        beforePublish(runtime)
         holder.publish(runtime)
+    }
+
+    /**
+     * 登記服務在開服時才取得、清理時必須釋放的東西。每一項都可從任何執行緒呼叫，只做失效、取消與解除，正常停止已處理過時不重複動作。
+     *
+     * - 事件交付：撤銷這次的交付 session 與它安裝的事件情境綁定，之後不再發布 session。
+     * - 空席查詢：解除這次安裝的查詢，之後不再安裝。
+     * - 牌譜寫入器：使 session 失效、取消背景工作並要求關閉資料庫，之後不再開始或發布 session。
+     *
+     * @param services 這個存檔的伺服器端服務。
+     * @param resources 這次開啟的清理資源。
+     */
+    private fun registerServiceCompensations(services: WorldEntryServices, resources: WorldRuntimeResources) {
+        resources.registerCompensation("retire committed facts dispatch") { services.committedFactsDispatcher.retire() }
+        resources.registerCompensation("retire room query") { services.seatedParticipants.retire() }
+        resources.registerCompensation("retire history writer") { services.historyWriter.retire() }
     }
 
     /**
@@ -180,9 +266,11 @@ internal class WorldRuntimeLifecycle(
     /**
      * 在 stopping 停止存檔的各服務並解除存檔接線，最後清空 ServerHolder。
      *
-     * - 收到 started 的執行環境仍留在 [WorldRuntimeHolder]，關服期間的玩家離線事件照常轉送，stopped 時由事件路由撤除。
-     * - 沒有收到 started 的執行環境在 stopping 之後就由事件路由撤除。
+     * - 收到 started 的執行環境仍留在 [WorldRuntimeHolder]，關服期間的玩家離線事件照常轉送，stopped 時由事件路由清理。
+     * - 沒有收到 started 的執行環境在 stopping 之後就由事件路由清理。
      * - 載入器只觸發 stopped 時，事件路由先轉送 stopping，這裡的收尾照樣執行。
+     * - 每一步各自執行，前一步失敗不跳過後一步；全部執行後一次拋出，由事件路由與其他失敗一起平鋪合併。
+     * - 每一步對沒有開始 session 或沒有接上的服務不做事或冪等，因此沒收到 started 的存檔也能安全執行。
      *
      * @param services 這個存檔的伺服器端服務。
      */
@@ -190,47 +278,52 @@ internal class WorldRuntimeLifecycle(
         val serverThread = services.dispatchers.main
         val stopRunner = ServerStopRunner(mainDispatcher = serverThread, drain = serverThread)
         val historyWriter = services.historyWriter
-        services.characterSnapshots.clear()
-        services.seatedParticipants.stopSession()
-        services.participantPresence.stopSession()
-        services.aiCharacters.stopSession()
-        services.tableLocationValidation.stopSession()
-        services.tablePropRefresh.stopSession()
-        services.tableSpaceObstruction.stopSession()
+        val failures = WorldFailures()
+        failures.attempt { services.characterSnapshots.clear() }
+        failures.attempt { services.seatedParticipants.stopSession() }
+        failures.attempt { services.participantPresence.stopSession() }
+        failures.attempt { services.aiCharacters.stopSession() }
+        failures.attempt { services.tableLocationValidation.stopSession() }
+        failures.attempt { services.tablePropRefresh.stopSession() }
+        failures.attempt { services.tableSpaceObstruction.stopSession() }
         // 不再開始新的自動推進，並直接捨棄不需要等待的背景工作（狀態訂閱、呈現、斷線倒數、歷史查詢）。
-        services.advanceManager.stopSession()
-        services.backgroundScope.cancel()
+        failures.attempt { services.advanceManager.stopSession() }
+        failures.attempt { services.backgroundScope.cancel() }
         // 收尾以主執行緒協程執行，等待期間主執行緒持續處理排入的工作：在途協程能完成，被取消的協程也能
         // 回到主執行緒釋放持有的鎖。超過時限時記錄停在哪一步並繼續關服。
-        stopRunner.run(
-            steps = listOf(
-                // appScope.shutdown() 必須先結束：已開始的權威工作（例如等鎖中的摸牌或反應結果）完成後，
-                // 才結算計時器並解除 persistence dirty listener，避免該次權威狀態變更在中途被取消而遺失。
-                // 各步驟共用時限，逾時時跳過後面的一般步驟；權威存檔的解除接線在最後的步驟另外執行。
-                StopStep("shutdown application scope") { services.appScope.shutdown() },
-                StopStep("stop observer broadcast") { services.observerBroadcast.stopSession() },
-                StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
-                // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
-                StopStep("detach table locations") { services.tableLocationPersistence.detach() },
-                StopStep("stop lobby info") { services.lobbyInfoLifecycle.stopSession() },
-                StopStep("clear presentation busy state") { services.presentationBusyTracker.clearAll() },
-                StopStep("clear opening presentation operations") { services.openingPresentationOperations.clearAll() },
-                StopStep("clear opening presentation state") { services.gamePresentationPublisher.clearOpeningSession() },
-                StopStep("settle decision timers") { services.decisionTimerManager.settleAll() },
-                StopStep("detach history writer") { historyWriter.detach() },
-            ),
-            // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
-            // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
-            finalSteps = listOf(
-                StopStep("detach authoritative state") { services.statePersistence.detach() },
-                StopStep("clear session state") { services.stateCleaner.clear() },
-                StopStep("release history writer") { historyWriter.releaseSession() },
-            ),
-        )
-        services.configManager.detach()
-        services.serverHolder.clear()
-        services.playerIdentityStore.refresh()
-        services.dataStatus.clear()
+        failures.attempt {
+            stopRunner.runReporting(
+                onWaitFailure = failures::add,
+                steps = listOf(
+                    // appScope.shutdown() 必須先結束：已開始的權威工作（例如等鎖中的摸牌或反應結果）完成後，
+                    // 才結算計時器並解除 persistence dirty listener，避免該次權威狀態變更在中途被取消而遺失。
+                    // 各步驟共用時限，逾時時跳過後面的一般步驟；權威存檔的解除接線在最後的步驟另外執行。
+                    StopStep("shutdown application scope") { services.appScope.shutdown() },
+                    StopStep("stop observer broadcast") { services.observerBroadcast.stopSession() },
+                    StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
+                    // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
+                    StopStep("detach table locations") { services.tableLocationPersistence.detach() },
+                    StopStep("stop lobby info") { services.lobbyInfoLifecycle.stopSession() },
+                    StopStep("clear presentation busy state") { services.presentationBusyTracker.clearAll() },
+                    StopStep("clear opening presentation operations") { services.openingPresentationOperations.clearAll() },
+                    StopStep("clear opening presentation state") { services.gamePresentationPublisher.clearOpeningSession() },
+                    StopStep("settle decision timers") { services.decisionTimerManager.settleAll() },
+                    StopStep("detach history writer") { historyWriter.detach() },
+                ),
+                // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
+                // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
+                finalSteps = listOf(
+                    StopStep("detach authoritative state") { services.statePersistence.detach() },
+                    StopStep("clear session state") { services.stateCleaner.clear() },
+                    StopStep("release history writer") { historyWriter.releaseSession() },
+                ),
+            )
+        }
+        failures.attempt { services.configManager.detach() }
+        failures.attempt { services.serverHolder.clear() }
+        failures.attempt { services.playerIdentityStore.refresh() }
+        failures.attempt { services.dataStatus.clear() }
+        failures.throwGroupIfAny()
     }
 
     /**

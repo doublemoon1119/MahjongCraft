@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
@@ -29,12 +30,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
@@ -46,6 +51,7 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.AABB
 import org.koin.core.Koin
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDateTime
@@ -134,11 +140,20 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 第二段房主重新加入前，各桌暫停時房主剩下的決策時間。暫停的檢查沒通過時為 null。 */
     private var pausedAfterRestart: Map<String, Pair<Duration, Duration>>? = null
 
-    /** 這一段測試的伺服器。開始時設定。 */
-    private lateinit var server: MinecraftServer
+    /** 目前開啟的存檔中這一段測試使用的物件。沒有開啟中的存檔時為 null，存檔清理時解除；只用來判斷事件屬於哪個存檔。 */
+    @Volatile private var currentWorld: AutotestWorld? = null
 
-    /** 這一次開機結束的對局，以場次識別碼索引。 */
-    private val endedMatches = ConcurrentHashMap<Uuid, MatchEndedEvent>()
+    /** 這一段測試開始時綁定的存檔物件。測試的每一步都讀它。開始前與它的存檔清理後為 null；清理後不再綁定其他存檔。 */
+    @Volatile private var runWorld: AutotestWorld? = null
+
+    /** 這一段測試綁定的伺服器，只用來比對關服事件屬於哪次開啟，不延長伺服器的壽命。開始前與報告完成後為 null。 */
+    @Volatile private var boundServer: WeakReference<MinecraftServer>? = null
+
+    /** 這個程序是否已經綁定過存檔。伺服器自動測試一個程序只測一次開啟，之後的開啟不綁定。只在持有 [worldLock] 時讀寫。 */
+    private var worldBound = false
+
+    /** 保護存檔的綁定、測試工作的登記與存檔撤除。 */
+    private val worldLock = Any()
 
     /** 要求關機的時間，還沒要求時為 null。 */
     private var stopRequestedAt: TimeMark? = null
@@ -155,29 +170,74 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param events 登記伺服器事件用的事件來源。
      */
     fun register(events: ServerEvents) {
-        MahjongCraftEvents.MATCH_ENDED.register(MatchEndedListener { event, _ -> endedMatches[event.matchId] = event })
+        MahjongCraftEvents.MATCH_ENDED.register(
+            listener = MatchEndedListener { event, context ->
+                val world = currentWorld ?: return@MatchEndedListener
+                // 只收屬於目前存檔交付 session 的事件；舊存檔晚到的事件不寫進這次的測試物件。
+                val owner = runCatching { GameEventContexts.server(context) }.getOrNull()
+                if (owner === world.server) world.endedMatches[event.matchId] = event
+            },
+        )
+        // 開服前準備只對這個程序綁定的那次開啟執行；其他開啟不讀也不改它的牌桌位置索引。
         events.onServerAboutToStart { server ->
-            if (server.isDedicatedServer && phase == PHASE_RESUME) earlyLoads.prepare(server) { readRun(server) }
+            if (!server.isDedicatedServer || phase != PHASE_RESUME) return@onServerAboutToStart
+            val owned = synchronized(worldLock) { currentWorld?.let { it.server === server && !it.released } == true }
+            if (owned) earlyLoads.prepare(server) { readRun(server) }
         }
         events.onServerStarted { server ->
             if (server.isDedicatedServer) start(server)
         }
+        // 關服觀測與報告只屬於這一段測試綁定的那次開啟；其他伺服器的事件不寫進這份報告。
         events.onServerStopping { server ->
-            if (server.isDedicatedServer) shutdownOrder.onStopping(server)
+            if (server.isDedicatedServer && server === boundServer?.get()) shutdownOrder.onStopping(server)
         }
         events.onServerStopped { server ->
-            if (server.isDedicatedServer) shutdownOrder.onStopped(server)
-            if (server.isDedicatedServer && ::outputDirectory.isInitialized) finish()
+            if (!server.isDedicatedServer || server !== boundServer?.get()) return@onServerStopped
+            shutdownOrder.onStopped(server)
+            if (::outputDirectory.isInitialized) finish()
+            boundServer = null
         }
     }
 
     /**
-     * 在開啟的存檔登記這一段需要的監聽器。每次開啟存檔時由 debug 的世界掛鉤呼叫，排在本體的登記之後。
+     * 綁定這次開啟的存檔，並登記這一段需要的監聽器。每次開啟存檔時由 debug 的世界掛鉤呼叫，排在本體的登記之後。
+     *
+     * - 一個程序只綁定第一次開啟的存檔：兩段都把它的服務綁定到一個測試物件，之後的開啟不綁定，測試不會讀到其他存檔。
+     * - 存檔清理時解除事件歸屬並取消它的測試工作。
+     * - 第二段另外登記開服前載入與關服順序的監聽器。
      *
      * @param runtime 正在組裝的存檔執行環境。
+     * @param assembly 這次存檔的受限取得入口。
      */
-    fun attachWorld(runtime: WorldRuntime) {
-        if (!runtime.server.isDedicatedServer || phase != PHASE_RESUME) return
+    fun attachWorld(runtime: WorldRuntime, assembly: WorldAssembly) {
+        if (!runtime.server.isDedicatedServer) return
+        val world = AutotestWorld(server = runtime.server, services = runtime.services, candidates = assembly.get())
+        val bound = synchronized(worldLock) {
+            (!worldBound).also { first ->
+                if (first) {
+                    worldBound = true
+                    currentWorld = world
+                }
+            }
+        }
+        if (!bound) {
+            logger.error("Server autotest tests only the first world opened in this process; ignoring server {}", runtime.server)
+            return
+        }
+        // 存檔清理時解除事件歸屬並取消它的測試工作；登記與撤除互斥，清理之後才登記的工作不會啟動。
+        runtime.resources.onReleased {
+            val job = synchronized(worldLock) {
+                world.released = true
+                if (currentWorld === world) currentWorld = null
+                if (runWorld === world) runWorld = null
+                world.job
+            }
+            job?.cancel()
+            // 清理後不保留這次開啟的玩家物件；報告只需要已記下的結果。
+            bots.clear()
+            spectator = null
+        }
+        if (phase != PHASE_RESUME) return
         earlyLoads.attach(runtime)
         shutdownOrder.attach(runtime)
     }
@@ -200,11 +260,18 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 取得這一段測試的存檔服務。每次使用時查找，不保存結果。
+     * 取得這一段測試開始時綁定的存檔服務。
      *
      * @return 所屬存檔的伺服器端服務。
      */
-    private fun world(): WorldEntryServices = checkNotNull(koin.get<WorldRuntimeHolder>().find(server)) { "No world runtime is open" }.services
+    private fun world(): WorldEntryServices = worldTest().services
+
+    /**
+     * 取得這一段測試開始時綁定的存檔物件。
+     *
+     * @return 這一段測試的存檔物件。
+     */
+    private fun worldTest(): AutotestWorld = checkNotNull(runWorld) { "The autotest world is not started or was already released" }
 
     /**
      * 準備報告並在伺服器主執行緒上執行這一段的步驟。
@@ -212,7 +279,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private fun start(server: MinecraftServer) {
-        this.server = server
+        val world = synchronized(worldLock) {
+            currentWorld?.takeIf { it.server === server && !it.released && runWorld == null }?.also { runWorld = it }
+        }
+        if (world == null) {
+            logger.error("Server autotest has no bound world for the started server {}", server)
+            return
+        }
+        boundServer = WeakReference(server)
         AutotestErrorLog.install()
         val root = serverDirectory(server).resolve("autotest")
         if (phase == PHASE_START) {
@@ -232,12 +306,17 @@ internal class AutotestServerRunner(private val koin: Koin) {
             captureRestored()
         }
         logger.info("Server autotest {} phase started; report folder {}", phase, outputDirectory)
-        CoroutineScope(SupervisorJob() + (server as Executor).asCoroutineDispatcher()).launch {
+        val job = CoroutineScope(SupervisorJob() + (server as Executor).asCoroutineDispatcher()).launch(start = CoroutineStart.LAZY) {
+            // 任何測試動作之前確認仍是這次開啟登記的工作，而且存檔還沒清理；清理先取得鎖時直接結束。
+            val self = coroutineContext[Job]
+            if (!synchronized(worldLock) { !world.released && world.job === self }) return@launch
             if (phase == PHASE_START) runStart(server) else runResume(server)
             logger.info("Server autotest {} phase finished; stopping the server", phase)
             stopRequestedAt = TimeSource.Monotonic.markNow()
             server.halt(false)
         }
+        val registered = synchronized(worldLock) { (!world.released).also { if (it) world.job = job } }
+        if (registered) job.start() else job.cancel()
     }
 
     /**
@@ -284,7 +363,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private suspend fun AutotestServerContext.checkCommands(server: MinecraftServer) {
         val table = tables[1]
-        with(AutotestCommandChecks(server = server, world = ::world, candidates = koin.get(), timeout = SYNC_TIMEOUT)) {
+        with(AutotestCommandChecks(server = server, world = ::world, candidates = worldTest().candidates, timeout = SYNC_TIMEOUT)) {
             if (!reload()) return
             checkAiTargetSuggestions(host = bots.getValue(table.botName), tableId = checkNotNull(table.tableId))
             checkConsoleCommands()
@@ -608,7 +687,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val status = checkNotNull(world().decisionTimerManager.getStatuses(tableId)[botId]).time
         val records = tables.map { table ->
             val game = checkNotNull(world().gameRepository.getGame(checkNotNull(table.tableId)))
-            val location = server.overworld().toTableLocation(table.position)
+            val location = worldTest().server.overworld().toTableLocation(table.position)
             AutotestServerTableRecord(
                 rule = table.rule,
                 tableId = game.id.toString(),
@@ -623,7 +702,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             )
         }
         check("Every table has a match in progress", records.size == tables.size)
-        val spawn = ChunkPos(server.overworld().sharedSpawnPos)
+        val spawn = ChunkPos(worldTest().server.overworld().sharedSpawnPos)
         val record = AutotestServerRestartRecord(
             tables = records,
             decision = AutotestServerDecisionRecord(
@@ -696,9 +775,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
         if (!check("${table.botName}'s decision time is counting down", counting)) return
         withServerConfig({ it.copy(offlinePauseTimeout = OFFLINE_LIMIT) }) {
             AutotestBotPlayer.leave(bot)
-            val ended = waitUntil(SYNC_TIMEOUT) { endedMatches[game.matchId] != null }
+            val ended = waitUntil(SYNC_TIMEOUT) { worldTest().endedMatches[game.matchId] != null }
             if (check("The ${table.rule} match ends once its seated player has been offline for $OFFLINE_LIMIT", ended)) {
-                val event = checkNotNull(endedMatches[game.matchId])
+                val event = checkNotNull(worldTest().endedMatches[game.matchId])
                 check(
                     name = "The match is aborted because every seated player was offline",
                     passed = event.completion == MatchCompletion.ABORTED && event.reasonId == GameAbortReasonIds.PLAYERS_OFFLINE,
@@ -749,10 +828,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     activityByRound[current.tableState.roundSerial] = "active=${activity.activePlayerIds.map(names::get)} " +
                         "timedOut=${activity.timedOutPlayerIds.map(names::get)} streak=${current.inactiveRoundStreak}"
                 }
-                endedMatches[game.matchId] != null
+                worldTest().endedMatches[game.matchId] != null
             }
             if (!check("The ${table.rule} match of idle players ends", ended)) return@withServerConfig
-            val event = checkNotNull(endedMatches[game.matchId])
+            val event = checkNotNull(worldTest().endedMatches[game.matchId])
             check(
                 name = "The match ends normally because nobody acted for a round",
                 passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
@@ -994,3 +1073,25 @@ internal class AutotestServerRunner(private val koin: Koin) {
  * @property pauseElapsed 對局累計暫停的時間。
  */
 private data class AutotestPausedState(val fingerprint: String?, val time: Pair<Duration, Duration>?, val pauseElapsed: Duration)
+
+/**
+ * 一次開啟的存檔中，伺服器自動測試使用的物件。
+ *
+ * @property server 這次開啟的伺服器。
+ * @property services 這次存檔的伺服器端服務。
+ * @property candidates 指令補全檢查使用的房間成員候選來源。
+ */
+private class AutotestWorld(
+    val server: MinecraftServer,
+    val services: WorldEntryServices,
+    val candidates: RoomMemberCandidateResolver,
+) {
+    /** 這次存檔中結束的對局，以場次識別碼索引。 */
+    val endedMatches = ConcurrentHashMap<Uuid, MatchEndedEvent>()
+
+    /** 這次存檔的測試工作。開始前為 null；存檔清理時取消。只在持有 runner 的存檔鎖時讀寫。 */
+    var job: Job? = null
+
+    /** 這次存檔是否已經清理。清理後不再登記測試工作。只在持有 runner 的存檔鎖時讀寫。 */
+    var released: Boolean = false
+}

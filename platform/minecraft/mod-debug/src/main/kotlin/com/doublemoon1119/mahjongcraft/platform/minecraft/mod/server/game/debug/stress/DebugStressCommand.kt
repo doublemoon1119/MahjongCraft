@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.STRESS_MAX_TABLES
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressRampPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestClearResult
@@ -50,48 +51,6 @@ class DebugStressCommand(
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
 ) {
-    /** 建立可掛入 debug root 的壓力測試指令節點。 */
-    fun build(): LiteralArgumentBuilder<CommandSourceStack> = literal(STRESS_SUBCOMMAND)
-        .then(
-            literal(FIXED_SUBCOMMAND).then(
-                scenarioArgument().then(
-                    withOptions(argument(TABLES_ARGUMENT, IntegerArgumentType.integer(1, STRESS_MAX_TABLES))) { context ->
-                        StressTestMode.Fixed(IntegerArgumentType.getInteger(context, TABLES_ARGUMENT))
-                    },
-                ),
-            ),
-        )
-        .then(literal(RAMP_SUBCOMMAND).then(withOptions(scenarioArgument()) { StressTestMode.Ramp(StressRampPlan()) }))
-        .then(literal(STATUS_SUBCOMMAND).executes(::status))
-        .then(literal(STOP_SUBCOMMAND).executes(::stop))
-        .then(literal(CLEAR_SUBCOMMAND).executes(::clear))
-
-    /** 情境引數，提供所有情境的 tab 補全。 */
-    private fun scenarioArgument() = argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
-        .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenario.entries.map { it.identifier }, builder) }
-
-    /**
-     * 讓 [node] 本身可以執行，並接上選用的具名選項文字。
-     *
-     * @param T 接上選項後仍保留的指令節點型別。
-     * @param node 可直接執行，或接上選用引數的指令節點。
-     * @param mode 由指令內容取得桌數安排。
-     * @return 接好執行器與選項引數的原節點。
-     */
-    private fun <T : ArgumentBuilder<CommandSourceStack, T>> withOptions(
-        node: T,
-        mode: (CommandContext<CommandSourceStack>) -> StressTestMode,
-    ): T = node
-        .executes { start(it, mode(it), optionsText = "") }
-        .then(
-            argument(OPTIONS_ARGUMENT, StringArgumentType.greedyString())
-                .suggests { _, builder ->
-                    val (offset, candidates) = stressOptionSuggestions(builder.remaining)
-                    SharedSuggestionProvider.suggest(candidates, builder.createOffset(builder.start + offset))
-                }
-                .executes { start(it, mode(it), StringArgumentType.getString(it, OPTIONS_ARGUMENT)) },
-        )
-
     /**
      * 驗證選項並排程啟動工作。啟動結果由工作稍後回覆。
      *
@@ -181,7 +140,59 @@ class DebugStressCommand(
         return SUCCESS
     }
 
-    private companion object {
+    /** 程序常駐的指令子樹與節點名稱。 */
+    internal companion object {
+        /**
+         * 建立可掛入 debug root 的壓力測試指令節點。情境與選項的補全只用固定目錄，沒有存檔時也可用。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return 壓力測試指令節點。
+         */
+        fun build(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(STRESS_SUBCOMMAND)
+            .then(
+                literal(FIXED_SUBCOMMAND).then(
+                    scenarioArgument().then(
+                        withOptions(commands, argument(TABLES_ARGUMENT, IntegerArgumentType.integer(1, STRESS_MAX_TABLES))) { context ->
+                            StressTestMode.Fixed(IntegerArgumentType.getInteger(context, TABLES_ARGUMENT))
+                        },
+                    ),
+                ),
+            )
+            .then(literal(RAMP_SUBCOMMAND).then(withOptions(commands, scenarioArgument()) { StressTestMode.Ramp(StressRampPlan()) }))
+            .then(literal(STATUS_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stress.status(context) } })
+            .then(literal(STOP_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stress.stop(context) } })
+            .then(literal(CLEAR_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stress.clear(context) } })
+
+        /** 情境引數，提供所有情境的 tab 補全。 */
+        private fun scenarioArgument() = argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
+            .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenario.entries.map { it.identifier }, builder) }
+
+        /**
+         * 讓 [node] 本身可以執行，並接上選用的具名選項文字。
+         *
+         * @param T 接上選項後仍保留的指令節點型別。
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @param node 可直接執行，或接上選用引數的指令節點。
+         * @param mode 由指令內容取得桌數安排。
+         * @return 接好執行器與選項引數的原節點。
+         */
+        private fun <T : ArgumentBuilder<CommandSourceStack, T>> withOptions(
+            commands: DebugWorldCommands,
+            node: T,
+            mode: (CommandContext<CommandSourceStack>) -> StressTestMode,
+        ): T = node
+            .executes { context -> commands.execute(context.source) { it.stress.start(context, mode(context), optionsText = "") } }
+            .then(
+                argument(OPTIONS_ARGUMENT, StringArgumentType.greedyString())
+                    .suggests { _, builder ->
+                        val (offset, candidates) = stressOptionSuggestions(builder.remaining)
+                        SharedSuggestionProvider.suggest(candidates, builder.createOffset(builder.start + offset))
+                    }
+                    .executes { context ->
+                        commands.execute(context.source) { it.stress.start(context, mode(context), StringArgumentType.getString(context, OPTIONS_ARGUMENT)) }
+                    },
+            )
+
         /** 壓力測試指令群組名稱。 */
         const val STRESS_SUBCOMMAND = "stress"
 

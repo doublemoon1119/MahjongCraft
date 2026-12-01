@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugDeclareNotenAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleModule
@@ -51,7 +50,7 @@ class DebugNotenDeclarationRiichiRuleModuleTest {
     @Test
     fun `the config and the noten declaration round trip through network and persistence formats`() {
         val config = DebugNotenDeclarationRiichiRuleConfig(RiichiRuleConfig(redDoraCount = 0))
-        val debugExtension = DebugMahjongExtension(winRoundContinuationState = DebugWinRoundContinuationState())
+        val debugExtension = DebugMahjongExtension()
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
             registerBundledNetworkDtos()
             debugExtension.registerNetworkDtos(this)

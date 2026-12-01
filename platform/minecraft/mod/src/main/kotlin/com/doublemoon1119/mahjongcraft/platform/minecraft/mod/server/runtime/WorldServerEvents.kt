@@ -152,25 +152,53 @@ class WorldServerEvents : ServerEvents {
     }
 
     /**
-     * 通知啟動完成。
+     * 通知啟動完成。全部監聽器依登記順序執行；某個監聽器拋出例外時其餘照常執行，最後拋出第一個例外，其餘為它的 suppressed。
      *
      * @param server 啟動完成的伺服器。
      */
-    fun fireStarted(server: MinecraftServer) = started.forEach { it(server) }
+    fun fireStarted(server: MinecraftServer) = fireAll(started, server)
 
     /**
-     * 通知開始關閉。
+     * 通知開始關閉。全部監聽器依登記順序執行；例外的處理與 [fireStarted] 相同。
      *
      * @param server 正在關閉的伺服器。
      */
-    fun fireStopping(server: MinecraftServer) = stopping.forEach { it(server) }
+    fun fireStopping(server: MinecraftServer) = fireAll(stopping, server)
 
     /**
-     * 通知完全關閉。
+     * 通知完全關閉。全部監聽器依登記順序執行；例外的處理與 [fireStarted] 相同。
      *
      * @param server 已關閉的伺服器。
      */
-    fun fireStopped(server: MinecraftServer) = stopped.forEach { it(server) }
+    fun fireStopped(server: MinecraftServer) = fireAll(stopped, server)
+
+    /**
+     * 執行一種生命週期事件的全部監聽器，失敗記在 [failures]，不往外拋。
+     *
+     * @param kind 事件種類。
+     * @param server 事件的伺服器。
+     * @param failures 收集失敗的地方。
+     */
+    internal fun fireLifecycle(kind: WorldLifecycleEvent, server: MinecraftServer, failures: WorldFailures) {
+        val listeners = when (kind) {
+            WorldLifecycleEvent.STARTED -> started
+            WorldLifecycleEvent.STOPPING -> stopping
+            WorldLifecycleEvent.STOPPED -> stopped
+        }
+        listeners.forEach { listener -> failures.attempt { listener(server) } }
+    }
+
+    /**
+     * 執行全部監聽器，最後一次拋出收集到的失敗。
+     *
+     * @param listeners 監聽器。
+     * @param server 事件的伺服器。
+     */
+    private fun fireAll(listeners: List<(MinecraftServer) -> Unit>, server: MinecraftServer) {
+        val failures = WorldFailures()
+        listeners.forEach { listener -> failures.attempt { listener(server) } }
+        failures.throwIfAny()
+    }
 
     /**
      * 通知 tick 開始。
@@ -294,4 +322,16 @@ class WorldServerEvents : ServerEvents {
         }
         return InteractionResult.PASS
     }
+}
+
+/** 由 [WorldEventRouter] 轉送的三種生命週期事件。 */
+internal enum class WorldLifecycleEvent {
+    /** 啟動完成。 */
+    STARTED,
+
+    /** 開始關閉。 */
+    STOPPING,
+
+    /** 完全關閉。 */
+    STOPPED,
 }

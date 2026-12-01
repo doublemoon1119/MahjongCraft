@@ -11,7 +11,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - 事件與封包的處理登記在這裡，不直接向載入器註冊。
  *
  * @property server 這次開啟的伺服器。
- * @property services 本體入口需要的伺服器端服務。
+ * @property services 本體入口需要的伺服器端服務，開啟時一次建立；入口只使用它，不在執行時向 Koin 取物件。
+ * @property resources 清理時要釋放的 Koin scope、補償清單與清理完成的觀測者。
  * @property events 這個存檔的伺服器事件登記。
  * @property packets 這個存檔的客戶端→伺服器封包處理。
  */
@@ -19,16 +20,29 @@ import java.util.concurrent.ConcurrentHashMap
 class WorldRuntime(
     val server: MinecraftServer,
     val services: WorldEntryServices,
+    val resources: WorldRuntimeResources = WorldRuntimeResources.unmanaged(),
     val events: WorldServerEvents = WorldServerEvents(),
     val packets: WorldPacketHandlers = WorldPacketHandlers(),
 ) {
-    /** 事件路由是否已經轉送過 started。只由 [WorldEventRouter] 設定。 */
-    @Volatile
-    internal var started: Boolean = false
+    /** 生命週期事件的轉送狀態。只由 [WorldEventRouter] 在伺服器主執行緒讀寫。 */
+    internal val lifecycle = WorldLifecycleState()
 
-    /** 事件路由是否已經轉送過 stopping。只由 [WorldEventRouter] 設定。 */
-    @Volatile
-    internal var stopping: Boolean = false
+    /**
+     * 清理這次開啟：從 [holder] 撤除自己，再釋放 [resources]。
+     *
+     * - 每次呼叫都撤除：已清理的執行環境仍在 [holder] 時也撤除，不會一直佔著發布槽。已被取代時不撤除別人。
+     * - [resources] 只釋放一次；之後的呼叫只做撤除。
+     *
+     * @param holder 發布槽。
+     * @param failures 收集失敗的地方；每一步的失敗都記在這裡，不中斷後面的步驟。
+     */
+    internal fun close(holder: WorldRuntimeHolder, failures: WorldFailures) {
+        var removed = false
+        failures.attempt { removed = holder.clear(this) }
+        if (resources.isReleased) return
+        lifecycle.phase = WorldLifecyclePhase.CLEANED
+        resources.release(removedFromHolder = removed, failures = failures)
+    }
 
     /** 開發工具等附加的服務組。 */
     private val attachments = ConcurrentHashMap<WorldRuntimeAttachmentKey<*>, Any>()
@@ -56,3 +70,46 @@ class WorldRuntime(
         return attachments[key] as T?
     }
 }
+
+/** 生命週期事件的轉送階段，依序推進。 */
+internal enum class WorldLifecyclePhase {
+    /** 還沒有轉送任何生命週期事件。 */
+    NOT_STARTED,
+
+    /** 正在轉送 started。 */
+    STARTED_SENDING,
+
+    /** started 已轉送。 */
+    STARTED_SENT,
+
+    /** 正在轉送 stopping。 */
+    STOPPING_SENDING,
+
+    /** stopping 已轉送。 */
+    STOPPING_SENT,
+
+    /** 正在轉送 stopped。 */
+    STOPPED_SENDING,
+
+    /** 已清理。 */
+    CLEANED,
+}
+
+/**
+ * 一次開啟存檔的生命週期轉送狀態。只在伺服器主執行緒使用；監聽器內同步重入時由 [WorldEventRouter] 依這些欄位決定處理。
+ *
+ * @property phase 目前的轉送階段。
+ * @property startedReceived 是否曾開始轉送 started。
+ * @property pendingStop started 轉送途中收到的停止通知，started 轉送完才處理。
+ * @property pendingStopped 尚未處理的 stopped。
+ * @property depth 目前巢狀的外層分派數。
+ * @property failures 最外層分派共用的失敗收集。沒有分派進行中時為 null。
+ */
+internal class WorldLifecycleState(
+    var phase: WorldLifecyclePhase = WorldLifecyclePhase.NOT_STARTED,
+    var startedReceived: Boolean = false,
+    var pendingStop: Boolean = false,
+    var pendingStopped: Boolean = false,
+    var depth: Int = 0,
+    var failures: WorldFailures? = null,
+)

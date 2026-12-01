@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.HistoryDebugKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.historyGenerationProgressMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
@@ -12,8 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
-import com.mojang.brigadier.suggestion.Suggestions
-import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting
@@ -23,7 +22,6 @@ import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
-import java.util.concurrent.CompletableFuture
 import kotlin.uuid.Uuid
 
 /**
@@ -40,26 +38,6 @@ class DebugHistoryCommand(
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
 ) {
-    /** 建立可掛入既有 debug root 的歷史指令節點。 */
-    fun build(): LiteralArgumentBuilder<CommandSourceStack> = literal(HISTORY_SUBCOMMAND)
-        .then(
-            literal(GENERATE_SUBCOMMAND)
-                .then(
-                    argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
-                        .suggests(::suggestScenarios)
-                        .then(argument(COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_COUNT, MAX_COUNT)).executes(::generate)),
-                ),
-        )
-        .then(
-            literal(FIXTURE_SUBCOMMAND).then(
-                argument(FIXTURE_ARGUMENT, ResourceLocationArgument.id())
-                    .suggests(::suggestFixtures)
-                    .executes(::fixture),
-            ),
-        )
-        .then(literal(STATUS_SUBCOMMAND).executes { status(it) })
-        .then(literal(CANCEL_SUBCOMMAND).executes { cancel(it) })
-
     /**
      * 開始一批有界歷史生成工作。
      *
@@ -145,24 +123,6 @@ class DebugHistoryCommand(
     }
 
     /**
-     * 提供所有情境的 tab 補全。
-     *
-     * @param context Brigadier 指令內容。
-     * @param builder 補全結果建構器。
-     * @return 非同步補全結果。
-     */
-    private fun suggestScenarios(context: CommandContext<CommandSourceStack>, builder: SuggestionsBuilder): CompletableFuture<Suggestions> = SharedSuggestionProvider.suggest(HeadlessHistoryScenario.entries.map { it.identifier }, builder)
-
-    /**
-     * 提供所有測試牌譜的 tab 補全。
-     *
-     * @param context Brigadier 指令內容。
-     * @param builder 補全結果建構器。
-     * @return 非同步補全結果。
-     */
-    private fun suggestFixtures(context: CommandContext<CommandSourceStack>, builder: SuggestionsBuilder): CompletableFuture<Suggestions> = SharedSuggestionProvider.suggest(HistoryFixtures.ALL.map { it.id }, builder)
-
-    /**
      * 建立帶有固定前綴與英文 fallback 的安全回覆。
      *
      * @param key 翻譯鍵。
@@ -172,7 +132,36 @@ class DebugHistoryCommand(
      */
     private fun message(key: String, fallback: String, color: ChatFormatting) = prefixedConfigMessage(Component.translatableWithFallback(key, fallback), color)
 
-    private companion object {
+    /** 程序常駐的指令子樹與節點名稱。 */
+    internal companion object {
+        /**
+         * 建立可掛入既有 debug root 的歷史指令節點。情境與測試牌譜的補全只用固定目錄，沒有存檔時也可用。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return 歷史指令節點。
+         */
+        fun build(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(HISTORY_SUBCOMMAND)
+            .then(
+                literal(GENERATE_SUBCOMMAND)
+                    .then(
+                        argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
+                            .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenario.entries.map { it.identifier }, builder) }
+                            .then(
+                                argument(COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_COUNT, MAX_COUNT))
+                                    .executes { context -> commands.execute(context.source) { it.history.generate(context) } },
+                            ),
+                    ),
+            )
+            .then(
+                literal(FIXTURE_SUBCOMMAND).then(
+                    argument(FIXTURE_ARGUMENT, ResourceLocationArgument.id())
+                        .suggests { _, builder -> SharedSuggestionProvider.suggest(HistoryFixtures.ALL.map { it.id }, builder) }
+                        .executes { context -> commands.execute(context.source) { it.history.fixture(context) } },
+                ),
+            )
+            .then(literal(STATUS_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.history.status(context) } })
+            .then(literal(CANCEL_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.history.cancel(context) } })
+
         /** 歷史生成指令群組名稱。 */
         const val HISTORY_SUBCOMMAND = "history"
 

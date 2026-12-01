@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -19,7 +18,7 @@ class DecisionHudPreviewTest {
     private val vocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
         BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
-        DebugMahjongExtension(DebugWinRoundContinuationState()).registerGameActionVocabulary(this)
+        DebugMahjongExtension().registerGameActionVocabulary(this)
     }
 
     /** 每個預覽情境的每張動作卡都對得上該情境規則已登記的動作用語。 */

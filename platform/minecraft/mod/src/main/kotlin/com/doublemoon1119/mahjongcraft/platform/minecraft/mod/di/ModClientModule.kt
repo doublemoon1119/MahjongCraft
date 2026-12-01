@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
@@ -141,7 +142,8 @@ val modClientModule = module {
     single<RoomConfigScreenCommand>()
 
     single<ClientAutomaticControlStateStore>()
-    single<PauseAwareClientMonotonicClock>()
+    // 客戶端的計時一律使用這個時鐘；伺服器的 tick 時鐘屬於每個存檔，連到專用伺服器時客戶端程序也沒有它。
+    single<PauseAwareClientMonotonicClock>() bind MonotonicClock::class
     single<AiCharacterClientStateStore>()
     single<ClientMahjongStateStore>()
     single<ClientTableSpaceObstructionStore>()

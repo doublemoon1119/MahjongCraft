@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverDirectory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -20,7 +21,9 @@ import java.nio.file.Path
  * - 伺服器即將啟動時，排在本體建立執行環境之後：確認這個伺服器的執行環境已經發布，記錄後丟出帶本輪識別碼的
  *   [AutotestInjectedStartupFailure]。啟動因此失敗，原版寫出崩潰報告並照常關閉伺服器。
  * - stopping 與 stopped 時排在事件路由之後：各自記錄執行環境是否已經撤除，連同本 mod 記錄的錯誤寫進報告。啟動失敗時原版的關服流程
- *   可能在途中出錯，排在關服最後的 stopped 不一定觸發，所以兩者都記錄。
+ *   可能在途中出錯，排在關服最後的 stopped 不一定觸發，所以兩者都記錄，只作診斷。
+ * - 存檔組裝時登記清理完成的觀測者：注入的那一次開啟清理完成時，以通知中的純值寫進報告，連同到那時為止本 mod 記錄的錯誤（例如停止
+ *   步驟的失敗），不保存執行環境，也不依賴之後的載入器事件。
  * - 判定在伺服器程序結束後由驗收任務進行，這裡只寫出證據。
  *
  * @property holder 保存目前執行環境的 [WorldRuntimeHolder]。
@@ -55,6 +58,30 @@ internal class AutotestStartupFaultRunner(private val holder: WorldRuntimeHolder
     }
 
     /**
+     * 在組裝中的存檔登記清理完成的觀測者。只有專用伺服器需要。
+     *
+     * @param runtime 正在組裝的存檔執行環境。
+     */
+    fun attachWorld(runtime: WorldRuntime) {
+        val server = runtime.server
+        if (!server.isDedicatedServer) return
+        runtime.resources.onReleased { cleanup ->
+            update(server) { current ->
+                if (current.scopeId != cleanup.scopeId) return@update current
+                current.copy(
+                    errors = current.errors + AutotestErrorLog.drain(),
+                    cleanup = AutotestStartupFaultCleanup(
+                        removedFromHolder = cleanup.removedFromHolder,
+                        scopeRetained = cleanup.scopeRetained,
+                        failures = cleanup.failures,
+                        lifecycleFailures = cleanup.lifecycleFailures,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
      * 確認執行環境已經發布並記錄，再丟出注入的例外。
      *
      * @param server 即將啟動的伺服器。
@@ -62,11 +89,13 @@ internal class AutotestStartupFaultRunner(private val holder: WorldRuntimeHolder
      */
     private fun inject(server: MinecraftServer) {
         val runId = Files.readString(runIdFile(server)).trim()
-        val published = holder.find(server)?.server === server
+        val runtime = holder.find(server)?.takeIf { it.server === server }
         report = AutotestStartupFaultReport(
             runId = runId,
             injected = true,
-            published = published,
+            published = runtime != null,
+            scopeId = runtime?.resources?.scopeId,
+            cleanup = null,
             removedAtStopping = null,
             removedAtStopped = null,
             started = false,
@@ -139,6 +168,8 @@ internal class AutotestStartupFaultRunner(private val holder: WorldRuntimeHolder
  * @property runId 本輪識別碼。
  * @property injected 是否已經注入失敗。
  * @property published 注入時這個伺服器的執行環境是否已經發布。
+ * @property scopeId 注入時這次開啟的 Koin scope ID。沒有發布時為 null。
+ * @property cleanup 這次開啟清理完成時的結果。還沒清理時為 null。
  * @property removedAtStopping stopping 之後執行環境是否已經撤除。沒有 stopping 時為 null。
  * @property removedAtStopped stopped 之後執行環境是否已經撤除。沒有 stopped 時為 null。
  * @property started 伺服器是否意外進入 started。
@@ -149,10 +180,28 @@ internal data class AutotestStartupFaultReport(
     val runId: String,
     val injected: Boolean,
     val published: Boolean,
+    val scopeId: String?,
+    val cleanup: AutotestStartupFaultCleanup?,
     val removedAtStopping: Boolean?,
     val removedAtStopped: Boolean?,
     val started: Boolean,
     val errors: List<String>,
+)
+
+/**
+ * 注入的那一次開啟清理完成時的結果。驗收任務以相同的欄位名稱讀取。
+ *
+ * @property removedFromHolder 清理時是否由它自己從發布槽撤除。
+ * @property scopeRetained 清理後 Koin 是否仍保留這個 scope ID。
+ * @property failures 清理中發生的失敗摘要。
+ * @property lifecycleFailures 同一次生命週期處理中、清理之前已收集的失敗摘要。
+ */
+@Serializable
+internal data class AutotestStartupFaultCleanup(
+    val removedFromHolder: Boolean,
+    val scopeRetained: Boolean,
+    val failures: List<String>,
+    val lifecycleFailures: List<String>,
 )
 
 /**

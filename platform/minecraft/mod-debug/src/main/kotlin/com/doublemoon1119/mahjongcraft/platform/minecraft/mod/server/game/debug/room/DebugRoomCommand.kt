@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -30,27 +31,6 @@ internal class DebugRoomCommand(
     private val persistence: AuthoritativeStatePersistence,
     private val roomService: MahjongTableRoomService,
 ) {
-    /**
-     * 建立指定座位開局的開發指令樹。
-     *
-     * @return `room` 指令節點。
-     */
-    fun build(): LiteralArgumentBuilder<CommandSourceStack> = literal(ROOM_SUBCOMMAND).then(
-        literal(START_SUBCOMMAND).then(
-            argument(SEAT_ARGUMENT, IntegerArgumentType.integer(0))
-                .executes { context -> start(context.source, IntegerArgumentType.getInteger(context, SEAT_ARGUMENT), seed = null) }
-                .then(
-                    argument(SEED_ARGUMENT, StringArgumentType.word()).executes { context ->
-                        start(
-                            source = context.source,
-                            seat = IntegerArgumentType.getInteger(context, SEAT_ARGUMENT),
-                            seed = StringArgumentType.getString(context, SEED_ARGUMENT),
-                        )
-                    },
-                ),
-        ),
-    )
-
     /**
      * 以指定座位要求開局。
      *
@@ -84,8 +64,34 @@ internal class DebugRoomCommand(
         return 1
     }
 
-    /** 指定座位開局的節點名稱。 */
+    /** 程序常駐的指令子樹與節點名稱。 */
     companion object {
+        /**
+         * 建立指定座位開局的開發指令樹。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return `room` 指令節點。
+         */
+        fun build(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(ROOM_SUBCOMMAND).then(
+            literal(START_SUBCOMMAND).then(
+                argument(SEAT_ARGUMENT, IntegerArgumentType.integer(0))
+                    .executes { context ->
+                        commands.execute(context.source) { it.room.start(context.source, IntegerArgumentType.getInteger(context, SEAT_ARGUMENT), seed = null) }
+                    }
+                    .then(
+                        argument(SEED_ARGUMENT, StringArgumentType.word()).executes { context ->
+                            commands.execute(context.source) {
+                                it.room.start(
+                                    source = context.source,
+                                    seat = IntegerArgumentType.getInteger(context, SEAT_ARGUMENT),
+                                    seed = StringArgumentType.getString(context, SEED_ARGUMENT),
+                                )
+                            }
+                        },
+                    ),
+            ),
+        )
+
         /** 房間操作的根 literal。 */
         const val ROOM_SUBCOMMAND: String = "room"
 

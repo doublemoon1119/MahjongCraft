@@ -17,12 +17,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFollowUp
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
@@ -117,6 +119,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.EntityMahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
@@ -157,176 +160,192 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
+import net.minecraft.server.MinecraftServer
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.scoped
 import org.koin.plugin.module.dsl.single
 
 /**
  * Minecraft server 流程使用的定義，與載入器無關。
  *
  * Dedicated server 與 client 程序內的 integrated server 都需要此 module。它包含 [flowServerModule]、[minecraftServerModule]、
- * [modCommonModule] 與所有 server-side adapter，不包含 HUD、renderer 或其他 Minecraft client-only 類別。
+ * [modCommonModule]、[worldScopeModule] 與所有 server-side adapter，不包含 HUD、renderer 或其他 Minecraft client-only 類別。
+ *
+ * - 根層只放擴充登記、程序層的發布槽與事件路由、只保存查找的座位 provider；其餘伺服器端定義屬於每次開啟的存檔，寫在
+ *   [WorldScope] 區塊。
+ * - scope 區塊從 [WorldScopeSource] 取得這次開啟的伺服器與開啟時組成的胡牌後續判定。
+ * - scope 區塊的定義在建構時取得依賴，之後不再向容器取物件。
  * [CoreExtensionRegistries] 與 [NativeExtensionRegistries] 把既有 registry 組成 bootstrap 註冊、診斷快照與凍結使用的集合，
  * 不建立第二份實例。
  */
 val modServerModule = module {
-    includes(flowServerModule, minecraftServerModule, modCommonModule)
+    includes(flowServerModule, minecraftServerModule, modCommonModule, worldScopeModule)
 
     single<RoomParticipantRegistry>()
     single<AiCharacterCapabilityRegistry>()
     single<SeatPlacementRegistry>()
-    single<AiSeatPlacementService>()
     single<CoreExtensionRegistries>()
     single<NativeExtensionRegistries>()
 
-    single<ServerHolder>()
-
     single<WorldRuntimeHolder>()
     single<WorldEventRouter>()
-    single<WorldEntryServices>()
     // 程序常駐的座位 provider 只保存查找，每次解析時才以世界找出所屬存檔的乘坐服務。
     single<StoolSeatServiceLookup> {
         val holder = get<WorldRuntimeHolder>()
         StoolSeatServiceLookup { level -> holder.find(level.server)?.services?.stoolSeatService }
     }
-
-    single<AdvancementAchievementGrantGateway>() bind AchievementGrantGateway::class
-    single<AchievementService>()
-
-    single<ServerLifecycleAppCoroutineScope>() bind AppCoroutineScope::class
-    single<ServerThreadCoroutineDispatchers>() bind CoroutineDispatchers::class
-    single<SessionBackgroundScope>()
-
-    single<LoaderServerConfigPathProvider>() bind ServerConfigPathProvider::class
-    single<ServerConfigCommand>()
-    single<ServerConfigManager>()
-
-    single<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
-
-    single<EntitySpawnGateway>()
-    single<MahjongTileCollisionService>()
-
-    single<CommittedFactsDispatcher>()
-    single<DecisionTimerUpdatePublisherImpl>() bind DecisionTimerUpdatePublisher::class
-    single<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
-    single<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
-    single<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
-    single<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
-    single<GameEventExclusions>()
-    single<GameEventPublisherImpl>() bind GameEventPublisher::class
-    single<RoomEventPublisherImpl>() bind RoomEventPublisher::class
-    single<TableOpeningPresentationOperationTracker>()
-    single<TablePresentationBusyTracker>()
-
-    single<AutomaticControlUpdateService>()
-    single<LoggingAiDecisionReporter>() bind AiDecisionReporter::class
-    single<LoggingAutomatedAdvanceFailureReporter>() bind AutomatedAdvanceFailureReporter::class
-    single<LoggingAuthoritativeStateFailureReporter>() bind AuthoritativeStateFailureReporter::class
-    single<LoggingWinSettlementDetailFailureReporter>() bind WinSettlementDetailFailureReporter::class
-    single<AutoDrawAutomatedAdvanceFollowUp>() bind AutomatedAdvanceFollowUp::class
-    single<TablePresentationGameAbortEffects>() bind GameAbortEffects::class
-    single<DecisionTimerScheduler>()
-    single<ExhaustiveDrawSettlementPresentationScheduler>()
-    single<InGameCommand>()
-    single<MatchSettlementPresentationScheduler>()
-    single<WinCelebrationEffectScheduler>()
-    single<WinCelebrationShowcaseScheduler>()
-    single<WinSettlementPresentationScheduler>()
-    single<GameActionCandidateResolver>()
-    single<MahjongAutoDrawService>()
-    single<MahjongTableGameActionService>()
-    // 呼叫時才取角色快照，讓讀檔還原期間也能建立操作提示，而不形成保存服務的依賴循環。
-    single {
-        ServerAiPlayerDisplayNameResolver { matchId ->
-            get<AuthoritativeStatePersistence>().characterSnapshot()?.characters?.matchPlayers(matchId).orEmpty()
-        }
-    }
-    single<PlayerDecisionPromptFactory>()
-    single<ReadinessAnalysisDtoMapper>()
-    single<SpectatorObservationService>()
-    single<TableEndListeners>()
-    single<WinCelebrationRequestAdjusters>()
-
-    single<HistoryCommand>()
-    // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。
-    single {
-        HistoryOutboxWriter(
-            store = get(),
-            registries = get(),
-            dispatchers = get(),
-            moduleRegistry = get(),
-            locations = get(),
-            presentationNotes = get(),
-            configState = get(),
-            retentionCoordinator = get(),
-            characterAppearance = { matchId, playerId -> get<AuthoritativeStatePersistence>().characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId) },
-        )
-    }
-    single<HistoryQueryService>()
-    single<HistoryRetentionCoordinator>()
-    single<StressTestHistorySource>()
-
-    single<AutomaticControlSnapshotPacketSender>() bind AutomaticControlSnapshotSender::class
-    single<ObserverSnapshotPacketSender>() bind ObserverSnapshotSender::class
-    single<PlayerIdentitySender>()
-    single<RoundResultSender>()
-    single<PrivateHandOrderSender>()
-
-    single<GameConfigTextFormatter>()
-    single<PlayerFeedbackPublisher>() bind MinecraftPlayerFeedbackPublisher::class
-
-    single<ChunkTrackingObserverAudienceSource>() bind ObserverAudienceSource::class
-    single<ObserverSnapshotBroadcastService>()
-
-    single<AuthoritativeStatePersistence>()
-    single<MahjongDataStatus>()
-    single<TableLocationPersistence>()
-
-    single<PlayerConnectionLifecycleService>()
-    single<ServerPlayerPresence>() bind PlayerPresence::class
-    single<ServerPlayerIdentityStore>()
-
-    single<BuiltInDefaultGameConfigProvider>() bind DefaultGameConfigProvider::class
-    single<MahjongLobbyInfoLifecycleService>()
-    single<MahjongLobbyInfoPresenter>()
-    single<RoomCommand>()
-    single<MahjongTableRoomService>()
-    single<ReachableMahjongTableResolver>()
-    single<RoomMemberCandidateResolver>()
-
-    single<AiCharacterSnapshotSender>() bind AiCharacterSnapshotDelivery::class
-    single<AiCharacterTracking>()
-    single<AiCharacterBindings>()
-    single<SeatedParticipantService>()
-    single<AiCharacterManager>()
-    single<WorldParticipantPresenceService>()
-    single<SeatingSessionFactory>()
-    single<EntityMahjongSeatingPresenter>() bind MahjongSeatingPresenter::class
     single<SeatProviderRegistryImpl>()
     single<MahjongStoolSeatProvider>() bind SeatProvider::class
-    single<MahjongStoolSeatService>()
-
-    single<EntityMahjongPlayerInfoPresenter>() bind MahjongPlayerInfoPresenter::class
-    single<EntityMahjongRoundInfoPresenter>() bind MahjongRoundInfoPresenter::class
-    single<EntityMahjongTileSelectionConfirmPresenter>() bind MahjongTileSelectionConfirmPresenter::class
-    single<TableLifecycleService>()
-    single<TableLocationValidationService>()
-    single<TablePropRefreshScheduler>()
-    single<TableSpaceObstructionService>()
-    single<TablePresentationCleaner>()
-    single<BroadcastTableRemovalNotifier>() bind TableRemovalNotifier::class
-    single<TableStateDelivery>()
-    single<ServerTableStateDeliveryEnvironment>() bind TableStateDeliveryEnvironment::class
-    single<OrphanedTableCleanupService>()
-    single<PersistentTableOverlayCoordinator>()
-    single<TableCleanupQueue>()
-    single<TablePropRefreshQueue>()
     single<TablePropKindRegistryImpl>() bind TablePropKindRegistry::class
-    single<EntityTablePropPresenter>() bind TablePropPresenter::class
+    // 根層的胡牌結算細節 registry 在擴充失敗時回報；只寫記錄，不保存存檔資料。
+    single<LoggingWinSettlementDetailFailureReporter>() bind WinSettlementDetailFailureReporter::class
 
-    single<EntityMahjongPlayerAreaPresenter>() bind MahjongPlayerAreaPresenter::class
-    single<EntityMahjongTileWallPresenter>() bind MahjongTileWallPresenter::class
+    scope<WorldScope> {
+        scoped<MinecraftServer> { checkNotNull(getSource<WorldScopeSource>()).server }
+        scoped<WinRoundContinuationResolution> { checkNotNull(getSource<WorldScopeSource>()).winRoundContinuation() }
+        scoped<AiSeatPlacementService>()
 
-    single<TickMonotonicClock>() bind MonotonicClock::class
-    single<WorldTickWaiter>()
+        scoped<ServerHolder>()
+        scoped<WorldEntryServices>()
+
+        scoped<AdvancementAchievementGrantGateway>() bind AchievementGrantGateway::class
+        scoped<AchievementService>()
+
+        scoped<ServerLifecycleAppCoroutineScope>() bind AppCoroutineScope::class
+        scoped<ServerThreadCoroutineDispatchers>() bind CoroutineDispatchers::class
+        scoped<SessionBackgroundScope>()
+
+        scoped<LoaderServerConfigPathProvider>() bind ServerConfigPathProvider::class
+        scoped<ServerConfigCommand>()
+        scoped<ServerConfigManager>()
+
+        scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
+
+        scoped<EntitySpawnGateway>()
+        scoped<MahjongTileCollisionService>()
+
+        scoped<CommittedFactsDispatcher>()
+        scoped<DecisionTimerUpdatePublisherImpl>() bind DecisionTimerUpdatePublisher::class
+        scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
+        scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
+        scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
+        scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
+        scoped<GameEventExclusions>()
+        scoped<GameEventPublisherImpl>() bind GameEventPublisher::class
+        scoped<RoomEventPublisherImpl>() bind RoomEventPublisher::class
+        scoped<TableOpeningPresentationOperationTracker>()
+        scoped<TablePresentationBusyTracker>()
+
+        scoped<AutomaticControlUpdateService>()
+        scoped<LoggingAiDecisionReporter>() bind AiDecisionReporter::class
+        scoped<LoggingAutomatedAdvanceFailureReporter>() bind AutomatedAdvanceFailureReporter::class
+        scoped<LoggingAuthoritativeStateFailureReporter>() bind AuthoritativeStateFailureReporter::class
+        scoped<AutoDrawAutomatedAdvanceFollowUp>() bind AutomatedAdvanceFollowUp::class
+        scoped<TablePresentationGameAbortEffects>() bind GameAbortEffects::class
+        scoped<DecisionTimerScheduler>()
+        scoped<ExhaustiveDrawSettlementPresentationScheduler>()
+        scoped<InGameCommand>()
+        scoped<MatchSettlementPresentationScheduler>()
+        scoped<WinCelebrationEffectScheduler>()
+        scoped<WinCelebrationShowcaseScheduler>()
+        scoped<WinSettlementPresentationScheduler>()
+        scoped<GameActionCandidateResolver>()
+        scoped<MahjongAutoDrawService>()
+        scoped<MahjongTableGameActionService>()
+        // 保存服務經由還原與決策計時間接依賴操作提示，建構時取得它會形成循環；延後到組裝結束時取得，之後只用取得的那一個。
+        scoped {
+            val persistence = lazy { get<AuthoritativeStatePersistence>() }
+            checkNotNull(getSource<WorldScopeSource>()).afterAssembly { persistence.value }
+            ServerAiPlayerDisplayNameResolver { matchId ->
+                persistence.value.characterSnapshot()?.characters?.matchPlayers(matchId).orEmpty()
+            }
+        }
+        scoped<PlayerDecisionPromptFactory>()
+        scoped<ReadinessAnalysisDtoMapper>()
+        scoped<SpectatorObservationService>()
+        scoped<TableEndListeners>()
+        scoped<WinCelebrationRequestAdjusters>()
+
+        scoped<HistoryCommand>()
+        // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。
+        scoped {
+            val persistence = get<AuthoritativeStatePersistence>()
+            HistoryOutboxWriter(
+                store = get(),
+                registries = get(),
+                dispatchers = get(),
+                moduleRegistry = get(),
+                locations = get(),
+                presentationNotes = get(),
+                configState = get(),
+                retentionCoordinator = get(),
+                characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId) },
+            )
+        }
+        scoped<HistoryQueryService>()
+        scoped<HistoryRetentionCoordinator>()
+        scoped<StressTestHistorySource>()
+
+        scoped<AutomaticControlSnapshotPacketSender>() bind AutomaticControlSnapshotSender::class
+        scoped<ObserverSnapshotPacketSender>() bind ObserverSnapshotSender::class
+        scoped<PlayerIdentitySender>()
+        scoped<RoundResultSender>()
+        scoped<PrivateHandOrderSender>()
+
+        scoped<GameConfigTextFormatter>()
+        scoped<PlayerFeedbackPublisher>() bind MinecraftPlayerFeedbackPublisher::class
+
+        scoped<ChunkTrackingObserverAudienceSource>() bind ObserverAudienceSource::class
+        scoped<ObserverSnapshotBroadcastService>()
+
+        scoped<AuthoritativeStatePersistence>()
+        scoped<MahjongDataStatus>()
+        scoped<TableLocationPersistence>()
+
+        scoped<PlayerConnectionLifecycleService>()
+        scoped<ServerPlayerPresence>() bind PlayerPresence::class
+        scoped<ServerPlayerIdentityStore>()
+
+        scoped<BuiltInDefaultGameConfigProvider>() bind DefaultGameConfigProvider::class
+        scoped<MahjongLobbyInfoLifecycleService>()
+        scoped<MahjongLobbyInfoPresenter>()
+        scoped<RoomCommand>()
+        scoped<MahjongTableRoomService>()
+        scoped<ReachableMahjongTableResolver>()
+        scoped<RoomMemberCandidateResolver>()
+
+        scoped<AiCharacterSnapshotSender>() bind AiCharacterSnapshotDelivery::class
+        scoped<AiCharacterTracking>()
+        scoped<AiCharacterBindings>()
+        scoped<SeatedParticipantService>()
+        scoped<AiCharacterManager>()
+        scoped<WorldParticipantPresenceService>()
+        scoped<SeatingSessionFactory>()
+        scoped<EntityMahjongSeatingPresenter>() bind MahjongSeatingPresenter::class
+        scoped<MahjongStoolSeatService>()
+
+        scoped<EntityMahjongPlayerInfoPresenter>() bind MahjongPlayerInfoPresenter::class
+        scoped<EntityMahjongRoundInfoPresenter>() bind MahjongRoundInfoPresenter::class
+        scoped<EntityMahjongTileSelectionConfirmPresenter>() bind MahjongTileSelectionConfirmPresenter::class
+        scoped<TableLifecycleService>()
+        scoped<TableLocationValidationService>()
+        scoped<TablePropRefreshScheduler>()
+        scoped<TableSpaceObstructionService>()
+        scoped<TablePresentationCleaner>()
+        scoped<BroadcastTableRemovalNotifier>() bind TableRemovalNotifier::class
+        scoped<TableStateDelivery>()
+        scoped<ServerTableStateDeliveryEnvironment>() bind TableStateDeliveryEnvironment::class
+        scoped<OrphanedTableCleanupService>()
+        scoped<PersistentTableOverlayCoordinator>()
+        scoped<TableCleanupQueue>()
+        scoped<TablePropRefreshQueue>()
+        scoped<EntityTablePropPresenter>() bind TablePropPresenter::class
+
+        scoped<EntityMahjongPlayerAreaPresenter>() bind MahjongPlayerAreaPresenter::class
+        scoped<EntityMahjongTileWallPresenter>() bind MahjongTileWallPresenter::class
+
+        scoped<TickMonotonicClock>() bind MonotonicClock::class
+        scoped<WorldTickWaiter>()
+    }
 }

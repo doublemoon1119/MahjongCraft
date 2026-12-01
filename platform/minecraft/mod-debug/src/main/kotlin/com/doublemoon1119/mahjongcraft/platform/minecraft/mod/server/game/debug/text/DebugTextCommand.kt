@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
@@ -51,33 +52,6 @@ class DebugTextCommand(
 ) {
     /** 中立規則的榮和名稱。 */
     private fun ronLabelKey(): String = requireNotNull(actionVocabularyRegistry.find(null, BuiltInGameActionIds.RON)) { "Ron has a built-in label" }.labelKey
-
-    /**
-     * 建立 `hovered_text` 的六種訊息排版預覽。
-     *
-     * @return 可掛入 debug 指令樹的節點。
-     */
-    fun buildHoveredTextCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(HOVERED_TEXT_SUBCOMMAND)
-        .then(
-            literal(EXHAUSTIVE_DRAW_SETTLEMENT_ARGUMENT)
-                .executes { context -> previewExhaustiveDrawSettlementHoveredText(context.source) },
-        )
-        .then(
-            literal(WIN_SETTLEMENT_ARGUMENT)
-                .executes { context -> previewWinSettlementHoveredText(context.source) },
-        )
-        .then(
-            literal(MATCH_SETTLEMENT_ARGUMENT)
-                .executes { context -> previewMatchSettlementHoveredText(context.source) },
-        )
-        .then(literal(GAME_CREATED_LOCATION_ARGUMENT).executes { context -> previewGameCreatedLocationHoveredText(context.source) })
-        .then(
-            literal(GAME_CONFIG_ARGUMENT)
-                .then(literal(SHOW_ARGUMENT).executes { context -> previewGameConfigHoveredText(context.source, SHOW_ARGUMENT) })
-                .then(literal(CHANGED_ARGUMENT).executes { context -> previewGameConfigHoveredText(context.source, CHANGED_ARGUMENT) })
-                .then(literal(UNCHANGED_ARGUMENT).executes { context -> previewGameConfigHoveredText(context.source, UNCHANGED_ARGUMENT) }),
-        )
-        .then(literal(SERVER_CONFIG_ARGUMENT).executes { context -> previewServerConfigHoveredText(context.source) })
 
     /**
      * `hovered_text exhaustive_draw_settlement`：以正式 builder 發送一筆可懸停檢查的 round-result 訊息。
@@ -234,7 +208,45 @@ class DebugTextCommand(
         val currentScore: Int,
     )
 
-    private companion object {
+    /** 程序常駐的指令子樹與節點名稱。 */
+    internal companion object {
+        /**
+         * 建立 `hovered_text` 的六種訊息排版預覽。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return 可掛入 debug 指令樹的節點。
+         */
+        fun buildHoveredTextCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(HOVERED_TEXT_SUBCOMMAND)
+            .then(
+                literal(EXHAUSTIVE_DRAW_SETTLEMENT_ARGUMENT)
+                    .executes { context -> commands.execute(context.source) { it.text.previewExhaustiveDrawSettlementHoveredText(context.source) } },
+            )
+            .then(
+                literal(WIN_SETTLEMENT_ARGUMENT)
+                    .executes { context -> commands.execute(context.source) { it.text.previewWinSettlementHoveredText(context.source) } },
+            )
+            .then(
+                literal(MATCH_SETTLEMENT_ARGUMENT)
+                    .executes { context -> commands.execute(context.source) { it.text.previewMatchSettlementHoveredText(context.source) } },
+            )
+            .then(
+                literal(GAME_CREATED_LOCATION_ARGUMENT)
+                    .executes { context -> commands.execute(context.source) { it.text.previewGameCreatedLocationHoveredText(context.source) } },
+            )
+            .then(
+                literal(GAME_CONFIG_ARGUMENT)
+                    .then(literal(SHOW_ARGUMENT).executes { context -> commands.execute(context.source) { it.text.previewGameConfigHoveredText(context.source, SHOW_ARGUMENT) } })
+                    .then(
+                        literal(CHANGED_ARGUMENT)
+                            .executes { context -> commands.execute(context.source) { it.text.previewGameConfigHoveredText(context.source, CHANGED_ARGUMENT) } },
+                    )
+                    .then(
+                        literal(UNCHANGED_ARGUMENT)
+                            .executes { context -> commands.execute(context.source) { it.text.previewGameConfigHoveredText(context.source, UNCHANGED_ARGUMENT) } },
+                    ),
+            )
+            .then(literal(SERVER_CONFIG_ARGUMENT).executes { context -> commands.execute(context.source) { it.text.previewServerConfigHoveredText(context.source) } })
+
         /** `hovered_text` 子指令 literal。 */
         const val HOVERED_TEXT_SUBCOMMAND: String = "hovered_text"
 
@@ -266,7 +278,7 @@ class DebugTextCommand(
         const val UNCHANGED_ARGUMENT: String = "unchanged"
 
         /** 正式 round-result hover builder 的固定取樣資料。 */
-        val HOVERED_TEXT_SAMPLE_ROWS: List<HoveredTextSampleRow> = listOf(
+        private val HOVERED_TEXT_SAMPLE_ROWS: List<HoveredTextSampleRow> = listOf(
             HoveredTextSampleRow("Player", 4, 1, "↑", 16_000, 34_000),
             HoveredTextSampleRow("AI 1", 1, 2, "↓", 31_000, 25_000),
             HoveredTextSampleRow("AI 2", 2, 3, "↓", 28_000, 22_000),

@@ -1,14 +1,20 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -386,4 +392,56 @@ class SqliteHistoryDatabaseTest {
         rounds = emptyList(),
         replayPayload = replayPayload,
     )
+
+    /** 關閉只解除這個資料庫在 Exposed 程序層的登記，可重複呼叫；另一個資料庫開啟失敗時也只解除它自己的登記。 */
+    @Test
+    fun `closing unregisters only this database`() {
+        val root = createTempDirectory("mahjongcraft-history-unregister-")
+        val kept = SqliteHistoryDatabase.open(root.resolve("kept.sqlite"))
+        val brokenPath = root.resolve("broken.sqlite")
+        SqliteHistoryDatabase.open(brokenPath).close()
+        DriverManager.getConnection("jdbc:sqlite:$brokenPath").use { connection ->
+            connection.createStatement().use { it.executeUpdate("UPDATE history_schema_version SET version = 2") }
+        }
+
+        assertFailsWith<IllegalStateException> { SqliteHistoryDatabase.open(brokenPath) }
+
+        assertNotNull(TransactionManager.managerFor(exposedDatabase(kept)))
+        kept.readTerminalIds()
+        kept.close()
+        kept.close()
+        assertFailsWith<IllegalStateException> { TransactionManager.managerFor(exposedDatabase(kept)) }
+    }
+
+    /**
+     * 取得資料庫邊界內部的 Exposed 連線設定。
+     *
+     * @param database 資料庫邊界。
+     * @return 它的 Exposed 連線設定。
+     */
+    private fun exposedDatabase(database: SqliteHistoryDatabase): Database = SqliteHistoryDatabase::class.java.getDeclaredField("database").apply { isAccessible = true }.get(database) as Database
+
+    /** 要求關閉時有操作正在使用資料庫：等那個操作結束才解除登記；要求關閉後的新操作立即失敗。 */
+    @Test
+    fun `closing waits for an operation in progress`() {
+        val database = SqliteHistoryDatabase.open(createTempDirectory("mahjongcraft-history-lease-").resolve("history.sqlite"))
+        val entered = CountDownLatch(1)
+        val proceed = CountDownLatch(1)
+        val leased = SqliteHistoryDatabase::class.java.getDeclaredMethod("leasedTransaction", Function1::class.java).apply { isAccessible = true }
+        val operation = Executors.newSingleThreadExecutor().submit {
+            leased.invoke(database, { _: Any? ->
+                entered.countDown()
+                proceed.await()
+            })
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        database.close()
+
+        assertNotNull(TransactionManager.managerFor(exposedDatabase(database)), "the registration was removed during a transaction")
+        assertFailsWith<IllegalStateException> { database.readTerminalIds() }
+        proceed.countDown()
+        operation.get(5, TimeUnit.SECONDS)
+        assertFailsWith<IllegalStateException> { TransactionManager.managerFor(exposedDatabase(database)) }
+    }
 }

@@ -247,7 +247,7 @@ class MahjongAutoDrawServiceTest {
             resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                resolverRegistry = WinRoundContinuationResolverRegistry().apply { freeze() },
+                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
                 snapshotSynchronizer = snapshotSynchronizer,
                 ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
             ),

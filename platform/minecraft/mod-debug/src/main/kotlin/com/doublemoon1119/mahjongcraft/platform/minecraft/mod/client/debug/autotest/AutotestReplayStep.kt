@@ -73,15 +73,16 @@ internal object AutotestReplayStep : AutotestStep {
     }
 
     /**
-     * 產生一份測試牌譜並等它封存完成。
+     * 產生一份測試牌譜並等它封存完成。等待與最終讀取都使用開始時這個存檔的產生器。
      *
      * @param fixture 測試牌譜。
      * @return 封存的對局識別碼。失敗時為 null。
      */
     private suspend fun AutotestContext.generate(fixture: HistoryFixture): String? {
+        val generation = historyGeneration()
         if (!runCheckedCommand("mahjongcraft debug history fixture ${fixture.id}")) return null
-        val finished = waitUntil(GENERATION_TIMEOUT) { historyGeneration().snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
-        val progress = historyGeneration().snapshot()
+        val finished = waitUntil(GENERATION_TIMEOUT) { generation.snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
+        val progress = generation.snapshot()
         val archived = progress?.archivedMatchIds?.singleOrNull()
         check("Fixture ${fixture.id} is generated and archived", finished && progress?.failure == null && archived != null, "progress $progress")
         return archived.takeIf { finished && progress?.failure == null }
@@ -335,7 +336,7 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private fun historyScreens(): HistoryScreenController = GlobalContext.get().get<HistoryScreenController>()
 
-    /** @return 目前執行環境附加的測試牌譜產生器，每次呼叫都重新查找；沒有 [DebugWorldServices] 附屬時拋出例外。 */
+    /** @return 目前執行環境附加的測試牌譜產生器；沒有 [DebugWorldServices] 附屬時拋出例外。 */
     private fun historyGeneration() = checkNotNull(AutotestWorldServices.runtime().attachment(DebugWorldServices.KEY)).historyGeneration
 
     /**

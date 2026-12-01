@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
@@ -31,7 +32,7 @@ import kotlin.uuid.Uuid
  *
  * - [GameFlowCoordinator] 偵測到這次成功指令為某些玩家新增了 [GameAction.Tsumo]／[GameAction.Ron] 記錄後呼叫一次。
  * - 一炮多響已經在 `RonSettlementResolver` 收斂成單一結算，`winnerPlayerIds` 已包含這次一起成立的所有贏家。
- *   本用例只呼叫一次 [WinRoundContinuationResolverRegistry.resolve]。
+ *   本用例只呼叫一次 [WinRoundContinuationResolution.resolve]。
  *
  * 只負責本局要不要繼續的權威決策，不碰任何呈現：
  *
@@ -43,14 +44,14 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
- * @property resolverRegistry 供規則 extension 登記胡牌後續決策的 registry。
+ * @property resolution 胡牌後續的判定，例如擴充登記的 [WinRoundContinuationResolverRegistry]。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
  */
 class ResolveWinRoundContinuationUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val resolverRegistry: WinRoundContinuationResolverRegistry,
+    private val resolution: WinRoundContinuationResolution,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
 ) {
@@ -98,7 +99,7 @@ class ResolveWinRoundContinuationUseCase(
             }
             val module = moduleRegistry.getModule(settledTableState.config)
             val context = buildContext(previousTableState, settledTableState, winnerPlayerIds, ruleDecisionWin)
-            val directive = resolverRegistry.resolve(context, module)
+            val directive = resolution.resolve(context, module)
             when (directive) {
                 WinRoundDirective.EndRound -> {
                     val resolvedResponsiblePlayerIds = ruleDecisionWin?.responsiblePlayerIds

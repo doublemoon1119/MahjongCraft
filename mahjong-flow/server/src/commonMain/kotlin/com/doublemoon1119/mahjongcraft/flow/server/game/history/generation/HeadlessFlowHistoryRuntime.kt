@@ -264,7 +264,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
                     gameRepository = gameRepository,
                     moduleRegistry = moduleRegistry,
-                    resolverRegistry = registries.winRoundContinuationResolverRegistry,
+                    resolution = registries.winRoundContinuationResolverRegistry,
                     snapshotSynchronizer = synchronizer,
                     ruleDecisionResolverRegistry = ruleDecisions,
                 ),

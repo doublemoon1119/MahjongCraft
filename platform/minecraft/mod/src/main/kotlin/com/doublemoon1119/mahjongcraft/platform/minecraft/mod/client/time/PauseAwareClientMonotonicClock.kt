@@ -8,9 +8,9 @@ import kotlin.time.Duration.Companion.nanoseconds
 /**
  * 跟著客戶端 tick 前進的 [MonotonicClock]：每個 tick 累加與上一個 tick 之間經過的時間，遊戲暫停時不累加。
  *
- * 單人遊戲暫停時內建伺服器也停止運作，這裡跟著停止，等待伺服器回覆的時間不會在暫停期間累積。連到專用伺服器時遊戲
- * 不會暫停，照常前進。伺服器邏輯使用的 [MonotonicClock] 跟著伺服器 tick 前進，連到專用伺服器時不會在客戶端前進，
- * 因此需要判斷客戶端等待多久的元件明確注入這個時鐘。
+ * - 單人遊戲暫停時內建伺服器也停止運作，這裡跟著停止，等待伺服器回覆的時間不會在暫停期間累積。
+ * - 連到專用伺服器時遊戲不會暫停，照常前進。
+ * - 客戶端 graph 以它作為 [MonotonicClock]。伺服器邏輯使用的時鐘跟著伺服器 tick 前進，屬於每次開啟的存檔，不提供給客戶端。
  */
 class PauseAwareClientMonotonicClock : MonotonicClock {
     /** 未暫停期間累加的時間。 */

@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEven
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -50,6 +51,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -64,6 +66,37 @@ class CommittedFactsDispatcherTest {
     @Test
     fun `independent bridges can register and deliver repeatedly in the same JVM`() {
         repeat(2) { verifyBridgeSession() }
+    }
+
+    /** 撤除後的啟動不再發布 session，也不覆蓋之後別的 session 安裝的事件情境綁定。 */
+    @Test
+    fun `a retired dispatcher never installs a context binding`() {
+        val store = AuthoritativeStateStore()
+        val dispatcher = CommittedFactsDispatcher(
+            store = store,
+            achievementService = achievementService(RecordingGateway()),
+            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            locations = SnapshotGameEventLocationSource(TableLocationRegistry()),
+            reporter = RecordingReporter(),
+            exclusions = GameEventExclusions(),
+            failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
+            markerResolvers = GameEventPublicMarkerResolverRegistry(),
+        )
+        val current = WorldRuntimeTestSupport.server()
+        val binding = GameEventContexts.install({ current }) { true }
+        val context = GameEventContext::class.java.declaredConstructors
+            .single { it.parameterCount == 2 }
+            .apply { isAccessible = true }
+            .newInstance(null, Uuid.random()) as GameEventContext
+        try {
+            dispatcher.retire()
+            dispatcher.startSession(scheduler = QueueScheduler(), serverProvider = { WorldRuntimeTestSupport.server() }, subscriptions = GameEventSubscriptions())
+
+            assertSame(current, GameEventContexts.server(context))
+        } finally {
+            dispatcher.stopSession()
+            GameEventContexts.clear(binding)
+        }
     }
 
     /** 建立獨立訂閱點並驗證完整橋接流程。離開時關閉 session 與背景執行器。 */

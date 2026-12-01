@@ -377,7 +377,7 @@ class GameFlowCoordinatorTest {
             resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                resolverRegistry = winRoundContinuationResolverRegistry,
+                resolution = winRoundContinuationResolverRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
                 ruleDecisionResolverRegistry = ruleDecisionResolvers,
             ),

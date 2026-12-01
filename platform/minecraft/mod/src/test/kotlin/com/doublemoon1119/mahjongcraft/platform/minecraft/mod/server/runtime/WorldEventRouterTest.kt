@@ -18,7 +18,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證載入器事件只轉送到目前存檔，並在 stopped 撤除該次的執行環境。 */
+/** 驗證載入器事件只轉送到目前存檔，並在 stopped 清理該次的執行環境。 */
 class WorldEventRouterTest {
     /** 沒有開啟中的存檔時事件不送到任何地方。 */
     @Test
@@ -207,14 +207,16 @@ class WorldEventRouterTest {
         assertEquals(listOf("stopping", "stopped"), received)
     }
 
-    /** 無條件撤除時回傳先前發布的執行環境；發布新的之後，以舊環境為條件的撤除失敗，重複發布拋出例外。 */
+    /** 以舊環境為條件的撤除不影響之後發布的執行環境；重複發布拋出例外；只有同一個伺服器實例找得到所有者。 */
     @Test
     fun `clearing an old runtime keeps a newer one`() {
         val holder = WorldRuntimeHolder()
         val stale = WorldRuntimeTestSupport.runtime()
         holder.publish(stale)
 
-        assertSame(stale, holder.clear())
+        assertSame(stale, holder.findOwnedBy(stale.server))
+        assertNull(holder.findOwnedBy(WorldRuntimeTestSupport.server()))
+        assertTrue(holder.clear(stale))
         val current = WorldRuntimeTestSupport.runtime()
         holder.publish(current)
 

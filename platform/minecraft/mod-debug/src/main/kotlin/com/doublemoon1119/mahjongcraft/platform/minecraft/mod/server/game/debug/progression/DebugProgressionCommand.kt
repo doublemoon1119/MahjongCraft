@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import net.minecraft.commands.CommandSourceStack
@@ -32,21 +33,6 @@ class DebugProgressionCommand(
     private val gameRepository: GameRepository,
     private val playerTableScope: DebugPlayerTableScope,
 ) {
-    /**
-     * 建立不修改權威對局、只預覽終局推進決策的指令樹。日麻的情境放在 `riichi` 底下。
-     *
-     * @return 包含各預覽情境的指令節點。
-     */
-    fun buildMatchProgressionCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_PROGRESSION_SUBCOMMAND).then(
-        MatchProgressionPreview.entries.fold(literal(RIICHI_ARGUMENT)) { node, preview ->
-            node.then(
-                literal(preview.commandName).executes { context ->
-                    previewMatchProgression(context.source, preview)
-                },
-            )
-        },
-    )
-
     /**
      * 使用執行者目前牌桌的玩家身分建立唯讀情境，回報正式日麻推進策略的決策。
      *
@@ -188,8 +174,24 @@ class DebugProgressionCommand(
         }
     }
 
-    /** 終局推進預覽的指令名稱與玩家數限制。 */
-    private companion object {
+    /** 程序常駐的指令子樹、指令名稱與玩家數限制。 */
+    internal companion object {
+        /**
+         * 建立不修改權威對局、只預覽終局推進決策的指令樹。日麻的情境放在 `riichi` 底下。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return 包含各預覽情境的指令節點。
+         */
+        fun buildMatchProgressionCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_PROGRESSION_SUBCOMMAND).then(
+            MatchProgressionPreview.entries.fold(literal(RIICHI_ARGUMENT)) { node, preview ->
+                node.then(
+                    literal(preview.commandName).executes { context ->
+                        commands.execute(context.source) { it.progression.previewMatchProgression(context.source, preview) }
+                    },
+                )
+            },
+        )
+
         /** `match_progression` 子指令 literal。 */
         const val MATCH_PROGRESSION_SUBCOMMAND: String = "match_progression"
 

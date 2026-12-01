@@ -129,8 +129,11 @@ class StressTestController(
             historySource.current = value?.historySource
         }
 
+    /** 所屬存檔是否已經撤除。撤除後不再開始測試。 */
+    @Volatile private var abandoned = false
+
     /** 執行中的壓力測試。沒有執行時為 null。 */
-    private var run: StressRun? = null
+    @Volatile private var run: StressRun? = null
 
     /** 最近一次已停止的報告。 */
     private var lastReport: StressTestReport? = null
@@ -186,6 +189,7 @@ class StressTestController(
         starterId: Uuid?,
     ): StressTestStartResult {
         if (run != null) return StressTestStartResult.Busy
+        if (abandoned) return StressTestStartResult.StorageUnavailable
         val scenario = HeadlessHistoryScenario.entries.firstOrNull { it.identifier == scenarioId } ?: return StressTestStartResult.InvalidScenario
         environment?.closeAndDelete()
         environment = null
@@ -195,6 +199,11 @@ class StressTestController(
         val timeSeries = openTimeSeries(server, scenario, options.pace, options.historyMode)
         val seed = options.seed ?: Random.nextLong()
         run = StressRun(scenario, mode, options, StressSeed(seed), opened, starterId, timeSeries).also { it.startDecisionWatch() }
+        // 開始途中存檔已撤除時，放棄可能沒看到剛發布的資源；發布後再檢查一次，由這裡收掉。
+        if (abandoned) {
+            abandon()
+            return StressTestStartResult.StorageUnavailable
+        }
         logger.info(
             "Stress test started: scenario={}, mode={}, options={}, seed={}, timeSeries={}",
             scenario.identifier,
@@ -204,6 +213,20 @@ class StressTestController(
             timeSeries?.path,
         )
         return StressTestStartResult.Started(seed)
+    }
+
+    /**
+     * 不等待地放棄執行中的測試與目前的資料環境：取消各桌推進與歷史背景工作，等在途寫入結束後關閉時間序列檔，釋放資料庫。
+     *
+     * - 不產生報告、不移除桌、不刪除檔案；正常停止由 stopping 時的收尾處理。
+     * - 不可逆：之後的 [start] 不再開始，開始途中才發布的資源由開始流程自己收掉。
+     * - 時間序列檔在背景關閉，不等待在途的檔案寫入。
+     * - 存檔清理時使用，可從任何執行緒呼叫，可重複呼叫。
+     */
+    fun abandon() {
+        abandoned = true
+        run?.abandon()
+        environment?.abandon()
     }
 
     /**
@@ -350,7 +373,7 @@ class StressTestController(
         val seed: StressSeed,
         val environment: StressTestEnvironment,
         val starterId: Uuid?,
-        private var timeSeries: StressTimeSeriesFile?,
+        @Volatile private var timeSeries: StressTimeSeriesFile?,
     ) {
         /** 已建立的桌數。也是下一桌衍生對局種子使用的順序。 */
         private var createdTables = 0L
@@ -791,10 +814,25 @@ class StressTestController(
             }
         }
 
+        /** 取消各桌推進，並在背景關閉時間序列檔（等在途的寫入結束），不等待推進或檔案。可從任何執行緒呼叫。 */
+        fun abandon() {
+            stepJob.cancel()
+            val file = takeTimeSeries() ?: return
+            CoroutineScope(SupervisorJob() + dispatchers.io).launch {
+                try {
+                    file.close()
+                } catch (error: IOException) {
+                    logger.warn("Stress test time series could not be closed", error)
+                }
+            }
+        }
+
+        /** @return 取走時間序列檔，只有一個呼叫端取得它，負責關閉。已經取走時為 null。 */
+        private fun takeTimeSeries(): StressTimeSeriesFile? = synchronized(this) { timeSeries.also { timeSeries = null } }
+
         /** 關閉時間序列檔。 */
         fun closeTimeSeries() {
-            val file = timeSeries ?: return
-            timeSeries = null
+            val file = takeTimeSeries() ?: return
             try {
                 file.close()
             } catch (error: IOException) {

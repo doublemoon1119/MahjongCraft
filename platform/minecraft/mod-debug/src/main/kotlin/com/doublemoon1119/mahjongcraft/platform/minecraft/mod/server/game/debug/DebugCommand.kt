@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -11,19 +14,23 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.DebugStressCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.literal
 
 /**
- * 註冊 development-only、op 限定的 `/mahjongcraft debug ...` 指令根節點與各功能測試子指令。
+ * 註冊 development-only、op 限定的 `/mahjongcraft debug ...` 指令根節點與各功能測試子指令。程序常駐，整個遊戲程序只有一份。
  *
- * 各子指令樹由專責的 family command 建立，本類別只把它們回傳的節點掛在既有位置，不認識那些 handler：
+ * 各子指令樹由專責的 family command 建立，本類別只把它們回傳的節點掛在既有位置：
  *
  * - `scenario`：[DebugScenarioCommand]
  * - `dice`、`deal`、`draw`、`discard`、`meld`：[DebugAnimationCommand]
@@ -35,44 +42,31 @@ import net.minecraft.commands.Commands.literal
  * - `round`：[DebugRoundCommand]
  * - `room`：[DebugRoomCommand]
  * - `history`：[DebugHistoryCommand]
+ * - `stress`：[DebugStressCommand]
+ * - `seated_participant`：[DebugSeatedParticipantCommand]
  *
- * 本類別只負責三件事：
+ * 本類別負責：
  *
  * - 只在開發環境註冊：整組指令樹只在 [MinecraftEnvironment.isDevelopment] 為 `true` 時註冊。正式打包發布的產物根本沒有這棵
  *   指令樹，不只是用權限藏起來。
  * - op 權限：額外要求 `hasPermission(2)` 當作雙重保險，避免不小心用非開發建置跑本地測試伺服器時被一般玩家誤用。
- * - 臨時 entity 的到期清除：各 family 共用，[DebugPreviewEntityLifecycle] 的 tick 登記只在這裡做一次。
+ * - 指令樹只持有存檔查找與凍結的登記；執行與依存檔狀態的補全在當下找出指令來源所屬存檔的 [DebugWorldServices]，
+ *   指令分派器不會持有任何存檔的處理物件。
  *
  * @property minecraftEnvironment 查詢目前是否為開發環境，決定整組指令樹要不要註冊。
- * @property scenarioCommand 建立權威對局情境子指令樹。
- * @property animationCommand 建立自由 entity 動畫子指令樹。
- * @property presentationCommand 建立對局演出預覽子指令樹。
- * @property textCommand 建立訊息排版預覽子指令樹。
- * @property decisionCommand 建立玩家決策互動預覽子指令樹。
- * @property progressionCommand 建立終局推進預覽子指令樹。
- * @property roundCommand 建立換局推進子指令樹。
- * @property roomCommand 建立指定座位開局子指令樹。
- * @property historyCommand 建立隔離歷史生成子指令樹。
- * @property stressCommand 建立壓力測試子指令樹。
- * @property stressController 壓力測試的 tick 推進與伺服器關閉時的清理。
- * @property entityLifecycle 保管並驅動臨時 entity 的到期清除。
- * @property seatedParticipantCommand 建立已入座外部角色的驗證情境。
+ * @property holder 保存目前執行環境的發布槽，用來建立存檔查找。
+ * @property scenarioRegistry 情境列舉與補全使用的凍結登錄。
+ * @property showcaseRegistry 展示理由補全使用的凍結登記。
+ * @property exhaustiveDrawReasonDisplayNameRegistry 中止流局原因補全使用的凍結登記。
+ * @property tilePreviewSupport 牌面補全使用的共用支援。
  */
 class DebugCommand internal constructor(
     private val minecraftEnvironment: MinecraftEnvironment,
-    private val scenarioCommand: DebugScenarioCommand,
-    private val animationCommand: DebugAnimationCommand,
-    private val presentationCommand: DebugPresentationCommand,
-    private val textCommand: DebugTextCommand,
-    private val decisionCommand: DebugDecisionCommand,
-    private val progressionCommand: DebugProgressionCommand,
-    private val roundCommand: DebugRoundCommand,
-    private val roomCommand: DebugRoomCommand,
-    private val historyCommand: DebugHistoryCommand,
-    private val stressCommand: DebugStressCommand,
-    private val stressController: StressTestController,
-    private val entityLifecycle: DebugPreviewEntityLifecycle,
-    private val seatedParticipantCommand: DebugSeatedParticipantCommand,
+    private val holder: WorldRuntimeHolder,
+    private val scenarioRegistry: DebugGameScenarioRegistry,
+    private val showcaseRegistry: WinCelebrationShowcaseRegistry,
+    private val exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
+    private val tilePreviewSupport: DebugTilePreviewSupport,
 ) {
     /**
      * 註冊整組 debug 指令樹。只有開發環境才真的呼叫 `dispatcher.register`，見類別 KDoc。
@@ -86,44 +80,42 @@ class DebugCommand internal constructor(
         }
     }
 
-    /**
-     * 在存檔登記臨時 entity 的到期清除與壓力測試的 tick 工作，只在開發環境登記。tick 結束時先清除到期的 entity，再推進壓力測試。
-     *
-     * @param events 這個存檔的伺服器事件登記。
-     */
-    fun registerTicking(events: ServerEvents) {
-        if (!minecraftEnvironment.isDevelopment) return
-        entityLifecycle.registerTicking(events)
-        stressController.registerTicking(events)
-    }
-
     /** 建立保留既有 literal、權限與子指令順序的完整 debug 指令樹。 */
-    internal fun build(): LiteralArgumentBuilder<CommandSourceStack> = literal(MinecraftModMetadata.MOD_ID).then(
-        literal(DEBUG_SUBCOMMAND)
-            .requires { it.hasPermission(OP_PERMISSION_LEVEL) }
-            .then(scenarioCommand.build())
-            .then(presentationCommand.buildWinCommand())
-            .then(presentationCommand.buildShowcaseCommand())
-            .then(animationCommand.buildDiceCommand())
-            .then(animationCommand.buildDealCommand())
-            .then(animationCommand.buildDrawCommand())
-            .then(animationCommand.buildDiscardCommand())
-            .then(presentationCommand.buildExhaustiveDrawSettlementCommand())
-            .then(textCommand.buildHoveredTextCommand())
-            .then(presentationCommand.buildWinSettlementCommand())
-            .then(presentationCommand.buildMatchSettlementCommand())
-            .then(progressionCommand.buildMatchProgressionCommand())
-            .then(decisionCommand.buildDecisionHudCommand())
-            .then(animationCommand.buildMeldCommand())
-            .then(presentationCommand.buildContinuingWinCommand())
-            .then(presentationCommand.buildWinShowcaseOverrideCommand())
-            .then(decisionCommand.buildRuleDecisionCommand())
-            .then(roundCommand.buildRoundCommand())
-            .then(roomCommand.build())
-            .then(historyCommand.build())
-            .then(stressCommand.build())
-            .then(seatedParticipantCommand.build()),
-    )
+    internal fun build(): LiteralArgumentBuilder<CommandSourceStack> {
+        val commands = DebugWorldCommands(WorldCommandLookup(holder))
+        val presentation = DebugPresentationCommand.Tree(
+            commands = commands,
+            showcaseRegistry = showcaseRegistry,
+            exhaustiveDrawReasonDisplayNameRegistry = exhaustiveDrawReasonDisplayNameRegistry,
+            tilePreviewSupport = tilePreviewSupport,
+        )
+        return literal(MinecraftModMetadata.MOD_ID).then(
+            literal(DEBUG_SUBCOMMAND)
+                .requires { it.hasPermission(OP_PERMISSION_LEVEL) }
+                .then(DebugScenarioCommand.build(commands, scenarioRegistry))
+                .then(presentation.buildWinCommand())
+                .then(presentation.buildShowcaseCommand())
+                .then(DebugAnimationCommand.buildDiceCommand(commands))
+                .then(DebugAnimationCommand.buildDealCommand(commands, tilePreviewSupport))
+                .then(DebugAnimationCommand.buildDrawCommand(commands, tilePreviewSupport))
+                .then(DebugAnimationCommand.buildDiscardCommand(commands, tilePreviewSupport))
+                .then(presentation.buildExhaustiveDrawSettlementCommand())
+                .then(DebugTextCommand.buildHoveredTextCommand(commands))
+                .then(presentation.buildWinSettlementCommand())
+                .then(presentation.buildMatchSettlementCommand())
+                .then(DebugProgressionCommand.buildMatchProgressionCommand(commands))
+                .then(DebugDecisionCommand.buildDecisionHudCommand(commands))
+                .then(DebugAnimationCommand.buildMeldCommand(commands, tilePreviewSupport))
+                .then(presentation.buildContinuingWinCommand())
+                .then(presentation.buildWinShowcaseOverrideCommand())
+                .then(DebugDecisionCommand.buildRuleDecisionCommand(commands))
+                .then(DebugRoundCommand.buildRoundCommand(commands))
+                .then(DebugRoomCommand.build(commands))
+                .then(DebugHistoryCommand.build(commands))
+                .then(DebugStressCommand.build(commands))
+                .then(DebugSeatedParticipantCommand.build(commands)),
+        )
+    }
 
     private companion object {
         /** debug 指令樹要求的最低權限等級。 */

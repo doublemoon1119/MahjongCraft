@@ -16,6 +16,9 @@ sealed interface StressHistorySink {
     /** 停止背景工作並刪除產生的檔案。 */
     suspend fun close()
 
+    /** 不等待地取消背景工作並釋放外部資源，不刪除檔案。可從任何執行緒呼叫，可重複呼叫。 */
+    fun abandon()
+
     /**
      * 以正式寫入流程寫進獨立資料庫。
      *
@@ -33,6 +36,9 @@ sealed interface StressHistorySink {
                 DATABASE_FILE_SUFFIXES.forEach { suffix -> Files.deleteIfExists(databasePath.resolveSibling(databasePath.fileName.toString() + suffix)) }
             }
         }
+
+        override fun abandon() = writer.releaseSession()
+
         private companion object {
             /** 資料庫主檔與 SQLite WAL／SHM 附屬檔的檔名後綴。 */
             val DATABASE_FILE_SUFFIXES: List<String> = listOf("", "-wal", "-shm")
@@ -52,11 +58,15 @@ sealed interface StressHistorySink {
     ) : StressHistorySink {
         override suspend fun failed(): Boolean = failure()
         override suspend fun close() = job.cancelAndJoin()
+
+        override fun abandon() = job.cancel()
     }
 
     /** 不記錄歷史，沒有背景工作。 */
     data object Disabled : StressHistorySink {
         override suspend fun failed(): Boolean = false
         override suspend fun close() = Unit
+
+        override fun abandon() = Unit
     }
 }

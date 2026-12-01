@@ -9,7 +9,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * 目前開啟的存檔的 [WorldRuntime]。整個遊戲程序共用一個。
  *
  * - 入口一律以手上的伺服器呼叫 [find]。目前一次只會開一個存檔，[find] 回傳目前的那一個，不比對伺服器。
- * - 只有生命週期回呼會發布與撤除。
+ * - 生命週期事件以 [findOwnedBy] 找出這個伺服器自己的執行環境；舊伺服器晚到的事件找不到所有者。
+ * - 只有開啟流程會發布，只有執行環境的清理與開啟前的殘留撤除會撤除。
  */
 @OptIn(ExperimentalAtomicApi::class)
 @MahjongCraftInternalApi
@@ -27,11 +28,12 @@ class WorldRuntimeHolder {
     fun find(server: MinecraftServer): WorldRuntime? = current.load()
 
     /**
-     * 撤除目前的執行環境，不論它是哪一次開啟的。開始建立新的執行環境之前呼叫。
+     * 取得屬於這個伺服器實例的執行環境。
      *
-     * @return 被撤除的執行環境；原本沒有時為 null。
+     * @param server 生命週期事件的伺服器。
+     * @return 目前發布的執行環境正是這個伺服器開啟的時候回傳它；否則為 null。
      */
-    fun clear(): WorldRuntime? = current.exchange(null)
+    fun findOwnedBy(server: MinecraftServer): WorldRuntime? = current.load()?.takeIf { it.server === server }
 
     /**
      * 發布組裝完成的執行環境。已有發布中的執行環境時拋出 [IllegalStateException]，原值不變。

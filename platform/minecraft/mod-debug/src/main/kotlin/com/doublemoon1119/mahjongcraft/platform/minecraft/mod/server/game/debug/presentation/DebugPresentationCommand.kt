@@ -46,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
@@ -66,6 +67,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.winningHandFaceDownIndices
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
+import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
@@ -104,7 +106,6 @@ import kotlin.uuid.toKotlinUuid
  * @property exhaustiveDrawSettlementScheduler 排定流局結算演出。
  * @property winSettlementScheduler 排定胡牌結算演出。
  * @property matchSettlementScheduler 排定終局排名演出。
- * @property exhaustiveDrawReasonDisplayNameRegistry 列舉可用的中止流局原因 ID。
  * @property playerTableScope 解析呼叫者目前入座的桌子。
  * @property tilePreviewSupport 解析牌面、生成臨時牌 entity 並提供 `tile` 引數節點。
  * @property layoutFactory 依呼叫者座標建立虛擬桌布局。
@@ -119,7 +120,6 @@ class DebugPresentationCommand(
     private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
     private val winSettlementScheduler: WinSettlementPresentationScheduler,
     private val matchSettlementScheduler: MatchSettlementPresentationScheduler,
-    private val exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
     private val playerTableScope: DebugPlayerTableScope,
     private val tilePreviewSupport: DebugTilePreviewSupport,
     private val layoutFactory: DebugVirtualTableLayoutFactory,
@@ -127,246 +127,6 @@ class DebugPresentationCommand(
 ) {
     /** 預覽排列牌面時輪流使用的牌面，見 [DebugTilePreviewSupport.previewAssetKeys]。 */
     private val previewAssets: List<String> get() = tilePreviewSupport.previewAssetKeys
-
-    /**
-     * 建立 `win <tsumo|ron> [tile]`：完整重播胡牌慶祝演出。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildWinCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(WIN_SUBCOMMAND)
-        .then(tilePreviewSupport.withOptionalTileArgument(literal(TSUMO_ARGUMENT)) { source, tileArg -> previewWin(source, isTsumo = true, tileArg) })
-        .then(tilePreviewSupport.withOptionalTileArgument(literal(RON_ARGUMENT)) { source, tileArg -> previewWin(source, isTsumo = false, tileArg) })
-
-    /**
-     * 建立 `showcase`：單家、多家、指定 cue、單一 phase 與含副露的鞘翅煙火預覽。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildShowcaseCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(SHOWCASE_SUBCOMMAND)
-        .then(
-            literal(MELDS_ARGUMENT)
-                .executes { context -> previewMeldShowcase(context.source, listOf(MELD_SHOWCASE_CUE)) }
-                .then(
-                    argument(WINNER_COUNT_ARGUMENT, IntegerArgumentType.integer(1, 3))
-                        .executes { context ->
-                            val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
-                            previewMeldShowcase(context.source, List(count) { MELD_SHOWCASE_CUE })
-                        }
-                        .then(
-                            argument(CUE_ARGUMENT, StringArgumentType.greedyString())
-                                .suggests(::suggestShowcaseCueList)
-                                .executes { context ->
-                                    val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
-                                    val supplied = StringArgumentType.getString(context, CUE_ARGUMENT).split(",").filter(String::isNotBlank)
-                                    previewMeldShowcase(context.source, expandShowcaseCues(supplied, count, MELD_SHOWCASE_CUE))
-                                },
-                        ),
-                ),
-        )
-        .then(
-            withOptionalCueArgument(literal(TSUMO_ARGUMENT), allowMultiple = false) { source, cue ->
-                previewShowcase(source, isTsumo = true, listOf(cue ?: DEFAULT_SHOWCASE_CUE))
-            },
-        )
-        .then(
-            withOptionalCueArgument(literal(RON_ARGUMENT), allowMultiple = true) { source, cues ->
-                previewShowcase(source, isTsumo = false, (cues ?: DEFAULT_SHOWCASE_CUE).split(",").take(3))
-            },
-        )
-        .then(
-            literal(MULTI_RON_ARGUMENT).then(
-                argument(WINNER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 3))
-                    .executes { context ->
-                        val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
-                        previewShowcase(context.source, isTsumo = false, List(count) { DEFAULT_SHOWCASE_CUE })
-                    }
-                    .then(
-                        argument(CUE_ARGUMENT, StringArgumentType.greedyString())
-                            .suggests(::suggestShowcaseCueList)
-                            .executes { context ->
-                                val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
-                                val supplied = StringArgumentType.getString(context, CUE_ARGUMENT).split(",").filter(String::isNotBlank)
-                                val cues = expandShowcaseCues(supplied, count, DEFAULT_SHOWCASE_CUE)
-                                previewShowcase(context.source, isTsumo = false, cues)
-                            },
-                    ),
-            ),
-        )
-        .then(
-            literal(PHASE_ARGUMENT).then(
-                argument(PHASE_NAME_ARGUMENT, StringArgumentType.word())
-                    .suggests(::suggestShowcasePhases)
-                    .executes { context -> previewShowcasePhase(context.source, StringArgumentType.getString(context, PHASE_NAME_ARGUMENT), DEFAULT_SHOWCASE_CUE) }
-                    .then(
-                        argument(CUE_ARGUMENT, ResourceLocationArgument.id())
-                            .suggests(::suggestSingleShowcaseCue)
-                            .executes { context ->
-                                previewShowcasePhase(
-                                    source = context.source,
-                                    phase = StringArgumentType.getString(context, PHASE_NAME_ARGUMENT),
-                                    cue = ResourceLocationArgument.getId(context, CUE_ARGUMENT).toString(),
-                                )
-                            },
-                    ),
-            ),
-        )
-
-    /**
-     * 建立 `exhaustive_draw_settlement`：`riichi` 底下日麻的一般、副露、九種九牌與分數變動預覽，以及不分規則、依流局原因 ID
-     * 預覽的中止流局。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildExhaustiveDrawSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(EXHAUSTIVE_DRAW_SETTLEMENT_SUBCOMMAND)
-        .then(buildRiichiExhaustiveDrawSettlementCommand())
-        .then(
-            literal(ABORTIVE_ARGUMENT).then(
-                argument(REASON_ARGUMENT, ResourceLocationArgument.id())
-                    .suggests(::suggestAbortiveDrawReasons)
-                    .executes { context ->
-                        previewSettlement(context.source, ResourceLocationArgument.getId(context, REASON_ARGUMENT).toString(), 0)
-                    },
-            ),
-        )
-
-    /**
-     * 建立 `exhaustive_draw_settlement riichi`：日麻的一般、副露、九種九牌與分數變動預覽。
-     *
-     * @return 日麻流局結算預覽的子指令節點。
-     */
-    private fun buildRiichiExhaustiveDrawSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(RIICHI_ARGUMENT)
-        .then(
-            literal(NORMAL_ARGUMENT).then(
-                argument(TENPAI_COUNT_ARGUMENT, IntegerArgumentType.integer(0, 4)).executes { context ->
-                    previewSettlement(
-                        source = context.source,
-                        reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                        tenpaiCount = IntegerArgumentType.getInteger(context, TENPAI_COUNT_ARGUMENT),
-                    )
-                }.then(
-                    argument(PLAYER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 4)).executes { context ->
-                        previewSettlement(
-                            source = context.source,
-                            reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                            tenpaiCount = IntegerArgumentType.getInteger(context, TENPAI_COUNT_ARGUMENT),
-                            playerCount = IntegerArgumentType.getInteger(context, PLAYER_COUNT_ARGUMENT),
-                        )
-                    },
-                ),
-            ),
-        )
-        .then(
-            literal(MELDS_ARGUMENT).then(
-                argument(MELD_COUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_DEBUG_MELD_COUNT))
-                    .suggests(::suggestDebugMeldCounts)
-                    .executes { context ->
-                        previewSettlement(
-                            source = context.source,
-                            reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                            tenpaiCount = 1,
-                            meldCount = IntegerArgumentType.getInteger(context, MELD_COUNT_ARGUMENT),
-                        )
-                    },
-            ),
-        )
-        .then(literal(KYUUSHU_ARGUMENT).executes { context -> previewSettlement(context.source, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id, 1, proof = true) })
-        .then(
-            literal(SCORE_ARGUMENT)
-                .executes { context -> previewSettlement(context.source, RiichiExhaustiveDrawReason.Normal.id, 0, scoreDelta = DEFAULT_SCORE_DELTA) }
-                .then(
-                    argument(SCORE_DELTA_ARGUMENT, IntegerArgumentType.integer(1)).executes { context ->
-                        previewSettlement(
-                            source = context.source,
-                            reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                            tenpaiCount = 0,
-                            scoreDelta = IntegerArgumentType.getInteger(context, SCORE_DELTA_ARGUMENT),
-                        )
-                    },
-                ),
-        )
-
-    /**
-     * 建立 `win_settlement`：`riichi` 底下日麻的自摸、榮和（可指定贏家數）、役滿、包牌役滿與流局滿貫，以及 `taiwan` 底下
-     * 台灣麻將的自摸、胡牌、八仙過海與七搶一的結算預覽。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildWinSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(WIN_SETTLEMENT_SUBCOMMAND)
-        .then(buildRiichiWinSettlementCommand())
-        .then(
-            TaiwanWinSettlementPreview.entries.fold(literal(TAIWAN_ARGUMENT)) { node, preview ->
-                node.then(literal(preview.argument).executes { context -> previewTaiwanWinSettlement(context.source, preview) })
-            },
-        )
-
-    /**
-     * 建立 `win_settlement riichi`：日麻的自摸、榮和、役滿、包牌役滿與流局滿貫結算預覽。
-     *
-     * @return 日麻胡牌結算預覽的子指令節點。
-     */
-    private fun buildRiichiWinSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(RIICHI_ARGUMENT)
-        .then(literal(TSUMO_ARGUMENT).executes { context -> previewWinSettlement(context.source, WinSettlementPreview.TSUMO, 1) })
-        .then(
-            literal(RON_ARGUMENT)
-                .executes { context -> previewWinSettlement(context.source, WinSettlementPreview.RON, 1) }
-                .then(
-                    argument(WINNER_COUNT_ARGUMENT, IntegerArgumentType.integer(1, 3)).executes { context ->
-                        previewWinSettlement(
-                            source = context.source,
-                            preview = WinSettlementPreview.RON,
-                            winnerCount = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT),
-                        )
-                    },
-                ),
-        )
-        .then(literal(YAKUMAN_ARGUMENT).executes { context -> previewWinSettlement(context.source, WinSettlementPreview.YAKUMAN, 1) })
-        .then(literal(PAO_ARGUMENT).executes { context -> previewWinSettlement(context.source, WinSettlementPreview.PAO, 1) })
-        .then(literal(NAGASHI_ARGUMENT).executes { context -> previewWinSettlement(context.source, WinSettlementPreview.NAGASHI, 1) })
-
-    /**
-     * 建立 `match_settlement`：終局排名揭曉預覽，可指定玩家數。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildMatchSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_SETTLEMENT_SUBCOMMAND)
-        .executes { context -> previewMatchSettlement(context.source, 4) }
-        .then(
-            argument(PLAYER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 4))
-                .executes { context ->
-                    previewMatchSettlement(
-                        source = context.source,
-                        playerCount = IntegerArgumentType.getInteger(context, PLAYER_COUNT_ARGUMENT),
-                    )
-                },
-        )
-
-    /**
-     * 建立 `continuing_win`：讀取或設定本桌胡牌後本局繼續的覆寫模式。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildContinuingWinCommand(): LiteralArgumentBuilder<CommandSourceStack> = DebugWinRoundContinuationMode.entries.fold(
-        initial = literal(CONTINUING_WIN_SUBCOMMAND)
-            .executes { context -> reportContinuingWinMode(context.source) },
-    ) { node, mode ->
-        node.then(
-            literal(mode.name.lowercase()).executes { context ->
-                setContinuingWinMode(context.source, mode)
-            },
-        )
-    }
-
-    /**
-     * 建立 `win_showcase_override`：指定或清除本桌下一次胡牌演出的 cue。
-     *
-     * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
-     */
-    fun buildWinShowcaseOverrideCommand(): LiteralArgumentBuilder<CommandSourceStack> = withOptionalCueArgument(
-        node = literal(WIN_SHOWCASE_OVERRIDE_SUBCOMMAND).then(
-            literal(CLEAR_ARGUMENT).executes { context -> clearWinShowcaseOverride(context.source) },
-        ),
-        allowMultiple = false,
-    ) { source, cue -> armWinShowcaseOverride(source, cue) }
 
     /**
      * 設定發起者已入座桌子的胡牌後流程覆寫模式。不生成預覽實體，也不影響其他桌。
@@ -422,126 +182,6 @@ class DebugPresentationCommand(
     private fun clearWinShowcaseOverride(source: CommandSourceStack): Int = playerTableScope.runOnMain(source) { tableId ->
         debugWinShowcaseOverride.clear(tableId)
         "Showcase override for table $tableId cleared"
-    }
-
-    /**
-     * 為演出指令加入可省略的展示理由引數。
-     *
-     * @param node 要擴充的指令節點。
-     * @param allowMultiple 是否接受逗號分隔清單，否則要求單一識別碼。
-     * @param onExecute 以來源與可空引數執行指令的回呼。
-     * @return 加入引數與執行回呼的原節點。
-     */
-    private fun withOptionalCueArgument(
-        node: LiteralArgumentBuilder<CommandSourceStack>,
-        allowMultiple: Boolean,
-        onExecute: (CommandSourceStack, String?) -> Int,
-    ): LiteralArgumentBuilder<CommandSourceStack> {
-        node.executes { ctx -> onExecute(ctx.source, null) }
-        return if (allowMultiple) {
-            node.then(
-                argument(CUE_ARGUMENT, StringArgumentType.greedyString())
-                    .suggests(::suggestShowcaseCueList)
-                    .executes { ctx -> onExecute(ctx.source, StringArgumentType.getString(ctx, CUE_ARGUMENT)) },
-            )
-        } else {
-            node.then(
-                argument(CUE_ARGUMENT, ResourceLocationArgument.id())
-                    .suggests(::suggestSingleShowcaseCue)
-                    .executes { ctx -> onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) },
-            )
-        }
-    }
-
-    /**
-     * 列出單一展示理由的 Tab 補全候選。
-     *
-     * @param context 指令情境，目前不參與候選篩選。
-     * @param builder 接收補全候選的建構器。
-     * @return 非同步補全結果。
-     */
-    private fun suggestSingleShowcaseCue(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-    ): CompletableFuture<Suggestions> = suggestShowcaseCues(context, builder, allowMultiple = false)
-
-    /**
-     * 補全逗號分隔展示理由清單的最後一段。
-     *
-     * @param context 指令情境，目前不參與候選篩選。
-     * @param builder 接收補全候選的建構器。
-     * @return 保留已輸入前綴的非同步補全結果。
-     */
-    private fun suggestShowcaseCueList(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-    ): CompletableFuture<Suggestions> = suggestShowcaseCues(context, builder, allowMultiple = true)
-
-    /**
-     * 從正式登錄表建立展示理由補全，不另維護識別碼清單。
-     *
-     * @param context 指令情境，目前不參與候選篩選。
-     * @param builder 含未完成輸入的補全建構器。
-     * @param allowMultiple 是否只補全逗號清單的最後一段。
-     * @return 非同步補全結果。
-     */
-    private fun suggestShowcaseCues(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-        allowMultiple: Boolean,
-    ): CompletableFuture<Suggestions> {
-        buildShowcaseCueSuggestions(builder.remaining, showcaseRegistry.cueKeys, allowMultiple).forEach(builder::suggest)
-        return builder.buildFuture()
-    }
-
-    /**
-     * 補全 TNT 演出時間線可跳轉的固定階段。
-     *
-     * @param context 指令情境，目前不參與候選篩選。
-     * @param builder 含未完成階段名稱的補全建構器。
-     * @return 非同步補全結果。
-     */
-    private fun suggestShowcasePhases(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-    ): CompletableFuture<Suggestions> {
-        SHOWCASE_PHASES.filter { it.startsWith(builder.remaining, ignoreCase = true) }.forEach(builder::suggest)
-        return builder.buildFuture()
-    }
-
-    /**
-     * 補全此預覽工具允許的副露組數。上限涵蓋五組副露的版面驗證，不代表標準日麻規則上限。
-     *
-     * @param context 指令情境，目前不參與候選篩選。
-     * @param builder 接收組數候選的補全建構器。
-     * @return 非同步補全結果。
-     */
-    private fun suggestDebugMeldCounts(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-    ): CompletableFuture<Suggestions> {
-        (1..MAX_DEBUG_MELD_COUNT).forEach(builder::suggest)
-        return builder.buildFuture()
-    }
-
-    /**
-     * 補全已登記的途中流局原因，排除另有入口的一般流局與九種九牌。
-     *
-     * @param context 指令情境，目前不參與候選篩選。
-     * @param builder 含未完成原因識別碼的補全建構器。
-     * @return 依識別碼排序的非同步補全結果。
-     */
-    private fun suggestAbortiveDrawReasons(
-        context: CommandContext<CommandSourceStack>,
-        builder: SuggestionsBuilder,
-    ): CompletableFuture<Suggestions> {
-        exhaustiveDrawReasonDisplayNameRegistry.reasonIds
-            .asSequence()
-            .filterNot { it in NON_ABORTIVE_DRAW_REASON_IDS }
-            .filter { it.startsWith(builder.remaining, ignoreCase = true) }
-            .sorted()
-            .forEach(builder::suggest)
-        return builder.buildFuture()
     }
 
     /**
@@ -1327,6 +967,407 @@ class DebugPresentationCommand(
     }
 
     /** 演出預覽的子指令名稱、引數名稱與取樣設定。 */
+    /**
+     * 程序常駐的演出預覽指令子樹。執行時以 [commands] 取得指令來源所屬存檔的 [DebugPresentationCommand]；
+     * 展示理由、階段、副露組數與中止流局原因的補全只用凍結的登記與固定值，沒有存檔時也可用。
+     *
+     * @property commands 執行時取得所屬存檔 debug 處理物件的查找。
+     * @property showcaseRegistry 列舉可用的 showcase cue。
+     * @property exhaustiveDrawReasonDisplayNameRegistry 列舉可用的中止流局原因 ID。
+     * @property tilePreviewSupport 提供 `tile` 引數節點與牌面補全。
+     */
+    internal class Tree(
+        private val commands: DebugWorldCommands,
+        private val showcaseRegistry: WinCelebrationShowcaseRegistry,
+        private val exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
+        private val tilePreviewSupport: DebugTilePreviewSupport,
+    ) {
+        /**
+         * 讓節點執行時以所屬存檔的 [DebugPresentationCommand] 執行 [body]。
+         *
+         * @param T 指令節點型別。
+         * @param body 以處理物件與指令情境執行指令。
+         * @return 接好執行器的原節點。
+         */
+        private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.executesIn(body: DebugPresentationCommand.(CommandContext<CommandSourceStack>) -> Int): T = executes { context -> commands.execute(context.source) { it.presentation.body(context) } }
+
+        /**
+         * 加入可省略的 `tile` 引數，執行時以所屬存檔的 [DebugPresentationCommand] 執行 [body]。
+         *
+         * @param node 要擴充的指令節點。
+         * @param body 以處理物件、來源與可空牌面執行指令。
+         * @return 加入引數與執行回呼的原節點。
+         */
+        private fun tileArgumentIn(
+            node: LiteralArgumentBuilder<CommandSourceStack>,
+            body: DebugPresentationCommand.(CommandSourceStack, String?) -> Int,
+        ): LiteralArgumentBuilder<CommandSourceStack> = tilePreviewSupport.withOptionalTileArgument(node) { source, tile ->
+            commands.execute(source) { it.presentation.body(source, tile) }
+        }
+
+        /**
+         * 建立 `win <tsumo|ron> [tile]`：完整重播胡牌慶祝演出。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildWinCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(WIN_SUBCOMMAND)
+            .then(tileArgumentIn(literal(TSUMO_ARGUMENT)) { source, tileArg -> previewWin(source, isTsumo = true, tileArg) })
+            .then(tileArgumentIn(literal(RON_ARGUMENT)) { source, tileArg -> previewWin(source, isTsumo = false, tileArg) })
+
+        /**
+         * 建立 `showcase`：單家、多家、指定 cue、單一 phase 與含副露的鞘翅煙火預覽。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildShowcaseCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(SHOWCASE_SUBCOMMAND)
+            .then(
+                literal(MELDS_ARGUMENT)
+                    .executesIn { context -> previewMeldShowcase(context.source, listOf(MELD_SHOWCASE_CUE)) }
+                    .then(
+                        argument(WINNER_COUNT_ARGUMENT, IntegerArgumentType.integer(1, 3))
+                            .executesIn { context ->
+                                val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
+                                previewMeldShowcase(context.source, List(count) { MELD_SHOWCASE_CUE })
+                            }
+                            .then(
+                                argument(CUE_ARGUMENT, StringArgumentType.greedyString())
+                                    .suggests(::suggestShowcaseCueList)
+                                    .executesIn { context ->
+                                        val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
+                                        val supplied = StringArgumentType.getString(context, CUE_ARGUMENT).split(",").filter(String::isNotBlank)
+                                        previewMeldShowcase(context.source, expandShowcaseCues(supplied, count, MELD_SHOWCASE_CUE))
+                                    },
+                            ),
+                    ),
+            )
+            .then(
+                withOptionalCueArgument(literal(TSUMO_ARGUMENT), allowMultiple = false) { source, cue ->
+                    previewShowcase(source, isTsumo = true, listOf(cue ?: DEFAULT_SHOWCASE_CUE))
+                },
+            )
+            .then(
+                withOptionalCueArgument(literal(RON_ARGUMENT), allowMultiple = true) { source, cues ->
+                    previewShowcase(source, isTsumo = false, (cues ?: DEFAULT_SHOWCASE_CUE).split(",").take(3))
+                },
+            )
+            .then(
+                literal(MULTI_RON_ARGUMENT).then(
+                    argument(WINNER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 3))
+                        .executesIn { context ->
+                            val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
+                            previewShowcase(context.source, isTsumo = false, List(count) { DEFAULT_SHOWCASE_CUE })
+                        }
+                        .then(
+                            argument(CUE_ARGUMENT, StringArgumentType.greedyString())
+                                .suggests(::suggestShowcaseCueList)
+                                .executesIn { context ->
+                                    val count = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT)
+                                    val supplied = StringArgumentType.getString(context, CUE_ARGUMENT).split(",").filter(String::isNotBlank)
+                                    val cues = expandShowcaseCues(supplied, count, DEFAULT_SHOWCASE_CUE)
+                                    previewShowcase(context.source, isTsumo = false, cues)
+                                },
+                        ),
+                ),
+            )
+            .then(
+                literal(PHASE_ARGUMENT).then(
+                    argument(PHASE_NAME_ARGUMENT, StringArgumentType.word())
+                        .suggests(::suggestShowcasePhases)
+                        .executesIn { context -> previewShowcasePhase(context.source, StringArgumentType.getString(context, PHASE_NAME_ARGUMENT), DEFAULT_SHOWCASE_CUE) }
+                        .then(
+                            argument(CUE_ARGUMENT, ResourceLocationArgument.id())
+                                .suggests(::suggestSingleShowcaseCue)
+                                .executesIn { context ->
+                                    previewShowcasePhase(
+                                        source = context.source,
+                                        phase = StringArgumentType.getString(context, PHASE_NAME_ARGUMENT),
+                                        cue = ResourceLocationArgument.getId(context, CUE_ARGUMENT).toString(),
+                                    )
+                                },
+                        ),
+                ),
+            )
+
+        /**
+         * 建立 `exhaustive_draw_settlement`：`riichi` 底下日麻的一般、副露、九種九牌與分數變動預覽，以及不分規則、依流局原因 ID
+         * 預覽的中止流局。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildExhaustiveDrawSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(EXHAUSTIVE_DRAW_SETTLEMENT_SUBCOMMAND)
+            .then(buildRiichiExhaustiveDrawSettlementCommand())
+            .then(
+                literal(ABORTIVE_ARGUMENT).then(
+                    argument(REASON_ARGUMENT, ResourceLocationArgument.id())
+                        .suggests(::suggestAbortiveDrawReasons)
+                        .executesIn { context ->
+                            previewSettlement(context.source, ResourceLocationArgument.getId(context, REASON_ARGUMENT).toString(), 0)
+                        },
+                ),
+            )
+
+        /**
+         * 建立 `exhaustive_draw_settlement riichi`：日麻的一般、副露、九種九牌與分數變動預覽。
+         *
+         * @return 日麻流局結算預覽的子指令節點。
+         */
+        private fun buildRiichiExhaustiveDrawSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(RIICHI_ARGUMENT)
+            .then(
+                literal(NORMAL_ARGUMENT).then(
+                    argument(TENPAI_COUNT_ARGUMENT, IntegerArgumentType.integer(0, 4)).executesIn { context ->
+                        previewSettlement(
+                            source = context.source,
+                            reasonId = RiichiExhaustiveDrawReason.Normal.id,
+                            tenpaiCount = IntegerArgumentType.getInteger(context, TENPAI_COUNT_ARGUMENT),
+                        )
+                    }.then(
+                        argument(PLAYER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 4)).executesIn { context ->
+                            previewSettlement(
+                                source = context.source,
+                                reasonId = RiichiExhaustiveDrawReason.Normal.id,
+                                tenpaiCount = IntegerArgumentType.getInteger(context, TENPAI_COUNT_ARGUMENT),
+                                playerCount = IntegerArgumentType.getInteger(context, PLAYER_COUNT_ARGUMENT),
+                            )
+                        },
+                    ),
+                ),
+            )
+            .then(
+                literal(MELDS_ARGUMENT).then(
+                    argument(MELD_COUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_DEBUG_MELD_COUNT))
+                        .suggests(::suggestDebugMeldCounts)
+                        .executesIn { context ->
+                            previewSettlement(
+                                source = context.source,
+                                reasonId = RiichiExhaustiveDrawReason.Normal.id,
+                                tenpaiCount = 1,
+                                meldCount = IntegerArgumentType.getInteger(context, MELD_COUNT_ARGUMENT),
+                            )
+                        },
+                ),
+            )
+            .then(literal(KYUUSHU_ARGUMENT).executesIn { context -> previewSettlement(context.source, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id, 1, proof = true) })
+            .then(
+                literal(SCORE_ARGUMENT)
+                    .executesIn { context -> previewSettlement(context.source, RiichiExhaustiveDrawReason.Normal.id, 0, scoreDelta = DEFAULT_SCORE_DELTA) }
+                    .then(
+                        argument(SCORE_DELTA_ARGUMENT, IntegerArgumentType.integer(1)).executesIn { context ->
+                            previewSettlement(
+                                source = context.source,
+                                reasonId = RiichiExhaustiveDrawReason.Normal.id,
+                                tenpaiCount = 0,
+                                scoreDelta = IntegerArgumentType.getInteger(context, SCORE_DELTA_ARGUMENT),
+                            )
+                        },
+                    ),
+            )
+
+        /**
+         * 建立 `win_settlement`：`riichi` 底下日麻的自摸、榮和（可指定贏家數）、役滿、包牌役滿與流局滿貫，以及 `taiwan` 底下
+         * 台灣麻將的自摸、胡牌、八仙過海與七搶一的結算預覽。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildWinSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(WIN_SETTLEMENT_SUBCOMMAND)
+            .then(buildRiichiWinSettlementCommand())
+            .then(
+                TaiwanWinSettlementPreview.entries.fold(literal(TAIWAN_ARGUMENT)) { node, preview ->
+                    node.then(literal(preview.argument).executesIn { context -> previewTaiwanWinSettlement(context.source, preview) })
+                },
+            )
+
+        /**
+         * 建立 `win_settlement riichi`：日麻的自摸、榮和、役滿、包牌役滿與流局滿貫結算預覽。
+         *
+         * @return 日麻胡牌結算預覽的子指令節點。
+         */
+        private fun buildRiichiWinSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(RIICHI_ARGUMENT)
+            .then(literal(TSUMO_ARGUMENT).executesIn { context -> previewWinSettlement(context.source, WinSettlementPreview.TSUMO, 1) })
+            .then(
+                literal(RON_ARGUMENT)
+                    .executesIn { context -> previewWinSettlement(context.source, WinSettlementPreview.RON, 1) }
+                    .then(
+                        argument(WINNER_COUNT_ARGUMENT, IntegerArgumentType.integer(1, 3)).executesIn { context ->
+                            previewWinSettlement(
+                                source = context.source,
+                                preview = WinSettlementPreview.RON,
+                                winnerCount = IntegerArgumentType.getInteger(context, WINNER_COUNT_ARGUMENT),
+                            )
+                        },
+                    ),
+            )
+            .then(literal(YAKUMAN_ARGUMENT).executesIn { context -> previewWinSettlement(context.source, WinSettlementPreview.YAKUMAN, 1) })
+            .then(literal(PAO_ARGUMENT).executesIn { context -> previewWinSettlement(context.source, WinSettlementPreview.PAO, 1) })
+            .then(literal(NAGASHI_ARGUMENT).executesIn { context -> previewWinSettlement(context.source, WinSettlementPreview.NAGASHI, 1) })
+
+        /**
+         * 建立 `match_settlement`：終局排名揭曉預覽，可指定玩家數。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildMatchSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_SETTLEMENT_SUBCOMMAND)
+            .executesIn { context -> previewMatchSettlement(context.source, 4) }
+            .then(
+                argument(PLAYER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 4))
+                    .executesIn { context ->
+                        previewMatchSettlement(
+                            source = context.source,
+                            playerCount = IntegerArgumentType.getInteger(context, PLAYER_COUNT_ARGUMENT),
+                        )
+                    },
+            )
+
+        /**
+         * 建立 `continuing_win`：讀取或設定本桌胡牌後本局繼續的覆寫模式。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildContinuingWinCommand(): LiteralArgumentBuilder<CommandSourceStack> = DebugWinRoundContinuationMode.entries.fold(
+            initial = literal(CONTINUING_WIN_SUBCOMMAND)
+                .executesIn { context -> reportContinuingWinMode(context.source) },
+        ) { node, mode ->
+            node.then(
+                literal(mode.name.lowercase()).executesIn { context ->
+                    setContinuingWinMode(context.source, mode)
+                },
+            )
+        }
+
+        /**
+         * 建立 `win_showcase_override`：指定或清除本桌下一次胡牌演出的 cue。
+         *
+         * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
+         */
+        fun buildWinShowcaseOverrideCommand(): LiteralArgumentBuilder<CommandSourceStack> = withOptionalCueArgument(
+            node = literal(WIN_SHOWCASE_OVERRIDE_SUBCOMMAND).then(
+                literal(CLEAR_ARGUMENT).executesIn { context -> clearWinShowcaseOverride(context.source) },
+            ),
+            allowMultiple = false,
+        ) { source, cue -> armWinShowcaseOverride(source, cue) }
+
+        /**
+         * 為演出指令加入可省略的展示理由引數。
+         *
+         * @param node 要擴充的指令節點。
+         * @param allowMultiple 是否接受逗號分隔清單，否則要求單一識別碼。
+         * @param onExecute 以這次存檔的處理物件、來源與可空引數執行指令的回呼。
+         * @return 加入引數與執行回呼的原節點。
+         */
+        private fun withOptionalCueArgument(
+            node: LiteralArgumentBuilder<CommandSourceStack>,
+            allowMultiple: Boolean,
+            onExecute: DebugPresentationCommand.(CommandSourceStack, String?) -> Int,
+        ): LiteralArgumentBuilder<CommandSourceStack> {
+            node.executes { ctx -> commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, null) } }
+            return if (allowMultiple) {
+                node.then(
+                    argument(CUE_ARGUMENT, StringArgumentType.greedyString())
+                        .suggests(::suggestShowcaseCueList)
+                        .executes { ctx -> commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, StringArgumentType.getString(ctx, CUE_ARGUMENT)) } },
+                )
+            } else {
+                node.then(
+                    argument(CUE_ARGUMENT, ResourceLocationArgument.id())
+                        .suggests(::suggestSingleShowcaseCue)
+                        .executes { ctx ->
+                            commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) }
+                        },
+                )
+            }
+        }
+
+        /**
+         * 列出單一展示理由的 Tab 補全候選。
+         *
+         * @param context 指令情境，目前不參與候選篩選。
+         * @param builder 接收補全候選的建構器。
+         * @return 非同步補全結果。
+         */
+        private fun suggestSingleShowcaseCue(
+            context: CommandContext<CommandSourceStack>,
+            builder: SuggestionsBuilder,
+        ): CompletableFuture<Suggestions> = suggestShowcaseCues(context, builder, allowMultiple = false)
+
+        /**
+         * 補全逗號分隔展示理由清單的最後一段。
+         *
+         * @param context 指令情境，目前不參與候選篩選。
+         * @param builder 接收補全候選的建構器。
+         * @return 保留已輸入前綴的非同步補全結果。
+         */
+        private fun suggestShowcaseCueList(
+            context: CommandContext<CommandSourceStack>,
+            builder: SuggestionsBuilder,
+        ): CompletableFuture<Suggestions> = suggestShowcaseCues(context, builder, allowMultiple = true)
+
+        /**
+         * 從正式登錄表建立展示理由補全，不另維護識別碼清單。
+         *
+         * @param context 指令情境，目前不參與候選篩選。
+         * @param builder 含未完成輸入的補全建構器。
+         * @param allowMultiple 是否只補全逗號清單的最後一段。
+         * @return 非同步補全結果。
+         */
+        private fun suggestShowcaseCues(
+            context: CommandContext<CommandSourceStack>,
+            builder: SuggestionsBuilder,
+            allowMultiple: Boolean,
+        ): CompletableFuture<Suggestions> {
+            buildShowcaseCueSuggestions(builder.remaining, showcaseRegistry.cueKeys, allowMultiple).forEach(builder::suggest)
+            return builder.buildFuture()
+        }
+
+        /**
+         * 補全 TNT 演出時間線可跳轉的固定階段。
+         *
+         * @param context 指令情境，目前不參與候選篩選。
+         * @param builder 含未完成階段名稱的補全建構器。
+         * @return 非同步補全結果。
+         */
+        private fun suggestShowcasePhases(
+            context: CommandContext<CommandSourceStack>,
+            builder: SuggestionsBuilder,
+        ): CompletableFuture<Suggestions> {
+            SHOWCASE_PHASES.filter { it.startsWith(builder.remaining, ignoreCase = true) }.forEach(builder::suggest)
+            return builder.buildFuture()
+        }
+
+        /**
+         * 補全此預覽工具允許的副露組數。上限涵蓋五組副露的版面驗證，不代表標準日麻規則上限。
+         *
+         * @param context 指令情境，目前不參與候選篩選。
+         * @param builder 接收組數候選的補全建構器。
+         * @return 非同步補全結果。
+         */
+        private fun suggestDebugMeldCounts(
+            context: CommandContext<CommandSourceStack>,
+            builder: SuggestionsBuilder,
+        ): CompletableFuture<Suggestions> {
+            (1..MAX_DEBUG_MELD_COUNT).forEach(builder::suggest)
+            return builder.buildFuture()
+        }
+
+        /**
+         * 補全已登記的途中流局原因，排除另有入口的一般流局與九種九牌。
+         *
+         * @param context 指令情境，目前不參與候選篩選。
+         * @param builder 含未完成原因識別碼的補全建構器。
+         * @return 依識別碼排序的非同步補全結果。
+         */
+        private fun suggestAbortiveDrawReasons(
+            context: CommandContext<CommandSourceStack>,
+            builder: SuggestionsBuilder,
+        ): CompletableFuture<Suggestions> {
+            exhaustiveDrawReasonDisplayNameRegistry.reasonIds
+                .asSequence()
+                .filterNot { it in NON_ABORTIVE_DRAW_REASON_IDS }
+                .filter { it.startsWith(builder.remaining, ignoreCase = true) }
+                .sorted()
+                .forEach(builder::suggest)
+            return builder.buildFuture()
+        }
+    }
+
     private companion object {
         /** `win` 子指令 literal。 */
         const val WIN_SUBCOMMAND: String = "win"

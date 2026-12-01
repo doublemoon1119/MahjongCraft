@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSync
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -41,20 +42,6 @@ class DebugRoundCommand(
     private val presentationPublisher: GamePresentationPublisher,
     private val playerTableScope: DebugPlayerTableScope,
 ) {
-    /**
-     * 建立操作換局與本場數的開發指令樹。
-     *
-     * @return 包含換局及本場數設定的指令節點。
-     */
-    fun buildRoundCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(ROUND_SUBCOMMAND)
-        .then(literal(NEXT_SUBCOMMAND).executes { context -> advanceToNextRound(context.source) })
-        .then(
-            literal(COMBO_SUBCOMMAND).then(
-                argument(COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_COMBO_COUNT, MAX_COMBO_COUNT))
-                    .executes { context -> setComboCount(context.source, IntegerArgumentType.getInteger(context, COUNT_ARGUMENT)) },
-            ),
-        )
-
     /**
      * 以流局結束本局，並登記換局讓正式流程接手開下一局。提交通知丟出的嚴重錯誤在換局登記完成後才丟出，
      * 見 [deferringCommitFailures]。
@@ -101,8 +88,25 @@ class DebugRoundCommand(
         presentationPublisher.publishTableSteps(tableId, listOf(TableStep(state, emptyList())))
     }
 
-    /** 換局開發指令的節點名稱與本場數範圍。 */
-    private companion object {
+    /** 程序常駐的指令子樹、節點名稱與本場數範圍。 */
+    internal companion object {
+        /**
+         * 建立操作換局與本場數的開發指令樹。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return 包含換局及本場數設定的指令節點。
+         */
+        fun buildRoundCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(ROUND_SUBCOMMAND)
+            .then(literal(NEXT_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.round.advanceToNextRound(context.source) } })
+            .then(
+                literal(COMBO_SUBCOMMAND).then(
+                    argument(COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_COMBO_COUNT, MAX_COMBO_COUNT))
+                        .executes { context ->
+                            commands.execute(context.source) { it.round.setComboCount(context.source, IntegerArgumentType.getInteger(context, COUNT_ARGUMENT)) }
+                        },
+                ),
+            )
+
         /** 換局測試指令的根 literal。 */
         const val ROUND_SUBCOMMAND: String = "round"
 

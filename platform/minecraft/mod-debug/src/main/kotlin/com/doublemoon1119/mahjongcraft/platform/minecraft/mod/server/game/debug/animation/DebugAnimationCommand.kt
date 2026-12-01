@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MeldActionPopupTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TileActionPopupKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
@@ -57,29 +58,6 @@ class DebugAnimationCommand(
     private val layoutFactory: DebugVirtualTableLayoutFactory,
     private val entityLifecycle: DebugPreviewEntityLifecycle,
 ) {
-    /** 建立 `dice` 子指令。省略參數時使用 [DEFAULT_DEBUG_DICE_COUNT]。 */
-    fun buildDiceCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(DICE_SUBCOMMAND)
-        .executes { ctx -> previewDice(ctx.source, DEFAULT_DEBUG_DICE_COUNT) }
-        .then(literal(TWO_DICE_ARGUMENT).executes { ctx -> previewDice(ctx.source, 2) })
-        .then(literal(THREE_DICE_ARGUMENT).executes { ctx -> previewDice(ctx.source, 3) })
-        .then(literal(MULTI_ROUND_ARGUMENT).executes { ctx -> previewMultiRoundDice(ctx.source) })
-
-    /** 建立 `deal [tile]` 子指令。 */
-    fun buildDealCommand(): LiteralArgumentBuilder<CommandSourceStack> = tilePreviewSupport.withOptionalTileArgument(literal(DEAL_SUBCOMMAND), ::previewDeal)
-
-    /** 建立 `draw [tile]` 子指令。 */
-    fun buildDrawCommand(): LiteralArgumentBuilder<CommandSourceStack> = tilePreviewSupport.withOptionalTileArgument(literal(DRAW_SUBCOMMAND), ::previewDraw)
-
-    /** 建立 `discard [tile]` 子指令。 */
-    fun buildDiscardCommand(): LiteralArgumentBuilder<CommandSourceStack> = tilePreviewSupport.withOptionalTileArgument(literal(DISCARD_SUBCOMMAND), ::previewDiscard)
-
-    /** 建立 `meld <chi|pon|kan|added_kan> [tile]` 子指令。 */
-    fun buildMeldCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(MELD_SUBCOMMAND)
-        .then(tilePreviewSupport.withOptionalTileArgument(literal(CHI_ARGUMENT)) { source, tileArg -> previewMeld(source, MeldType.Chi, tileArg) })
-        .then(tilePreviewSupport.withOptionalTileArgument(literal(PON_ARGUMENT)) { source, tileArg -> previewMeld(source, MeldType.Pon, tileArg) })
-        .then(tilePreviewSupport.withOptionalTileArgument(literal(KAN_ARGUMENT)) { source, tileArg -> previewMeld(source, MeldType.OpenKan, tileArg) })
-        .then(tilePreviewSupport.withOptionalTileArgument(literal(ADDED_KAN_ARGUMENT)) { source, tileArg -> previewAddedKanMeld(source, tileArg) })
-
     /**
      * `dice [2|3]`：臨時生成完整桌面骰子與聚合結果面板，結束後自行清除。
      *
@@ -419,7 +397,76 @@ class DebugAnimationCommand(
         return COMMAND_SUCCESS
     }
 
+    /** 程序常駐的指令子樹、節點名稱與預覽常數。 */
     companion object {
+        /**
+         * 建立 `dice` 子指令。省略參數時使用 [DEFAULT_DEBUG_DICE_COUNT]。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return `dice` 指令節點。
+         */
+        internal fun buildDiceCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(DICE_SUBCOMMAND)
+            .executes { ctx -> commands.execute(ctx.source) { it.animation.previewDice(ctx.source, DEFAULT_DEBUG_DICE_COUNT) } }
+            .then(literal(TWO_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.animation.previewDice(ctx.source, 2) } })
+            .then(literal(THREE_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.animation.previewDice(ctx.source, 3) } })
+            .then(literal(MULTI_ROUND_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.animation.previewMultiRoundDice(ctx.source) } })
+
+        /**
+         * 建立 `deal [tile]` 子指令。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @param tilePreview 提供牌面補全的共用支援。
+         * @return `deal` 指令節點。
+         */
+        internal fun buildDealCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DEAL_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.animation.previewDeal(source, tile) } }
+
+        /**
+         * 建立 `draw [tile]` 子指令。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @param tilePreview 提供牌面補全的共用支援。
+         * @return `draw` 指令節點。
+         */
+        internal fun buildDrawCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DRAW_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.animation.previewDraw(source, tile) } }
+
+        /**
+         * 建立 `discard [tile]` 子指令。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @param tilePreview 提供牌面補全的共用支援。
+         * @return `discard` 指令節點。
+         */
+        internal fun buildDiscardCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DISCARD_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.animation.previewDiscard(source, tile) } }
+
+        /**
+         * 建立 `meld <chi|pon|kan|added_kan> [tile]` 子指令。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @param tilePreview 提供牌面補全的共用支援。
+         * @return `meld` 指令節點。
+         */
+        internal fun buildMeldCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = literal(MELD_SUBCOMMAND)
+            .then(
+                tilePreview.withOptionalTileArgument(literal(CHI_ARGUMENT)) { source, tile ->
+                    commands.execute(source) { it.animation.previewMeld(source, MeldType.Chi, tile) }
+                },
+            )
+            .then(
+                tilePreview.withOptionalTileArgument(literal(PON_ARGUMENT)) { source, tile ->
+                    commands.execute(source) { it.animation.previewMeld(source, MeldType.Pon, tile) }
+                },
+            )
+            .then(
+                tilePreview.withOptionalTileArgument(literal(KAN_ARGUMENT)) { source, tile ->
+                    commands.execute(source) { it.animation.previewMeld(source, MeldType.OpenKan, tile) }
+                },
+            )
+            .then(
+                tilePreview.withOptionalTileArgument(literal(ADDED_KAN_ARGUMENT)) { source, tile ->
+                    commands.execute(source) { it.animation.previewAddedKanMeld(source, tile) }
+                },
+            )
+
         /** 預覽動作中代表座位玩家的固定識別碼。 */
         val PREVIEW_OWNER_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000001")
 

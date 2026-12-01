@@ -2,19 +2,46 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
+import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.internal.WinRoundContinuationChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import kotlinx.coroutines.runBlocking
 import net.minecraft.SharedConstants
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
@@ -25,13 +52,21 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.util.thread.BlockableEventLoop
 import net.minecraft.world.entity.Entity
 import org.koin.core.Koin
+import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.instance.ResolutionContext
 import org.koin.core.module.Module
+import org.koin.core.parameter.emptyParametersHolder
+import org.koin.core.qualifier.TypeQualifier
+import org.koin.core.registry.ScopeRegistry
+import org.koin.core.scope.Scope
 import sun.misc.Unsafe
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 import java.util.Queue
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.reflect.KClass
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -70,15 +105,121 @@ abstract class WorldRuntimeAssemblyContract {
         stopKoin()
     }
 
-    /** 正式組裝能解析入口服務組與程序層的路由物件。 */
+    /**
+     * 不開任何存檔時，根層的每一個定義都能建立；每次開啟存檔才有的服務在根層都無法解析。
+     *
+     * - 根層定義以 Koin 的定義清單逐一建立，包含之後新增的定義。
+     * - 無法解析的清單涵蓋入口服務組、權威狀態與快照、設定、位置索引、時鐘、牌譜寫入器、事件交付與開發工具回呼；
+     *   新增但未列入清單的存檔服務由盤點與評審負責。
+     */
     @Test
-    fun `the production graph provides the world entry services`() {
+    fun `the root graph builds without a world and holds no world services`() {
         val koin = startProduction()
 
-        koin.get<WorldEntryServices>()
-        koin.get<WorldEventRouter>()
+        val failures = rootDefinitionFailures(koin)
+
+        assertEquals(emptyMap(), failures)
         assertNull(koin.get<WorldRuntimeHolder>().find(allocate(DedicatedServer::class.java)))
+        assertEquals(emptyList(), WORLD_ONLY_TYPES.filter { type -> rootProvides(koin, type) }.map { it.simpleName })
     }
+
+    /** 經由實際的開存檔流程開啟後，scope 內的每一個定義與它的每一個介面別名都能建立，並且取得同一個物件。 */
+    @Test
+    fun `every world definition builds through the real opening`() {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val server = allocate(DedicatedServer::class.java)
+
+        loader.fire("onServerAboutToStart", server)
+        val scope = worldScope(koin, assertNotNull(koin.get<WorldRuntimeHolder>().find(server)))
+
+        assertEquals(emptyMap(), scopeDefinitionFailures(koin, scope))
+        assertSame(scope.get<GameRepository>(), scope.get<GameRepositoryImpl>())
+        assertSame(server, scope.get<MinecraftServer>())
+    }
+
+    /**
+     * 兩個存檔的 scope 互相隔離：同一個 scope 內取得同一個物件，不同 scope 各自一份；根層的定義兩邊相同。
+     * 快照庫一邊寫入，另一邊看不到。
+     */
+    @Test
+    fun `two world scopes keep their own objects`() {
+        val koin = startProduction()
+        val first = openScope(koin, "isolation-first")
+        val second = openScope(koin, "isolation-second")
+
+        assertSame(first.get<AuthoritativeStateStore>(), first.get<AuthoritativeStateStore>())
+        assertNotSame(first.get<AuthoritativeStateStore>(), second.get<AuthoritativeStateStore>())
+        assertNotSame(first.get<WorldEntryServices>(), second.get<WorldEntryServices>())
+        assertSame(first.get<MahjongModuleRegistry>(), second.get<MahjongModuleRegistry>())
+        assertNotSame(first.get<RoomSnapshotRepository>(), second.get<RoomSnapshotRepository>())
+        assertSame(first.get<RoomSnapshotRepository>(), first.get<RoomSnapshotRepositoryImpl>())
+        val roomId = Uuid.random()
+        val observerId = Uuid.random()
+        runBlocking {
+            first.get<RoomSnapshotRepository>().setSnapshot(observerId, roomSnapshot(roomId, observerId, canStart = false))
+            second.get<RoomSnapshotRepository>().setSnapshot(observerId, roomSnapshot(roomId, observerId, canStart = true))
+            first.get<RoomSnapshotRepository>().clearAll()
+
+            assertNull(first.get<RoomSnapshotRepository>().getSnapshot(roomId, observerId))
+            assertEquals(true, second.get<RoomSnapshotRepository>().getSnapshot(roomId, observerId)?.canStart)
+        }
+    }
+
+    /**
+     * 經由事件路由關閉存檔：stopping 與 stopped 的監聽器執行時 scope 仍在、可以取得存檔的物件；清理完成的通知送出時 scope 已關閉。
+     * 清理後，組裝時延後取得依賴的 AI 顯示名稱解析器仍可使用，不再向容器取物件。停止步驟失敗時後面的步驟照常執行，失敗平鋪合併。
+     */
+    @Test
+    fun `the world scope stays open through the stop events and closes before the notification`() {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val server = schedulingServer(ConcurrentLinkedQueue())
+        loader.fire("onServerAboutToStart", server)
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().find(server))
+        val scope = worldScope(koin, runtime)
+        val scopeId = scope.id
+        val names = scope.get<ServerAiPlayerDisplayNameResolver>()
+        val observed = mutableListOf<String>()
+        runtime.events.onServerStopping { observed += "stopping open ${koin.getScopeOrNull(scopeId) != null}" }
+        runtime.events.onServerStopped { observed += "stopped open ${koin.getScopeOrNull(scopeId) != null}" }
+        runtime.resources.onReleased { observed += "released open ${koin.getScopeOrNull(scopeId) != null}" }
+        runtime.services.serverHolder.set(server)
+
+        // 本體部分停止處理需要真實的世界，在略過建構的伺服器上會失敗；路由仍執行其餘監聽器並清理，最後才拋出。
+        val failure = assertFailsWith<InvocationTargetException> { loader.fire("onServerStopped", server) }
+
+        assertEquals(listOf("stopping open true", "stopped open true", "released open false"), observed)
+        // 關服收尾排在後面的同步步驟照常執行，不因前面的步驟失敗而跳過。
+        assertNull(runtime.services.serverHolder.current())
+        assertTrue(failure.targetException.suppressed.none { it is WorldFailureGroup }, "failures are flattened")
+        @Suppress("UNCHECKED_CAST") // 解析器以這個型別保存查詢。
+        val charactersForMatch = ServerAiPlayerDisplayNameResolver::class.java.getDeclaredField("charactersForMatch")
+            .apply { isAccessible = true }.get(names) as (Uuid) -> Map<Uuid, *>
+        assertEquals(emptyMap<Uuid, Any?>(), charactersForMatch(Uuid.random()))
+    }
+
+    /**
+     * 建立一份房間觀察者快照。
+     *
+     * @param roomId 房間。
+     * @param observerId 主持人與觀察者。
+     * @param canStart 用來分辨兩份快照的欄位。
+     * @return 快照。
+     */
+    private fun roomSnapshot(roomId: Uuid, observerId: Uuid, canStart: Boolean) = RoomSnapshot(
+        id = roomId,
+        hostId = observerId,
+        gameConfig = GameConfig(RiichiRuleConfig()),
+        playerIds = listOf(observerId),
+        readyPlayerIds = emptyList(),
+        aiPlayerIds = emptyList(),
+        canStart = canStart,
+        isHost = true,
+        isInRoom = true,
+    )
 
     /** Koin 把麻將凳 provider 與 [SeatProvider] 綁定到同一個物件，它的建構參數只有 [StoolSeatServiceLookup]，不含存檔的服務。 */
     @Test
@@ -173,7 +314,7 @@ abstract class WorldRuntimeAssemblyContract {
         val firstServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", firstServer)
         val first = assertNotNull(holder.find(firstServer))
-        assertTrue(holder.clear(first))
+        first.close(holder, WorldFailures())
         val secondServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", secondServer)
         val second = assertNotNull(holder.find(secondServer))
@@ -198,9 +339,12 @@ abstract class WorldRuntimeAssemblyContract {
         return listeners.map { listener -> checkNotNull(listener).javaClass.name.substringAfterLast('.').substringBefore('$') }
     }
 
-    /** 上一次漏收 stopped 時，下一次開啟先撤除殘留的執行環境；組裝途中失敗時查找表保持為空，之後仍能正常開啟。 */
+    /**
+     * 上一次漏收停止事件時，下一次開啟先撤除並清理殘留的執行環境；組裝在世界掛鉤的任一段失敗時，發布槽保持為空，這次的 scope
+     * 已關閉，原始例外照常往外傳，之後仍能正常開啟。
+     */
     @Test
-    fun `a failed assembly leaves no runtime and never reaches the stale one`() {
+    fun `a failed assembly cleans up its scope and never reaches the stale one`() {
         val koin = startProduction()
         val holder = koin.get<WorldRuntimeHolder>()
         val loader = CapturingServerEvents()
@@ -209,42 +353,188 @@ abstract class WorldRuntimeAssemblyContract {
         val staleServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", staleServer)
         val stale = assertNotNull(holder.find(staleServer))
+        val staleScopeId = checkNotNull(stale.resources.scopeId)
         val staleTicks = mutableListOf<Unit>()
         stale.events.onServerTickEnd { staleTicks += Unit }
 
-        tool.fail = true
-        val failedServer = allocate(DedicatedServer::class.java)
-        val failure = assertFailsWith<InvocationTargetException> { loader.fire("onServerAboutToStart", failedServer) }
-        assertTrue(failure.targetException is IllegalStateException)
-        assertNull(holder.find(failedServer))
-        loader.fire("onServerTickEnd", failedServer)
-        loader.fire("onServerStopped", failedServer)
+        FailingDevelopmentTool.Phase.entries.forEach { phase ->
+            tool.failIn = phase
+            val failedServer = allocate(DedicatedServer::class.java)
+            val failure = assertFailsWith<InvocationTargetException> { loader.fire("onServerAboutToStart", failedServer) }
+            assertEquals("Injected $phase failure", failure.targetException.message)
+            assertNull(holder.find(failedServer))
+            assertEquals(emptyList(), worldScopeIds(koin), "the $phase failure kept its scope")
+            loader.fire("onServerTickEnd", failedServer)
+            loader.fire("onServerStopped", failedServer)
+        }
         assertTrue(staleTicks.isEmpty())
+        assertTrue(stale.resources.isReleased)
+        assertNull(koin.getScopeOrNull(staleScopeId))
 
-        tool.fail = false
+        tool.failIn = null
         val nextServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", nextServer)
         assertNotSame(stale, assertNotNull(holder.find(nextServer)))
     }
 
-    /** 每次開啟存檔的事件登記與封包處理都是新的，不與上一次共用。 */
+    /** 發布前有競爭者先發布時，發布失敗的這次開啟清理自己的 scope；競爭者仍保持發布。 */
     @Test
-    fun `each world runtime gets its own event and packet registrations`() {
+    fun `a lost publication cleans up its own scope`() {
         val koin = startProduction()
-        val services = koin.get<WorldEntryServices>()
+        val holder = koin.get<WorldRuntimeHolder>()
+        val competitor = WorldRuntime(server = allocate(DedicatedServer::class.java), services = allocate(WorldEntryServices::class.java))
+        val scopeIds = mutableListOf<String>()
+        val lifecycle = WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()) { runtime ->
+            scopeIds += checkNotNull(runtime.resources.scopeId)
+            holder.publish(competitor)
+        }
+        val loader = CapturingServerEvents()
+        lifecycle.install(loader.events)
 
-        val first = WorldRuntime(server = allocate(DedicatedServer::class.java), services = services)
-        val second = WorldRuntime(server = allocate(DedicatedServer::class.java), services = services)
+        assertFailsWith<InvocationTargetException> { loader.fire("onServerAboutToStart", allocate(DedicatedServer::class.java)) }
+
+        assertSame(competitor, holder.find(competitor.server))
+        assertNull(koin.getScopeOrNull(scopeIds.single()))
+    }
+
+    /** 同一個伺服器的第二次開啟被拒絕，原本的執行環境不受影響。 */
+    @Test
+    fun `a second opening for the same server is ignored`() {
+        val koin = startProduction()
+        val holder = koin.get<WorldRuntimeHolder>()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val server = allocate(DedicatedServer::class.java)
+        loader.fire("onServerAboutToStart", server)
+        val opened = assertNotNull(holder.find(server))
+
+        loader.fire("onServerAboutToStart", server)
+
+        assertSame(opened, holder.find(server))
+        assertTrue(!opened.resources.isReleased)
+    }
+
+    /** 每次開啟存檔的事件登記、封包處理與服務都是新的，不與上一次共用。 */
+    @Test
+    fun `each world runtime gets its own registrations and services`() {
+        val koin = startProduction()
+        val holder = koin.get<WorldRuntimeHolder>()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val firstServer = allocate(DedicatedServer::class.java)
+        loader.fire("onServerAboutToStart", firstServer)
+        val first = assertNotNull(holder.find(firstServer))
+        first.close(holder, WorldFailures())
+        val secondServer = allocate(DedicatedServer::class.java)
+        loader.fire("onServerAboutToStart", secondServer)
+        val second = assertNotNull(holder.find(secondServer))
 
         assertNotSame(first.events, second.events)
         assertNotSame(first.packets, second.packets)
+        assertNotSame(first.services, second.services)
+        assertNotSame(first.services.gameRepository, second.services.gameRepository)
     }
 
-    /** @return 以正式伺服器模組啟動的 Koin。 */
+    /**
+     * 逐一建立根層的每一個定義。直接走 Koin 的定義表建立，不經以型別查找的入口：要逐一列出的型別只在執行時才知道。
+     *
+     * @param koin 容器。
+     * @return 建立失敗的項目與原因。全部成功時為空。
+     */
+    @OptIn(KoinInternalApi::class)
+    private fun rootDefinitionFailures(koin: Koin): Map<String, String> {
+        val root = koin.scopeRegistry.rootScope
+        return koin.instanceRegistry.instances
+            .filterValues { it.beanDefinition.scopeQualifier == root.scopeQualifier }
+            .mapNotNull { (key, factory) ->
+                val definition = factory.beanDefinition
+                runCatching { factory.get(ResolutionContext(koin.logger, root, definition.primaryType, definition.qualifier, emptyParametersHolder())) }
+                    .exceptionOrNull()?.let { key to it.toString() }
+            }
+            .toMap()
+    }
+
+    /**
+     * 判斷根層是否以主要型別或介面別名提供某個型別。
+     *
+     * @param koin 容器。
+     * @param type 型別。
+     * @return 根層有提供時為 true。
+     */
+    @OptIn(KoinInternalApi::class)
+    private fun rootProvides(koin: Koin, type: KClass<*>): Boolean = koin.instanceRegistry.instances.values
+        .map { it.beanDefinition }
+        .filter { it.scopeQualifier == koin.scopeRegistry.rootScope.scopeQualifier }
+        .any { it.primaryType == type || type in it.secondaryTypes }
+
+    /**
+     * 逐一建立 scope 內的每一個定義，包含以介面別名登記的每一個項目；同一個定義在這個 scope 內只建立一個物件。
+     *
+     * 直接走 Koin 的定義表建立，不經以型別查找的入口：要逐一列出的型別只在執行時才知道。
+     *
+     * @param koin 容器。
+     * @param scope 這次開啟的 scope。
+     * @return 建立失敗或同一個定義得到不同物件的項目與原因。全部成功時為空。
+     */
+    @OptIn(KoinInternalApi::class)
+    private fun scopeDefinitionFailures(koin: Koin, scope: Scope): Map<String, String> {
+        val created = mutableMapOf<Any, Any?>()
+        return koin.instanceRegistry.instances
+            .filterValues { it.beanDefinition.scopeQualifier == TypeQualifier(WorldScope::class) }
+            .mapNotNull { (key, factory) ->
+                runCatching {
+                    val definition = factory.beanDefinition
+                    val instance = factory.get(ResolutionContext(koin.logger, scope, definition.primaryType, definition.qualifier, emptyParametersHolder()))
+                    val earlier = created.getOrPut(definition) { instance }
+                    check(earlier === instance) { "the definition built two objects in one scope" }
+                }.exceptionOrNull()?.let { key to it.toString() }
+            }
+            .toMap()
+    }
+
+    /**
+     * 不經開存檔流程建立一個 scope，來源物件已寫入胡牌後續判定。
+     *
+     * @param koin 容器。
+     * @param id scope ID。
+     * @return 新的 scope。
+     */
+    private fun openScope(koin: Koin, id: String): Scope {
+        val source = WorldScopeSource(allocate(DedicatedServer::class.java))
+        source.completeWinRoundContinuation(
+            resolution = WinRoundContinuationChain.of(registry = koin.get<WinRoundContinuationResolverRegistry>(), additional = emptyList()),
+        )
+        return koin.createScope<WorldScope>(scopeId = id, source = source)
+    }
+
+    /**
+     * 列出容器中仍保留的存檔 scope。
+     *
+     * @param koin 容器。
+     * @return 存檔 scope 的 ID。
+     */
+    @OptIn(KoinInternalApi::class)
+    private fun worldScopeIds(koin: Koin): List<String> {
+        // Koin 不公開保留中的 scope 清單，以它內部的欄位讀取。
+        @Suppress("UNCHECKED_CAST")
+        val scopes = ScopeRegistry::class.java.getDeclaredField("_scopes").apply { isAccessible = true }.get(koin.scopeRegistry) as Map<String, Scope>
+        return scopes.values.filter { it.scopeQualifier == TypeQualifier(WorldScope::class) }.map { it.id }
+    }
+
+    /**
+     * 取得開存檔流程為這次開啟建立的 scope。
+     *
+     * @param koin 容器。
+     * @param runtime 這次開啟的執行環境。
+     * @return 它的 scope。
+     */
+    private fun worldScope(koin: Koin, runtime: WorldRuntime): Scope = checkNotNull(koin.getScopeOrNull(checkNotNull(runtime.resources.scopeId)))
+
+    /** @return 以正式伺服器模組啟動的 Koin。胡牌後續的擴充登記已凍結，與本體初始化完成擴充登記後的狀態相同。 */
     protected fun startProduction(): Koin = startKoin {
         allowOverride(false)
         modules(serverModule())
-    }.koin
+    }.koin.also { it.get<WinRoundContinuationResolverRegistry>().freeze() }
 
     /**
      * 讓伺服器類別可以初始化。預設執行原版的初始化。
@@ -334,17 +624,27 @@ abstract class WorldRuntimeAssemblyContract {
         fun receiver(channel: C2SChannel<*>): (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit = receivers.getValue(channel.channelId)
     }
 
-    /** 開發工具的世界掛鉤；[fail] 為 true 時在組裝途中丟例外。 */
+    /** 開發工具的世界掛鉤；[failIn] 指定的那一段丟例外。 */
     private class FailingDevelopmentTool : MahjongCraftDevelopmentEntrypoint {
-        /** 下一次組裝是否失敗。 */
-        var fail: Boolean = false
+        /** 組裝的兩段。 */
+        enum class Phase {
+            /** 第一段。 */
+            PREPARE,
+
+            /** 第二段。 */
+            INITIALIZE,
+        }
+
+        /** 下一次組裝要失敗的那一段。不失敗時為 null。 */
+        var failIn: Phase? = null
 
         override fun koinModules(): List<Module> = emptyList()
 
         override fun initialize(koin: Koin, events: ServerEvents) = Unit
 
-        override fun initializeWorld(runtime: WorldRuntime, koin: Koin) {
-            check(!fail) { "Injected world assembly failure" }
+        override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
+            check(failIn != Phase.PREPARE) { "Injected PREPARE failure" }
+            return DevelopmentWorldHook { _, _ -> check(failIn != Phase.INITIALIZE) { "Injected INITIALIZE failure" } }
         }
     }
 
@@ -375,5 +675,28 @@ abstract class WorldRuntimeAssemblyContract {
                     .invoke(listener, *arguments)
             }
         }
+    }
+
+    /** 只屬於每次開啟存檔的型別。 */
+    private companion object {
+        /** 在根層必須無法解析的存檔服務，含介面別名。 */
+        val WORLD_ONLY_TYPES: List<KClass<*>> = listOf(
+            WorldEntryServices::class,
+            AuthoritativeStateStore::class,
+            GameRepository::class,
+            GameSnapshotRepository::class,
+            RoomSnapshotRepository::class,
+            ServerSessionStateCleaner::class,
+            MinecraftServerConfigState::class,
+            TableLocationRegistry::class,
+            MonotonicClock::class,
+            AppCoroutineScope::class,
+            ServerHolder::class,
+            HistoryOutboxWriter::class,
+            CommittedFactsDispatcher::class,
+            TableEndListeners::class,
+            WinCelebrationRequestAdjusters::class,
+            MinecraftServer::class,
+        )
     }
 }

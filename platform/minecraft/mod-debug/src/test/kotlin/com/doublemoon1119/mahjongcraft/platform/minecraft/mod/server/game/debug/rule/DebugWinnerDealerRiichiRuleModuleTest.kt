@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugWinnerDealerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugWinnerDealerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -97,7 +96,7 @@ class DebugWinnerDealerRiichiRuleModuleTest {
     @Test
     fun `the config round trips through network and persistence formats`() {
         val config = DebugWinnerDealerRiichiRuleConfig(RiichiRuleConfig(redDoraCount = 0, useLocalYaku = true))
-        val debugExtension = DebugMahjongExtension(winRoundContinuationState = DebugWinRoundContinuationState())
+        val debugExtension = DebugMahjongExtension()
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
             registerBundledNetworkDtos()
             debugExtension.registerNetworkDtos(this)

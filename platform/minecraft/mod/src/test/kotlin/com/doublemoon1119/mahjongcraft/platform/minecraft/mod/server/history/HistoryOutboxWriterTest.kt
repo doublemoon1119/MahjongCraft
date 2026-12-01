@@ -248,6 +248,53 @@ class HistoryOutboxWriterTest {
         writer.detach()
     }
 
+    /**
+     * 存檔撤除發生在接上途中（卡在資料庫工作時）：工作返回後不發布連線，也解除開好的資料庫；撤除不可逆，之後的接上一律失敗。
+     */
+    @Test
+    fun `retiring during an attach never publishes the connection`() = runBlocking {
+        val coordinator = HistoryRetentionCoordinator()
+        val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
+        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Default) {
+            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                holding.complete(Unit)
+                release.await()
+            }
+        }
+        holding.await()
+        val attaching = async(Dispatchers.Default) { writer.attach(path) }
+        withTimeout(5.seconds) {
+            while (writer.currentSessionId == null) delay(10.milliseconds)
+        }
+
+        withTimeout(1.seconds) { writer.retire() }
+        release.complete(Unit)
+        holder.join()
+
+        assertFalse(attaching.await())
+        assertFalse(writer.status().databaseConnected)
+        assertFalse(writer.attach(path))
+        assertNull(writer.currentSessionId)
+    }
+
+    /** 已接上的 writer 撤除後不再連線，撤除可重複呼叫，之後也不能再接上。 */
+    @Test
+    fun `a retired writer stays disconnected`() = runBlocking {
+        val writer = writer(AuthoritativeStateStore())
+        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+        assertTrue(writer.attach(path))
+
+        writer.retire()
+        assertNull(writer.currentSessionId)
+        writer.retire()
+
+        assertFalse(writer.status().databaseConnected)
+        assertFalse(writer.attach(path))
+    }
+
     /** 不做最後寫入直接結束 session 後，writer 可以重新接上。 */
     @Test
     fun `a released session can be attached again`() = runBlocking {

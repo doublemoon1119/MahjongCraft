@@ -16,12 +16,15 @@ import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
@@ -35,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCo
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -46,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegis
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -65,6 +70,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
@@ -74,6 +80,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSet
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
@@ -94,6 +101,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.BuiltInDefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.isSingletonCreated
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.BuiltInSeatProviderIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
@@ -103,6 +111,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Orpha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
@@ -129,17 +138,25 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import net.minecraft.SharedConstants
+import net.minecraft.server.Bootstrap
+import net.minecraft.server.dedicated.DedicatedServer
+import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.scope.Scope
+import sun.misc.Unsafe
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 驗證獨立伺服器與客戶端的 Koin 依賴完整、互相隔離，且擴充登記完成後凍結。 */
 class FabricApplicationModuleTest {
@@ -361,37 +378,38 @@ class FabricApplicationModuleTest {
         val tablePropKindRegistry = koin.get<TablePropKindRegistry>()
         assertTrue(tablePropKindRegistry.find(BuiltInTablePropKinds.SCORING_STICK) != null)
         assertTrue(tablePropKindRegistry.isFrozen)
-        koin.get<TablePropPresenter>()
-        koin.get<GameFlowCoordinator>()
-        koin.get<GameEventPublisher>()
-        koin.get<DecisionTimerUpdatePublisher>()
-        koin.get<RoomEventPublisher>()
-        assertTrue(koin.get<DefaultGameConfigProvider>() is BuiltInDefaultGameConfigProvider)
-        koin.get<MahjongTableRoomService>()
-        koin.get<ServerSessionStateCleaner>()
-        koin.get<ServerSessionStateRestorer>()
-        koin.get<AuthoritativeStatePersistenceCodec>()
-        koin.get<AuthoritativeStatePersistence>()
-        koin.get<TableLocationRegistry>()
-        koin.get<TableLocationPersistence>()
-        koin.get<OrphanedTableCleanupService>()
-        koin.get<TableLifecycleService>()
-        koin.get<TableLocationValidationService>()
-        koin.get<ServerLifecycleAppCoroutineScope>()
-        koin.get<DecisionTimerScheduler>()
-        koin.get<GetPlayerDecisionOptionsUseCase>()
-        koin.get<GameActionCandidateResolver>()
-        koin.get<PlayerDecisionPromptFactory>()
-        koin.get<MahjongTileCollisionService>()
-        koin.get<MahjongDiceRollPresenter>()
-        koin.get<MinecraftServerConfigState>()
-        koin.get<ServerConfigManager>()
-        koin.get<ServerConfigCommand>()
+        val world = worldScope(koin)
+        world.get<TablePropPresenter>()
+        world.get<GameFlowCoordinator>()
+        world.get<GameEventPublisher>()
+        world.get<DecisionTimerUpdatePublisher>()
+        world.get<RoomEventPublisher>()
+        assertTrue(world.get<DefaultGameConfigProvider>() is BuiltInDefaultGameConfigProvider)
+        world.get<MahjongTableRoomService>()
+        world.get<ServerSessionStateCleaner>()
+        world.get<ServerSessionStateRestorer>()
+        world.get<AuthoritativeStatePersistenceCodec>()
+        world.get<AuthoritativeStatePersistence>()
+        world.get<TableLocationRegistry>()
+        world.get<TableLocationPersistence>()
+        world.get<OrphanedTableCleanupService>()
+        world.get<TableLifecycleService>()
+        world.get<TableLocationValidationService>()
+        world.get<ServerLifecycleAppCoroutineScope>()
+        world.get<DecisionTimerScheduler>()
+        world.get<GetPlayerDecisionOptionsUseCase>()
+        world.get<GameActionCandidateResolver>()
+        world.get<PlayerDecisionPromptFactory>()
+        world.get<MahjongTileCollisionService>()
+        world.get<MahjongDiceRollPresenter>()
+        world.get<MinecraftServerConfigState>()
+        world.get<ServerConfigManager>()
+        world.get<ServerConfigCommand>()
         assertNull(koin.getOrNull<ClientMahjongStateStore>())
         assertNull(koin.getOrNull<ClientDecisionTimerStateStore>())
     }
 
-    /** 驗證 registry 集合只包裝既有 single，並保留 single 與 factory 的生命週期。 */
+    /** 驗證 registry 集合只包裝既有 single；存檔的服務在同一個存檔內是同一份，不同存檔各自一份。 */
     @Test
     fun `server graph preserves registry identity and service lifetimes`() {
         val koin = startKoin {
@@ -445,25 +463,27 @@ class FabricApplicationModuleTest {
         assertSame(koin.get<GameConfigPresentationRegistry>(), presentation.gameConfigPresentationRegistry)
         assertSame(koin.get<GameAchievementResolverRegistry>(), presentation.gameAchievementResolverRegistry)
 
-        assertSame(koin.get<AiDecisionExecutor>(), koin.get<AiDecisionExecutor>())
-        assertSame(koin.get<AutomatedAdvanceManager>(), koin.get<AutomatedAdvanceManager>())
-        assertSame(koin.get<AuthoritativeStateStore>(), koin.get<AuthoritativeStateStore>())
-        assertSame(koin.get<GameRepository>(), koin.get<GameRepository>())
-        assertSame(koin.get<ServerLifecycleAppCoroutineScope>(), koin.get<ServerLifecycleAppCoroutineScope>())
+        val world = worldScope(koin)
+        assertSame(world.get<AiDecisionExecutor>(), world.get<AiDecisionExecutor>())
+        assertSame(world.get<AutomatedAdvanceManager>(), world.get<AutomatedAdvanceManager>())
+        assertSame(world.get<AuthoritativeStateStore>(), world.get<AuthoritativeStateStore>())
+        assertSame(world.get<GameRepository>(), world.get<GameRepository>())
+        assertSame(world.get<ServerLifecycleAppCoroutineScope>(), world.get<ServerLifecycleAppCoroutineScope>())
         assertSame(koin.get<RuntimeMetadata>(), koin.get<RuntimeMetadata>())
         assertSame(koin.get<MinecraftEnvironment>(), koin.get<MinecraftEnvironment>())
-        assertSame(koin.get<TableLocationRegistry>(), koin.get<TableLocationRegistry>())
-        assertSame(koin.get<MinecraftServerConfigState>(), koin.get<MinecraftServerConfigState>())
+        assertSame(world.get<TableLocationRegistry>(), world.get<TableLocationRegistry>())
+        assertSame(world.get<MinecraftServerConfigState>(), world.get<MinecraftServerConfigState>())
         assertSame(koin.get<GameConfigPresentationResolver>(), koin.get<GameConfigPresentationResolver>())
-        assertSame(koin.get<ServerHolder>(), koin.get<ServerHolder>())
+        assertSame(world.get<ServerHolder>(), world.get<ServerHolder>())
         assertIs<AiStrategyDisplayNameRegistryImpl>(koin.get<AiStrategyDisplayNameRegistry>())
         assertIs<RuleModuleDisplayNameRegistryImpl>(koin.get<RuleModuleDisplayNameRegistry>())
         assertIs<TileDisplayNameRegistryImpl>(koin.get<TileDisplayNameRegistry>())
-        assertTrue(koin.get<GameFlowCoordinator>() !== koin.get<GameFlowCoordinator>())
-        assertTrue(koin.get<GetPlayerDecisionOptionsUseCase>() !== koin.get<GetPlayerDecisionOptionsUseCase>())
+        assertSame(world.get<GameFlowCoordinator>(), world.get<GameFlowCoordinator>())
+        assertSame(world.get<GetPlayerDecisionOptionsUseCase>(), world.get<GetPlayerDecisionOptionsUseCase>())
+        assertNotSame(world.get<GameRepository>(), worldScope(koin).get<GameRepository>())
     }
 
-    /** 驗證客戶端依賴同時提供整合式伺服器服務與客戶端狀態儲存。 */
+    /** 驗證客戶端依賴同時提供整合式伺服器服務與客戶端狀態儲存；客戶端的時鐘跟著客戶端，存檔的時鐘跟著伺服器 tick。 */
     @Test
     fun `client graph resolves integrated server services and client stores`() {
         val koin = startKoin {
@@ -471,7 +491,9 @@ class FabricApplicationModuleTest {
             modules(fabricServerModule, modClientModule)
         }.koin
 
-        koin.get<GameFlowCoordinator>()
+        worldScope(koin).get<GameFlowCoordinator>()
+        assertIs<PauseAwareClientMonotonicClock>(koin.get<MonotonicClock>())
+        assertIs<TickMonotonicClock>(worldScope(koin).get<MonotonicClock>())
         koin.get<ClientMahjongStateStore>()
         koin.get<ClientDecisionTimerStateStore>()
         assertIs<IrisShadowPassProbe>(koin.get<ShadowPassProbe>())
@@ -495,9 +517,29 @@ class FabricApplicationModuleTest {
             modules(fabricServerModule, modClientModule)
         }.koin
 
-        assertSame(koin.get<BuiltInDefaultGameConfigProvider>(), koin.get<DefaultGameConfigProvider>())
+        val world = worldScope(koin)
+        assertSame(world.get<BuiltInDefaultGameConfigProvider>(), world.get<DefaultGameConfigProvider>())
         assertSame(koin.get<MahjongStoolSeatProvider>(), koin.get<SeatProvider<*, *>>())
         assertSame(koin.get<ClientCoroutineScope>(), koin.get<CoroutineScope>())
         assertSame(koin.get<ClientThreadCoroutineDispatcher>(), koin.get<CoroutineDispatcher>())
+    }
+
+    /**
+     * 建立一個存檔 scope，來源物件帶一個略過建構的伺服器與不判定任何情況的胡牌後續判定。
+     *
+     * @param koin 已啟動的 Koin。
+     * @return 新的存檔 scope。
+     */
+    private fun worldScope(koin: Koin): Scope {
+        SharedConstants.tryDetectVersion()
+        Bootstrap.bootStrap()
+        val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
+        val source = WorldScopeSource(unsafe.allocateInstance(DedicatedServer::class.java) as DedicatedServer)
+        source.completeWinRoundContinuation(
+            resolution = object : WinRoundContinuationResolution {
+                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = WinRoundDirective.EndRound
+            },
+        )
+        return koin.createScope<WorldScope>(scopeId = "world-${Uuid.random()}", source = source)
     }
 }

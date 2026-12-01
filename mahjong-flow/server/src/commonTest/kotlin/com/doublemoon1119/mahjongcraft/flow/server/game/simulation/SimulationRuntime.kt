@@ -300,7 +300,7 @@ internal class SimulationRuntime(
         resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            resolverRegistry = WinRoundContinuationResolverRegistry().apply { freeze() },
+            resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
             snapshotSynchronizer = snapshotSynchronizer,
             ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
         ),

@@ -1,7 +1,15 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
 import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
@@ -11,6 +19,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.testLoaderM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.metadata.RuntimeMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.PlayerConnectionLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -26,7 +37,8 @@ class LoaderNeutralModuleTest {
     }
 
     /**
-     * 與載入器無關的 server 與 client 模組，只要再提供載入器資訊、擴充失敗判斷、方塊使用攔截與光影陰影判斷就能組出完整服務。
+     * 與載入器無關的 server 與 client 模組，只要再提供載入器資訊、擴充失敗判斷、方塊使用攔截與光影陰影判斷就能組出完整服務；
+     * 每個存檔的服務在存檔 scope 中建立。
      */
     @Test
     fun `loader neutral graphs only need loader bindings`() {
@@ -35,10 +47,18 @@ class LoaderNeutralModuleTest {
             modules(modServerModule, modClientModule, testLoaderModule)
         }.koin
 
-        koin.get<GameFlowCoordinator>()
-        koin.get<MahjongTableRoomService>()
-        koin.get<PlayerConnectionLifecycleService>()
-        koin.get<AiSeatPlacementService>()
+        val source = WorldScopeSource(WorldRuntimeTestSupport.server())
+        source.completeWinRoundContinuation(
+            resolution = object : WinRoundContinuationResolution {
+                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = WinRoundDirective.EndRound
+            },
+        )
+        val world = koin.createScope<WorldScope>(scopeId = "loader-neutral", source = source)
+        world.get<GameFlowCoordinator>()
+        world.get<MahjongTableRoomService>()
+        world.get<PlayerConnectionLifecycleService>()
+        world.get<AiSeatPlacementService>()
+        world.get<WorldEntryServices>()
         koin.get<CoreExtensionRegistries>()
         koin.get<MinecraftPresentationRegistries>()
         koin.get<RuntimeMetadata>()

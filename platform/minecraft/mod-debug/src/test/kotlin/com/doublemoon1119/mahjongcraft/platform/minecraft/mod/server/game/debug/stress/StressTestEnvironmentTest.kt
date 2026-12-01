@@ -86,6 +86,43 @@ class StressTestEnvironmentTest {
         assertFalse(path.exists(), "Encoding only must not create a database file.")
     }
 
+    /** 放棄只編碼的環境時，背景工作立即停止：之後產生的待寫事件不再被編碼移除。 */
+    @Test
+    fun `abandoning stops the encoding work`() = runBlocking {
+        val environment = assertNotNull(factory().openAt(databasePath(), StressHistoryMode.ENCODE))
+        try {
+            environment.abandon()
+            environment.abandon()
+            val runtime = HeadlessFlowHistoryRuntime.create(
+                scenario = HeadlessHistoryScenario.RIICHI_EAST,
+                registries = bundledHeadlessHistoryRegistries(),
+                store = environment.store,
+                decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
+            )
+            repeat(RUNNING_STEPS) { runtime.step() }
+            delay(500.milliseconds)
+
+            assertTrue(environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty())
+        } finally {
+            environment.closeAndDelete()
+        }
+    }
+
+    /** 放棄寫進資料庫的環境時，寫入器的 session 結束並解除連線，檔案仍可由刪除流程清掉。 */
+    @Test
+    fun `abandoning releases the stress database`() = runBlocking {
+        val path = databasePath()
+        val environment = assertNotNull(factory().openAt(path, StressHistoryMode.WRITE))
+        try {
+            environment.abandon()
+
+            assertTrue(environment.historyFailed(), "An abandoned stress database must no longer be connected.")
+        } finally {
+            environment.closeAndDelete()
+        }
+        assertFalse(path.exists(), "Deleting the stress environment must remove its database file.")
+    }
+
     /** 不記錄模式下，對局不產生任何待寫事件。 */
     @Test
     fun `history off records nothing`() = runBlocking {
