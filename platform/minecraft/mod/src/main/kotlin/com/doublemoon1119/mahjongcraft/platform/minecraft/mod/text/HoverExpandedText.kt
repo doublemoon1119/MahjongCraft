@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentContents
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.MutableComponent
+import net.minecraft.network.chat.contents.TranslatableContents
 
 /**
  * 依指令來源調整訊息：玩家照原樣收到滑鼠提示。伺服器主控台、RCON 與指令方塊看不到提示，改收到 [withHoverTextExpanded] 的結果。
@@ -36,7 +37,7 @@ fun Component.withHoverTextExpanded(): MutableComponent = expand(node = this, in
 private fun expand(node: Component, inheritedHover: HoverEvent?, precedingText: String): MutableComponent {
     val hover = node.style.hoverEvent
     val ownsHover = hover != null && hover != inheritedHover
-    val copy = MutableComponent.create(node.contents).setStyle(node.style.withHoverEvent(null).withClickEvent(null))
+    val copy = MutableComponent.create(expandArguments(node.contents, hover ?: inheritedHover)).setStyle(node.style.withHoverEvent(null).withClickEvent(null))
     var lastText = ""
     node.siblings.forEach { child ->
         copy.append(expand(node = child, inheritedHover = hover ?: inheritedHover, precedingText = lastText))
@@ -45,6 +46,20 @@ private fun expand(node: Component, inheritedHover: HoverEvent?, precedingText: 
     val hoverText = hover?.getValue(HoverEvent.Action.SHOW_TEXT)
     if (!ownsHover || hoverText == null) return copy
     return Component.empty().append(copy).append(expandedHoverText(hoverText, label = node.string.trim().removeSurrounding("[", "]"), precedingText = precedingText))
+}
+
+/**
+ * 展開翻譯參數中的提示，例如放在翻譯句子中的 `[詳細資料]` 標籤。其他內容照原樣。
+ *
+ * @param contents 節點自己的內容。
+ * @param inheritedHover 這個節點或上層已展開的提示。參數帶著同一個提示時不再重複展開。
+ * @return 參數已展開的翻譯內容，或原本的內容。
+ */
+private fun expandArguments(contents: ComponentContents, inheritedHover: HoverEvent?): ComponentContents = if (contents is TranslatableContents) {
+    val args = contents.args.map { argument -> (argument as? Component)?.let { expand(node = it, inheritedHover = inheritedHover, precedingText = "") } ?: argument }
+    TranslatableContents(contents.key, contents.fallback, args.toTypedArray())
+} else {
+    contents
 }
 
 /**
