@@ -25,17 +25,17 @@ import net.minecraft.world.phys.shapes.VoxelShape
 /**
  * 使用 [design] 固定款式、水平朝向及其碰撞幾何的單方塊麻將凳。
  *
- * 右鍵即可坐下，不論手上拿著什麼。蹲下或正在騎乘時不坐下。凳子本身不保存牌局或座位狀態。
+ * 右鍵嘗試坐下，不論手上拿著什麼（例如座位被占用時不會坐下）。蹲下或正在騎乘時不處理。凳子本身不保存牌局或座位狀態。
  * 與原版可含水方塊相同，放在水源中會含水。
  *
  * @param settings Minecraft 方塊設定。
  * @property design 此方塊 registry ID 對應的固定凳子款式。
- * @property seatService 讓玩家坐上凳子的伺服器端入口。
+ * @property seatLookup 以凳子所在的伺服器世界查找所屬存檔的乘坐服務；查不到時不坐下。
  */
 class MahjongStoolBlock(
     settings: Properties,
     val design: MahjongStoolDesign,
-    private val seatService: MahjongStoolSeatService,
+    private val seatLookup: (ServerLevel) -> MahjongStoolSeatService?,
 ) : MahjongBlock(settings),
     SimpleWaterloggedBlock {
     init {
@@ -82,7 +82,7 @@ class MahjongStoolBlock(
         hit: BlockHitResult,
     ): InteractionResult {
         if (player.isShiftKeyDown || player.isPassenger) return InteractionResult.PASS
-        if (world is ServerLevel) seatService.sit(world, pos, player)
+        if (world is ServerLevel) seatLookup(world)?.sit(world, pos, player)
         return InteractionResult.sidedSuccess(world.isClientSide)
     }
 

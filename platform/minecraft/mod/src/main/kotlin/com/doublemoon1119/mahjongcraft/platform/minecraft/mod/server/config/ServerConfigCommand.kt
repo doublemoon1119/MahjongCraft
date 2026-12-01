@@ -1,13 +1,17 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configReloadFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
@@ -20,7 +24,9 @@ import net.minecraft.commands.Commands.literal
 import net.minecraft.network.chat.Component
 
 /**
- * 註冊限制管理員使用的 server config reload 與 show 指令。
+ * 限制管理員使用的 server config reload 與 show 指令在一個存檔中的處理。
+ *
+ * 指令樹由 [register] 在程序層登記，執行時才以指令來源找出所屬存檔的這個物件。
  *
  * @property configManager 伺服器設定載入與 reload 管理器。
  * @property mahjongTileCollisionService 將有效碰撞設定套用至麻將牌的服務。
@@ -37,35 +43,12 @@ class ServerConfigCommand(
     private val logger = mahjongCraftLogger(ServerConfigCommand::class)
 
     /**
-     * 將 `/mahjongcraft config reload|show` 加入指令分派器。
-     *
-     * 權限限制掛在 `config` 子節點而非 `mahjongcraft` 根節點，讓其他不需要管理員權限的
-     * `/mahjongcraft` 子指令（例如房間階段的玩家指令）可以共用同一個根節點註冊，不受這裡的權限
-     * 要求影響。
-     *
-     * @param events 提供指令登記時機的伺服器事件來源。
-     */
-    fun register(events: ServerEvents) {
-        events.onRegisterCommands { dispatcher ->
-            dispatcher.register(
-                literal(MinecraftModMetadata.MOD_ID)
-                    .then(
-                        literal("config")
-                            .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
-                            .then(literal("reload").executes { context -> reload(context.source) })
-                            .then(literal("show").executes { context -> show(context.source) }),
-                    ),
-            )
-        }
-    }
-
-    /**
      * 重新載入設定並向執行者回報結果。
      *
      * @param source 發起 reload 的管理員命令來源。
      * @return 表示已排程重新載入的成功結果碼，不代表設定已載入成功。
      */
-    private fun reload(source: CommandSourceStack): Int {
+    internal fun reload(source: CommandSourceStack): Int {
         scope.launch {
             val result = configManager.reload()
             withContext(dispatchers.main) { reportReload(source, result) }
@@ -113,7 +96,7 @@ class ServerConfigCommand(
      * @param source 發起 show 的管理員命令來源。
      * @return 訊息送出後的成功結果碼。
      */
-    private fun show(source: CommandSourceStack): Int {
+    internal fun show(source: CommandSourceStack): Int {
         logger.trace(
             "Effective server config hover displayedTo={} path={} config={}",
             source.textName,
@@ -129,15 +112,47 @@ class ServerConfigCommand(
         return COMMAND_SUCCESS
     }
 
-    /** 指令權限與 Brigadier 回傳值。 */
-    private companion object {
+    /** 程序層的指令樹登記、指令權限與 Brigadier 回傳值。 */
+    companion object {
         /** Minecraft operator level 2。 */
-        const val REQUIRED_PERMISSION_LEVEL: Int = 2
+        private const val REQUIRED_PERMISSION_LEVEL: Int = 2
 
         /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
+        private const val COMMAND_SUCCESS: Int = 1
 
         /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
+        private const val COMMAND_FAILURE: Int = 0
+
+        /**
+         * 將 `/mahjongcraft config reload|show` 加入每次建立的指令分派器。
+         *
+         * - 權限限制掛在 `config` 子節點而非 `mahjongcraft` 根節點，讓其他不需要管理員權限的 `/mahjongcraft` 子指令
+         *   （例如房間階段的玩家指令）可以共用同一個根節點註冊，不受這裡的權限要求影響。
+         * - 執行時以指令來源找出所屬存檔的 [ServerConfigCommand]。
+         *
+         * @param events 提供指令登記時機的伺服器事件來源。
+         * @param commands 以指令來源找出所屬存檔的查找。
+         */
+        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+            events.onRegisterCommands { dispatcher ->
+                dispatcher.register(
+                    literal(MinecraftModMetadata.MOD_ID)
+                        .then(
+                            literal("config")
+                                .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
+                                .then(
+                                    literal("reload").executes { context ->
+                                        commands.execute(context.source) { it.services.configCommand.reload(context.source) }
+                                    },
+                                )
+                                .then(
+                                    literal("show").executes { context ->
+                                        commands.execute(context.source) { it.services.configCommand.show(context.source) }
+                                    },
+                                ),
+                        ),
+                )
+            }
+        }
     }
 }

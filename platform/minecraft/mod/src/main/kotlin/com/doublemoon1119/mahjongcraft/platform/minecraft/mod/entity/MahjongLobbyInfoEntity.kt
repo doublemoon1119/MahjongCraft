@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
@@ -68,7 +69,7 @@ class MahjongLobbyInfoEntity(
         if (level().isClientSide) return
         if (!ownershipChecked) {
             ownershipChecked = true
-            if (ManagedEntityOwnership.isRoomGone(managedTableId)) return discard()
+            if (ManagedEntityOwnership.isRoomGone(level() as ServerLevel, managedTableId)) return discard()
         }
         if (tickCount % ORPHAN_CHECK_INTERVAL_TICKS != 0) return
         val expectedTableId = managedTableId ?: return discard()

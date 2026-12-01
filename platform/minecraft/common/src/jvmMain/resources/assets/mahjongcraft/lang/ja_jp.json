@@ -922,6 +922,7 @@
   "mahjongcraft.message.tile_suit_dot": "%s筒",
   "mahjongcraft.message.unsupported_game_action": "現在のルールではこの操作をサポートしていません",
   "mahjongcraft.message.wall_exhausted": "牌山が尽きました",
+  "mahjongcraft.message.world_not_ready": "現在、麻雀機能は使用できません",
   "mahjongcraft.player.unknown": "不明なプレイヤー",
   "mahjongcraft.riichi.action.chi": "チー",
   "mahjongcraft.riichi.action.chi.message": "チー %s",

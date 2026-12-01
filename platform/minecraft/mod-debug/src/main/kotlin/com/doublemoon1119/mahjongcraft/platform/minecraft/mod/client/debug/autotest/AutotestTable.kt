@@ -1,12 +1,11 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import net.minecraft.client.Minecraft
@@ -83,8 +82,7 @@ private const val OVERHEAD_PITCH = 52f
  */
 internal suspend fun AutotestContext.isTableBusy(): Boolean {
     val tableId = AutotestTable.tableId ?: return true
-    val tracker = GlobalContext.get().get<TablePresentationBusyTracker>()
-    return onServer { tracker.isBusy(tableId) }
+    return onServer { server -> AutotestWorldServices.services(server).presentationBusyTracker.isBusy(tableId) }
 }
 
 /**
@@ -104,7 +102,7 @@ internal suspend fun AutotestContext.waitUntilTableIdle(): Boolean = waitUntil(R
  */
 internal suspend fun AutotestContext.isGameReady(): Boolean {
     val tableId = AutotestTable.tableId ?: return false
-    val game = GlobalContext.get().get<GameRepository>().getGame(tableId) ?: return false
+    val game = AutotestWorldServices.services().gameRepository.getGame(tableId) ?: return false
     return !game.isMatchOver && game.pendingTransition == null && !isTableBusy()
 }
 
@@ -125,13 +123,13 @@ internal suspend fun AutotestContext.ensureGameRunning(): Boolean {
     val settled = waitUntil(READY_TIMEOUT) { isGameReady() || states.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.ROOM }
     if (!check("The table has a game or a room", settled)) return false
     // 對局在等待期間仍會繼續進行，是否要再開一場只看伺服器上的牌桌是不是已經回到房間。
-    val returnedToRoom = koin.get<RoomRepository>().getRoom(tableId) != null
+    val returnedToRoom = AutotestWorldServices.services().roomRepository.getRoom(tableId) != null
     if (returnedToRoom && !startNextMatchAtAnotherSeat(tableId)) return false
     client.setScreen(null)
     if (!check("The player is seated at the table", waitUntil(SYNC_TIMEOUT) { AutotestTable.isSeated(client) })) return false
     val atSeat = waitUntil(SYNC_TIMEOUT) { seatDistance(tableId)?.let { it <= SEAT_TOLERANCE } == true }
     if (!check("The player is at their seat", atSeat, "distance ${seatDistance(tableId)}")) return false
-    val aiCount = koin.get<GameRepository>().getGame(tableId)?.aiPlayerIds?.size
+    val aiCount = AutotestWorldServices.services().gameRepository.getGame(tableId)?.aiPlayerIds?.size
     val charactersPresent = waitUntil(SYNC_TIMEOUT) { botCount() == aiCount }
     if (!check("Every AI player has a character at the table", charactersPresent, "expected $aiCount, found ${botCount()}")) return false
     // 檢查期間對局會繼續進行，可以接受操作的狀態放在最後確認，緊接著下一個操作。
@@ -146,14 +144,13 @@ internal suspend fun AutotestContext.ensureGameRunning(): Boolean {
  */
 private suspend fun AutotestContext.startNextMatchAtAnotherSeat(tableId: Uuid): Boolean {
     val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
-    val koin = GlobalContext.get()
-    val previousSeats = koin.get<RoomRepository>().getRoom(tableId)?.playerIds
+    val previousSeats = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.playerIds
     if (!check("The room keeps the previous seat order", previousSeats != null && playerId in previousSeats)) return false
     val previousSeat = checkNotNull(previousSeats).indexOf(playerId)
     val seat = (previousSeat + 1) % previousSeats.size
     if (!runCheckedCommand("mahjongcraft debug room start $seat")) return false
     if (!check("A new match starts", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
-    val seated = koin.get<GameRepository>().getGame(tableId)?.tableState?.players?.indexOfFirst { it.id == playerId }
+    val seated = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players?.indexOfFirst { it.id == playerId }
     return check("The player moves from seat $previousSeat to seat $seat", seated == seat, "seat $seated")
 }
 
@@ -165,11 +162,14 @@ private suspend fun AutotestContext.startNextMatchAtAnotherSeat(tableId: Uuid): 
  */
 private suspend fun AutotestContext.seatDistance(tableId: Uuid): Double? {
     val playerId = checkNotNull(client.player).uuid
-    val koin = GlobalContext.get()
-    val roster = koin.get<GameRepository>().getGame(tableId)?.tableState?.players?.map { it.id } ?: return null
+    val runtime = AutotestWorldServices.runtime()
+    val roster = runtime.services.gameRepository.getGame(tableId)?.tableState?.players?.map { it.id } ?: return null
     val index = roster.indexOf(playerId.toKotlinUuid()).takeIf { it >= 0 } ?: return null
     return onServer { server ->
-        val seat = koin.get<SeatingSessionFactory>().prepare(tableId, roster)?.requests?.get(index)?.seat ?: return@onServer null
+        // 名單與座位必須來自同一次開服；已換成另一次開服時不計算。
+        val current = AutotestWorldServices.runtime(server)
+        if (current !== runtime) return@onServer null
+        val seat = current.services.seatingSessionFactory.prepare(tableId, roster)?.requests?.get(index)?.seat ?: return@onServer null
         val player = server.playerList.getPlayer(playerId) ?: return@onServer null
         hypot(player.x - seat.x, player.z - seat.z)
     }

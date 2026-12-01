@@ -922,6 +922,7 @@
   "mahjongcraft.message.tile_suit_dot": "%s筒",
   "mahjongcraft.message.unsupported_game_action": "目前规则不支持这个动作",
   "mahjongcraft.message.wall_exhausted": "牌墙已摸尽",
+  "mahjongcraft.message.world_not_ready": "目前无法使用麻将功能",
   "mahjongcraft.player.unknown": "未知玩家",
   "mahjongcraft.riichi.action.chi": "吃",
   "mahjongcraft.riichi.action.chi.message": "吃 %s",

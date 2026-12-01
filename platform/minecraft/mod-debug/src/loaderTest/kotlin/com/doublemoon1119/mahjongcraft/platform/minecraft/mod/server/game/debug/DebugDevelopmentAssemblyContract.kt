@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
@@ -13,10 +15,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundCo
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
@@ -28,10 +32,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.RegisteredHistoryGenerationRuntimeFactory
@@ -42,17 +52,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import net.minecraft.SharedConstants
+import net.minecraft.server.Bootstrap
+import net.minecraft.server.dedicated.DedicatedServer
 import org.koin.core.Koin
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
+import sun.misc.Unsafe
 import java.lang.reflect.Proxy
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -69,6 +84,26 @@ abstract class DebugDevelopmentAssemblyContract {
      * @return 包含本體與 debug 服務的 Koin 應用程式。
      */
     protected abstract fun debugServices(): KoinApplication
+
+    /**
+     * 讀取 debug 模組打包的模組資訊中，宣告給本體的開發工具類別。
+     *
+     * @return 依宣告順序的類別名稱。
+     */
+    protected abstract fun declaredDevelopmentEntrypoints(): List<String>
+
+    /**
+     * 打包的模組資訊宣告了 debug 的開發工具，而且本體能建立它。
+     *
+     * 本體只透過這份宣告找到開發工具；漏宣告時開存檔不會附加 debug 服務，也不會登記 debug 的 tick 工作。
+     */
+    @Test
+    fun `packaged metadata declares the debug development entrypoint`() {
+        val declared = declaredDevelopmentEntrypoints()
+
+        assertEquals(listOf(DebugDevelopmentEntrypoint::class.java.name), declared)
+        assertIs<MahjongCraftDevelopmentEntrypoint>(Class.forName(declared.single()).getDeclaredConstructor().newInstance())
+    }
 
     /** 每個測試結束後清除全域 Koin 容器。 */
     @AfterTest
@@ -221,6 +256,72 @@ abstract class DebugDevelopmentAssemblyContract {
         koin.get<DebugPlayerTableScope>()
     }
 
+    /** 每次開啟存檔時，進入點把 debug 服務組附加到該次的執行環境，不同存檔各自附加。 */
+    @Test
+    fun `development entrypoint attaches debug services to each world`() {
+        val koin = startKoin(debugServices()).koin
+        // 測試沒有載入器的啟動器，以非開發環境略過 tick 登記；這個案例只驗證附加的服務組。
+        val environment = object : MinecraftEnvironment {
+            override val isDevelopment: Boolean = false
+        }
+        koin.loadModules(listOf(module { single<MinecraftEnvironment> { environment } }), allowOverride = true)
+        val services = koin.get<WorldEntryServices>()
+        val first = WorldRuntime(server = allocate(DedicatedServer::class.java), services = services)
+        val second = WorldRuntime(server = allocate(DedicatedServer::class.java), services = services)
+
+        DebugDevelopmentEntrypoint().initializeWorld(first, koin)
+        DebugDevelopmentEntrypoint().initializeWorld(second, koin)
+
+        assertNotNull(first.attachment(DebugWorldServices.KEY))
+        assertNotNull(second.attachment(DebugWorldServices.KEY))
+    }
+
+    /** debug 的服務組合與正式組裝一樣提供每次開啟存檔需要的物件，且程序啟動時還沒有開啟中的存檔。 */
+    @Test
+    fun `the debug graph provides the world runtime objects`() {
+        val koin = startKoin(debugServices()).koin
+
+        koin.get<WorldEntryServices>()
+        koin.get<WorldEventRouter>()
+        koin.get<DebugWorldServices>()
+        assertNull(koin.get<WorldRuntimeHolder>().find(allocate(DedicatedServer::class.java)))
+    }
+
+    /**
+     * 開發環境開啟存檔時，進入點在這一次的存檔登記 debug 的 tick 工作：tick 結束時先清理到期的預覽，再更新壓力測試。
+     *
+     * - 兩項工作執行時都要用到真實的世界，測試無法觀察它們的效果，所以以監聽器所屬的類別辨認是哪一項工作。
+     * - 新建立的執行環境只有 debug 登記的監聽器。
+     */
+    @Test
+    fun `development entrypoint registers debug tick work on each world in order`() {
+        val koin = startKoin(debugServices()).koin
+        val environment = object : MinecraftEnvironment {
+            override val isDevelopment: Boolean = true
+        }
+        koin.loadModules(listOf(module { single<MinecraftEnvironment> { environment } }), allowOverride = true)
+        val first = WorldRuntime(server = allocate(DedicatedServer::class.java), services = koin.get())
+        val second = WorldRuntime(server = allocate(DedicatedServer::class.java), services = koin.get())
+
+        DebugDevelopmentEntrypoint().initializeWorld(first, koin)
+        DebugDevelopmentEntrypoint().initializeWorld(second, koin)
+
+        listOf(first, second).forEach { runtime ->
+            assertEquals(listOf(DebugPreviewEntityLifecycle::class.java.simpleName, StressTestController::class.java.simpleName), tickEndOwners(runtime))
+        }
+    }
+
+    /**
+     * 列出執行環境 tick 結束監聽器所屬的類別，依登記順序。
+     *
+     * @param runtime 執行環境。
+     * @return 類別的簡單名稱。
+     */
+    private fun tickEndOwners(runtime: WorldRuntime): List<String> {
+        val listeners = WorldServerEvents::class.java.getDeclaredField("tickEnd").apply { isAccessible = true }.get(runtime.events) as List<*>
+        return listeners.map { listener -> checkNotNull(listener).javaClass.name.substringAfterLast('.').substringBefore('$') }
+    }
+
     /** 進入點接上和牌展示調整與牌桌結束通知：沒有覆寫時請求不變，牌桌結束後清掉這桌的 debug 設定。 */
     @Test
     fun `development entrypoint connects showcase override and table end cleanup`() {
@@ -268,6 +369,30 @@ abstract class DebugDevelopmentAssemblyContract {
     }
 
     /**
+     * 讓伺服器類別可以初始化。預設執行原版的初始化。
+     *
+     * - Forge 的原版初始化需要載入器的事件系統，測試中無法執行；不初始化也能配置這些測試用到的伺服器物件，所以 Forge 覆寫成不做事。
+     * - NeoForge 的初始化會讀取載入器的模組清單，所以 NeoForge 先放一份空的清單再初始化。
+     */
+    protected open fun bootstrapMinecraft() {
+        SharedConstants.tryDetectVersion()
+        Bootstrap.bootStrap()
+    }
+
+    /**
+     * 配置一個不執行建構子的物件。這些測試只轉交它、不使用它。
+     *
+     * @param T 物件型別。
+     * @param type 物件類別。
+     * @return 空的物件。
+     */
+    private fun <T> allocate(type: Class<T>): T {
+        bootstrapMinecraft()
+        val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
+        return type.cast(unsafe.allocateInstance(type))
+    }
+
+    /**
      * 建立不應被使用的伺服器事件來源。任何登記都會丟出例外。
      *
      * @return 呼叫任何方法都丟出例外的 [ServerEvents]。
@@ -276,4 +401,29 @@ abstract class DebugDevelopmentAssemblyContract {
         ServerEvents::class.java.classLoader,
         arrayOf(ServerEvents::class.java),
     ) { _, method, _ -> error("Unexpected server event registration: ${method.name}") } as ServerEvents
+
+    /**
+     * 讀取 Forge 系列 `mods.toml` 中 debug 模組的屬性所宣告的開發工具。
+     *
+     * @param resource 模組資訊檔在 classpath 上的路徑。
+     * @return debug 屬性段中宣告的類別名稱；屬性段存在但沒有宣告時為空清單。
+     * @throws NoSuchElementException 找不到含 debug 屬性段的資源時。
+     * @throws IllegalArgumentException 含 debug 屬性段的資源超過一份時。
+     */
+    protected fun tomlDevelopmentEntrypoints(resource: String): List<String> {
+        val text = javaClass.classLoader.getResources(resource).toList()
+            .map { url -> url.readText() }
+            .single { "[modproperties.$DEBUG_MOD_ID]" in it }
+        val properties = text.substringAfter("[modproperties.$DEBUG_MOD_ID]").substringBefore("\n[")
+        return Regex("""^"${Regex.escape(DEVELOPMENT_ENTRYPOINT)}"\s*=\s*"([^"]+)"""", RegexOption.MULTILINE).findAll(properties).map { it.groupValues[1] }.toList()
+    }
+
+    /** debug 模組的識別碼與開發工具的宣告名稱。 */
+    protected companion object {
+        /** debug 模組打包後的模組識別碼。 */
+        const val DEBUG_MOD_ID: String = "mahjongcraft_debug"
+
+        /** 本體尋找開發工具時讀取的宣告名稱。 */
+        const val DEVELOPMENT_ENTRYPOINT: String = "mahjongcraft:development"
+    }
 }

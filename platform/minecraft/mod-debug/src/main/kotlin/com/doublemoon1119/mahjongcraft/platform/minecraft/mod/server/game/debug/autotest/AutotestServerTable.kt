@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
@@ -5,15 +7,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import net.minecraft.core.BlockPos
@@ -130,13 +130,13 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         /**
          * 替機器人開啟自動操作：自動摸切、自動和牌、不吃碰槓，與玩家在畫面上開啟相同。
          *
-         * @param koin 取得自動操作服務。
+         * @param world 所屬存檔的伺服器端服務。
          * @param game 機器人所在的牌局。
          * @param bot 機器人玩家。
          * @return 伺服器接受時為 true。
          */
-        suspend fun enableAutomaticControls(koin: Koin, game: Game, bot: ServerPlayer): Boolean {
-            val result = koin.get<AutomaticControlUpdateService>().invoke(
+        suspend fun enableAutomaticControls(world: WorldEntryServices, game: Game, bot: ServerPlayer): Boolean {
+            val result = world.automaticControlUpdates.invoke(
                 playerId = bot.playerId(),
                 request = AutomaticControlUpdateRequestDto(
                     requestId = "autotest-${Uuid.random()}",
@@ -145,18 +145,18 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
                     enabledControlIds = AUTOMATIC_CONTROLS,
                 ),
             )
-            return result != null && game.id.let { koin.get<GameRepository>().getGame(it) }?.enabledAutomaticControlIdsByPlayerId?.get(bot.playerId()) == AUTOMATIC_CONTROLS
+            return result != null && game.id.let { world.gameRepository.getGame(it) }?.enabledAutomaticControlIdsByPlayerId?.get(bot.playerId()) == AUTOMATIC_CONTROLS
         }
 
         /**
          * 這一場是否已經封存進牌譜。
          *
-         * @param koin 取得牌譜寫入元件。
+         * @param world 所屬存檔的伺服器端服務。
          * @param matchId 這一場的識別碼。
          * @return 已經封存時為 true。
          */
-        suspend fun isArchived(koin: Koin, matchId: Uuid): Boolean {
-            val writer = koin.get<HistoryOutboxWriter>()
+        suspend fun isArchived(world: WorldEntryServices, matchId: Uuid): Boolean {
+            val writer = world.historyWriter
             val sessionId = writer.currentSessionId ?: return false
             val receipt = writer.generationReceipt(setOf(matchId), sessionId) as? HistoryManagementResult.Success ?: return false
             return matchId.toString() in receipt.value.replayBytes
@@ -165,11 +165,11 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         /**
          * 牌桌是否在等待房間中，也就是沒有進行中的牌局。
          *
-         * @param koin 取得房間與牌局。
+         * @param world 所屬存檔的伺服器端服務。
          * @param tableId 牌桌識別碼。
          * @return 房間存在而且沒有牌局時為 true。
          */
-        suspend fun isWaitingRoom(koin: Koin, tableId: Uuid): Boolean = koin.get<RoomRepository>().getRoom(tableId) != null && koin.get<GameRepository>().getGame(tableId) == null
+        suspend fun isWaitingRoom(world: WorldEntryServices, tableId: Uuid): Boolean = world.roomRepository.getRoom(tableId) != null && world.gameRepository.getGame(tableId) == null
 
         /**
          * 牌局進度的摘要，重新讀回後應該完全相同。
@@ -196,19 +196,19 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         /**
          * 房間的牌局設定是否已經是指定的設定。
          *
-         * @param koin 取得房間。
+         * @param world 所屬存檔的伺服器端服務。
          * @param tableId 牌桌識別碼。
          * @param config 指定的設定。
          * @return 相同時為 true。
          */
-        suspend fun hasConfig(koin: Koin, tableId: Uuid, config: GameConfig): Boolean = koin.get<RoomRepository>().getRoom(tableId)?.gameConfig == config
+        suspend fun hasConfig(world: WorldEntryServices, tableId: Uuid, config: GameConfig): Boolean = world.roomRepository.getRoom(tableId)?.gameConfig == config
 
         /**
          * 房間服務。
          *
-         * @param koin 取得房間服務。
+         * @param world 所屬存檔的伺服器端服務。
          * @return 房間服務。
          */
-        fun rooms(koin: Koin): MahjongTableRoomService = koin.get()
+        fun rooms(world: WorldEntryServices): MahjongTableRoomService = world.roomService
     }
 }

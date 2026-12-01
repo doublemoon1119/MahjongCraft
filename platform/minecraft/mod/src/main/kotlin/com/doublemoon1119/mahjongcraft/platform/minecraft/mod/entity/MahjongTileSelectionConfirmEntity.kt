@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import kotlin.uuid.Uuid
@@ -91,7 +92,7 @@ class MahjongTileSelectionConfirmEntity(
         if (level().isClientSide) return
         if (ownershipChecked) return
         ownershipChecked = true
-        if (ManagedEntityOwnership.isGameGone(managedTableId)) discard()
+        if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) discard()
     }
 
     /** 純互動用途，不提供物理阻擋、不參與推擠。 */

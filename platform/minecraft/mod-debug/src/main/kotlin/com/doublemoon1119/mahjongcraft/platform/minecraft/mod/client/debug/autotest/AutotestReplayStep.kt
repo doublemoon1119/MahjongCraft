@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
 import net.minecraft.client.gui.screens.Screen
@@ -80,9 +80,8 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.generate(fixture: HistoryFixture): String? {
         if (!runCheckedCommand("mahjongcraft debug history fixture ${fixture.id}")) return null
-        val generator = GlobalContext.get().get<HistoryGenerationController>()
-        val finished = waitUntil(GENERATION_TIMEOUT) { generator.snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
-        val progress = generator.snapshot()
+        val finished = waitUntil(GENERATION_TIMEOUT) { historyGeneration().snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
+        val progress = historyGeneration().snapshot()
         val archived = progress?.archivedMatchIds?.singleOrNull()
         check("Fixture ${fixture.id} is generated and archived", finished && progress?.failure == null && archived != null, "progress $progress")
         return archived.takeIf { finished && progress?.failure == null }
@@ -335,6 +334,9 @@ internal object AutotestReplayStep : AutotestStep {
      * @return 牌譜畫面的開啟入口。
      */
     private fun historyScreens(): HistoryScreenController = GlobalContext.get().get<HistoryScreenController>()
+
+    /** @return 目前執行環境附加的測試牌譜產生器，每次呼叫都重新查找；沒有 [DebugWorldServices] 附屬時拋出例外。 */
+    private fun historyGeneration() = checkNotNull(AutotestWorldServices.runtime().attachment(DebugWorldServices.KEY)).historyGeneration
 
     /**
      * 回放中要看的一個步驟。

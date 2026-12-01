@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.includeResourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.includeSharedVersionSources
 import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.includeTestSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.modrinth
 import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestClientTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestServerTasks
@@ -93,6 +94,8 @@ includeSharedVersionSources()
 // 本模組，由 Loom 一起重新映射。
 includeResourcesOf(":minecraft_common", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.20.1_mod")
+// 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
+includeTestSourcesOf(":minecraft_v1.20.1_mod", "src/loaderTest/kotlin")
 
 // mod 模組的 access transformer 給 Forge 與 mod 模組自己編譯用；Fabric 讀自己的 access widener。
 tasks.processResources {

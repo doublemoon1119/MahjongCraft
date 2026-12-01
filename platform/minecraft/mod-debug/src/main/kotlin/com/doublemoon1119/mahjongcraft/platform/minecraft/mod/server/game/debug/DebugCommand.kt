@@ -81,11 +81,20 @@ class DebugCommand internal constructor(
      */
     fun register(events: ServerEvents) {
         if (!minecraftEnvironment.isDevelopment) return
-        entityLifecycle.registerTicking(events)
-        stressController.registerTicking(events)
         events.onRegisterCommands { dispatcher ->
             dispatcher.register(build())
         }
+    }
+
+    /**
+     * 在存檔登記臨時 entity 的到期清除與壓力測試的 tick 工作，只在開發環境登記。tick 結束時先清除到期的 entity，再推進壓力測試。
+     *
+     * @param events 這個存檔的伺服器事件登記。
+     */
+    fun registerTicking(events: ServerEvents) {
+        if (!minecraftEnvironment.isDevelopment) return
+        entityLifecycle.registerTicking(events)
+        stressController.registerTicking(events)
     }
 
     /** 建立保留既有 literal、權限與子指令順序的完整 debug 指令樹。 */

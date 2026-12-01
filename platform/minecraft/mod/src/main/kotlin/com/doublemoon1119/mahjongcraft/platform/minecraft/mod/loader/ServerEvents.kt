@@ -21,6 +21,13 @@ import net.minecraft.world.level.chunk.LevelChunk
  */
 interface ServerEvents {
     /**
+     * 伺服器即將載入世界、尚未建立任何維度之前。之後才會有出生點附近區塊、方塊實體與實體的載入事件。
+     *
+     * @param listener 收到即將啟動的伺服器。
+     */
+    fun onServerAboutToStart(listener: (MinecraftServer) -> Unit)
+
+    /**
      * 伺服器啟動完成、開始接受玩家之後。
      *
      * @param listener 收到啟動完成的伺服器。

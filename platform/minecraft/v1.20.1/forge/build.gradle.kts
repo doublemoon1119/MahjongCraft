@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.hideForgeDeprecationsOfVanillaApis
 import com.doublemoon1119.mahjongcraft.buildlogic.includeResourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.includeTestSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.kotlinForForge
 import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
 import com.doublemoon1119.mahjongcraft.buildlogic.modrinth
@@ -63,6 +64,8 @@ devMods {
 // 的 JAR 使用 Mojang 名稱，因此不直接依賴它的 JAR，而是把原始碼納入本模組，由 ModDevGradle 一起轉成 Forge 執行時的名稱。
 includeResourcesOf(":minecraft_common", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.20.1_mod")
+// 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
+includeTestSourcesOf(":minecraft_v1.20.1_mod", "src/loaderTest/kotlin")
 
 // 與 Fabric 共用的程式只能用原版寫法，不顯示 Forge 對原版寫法的過時警告。
 hideForgeDeprecationsOfVanillaApis()

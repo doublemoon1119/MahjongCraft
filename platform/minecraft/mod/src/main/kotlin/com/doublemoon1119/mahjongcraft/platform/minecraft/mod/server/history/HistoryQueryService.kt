@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
@@ -35,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRuleSe
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistorySummaryUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.ListHistoryUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
@@ -50,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketHandlers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -108,11 +112,12 @@ class HistoryQueryService(
     )
 
     /**
-     * 註冊有界要求與斷線清理，不提供歷史寫入操作。
+     * 在所屬存檔登記有界要求與斷線清理，不提供歷史寫入操作。
      *
-     * @param events 登記事件用的伺服器事件來源。
+     * @param events 這個存檔的伺服器事件登記。
+     * @param packets 這個存檔的客戶端→伺服器封包處理。
      */
-    fun register(events: ServerEvents) {
+    fun register(events: ServerEvents, packets: WorldPacketHandlers) {
         events.onServerStarted { server ->
             settingsServer = server
             settingsPublisher.start { interval ->
@@ -130,12 +135,12 @@ class HistoryQueryService(
             }
         }
         events.onPlayerJoin { player -> sendQuerySettings(player) }
-        MahjongChannels.historyListRequest.registerServerReceiver(json, ::receiveList)
-        MahjongChannels.historySummaryRequest.registerServerReceiver(json, ::receiveSummary)
-        MahjongChannels.historyRuleSettingsRequest.registerServerReceiver(json, ::receiveRuleSettings)
-        MahjongChannels.historyArchiveStatusRequest.registerServerReceiver(json, ::receiveArchiveStatus)
-        MahjongChannels.historyRoundEventsRequest.registerServerReceiver(json, ::receiveRoundEvents)
-        MahjongChannels.historyRoundStateRequest.registerServerReceiver(json, ::receiveRoundState)
+        packets.on(MahjongChannels.historyListRequest, ::receiveList)
+        packets.on(MahjongChannels.historySummaryRequest, ::receiveSummary)
+        packets.on(MahjongChannels.historyRuleSettingsRequest, ::receiveRuleSettings)
+        packets.on(MahjongChannels.historyArchiveStatusRequest, ::receiveArchiveStatus)
+        packets.on(MahjongChannels.historyRoundEventsRequest, ::receiveRoundEvents)
+        packets.on(MahjongChannels.historyRoundStateRequest, ::receiveRoundState)
         events.onPlayerDisconnect { player -> admission.remove(player.uuid.toKotlinUuid()) }
     }
 

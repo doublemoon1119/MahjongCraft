@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Mah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.copyBlockProperties
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
@@ -65,9 +66,9 @@ object ModBlocks {
      * 桌子與凳子都強制視為實心：細長或沒有碰撞的部件依形狀推算會被判定為不實心，水流會沖掉不實心的方塊。
      *
      * @param registrar 寫入登記表的方式。
-     * @param seatService 麻將凳乘坐服務。
+     * @param seatLookup 以伺服器世界找出所屬存檔的麻將凳乘坐服務。
      */
-    fun register(registrar: ModRegistrar, seatService: MahjongStoolSeatService) {
+    fun register(registrar: ModRegistrar, seatLookup: (ServerLevel) -> MahjongStoolSeatService?) {
         woodenMahjongTableEntry = registrar.registerTable(
             path = "wooden_mahjong_table",
             design = MahjongTableDesign.FOUR_LEG,
@@ -88,7 +89,7 @@ object ModBlocks {
                     .sound(SoundType.WOOD)
                     .forceSolidOn()
             },
-            seatService = seatService,
+            seatLookup = seatLookup,
         )
         plasticMahjongStoolEntry = registrar.registerStool(
             path = "plastic_mahjong_stool",
@@ -100,7 +101,7 @@ object ModBlocks {
                     .sound(SoundType.SCAFFOLDING)
                     .forceSolidOn()
             },
-            seatService = seatService,
+            seatLookup = seatLookup,
         )
         mahjongTableBlockEntityEntry = registrar.register(
             registry = Registries.BLOCK_ENTITY_TYPE,
@@ -138,19 +139,19 @@ object ModBlocks {
      * @param path 方塊 registry 路徑。
      * @param design 麻將凳外觀與碰撞設計。
      * @param settings 建立原版方塊設定的函式。
-     * @param seatService 乘客上下座服務。
+     * @param seatLookup 以伺服器世界找出所屬存檔的乘坐服務。
      * @return 登記完成後可讀取方塊的項目。
      */
     private fun ModRegistrar.registerStool(
         path: String,
         design: MahjongStoolDesign,
         settings: () -> BlockBehaviour.Properties,
-        seatService: MahjongStoolSeatService,
+        seatLookup: (ServerLevel) -> MahjongStoolSeatService?,
     ): RegisteredEntry<Block> = registerWithItem(path) {
         MahjongStoolBlock(
             settings = settings(),
             design = design,
-            seatService = seatService,
+            seatLookup = seatLookup,
         )
     }
 

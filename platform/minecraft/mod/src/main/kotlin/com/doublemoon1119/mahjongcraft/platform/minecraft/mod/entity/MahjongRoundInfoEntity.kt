@@ -1,17 +1,21 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
@@ -84,10 +88,11 @@ class MahjongRoundInfoEntity(
         if (level().isClientSide) return
         if (!ownershipChecked) {
             ownershipChecked = true
-            if (ManagedEntityOwnership.isGameGone(managedTableId)) return discard()
+            if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) return discard()
         }
         applyVisibility()
-        offlinePaused = managedTableId?.let(GlobalContext.get().get<OfflineMatchPause>()::isPaused) == true
+        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server)?.services
+        offlinePaused = managedTableId?.let { services?.offlineMatchPause?.isPaused(it) } == true
     }
 
     /** 純視覺物件，不提供物理阻擋、不參與推擠、不能被互動選取。 */
@@ -124,7 +129,8 @@ class MahjongRoundInfoEntity(
     override fun startSeenByPlayer(player: ServerPlayer) {
         super.startSeenByPlayer(player)
         val tableId = managedTableId ?: return
-        GlobalContext.get().get<SpectatorObservationService>().onStartedObserving(player.uuid.toKotlinUuid(), tableId)
+        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server)?.services?.spectatorObservation
+            ?.onStartedObserving(player.uuid.toKotlinUuid(), tableId)
     }
 
     /**
@@ -139,7 +145,8 @@ class MahjongRoundInfoEntity(
     override fun stopSeenByPlayer(player: ServerPlayer) {
         super.stopSeenByPlayer(player)
         val tableId = managedTableId ?: return
-        GlobalContext.get().get<SpectatorObservationService>().onStoppedObserving(player.uuid.toKotlinUuid(), tableId)
+        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server)?.services?.spectatorObservation
+            ?.onStoppedObserving(player.uuid.toKotlinUuid(), tableId)
     }
 
     /**

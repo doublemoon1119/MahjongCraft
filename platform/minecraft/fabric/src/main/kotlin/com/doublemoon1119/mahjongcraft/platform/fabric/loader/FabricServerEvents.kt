@@ -26,6 +26,11 @@ import net.minecraft.world.level.chunk.LevelChunk
 
 /** 以 Fabric API 的事件實作 [ServerEvents]。 */
 object FabricServerEvents : ServerEvents {
+    /** Fabric 的 `SERVER_STARTING` 在 `runServer` 呼叫 `initServer` 之前觸發，早於維度建立。 */
+    override fun onServerAboutToStart(listener: (MinecraftServer) -> Unit) {
+        ServerLifecycleEvents.SERVER_STARTING.register(listener)
+    }
+
     override fun onServerStarted(listener: (MinecraftServer) -> Unit) {
         ServerLifecycleEvents.SERVER_STARTED.register(listener)
     }

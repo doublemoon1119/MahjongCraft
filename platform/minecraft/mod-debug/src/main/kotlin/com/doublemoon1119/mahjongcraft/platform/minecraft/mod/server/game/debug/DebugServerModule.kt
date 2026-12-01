@@ -43,6 +43,7 @@ val debugServerModule: Module = module {
     single<DebugHistoryCommand>()
     single<RegisteredHistoryGenerationRuntimeFactory>() binds arrayOf(HistoryGenerationRuntimeFactory::class, HistoryFixtureRuntimeFactory::class)
     single<HistoryGenerationController>()
+    single<DebugWorldServices>()
     single<DebugWinRoundContinuationState>()
     single<DebugWinShowcaseOverride>()
     single<DebugPresentationCommand>()

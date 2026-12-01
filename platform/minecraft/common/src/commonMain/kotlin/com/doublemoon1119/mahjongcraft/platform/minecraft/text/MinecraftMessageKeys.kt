@@ -447,6 +447,9 @@ object MinecraftMessageKeys {
     /** 麻將功能因存檔資料無法讀取而停用，請通知管理員。 */
     const val DATA_UNAVAILABLE = "mahjongcraft.message.data_unavailable"
 
+    /** 目前沒有開啟中的存檔可以處理麻將指令。 */
+    const val WORLD_NOT_READY = "mahjongcraft.message.world_not_ready"
+
     /** 進入世界時向管理員列出無法讀取的麻將資料。 */
     const val DATA_PROBLEM_HEADER = "mahjongcraft.message.data_problem_header"
 
@@ -505,6 +508,7 @@ object MinecraftMessageKeys {
         DATA_CAUSE_MISSING_EXTENSION_DETAIL,
         DATA_CAUSE_UNREADABLE_DETAIL,
         DATA_UNAVAILABLE,
+        WORLD_NOT_READY,
         DATA_PROBLEM_HEADER,
         DATA_PROBLEM_AUTHORITATIVE_STATE,
         DATA_PROBLEM_TABLE_LOCATIONS,

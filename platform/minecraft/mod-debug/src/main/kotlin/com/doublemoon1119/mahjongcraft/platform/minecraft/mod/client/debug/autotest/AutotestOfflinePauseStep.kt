@@ -1,16 +1,13 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
@@ -33,21 +30,20 @@ internal object AutotestOfflinePauseStep : AutotestStep {
     override val id: String = "offline-pause"
 
     override suspend fun run(context: AutotestContext) {
-        val koin = GlobalContext.get()
         val table = AutotestServerTable(rule = BuiltInRuleModuleIds.RIICHI, botName = BOT_NAME, position = TABLE_POSITION, seedNumbers = listOf(1))
         val bot = context.onServer { server -> AutotestBotPlayer.join(server, BOT_NAME) }
         val tableId = context.onServer { table.place(bot) }
         if (!context.check("The bot places a table", tableId != null)) return
         val id = checkNotNull(tableId)
-        if (!context.check("The table location is registered", context.waitUntil(SYNC_TIMEOUT) { koin.get<TableLocationRegistry>().get(id) != null })) return
+        if (!context.check("The table location is registered", context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().tableLocationRegistry.get(id) != null })) return
         if (!openRoom(context, table, bot, id)) return
         if (!startMatch(context, table, bot, id)) return
 
         val standing = table.standingPosition
         if (!context.teleport(x = standing.x, y = standing.y, z = standing.z, yaw = 0f, pitch = 30f)) return
         context.onServer { AutotestBotPlayer.leave(bot) }
-        val pause = koin.get<OfflineMatchPause>()
-        if (!context.check("The match pauses once its seated player is offline", context.waitUntil(SYNC_TIMEOUT) { pause.isPaused(id) })) return
+        val paused = context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().offlineMatchPause.isPaused(id) }
+        if (!context.check("The match pauses once its seated player is offline", paused)) return
         val shown = context.waitUntil(SYNC_TIMEOUT) { context.roundInfo(id)?.offlinePaused == true }
         if (!context.check("The spectator's round info shows the pause", shown)) return
         val panel = checkNotNull(context.roundInfo(id)).position()
@@ -68,15 +64,14 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      */
     private suspend fun openRoom(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Boolean {
         val koin = GlobalContext.get()
-        val rooms = koin.get<RoomRepository>()
-        context.onServer { AutotestServerTable.rooms(koin).createFromScreen(tableId, bot) }
-        if (!context.check("The bot opens a room", context.waitUntil(SYNC_TIMEOUT) { rooms.getRoom(tableId) != null })) return false
-        val config = table.gameConfig(koin, checkNotNull(rooms.getRoom(tableId)).gameConfig)
-        context.onServer { AutotestServerTable.rooms(koin).updateConfig(bot, config) }
-        if (!context.check("The room uses riichi", context.waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(koin, tableId, config) })) return false
+        context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).createFromScreen(tableId, bot) }
+        if (!context.check("The bot opens a room", context.waitUntil(SYNC_TIMEOUT) { room(tableId) != null })) return false
+        val config = table.gameConfig(koin, checkNotNull(room(tableId)).gameConfig)
+        context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).updateConfig(bot, config) }
+        if (!context.check("The room uses riichi", context.waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(AutotestWorldServices.services(), tableId, config) })) return false
         for (count in 2..config.ruleConfig.maxPlayers) {
-            context.onServer { AutotestServerTable.rooms(koin).addAi(bot, AutotestServerTable.AI_STRATEGY) }
-            if (!context.check("AI player ${count - 1} joins the room", context.waitUntil(SYNC_TIMEOUT) { rooms.getRoom(tableId)?.playerIds?.size == count })) return false
+            context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).addAi(bot, AutotestServerTable.AI_STRATEGY) }
+            if (!context.check("AI player ${count - 1} joins the room", context.waitUntil(SYNC_TIMEOUT) { room(tableId)?.playerIds?.size == count })) return false
         }
         return true
     }
@@ -91,13 +86,18 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      * @return 機器人的決策時間開始倒數時為 true。
      */
     private suspend fun startMatch(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Boolean {
-        val koin = GlobalContext.get()
-        val members = checkNotNull(koin.get<RoomRepository>().getRoom(tableId)).playerIds
+        val runtime = AutotestWorldServices.runtime()
+        val members = checkNotNull(runtime.services.roomRepository.getRoom(tableId)).playerIds
         val seatOrder = listOf(bot.playerId()) + (members - bot.playerId())
-        context.onServer { AutotestServerTable.rooms(koin).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(0)) }
-        if (!context.check("The bot starts a match", context.waitUntil(SYNC_TIMEOUT) { koin.get<GameRepository>().getGame(tableId) != null })) return false
-        val timers = koin.get<GameDecisionTimerManager>()
-        val counting = context.waitUntil(MATCH_TIMEOUT) { timers.getStatuses(tableId)[bot.playerId()] != null }
+        context.onServer { server ->
+            // 目前的執行環境與讀取名單時相同，才用這份名單開局。
+            val current = AutotestWorldServices.runtime(server)
+            if (current === runtime) {
+                AutotestServerTable.rooms(current.services).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(0))
+            }
+        }
+        if (!context.check("The bot starts a match", context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().gameRepository.getGame(tableId) != null })) return false
+        val counting = context.waitUntil(MATCH_TIMEOUT) { AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[bot.playerId()] != null }
         return context.check("The bot's decision time is counting down", counting)
     }
 
@@ -108,16 +108,31 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      * @param tableId 牌桌識別碼。
      */
     private suspend fun abortPausedMatch(context: AutotestContext, tableId: Uuid) {
-        val configState = GlobalContext.get().get<MinecraftServerConfigState>()
-        val original = configState.current
+        // 先記下原本的設定與這次的整合伺服器，再修改暫停時限。
+        val (server, original) = context.onServer { server -> server to AutotestWorldServices.services(server).configState.current }
         try {
-            context.onServer { configState.replace(original.copy(offlinePauseTimeout = 1.seconds)) }
-            val aborted = context.waitUntil(SYNC_TIMEOUT) { GlobalContext.get().get<GameRepository>().getGame(tableId) == null }
+            context.onServer { current ->
+                if (current === server) AutotestWorldServices.services(current).configState.replace(original.copy(offlinePauseTimeout = 1.seconds))
+            }
+            val aborted = context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services(server).gameRepository.getGame(tableId) == null }
             context.check("The paused match is aborted once the pause limit has passed", aborted)
         } finally {
-            withContext(NonCancellable) { context.onServer { configState.replace(original) } }
+            withContext(NonCancellable) {
+                context.onServer { current ->
+                    // 只在仍是原本的整合伺服器時還原設定。
+                    if (current === server) AutotestWorldServices.services(current).configState.replace(original)
+                }
+            }
         }
     }
+
+    /**
+     * 目前開啟的存檔中這張牌桌的房間。每次使用時查找。
+     *
+     * @param tableId 牌桌識別碼。
+     * @return 房間。還沒開房時為 null。
+     */
+    private suspend fun room(tableId: Uuid) = AutotestWorldServices.services().roomRepository.getRoom(tableId)
 
     /**
      * 用戶端世界中這張牌桌的局況顯示。

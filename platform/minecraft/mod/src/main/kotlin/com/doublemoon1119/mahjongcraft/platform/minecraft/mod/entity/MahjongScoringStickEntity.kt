@@ -12,6 +12,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -96,7 +97,7 @@ class MahjongScoringStickEntity(
         if (level().isClientSide) return
         if (!managedByGame || ownershipChecked) return
         ownershipChecked = true
-        if (ManagedEntityOwnership.isGameGone(managedTableId)) discard()
+        if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) discard()
     }
 
     /** 點棒扁平輕薄，不提供物理阻擋，僅供視線選取。 */

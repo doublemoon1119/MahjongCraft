@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
@@ -5,17 +7,13 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
@@ -31,7 +29,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -130,6 +129,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 第二段房主重新加入前，各桌暫停時房主剩下的決策時間。暫停的檢查沒通過時為 null。 */
     private var pausedAfterRestart: Map<String, Pair<Duration, Duration>>? = null
 
+    /** 這一段測試的伺服器。開始時設定。 */
+    private lateinit var server: MinecraftServer
+
     /** 這一次開機結束的對局，以場次識別碼索引。 */
     private val endedMatches = ConcurrentHashMap<Uuid, MatchEndedEvent>()
 
@@ -152,11 +154,19 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
+     * 取得這一段測試的存檔服務。每次使用時查找，不保存結果。
+     *
+     * @return 所屬存檔的伺服器端服務。
+     */
+    private fun world(): WorldEntryServices = checkNotNull(koin.get<WorldRuntimeHolder>().find(server)) { "No world runtime is open" }.services
+
+    /**
      * 準備報告並在伺服器主執行緒上執行這一段的步驟。
      *
      * @param server 目前伺服器。
      */
     private fun start(server: MinecraftServer) {
+        this.server = server
         AutotestErrorLog.install()
         val root = serverDirectory(server).resolve("autotest")
         if (phase == PHASE_START) {
@@ -258,23 +268,22 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 每張牌桌由機器人放下、開房、改成這張牌桌的規則並補滿 AI。 */
     private suspend fun AutotestServerContext.setUpTables() {
-        val rooms = koin.get<RoomRepository>()
         for (table in tables) {
             val bot = bots.getValue(table.botName)
             val tableId = table.place(bot)
             if (!check("${table.botName} places a table for ${table.rule}", tableId != null)) return
             val id = checkNotNull(tableId)
             // 放下的牌桌登記位置後，房間服務才找得到它。
-            val located = waitUntil(SYNC_TIMEOUT) { koin.get<TableLocationRegistry>().get(id) != null }
+            val located = waitUntil(SYNC_TIMEOUT) { world().tableLocationRegistry.get(id) != null }
             if (!check("The ${table.rule} table location is registered", located)) return
-            AutotestServerTable.rooms(koin).createFromScreen(id, bot)
-            if (!check("${table.botName} opens a room", waitUntil(SYNC_TIMEOUT) { rooms.getRoom(id)?.playerIds?.contains(bot.playerId()) == true })) return
-            val config = table.gameConfig(koin, checkNotNull(rooms.getRoom(id)).gameConfig)
-            AutotestServerTable.rooms(koin).updateConfig(bot, config)
-            if (!check("The room uses ${table.rule}", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(koin, id, config) })) return
+            AutotestServerTable.rooms(world()).createFromScreen(id, bot)
+            if (!check("${table.botName} opens a room", waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(id)?.playerIds?.contains(bot.playerId()) == true })) return
+            val config = table.gameConfig(koin, checkNotNull(world().roomRepository.getRoom(id)).gameConfig)
+            AutotestServerTable.rooms(world()).updateConfig(bot, config)
+            if (!check("The room uses ${table.rule}", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(world(), id, config) })) return
             for (count in 2..config.ruleConfig.maxPlayers) {
-                AutotestServerTable.rooms(koin).addAi(bot, AutotestServerTable.AI_STRATEGY)
-                if (!check("AI player ${count - 1} joins the ${table.rule} room", waitUntil(SYNC_TIMEOUT) { rooms.getRoom(id)?.playerIds?.size == count })) return
+                AutotestServerTable.rooms(world()).addAi(bot, AutotestServerTable.AI_STRATEGY)
+                if (!check("AI player ${count - 1} joins the ${table.rule} room", waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(id)?.playerIds?.size == count })) return
             }
         }
     }
@@ -284,7 +293,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val games = startMatches(matchIndex = 0) ?: return
         for (table in tables) {
             val game = games.getValue(table.rule)
-            check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(koin, game, bots.getValue(table.botName)))
+            check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
         }
         waitForMatchesToFinish(games)
     }
@@ -366,10 +375,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 機器人都坐莊家位置，各桌第一個要做決定的就是它；牌局停在等機器人決定，記錄後到關機前不會再前進。
         // 其他家坐莊時，可能在機器人輪到之前就讓這一場結束（例如九種九牌），或在記錄之後才做動作（例如拔北）。
         startMatches(matchIndex = 1, botsAsDealers = true) ?: return
-        val timers = koin.get<GameDecisionTimerManager>()
         for (table in tables) {
             val tableBotId = bots.getValue(table.botName).playerId()
-            val counting = waitUntil(MATCH_TIMEOUT) { timers.getStatuses(checkNotNull(table.tableId))[tableBotId] != null }
+            val counting = waitUntil(MATCH_TIMEOUT) { world().decisionTimerManager.getStatuses(checkNotNull(table.tableId))[tableBotId] != null }
             check("${table.botName}'s decision time is counting down", counting)
         }
     }
@@ -431,14 +439,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @return 各桌暫停時房主剩下的決策時間，以牌桌規則索引。有檢查沒通過時為 null。
      */
     private suspend fun AutotestServerContext.checkPaused(server: MinecraftServer): Map<String, Pair<Duration, Duration>>? {
-        val pause = koin.get<OfflineMatchPause>()
-        val timers = koin.get<GameDecisionTimerManager>()
-        val gameRepository = koin.get<GameRepository>()
         for (table in tables) {
             val tableId = checkNotNull(table.tableId)
             val botId = AutotestBotPlayer.playerIdOf(table.botName)
             // 暫停時計時器停止，剩下的時間改由牌局保存。
-            val stopped = waitUntil(SYNC_TIMEOUT) { pause.isPaused(tableId) && timers.getStatuses(tableId)[botId] == null }
+            val stopped = waitUntil(SYNC_TIMEOUT) { world().offlineMatchPause.isPaused(tableId) && world().decisionTimerManager.getStatuses(tableId)[botId] == null }
             if (!check("The ${table.rule} match pauses while every seated player is offline", stopped)) return null
             check("The ${table.rule} round info shows the pause", waitUntil(SYNC_TIMEOUT) { roundInfo(server, table)?.offlinePaused == true })
         }
@@ -446,7 +451,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val held = waitUntil(SYNC_TIMEOUT) {
             tables.all { table ->
                 val start = checkNotNull(before[table.rule]).pauseElapsed
-                (gameRepository.getGame(checkNotNull(table.tableId))?.offlinePauseElapsed ?: Duration.ZERO) >= start + PAUSE_HOLD
+                (world().gameRepository.getGame(checkNotNull(table.tableId))?.offlinePauseElapsed ?: Duration.ZERO) >= start + PAUSE_HOLD
             }
         }
         if (!check("Every match stays paused for $PAUSE_HOLD", held)) return null
@@ -470,16 +475,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param paused 各桌暫停時房主剩下的決策時間，以牌桌規則索引。
      */
     private suspend fun AutotestServerContext.checkResumed(server: MinecraftServer, paused: Map<String, Pair<Duration, Duration>>) {
-        val pause = koin.get<OfflineMatchPause>()
-        val timers = koin.get<GameDecisionTimerManager>()
         for (table in tables) {
             val tableId = checkNotNull(table.tableId)
             val botId = AutotestBotPlayer.playerIdOf(table.botName)
-            val resumed = waitUntil(SYNC_TIMEOUT) { !pause.isPaused(tableId) && timers.getStatuses(tableId)[botId] != null }
+            val resumed = waitUntil(SYNC_TIMEOUT) { !world().offlineMatchPause.isPaused(tableId) && world().decisionTimerManager.getStatuses(tableId)[botId] != null }
             if (!check("The ${table.rule} match resumes after its player rejoins", resumed)) continue
             check("The ${table.rule} round info hides the pause", waitUntil(SYNC_TIMEOUT) { roundInfo(server, table)?.offlinePaused == false })
             val base = checkNotNull(paused[table.rule]).first
-            val now = timers.getStatuses(tableId)[botId]?.time?.baseRemaining
+            val now = world().decisionTimerManager.getStatuses(tableId)[botId]?.time?.baseRemaining
             check(
                 name = "${table.botName}'s decision time continues from where it paused",
                 passed = now != null && now in (base - TIME_TOLERANCE)..base,
@@ -496,7 +499,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private suspend fun pausedState(table: AutotestServerTable): AutotestPausedState {
         val tableId = checkNotNull(table.tableId)
-        val game = koin.get<GameRepository>().getGame(tableId)
+        val game = world().gameRepository.getGame(tableId)
         return AutotestPausedState(
             fingerprint = game?.let(AutotestServerTable::fingerprint),
             time = decisionTime(tableId, AutotestBotPlayer.playerIdOf(table.botName)),
@@ -512,8 +515,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @return 剩下的基本時間與保留時間。都查不到時為 null。
      */
     private suspend fun decisionTime(tableId: Uuid, playerId: Uuid): Pair<Duration, Duration>? {
-        val game = koin.get<GameRepository>().getGame(tableId)
-        val status = koin.get<GameDecisionTimerManager>().getStatuses(tableId)[playerId]?.time
+        val game = world().gameRepository.getGame(tableId)
+        val status = world().decisionTimerManager.getStatuses(tableId)[playerId]?.time
         val base = status?.baseRemaining ?: game?.interruptedBaseByPlayerId?.get(playerId)
         val reserve = status?.reserveRemaining ?: game?.remainingReserveByPlayerId?.get(playerId)
         return if (base != null && reserve != null) base to reserve else null
@@ -532,14 +535,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 記下各桌的牌局進度與日麻桌機器人剩下的決策時間。 */
     private suspend fun AutotestServerContext.interruptSecondMatch() {
-        val timers = koin.get<GameDecisionTimerManager>()
         val riichi = tables.first()
         val tableId = checkNotNull(riichi.tableId)
         val botId = bots.getValue(riichi.botName).playerId()
-        val status = checkNotNull(timers.getStatuses(tableId)[botId]).time
-        val gameRepository = koin.get<GameRepository>()
+        val status = checkNotNull(world().decisionTimerManager.getStatuses(tableId)[botId]).time
         val records = tables.map { table ->
-            val game = checkNotNull(gameRepository.getGame(checkNotNull(table.tableId)))
+            val game = checkNotNull(world().gameRepository.getGame(checkNotNull(table.tableId)))
             AutotestServerTableRecord(
                 rule = table.rule,
                 tableId = game.id.toString(),
@@ -566,8 +567,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private fun captureRestored() {
         val record = readRecord() ?: return
         runBlocking {
-            val gameRepository = koin.get<GameRepository>()
-            restoredGames = record.tables.associate { it.tableId to gameRepository.getGame(Uuid.parse(it.tableId)) }
+            restoredGames = record.tables.associate { it.tableId to world().gameRepository.getGame(Uuid.parse(it.tableId)) }
             val decision = record.decision
             restoredDecision = decisionTime(Uuid.parse(decision.tableId), Uuid.parse(decision.playerId))
         }
@@ -599,12 +599,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 機器人重新開自動操作，等三場都打完並封存進牌譜。 */
     private suspend fun AutotestServerContext.finishMatches() {
-        val gameRepository = koin.get<GameRepository>()
-        val games = tables.associate { table -> table.rule to table.tableId?.let { gameRepository.getGame(it) } }
+        val games = tables.associate { table -> table.rule to table.tableId?.let { world().gameRepository.getGame(it) } }
         if (!check("Every match is still in progress", games.values.all { it != null })) return
         for (table in tables) {
             val game = checkNotNull(games[table.rule])
-            check("${table.botName} turns on automatic controls again", AutotestServerTable.enableAutomaticControls(koin, game, bots.getValue(table.botName)))
+            check("${table.botName} turns on automatic controls again", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
         }
         waitForMatchesToFinish(games.mapValues { checkNotNull(it.value) })
     }
@@ -618,8 +617,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val table = tables.first()
         val bot = bots.getValue(table.botName)
         val game = startMatch(table, matchIndex = 2) ?: return
-        val timers = koin.get<GameDecisionTimerManager>()
-        val counting = waitUntil(MATCH_TIMEOUT) { timers.getStatuses(game.id)[bot.playerId()] != null }
+        val counting = waitUntil(MATCH_TIMEOUT) { world().decisionTimerManager.getStatuses(game.id)[bot.playerId()] != null }
         if (!check("${table.botName}'s decision time is counting down", counting)) return
         withServerConfig({ it.copy(offlinePauseTimeout = OFFLINE_LIMIT) }) {
             AutotestBotPlayer.leave(bot)
@@ -631,7 +629,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     passed = event.completion == MatchCompletion.ABORTED && event.reasonId == GameAbortReasonIds.PLAYERS_OFFLINE,
                     detail = "${event.completion} ${event.reasonId}",
                 )
-                check("The ${table.rule} table returns to its room", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isWaitingRoom(koin, game.id) })
+                check("The ${table.rule} table returns to its room", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isWaitingRoom(world(), game.id) })
             }
         }
         bots[table.botName] = AutotestBotPlayer.join(server, table.botName).also(table::approach)
@@ -647,34 +645,31 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val table = tables.last()
         val tableId = checkNotNull(table.tableId)
         val host = bots.getValue(table.botName)
-        val rooms = koin.get<RoomRepository>()
-        val service = AutotestServerTable.rooms(koin)
-        checkNotNull(rooms.getRoom(tableId)).aiPlayerIds.forEach { service.kick(host, it) }
-        if (!check("The AI players leave the ${table.rule} room", waitUntil(SYNC_TIMEOUT) { rooms.getRoom(tableId)?.aiPlayerIds?.isEmpty() == true })) return
-        val current = checkNotNull(rooms.getRoom(tableId)).gameConfig
+        checkNotNull(world().roomRepository.getRoom(tableId)).aiPlayerIds.forEach { AutotestServerTable.rooms(world()).kick(host, it) }
+        if (!check("The AI players leave the ${table.rule} room", waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.aiPlayerIds?.isEmpty() == true })) return
+        val current = checkNotNull(world().roomRepository.getRoom(tableId)).gameConfig
         // 預設只打一局，打完規則就結束整場。改成東風場，第一局之後規則還要繼續，才看得出是因為無人操作而結束。
         val config = current.copy(
             ruleConfig = (current.ruleConfig as ThreePlayerRiichiRuleConfig).copy(gameLength = RiichiGameLength.East),
             flowConfig = current.flowConfig.copy(timeControl = ActionTimeControl.Custom(base = INACTIVE_BASE_TIME, reserve = Duration.ZERO)),
         )
-        service.updateConfig(host, config)
-        val configured = waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(koin, tableId, config) }
+        AutotestServerTable.rooms(world()).updateConfig(host, config)
+        val configured = waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(world(), tableId, config) }
         if (!check("The ${table.rule} room plays an East round with a $INACTIVE_BASE_TIME decision time", configured)) return
         val guests = INACTIVE_GUEST_NAMES.map { name -> AutotestBotPlayer.join(server, name).also(table::approach) }
-        guests.forEach { service.joinFromScreen(tableId, it) }
-        val joined = waitUntil(SYNC_TIMEOUT) { rooms.getRoom(tableId)?.humanPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
+        guests.forEach { AutotestServerTable.rooms(world()).joinFromScreen(tableId, it) }
+        val joined = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.humanPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
         if (!check("Two more bots join the ${table.rule} room", joined)) return
-        guests.forEach(service::ready)
-        val ready = waitUntil(SYNC_TIMEOUT) { rooms.getRoom(tableId)?.readyPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
+        guests.forEach { AutotestServerTable.rooms(world()).ready(it) }
+        val ready = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.readyPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
         if (!check("The joined bots are ready", ready)) return
         withServerConfig({ it.copy(inactiveRoundLimit = 1) }) {
             val game = startMatch(table, matchIndex = 2) ?: return@withServerConfig
             // 每一局最後記到的操作紀錄，檢查沒通過時寫進報告。
             val names = (INACTIVE_GUEST_NAMES + table.botName).associateBy(AutotestBotPlayer::playerIdOf)
             val activityByRound = linkedMapOf<Int, String>()
-            val gameRepository = koin.get<GameRepository>()
             val ended = waitUntil(MATCH_TIMEOUT) {
-                gameRepository.getGame(tableId)?.takeIf { it.matchId == game.matchId }?.let { current ->
+                world().gameRepository.getGame(tableId)?.takeIf { it.matchId == game.matchId }?.let { current ->
                     val activity = current.roundActivity
                     activityByRound[current.tableState.roundSerial] = "active=${activity.activePlayerIds.map(names::get)} " +
                         "timedOut=${activity.timedOutPlayerIds.map(names::get)} streak=${current.inactiveRoundStreak}"
@@ -688,7 +683,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
                 detail = "${event.completion} ${event.reasonId}; rounds $activityByRound",
             )
-            check("The ${table.rule} match is archived", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(koin, game.matchId) })
+            check("The ${table.rule} match is archived", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(world(), game.matchId) })
         }
     }
 
@@ -703,11 +698,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val tableId = checkNotNull(table.tableId)
         val bot = bots.getValue(table.botName)
         table.approach(bot)
-        val members = checkNotNull(koin.get<RoomRepository>().getRoom(tableId)).playerIds
-        AutotestServerTable.rooms(koin).start(player = bot, seatOrder = listOf(bot.playerId()) + (members - bot.playerId()), matchSeed = table.matchSeed(matchIndex))
-        val gameRepository = koin.get<GameRepository>()
-        if (!check("The ${table.rule} table starts a match", waitUntil(SYNC_TIMEOUT) { gameRepository.getGame(tableId) != null })) return null
-        return gameRepository.getGame(tableId)
+        val members = checkNotNull(world().roomRepository.getRoom(tableId)).playerIds
+        AutotestServerTable.rooms(world()).start(player = bot, seatOrder = listOf(bot.playerId()) + (members - bot.playerId()), matchSeed = table.matchSeed(matchIndex))
+        if (!check("The ${table.rule} table starts a match", waitUntil(SYNC_TIMEOUT) { world().gameRepository.getGame(tableId) != null })) return null
+        return world().gameRepository.getGame(tableId)
     }
 
     /**
@@ -717,13 +711,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param block 使用暫時設定的內容。
      */
     private inline fun withServerConfig(change: (MinecraftServerConfig) -> MinecraftServerConfig, block: () -> Unit) {
-        val state = koin.get<MinecraftServerConfigState>()
-        val original = state.current
-        state.replace(change(original))
+        val original = world().configState.current
+        world().configState.replace(change(original))
         try {
             block()
         } finally {
-            state.replace(original)
+            world().configState.replace(original)
         }
     }
 
@@ -735,22 +728,20 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @return 各規則的牌局。有牌桌沒有開局時為 null。
      */
     private suspend fun AutotestServerContext.startMatches(matchIndex: Int, botsAsDealers: Boolean = false): Map<String, Game>? {
-        val gameRepository = koin.get<GameRepository>()
-        val rooms = koin.get<RoomRepository>()
         for (table in tables) {
             val bot = bots.getValue(table.botName)
             table.approach(bot)
             val seatOrder = if (botsAsDealers) {
-                val members = checkNotNull(rooms.getRoom(checkNotNull(table.tableId))).playerIds
+                val members = checkNotNull(world().roomRepository.getRoom(checkNotNull(table.tableId))).playerIds
                 listOf(bot.playerId()) + (members - bot.playerId())
             } else {
                 null
             }
-            AutotestServerTable.rooms(koin).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(matchIndex))
+            AutotestServerTable.rooms(world()).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(matchIndex))
         }
-        val started = waitUntil(SYNC_TIMEOUT) { tables.all { gameRepository.getGame(checkNotNull(it.tableId)) != null } }
+        val started = waitUntil(SYNC_TIMEOUT) { tables.all { world().gameRepository.getGame(checkNotNull(it.tableId)) != null } }
         if (!check("Every table starts a match", started)) return null
-        return tables.associate { it.rule to checkNotNull(gameRepository.getGame(checkNotNull(it.tableId))) }
+        return tables.associate { it.rule to checkNotNull(world().gameRepository.getGame(checkNotNull(it.tableId))) }
     }
 
     /**
@@ -761,9 +752,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun AutotestServerContext.waitForMatchesToFinish(games: Map<String, Game>) {
         for (table in tables) {
             val game = games.getValue(table.rule)
-            val finished = waitUntil(MATCH_TIMEOUT) { AutotestServerTable.isWaitingRoom(koin, game.id) }
+            val finished = waitUntil(MATCH_TIMEOUT) { AutotestServerTable.isWaitingRoom(world(), game.id) }
             if (!check("The ${table.rule} match finishes and returns to the room", finished)) continue
-            check("The ${table.rule} match is archived", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(koin, game.matchId) })
+            check("The ${table.rule} match is archived", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(world(), game.matchId) })
         }
     }
 
