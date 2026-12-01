@@ -22,6 +22,14 @@ class WorldRuntime(
     val events: WorldServerEvents = WorldServerEvents(),
     val packets: WorldPacketHandlers = WorldPacketHandlers(),
 ) {
+    /** 事件路由是否已經轉送過 started。只由 [WorldEventRouter] 設定。 */
+    @Volatile
+    internal var started: Boolean = false
+
+    /** 事件路由是否已經轉送過 stopping。只由 [WorldEventRouter] 設定。 */
+    @Volatile
+    internal var stopping: Boolean = false
+
     /** 開發工具等附加的服務組。 */
     private val attachments = ConcurrentHashMap<WorldRuntimeAttachmentKey<*>, Any>()
 

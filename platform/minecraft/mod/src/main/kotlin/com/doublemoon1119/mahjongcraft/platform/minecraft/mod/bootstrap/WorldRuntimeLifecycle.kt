@@ -180,7 +180,9 @@ internal class WorldRuntimeLifecycle(
     /**
      * 在 stopping 停止存檔的各服務並解除存檔接線，最後清空 ServerHolder。
      *
-     * 執行環境仍留在 [WorldRuntimeHolder]，關服期間的玩家離線事件照常轉送；stopped 時由事件路由撤除。
+     * - 收到 started 的執行環境仍留在 [WorldRuntimeHolder]，關服期間的玩家離線事件照常轉送，stopped 時由事件路由撤除。
+     * - 沒有收到 started 的執行環境在 stopping 之後就由事件路由撤除。
+     * - 載入器只觸發 stopped 時，事件路由先轉送 stopping，這裡的收尾照樣執行。
      *
      * @param services 這個存檔的伺服器端服務。
      */

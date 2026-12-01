@@ -141,6 +141,72 @@ class WorldEventRouterTest {
         assertNull(holder.find(runtime.server))
     }
 
+    /** 沒有收到 started 的執行環境在 stopping 的監聽器執行完後撤除，監聽器拋出例外時也一樣，例外照常往外傳。 */
+    @Test
+    fun `stopping clears a runtime that never started`() {
+        val loader = RecordingServerEvents()
+        val holder = WorldRuntimeHolder()
+        WorldEventRouter(holder).install(loader)
+        val quiet = WorldRuntimeTestSupport.runtime()
+        val seenDuringStopping = mutableListOf<WorldRuntime?>()
+        quiet.events.onServerStopping { seenDuringStopping += holder.find(quiet.server) }
+        holder.publish(quiet)
+
+        loader.fire("stopping", quiet.server)
+
+        assertEquals(listOf<WorldRuntime?>(quiet), seenDuringStopping)
+        assertNull(holder.find(quiet.server))
+        val failing = WorldRuntimeTestSupport.runtime()
+        failing.events.onServerStopping { error("listener failed") }
+        holder.publish(failing)
+        assertFailsWith<IllegalStateException> { loader.fire("stopping", failing.server) }
+        assertNull(holder.find(failing.server))
+    }
+
+    /** 收到 started 的執行環境在 stopping 之後仍保留，關服途中的玩家離線照常送到它，到 stopped 才撤除。 */
+    @Test
+    fun `stopping keeps a runtime that started until stopped`() {
+        val loader = RecordingServerEvents()
+        val holder = WorldRuntimeHolder()
+        WorldEventRouter(holder).install(loader)
+        val runtime = WorldRuntimeTestSupport.runtime()
+        holder.publish(runtime)
+
+        loader.fire("started", runtime.server)
+        loader.fire("stopping", runtime.server)
+
+        assertSame(runtime, holder.find(runtime.server))
+        loader.fire("stopped", runtime.server)
+        assertNull(holder.find(runtime.server))
+    }
+
+    /** 只收到 stopped 時先轉送 stopping 再轉送 stopped，之後撤除；已經轉送過 stopping 時不重複轉送。 */
+    @Test
+    fun `stopped forwards a missing stopping first`() {
+        val loader = RecordingServerEvents()
+        val holder = WorldRuntimeHolder()
+        WorldEventRouter(holder).install(loader)
+        val skipped = WorldRuntimeTestSupport.runtime()
+        val received = mutableListOf<String>()
+        skipped.events.onServerStopping { received += "stopping" }
+        skipped.events.onServerStopped { received += "stopped" }
+        holder.publish(skipped)
+
+        loader.fire("stopped", skipped.server)
+
+        assertEquals(listOf("stopping", "stopped"), received)
+        assertNull(holder.find(skipped.server))
+        val normal = WorldRuntimeTestSupport.runtime()
+        received.clear()
+        normal.events.onServerStopping { received += "stopping" }
+        normal.events.onServerStopped { received += "stopped" }
+        holder.publish(normal)
+        loader.fire("started", normal.server)
+        loader.fire("stopping", normal.server)
+        loader.fire("stopped", normal.server)
+        assertEquals(listOf("stopping", "stopped"), received)
+    }
+
     /** 無條件撤除時回傳先前發布的執行環境；發布新的之後，以舊環境為條件的撤除失敗，重複發布拋出例外。 */
     @Test
     fun `clearing an old runtime keeps a newer one`() {
