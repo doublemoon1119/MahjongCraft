@@ -6,6 +6,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.kotlin.dsl.configure
@@ -60,7 +61,7 @@ internal fun Project.configureKotlinJvm(toolchain: Int, release: Int, overrideDe
 }
 
 /**
- * 設定 Java/Kotlin bytecode release、Kotlin API 版本上限與測試 launcher，並讓編譯警告使建置失敗。
+ * 設定 Java/Kotlin bytecode release、Kotlin API 版本上限、測試 launcher 與失敗測試的輸出，並讓編譯警告使建置失敗。
  *
  * @param toolchain 測試 launcher 使用的 JDK toolchain 版本。
  * @param release Java 與 Kotlin 編譯輸出的 JVM bytecode release。
@@ -95,6 +96,12 @@ private fun Project.configureCompilerTasks(toolchain: Int, release: Int, overrid
             },
         )
         inputs.property("mahjongcraftEnvironment", testEnvironment)
+        // 失敗的測試在終端與 CI 記錄中印出錯誤訊息、堆疊與所有原因，不必另外開測試報告；通過的測試輸出不變。
+        testLogging {
+            exceptionFormat = TestExceptionFormat.FULL
+            showCauses = true
+            showStackTraces = true
+        }
     }
 }
 
