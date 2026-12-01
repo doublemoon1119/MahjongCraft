@@ -150,6 +150,34 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
+     * 同一個程序先後開啟兩次存檔，兩次登記的處理完全相同：程序共用的服務每次開啟都在新的存檔重新登記，不會只登記第一次。
+     *
+     * - 第一次從查找表撤除後才開第二次。這些測試的伺服器物件沒有經過建構，無法執行關服的收尾；實際關服後再開存檔由客戶端自動測試確認。
+     * - 以每種事件的監聽器所屬類別依登記順序比較，封包處理比較登記的頻道。
+     */
+    @Test
+    fun `every opening registers the same handling`() {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val holder = koin.get<WorldRuntimeHolder>()
+        val firstServer = allocate(DedicatedServer::class.java)
+        loader.fire("onServerAboutToStart", firstServer)
+        val first = assertNotNull(holder.find(firstServer))
+        assertTrue(holder.clear(first))
+        val secondServer = allocate(DedicatedServer::class.java)
+        loader.fire("onServerAboutToStart", secondServer)
+        val second = assertNotNull(holder.find(secondServer))
+
+        val events = WorldServerEvents::class.java.declaredFields.filter { List::class.java.isAssignableFrom(it.type) }.map { it.name }
+        assertTrue("tickEnd" in events)
+        events.forEach { event ->
+            assertEquals(listenerOwners(first, event), listenerOwners(second, event), "$event handling differs on the second opening")
+        }
+        assertEquals(first.packets.registeredChannels(), second.packets.registeredChannels())
+    }
+
+    /**
      * 列出執行環境某種事件的監聽器所屬的類別，依登記順序。
      *
      * @param runtime 執行環境。

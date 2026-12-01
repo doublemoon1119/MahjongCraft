@@ -14,25 +14,15 @@ import kotlin.coroutines.resume
  * 不會誤提前。伺服器停止時所有等待中的協程會被取消。
  */
 class WorldTickWaiter {
-    /** 保護一次性事件登記，避免重複加入生命週期回呼。 */
-    private val lock = Any()
-
     /** 尚待指定世界時間到達的等待項目。 */
     private val pending = WorldTickWaitQueue<ServerLevel>()
 
-    /** 是否已登記 tick 與停止回呼。 */
-    private var registered = false
-
     /**
-     * 註冊世界 tick 與伺服器停止事件。同一個實例只註冊一次。
+     * 在開啟的存檔登記世界 tick 與 stopping 回呼。每次開啟存檔時在那一次的事件登記呼叫一次。
      *
-     * @param events 登記事件用的伺服器事件來源。
+     * @param events 這個存檔的伺服器事件登記。
      */
     fun registerEvents(events: ServerEvents) {
-        synchronized(lock) {
-            if (registered) return
-            registered = true
-        }
         events.onServerTickEnd(::onEndServerTick)
         events.onServerStopping(::onServerStopping)
     }
@@ -63,14 +53,22 @@ class WorldTickWaiter {
         }
     }
 
-    /** 在伺服器主執行緒交付各世界已到期的等待。 */
+    /**
+     * 在伺服器主執行緒交付各世界已到期的等待。
+     *
+     * @param server 結束一個 tick 的伺服器。
+     */
     private fun onEndServerTick(server: MinecraftServer) {
         server.allLevels.forEach { world ->
             pending.pollReady(world, world.gameTime).forEach { complete -> complete() }
         }
     }
 
-    /** 停止指定伺服器各世界的等待，不交付尚未到期的完成回呼。 */
+    /**
+     * 停止指定伺服器各世界的等待，不交付尚未到期的完成回呼。
+     *
+     * @param server 正在關閉的伺服器。
+     */
     private fun onServerStopping(server: MinecraftServer) {
         server.allLevels.forEach { world ->
             pending.cancel(world).forEach { cancel -> cancel() }
