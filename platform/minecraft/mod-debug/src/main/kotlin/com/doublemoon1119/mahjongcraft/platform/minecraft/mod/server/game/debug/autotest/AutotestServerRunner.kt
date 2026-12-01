@@ -30,7 +30,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +43,7 @@ import kotlinx.serialization.json.Json
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.AABB
 import org.koin.core.Koin
 import java.nio.file.Files
@@ -72,13 +75,15 @@ import kotlin.uuid.Uuid
  *
  * 第二段：
  *
+ * - 開服前刪除牌桌位置索引：確認牌桌在開服前就載入，開服後由這些載入補回索引。
  * - 讀回世界，比對牌局進度、房間成員與剩下的決策時間。
  * - 房主機器人還沒加入時，旁觀的機器人確認各桌仍在暫停；房主重新加入後確認各桌繼續。
  * - 房主開自動操作把牌局打完。
  * - 日麻桌再開一場，暫停時限縮短後房主離線，確認這一場以所有玩家離線過久中止。
  * - 三人麻將桌換成三位機器人玩家，改打東風場，連續無人操作的局數設為 1、思考時間 1 秒，都不操作，確認這一場打完一局就以
  *   連續無人操作正常結束並封存進牌譜。
- * - 正常關機。
+ * - 重新載入資料包後，以新的指令分派器確認指令仍查到這個存檔。
+ * - 一位專用的機器人保持在線並正常關機：確認存檔在關服途中收到它的離線，關服完成後才撤除。
  *
  * 其他：
  *
@@ -138,6 +143,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 要求關機的時間，還沒要求時為 null。 */
     private var stopRequestedAt: TimeMark? = null
 
+    /** 第二段確認存檔中的牌桌在開服前載入，並由這些載入補回位置索引。 */
+    private val earlyLoads = AutotestEarlyTableLoads()
+
+    /** 第二段確認最後一次關服時，存檔在關服途中仍收得到玩家離線，關服完成後才撤除。 */
+    private val shutdownOrder = AutotestShutdownOrder(koin.get())
+
     /**
      * 掛上伺服器事件：專用伺服器開好後開始，關機完成後寫出報告。
      *
@@ -145,12 +156,47 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     fun register(events: ServerEvents) {
         MahjongCraftEvents.MATCH_ENDED.register(MatchEndedListener { event, _ -> endedMatches[event.matchId] = event })
+        events.onServerAboutToStart { server ->
+            if (server.isDedicatedServer && phase == PHASE_RESUME) earlyLoads.prepare(server) { readRun(server) }
+        }
         events.onServerStarted { server ->
             if (server.isDedicatedServer) start(server)
         }
+        events.onServerStopping { server ->
+            if (server.isDedicatedServer) shutdownOrder.onStopping(server)
+        }
         events.onServerStopped { server ->
+            if (server.isDedicatedServer) shutdownOrder.onStopped(server)
             if (server.isDedicatedServer && ::outputDirectory.isInitialized) finish()
         }
+    }
+
+    /**
+     * 在開啟的存檔登記這一段需要的監聽器。每次開啟存檔時由 debug 的世界掛鉤呼叫，排在本體的登記之後。
+     *
+     * @param runtime 正在組裝的存檔執行環境。
+     */
+    fun attachWorld(runtime: WorldRuntime) {
+        if (!runtime.server.isDedicatedServer || phase != PHASE_RESUME) return
+        earlyLoads.attach(runtime)
+        shutdownOrder.attach(runtime)
+    }
+
+    /**
+     * 讀取第二段開服前的本輪報告。
+     *
+     * @param server 即將啟動的伺服器。
+     * @return 本輪報告的資料夾、第一段記下的狀態，以及報告是否已經有第二段的結果。
+     */
+    private fun readRun(server: MinecraftServer): AutotestEarlyTableLoads.Run {
+        val root = serverDirectory(server).resolve("autotest")
+        val folder = root.resolve(Files.readString(root.resolve("latest.txt")).trim())
+        val report = JSON.decodeFromString(AutotestReport.serializer(), Files.readString(folder.resolve(REPORT_JSON)))
+        return AutotestEarlyTableLoads.Run(
+            outputDirectory = folder,
+            record = readRecord(folder),
+            resumed = report.steps.any { it.id == "$PHASE_RESUME-shutdown" },
+        )
     }
 
     /**
@@ -181,6 +227,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val earlier = JSON.decodeFromString(AutotestReport.serializer(), Files.readString(outputDirectory.resolve(REPORT_JSON)))
             startedAt = earlier.startedAt
             earlierResults = earlier.steps
+            earlyLoads.onStarted()
             // 牌局在第一個遊戲刻就可能繼續進行，開機後立刻取得讀回的樣子。
             captureRestored()
         }
@@ -216,13 +263,33 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private suspend fun runResume(server: MinecraftServer) {
         readRecord()?.tables?.forEach { record -> tables.first { it.rule == record.rule }.tableId = Uuid.parse(record.tableId) }
+        // 在任何機器人登入或碰到世界之前確認：機器人登入會載入牌桌附近的區塊。
+        if (!step("early-table-loads") { with(earlyLoads) { verify(server, SYNC_TIMEOUT) } }) return
         if (!step("restore") { checkRestored() }) return
         if (!step("restart-pause") { checkPausedAfterRestart(server) }) return
         if (!step("rejoin") { joinBots(server) }) return
         if (!step("resume") { checkResumedAfterRestart(server) }) return
         if (!step("finish") { finishMatches() }) return
         if (!step("offline-timeout") { abortAfterOfflineLimit(server) }) return
-        step("inactive-end") { endInactiveMatch(server) }
+        if (!step("inactive-end") { endInactiveMatch(server) }) return
+        if (!step("commands") { checkCommands(server) }) return
+        step("shutdown-bot") { with(shutdownOrder) { joinBot(server) } }
+    }
+
+    /**
+     * 重新載入資料包之後，以新的指令分派器確認指令仍查到這個存檔：台麻桌房主的 AI 補全、主控台的設定與牌譜狀態，以及權限不同時的
+     * debug 子指令。
+     *
+     * @param server 目前伺服器。
+     */
+    private suspend fun AutotestServerContext.checkCommands(server: MinecraftServer) {
+        val table = tables[1]
+        with(AutotestCommandChecks(server = server, world = ::world, candidates = koin.get(), timeout = SYNC_TIMEOUT)) {
+            if (!reload()) return
+            checkAiTargetSuggestions(host = bots.getValue(table.botName), tableId = checkNotNull(table.tableId))
+            checkConsoleCommands()
+            checkDebugPermission()
+        }
     }
 
     /**
@@ -541,6 +608,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val status = checkNotNull(world().decisionTimerManager.getStatuses(tableId)[botId]).time
         val records = tables.map { table ->
             val game = checkNotNull(world().gameRepository.getGame(checkNotNull(table.tableId)))
+            val location = server.overworld().toTableLocation(table.position)
             AutotestServerTableRecord(
                 rule = table.rule,
                 tableId = game.id.toString(),
@@ -548,9 +616,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 matchId = game.matchId.toString(),
                 roomPlayerIds = game.roomPlayerIds.map { it.toString() },
                 fingerprint = AutotestServerTable.fingerprint(game),
+                dimension = location.dimensionId,
+                x = location.x,
+                y = location.y,
+                z = location.z,
             )
         }
         check("Every table has a match in progress", records.size == tables.size)
+        val spawn = ChunkPos(server.overworld().sharedSpawnPos)
         val record = AutotestServerRestartRecord(
             tables = records,
             decision = AutotestServerDecisionRecord(
@@ -559,6 +632,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 baseRemainingMillis = status.baseRemaining.inWholeMilliseconds,
                 reserveRemainingMillis = status.reserveRemaining.inWholeMilliseconds,
             ),
+            spawnChunkX = spawn.x,
+            spawnChunkZ = spawn.z,
         )
         Files.writeString(outputDirectory.resolve(RESTART_JSON), JSON.encodeToString(AutotestServerRestartRecord.serializer(), record))
     }
@@ -763,6 +838,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val context = AutotestServerContext()
         val elapsed = stopRequestedAt?.elapsedNow()
         context.check("The server stops within $STOP_LIMIT", elapsed != null && elapsed <= STOP_LIMIT, "took $elapsed")
+        with(shutdownOrder) { context.verify() }
         val errors = AutotestErrorLog.drain()
         context.check("MahjongCraft logged no errors", errors.isEmpty(), errors.joinToString(" | ").takeIf(String::isNotEmpty))
         val passed = context.checks.all { it.passed }
@@ -799,7 +875,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * @return 記下的狀態。沒有時為 null。
      */
-    private fun readRecord(): AutotestServerRestartRecord? = outputDirectory.resolve(RESTART_JSON).takeIf(Files::exists)
+    private fun readRecord(): AutotestServerRestartRecord? = readRecord(outputDirectory)
+
+    /**
+     * 讀報告資料夾中第一段記下的狀態。
+     *
+     * @param folder 報告所在的資料夾。
+     * @return 記下的狀態。沒有時為 null。
+     */
+    private fun readRecord(folder: Path): AutotestServerRestartRecord? = folder.resolve(RESTART_JSON).takeIf(Files::exists)
         ?.let { JSON.decodeFromString(AutotestServerRestartRecord.serializer(), Files.readString(it)) }
 
     /** 伺服器自動測試的階段與系統屬性。 */

@@ -15,7 +15,7 @@ import net.minecraft.world.level.WorldDataConfiguration
 import net.minecraft.world.level.levelgen.WorldOptions
 import net.minecraft.world.level.levelgen.presets.WorldPresets
 
-/** 自動測試使用的世界：每次刪掉上次留下的世界，重新建立固定種子的超平坦創造世界。 */
+/** 自動測試使用的世界：每次刪掉上次留下的同名世界，重新建立固定種子的超平坦創造世界。 */
 internal object AutotestWorld {
     /** 測試世界的存檔名稱。 */
     const val LEVEL_ID: String = "mahjongcraft-autotest"
@@ -24,17 +24,18 @@ internal object AutotestWorld {
     private const val SEED: Long = 1_119L
 
     /**
-     * 刪掉上次留下的測試世界，建立新的世界並開始進入。進入的過程由原版的載入畫面接手。
+     * 刪掉上次留下的同名世界，建立新的世界並開始進入。進入的過程由原版的載入畫面接手。
      *
      * @param client 目前客戶端。
+     * @param levelId 存檔名稱。預設是其他步驟共用的測試世界。
      */
-    fun createAndEnter(client: Minecraft) {
+    fun createAndEnter(client: Minecraft, levelId: String = LEVEL_ID) {
         val storage = client.levelSource
-        if (storage.levelExists(LEVEL_ID)) storage.createAccess(LEVEL_ID).use { it.deleteLevel() }
-        val settings = LevelSettings(LEVEL_ID, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, GameRules(), WorldDataConfiguration.DEFAULT)
+        if (storage.levelExists(levelId)) storage.createAccess(levelId).use { it.deleteLevel() }
+        val settings = LevelSettings(levelId, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, GameRules(), WorldDataConfiguration.DEFAULT)
         createFreshWorld(
             client = client,
-            levelId = LEVEL_ID,
+            levelId = levelId,
             settings = settings,
             options = WorldOptions(SEED, false, false),
             dimensions = { registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions() },

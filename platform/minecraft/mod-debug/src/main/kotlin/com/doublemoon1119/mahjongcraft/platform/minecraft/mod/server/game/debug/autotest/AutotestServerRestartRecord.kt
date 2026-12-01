@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,11 +8,15 @@ import kotlinx.serialization.Serializable
  *
  * @property tables 各張牌桌進行中的牌局。
  * @property decision 關機時正在倒數的機器人決策時間。
+ * @property spawnChunkX 主世界出生點所在區塊的 X 座標。
+ * @property spawnChunkZ 主世界出生點所在區塊的 Z 座標。
  */
 @Serializable
 internal data class AutotestServerRestartRecord(
     val tables: List<AutotestServerTableRecord>,
     val decision: AutotestServerDecisionRecord,
+    val spawnChunkX: Int,
+    val spawnChunkZ: Int,
 )
 
 /**
@@ -23,6 +28,10 @@ internal data class AutotestServerRestartRecord(
  * @property matchId 這一場的識別碼。
  * @property roomPlayerIds 房間成員，依房間順序。
  * @property fingerprint 牌局進度的摘要：局位、莊家、輪到誰、牌山張數、捨牌順序與各家的分數和手牌，重新讀回後應該完全相同。
+ * @property dimension 牌桌控制方塊所在的維度。
+ * @property x 牌桌控制方塊的 X 座標。
+ * @property y 牌桌控制方塊的 Y 座標。
+ * @property z 牌桌控制方塊的 Z 座標。
  */
 @Serializable
 internal data class AutotestServerTableRecord(
@@ -32,7 +41,14 @@ internal data class AutotestServerTableRecord(
     val matchId: String,
     val roomPlayerIds: List<String>,
     val fingerprint: String,
-)
+    val dimension: String,
+    val x: Int,
+    val y: Int,
+    val z: Int,
+) {
+    /** @return 牌桌控制方塊的位置。 */
+    fun location(): TableLocation = TableLocation(dimensionId = dimension, x = x, y = y, z = z)
+}
 
 /**
  * 關機時機器人正在倒數的決策時間。

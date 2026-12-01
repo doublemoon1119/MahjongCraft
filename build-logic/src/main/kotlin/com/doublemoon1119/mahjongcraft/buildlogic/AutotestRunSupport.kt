@@ -7,6 +7,7 @@ import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.JavaExec
 import org.gradle.api.tasks.TaskProvider
+import java.time.Duration
 
 /** 限制同時執行的自動測試遊戲數量。本身不保存狀態，只讓 Gradle 排隊。 */
 abstract class AutotestSlotsService : BuildService<BuildServiceParameters.None>
@@ -71,11 +72,7 @@ fun Project.registerAutotestClientTasks(clientTask: String) {
  * @throws GradleException `mahjongcraftAutotestServerPort` 不是有效的連接埠，或模組不只屬於一個 target 時拋出。
  */
 fun Project.registerAutotestServerTasks(startTask: String, resumeTask: String) {
-    val basePort = providers.gradleProperty("mahjongcraftAutotestServerPort").orNull?.let { value ->
-        value.toIntOrNull()?.takeIf { it in 1..MAX_PORT } ?: throw GradleException("mahjongcraftAutotestServerPort must be a port number: $value")
-    } ?: DEFAULT_AUTOTEST_SERVER_PORT
-    val port = basePort + targetIndex()
-    if (port > MAX_PORT) throw GradleException("The automated server test port $port is above $MAX_PORT")
+    val port = autotestServerPort(offset = 0)
     val runDirectory = layout.projectDirectory.dir(AUTOTEST_SERVER_RUN_DIRECTORY)
     val prepare = tasks.register("prepareAutotestServer", PrepareAutotestServerTask::class.java) {
         group = "verification"
@@ -103,6 +100,55 @@ fun Project.registerAutotestServerTasks(startTask: String, resumeTask: String) {
         reportRoots.put(label, reportRoot)
         diagnosticRoots.put(label, logRoot)
     }
+}
+
+/**
+ * 接上啟動故障測試的任務 [AUTOTEST_STARTUP_FAULT_TASK]：伺服器在存檔執行環境發布之後、started 之前啟動失敗時，執行環境照常撤除。
+ *
+ * - 一般的 `autotestServer` 與 `autotest` 都不執行它，只在指定這個任務時執行。
+ * - 使用專用的執行目錄 [AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY]，開機前由 [PrepareAutotestStartupFaultTask] 重設並寫入本輪識別碼。
+ * - 連接埠是伺服器自動測試的連接埠再加 [STARTUP_FAULT_PORT_OFFSET]，與同一個 target 的伺服器自動測試同時執行也不衝突。
+ * - 遵守同時執行數的限制。伺服器超過 [STARTUP_FAULT_RUN_TIMEOUT] 還沒結束時由 Gradle 終止。
+ * - 伺服器結束後由 [AutotestStartupFaultCheckTask] 依執行目錄中的證據判定，不看結束碼。
+ *
+ * @param runTask 故障測試伺服器的執行任務名稱。
+ * @throws GradleException `mahjongcraftAutotestServerPort` 不是有效的連接埠，或模組不只屬於一個 target 時拋出。
+ */
+fun Project.registerAutotestStartupFaultTasks(runTask: String) {
+    val runDirectory = layout.projectDirectory.dir(AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY)
+    val prepare = tasks.register("prepareAutotestStartupFault", PrepareAutotestStartupFaultTask::class.java) {
+        group = "verification"
+        description = "Prepares the startup fault test's run directory and writes this run's identifier."
+        this.runDirectory.set(runDirectory)
+        port.set(autotestServerPort(offset = STARTUP_FAULT_PORT_OFFSET))
+    }
+    tasks.named(runTask) {
+        dependsOn(prepare)
+        timeout.set(STARTUP_FAULT_RUN_TIMEOUT)
+    }
+    limitAutotestRun(runTask)
+    tasks.register(AUTOTEST_STARTUP_FAULT_TASK, AutotestStartupFaultCheckTask::class.java) {
+        group = "verification"
+        description = "Runs a server whose startup fails after the world opens and checks that the world was closed."
+        dependsOn(runTask)
+        this.runDirectory.set(runDirectory)
+    }
+}
+
+/**
+ * 伺服器自動測試使用的連接埠。
+ *
+ * @param offset 加在這個 target 的連接埠上的值，讓不同的測試伺服器不搶同一個連接埠。
+ * @return 連接埠。
+ * @throws GradleException `mahjongcraftAutotestServerPort` 不是有效的連接埠、結果超過最大連接埠，或模組不只屬於一個 target 時拋出。
+ */
+private fun Project.autotestServerPort(offset: Int): Int {
+    val basePort = providers.gradleProperty("mahjongcraftAutotestServerPort").orNull?.let { value ->
+        value.toIntOrNull()?.takeIf { it in 1..MAX_PORT } ?: throw GradleException("mahjongcraftAutotestServerPort must be a port number: $value")
+    } ?: DEFAULT_AUTOTEST_SERVER_PORT
+    val port = basePort + targetIndex() + offset
+    if (port > MAX_PORT) throw GradleException("The automated server test port $port is above $MAX_PORT")
+    return port
 }
 
 /**
@@ -170,6 +216,15 @@ internal const val AUTOTEST_CLIENT_TASK: String = "autotestClient"
 
 /** 伺服器自動測試的任務名稱。載入器模組的任務執行兩段伺服器但不判定結果，根專案的同名總任務依報告判定。 */
 internal const val AUTOTEST_SERVER_TASK: String = "autotestServer"
+
+/** 啟動故障測試的任務名稱：執行故障測試的伺服器，結束後判定。 */
+internal const val AUTOTEST_STARTUP_FAULT_TASK: String = "autotestServerStartupFault"
+
+/** 啟動故障測試的連接埠與伺服器自動測試相差的值，大於 target catalog 可能的 target 數量。 */
+private const val STARTUP_FAULT_PORT_OFFSET = 100
+
+/** 啟動故障測試的伺服器最長執行時間。正常情況下伺服器在啟動失敗後立刻結束。 */
+private val STARTUP_FAULT_RUN_TIMEOUT: Duration = Duration.ofMinutes(5)
 
 /** 總任務開始時記下開始時間的根專案任務名稱。 */
 internal const val AUTOTEST_START_TASK: String = "autotestStart"

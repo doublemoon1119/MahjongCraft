@@ -1,6 +1,7 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_SERVER_RESUME
 import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_SERVER_START
+import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModLibraryKind
 import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModPackagingExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.SERVER_RUN_DIRECTORY
@@ -11,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.VerifyNoSplitPackagesTask
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestClientArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestClientEnvironment
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestServerSystemProperties
+import com.doublemoon1119.mahjongcraft.buildlogic.autotestStartupFaultSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.hideForgeDeprecationsOfVanillaApis
@@ -22,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
 import com.doublemoon1119.mahjongcraft.buildlogic.modrinth
 import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestClientTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestServerTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestStartupFaultTasks
 import net.neoforged.moddevgradle.tasks.JarJar
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
@@ -92,6 +95,14 @@ neoForge {
             autotestServerSystemProperties(AUTOTEST_SERVER_RESUME).forEach { (name, value) -> systemProperty(name, value) }
             programArgument("--nogui")
         }
+        // 啟動故障測試：存檔執行環境發布之後讓啟動失敗，只由 autotestServerStartupFault 任務執行。
+        create("autotestServerStartupFault") {
+            server()
+            disableIdeRun()
+            gameDirectory.set(layout.projectDirectory.dir(AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY))
+            autotestStartupFaultSystemProperties().forEach { (name, value) -> systemProperty(name, value) }
+            programArgument("--nogui")
+        }
     }
 }
 // 開發執行時可選載入的相容測試模組，以 -PmahjongcraftDevMods 選擇；不打包，也不成為模組的依賴。
@@ -106,6 +117,7 @@ devMods {
 
 registerAutotestClientTasks(clientTask = "runClient")
 registerAutotestServerTasks(startTask = "runAutotestServerStart", resumeTask = "runAutotestServerResume")
+registerAutotestStartupFaultTasks(runTask = "runAutotestServerStartupFault")
 
 dependencies {
     implementation(mc1211.kotlinforforge)

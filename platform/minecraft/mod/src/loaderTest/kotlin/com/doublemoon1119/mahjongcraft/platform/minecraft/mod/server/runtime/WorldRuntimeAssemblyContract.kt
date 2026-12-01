@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDire
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
@@ -21,6 +22,8 @@ import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.dedicated.DedicatedServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.util.thread.BlockableEventLoop
+import net.minecraft.world.entity.Entity
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -28,6 +31,7 @@ import org.koin.core.module.Module
 import sun.misc.Unsafe
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
+import java.util.Queue
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -39,6 +43,8 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 
 /**
  * 驗證正式組裝提供每次開啟存檔需要的物件，且程序常駐的物件不依賴開啟中的存檔。各正式載入器以自己的伺服器模組繼承並執行。
@@ -49,10 +55,13 @@ abstract class WorldRuntimeAssemblyContract {
     /** @return 載入器正式的伺服器端 Koin 模組。 */
     protected abstract fun serverModule(): Module
 
-    /** 頻道在建立時就需要收送方式；這些測試只註冊接收器，不收送封包。 */
+    /** 記錄向載入器註冊的接收器；不送出封包。 */
+    protected val transport = RecordingPacketTransport()
+
+    /** 頻道在建立時就需要收送方式。 */
     @BeforeTest
     fun installTransport() {
-        ModPackets.install(IgnoringPacketTransport)
+        ModPackets.install(transport)
     }
 
     /** 每個測試結束後清除全域 Koin 容器。 */
@@ -263,13 +272,66 @@ abstract class WorldRuntimeAssemblyContract {
     /** @return JDK 內部用來略過建構子配置物件的工具。 */
     private fun unsafe(): Unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
 
-    /** 只接受頻道宣告與接收器註冊的收送方式。 */
-    private object IgnoringPacketTransport : PacketTransport {
+    /**
+     * 寫入略過建構子配置的物件的欄位。
+     *
+     * @param target 物件。
+     * @param owner 宣告欄位的類別。
+     * @param name 欄位名稱。
+     * @param value 欄位值。
+     */
+    protected fun put(target: Any, owner: Class<*>, name: String, value: Any) {
+        val unsafe = unsafe()
+        @Suppress("DEPRECATION") // 測試以 JDK 內部工具寫入略過建構子的物件，沒有其他方式。
+        unsafe.putObject(target, unsafe.objectFieldOffset(owner.getDeclaredField(name)), value)
+    }
+
+    /**
+     * 配置一個工作佇列由測試控制的伺服器：排到伺服器執行緒的工作放進 [queue]，由測試決定何時執行。
+     *
+     * @param queue 伺服器的工作佇列。
+     * @return 伺服器。
+     */
+    protected fun schedulingServer(queue: Queue<Runnable>): MinecraftServer {
+        val server = allocate(DedicatedServer::class.java)
+        put(server, BlockableEventLoop::class.java, "pendingRunnables", queue)
+        return server
+    }
+
+    /**
+     * 配置一個屬於 [server] 的玩家，只有識別碼。
+     *
+     * @param id 玩家識別碼。
+     * @param server 玩家所在的伺服器。
+     * @return 玩家。
+     */
+    protected fun player(id: Uuid, server: MinecraftServer): ServerPlayer {
+        val player = allocate(ServerPlayer::class.java)
+        put(player, Entity::class.java, "uuid", id.toJavaUuid())
+        put(player, ServerPlayer::class.java, "server", server)
+        return player
+    }
+
+    /** 記錄頻道宣告與接收器註冊的收送方式；不送出封包。 */
+    protected class RecordingPacketTransport : PacketTransport {
+        /** 以頻道識別碼為鍵的接收器。 */
+        private val receivers = mutableMapOf<ResourceLocation, (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit>()
+
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
         override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) = error("Not used in these tests")
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit) {
+            check(receivers.put(channelId, receiver) == null) { "$channelId registered more than one receiver" }
+        }
+
+        /**
+         * 取得頻道註冊的接收器。
+         *
+         * @param channel 頻道。
+         * @return 接收器。
+         */
+        fun receiver(channel: C2SChannel<*>): (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit = receivers.getValue(channel.channelId)
     }
 
     /** 開發工具的世界掛鉤；[fail] 為 true 時在組裝途中丟例外。 */
@@ -287,7 +349,7 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /** 記錄註冊到載入器的監聽器，讓測試以方法名稱觸發。 */
-    private class CapturingServerEvents {
+    protected class CapturingServerEvents {
         /** 以方法名稱分組的監聽器。 */
         private val listeners = mutableMapOf<String, MutableList<Any>>()
 

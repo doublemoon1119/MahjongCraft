@@ -5,8 +5,8 @@ package com.doublemoon1119.mahjongcraft.platform.fabric.di
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAssemblyContract
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimePlayerContract
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.minecraft.server.dedicated.DedicatedServer
@@ -20,7 +20,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** 以 Fabric 的伺服器端服務組合執行共用的存檔執行環境組裝測試，並經由 Fabric 實際的事件登記開啟存檔。 */
-class FabricWorldRuntimeAssemblyTest : WorldRuntimeAssemblyContract() {
+class FabricWorldRuntimeAssemblyTest : WorldRuntimePlayerContract() {
     override fun serverModule(): Module = fabricServerModule
 
     /**

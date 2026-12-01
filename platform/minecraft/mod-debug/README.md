@@ -93,6 +93,10 @@ Steps that need fixed situations create them instead of waiting for them by chan
 - The stop timeout step holds the history retention lock while leaving the world, so the shutdown cleanup
   that detaches the history writer runs past its time limit. It then enters the world again in the same game
   process and checks that mahjong is still available.
+- The reopen step runs last because it leaves the shared test world. It opens and closes one new world, puts
+  that world's runtime back as if it had missed its stopped event, then opens a second new world. It checks
+  that the leftover runtime is discarded, that the player's join reaches only the new one, and that placing a
+  table and opening a room there changes the second world's server state.
 
 Steps drive the main mod's screens only through its public entry points; the history screens offer
 `HistoryScreenAutomation` for opening pages and moving through a replay.

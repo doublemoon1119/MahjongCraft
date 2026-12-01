@@ -255,6 +255,16 @@ fun Project.autotestServerSystemProperties(phase: String): Map<String, String> {
     return autotestProperties(selection) + ("mahjongcraft.autotest.serverPhase" to phase)
 }
 
+/** 啟動故障測試的執行目錄名稱，相對於模組資料夾。 */
+const val AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY: String = "run/autotest-startup-fault"
+
+/**
+ * 啟動故障測試要傳給伺服器的系統屬性：debug 模組在存檔執行環境發布之後讓啟動失敗，並寫出證據。
+ *
+ * @return 系統屬性名稱與值。
+ */
+fun autotestStartupFaultSystemProperties(): Map<String, String> = mapOf("mahjongcraft.autotest.startupFault" to "true")
+
 /** 伺服器自動測試的第一段：準備好的新世界上開局，打到一半關機。 */
 const val AUTOTEST_SERVER_START: String = "start"
 

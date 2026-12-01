@@ -1,0 +1,26 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla
+
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.NbtIo
+import net.minecraft.server.MinecraftServer
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * 讀取一份壓縮的 NBT 存檔檔案，例如世界 `data` 資料夾中的持久化資料。
+ *
+ * @param file 檔案路徑。
+ * @return 檔案的根 NBT。
+ */
+fun readCompressedNbtFile(file: Path): CompoundTag = Files.newInputStream(file).use(NbtIo::readCompressed)
+
+/**
+ * 開服時出生點周圍載入完成、而且開服後持續載入的區塊半徑，以區塊為單位。
+ *
+ * 這個版本的原版固定以出生點所在區塊為中心，開服時等周圍半徑 10 個區塊的範圍都能運作。
+ *
+ * @param server 目前伺服器。
+ * @return 區塊半徑。
+ */
+@Suppress("UnusedParameter") // 與其他版本的同名函式保持相同參數。
+fun spawnChunkRadius(server: MinecraftServer): Int = 10

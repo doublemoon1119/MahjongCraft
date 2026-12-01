@@ -93,8 +93,8 @@ class HistoryQueryService(
     /** 不向玩家傳送原始查詢例外的診斷 logger。 */
     private val logger = mahjongCraftLogger(HistoryQueryService::class)
 
-    /** 每連線最多一份待執行工作，不累積查詢佇列。 */
-    private val admission = HistoryQueryAdmission(limits = {
+    /** 每連線最多一份待執行工作，不累積查詢佇列。測試讀取它，確認玩家離線時清除紀錄。 */
+    internal val admission = HistoryQueryAdmission(limits = {
         configState.current.history.let { HistoryQueryAdmissionLimits(it.queryMinimumInterval, it.queryMaxOutstanding, it.queryRejectionReplyInterval) }
     })
 

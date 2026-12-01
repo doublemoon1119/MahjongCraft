@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.di
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAssemblyContract
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimePlayerContract
 import net.neoforged.fml.loading.LoadingModList
 import org.koin.core.module.Module
 import kotlin.test.AfterTest
 
 /** 以 NeoForge 的伺服器端服務組合執行共用的存檔執行環境組裝測試。 */
-class NeoForgeWorldRuntimeAssemblyTest : WorldRuntimeAssemblyContract() {
+class NeoForgeWorldRuntimeAssemblyTest : WorldRuntimePlayerContract() {
     /** 這個測試放入的空模組清單；沒有放入時為 null。 */
     private var placedModList: LoadingModList? = null
 
