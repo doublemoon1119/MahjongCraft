@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.flow.common.concurrent
+package com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal
 
 import java.util.concurrent.ConcurrentHashMap
 

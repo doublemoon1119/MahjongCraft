@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
-import com.doublemoon1119.mahjongcraft.flow.common.concurrent.concurrentMutableMap
+import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurrentMutableMap
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.flow.common.concurrent
+package com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal
 
 /**
  * 建立可由多個執行緒同時讀寫的空 Map。
