@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -10,8 +11,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReaso
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import kotlin.uuid.Uuid
 
 /**
@@ -29,24 +34,42 @@ import kotlin.uuid.Uuid
  * - `readyPlayerIds` 只清空真人玩家，新的一局要他們重新準備。AI 玩家維持準備完成，和 `AddAiPlayerUseCase` 加入時一樣。
  *   AI 無法自己切換準備狀態，清空後 `Room.canStart` 會永遠不成立。
  *
+ * 轉移提交後的收尾：
+ *
+ * - 清除與通知逐步執行，見 [CleanupSteps]。一步失敗或呼叫端被取消都不會跳過其餘步驟，也不改變已提交的結果。
+ * - 提交通知與收尾丟出的嚴重錯誤在收尾完成後才丟出，見 [deferringCommitFailures]。
+ *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property roomSnapshotRepository 房間快照數據倉庫。
  * @property eventPublisher 房間通知服務。
  * @property presentationPublisher 平台呈現層觸發介面，用來清除本局牌牆用牌。
+ * @property diagnostics 接收收尾步驟的失敗。
+ * @property failurePolicy 判斷收尾失敗能否隔離。
  */
 class ReturnToRoomUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val roomSnapshotRepository: RoomSnapshotRepository,
     private val eventPublisher: RoomEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
+    private val diagnostics: GameFailureDiagnosticsReporter,
+    private val failurePolicy: ExtensionFailurePolicy,
 ) {
     /**
      * 執行 Game → Room 的狀態轉移。
      *
      * @param gameId 欲轉回房間的對局 Uuid（轉回後同時作為房間的 Uuid）。
-     * @return 轉移結果，成功時包含還原後的 [Room]，失敗時為 [GameError]。
+     * @return 轉移結果，成功時包含還原後的 [Room]，收尾步驟的可隔離失敗只回報、不改變結果。無法轉移時為 [GameError]。
+     *   呼叫端被取消、回報器或收尾步驟丟出取消，或收尾出現不可隔離的錯誤時，收尾完成後丟出。
      */
-    suspend operator fun invoke(gameId: Uuid): Outcome<Room, GameError> {
+    suspend operator fun invoke(gameId: Uuid): Outcome<Room, GameError> = deferringCommitFailures { returnWithin(gameId) }
+
+    /**
+     * [invoke] 的本體。交易提交後才發生的嚴重錯誤由 [invoke] 在收尾完成後丟出。
+     *
+     * @param gameId 欲轉回房間的對局 Uuid。
+     * @return 轉移結果。
+     */
+    private suspend fun returnWithin(gameId: Uuid): Outcome<Room, GameError> {
         // 1. 驗證對局狀態、移除 Game 與新增 Room 都在同一次 store 交易內完成。
         val outcome = authoritativeStateStore.update { state ->
             val game = state.games[gameId]
@@ -72,13 +95,16 @@ class ReturnToRoomUseCase(
         if (outcome is Outcome.Error) return outcome
         val newRoom = (outcome as Outcome.Success).value
 
+        val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
         GameRoomRestoration.publish(
             room = newRoom,
             reason = JoinReason.MatchEnded,
             snapshots = roomSnapshotRepository,
             events = eventPublisher,
             presentation = presentationPublisher,
+            steps = steps,
         )
+        steps.finish()
 
         return Outcome.Success(newRoom)
     }

@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -322,6 +323,8 @@ internal class SimulationRuntime(
             roomSnapshotRepository = FakeRoomSnapshotRepository(),
             eventPublisher = FakeRoomEventPublisher(),
             presentationPublisher = presentationPublisher,
+            diagnostics = GameFailureDiagnosticsReporter.NONE,
+            failurePolicy = ExtensionFailurePolicy.Default,
         ),
         aiTurnDriver = AiTurnDriver(
             gameRepository = gameRepository,

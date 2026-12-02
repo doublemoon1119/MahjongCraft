@@ -30,13 +30,13 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
     }
 
     /**
-     * 把記下的錯誤附在協程取消的 suppressed 中，讓取消照常往外傳時仍留下這些錯誤。
+     * 把記下的錯誤附在協程取消的 suppressed 中，讓取消照常往外傳時仍留下這些錯誤。略過規則與 [rethrow] 相同，見 [attachSuppressedOnce]。
      *
      * @param cancelled 收尾過程中的協程取消。
      * @return 同一個取消例外。
      */
     fun attachTo(cancelled: CancellationException): CancellationException {
-        synchronized(failures) { failures.toList() }.forEach(cancelled::addSuppressed)
+        cancelled.attachSuppressedOnce(synchronized(failures) { failures.toList() })
         return cancelled
     }
 
@@ -54,16 +54,7 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
     fun rethrow(primary: Throwable? = null) {
         val recorded = synchronized(failures) { failures.toList() }
         val outermost = recorded.firstOrNull() ?: primary ?: return
-        // 同一個錯誤實例可能同時被其他延後範圍丟出，讀取既有的附加錯誤與附加新錯誤要在同一段同步內完成。
-        synchronized(outermost) {
-            val attached = outermost.suppressedExceptions.toMutableList()
-            (recorded.drop(1) + listOfNotNull(primary)).forEach { failure ->
-                if (failure !== outermost && attached.none { it === failure }) {
-                    attached += failure
-                    outermost.addSuppressed(failure)
-                }
-            }
-        }
+        outermost.attachSuppressedOnce(recorded.drop(1) + listOfNotNull(primary))
         throw outermost
     }
 }
@@ -92,4 +83,24 @@ suspend fun <T> deferringCommitFailures(block: suspend () -> T): T {
     }
     deferral.rethrow()
     return result
+}
+
+/**
+ * 依序把 [failures] 附在這個錯誤的 suppressed 中，依參考身分略過這個錯誤本身、清單中重複出現的同一個錯誤，以及原本就已附加的錯誤。
+ * 訊息相同但不是同一個實例的錯誤照樣附加。
+ *
+ * 同一個錯誤實例可能同時被其他範圍附加錯誤，讀取既有的附加錯誤與附加新錯誤在同一段同步內完成。
+ *
+ * @param failures 要附加的錯誤，依發生順序排列。
+ */
+internal fun Throwable.attachSuppressedOnce(failures: List<Throwable>) {
+    synchronized(this) {
+        val attached = suppressedExceptions.toMutableList()
+        failures.forEach { failure ->
+            if (failure !== this && attached.none { it === failure }) {
+                attached += failure
+                addSuppressed(failure)
+            }
+        }
+    }
 }

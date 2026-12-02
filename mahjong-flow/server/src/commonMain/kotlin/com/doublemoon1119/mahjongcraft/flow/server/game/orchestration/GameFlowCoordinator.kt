@@ -493,10 +493,7 @@ class GameFlowCoordinator(
     }
 
     /**
-     * 只中止仍屬於原場次的最新已提交狀態，不回滾前一個成功步驟。
-     *
-     * - 規則契約違反已帶有明確原因，診斷附上訊息。違反由其他例外引起時，另附該例外的完整堆疊。
-     * - 其他例外是規則程式本身出錯，診斷附上完整堆疊，讓管理日誌指出出錯位置。
+     * 只中止仍屬於原場次的最新已提交狀態，不回滾前一個成功步驟。診斷內容見 [abortDiagnostic]。
      *
      * @param basis 失敗操作所屬的原場次。
      * @param failure 原始診斷。
@@ -505,16 +502,8 @@ class GameFlowCoordinator(
     private suspend fun abortAfterFailure(basis: Game, failure: Throwable): Outcome.Error<GameError> {
         val current = gameRepository.getGame(basis.id)?.takeIf { it.matchId == basis.matchId }
             ?: return Outcome.Error(GameError.GameNotFound(basis.id))
-        val contractViolation = failure as? RuleContractViolationException
-        val reasonId = contractViolation?.reasonId ?: GameAbortReasonIds.RULE_EXECUTION_FAILED
-        val moduleId = moduleRegistry.getModule(current.tableState.config).id
-        val violationCause = contractViolation?.cause
-        val diagnostic = when {
-            contractViolation == null -> "$moduleId: ${failure.stackTraceToString()}"
-            violationCause == null -> "$moduleId: ${failure::class.simpleName}: ${failure.message.orEmpty()}"
-            else -> "$moduleId: ${failure::class.simpleName}: ${failure.message.orEmpty()}\nCaused by: ${violationCause.stackTraceToString()}"
-        }
-        return if (abortGameUseCase.abort(current, reasonId, diagnostic)) {
+        val reasonId = (failure as? RuleContractViolationException)?.reasonId ?: GameAbortReasonIds.RULE_EXECUTION_FAILED
+        return if (abortGameUseCase.abortAfterFailure(current, reasonId, failure)) {
             Outcome.Error(GameError.MatchAborted(basis.id, reasonId))
         } else {
             Outcome.Error(GameError.GameNotFound(basis.id))

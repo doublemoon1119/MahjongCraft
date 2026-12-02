@@ -237,6 +237,23 @@ class CommitFailureDeferralTest {
     }
 
     /**
+     * 記下的錯誤附到取消上時，略過取消本身、重複記下的同一個實例與取消原本就已附加的實例，訊息相同但不是同一個實例的錯誤照樣附加。
+     */
+    @Test
+    fun `attaching to a cancellation skips itself repeats and already attached failures`() {
+        val cancelled = CancellationException("cancelled")
+        val alreadyAttached = TestFatalError("same")
+        val sameMessage = TestFatalError("same")
+        cancelled.addSuppressed(alreadyAttached)
+        val deferral = CommitFailureDeferral()
+        listOf(alreadyAttached, cancelled, sameMessage, sameMessage).forEach(deferral::record)
+
+        assertSame(cancelled, deferral.attachTo(cancelled))
+
+        assertEquals(listOf<Throwable>(alreadyAttached, sameMessage), cancelled.suppressedExceptions)
+    }
+
+    /**
      * 測試用的嚴重錯誤，不屬於可隔離的失敗。
      *
      * @param message 錯誤訊息。

@@ -44,6 +44,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -213,6 +214,9 @@ class HeadlessFlowHistoryRuntime private constructor(
                 availability = GameDecisionAvailabilityService(busy, timers, timerSync),
                 winHandoff = winHandoff,
                 effects = GameAbortEffects.NONE,
+                moduleRegistry = moduleRegistry,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             val ruleDecisions = registries.ruleDecisionResolverRegistry
             val ruleDecisionWins = RuleDecisionWinPresentationStager(winHandoff, winDetails)
@@ -281,7 +285,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                     absenceSettings = MatchAbsenceSettings.DISABLED,
                     failurePolicy = ExtensionFailurePolicy.Default,
                 ),
-                returnToRoomUseCase = ReturnToRoomUseCase(store, rooms, roomEvents, presentation),
+                returnToRoomUseCase = ReturnToRoomUseCase(store, rooms, roomEvents, presentation, GameFailureDiagnosticsReporter.NONE, ExtensionFailurePolicy.Default),
                 aiTurnDriver = ai,
                 forcedAutoPlayDriver = ForcedAutoPlayDriver(
                     gameRepository = gameRepository,

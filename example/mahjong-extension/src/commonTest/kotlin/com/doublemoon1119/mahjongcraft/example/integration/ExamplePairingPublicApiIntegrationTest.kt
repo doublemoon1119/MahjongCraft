@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -430,6 +431,8 @@ class ExamplePairingPublicApiIntegrationTest {
                 roomSnapshotRepository = FakeRoomSnapshotRepository(),
                 eventPublisher = FakeRoomEventPublisher(),
                 presentationPublisher = presentations,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             val persistenceRegistries = emptyPersistenceRegistries()
             extension.registerPersistenceDtos(persistenceRegistries)

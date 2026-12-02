@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -33,7 +34,9 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -44,8 +47,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -105,16 +110,16 @@ class AbortGameUseCaseTest {
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
     private class AbortFatalError : Error("abort fatal error")
 
-    /** 外部清理失敗仍移除舊快照並通知回房，且不吞掉原始錯誤。 */
+    /** 外部清理的可隔離失敗回報後，仍移除舊快照並通知回房，中止結果不變。 */
     @Test
     fun `failed external effects still restore core room notifications`() = runTest {
         val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> error("effect failed") })
         val game = fixtures.openGame()
         fixtures.seedSnapshots(game)
 
-        assertFailsWith<IllegalStateException> {
-            fixtures.useCase.abort(game, "test:broken", "test diagnostic")
-        }
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertEquals(listOf("abort-effects"), fixtures.diagnostics.cleanupFailures.map { it.step })
 
         assertNull(fixtures.store.getGame(game.id))
         assertNotNull(fixtures.store.getRoom(game.id))
@@ -212,33 +217,259 @@ class AbortGameUseCaseTest {
     }
 
     /**
+     * 中止提交後第一位玩家的回房通知失敗：仍回報已中止，診斷在其他收尾之前回報，其他玩家照常收到通知，牌譜只有一筆提前終止。
+     */
+    @Test
+    fun `a failed first join keeps the aborted result and still notifies the others`() = runTest {
+        var failingPlayer: Uuid? = null
+        val joinFailure = IllegalStateException("join failed")
+        var diagnosticsBeforeEffects = 0
+        lateinit var fixtures: Fixtures
+        fixtures = Fixtures(
+            historyRecordingEnabled = true,
+            effects = GameAbortEffects { _, _, _, _, _ -> diagnosticsBeforeEffects = fixtures.diagnostics.abortedMatches.size },
+            beforeJoin = { playerId -> if (playerId == failingPlayer) throw joinFailure },
+        )
+        val game = fixtures.openGame()
+        fixtures.seedSnapshots(game)
+        failingPlayer = game.roomPlayerIds.first()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertEquals(1, diagnosticsBeforeEffects)
+        assertEquals(
+            expected = listOf(
+                element = RecordingGameFailureDiagnosticsReporter.MatchAborted(
+                    gameId = game.id,
+                    matchId = game.matchId,
+                    ruleModuleId = fixtures.moduleRegistry.getModule(game.tableState.config).id,
+                    reasonId = "test:broken",
+                    diagnostic = "test diagnostic",
+                ),
+            ),
+            actual = fixtures.diagnostics.abortedMatches,
+        )
+        assertEquals(
+            expected = listOf(RecordingGameFailureDiagnosticsReporter.CleanupFailure(game.id, "room-join", failingPlayer, joinFailure)),
+            actual = fixtures.diagnostics.cleanupFailures,
+        )
+        assertNull(fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+        game.roomPlayerIds.drop(1).forEach { playerId ->
+            assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+        assertEquals(1, fixtures.abortedFacts(game).size)
+    }
+
+    /** 某位玩家的房間快照寫入失敗時，不以舊快照通知這位玩家回房，其他玩家照常寫入並通知。 */
+    @Test
+    fun `a failed room snapshot skips only that player's join`() = runTest {
+        var failingPlayer: Uuid? = null
+        val fixtures = Fixtures(beforeRoomSnapshot = { playerId -> if (playerId == failingPlayer) error("snapshot failed") })
+        val game = fixtures.openGame()
+        failingPlayer = game.roomPlayerIds.first()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertEquals(listOf("room-snapshot"), fixtures.diagnostics.cleanupFailures.map { it.step })
+        assertNull(fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+        game.roomPlayerIds.drop(1).forEach { playerId ->
+            assertNotNull(fixtures.roomSnapshots.getSnapshot(game.id, playerId))
+            assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+    }
+
+    /** 回房通知丟出嚴重錯誤時，其餘玩家仍收到通知，收尾後丟出第一個錯誤，第二個附在其 suppressed 中。 */
+    @Test
+    fun `fatal join failures are thrown in order after every player is notified`() = runTest {
+        val failures = mutableMapOf<Uuid, AbortFatalError>()
+        val fixtures = Fixtures(beforeJoin = { playerId -> failures[playerId]?.let { throw it } })
+        val game = fixtures.openGame()
+        val (first, second) = game.roomPlayerIds.take(2)
+        failures[first] = AbortFatalError()
+        failures[second] = AbortFatalError()
+
+        val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
+
+        assertSame(failures.getValue(first), thrown)
+        assertEquals(listOf<Throwable>(failures.getValue(second)), thrown.suppressedExceptions)
+        assertNotNull(fixtures.store.getRoom(game.id))
+        game.roomPlayerIds.drop(2).forEach { playerId ->
+            assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+    }
+
+    /** 回房通知丟出嚴重錯誤後呼叫端被取消：其餘玩家的通知即使會掛起也照常送出，取消往外傳並附上該錯誤。 */
+    @Test
+    fun `a fatal join failure followed by cancellation still notifies the others`() = runTest {
+        var failingPlayer: Uuid? = null
+        val fatal = AbortFatalError()
+        val fixtures = Fixtures(
+            beforeJoin = { playerId ->
+                if (playerId == failingPlayer) {
+                    currentCoroutineContext().cancel()
+                    throw fatal
+                }
+                yield()
+            },
+        )
+        val game = fixtures.openGame()
+        failingPlayer = game.roomPlayerIds.first()
+        var thrown: Throwable? = null
+
+        val aborting = launch {
+            try {
+                fixtures.useCase.abort(game, "test:broken", "test diagnostic")
+            } catch (cancelled: CancellationException) {
+                thrown = cancelled
+                throw cancelled
+            }
+        }
+        aborting.join()
+
+        assertTrue(aborting.isCancelled)
+        assertTrue(assertIs<CancellationException>(thrown).suppressedExceptions.any { it === fatal })
+        game.roomPlayerIds.drop(1).forEach { playerId ->
+            assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+    }
+
+    /** 無法解析規則模組時，中止診斷仍以 null 規則 ID 回報，其他收尾照常進行。 */
+    @Test
+    fun `an unresolvable rule module still reports the diagnostic`() = runTest {
+        val fixtures = Fixtures(resolvesRuleModules = false)
+        val game = fixtures.openGame()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertNull(fixtures.diagnostics.abortedMatches.single().ruleModuleId)
+        assertEquals("test diagnostic", fixtures.diagnostics.abortedMatches.single().diagnostic)
+        assertEquals(listOf("resolve-rule-module"), fixtures.diagnostics.cleanupFailures.map { it.step })
+        assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+    }
+
+    /** 某位觀察者的對局快照移除失敗時，其他觀察者的快照照常移除，房間照常通知。 */
+    @Test
+    fun `a failed game snapshot removal does not stop the other cleanup`() = runTest {
+        var failingPlayer: Uuid? = null
+        val fixtures = Fixtures(beforeGameSnapshotRemoval = { playerId -> if (playerId == failingPlayer) error("removal failed") })
+        val game = fixtures.openGame()
+        fixtures.seedSnapshots(game)
+        failingPlayer = game.roomPlayerIds.first()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertEquals(listOf("remove-game-snapshot"), fixtures.diagnostics.cleanupFailures.map { it.step })
+        game.roomPlayerIds.drop(1).forEach { playerId -> assertNull(fixtures.gameSnapshots.getSnapshot(game.id, playerId)) }
+        game.roomPlayerIds.forEach { playerId ->
+            assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+    }
+
+    /** 提交通知與回房通知都丟出嚴重錯誤時，先發生的提交通知錯誤在最外層，回房通知的錯誤附在其 suppressed 中。 */
+    @Test
+    fun `a fatal commit notification stays ahead of later fatal cleanup failures`() = runTest {
+        var failingPlayer: Uuid? = null
+        val joinFatal = AbortFatalError()
+        val fixtures = Fixtures(beforeJoin = { playerId -> if (playerId == failingPlayer) throw joinFatal })
+        val game = fixtures.openGame()
+        failingPlayer = game.roomPlayerIds.first()
+        val commitFatal = AbortFatalError()
+        fixtures.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw commitFatal
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
+
+        assertSame(commitFatal, thrown)
+        assertEquals(listOf<Throwable>(joinFatal), thrown.suppressedExceptions)
+    }
+
+    /** 規則故障的診斷產生失敗時，中止照常提交並以只含類別名稱的備用診斷回報，其他收尾照常進行。 */
+    @Test
+    fun `a failing diagnostic falls back without blocking the abort`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        val failure = UnprintableFailure(IllegalStateException("cannot print"))
+
+        assertTrue(fixtures.useCase.abortAfterFailure(game, "test:broken", failure))
+
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertEquals("${UnprintableFailure::class.simpleName}: diagnostic unavailable", fixtures.diagnostics.abortedMatches.single().diagnostic)
+        assertEquals(listOf("format-diagnostic"), fixtures.diagnostics.cleanupFailures.map { it.step })
+        assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+    }
+
+    /** 規則故障的診斷產生丟出嚴重錯誤時，中止與收尾照常完成並回報備用診斷，錯誤在收尾後才丟出。 */
+    @Test
+    fun `a fatal diagnostic failure is thrown after the abort finishes`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        val fatal = AbortFatalError()
+
+        val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abortAfterFailure(game, "test:broken", UnprintableFailure(fatal)) }
+
+        assertSame(fatal, thrown)
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertEquals("${UnprintableFailure::class.simpleName}: diagnostic unavailable", fixtures.diagnostics.abortedMatches.single().diagnostic)
+        assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+    }
+
+    /**
+     * 取得訊息時丟出 [printFailure] 的失敗，模擬無法產生診斷的規則例外。
+     *
+     * @property printFailure 取得訊息時丟出的失敗。
+     */
+    private class UnprintableFailure(private val printFailure: Throwable) : RuntimeException() {
+        override val message: String get() = throw printFailure
+    }
+
+    /**
      * 測試用的中止流程依賴，使用正式權威儲存與遊戲 repository。
      *
      * @param historyRecordingEnabled 是否同時驗證中止後的歷史事實。
      * @param effects 額外清理出口，可模擬外部失敗。
      * @param checksCancellationOnSnapshotRemoval 移除對局快照前是否先經過會檢查取消的掛起點，例如正式實作等待鎖。
+     * @param resolvesRuleModules 中止診斷能否解析規則模組。
+     * @param beforeJoin 通知某位玩家回房前執行，可模擬通知失敗。
+     * @param beforeRoomSnapshot 寫入某位玩家的房間快照前執行，可模擬寫入失敗。
+     * @param beforeGameSnapshotRemoval 移除某位觀察者的對局快照前執行，可模擬移除失敗。
      */
     private class Fixtures(
         historyRecordingEnabled: Boolean = false,
         effects: GameAbortEffects = GameAbortEffects.NONE,
         checksCancellationOnSnapshotRemoval: Boolean = false,
+        resolvesRuleModules: Boolean = true,
+        beforeJoin: suspend (Uuid) -> Unit = {},
+        beforeRoomSnapshot: suspend (Uuid) -> Unit = {},
+        beforeGameSnapshotRemoval: suspend (Uuid) -> Unit = {},
     ) {
         val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000)
         val gameRepo = componentValidatedGameRepository(store)
         val gameSnapshots = FakeGameSnapshotRepository()
-        private val roomSnapshots = FakeRoomSnapshotRepository()
+        val roomSnapshots = FakeRoomSnapshotRepository()
         val roomEvents = FakeRoomEventPublisher()
+        val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val presentation = FakeGamePresentationPublisher()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val useCase = AbortGameUseCase(
             store = store,
-            gameSnapshots = if (checksCancellationOnSnapshotRemoval) CancellationCheckingGameSnapshots(gameSnapshots) else gameSnapshots,
-            roomSnapshots = roomSnapshots,
-            roomEvents = roomEvents,
+            gameSnapshots = HookedGameSnapshots(
+                delegate = if (checksCancellationOnSnapshotRemoval) CancellationCheckingGameSnapshots(gameSnapshots) else gameSnapshots,
+                beforeRemoval = beforeGameSnapshotRemoval,
+            ),
+            roomSnapshots = HookedRoomSnapshots(roomSnapshots, beforeRoomSnapshot),
+            roomEvents = HookedRoomEvents(roomEvents, beforeJoin),
             presentation = presentation,
             availability = availabilityService(),
             winHandoff = WinPresentationHandoff(),
             effects = effects,
+            moduleRegistry = if (resolvesRuleModules) moduleRegistry else MahjongModuleRegistryImpl(),
+            diagnostics = diagnostics,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
 
         suspend fun openGame(

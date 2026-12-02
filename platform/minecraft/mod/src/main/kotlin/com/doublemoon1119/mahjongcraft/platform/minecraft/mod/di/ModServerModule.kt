@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
@@ -73,6 +74,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.GameAc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.LoggingAiDecisionReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.LoggingAutomatedAdvanceFailureReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.LoggingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.LoggingWinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongAutoDrawService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
@@ -248,6 +250,7 @@ val modServerModule = module {
         scoped<LoggingAuthoritativeStateFailureReporter>() bind AuthoritativeStateFailureReporter::class
         scoped<AutoDrawAutomatedAdvanceFollowUp>() bind AutomatedAdvanceFollowUp::class
         scoped<TablePresentationGameAbortEffects>() bind GameAbortEffects::class
+        scoped<LoggingGameFailureDiagnosticsReporter>() bind GameFailureDiagnosticsReporter::class
         scoped<DecisionTimerScheduler>()
         scoped<ExhaustiveDrawSettlementPresentationScheduler>()
         scoped<InGameCommand>()

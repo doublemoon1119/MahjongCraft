@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -267,6 +268,8 @@ class MahjongAutoDrawServiceTest {
                 roomSnapshotRepository = roomSnapshotRepo,
                 eventPublisher = roomEventPublisher,
                 presentationPublisher = presentationPublisher,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             aiTurnDriver = aiTurnDriver,
             forcedAutoPlayDriver = ForcedAutoPlayDriver(gameRepo, AutomaticGameCommandResolver(moduleRegistry)),
@@ -284,6 +287,9 @@ class MahjongAutoDrawServiceTest {
                 availability = decisionAvailabilityService,
                 winHandoff = winPresentationHandoff,
                 effects = GameAbortEffects.NONE,
+                moduleRegistry = moduleRegistry,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
             ruleDecisionAiDriver = ruleDecisions.aiDriver,

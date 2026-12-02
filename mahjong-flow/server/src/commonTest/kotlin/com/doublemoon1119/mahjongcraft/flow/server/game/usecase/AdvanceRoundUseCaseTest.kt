@@ -338,14 +338,18 @@ class AdvanceRoundUseCaseTest {
         )
     }
 
-    /** 開窗時規則違反契約：不寫入新局，以交易讀到的對局中止一次並回報已中止；開局呈現的預備仍會釋放。 */
+    /**
+     * 開窗時規則違反契約：不寫入新局，以交易讀到的對局中止一次並回報已中止，診斷帶有違反的類別與訊息；開局呈現的預備仍會釋放。
+     */
     @Test
     fun `a rule contract violation at the round start aborts the read game once`() = runTest {
         val aborted = mutableListOf<Game>()
+        val diagnostics = mutableListOf<String>()
         val fixtures = Fixtures(
             resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver),
-            abortGameHandler = GameAbortHandler { expected, _, _ ->
+            abortGameHandler = GameAbortHandler { expected, _, diagnostic ->
                 aborted += expected
+                diagnostics += diagnostic
                 true
             },
         )
@@ -355,6 +359,7 @@ class AdvanceRoundUseCaseTest {
 
         assertIs<GameError.MatchAborted>((result as Outcome.Error).error)
         assertEquals(listOf(completed), aborted)
+        assertTrue(diagnostics.single().startsWith("${RuleContractViolationException::class.simpleName}: "), diagnostics.single())
         assertEquals(completed, fixtures.gameRepo.getGame(gameId))
         assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(gameId))
         assertEquals(

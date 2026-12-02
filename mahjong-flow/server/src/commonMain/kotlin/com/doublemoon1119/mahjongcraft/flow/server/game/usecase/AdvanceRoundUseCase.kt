@@ -284,7 +284,7 @@ class AdvanceRoundUseCase(
         } catch (failure: RoundStartWindowViolation) {
             val violation = failure.violation
             val readGame = checkNotNull(basis) { "A round start window is opened only after reading the game" }
-            val aborted = abortGameHandler.abort(readGame, violation.reasonId, violation.message ?: "Rule decision contract violation at round start")
+            val aborted = abortGameHandler.abortAfterFailure(readGame, violation.reasonId, violation)
             return Outcome.Error(if (aborted) GameError.MatchAborted(gameId, violation.reasonId) else GameError.GameNotFound(gameId))
         }
 
