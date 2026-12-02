@@ -91,6 +91,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ConfiguredMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import org.koin.core.module.Module
 import org.koin.dsl.bind
@@ -114,6 +115,7 @@ val worldScopeModule: Module = module {
     scope<WorldScope> {
         scoped<GameSnapshotRepositoryImpl>() bind GameSnapshotRepository::class
         scoped<RoomSnapshotRepositoryImpl>() bind RoomSnapshotRepository::class
+        scoped<AiDecisionObservers>()
         scoped {
             val dispatchers = get<CoroutineDispatchers>()
             AiDecisionExecutor(
@@ -121,6 +123,7 @@ val worldScopeModule: Module = module {
                 capacity = dispatchers.aiDecisionParallelism * AiDecisionExecutor.CAPACITY_PER_THREAD,
                 reporter = get(),
                 failurePolicy = get(),
+                observer = get<AiDecisionObservers>(),
             )
         }
         scoped {

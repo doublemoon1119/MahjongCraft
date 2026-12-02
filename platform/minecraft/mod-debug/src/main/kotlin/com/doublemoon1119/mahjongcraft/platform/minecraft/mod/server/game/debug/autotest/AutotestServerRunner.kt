@@ -218,6 +218,18 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 牌局步驟正在進行的刻加速。沒有在加速時為 null；改回原速失敗時保留到關服再試。只在伺服器主執行緒讀寫。 */
     private var activeAcceleration: ActiveAcceleration? = null
 
+    /** 受測牌桌上每次有結果的 AI 決策累計。 */
+    private val aiDecisions = AutotestAiDecisionCounter { id -> tables.any { it.tableId == id } }
+
+    /** 第二場對局開局前的讀數，第一段關服時以它結算第二場在重啟前的 AI 決策。沒有開到第二場時為 null。 */
+    private var secondMatchAiStart: AutotestAiDecisionCounter.Count? = null
+
+    /** 第二場對局開局時伺服器權威工作所屬的工作；關服時確認它自行結束，才採用第二場在重啟前的次數。 */
+    private var secondMatchAppJob: Job? = null
+
+    /** 第二段開服時的讀數，第二場重啟後的 AI 決策從這裡算起。 */
+    private var resumedAiStart = AutotestAiDecisionCounter.Count.NONE
+
     /** 關服時還在加速或還沒改回原速的刻加速。沒有時為 null。 */
     private var accelerationAtShutdown: ActiveAcceleration? = null
 
@@ -317,6 +329,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         shutdownOrder.attach(runtime)
         profiler.attach(runtime)
+        // 牌局恢復推進之前就開始計數；存檔清理時撤除。
+        val aiRegistration = runtime.services.aiDecisionObservers.register(aiDecisions)
+        runtime.resources.onReleased { aiRegistration.close() }
         // 刻加速每刻結束時依是否有牌局在推進決定之後的刻速；排在本體的推進排程之後，看得到在此之前登記的推進。
         runtime.events.onServerTickEnd {
             activeAcceleration?.let { active ->
@@ -388,6 +403,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
             startedAt = earlier.startedAt
             earlierResults = earlier.steps
             earlyLoads.onStarted()
+            // 先填回受測牌桌，計數才認得它們；之後才讀起算點，第二場重啟後的決策都從這裡算起。
+            readRecord()?.tables?.forEach { record -> tables.first { it.rule == record.rule }.tableId = Uuid.parse(record.tableId) }
+            resumedAiStart = aiDecisions.read()
             // 牌局在第一個遊戲刻就可能繼續進行，開機後立刻取得讀回的樣子。
             captureRestored()
         }
@@ -429,7 +447,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private suspend fun runResume(server: MinecraftServer) {
-        readRecord()?.tables?.forEach { record -> tables.first { it.rule == record.rule }.tableId = Uuid.parse(record.tableId) }
         // 在任何機器人登入或碰到世界之前確認：機器人登入會載入牌桌附近的區塊。
         if (!step("early-table-loads") { with(earlyLoads) { verify(server, SYNC_TIMEOUT) } }) return
         if (!step("restore") { checkRestored() }) return
@@ -526,6 +543,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 三張牌桌同時開局，機器人開自動操作，等三場都打完並封存進牌譜。 */
     private suspend fun AutotestServerContext.playFirstMatch() {
+        val aiBefore = aiDecisions.read()
         val games = startMatches(matchIndex = 0) ?: return
         for (table in tables) {
             val game = games.getValue(table.rule)
@@ -561,6 +579,20 @@ internal class AutotestServerRunner(private val koin: Koin) {
             }
         }
         recordOutcomes(games, expectedReason = BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED)
+        // sprint 試驗刻意縮短 AI 的等待時間，只記錄不檢查。
+        checkAiDecisions(label = "first match", count = aiDecisions.read() - aiBefore, required = !sprintTrial)
+    }
+
+    /**
+     * 記下一組牌局期間的 AI 決策次數；[required] 時另外檢查沒有任何決策改用固定命令。
+     *
+     * @param label 這組牌局的說明。
+     * @param count 這組牌局期間的次數。
+     * @param required 是否檢查。
+     */
+    private fun AutotestServerContext.checkAiDecisions(label: String, count: AutotestAiDecisionCounter.Count, required: Boolean = true) {
+        timings += count.timing("$label AI decisions")
+        if (required) check("No AI decision of the $label fell back to a fixed command", count.anomalies == 0L, "${count.byOutcome}")
     }
 
     /**
@@ -732,6 +764,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun AutotestServerContext.startSecondMatch() {
         // 機器人都坐莊家位置，各桌第一個要做決定的就是它；牌局停在等機器人決定，記錄後到關機前不會再前進。
         // 其他家坐莊時，可能在機器人輪到之前就讓這一場結束（例如九種九牌），或在記錄之後才做動作（例如拔北）。
+        secondMatchAiStart = aiDecisions.read()
+        secondMatchAppJob = world().appScope.coroutineContext[Job]
         startMatches(matchIndex = 1, botsAsDealers = true) ?: return
         for (table in tables) {
             val tableBotId = bots.getValue(table.botName).playerId()
@@ -1051,6 +1085,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
             waitForMatchesToFinish(started, matchIndex = 1)
         }
         recordOutcomes(started, expectedReason = null)
+        val beforeRestart = earlierResults.flatMap { it.timings }.firstOrNull { it.name == SECOND_MATCH_BEFORE_RESTART }?.let(AutotestAiDecisionCounter.Count::fromTiming)
+        if (!check("The AI decisions of the matches before the restart were recorded", beforeRestart != null)) return
+        checkAiDecisions(label = "resumed matches", count = checkNotNull(beforeRestart) + (aiDecisions.read() - resumedAiStart))
     }
 
     /**
@@ -1112,6 +1149,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val ready = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.readyPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
         if (!check("The joined bots are ready", ready)) return
         withServerConfig({ it.copy(inactiveRoundLimit = 1) }) {
+            val aiBefore = aiDecisions.read()
             val game = startMatch(table, matchIndex = 2) ?: return@withServerConfig
             val names = (INACTIVE_GUEST_NAMES + table.botName).associateBy(AutotestBotPlayer::playerIdOf)
             val activityByRound = linkedMapOf<Int, String>()
@@ -1141,6 +1179,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 )
                 if (check("The ${table.rule} match is archived", waitForArchive(game.matchId))) recordReplay(table, game, matchIndex = 2)
             }
+            checkAiDecisions(label = "idle match", count = aiDecisions.read() - aiBefore)
         }
     }
 
@@ -1300,6 +1339,18 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 關機完成：記錄關機時間並寫出報告。 */
     private fun finish() {
         val context = AutotestServerContext()
+        // AI 決策的結果由伺服器權威工作回報；那些工作自行結束（沒有因關服逾時被取消）時才全部回報完，
+        // 第二場在重啟前的次數到此為止，帶到第二段合計。沒有結束時不帶，第二段的檢查失敗。
+        if (phase == PHASE_START) {
+            secondMatchAiStart?.let { start ->
+                val job = secondMatchAppJob
+                val settled = job?.let { aiDecisions.settledSince(start, it) }
+                val detail = "completed ${job?.isCompleted}, cancelled ${job?.isCancelled}"
+                if (context.check("The AI decisions of the second match settled before the restart", settled != null, detail)) {
+                    context.timings += checkNotNull(settled).timing(SECOND_MATCH_BEFORE_RESTART)
+                }
+            }
+        }
         val elapsed = stopRequestedAt?.elapsedNow()
         context.check("The server stops within $STOP_LIMIT", elapsed != null && elapsed <= STOP_LIMIT, "took $elapsed")
         with(shutdownOrder) { context.verify() }
@@ -1339,6 +1390,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 "The resume phase has not run yet; run the autotestServer task to run both phases".takeUnless { finished },
                 "Match profiling was turned off ($PROFILE_PROPERTY=false)".takeUnless { profiling },
                 "Tick acceleration of the match steps was requested; whether it ran is in the first-match, finish and inactive-end steps (or the shutdown step of the phase)".takeIf { accelerationRequested },
+                "AI decision checks count the results reported by the AI decision executor (timed out, previous call still running, strategy failed); a command that falls back after validation is not counted",
                 "A /tick sprint trial of the first match was requested to estimate savings; whether it ran is in the first-match step (or the start-shutdown step if the server stopped during the match), and behaviour equivalence was not verified".takeIf { sprintTrial },
             ),
             steps = steps,
@@ -1428,6 +1480,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 等伺服器處理房間操作的最長時間。 */
         private val SYNC_TIMEOUT = 30.seconds
+
+        /** 第一段關服時記下的、第二場在重啟前的 AI 決策次數的量測名稱。 */
+        private const val SECOND_MATCH_BEFORE_RESTART = "second match AI decisions before the restart"
 
         /** 報告資料夾中存放整理後牌譜的子資料夾。 */
         private const val REPLAY_FOLDER = "replays"

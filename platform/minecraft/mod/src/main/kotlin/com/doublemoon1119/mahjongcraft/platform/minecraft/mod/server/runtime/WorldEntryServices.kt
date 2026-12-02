@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Commi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
@@ -95,6 +96,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property playerConnections 玩家連線的生命週期。
  * @property characterSnapshots AI 角色快照的傳送。
  * @property aiCharacters AI 角色。
+ * @property aiDecisionObservers 每次有結果的 AI 決策的轉送點。
  * @property participantPresence 參與者在場狀態。
  * @property seatedParticipants 入座的參與者。
  * @property aiSeatPlacement AI 座位放置。
@@ -155,6 +157,7 @@ class WorldEntryServices internal constructor(
     val playerConnections: PlayerConnectionLifecycleService,
     val characterSnapshots: AiCharacterSnapshotSender,
     val aiCharacters: AiCharacterManager,
+    val aiDecisionObservers: AiDecisionObservers,
     internal val participantPresence: WorldParticipantPresenceService,
     internal val seatedParticipants: SeatedParticipantService,
     internal val aiSeatPlacement: AiSeatPlacementService,
