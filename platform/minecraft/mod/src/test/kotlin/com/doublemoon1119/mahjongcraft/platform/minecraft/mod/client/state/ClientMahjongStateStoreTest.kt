@@ -191,6 +191,107 @@ class ClientMahjongStateStoreTest {
         assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(tableId)?.occupancy)
     }
 
+    /** 房間已更新事件與其他房間事件一樣保存快照、切回房間並清除同桌的舊對局內容。 */
+    @Test
+    fun `a room updated event stores the room and clears the old game`() {
+        val store = ClientMahjongStateStore(registries)
+        val table = AnalysisTable()
+        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
+        val snapshot = roomSnapshot(table.id, isInRoom = true)
+
+        store.apply(RoomUpdatePayloadDto(roomId = table.id.toString(), event = RoomUpdateEventDto.Updated, snapshot = snapshot.toDto(registries)))
+
+        assertEquals(snapshot, store.roomSnapshot(table.id))
+        assertNull(store.gameSnapshot(table.id))
+    }
+
+    /** 離開者收到的最後房間內容照常保存，顯示自己已不在房內的房間。 */
+    @Test
+    fun `a departed member keeps the room view as a non-member`() {
+        val store = ClientMahjongStateStore(registries)
+        val tableId = Uuid.random()
+        val snapshot = roomSnapshot(tableId, isInRoom = false)
+        store.apply(occupancy(tableId, TableOccupancyDto.ROOM, roomSnapshot(tableId, isInRoom = true)))
+
+        store.apply(
+            payload = RoomUpdatePayloadDto(
+                roomId = tableId.toString(),
+                event = RoomUpdateEventDto.Leave(Uuid.random().toString(), LeaveReasonDto.Voluntary),
+                snapshot = snapshot.toDto(registries),
+            ),
+        )
+
+        assertEquals(false, store.roomSnapshot(tableId)?.isInRoom)
+        assertEquals(TableOccupancyDto.ROOM, store.tableOccupancy(tableId)?.occupancy)
+    }
+
+    /** 解散後的清除與空桌占用回覆不論先後抵達，都不保留舊房間。 */
+    @Test
+    fun `a cleared venue and a vacant reply leave no stale room in either order`() {
+        listOf(true, false).forEach { clearedFirst ->
+            val store = ClientMahjongStateStore(registries)
+            val tableId = Uuid.random()
+            val room = roomSnapshot(tableId, isInRoom = true)
+            store.apply(occupancy(tableId, TableOccupancyDto.ROOM, room))
+            store.applyRoomSnapshot(tableId, room)
+            val vacant = occupancy(tableId, TableOccupancyDto.VACANT, null)
+
+            if (clearedFirst) {
+                store.applySnapshotCleared(tableId)
+                store.apply(vacant)
+            } else {
+                store.apply(vacant)
+                store.applySnapshotCleared(tableId)
+            }
+
+            assertNull(store.roomSnapshot(tableId), "clearedFirst=$clearedFirst")
+            assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(tableId)?.occupancy, "clearedFirst=$clearedFirst")
+        }
+    }
+
+    /**
+     * 建立桌級占用封包。
+     *
+     * @param tableId 桌子。
+     * @param occupancy 占用狀態。
+     * @param room 內嵌的房間快照。
+     * @return 占用封包。
+     */
+    private fun occupancy(tableId: Uuid, occupancy: TableOccupancyDto, room: RoomSnapshot?) = TableOccupancyPayloadDto(
+        tableId = tableId.toString(),
+        occupancy = occupancy,
+        roomSnapshot = room?.toDto(registries),
+        playingPlayerIds = emptyList(),
+        playingAiPlayerIds = emptyList(),
+        playingGameConfig = null,
+        dimensionId = null,
+        tableX = null,
+        tableY = null,
+        tableZ = null,
+    )
+
+    /**
+     * 建立兩人房間的快照。
+     *
+     * @param tableId 桌子。
+     * @param isInRoom 觀察者是否在房內。
+     * @return 房間快照。
+     */
+    private fun roomSnapshot(tableId: Uuid, isInRoom: Boolean): RoomSnapshot {
+        val hostId = Uuid.random()
+        return RoomSnapshot(
+            id = tableId,
+            hostId = hostId,
+            gameConfig = GameConfig(RiichiRuleConfig()),
+            playerIds = listOf(hostId, Uuid.random()),
+            readyPlayerIds = emptyList(),
+            aiPlayerIds = emptyList(),
+            canStart = false,
+            isHost = false,
+            isInRoom = isInRoom,
+        )
+    }
+
     /** 動作更新帶來較新版本的桌況後，舊版本的分析不再回報；同一版本的主動同步快照抵達後改回報新分析。 */
     @Test
     fun `hand analysis is withheld after a newer game update`() {

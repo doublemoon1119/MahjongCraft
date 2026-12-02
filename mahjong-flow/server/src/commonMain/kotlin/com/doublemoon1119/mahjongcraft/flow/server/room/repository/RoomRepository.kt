@@ -19,6 +19,22 @@ interface RoomRepository {
     suspend fun getRoom(id: Uuid): Room?
 
     /**
+     * 不等待鎖地讀取目前已發布的房間，供其他 repository 在自己的鎖內確認來源仍有效。
+     *
+     * @param id 房間的 Uuid。
+     * @return 已發布的 [Room] 實例，不存在時為 null。
+     */
+    fun getPublishedRoom(id: Uuid): Room?
+
+    /**
+     * 不等待鎖地從同一份已發布狀態讀出場地的房間與對局，用途同 [getPublishedRoom]。需要同時判斷房間與對局時使用，避免兩次讀取之間有交易提交。
+     *
+     * @param venueId 場地的 Uuid。
+     * @return 場地目前的房間與對局參與者。
+     */
+    fun getPublishedVenue(venueId: Uuid): PublishedVenue
+
+    /**
      * 儲存或更新房間資訊。
      *
      * @param room 要存入的房間實例。

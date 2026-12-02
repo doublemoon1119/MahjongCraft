@@ -494,6 +494,13 @@ class OrphanedTableCleanupServiceTest {
             isStillValid: () -> Boolean,
         ): Boolean = error("test snapshot removal failure")
 
+        override suspend fun setRoomSnapshotsIf(
+            roomId: Uuid,
+            recipientIds: Collection<Uuid>,
+            snapshotFor: (Uuid) -> RoomSnapshot,
+            isStillValid: () -> Boolean,
+        ): Set<Uuid> = delegate.setRoomSnapshotsIf(roomId, recipientIds, snapshotFor, isStillValid)
+
         override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = delegate.getAllObservers(roomId)
 
         override suspend fun clearAll() = delegate.clearAll()
@@ -521,6 +528,13 @@ class OrphanedTableCleanupServiceTest {
             delegate.removeSnapshot(roomId, observerId)
             return true
         }
+
+        override suspend fun setRoomSnapshotsIf(
+            roomId: Uuid,
+            recipientIds: Collection<Uuid>,
+            snapshotFor: (Uuid) -> RoomSnapshot,
+            isStillValid: () -> Boolean,
+        ): Set<Uuid> = delegate.setRoomSnapshotsIf(roomId, recipientIds, snapshotFor, isStillValid)
 
         override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = delegate.getAllObservers(roomId)
 

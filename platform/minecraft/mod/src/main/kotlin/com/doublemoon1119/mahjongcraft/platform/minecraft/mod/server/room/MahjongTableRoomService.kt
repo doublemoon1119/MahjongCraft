@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
@@ -85,7 +84,6 @@ import kotlin.uuid.toKotlinUuid
  * @property scope 執行房間與遊戲操作的協程作用域。
  * @property persistence 讓已預檢角色與開局共用保存交易。
  * @property roomRepository 查詢等待室狀態。
- * @property roomSnapshotRepository 管理等待室快照。
  * @property gameRepository 查詢對局狀態。
  * @property membershipRepository 查詢玩家桌子歸屬。
  * @property defaultGameConfigProvider 建立新房間預設設定。
@@ -123,7 +121,6 @@ class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
     private val persistence: AuthoritativeStatePersistence,
     private val roomRepository: RoomRepository,
-    private val roomSnapshotRepository: RoomSnapshotRepository,
     private val gameRepository: GameRepository,
     private val membershipRepository: PlayerMembershipRepository,
     private val defaultGameConfigProvider: DefaultGameConfigProvider,
@@ -279,12 +276,15 @@ class MahjongTableRoomService internal constructor(
     /**
      * 在交付序列內讀取當前占用內容，不使用工作排程前保存的舊房間或對局。
      *
-     * 這個回覆會開啟房間畫面，所以只送回原請求的連線：同一條連線上重生照送，連線已換、離線或存檔不再就緒時不送。
+     * - 這個回覆會開啟房間畫面，所以只送回原請求的連線：同一條連線上重生照送，連線已換、離線或存檔不再就緒時不送。
+     * - 剛離開或被移出房間的玩家在同一個房間實例仍存在時不送，房間內容由離開通知交付，它會確認房間實例、名冊、觀察者登記與連線。
+     *   同桌已換成其他房間或對局、或已空桌時照常回覆目前內容。
      *
      * @param ticket 排程前捕捉的桌子與 session 來源。
      * @param reply 原請求的回覆對象。
+     * @param departedRoomInstanceId 回覆對象剛離開或被移出的房間實例。不是離開後的回覆時為 null。
      */
-    private suspend fun sendCurrentOccupancy(ticket: TableStateTicket, reply: PlayerReplyTarget) {
+    private suspend fun sendCurrentOccupancy(ticket: TableStateTicket, reply: PlayerReplyTarget, departedRoomInstanceId: Uuid? = null) {
         val playerId = reply.playerId
         tableStateDelivery.prepareAndSend(
             ticket = ticket,
@@ -301,6 +301,7 @@ class MahjongTableRoomService internal constructor(
                         playingAiPlayerIds = game.aiPlayerIds.map { it.toString() },
                         playingGameConfig = GameConfig(game.tableState.config, game.flowConfig).toDto(networkRegistries),
                     )
+                    room != null && room.admission.instanceId == departedRoomInstanceId -> return@prepareAndSend null
                     room != null -> tableOccupancyPayload(
                         tableId = ticket.tableId,
                         occupancy = TableOccupancyDto.ROOM,
@@ -328,10 +329,7 @@ class MahjongTableRoomService internal constructor(
                 return@launch
             }
             when (val result = createRoom(tableId, playerId, defaultGameConfigProvider.create())) {
-                is Outcome.Success -> {
-                    syncRoom(tableId, playerId)
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameCreated(tableLocationRegistry.get(tableId)?.location))
-                }
+                is Outcome.Success -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameCreated(tableLocationRegistry.get(tableId)?.location))
                 is Outcome.Error -> publishRoomError(playerId, result.error)
             }
         }
@@ -351,7 +349,6 @@ class MahjongTableRoomService internal constructor(
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableNotReachable)
                 return@launch
             }
-            syncRoom(tableId, playerId)
             when (val result = joinRoom(tableId, playerId)) {
                 is Outcome.Success -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameJoined)
                 is Outcome.Error -> publishRoomError(playerId, result.error)
@@ -373,7 +370,7 @@ class MahjongTableRoomService internal constructor(
     }
 
     /**
-     * RoomScreen 明確離開等待房間。房主會沿用既有語意解散房間。
+     * RoomScreen 明確離開等待房間。房主離開即解散房間。
      *
      * @param tableId 要離開的桌子 UUID。
      * @param player 發起離開操作的玩家。
@@ -396,10 +393,7 @@ class MahjongTableRoomService internal constructor(
             when (leaveRoom(tableId, playerId)) {
                 is Outcome.Success -> {
                     feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.successfulLeave(wasHost))
-                    if (wasHost) {
-                        roomSnapshotRepository.removeSnapshot(tableId, playerId)
-                    }
-                    sendCurrentOccupancy(ticket, reply)
+                    sendCurrentOccupancy(ticket, reply, departedRoomInstanceId = room.admission.instanceId)
                 }
                 is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameLeaveFailed)
             }
@@ -435,7 +429,6 @@ class MahjongTableRoomService internal constructor(
             if (room == null) {
                 when (val result = createRoom(tableId, playerId, defaultGameConfigProvider.create())) {
                     is Outcome.Success -> {
-                        syncRoom(tableId, playerId)
                         val location = tableLocationRegistry.get(tableId)?.location
                         feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameCreated(location))
                     }
@@ -453,9 +446,6 @@ class MahjongTableRoomService internal constructor(
                 return@launch
             }
 
-            // 先建立 observer snapshot，讓 JoinRoomUseCase 更新 observer 後，RoomEventPublisher 能把
-            // 加入事件與正確的 isInRoom=true 快照一併送給新玩家。
-            syncRoom(tableId, playerId)
             when (val result = joinRoom(tableId, playerId)) {
                 is Outcome.Success -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameJoined)
                 is Outcome.Error -> publishRoomError(playerId, result.error)
@@ -752,13 +742,14 @@ class MahjongTableRoomService internal constructor(
                 return@launch
             }
             val ticket = tableStateDelivery.capture(tableId) ?: return@launch
+            val roomInstanceId = roomRepository.getRoom(tableId)?.admission?.instanceId
             when (val result = kickPlayer(tableId, playerId, targetPlayerId)) {
                 is Outcome.Success -> {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerKicked)
                     feedbackPublisher.publish(targetPlayerId, MinecraftPlayerFeedback.KickedFromGame)
                     // 被踢者不是請求者：送給他在踢除當下的連線，之後換線或離線就不送。
                     val target = serverHolder.findPlayer(targetPlayerId)
-                    if (target != null) sendCurrentOccupancy(ticket, replyGate.replyTo(target))
+                    if (target != null) sendCurrentOccupancy(ticket, replyGate.replyTo(target), departedRoomInstanceId = roomInstanceId)
                 }
                 is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.kickError(result.error))
             }

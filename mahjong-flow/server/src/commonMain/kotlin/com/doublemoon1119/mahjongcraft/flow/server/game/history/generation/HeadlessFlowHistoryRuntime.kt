@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
@@ -372,6 +373,19 @@ private class MemoryRoomSnapshots : RoomSnapshotRepository {
         return true
     }
 
+    /** 條件成立時寫入成員與既有觀察者的房間快照。 */
+    override suspend fun setRoomSnapshotsIf(
+        roomId: Uuid,
+        recipientIds: Collection<Uuid>,
+        snapshotFor: (Uuid) -> RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Set<Uuid> {
+        if (!isStillValid()) return emptySet()
+        val recipients = recipientIds.toSet()
+        (recipients + getAllObservers(roomId)).forEach { observerId -> data[roomId to observerId] = snapshotFor(observerId) }
+        return recipients
+    }
+
     /** 列出房間觀察者。 */
     override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = data.keys.filter { it.first == roomId }.map { it.second }.toSet()
 
@@ -431,6 +445,15 @@ private class NoOpRoomEvents : RoomEventPublisher {
 
     /** 丟棄設定通知。 */
     override suspend fun publishConfigChanged(roomId: Uuid, targetPlayerId: Uuid, newConfig: MahjongRuleConfig) = Unit
+
+    /** 丟棄房間更新通知。 */
+    override suspend fun publishUpdated(room: Room, targetPlayerId: Uuid) = Unit
+
+    /** 丟棄離開者的最後房間內容。 */
+    override suspend fun publishDeparted(roomId: Uuid, departedPlayerId: Uuid, roomInstanceId: Uuid, reason: LeaveReason) = Unit
+
+    /** 丟棄解散通知。 */
+    override suspend fun publishDissolved(roomId: Uuid, targetPlayerId: Uuid) = Unit
 }
 
 /** 丟棄對局通知的無頭 adapter。 */

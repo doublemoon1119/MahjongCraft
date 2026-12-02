@@ -33,6 +33,18 @@ class FakeRoomSnapshotRepository : RoomSnapshotRepository {
         return true
     }
 
+    override suspend fun setRoomSnapshotsIf(
+        roomId: Uuid,
+        recipientIds: Collection<Uuid>,
+        snapshotFor: (Uuid) -> RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Set<Uuid> {
+        if (!isStillValid()) return emptySet()
+        val recipients = recipientIds.toSet()
+        (recipients + getAllObservers(roomId)).forEach { observerId -> snapshots[roomId to observerId] = snapshotFor(observerId) }
+        return recipients
+    }
+
     override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = snapshots.keys
         .filter { it.first == roomId }
         .map { it.second }

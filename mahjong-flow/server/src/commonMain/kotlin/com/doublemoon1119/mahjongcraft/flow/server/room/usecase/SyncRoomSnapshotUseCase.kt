@@ -38,7 +38,7 @@ class SyncRoomSnapshotUseCase(
         // 生成針對該觀察者身分的快照（例如：區分房主與非房主視角）
         val snapshot = room.toSnapshot(observerId)
 
-        // 觸發快照倉庫的更新，進而通知客戶端
+        // 只寫入快照倉庫，送給客戶端由執行環境的快照同步負責
         snapshotRepository.setSnapshot(observerId, snapshot)
 
         return Outcome.Success(Unit)

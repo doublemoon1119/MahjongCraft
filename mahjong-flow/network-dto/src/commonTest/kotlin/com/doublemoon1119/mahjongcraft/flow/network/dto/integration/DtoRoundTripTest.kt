@@ -426,6 +426,9 @@ class DtoRoundTripTest {
         )
         val encodedRoom = json.encodeToString(RoomUpdatePayloadDto.serializer(), roomPayload)
         assertEquals(roomPayload, json.decodeFromString(RoomUpdatePayloadDto.serializer(), encodedRoom))
+        val updatedPayload = roomPayload.copy(event = RoomUpdateEventDto.Updated)
+        val encodedUpdated = json.encodeToString(RoomUpdatePayloadDto.serializer(), updatedPayload)
+        assertEquals(updatedPayload, json.decodeFromString(RoomUpdatePayloadDto.serializer(), encodedUpdated))
     }
 
     @Test
