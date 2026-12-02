@@ -29,7 +29,7 @@ internal class AutotestServerContext {
     }
 
     /**
-     * 每個遊戲刻檢查一次條件，直到成立或逾時。
+     * 約每 50 毫秒實際時間檢查一次條件，直到成立或逾時。伺服器刻速提高時，兩次檢查之間可能跨過許多刻。
      *
      * @param timeout 最長等待時間。
      * @param condition 要等待的條件。

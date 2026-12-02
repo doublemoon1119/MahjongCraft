@@ -253,8 +253,9 @@ const val AUTOTEST_SERVER_RUN_DIRECTORY: String = "run/autotest-server"
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
  * - `mahjongcraftAutotestSprint` 為 `true` 時要求試驗：第一段的第一場對局以原版 `/tick sprint` 加速，用來估以刻計時的等待能省多少。
  *   兩段都收到這個屬性，報告都註明有要求；沒有 sprint 的版本或無法開始時，第一場對局的檢查失敗。沒有指定時不加速。
- * - `mahjongcraftAutotestAccelerate` 為 `true` 時，第一場對局從開局到全部回到房間提高刻速，有牌局在推進時改回原速；兩段都收到這個屬性。
- *   不能調整刻速的版本，或與 `mahjongcraftAutotestSprint` 同時開啟時，第一場對局的檢查失敗。沒有指定時不加速。
+ * - `mahjongcraftAutotestAccelerate` 為 `true` 時，三個牌局步驟（第一場對局、重開後打完、無人操作結束）在等各桌回到房間期間提高刻速，
+ *   有牌局在推進時改回原速；以伺服器刻計的玩家決策倒數也一起加快。兩段都收到這個屬性。不能調整刻速的版本這些步驟的檢查失敗；與 `mahjongcraftAutotestSprint` 同時開啟時，
+ *   第一場對局的檢查失敗。沒有指定時不加速。
  *
  * @param phase 第幾段，[AUTOTEST_SERVER_START] 或 [AUTOTEST_SERVER_RESUME]。
  * @return 系統屬性名稱與值。
