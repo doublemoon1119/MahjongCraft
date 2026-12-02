@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
  * @property scopeId 這次開啟的 Koin scope ID。沒有 scope 時為 null。
  * @property removedFromHolder 清理時是否由它自己從 [WorldRuntimeHolder] 撤除；已被取代或從未發布時為 false。
  * @property scopeRetained 清理後 Koin 是否仍保留這個 scope ID。
- * @property failures 清理中發生的失敗摘要，依發生順序。
+ * @property failures 補償與 scope 關閉失敗的摘要，依發生順序。
  * @property lifecycleFailures 同一次生命週期處理中、清理之前已收集的失敗摘要，例如停止步驟的失敗，依發生順序。
  */
 @MahjongCraftInternalApi

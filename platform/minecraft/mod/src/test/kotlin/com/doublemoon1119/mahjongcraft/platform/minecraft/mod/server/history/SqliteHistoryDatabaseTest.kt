@@ -291,7 +291,7 @@ class SqliteHistoryDatabaseTest {
         assertEquals(stops, SqliteHistoryDatabase.open(path).readRecordingStops())
     }
 
-    /** 缺少新增資料表的既有資料庫必須拒絕使用且保留原檔。 */
+    /** 缺少記錄停止診斷資料表的既有資料庫會被拒絕，原檔與既有事件保留。 */
     @Test
     fun `test existing schema missing recording stop table is rejected without reset`() {
         val path = createTempDirectory("mahjongcraft-history-").resolve("history.sqlite")

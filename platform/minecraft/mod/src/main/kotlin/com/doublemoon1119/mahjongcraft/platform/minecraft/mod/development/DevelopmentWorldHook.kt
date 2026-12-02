@@ -14,7 +14,7 @@ fun interface DevelopmentWorldHook {
     /**
      * 在本體的世界事件與封包之後，登記開發工具的世界事件、回呼與附件。
      *
-     * - 不得啟動執行緒、開檔或接上外部資源；確有需要時在取得當下以 [WorldRuntime.resources] 登記補償。
+     * - 組裝以登記為主。必須取得執行緒、檔案或其他外部資源時，在取得當下以 [WorldRuntime.resources] 登記釋放動作。
      *
      * @param runtime 正在組裝的存檔執行環境，尚未發布。
      * @param assembly 這次存檔的受限取得入口，只在這次組裝期間有效。

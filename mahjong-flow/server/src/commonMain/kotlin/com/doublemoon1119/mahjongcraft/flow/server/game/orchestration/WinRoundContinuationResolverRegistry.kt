@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinRoundCont
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 
 /**
- * 可於 bootstrap 登記、完成後凍結的 win round continuation resolver registry。擴充只透過 [WinRoundContinuationResolverRegistrar] 登記。
+ * 啟動時收集擴充登記的胡牌後續判定，完成後凍結。擴充只透過 [WinRoundContinuationResolverRegistrar] 登記。
  *
- * 未替某規則模組登記任何 resolver 時，[resolve] 固定回傳 [WinRoundDirective.EndRound]：沒有登記
- * resolver 的規則，胡牌後一律立即結束本局。
+ * - 凍結後才可呼叫 [resolve]。
+ * - 沒有適用的判定結果時回傳 [WinRoundDirective.EndRound]。
  */
 class WinRoundContinuationResolverRegistry :
     WinRoundContinuationResolverRegistrar,
@@ -51,7 +51,8 @@ class WinRoundContinuationResolverRegistry :
     /**
      * 凍結後的全部 resolver，依判定順序。
      *
-     * @return 不會再改變的 resolver 清單。
+     * @return resolver 清單的快照。
+     * @throws IllegalStateException 尚未凍結時拋出。
      */
     internal fun frozenResolvers(): List<WinRoundContinuationResolver> {
         check(frozen) { "Win round continuation resolver registry must be frozen before use" }

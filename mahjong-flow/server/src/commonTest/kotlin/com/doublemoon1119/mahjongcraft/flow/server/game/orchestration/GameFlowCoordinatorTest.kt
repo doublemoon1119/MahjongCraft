@@ -1238,10 +1238,7 @@ class GameFlowCoordinatorTest {
         assertTrue(fixtures.presentationPublisher.getPublishedWinPresentations(gameId).isEmpty())
     }
 
-    /**
-     * 驗證自摸成功一定結束本局，`AdvanceRoundUseCase` 會被銜接（新的一手牌已重新發好、
-     * `actionHistory` 已重置）。
-     */
+    /** 驗證使用預設後續判定時，自摸後換局：新的一局已發牌，動作紀錄已清空。 */
     @Test
     fun `test tsumo command chains advance round`() = runTest {
         val fixtures = Fixtures()

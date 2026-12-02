@@ -26,10 +26,8 @@ import net.minecraft.world.level.block.state.BlockState
  * - 生命週期事件依執行環境的轉送階段處理，每種事件最多轉送一次；監聽器內同步觸發的事件也依同一套規則處理：
  *   - started：還沒轉送任何事件時轉送，其他時候忽略。
  *   - stopping：還沒轉送或 started 已轉送時轉送；started 轉送途中收到時，等 started 轉送完再轉送。
- *   - stopped：還沒轉送 stopping 時先轉送 stopping；stopping 轉送途中收到時等它轉送完；之後轉送 stopped。
- *     有的載入器在開服途中失敗時只觸發 stopped，存檔的收尾仍要執行。
- * - 清理時機：stopped 轉送完後清理。沒有轉送過 started 的執行環境（開服途中失敗）在 stopping 轉送完後就清理：開服失敗時
- *   原版的關服流程可能在途中出錯，載入器排在關服最後的 stopped 不一定觸發。
+ *   - stopped：還沒轉送 stopping 時先轉送 stopping；started 或 stopping 轉送途中收到時，等該輪轉送完；之後轉送 stopped。
+ * - 清理時機：stopped 轉送完後清理。從未轉送 started，而且 stopping 轉送完時沒有待處理的 stopped，則在 stopping 轉送完後就清理。
  * - 每次轉送都執行該事件的全部監聽器；監聽器與清理的例外依發生順序收集，最外層的事件處理完才拋出第一個，其餘為它的 suppressed。
  * - 伺服器即將啟動與指令登記不經這裡轉送。
  *

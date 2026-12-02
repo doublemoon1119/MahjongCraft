@@ -62,11 +62,14 @@ class DebugHistoryCommand(
     }
 
     /**
-     * 在目前的存檔 session 開始一批工作，並在伺服器主執行緒回覆開始或拒絕的原因。
+     * 在目前的寫入 session 開始一批工作。
+     *
+     * - 沒有寫入 session 時立即回覆儲存不可用並回傳失敗碼。
+     * - 有 session 時回傳已接受，在協程中嘗試開始；只在同一個 session 仍有效時，於伺服器主執行緒回覆開始或拒絕的原因。
      *
      * @param source 指令來源。
      * @param start 以 session 開始工作。
-     * @return 指令已接受的結果碼。實際工作於協程中執行。
+     * @return 沒有寫入 session 時為失敗碼，否則為指令已接受的結果碼。
      */
     private fun startAndReply(source: CommandSourceStack, start: suspend (Uuid) -> HistoryGenerationStartResult): Int {
         val session = writer.currentSessionId

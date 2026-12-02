@@ -21,7 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  *
  * - 每個監聽器帶一個 [WorldEntryKind]，以 [withEntryKind] 取得的事件來源登記；直接登記的是 [WorldEntryKind.BUSINESS]。
  *   轉送一般事件時，對每個監聽器在呼叫前各自判斷是否收到，所以同一批事件中途改變准入階段時，之後的監聽器依新的階段判斷。
- * - 同一種事件依登記順序呼叫，不論種類。
+ * - 同一種事件依登記順序呼叫，不論種類。一般事件的監聽器拋出例外時停止轉送並往外傳；生命週期事件收集失敗並繼續呼叫其餘監聽器。
  * - [onBeforePlayerBreakBlock]：預設允許，依序詢問，遇到 `false` 立即停止並取消。
  * - [onPlayerUseEntity]：預設 [InteractionResult.PASS]，依序詢問，第一個不是 `PASS` 的結果立即採用。
  * - started、stopping、stopped 不分種類，轉送時全部執行。

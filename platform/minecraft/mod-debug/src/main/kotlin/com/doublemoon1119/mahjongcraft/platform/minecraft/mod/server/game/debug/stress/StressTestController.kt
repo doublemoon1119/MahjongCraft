@@ -68,8 +68,7 @@ import kotlin.uuid.toJavaUuid
  *
  * - 所有測試對局共用 [StressTestEnvironment] 的權威來源，依 [StressTestPace] 逐 tick 推進。
  * - 每桌推進的 tick 由與正式排程相同的 [GameAdvanceRotation] 決定：位置分配、待推進標記與每 tick 推進上限。
- * - 與正式環境相同，每桌在伺服器主執行緒上各自的協程中推進、不互相等待，AI 策略在背景執行緒上計算。
- *   因此每 tick 耗時直接反映正式環境中主執行緒的負擔。
+ * - 每桌在伺服器主執行緒上各自的協程中推進、不互相等待，AI 策略在背景執行緒上計算。每 tick 的統計記錄這次測試量到的主執行緒工作。
  * - 歷史依 [StressHistoryMode] 經由同一個權威來源的待寫佇列交給背景工作處理。
  * - 新桌每個 tick 最多建立 [STRESS_TABLES_CREATED_PER_TICK] 桌，打完或卡住的桌會從權威來源移除。
  *

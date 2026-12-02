@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.applyTo
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
@@ -26,21 +25,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
 /**
- * 一次胡牌（自摸／榮和，含搶槓）即時結算完成後，判定並套用本局後續的權威決策。
+ * 每次和牌即時結算後，以這次所有贏家及結算前後的桌況，判定並套用一次本局後續的權威決策。
  *
- * 呼叫時機：
+ * 只負責本局要不要繼續，不碰任何呈現：
  *
- * - [GameFlowCoordinator] 偵測到這次成功指令為某些玩家新增了 [GameAction.Tsumo]／[GameAction.Ron] 記錄後呼叫一次。
- * - 一炮多響已經在 `RonSettlementResolver` 收斂成單一結算，`winnerPlayerIds` 已包含這次一起成立的所有贏家。
- *   本用例只呼叫一次 [WinRoundContinuationResolution.resolve]。
- *
- * 只負責本局要不要繼續的權威決策，不碰任何呈現：
- *
- * - [WinRoundDirective.EndRound] 不修改任何桌況。
- * - [WinRoundDirective.ContinueRound] 原子套用 `finishedPlayerIds`／`currentPlayerIndex` 的變化並同步快照。
- *   同一筆寫入中也詢問規則要不要在 [RuleDecisionTiming.WIN_CONTINUES] 請玩家選擇。
- *   開了視窗時，剩下的玩家要等視窗關閉才繼續摸打。
- * - 呼叫端據此決定是否銜接 `AdvanceRoundUseCase`，以及這次胡牌要用什麼方式呈現。
+ * - [WinRoundDirective.EndRound]：保留桌況，寫入結算摘要與換局決策。
+ * - [WinRoundDirective.ContinueRound]：在同一筆交易套用後續桌況；沒有待處理的規則選擇時，嘗試開啟
+ *   [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。交易成功後同步快照。
+ * - 兩個分支都清除規則選擇直接成立的和牌結果，並記錄後續判定。
+ * - 呼叫端據此決定是否換局，以及這次和牌要用什麼方式呈現。
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
@@ -59,8 +52,8 @@ class ResolveWinRoundContinuationUseCase(
      * 原子判定並（若 [WinRoundDirective.ContinueRound]）套用本局後續決策。
      *
      * @param gameId 對局 Uuid。
-     * @param previousTableState 這次胡牌指令送出前的桌況，用於還原放銃者／搶槓宣告者身分。
-     * @param winnerPlayerIds 這次一起成立的所有贏家 Uuid。
+     * @param previousTableState 這次和牌指令送出前的桌況，提供反應的來源玩家。
+     * @param winnerPlayerIds 這次一起成立的所有贏家 Uuid。已有規則選擇直接成立的和牌結果時，必須與該結果的贏家相同。
      * @return 這次判定出的權威決策，找不到對局時為 [GameError]。
      * @throws RuleContractViolationException 規則在胡牌後需要玩家選擇但沒有時間設定時。
      */
@@ -152,10 +145,11 @@ class ResolveWinRoundContinuationUseCase(
     }
 
     /**
-     * 從結算前後的桌況重建 [WinRoundContinuationContext]——放銃者／搶槓宣告者身分要從
-     * [previousTableState] 尚未清除的 `pendingReaction`／`pendingRobbingReaction` 還原（自摸時兩者皆為
-     * null）。胡牌張則優先取任一贏家剛記錄的 [GameAction.Ron.tileId]，自摸時改用贏家的 `lastDrawn`
-     * （[DeclareTsumoUseCase] 不會清除它）。規則選擇流程直接成立的和牌沒有放銃者，胡牌張取自該和牌結果。
+     * 從結算前後的桌況建立 [WinRoundContinuationContext]。
+     *
+     * - 有規則選擇直接成立的和牌結果時：和牌張取自該結果，反應來源玩家留空。
+     * - 其餘情況：和牌張取桌況中第一位贏家最後一筆 [GameAction.Ron] 的牌，沒有時取該贏家最後摸入的牌；
+     *   反應來源玩家取自 [previousTableState] 待處理的反應。
      *
      * @param previousTableState 胡牌指令送出前的桌況。
      * @param settledTableState 胡牌結算後的桌況。

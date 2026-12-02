@@ -21,10 +21,8 @@ import kotlin.uuid.Uuid
 /**
  * 建立 `/mahjongcraft debug round`：直接操作呼叫者目前這一局的推進與本場數。
  *
- * - `next`：把對局推進到下一局。以正式的 [DeclareExhaustiveDrawUseCase] 讓本局以流局收尾（因此會寫入
- *   正式的回合結算摘要與分數），再登記 [PendingGameTransition.AdvanceRound]，由平台心跳跟正常遊玩一樣
- *   呼叫連莊／過莊用例——實際開新局的是正式流程，指令只負責把本局提前結束。與正常流局唯一的差別是不播
- *   流局結算演出，呼叫端要驗收的是換局本身，不需要先等演出播完。
+ * - `next`：以 [DeclareExhaustiveDrawUseCase] 的流局結算提前結束本局，登記 [PendingGameTransition.AdvanceRound]，由自動推進接手換局。
+ *   不播放流局結算演出。
  * - `combo <count>`：直接設定本場數，連帶決定莊家桌角的積棒支數。
  *
  * 兩者都是為了讓換局與積棒呈現可以被反覆驗收，不必真的打完一整局或連莊多次。

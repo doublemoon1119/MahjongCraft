@@ -69,7 +69,7 @@ class WorldLifecycleForwardingTest {
         assertEquals(listOf("stopping", "cleanup"), received)
     }
 
-    /** 收到 started 之後只有 stopping、沒有 stopped 時，轉送 stopping 但不清理，執行環境保留到 stopped 或下一次開啟。 */
+    /** 已收到 started 的執行環境轉送 stopping 後，仍留在發布槽且尚未開始清理。 */
     @Test
     fun `stopping after started keeps the runtime`() {
         val runtime = publishRecorded()

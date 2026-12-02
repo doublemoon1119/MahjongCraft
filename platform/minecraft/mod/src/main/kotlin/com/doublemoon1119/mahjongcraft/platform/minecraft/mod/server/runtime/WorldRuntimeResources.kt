@@ -35,11 +35,11 @@ class WorldRuntimeResources(private val koin: Koin?, private val scope: Scope?) 
     /** @return 這次開啟的 Koin scope ID。沒有 scope 時為 null。 */
     val scopeId: String? get() = scope?.id
 
-    /** @return 是否已經清理。 */
+    /** @return 清理是否已經開始。 */
     val isReleased: Boolean get() = released.get()
 
     /**
-     * 登記一個補償。已經清理後登記的補償立即執行一次。
+     * 登記一個補償。清理開始後登記的補償由登記端立即執行一次，失敗只記錄。
      *
      * @param name 診斷用的名稱。
      * @param action 補償動作。
@@ -54,6 +54,8 @@ class WorldRuntimeResources(private val koin: Koin?, private val scope: Scope?) 
 
     /**
      * 登記清理完成的觀測者。它只收到純值，不應保存執行環境。
+     *
+     * 通知在補償與 scope 關閉都嘗試過之後送出，不補發給清理之後才登記的觀測者；觀測者本身的失敗交由外層收集，不在報告中。
      *
      * @param observer 觀測者。
      */

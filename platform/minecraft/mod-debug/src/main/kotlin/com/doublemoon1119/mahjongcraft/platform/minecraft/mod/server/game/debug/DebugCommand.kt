@@ -49,7 +49,7 @@ import net.minecraft.commands.Commands.literal
  *
  * - 只在開發環境註冊：整組指令樹只在 [MinecraftEnvironment.isDevelopment] 為 `true` 時註冊。正式打包發布的產物根本沒有這棵
  *   指令樹，不只是用權限藏起來。
- * - op 權限：額外要求 `hasPermission(2)` 當作雙重保險，避免不小心用非開發建置跑本地測試伺服器時被一般玩家誤用。
+ * - op 權限：`debug` 根節點要求權限等級至少 2。
  * - 指令樹只持有存檔查找與凍結的登記；執行與依存檔狀態的補全在當下找出指令來源所屬存檔的 [DebugWorldServices]，
  *   指令分派器不會持有任何存檔的處理物件。
  *
@@ -80,7 +80,7 @@ class DebugCommand internal constructor(
         }
     }
 
-    /** 建立保留既有 literal、權限與子指令順序的完整 debug 指令樹。 */
+    /** 建立完整的 debug 指令樹。 */
     internal fun build(): LiteralArgumentBuilder<CommandSourceStack> {
         val commands = DebugWorldCommands(WorldCommandLookup(holder))
         val presentation = DebugPresentationCommand.Tree(

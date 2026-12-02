@@ -57,7 +57,7 @@ class DebugStressCommand(
      * @param context 指令來源與情境引數。
      * @param mode 固定桌數或逐級增加桌數的安排。
      * @param optionsText 尚未解析的具名選項文字。
-     * @return 選項有誤時為失敗值，否則為排程成功值，不代表測試已啟動。
+     * @return 選項有誤時為失敗碼；其餘為指令已接受，工作交由協程處理，不代表測試已啟動。
      */
     private fun start(
         context: CommandContext<CommandSourceStack>,
@@ -108,7 +108,7 @@ class DebugStressCommand(
      * 排程停止壓力測試，工作完成後回覆最終報告或未執行提示。
      *
      * @param context 接收結果的指令來源。
-     * @return 工作排程成功值，不代表原本有測試正在執行。
+     * @return 指令已接受，工作交由協程處理，不代表原本有測試正在執行。
      */
     private fun stop(context: CommandContext<CommandSourceStack>): Int {
         val source = context.source
@@ -126,7 +126,7 @@ class DebugStressCommand(
      * 排程清除壓力測試資料庫，工作完成後回覆清除結果。
      *
      * @param context 接收結果的指令來源。
-     * @return 工作排程成功值，不代表資料庫已清除。
+     * @return 指令已接受，工作交由協程處理，不代表資料庫已清除。
      */
     private fun clear(context: CommandContext<CommandSourceStack>): Int {
         val source = context.source

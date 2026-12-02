@@ -537,9 +537,10 @@ class RoomToRoomFullLifecycleIntegrationTest {
     }
 
     /**
-     * 供整場對局整合測試使用的固定策略：刻意不主動鳴牌（吃/碰/槓/立直/九種九牌），只在自然出現
-     * 榮和/自摸機會時才拿，其餘時候單純摸牌後打出剛摸到的牌——比照 `FullMatchIntegrationTest` 的
-     * 既有寫法，這裡關心的是完整生命週期撐不撐得住，不是驗證每種行牌路徑。
+     * 整場對局測試用的固定策略：
+     *
+     * - 有自摸或榮和機會時和牌；他家反應無法榮和時跳過。
+     * - 自己回合無法自摸時打出剛摸入的牌，沒有時打出第一張立牌。
      */
     private class FakeAiStrategy : MahjongAiStrategy {
         /** 策略註冊用識別碼。 */

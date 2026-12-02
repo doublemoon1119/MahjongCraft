@@ -76,7 +76,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * `rule decision`：
  *
- * - 直接寫入真實牌桌的 pending rule decision 狀態，再呼叫 [GameDecisionAvailabilityService.reconcile] 並同步結果。
+ * - 直接寫入真實牌桌的 pending rule decision 狀態，同步快照後呼叫 [GameDecisionAvailabilityService.reconcile] 校正決策狀態。
  *   計時器、逾時與強制 fallback 都走正式路徑，因此要求呼叫者已入座。
  * - 這是開發專用的權威狀態注入，只在 development build 註冊。
  *
@@ -84,7 +84,7 @@ import kotlin.uuid.toKotlinUuid
  * @property gameFlowCoordinator 送出 rule decision 的正式指令。
  * @property advanceManager 送出後請求推進，讓 AI 與逾時代打接著行動。
  * @property decisionAvailabilityService 重新計算 rule decision 的決策可用性與計時器。
- * @property snapshotSynchronizer 同步 reconcile 之後的快照。
+ * @property snapshotSynchronizer 同步寫入後的快照。
  * @property membershipRepository 供 tab 補全解析呼叫者目前入座的桌子。
  * @property scope 執行 tab 補全所需的非同步查詢。
  * @property playerTableScope 解析呼叫者目前入座的桌子。
@@ -229,7 +229,8 @@ class DebugDecisionCommand(
     }
 
     /**
-     * 非同步解析執行者所在牌桌的私有 rule decision input，讓 Brigadier suggestions 不阻塞伺服器執行緒。
+     * 非同步查詢執行者尚未提交的規則選擇，只補全該玩家的候選，不阻塞伺服器執行緒。沒有玩家或待提交的選擇、查詢失敗或工作取消時，
+     * 結果不新增候選。
      *
      * @param source 提供目前玩家資訊的指令來源。
      * @param builder 補全結果建構器。
@@ -259,16 +260,9 @@ class DebugDecisionCommand(
     }
 
     /**
-     * 建立指定形狀的測試 rule decision state。[minCount]／[maxCount] 只用在 [RuleDecisionPreview.TILES]，
-     * 預設維持既有的 3/3（省略引數時的既有行為不變），可調高 `maxCount` 端對端測試多選確認面板
-     * （選中發光→確認面板→送出）走真正的 `SubmitRuleDecision` 流程與呼叫者真實手牌，不需要真正的
-     * 地區麻將規則就先湊出一個 `maxCount > 1` 的情境。
-     *
-     * 寫入狀態後額外呼叫 [GameDecisionAvailabilityService.reconcile] 並同步結果，比照
-     * [GameFlowCoordinator] 內部 `dispatchAndReconcile` 的作法，讓這位玩家真的取得
-     * [PlayerDecisionPhase.RULE_DECISION]
-     * 計時器——直接寫入 repository 不會經過 coordinator 的指令派送流程，計時器不會自動產生，逾時、
-     * 強制 fallback 等行為在 debug 情境下就永遠測不到。
+     * 在呼叫者已入座的對局建立測試用的規則選擇。[RuleDecisionPreview.TILES] 以該玩家的手牌預覽，張數範圍由 [minCount]／[maxCount]
+     * 指定，預設須選三張。寫入後同步快照，再以 [GameDecisionAvailabilityService.reconcile] 校正決策狀態與
+     * [PlayerDecisionPhase.RULE_DECISION] 的計時器（呈現忙碌或離線暫停時計時暫停）。
      *
      * @param source 執行指令的玩家來源。
      * @param preview 要建立的 rule decision 輸入種類。
@@ -336,9 +330,7 @@ class DebugDecisionCommand(
     }
 
     /**
-     * 清除 development-only 測試 rule decision state。連同呼叫 [GameDecisionAvailabilityService.reconcile]
-     * 立即結算 [startRuleDecision] 建立的計時器，理由同該函式 KDoc——不清掉的話，計時器要等到下一次
-     * 剛好觸發 reconcile 的操作才會被結算掉。
+     * 清除 development-only 測試 rule decision state，同步快照後以 [GameDecisionAvailabilityService.reconcile] 校正並同步目前的決策計時狀態。
      *
      * @param context Brigadier 指令內容。
      * @return Brigadier 指令結果碼。

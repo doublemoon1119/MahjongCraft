@@ -60,7 +60,7 @@ class CommittedFactsDispatcher(
     private var retired = false
 
     /**
-     * 啟動指定 Minecraft server 的遊戲事件分派。
+     * 為指定伺服器啟動遊戲事件分派，事件交付排到伺服器主執行緒。重新啟動時先停止原本的 session；所屬存檔已撤除時不發布新 session。
      *
      * @param server 要接收事件交付工作的 Minecraft server。
      */

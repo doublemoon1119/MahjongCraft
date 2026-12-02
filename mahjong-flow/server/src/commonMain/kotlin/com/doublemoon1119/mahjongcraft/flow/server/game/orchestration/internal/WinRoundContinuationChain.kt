@@ -28,7 +28,8 @@ class WinRoundContinuationChain private constructor(private val ordered: List<Wi
          * @param registry 已凍結的擴充登記。
          * @param additional 額外的 resolver。與登記的 resolver 一樣檢查命名空間格式與重複。
          * @return 凍結的判定。
-         * @throws IllegalArgumentException [additional] 的格式不符，或與已登記或彼此重複時拋出，訊息帶完整登記鍵。
+         * @throws IllegalArgumentException [additional] 的規則模組 ID 或 resolver ID 格式不符，或同一模組內的 resolver ID
+         *   與已登記或彼此重複時拋出；重複時訊息帶完整登記鍵。
          * @throws IllegalStateException [registry] 尚未凍結時拋出。
          */
         fun of(registry: WinRoundContinuationResolverRegistry, additional: List<WinRoundContinuationResolver>): WinRoundContinuationChain {

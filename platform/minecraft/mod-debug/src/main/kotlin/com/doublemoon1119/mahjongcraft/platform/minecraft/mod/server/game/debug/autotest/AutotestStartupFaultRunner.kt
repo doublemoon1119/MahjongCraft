@@ -18,10 +18,9 @@ import java.nio.file.Path
  * 專用伺服器在存檔執行環境發布之後、started 之前啟動失敗時，執行環境照常撤除。
  *
  * - 只在帶 [ENABLED_PROPERTY] 的專用伺服器上執行，由 `autotestServerStartupFault` 任務啟動，與一般的伺服器自動測試分開。
- * - 伺服器即將啟動時，排在本體建立執行環境之後：確認這個伺服器的執行環境已經發布，記錄後丟出帶本輪識別碼的
- *   [AutotestInjectedStartupFailure]。啟動因此失敗，原版寫出崩潰報告並照常關閉伺服器。
- * - stopping 與 stopped 時排在事件路由之後：各自記錄執行環境是否已經撤除，連同本 mod 記錄的錯誤寫進報告。啟動失敗時原版的關服流程
- *   可能在途中出錯，排在關服最後的 stopped 不一定觸發，所以兩者都記錄，只作診斷。
+ * - 伺服器即將啟動時，排在本體的即將啟動回呼之後：記錄這個伺服器是否已有發布的執行環境與它的 scope ID，讀取本輪識別碼並寫出報告後，
+ *   丟出 [AutotestInjectedStartupFailure]，讓這次啟動失敗。
+ * - stopping 與 stopped 時排在事件路由之後：收到時各自補記執行環境是否已經撤除，連同本 mod 記錄的錯誤寫進報告，只作診斷。
  * - 存檔組裝時登記清理完成的觀測者：注入的那一次開啟清理完成時，以通知中的純值寫進報告，連同到那時為止本 mod 記錄的錯誤（例如停止
  *   步驟的失敗），不保存執行環境，也不依賴之後的載入器事件。
  * - 判定在伺服器程序結束後由驗收任務進行，這裡只寫出證據。
@@ -82,10 +81,10 @@ internal class AutotestStartupFaultRunner(private val holder: WorldRuntimeHolder
     }
 
     /**
-     * 確認執行環境已經發布並記錄，再丟出注入的例外。
+     * 記錄這個伺服器是否已有發布的執行環境並寫出報告，再丟出注入的例外。
      *
      * @param server 即將啟動的伺服器。
-     * @throws AutotestInjectedStartupFailure 一律拋出，讓這次啟動失敗。
+     * @throws AutotestInjectedStartupFailure 成功讀取本輪識別碼並寫出報告後拋出，讓這次啟動失敗；讀取或寫入失敗時改為傳遞該失敗。
      */
     private fun inject(server: MinecraftServer) {
         val runId = Files.readString(runIdFile(server)).trim()

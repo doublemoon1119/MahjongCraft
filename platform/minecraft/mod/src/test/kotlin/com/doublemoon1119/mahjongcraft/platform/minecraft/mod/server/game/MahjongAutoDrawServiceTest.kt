@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -93,8 +92,7 @@ import kotlin.uuid.Uuid
 /**
  * [MahjongAutoDrawService] 的單元測試類別。
  *
- * 用真正的 [GameFlowCoordinator]（比照 `GameFlowCoordinatorTest` 的既有 Fixtures 寫法）驗證
- * 判斷邏輯：真人且尚未摸牌時會實際摸到一張牌。AI 或已經摸過牌時不會重複摸牌。
+ * 透過正式的 [GameFlowCoordinator] 驗證真人自動摸牌的適用條件。
  */
 class MahjongAutoDrawServiceTest {
 
@@ -417,15 +415,7 @@ class MahjongAutoDrawServiceTest {
     }
 
     /**
-     * 驗證玩家進入強制自動操作後，即使沒有任何逾時事件（沒有計時器可等），單純請求一次自動推進
-     * 仍然能幫他完成當下卡住的那次捨牌，不會卡住。
-     *
-     * 對應 `DecisionTimerScheduler` 每秒巡邏所有進行中對局並請求推進的設計——這裡驗證的正是這個心跳背後依賴的
-     * 核心行為：強制自動操作的玩家不需要逾時事件也能被自動推進正確代打。
-     *
-     * 摸牌先透過 [MahjongAutoDrawService] 走一般玩家的機械摸牌路徑，比照真實流程——強制自動操作只會
-     * 在玩家已經摸過牌、卡在「該打哪張」這個決策上逾時才成立（見 [GameDecisionAuthorityResolver]，
-     * `OWN_TURN` 一定要求 `lastDrawn != null`），不會發生在「連牌都還沒摸」的狀態。
+     * 已進入強制自動操作的真人，請求一次推進即可完成當下的捨牌，無須觸發逾時。摸牌先經 [MahjongAutoDrawService] 完成。
      */
     @Test
     fun `test an automated advance serves a forced auto play player without any timeout event`() = runTest {
@@ -446,16 +436,7 @@ class MahjongAutoDrawServiceTest {
     }
 
     /**
-     * 驗證對局結束後先停在可持久化的終局呈現邊界，之後桌子真的從 Game
-     * 轉回 Room（不是只標記 [Game.isMatchOver]）——
-     * 兩者共用同一個 [AuthoritativeStateStore]，用來驗證 `ReturnToRoomUseCase` 真的接得到
-     * `GameFlowCoordinator` 銜接的呼叫，而不是像 `GameFlowCoordinatorTest` 那樣用互不相通的
-     * 假物件（那邊只驗證編排時機，不驗證轉移本身）。
-     *
-     * 四位玩家都設成 AI（含房主本人）——這裡只驗證 `Game.hostId` 能不能正確往返、Room 能不能正確
-     * 重建，不需要真人玩家。若房主是唯一的真人玩家，`GameInitializer.initialize` 內部洗牌座位是
-     * 隨機的，房主可能剛好被排到莊家（東家）座位，自動推進不會替真人行動，測試會在
-     * 空牌山的第一次摸牌前卡住、變成間歇性失敗。
+     * 全 AI 對局（含房主）結束後先停在終局呈現邊界，之後桌子從對局轉回房間，房間重建並保留房主。
      */
     @Test
     fun `test match ending moves the table from Game back to Room`() = runTest {

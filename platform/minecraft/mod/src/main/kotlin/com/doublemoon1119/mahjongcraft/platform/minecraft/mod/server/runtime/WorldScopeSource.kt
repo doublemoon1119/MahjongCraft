@@ -72,7 +72,9 @@ class WorldScopeSource(val server: MinecraftServer) {
     }
 
     /**
-     * 結束組裝：依登記順序執行組裝結束時的動作。只由開存檔流程在發布前呼叫一次。
+     * 結束組裝：先關閉待執行清單，再依登記順序執行組裝結束時的動作。只由開存檔流程在發布前呼叫一次。
+     *
+     * 任一動作拋出時，略過之後的動作並往外傳；不可重試。
      *
      * @throws IllegalStateException 已經結束過時拋出。
      */

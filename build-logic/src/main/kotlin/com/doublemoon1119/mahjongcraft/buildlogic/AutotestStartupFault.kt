@@ -84,7 +84,9 @@ internal object AutotestStartupFault {
      *   stopping 與 stopped 時的撤除
      *   狀態只寫進失敗訊息作診斷。
      * - 伺服器沒有進入 started，本 mod 沒有記錄錯誤。
-     * - 有一份崩潰報告的例外標頭（崩潰的例外本身，或它的 `Caused by:` 原因）正好是注入的例外與帶本輪識別碼的訊息。
+     * - 至少一份崩潰報告中有一行，去掉行首空白與可有可無的 `Caused by: ` 前綴後，正好是注入的例外與帶本輪識別碼的訊息。
+     *
+     * 讀取檔案或解析報告失敗時往外拋出。
      *
      * @param runDirectory 啟動故障測試的執行目錄。
      * @return 沒有通過的項目。全部通過時為空。

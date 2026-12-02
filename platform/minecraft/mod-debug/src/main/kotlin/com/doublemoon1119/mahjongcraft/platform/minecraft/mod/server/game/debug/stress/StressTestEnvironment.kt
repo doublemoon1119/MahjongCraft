@@ -36,7 +36,8 @@ class StressTestEnvironment internal constructor(
     suspend fun historyFailed(): Boolean = sink.failed()
 
     /**
-     * 停止背景工作。有資料庫時，正常關閉後一併刪除資料庫及其附屬檔案。
+     * 停止背景工作。有資料庫時，最後寫入與關閉都及時回報成功才嘗試刪除資料庫及其附屬檔案，刪不掉的檔案保留並記錄；呼叫端取消後，
+     * 關閉與刪除的決定仍在背景完成。
      *
      * @return 沒有留下檔案時為 `true`；有檔案保留（見伺服器日誌）時為 `false`。
      */

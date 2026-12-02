@@ -24,7 +24,7 @@ internal class DebugWorldCommands(private val lookup: WorldCommandLookup) {
      *
      * @param source 指令來源。
      * @param action 以 debug 處理物件執行指令，回傳 Brigadier 結果碼。
-     * @return [action] 的結果碼；沒有開啟中的存檔時為失敗碼。
+     * @return 找得到指令來源伺服器的就緒存檔時為 [action] 的結果碼；否則為失敗碼。
      */
     fun execute(source: CommandSourceStack, action: (DebugWorldServices) -> Int): Int = lookup.execute(source) { action(it.debugServices()) }
 
@@ -34,7 +34,7 @@ internal class DebugWorldCommands(private val lookup: WorldCommandLookup) {
      * @param source 指令來源。
      * @param builder 補全建構器。
      * @param action 以 debug 處理物件提供補全。
-     * @return [action] 的結果；沒有開啟中的存檔時不加入候選。
+     * @return 找得到指令來源伺服器的就緒存檔時為 [action] 的結果；否則不加入候選。
      */
     fun suggest(
         source: CommandSourceStack,
@@ -46,7 +46,7 @@ internal class DebugWorldCommands(private val lookup: WorldCommandLookup) {
      * 取得存檔組裝時附加的 debug 處理物件。
      *
      * @return debug 處理物件。
-     * @throws IllegalStateException 存檔沒有附加時拋出；開發環境的每次開啟都會附加。
+     * @throws IllegalStateException 所屬存檔沒有附加 debug 處理物件時拋出。
      */
     private fun WorldRuntime.debugServices(): DebugWorldServices = checkNotNull(attachment(DebugWorldServices.KEY)) { "The open world has no debug services attached" }
 }

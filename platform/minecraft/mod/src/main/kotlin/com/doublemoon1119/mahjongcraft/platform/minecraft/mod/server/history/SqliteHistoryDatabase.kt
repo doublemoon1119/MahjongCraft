@@ -214,8 +214,8 @@ internal class SqliteHistoryDatabase private constructor(
     private val closedSignal = CompletableDeferred<Unit>()
 
     /**
-     * 要求關閉：不再給出新的使用權，正在使用的操作全部結束後解除這個資料庫在 Exposed 程序層的登記，不動其他資料庫的登記與
-     * 全域預設。只解除一次，可從任何執行緒呼叫；之後的操作拋出 [IllegalStateException]。
+     * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後，解除這個資料庫在 Exposed
+     * 程序層的登記，不動其他資料庫的登記與全域預設。只解除一次，可從任何執行緒呼叫。
      */
     fun close() = synchronized(lease) {
         closing = true
@@ -271,7 +271,7 @@ internal class SqliteHistoryDatabase private constructor(
      * 等這個資料庫真正關閉：已要求關閉、最後一個使用者已歸還使用權，而且解除登記成功。[close] 只提出要求，仍有使用者時會先返回。
      *
      * @param timeout 最多等待的時間。
-     * @return 在 [timeout] 內關閉完成時為 `true`；逾時或解除登記失敗時為 `false`。
+     * @return 在 [timeout] 內解除登記成功時為 `true`；逾時或解除登記發生非取消的失敗時為 `false`。取消向呼叫端傳遞。
      */
     suspend fun awaitClosed(timeout: Duration): Boolean = try {
         withTimeoutOrNull(timeout) { closedSignal.await() } != null
@@ -289,7 +289,7 @@ internal class SqliteHistoryDatabase private constructor(
     fun appendPending(record: PendingHistoryRecord) = appendPendingBatch(listOf(record))
 
     /**
-     * 同一批事件在單一 SQLite 交易內提交。任一衝突會使整批回滾。
+     * 同一批事件在單一 SQLite 交易內處理。已清理場次的事件直接略過；其餘事件與既有同鍵事件內容不同時，整批回滾。
      *
      * @param records 待寫入的歷史事件批次。
      */
@@ -586,7 +586,9 @@ internal class SqliteHistoryDatabase private constructor(
     }
 
     /**
-     * 完成資料表摘要與 Replay 的單一交易。成功後才刪除原始事件。
+     * 在同一筆 SQLite 交易中寫入摘要與 Replay，並移除原始待寫事件。
+     *
+     * - 已記錄停止診斷的場次拒絕封存；有已知序號缺口時不建立新封存。
      *
      * - Replay 以 [HistoryReplayPayloadCodec] 壓縮後存放，壓縮在交易開始前完成。
      * - 同場已有 Replay 時比對解壓後的文字，不比對壓縮後的位元組。
