@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -32,8 +34,9 @@ import kotlin.uuid.Uuid
  * 把一個已準備完成的房間轉換為進行中的對局：
  *
  * - 驗證房間狀態、初始化桌況。
- * - 在 [AuthoritativeStateStore] 的單次交易內把識別碼從 Room 移到 Game。
- * - 同步快照並廣播開局事件。
+ * - 在 [AuthoritativeStateStore] 的單次交易內把識別碼從 Room 移到 Game，並在同一筆交易開啟規則的局前選擇視窗：
+ *   新局一提交就帶著局前流程，自動推進不會在局前流程之前行動。
+ * - 交易之前預備開局呈現，同步快照、廣播開局事件並排入開局呈現後才釋放。
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property moduleRegistry 麻將規則模組註冊中心，用於依房間配置解析對應的規則模組。
@@ -42,7 +45,7 @@ import kotlin.uuid.Uuid
  * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
- * @property beginRuleDecisionUseCase 開局後啟動第一個回合選擇步驟的用例。
+ * @property resolverRegistry 取得規則提供的局前選擇流程。
  * @property roundRandomnessSource 第一局的亂數來源。
  */
 class StartGameUseCase(
@@ -53,7 +56,7 @@ class StartGameUseCase(
     private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
-    private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
+    private val resolverRegistry: RuleDecisionResolverRegistry,
     private val roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
 ) {
     /**
@@ -71,7 +74,8 @@ class StartGameUseCase(
      *   - null 時依種子隨機排座。
      *   - 必須剛好包含房間的每位玩家各一次，否則拒絕開局。
      *   - 有 [preparedStart] 時座位已決定，不可再指定。
-     * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]。提交通知丟出的嚴重錯誤在快照同步、
+     * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]；開局時規則違反契約為
+     *   [RoomError.StartRejectedByRule]，沒有開局。提交通知丟出的嚴重錯誤在快照同步、
      *   開局事件與發牌呈現完成後才丟出，見 [deferringCommitFailures]。
      */
     suspend operator fun invoke(
@@ -115,9 +119,39 @@ class StartGameUseCase(
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
     ): Outcome<Uuid, RoomError> {
+        // 新局一提交就可能被讀到；在提交之前預備呈現，開局呈現排入後才釋放，期間平台視這張牌桌為呈現忙碌。
+        val reservation = presentationPublisher.reserveOpening(roomId)
+        try {
+            return startReserved(roomId, operatorId, expectedRoom, requireImmediateCommit, preparedStart, matchSeed, seatOrder)
+        } finally {
+            reservation.release()
+        }
+    }
+
+    /**
+     * 已預備開局呈現時提交開局並完成同步、事件與呈現。參數與結果見 [invoke]。
+     *
+     * @param roomId 欲開始的房間 Uuid。
+     * @param operatorId 發起開局請求的玩家 Uuid。
+     * @param expectedRoom 接入端預檢的房間。
+     * @param requireImmediateCommit 是否只允許立即取得交易鎖。
+     * @param preparedStart 預先建立的正式排位。
+     * @param matchSeed 指定這場對局的種子。
+     * @param seatOrder 指定開場的座位順序。
+     * @return 開局結果。
+     */
+    private suspend fun startReserved(
+        roomId: Uuid,
+        operatorId: Uuid,
+        expectedRoom: Room?,
+        requireImmediateCommit: Boolean,
+        preparedStart: PreparedGameStart?,
+        matchSeed: MatchSeed?,
+        seatOrder: List<Uuid>?,
+    ): Outcome<Uuid, RoomError> {
         require(preparedStart == null || matchSeed == null) { "A prepared start already decided its match seed" }
         require(preparedStart == null || seatOrder == null) { "A prepared start already decided its seat order" }
-        // 1. 驗證房間狀態、初始化桌況、移除 Room 與新增 Game 都在同一次 store 交易內完成。
+        // 1. 驗證房間狀態、初始化桌況、移除 Room、新增 Game 並開啟局前選擇視窗都在同一次 store 交易內完成。
         val outcome = try {
             authoritativeStateStore.update(waitForLock = !requireImmediateCommit) { state ->
                 val room = state.rooms[roomId]
@@ -133,21 +167,22 @@ class StartGameUseCase(
                         val prepared = preparedStart ?: initialize(room, matchSeed ?: MatchSeed.generate(), seatOrder)
                         val organizedResult = prepared.initializationResult
                         val organizedState = organizedResult.tableState
+                        val created = Game(
+                            tableState = organizedState,
+                            flowConfig = room.gameConfig.flowConfig,
+                            matchId = Uuid.random(),
+                            hostId = room.hostId,
+                            roomPlayerIds = room.playerIds,
+                            roomAdmission = room.admission,
+                            aiPlayerStrategyKeys = room.aiPlayerStrategyKeys,
+                            matchSeed = prepared.matchSeed,
+                        )
+                        // 規則違反契約時例外離開交易，房間保持原狀。
+                        val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, moduleRegistry.getModule(organizedState.config), resolverRegistry)
                         AuthoritativeStateUpdate(
                             state = state.copy(
                                 rooms = state.rooms - roomId,
-                                games = state.games + (
-                                    roomId to Game(
-                                        tableState = organizedState,
-                                        flowConfig = room.gameConfig.flowConfig,
-                                        matchId = Uuid.random(),
-                                        hostId = room.hostId,
-                                        roomPlayerIds = room.playerIds,
-                                        roomAdmission = room.admission,
-                                        aiPlayerStrategyKeys = room.aiPlayerStrategyKeys,
-                                        matchSeed = prepared.matchSeed,
-                                    )
-                                    ),
+                                games = state.games + (roomId to opened.game),
                             ),
                             result = Outcome.Success(prepared),
                             historyDraftsByVenueId = mapOf(
@@ -158,7 +193,7 @@ class StartGameUseCase(
                                     ),
                                 ) + organizedState.openingDiceRolls.map { roll ->
                                     HistoryEventDraft(roll.playerId, HistoryFact.DiceRolled(roll))
-                                },
+                                } + opened.historyDrafts,
                             ),
                         )
                     }
@@ -166,6 +201,8 @@ class StartGameUseCase(
             }
         } catch (_: AuthoritativeStateBusyException) {
             return Outcome.Error(RoomError.RoomLayoutConflict(roomId))
+        } catch (violation: RuleContractViolationException) {
+            return Outcome.Error(RoomError.StartRejectedByRule(roomId, violation.reasonId))
         }
 
         if (outcome is Outcome.Error) return outcome
@@ -217,7 +254,6 @@ class StartGameUseCase(
             openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
         )
         presentationPublisher.publishGameStarted(roomId, tableState.players.map { it.id })
-        beginRuleDecisionUseCase(roomId, RuleDecisionTiming.ROUND_START)
 
         return Outcome.Success(roomId)
     }

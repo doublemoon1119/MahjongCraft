@@ -275,7 +275,8 @@ class HeadlessFlowHistoryRuntime private constructor(
                     eventPublisher = gameEvents,
                     presentationPublisher = presentation,
                     componentRegistry = registries.componentRegistry,
-                    beginRuleDecisionUseCase = beginRuleDecision,
+                    resolverRegistry = ruleDecisions,
+                    abortGameHandler = abort,
                     roundRandomnessSource = roundRandomnessSource,
                     absenceSettings = MatchAbsenceSettings.DISABLED,
                     failurePolicy = ExtensionFailurePolicy.Default,
@@ -315,7 +316,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 eventPublisher = gameEvents,
                 presentationPublisher = presentation,
                 componentRegistry = registries.componentRegistry,
-                beginRuleDecisionUseCase = beginRuleDecision,
+                resolverRegistry = ruleDecisions,
                 roundRandomnessSource = roundRandomnessSource,
             )
             val venueId = Uuid.random()

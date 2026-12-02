@@ -13,8 +13,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -62,7 +65,8 @@ import kotlin.uuid.Uuid
  * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
- * @property beginRuleDecisionUseCase 新局發牌後啟動規則選擇步驟的 use case。
+ * @property resolverRegistry 取得規則提供的局前選擇流程。新局在寫入的同一筆交易開啟局前選擇視窗。
+ * @property abortGameHandler 開啟局前選擇視窗時規則違反契約，以交易讀到的對局為基準中止它。
  * @property failurePolicy 判斷規則失敗能否回報為無法推進。取消與致命錯誤不得轉成一般錯誤。
  * @property roundRandomnessSource 新一局的亂數來源。
  * @property absenceSettings 連續幾局無人主動操作就結束這場的伺服器設定，見 [MatchAbsenceSettings]。
@@ -75,7 +79,8 @@ class AdvanceRoundUseCase(
     private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
-    private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
+    private val resolverRegistry: RuleDecisionResolverRegistry,
+    private val abortGameHandler: GameAbortHandler,
     private val failurePolicy: ExtensionFailurePolicy,
     private val roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
     private val absenceSettings: MatchAbsenceSettings,
@@ -83,168 +88,204 @@ class AdvanceRoundUseCase(
     /**
      * 執行連莊/過莊、開下一局邏輯。
      *
+     * - 新一局與它的局前選擇視窗在同一筆交易寫入，提交之前預備開局呈現，開局呈現排入後才釋放。
+     * - 開窗時規則違反契約：不寫入新局，以交易讀到的對局中止這一場，只處理一次。
+     *
      * @param gameId 對局 Uuid。
-     * @return 執行結果，成功時為 [AdvanceRoundResult]，失敗時為 [GameError]。
+     * @return 執行結果，成功時為 [AdvanceRoundResult]，失敗時為 [GameError]。開窗時規則違反契約並中止這一場時為
+     *   [GameError.MatchAborted]；這一場已經不是交易讀到的對局、沒有中止時為 [GameError.GameNotFound]。
      */
     suspend operator fun invoke(gameId: Uuid): Outcome<AdvanceRoundResult, GameError> {
-        // 1. 以原子方式讀取桌況、計算連莊/過莊結果並寫回
-        val outcome = gameRepository.updateGame(
-            gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    val completed = HistoryEventDraft(null, HistoryFact.RoundCompleted(checkNotNull(before.roundCompletion)))
-                    val next = if (after.isMatchOver) {
-                        HistoryEventDraft(
-                            actorPlayerId = null,
-                            fact = HistoryFact.MatchCompleted(
-                                reasonId = checkNotNull(after.matchEndReasonId),
-                                finalScoresByPlayerId = after.tableState.players.associate { it.id to it.score },
-                                finalRanksByPlayerId = checkNotNull(result.value.finalRankByPlayerId),
-                            ),
-                        )
-                    } else {
-                        HistoryEventDraft(null, HistoryFact.RoundStarted(after.tableState))
-                    }
-                    listOf(completed, next) + if (after.isMatchOver) {
-                        emptyList()
-                    } else {
-                        after.tableState.openingDiceRolls.map { roll -> HistoryEventDraft(roll.playerId, HistoryFact.DiceRolled(roll)) }
-                    }
-                } else {
-                    emptyList<HistoryEventDraft>()
-                }
-            },
-        ) { game ->
-            val state = game?.tableState
-            when {
-                game == null || state == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
-                else -> {
-                    val module = moduleRegistry.getModule(state.config)
-                    val completion = game.roundCompletion
-                        ?: return@updateGame game to Outcome.Error(
-                            error = GameError.InvalidMatchProgression(gameId, "Missing round completion summary"),
-                        )
-                    if (completion.settledScoresByPlayerId != state.players.associate { it.id to it.score }) {
-                        return@updateGame game to Outcome.Error(
-                            error = GameError.InvalidMatchProgression(gameId, "Round completion scores do not match table state"),
-                        )
-                    }
-                    val ruleDecision = try {
-                        module.createMatchProgressionPolicy().decide(
-                            context = MatchProgressionContext(
-                                tableState = state,
-                                completion = completion,
-                                rankedPlayerIds = state.players.sortedWith(module.compareForMatchRanking()).map { it.id },
-                            ),
-                        )
-                    } catch (error: Throwable) {
-                        if (!failurePolicy.isIsolatable(error)) throw error
-                        return@updateGame game to Outcome.Error(
-                            error = GameError.InvalidMatchProgression(gameId, error.stackTraceToString()),
-                        )
-                    }
+        val reservation = presentationPublisher.reserveOpening(gameId)
+        try {
+            return advanceReserved(gameId)
+        } finally {
+            reservation.release()
+        }
+    }
 
-                    // 只用來和上限比較，停在可保存的最大值，不會繞回。
-                    val inactiveRoundStreak = if (isInactiveRound(game)) (game.inactiveRoundStreak + 1).coerceAtMost(TableState.MAX_ROUND_COUNT) else 0
-                    val inactiveRoundLimit = absenceSettings.inactiveRoundLimit
-                    val decision = if (ruleDecision !is MatchProgressionDecision.EndMatch && inactiveRoundLimit > 0 && inactiveRoundStreak >= inactiveRoundLimit) {
-                        MatchProgressionDecision.EndMatch(BuiltInMatchEndReasonIds.PLAYERS_INACTIVE)
+    /**
+     * 已預備開局呈現時執行連莊/過莊、開下一局。參數與結果見 [invoke]。
+     *
+     * @param gameId 對局 Uuid。
+     * @return 執行結果。
+     */
+    private suspend fun advanceReserved(gameId: Uuid): Outcome<AdvanceRoundResult, GameError> {
+        // 1. 以原子方式讀取桌況、計算連莊/過莊結果，連同局前選擇視窗一起寫回
+        var basis: Game? = null
+        val outcome = try {
+            gameRepository.updateGame(
+                gameId = gameId,
+                history = { before, after, result ->
+                    if (result is Outcome.Success && before != null && after != null) {
+                        val completed = HistoryEventDraft(null, HistoryFact.RoundCompleted(checkNotNull(before.roundCompletion)))
+                        val next = if (after.isMatchOver) {
+                            HistoryEventDraft(
+                                actorPlayerId = null,
+                                fact = HistoryFact.MatchCompleted(
+                                    reasonId = checkNotNull(after.matchEndReasonId),
+                                    finalScoresByPlayerId = after.tableState.players.associate { it.id to it.score },
+                                    finalRanksByPlayerId = checkNotNull(result.value.finalRankByPlayerId),
+                                ),
+                            )
+                        } else {
+                            HistoryEventDraft(null, HistoryFact.RoundStarted(after.tableState))
+                        }
+                        listOf(completed, next) + if (after.isMatchOver) {
+                            emptyList()
+                        } else {
+                            after.tableState.openingDiceRolls.map { roll -> HistoryEventDraft(roll.playerId, HistoryFact.DiceRolled(roll)) } +
+                                result.value.openingHistoryDrafts
+                        }
                     } else {
-                        ruleDecision
+                        emptyList<HistoryEventDraft>()
                     }
-
-                    if (decision is MatchProgressionDecision.EndMatch) {
-                        // 整場對局結束時，桌上還沒被收下的供託交給規則決定歸屬；候選者依最終排名排列，排名判準與
-                        // 平台呈現終局排名時使用同一支 module.compareForMatchRanking()。
-                        val extras = SettlementExtrasResolver.resolve(
-                            state = state,
-                            module = module,
-                            occasion = SettlementExtrasOccasion.MATCH_END,
-                            candidatePlayerIds = state.players.sortedWith(module.compareForMatchRanking()).map { it.id },
-                        )
-                        val finalState = state.copy(
-                            players = ScoreChanges.apply(ruleId = module.id, players = state.players, extras.scoreDeltas).players,
-                            components = extras.components,
-                        )
-                        // 終局名次在這裡算一次，牌譜、終局畫面與封存共用。
-                        val finalRankByPlayerId = finalState.players.sortedWith(module.compareForMatchRanking())
-                            .mapIndexed { index, player -> player.id to index + 1 }
-                            .toMap()
-                        val advanceOutcome = AdvanceRoundOutcome(
-                            result = AdvanceRoundResult(finalState, isMatchOver = true),
-                            finalRankByPlayerId = finalRankByPlayerId,
-                            wallStructure = null,
-                            initialPhysicalWallLayout = null,
-                            dealOrderHandTileIdsBySeatIndex = emptyMap(),
-                            seatOrderChanged = false,
-                        )
-                        // 對局已經結束：記下這個事實，讓 AiTurnDriver／ForcedAutoPlayDriver 之後都
-                        // 跳過這場對局，不會對已經沒有牌可摸的桌況繼續重複嘗試、重複觸發流局結算。
-                        game.copy(
-                            tableState = finalState,
-                            inactiveRoundStreak = inactiveRoundStreak,
-                            isMatchOver = true,
-                            pendingTransition = PendingGameTransition.ReturnToRoom,
-                            roundCompletion = null,
-                            matchEndReasonId = decision.reasonId,
-                        ) to Outcome.Success(advanceOutcome)
-                    } else {
-                        val continuation = decision as MatchProgressionDecision.ContinueMatch
-                        val (roundAdvancement, nextAutomaticControlRevision) = try {
-                            state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder) to
-                                game.nextAutomaticControlRevision()
+                },
+            ) { game ->
+                basis = game
+                val state = game?.tableState
+                when {
+                    game == null || state == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
+                    else -> {
+                        val module = moduleRegistry.getModule(state.config)
+                        val completion = game.roundCompletion
+                            ?: return@updateGame game to Outcome.Error(
+                                error = GameError.InvalidMatchProgression(gameId, "Missing round completion summary"),
+                            )
+                        if (completion.settledScoresByPlayerId != state.players.associate { it.id to it.score }) {
+                            return@updateGame game to Outcome.Error(
+                                error = GameError.InvalidMatchProgression(gameId, "Round completion scores do not match table state"),
+                            )
+                        }
+                        val ruleDecision = try {
+                            module.createMatchProgressionPolicy().decide(
+                                context = MatchProgressionContext(
+                                    tableState = state,
+                                    completion = completion,
+                                    rankedPlayerIds = state.players.sortedWith(module.compareForMatchRanking()).map { it.id },
+                                ),
+                            )
                         } catch (error: Throwable) {
                             if (!failurePolicy.isIsolatable(error)) throw error
                             return@updateGame game to Outcome.Error(
                                 error = GameError.InvalidMatchProgression(gameId, error.stackTraceToString()),
                             )
                         }
-                        val randomness = roundRandomnessSource.roundRandomness(game.matchSeed, roundAdvancement.roundSerial)
-                        val initializationResult = GameInitializer.startNextRound(
-                            gameId = gameId,
-                            roundAdvancement = roundAdvancement,
-                            module = module,
-                            randomness = randomness,
-                        ).initializeRuleComponents(
-                            ruleModuleId = module.id,
-                            registry = componentRegistry,
-                            random = randomness.components,
-                            previousTableState = state,
-                        )
-                        val dealtState = initializationResult.tableState
-                        // 發牌順序（哪張牌在哪一批發出），只提供給呈現使用，不是實際寫回權威狀態的手牌
-                        // 順序——實際寫回的是下面整理過的 organizedState，理由同 StartGameUseCase。
-                        val dealOrderHandTileIdsBySeatIndex = dealtState.players.withIndex().associate { (seatIndex, player) ->
-                            seatIndex to player.hand.tiles.map { tile -> tile.id }
+
+                        // 只用來和上限比較，停在可保存的最大值，不會繞回。
+                        val inactiveRoundStreak = if (isInactiveRound(game)) (game.inactiveRoundStreak + 1).coerceAtMost(TableState.MAX_ROUND_COUNT) else 0
+                        val inactiveRoundLimit = absenceSettings.inactiveRoundLimit
+                        val decision = if (ruleDecision !is MatchProgressionDecision.EndMatch && inactiveRoundLimit > 0 && inactiveRoundStreak >= inactiveRoundLimit) {
+                            MatchProgressionDecision.EndMatch(BuiltInMatchEndReasonIds.PLAYERS_INACTIVE)
+                        } else {
+                            ruleDecision
                         }
-                        val organizedPlayers = dealtState.players.map { player ->
-                            if (handSortPreferenceStore.isEnabled(player.id)) {
-                                player.copy(hand = player.hand.organize(module.tileOrder))
-                            } else {
-                                player
+
+                        if (decision is MatchProgressionDecision.EndMatch) {
+                            // 整場對局結束時，桌上還沒被收下的供託交給規則決定歸屬；候選者依最終排名排列，排名判準與
+                            // 平台呈現終局排名時使用同一支 module.compareForMatchRanking()。
+                            val extras = SettlementExtrasResolver.resolve(
+                                state = state,
+                                module = module,
+                                occasion = SettlementExtrasOccasion.MATCH_END,
+                                candidatePlayerIds = state.players.sortedWith(module.compareForMatchRanking()).map { it.id },
+                            )
+                            val finalState = state.copy(
+                                players = ScoreChanges.apply(ruleId = module.id, players = state.players, extras.scoreDeltas).players,
+                                components = extras.components,
+                            )
+                            // 終局名次在這裡算一次，牌譜、終局畫面與封存共用。
+                            val finalRankByPlayerId = finalState.players.sortedWith(module.compareForMatchRanking())
+                                .mapIndexed { index, player -> player.id to index + 1 }
+                                .toMap()
+                            val advanceOutcome = AdvanceRoundOutcome(
+                                result = AdvanceRoundResult(finalState, isMatchOver = true),
+                                finalRankByPlayerId = finalRankByPlayerId,
+                                wallStructure = null,
+                                initialPhysicalWallLayout = null,
+                                dealOrderHandTileIdsBySeatIndex = emptyMap(),
+                                seatOrderChanged = false,
+                            )
+                            // 對局已經結束：記下這個事實，讓 AiTurnDriver／ForcedAutoPlayDriver 之後都
+                            // 跳過這場對局，不會對已經沒有牌可摸的桌況繼續重複嘗試、重複觸發流局結算。
+                            game.copy(
+                                tableState = finalState,
+                                inactiveRoundStreak = inactiveRoundStreak,
+                                isMatchOver = true,
+                                pendingTransition = PendingGameTransition.ReturnToRoom,
+                                roundCompletion = null,
+                                matchEndReasonId = decision.reasonId,
+                            ) to Outcome.Success(advanceOutcome)
+                        } else {
+                            val continuation = decision as MatchProgressionDecision.ContinueMatch
+                            val (roundAdvancement, nextAutomaticControlRevision) = try {
+                                state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder) to
+                                    game.nextAutomaticControlRevision()
+                            } catch (error: Throwable) {
+                                if (!failurePolicy.isIsolatable(error)) throw error
+                                return@updateGame game to Outcome.Error(
+                                    error = GameError.InvalidMatchProgression(gameId, error.stackTraceToString()),
+                                )
                             }
+                            val randomness = roundRandomnessSource.roundRandomness(game.matchSeed, roundAdvancement.roundSerial)
+                            val initializationResult = GameInitializer.startNextRound(
+                                gameId = gameId,
+                                roundAdvancement = roundAdvancement,
+                                module = module,
+                                randomness = randomness,
+                            ).initializeRuleComponents(
+                                ruleModuleId = module.id,
+                                registry = componentRegistry,
+                                random = randomness.components,
+                                previousTableState = state,
+                            )
+                            val dealtState = initializationResult.tableState
+                            // 發牌順序（哪張牌在哪一批發出），只提供給呈現使用，不是實際寫回權威狀態的手牌
+                            // 順序——實際寫回的是下面整理過的 organizedState，理由同 StartGameUseCase。
+                            val dealOrderHandTileIdsBySeatIndex = dealtState.players.withIndex().associate { (seatIndex, player) ->
+                                seatIndex to player.hand.tiles.map { tile -> tile.id }
+                            }
+                            val organizedPlayers = dealtState.players.map { player ->
+                                if (handSortPreferenceStore.isEnabled(player.id)) {
+                                    player.copy(hand = player.hand.organize(module.tileOrder))
+                                } else {
+                                    player
+                                }
+                            }
+                            val newState = dealtState.copy(players = organizedPlayers)
+                            val advanceOutcome = AdvanceRoundOutcome(
+                                result = AdvanceRoundResult(newState, isMatchOver = false),
+                                wallStructure = initializationResult.wallStructure,
+                                initialPhysicalWallLayout = initializationResult.initialPhysicalWallLayout,
+                                dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
+                                seatOrderChanged = newState.players.map { it.id } != state.players.map { it.id },
+                            )
+                            val nextRound = game.copy(
+                                tableState = newState,
+                                enabledAutomaticControlIdsByPlayerId = emptyMap(),
+                                automaticControlRevision = nextAutomaticControlRevision,
+                                roundActivity = RoundPlayerActivity(),
+                                inactiveRoundStreak = inactiveRoundStreak,
+                                pendingTransition = null,
+                                roundCompletion = null,
+                                matchEndReasonId = null,
+                            )
+                            // 規則違反契約時例外離開交易，不寫入新局。只有開窗的違反由這個用例中止，其他違反照舊往外丟。
+                            val opened = try {
+                                RuleDecisionWindows.open(nextRound, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
+                            } catch (violation: RuleContractViolationException) {
+                                throw RoundStartWindowViolation(violation)
+                            }
+                            opened.game to Outcome.Success(advanceOutcome.copy(openingHistoryDrafts = opened.historyDrafts))
                         }
-                        val newState = dealtState.copy(players = organizedPlayers)
-                        val advanceOutcome = AdvanceRoundOutcome(
-                            result = AdvanceRoundResult(newState, isMatchOver = false),
-                            wallStructure = initializationResult.wallStructure,
-                            initialPhysicalWallLayout = initializationResult.initialPhysicalWallLayout,
-                            dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
-                            seatOrderChanged = newState.players.map { it.id } != state.players.map { it.id },
-                        )
-                        game.copy(
-                            tableState = newState,
-                            enabledAutomaticControlIdsByPlayerId = emptyMap(),
-                            automaticControlRevision = nextAutomaticControlRevision,
-                            roundActivity = RoundPlayerActivity(),
-                            inactiveRoundStreak = inactiveRoundStreak,
-                            pendingTransition = null,
-                            roundCompletion = null,
-                            matchEndReasonId = null,
-                        ) to Outcome.Success(advanceOutcome)
                     }
                 }
             }
+        } catch (failure: RoundStartWindowViolation) {
+            val violation = failure.violation
+            val readGame = checkNotNull(basis) { "A round start window is opened only after reading the game" }
+            val aborted = abortGameHandler.abort(readGame, violation.reasonId, violation.message ?: "Rule decision contract violation at round start")
+            return Outcome.Error(if (aborted) GameError.MatchAborted(gameId, violation.reasonId) else GameError.GameNotFound(gameId))
         }
 
         if (outcome is Outcome.Error) return outcome
@@ -325,7 +366,6 @@ class AdvanceRoundUseCase(
             dealBatchSizes = newState.config.dealBatchSizes(),
             openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size },
         )
-        beginRuleDecisionUseCase(gameId, RuleDecisionTiming.ROUND_START)
 
         return Outcome.Success(result)
     }
@@ -340,6 +380,13 @@ class AdvanceRoundUseCase(
     data class AdvanceRoundResult(val tableState: TableState, val isMatchOver: Boolean)
 
     /**
+     * 開啟局前選擇視窗時規則違反契約；與交易中其他契約違反分開，由 [invoke] 以讀到的對局中止。
+     *
+     * @property violation 規則的契約違反。
+     */
+    private class RoundStartWindowViolation(val violation: RuleContractViolationException) : RuntimeException(violation.message, violation)
+
+    /**
      * [invoke] 內部使用的中介結果，把呈現層需要的牌牆結構資料，跟對外公開的
      * [AdvanceRoundResult] 分開夾帶，避免污染既有呼叫端（例如 `GameFlowCoordinator`）只關心的
      * 對外回傳形狀。[dealOrderHandTileIdsBySeatIndex] 是發牌順序，在
@@ -352,6 +399,7 @@ class AdvanceRoundUseCase(
      * @property initialPhysicalWallLayout 新局開始時的實體牌牆排列。沒有開新局時為 null。
      * @property dealOrderHandTileIdsBySeatIndex 按座位索引的發牌順序牌識別碼。沒有開新局時為空 map。
      * @property seatOrderChanged 新局是否因局間換位而改變座位順序。沒有開新局時為 false。
+     * @property openingHistoryDrafts 新局開啟局前選擇視窗的事實。沒有開窗或沒有開新局時為空。
      */
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
@@ -360,6 +408,7 @@ class AdvanceRoundUseCase(
         val initialPhysicalWallLayout: TileWallPhysicalLayout?,
         val dealOrderHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         val seatOrderChanged: Boolean,
+        val openingHistoryDrafts: List<HistoryEventDraft> = emptyList(),
     )
 
     /**

@@ -359,7 +359,8 @@ class GameFlowCoordinator(
                         }
                     }
                 }
-                if (result is Outcome.Error && result.error !is GameError.GameNotFound) {
+                // 換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
+                if (result is Outcome.Error && result.error !is GameError.GameNotFound && result.error !is GameError.MatchAborted) {
                     throw RuleContractViolationException(
                         reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
                         diagnostic = "Pending transition $transition was rejected: ${result.error::class.simpleName}",

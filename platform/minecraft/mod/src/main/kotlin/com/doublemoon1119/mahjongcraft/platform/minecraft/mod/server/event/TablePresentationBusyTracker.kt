@@ -49,7 +49,8 @@ class TablePresentationBusyTracker(
      */
     fun beginPending(tableId: Uuid, operation: String): PendingLease {
         val leaseId = nextLeaseId.incrementAndGet()
-        pendingLeasesByTable.computeIfAbsent(tableId) { ConcurrentHashMap.newKeySet() }.add(leaseId)
+        // 與完成時移除最後一張 token 在同一個 key 上互斥，不會加進已經從表中移除的集合。
+        pendingLeasesByTable.compute(tableId) { _, tokens -> (tokens ?: ConcurrentHashMap.newKeySet()).apply { add(leaseId) } }
         return PendingLease(tableId, leaseId, operation)
     }
 

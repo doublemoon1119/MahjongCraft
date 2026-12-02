@@ -128,4 +128,12 @@ sealed interface RoomError : ApplicationError {
      * @property roomId 房間 Uuid。
      */
     data class UnknownAiStrategy(val roomId: Uuid) : RoomError
+
+    /**
+     * 規則在開局時違反契約，例如局前流程需要玩家選擇卻沒有時間設定。沒有開局，房間保持原狀。
+     *
+     * @property roomId 房間 Uuid。
+     * @property reasonId 可公開的原因識別碼。
+     */
+    data class StartRejectedByRule(val roomId: Uuid, val reasonId: String) : RoomError
 }

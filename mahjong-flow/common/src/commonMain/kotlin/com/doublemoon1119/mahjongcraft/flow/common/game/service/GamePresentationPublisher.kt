@@ -53,6 +53,15 @@ fun Meld.toPresentation(revealsClosedKanTiles: Boolean): MeldPresentation {
  */
 interface GamePresentationPublisher {
     /**
+     * 在提交新一局之前預備開局呈現：持有期間平台把這張牌桌當作呈現忙碌，等這一局的呈現排入、由呈現自己的忙碌標記接手後再釋放。
+     * 這樣新局提交後、呈現開始前，自動推進不會先行動或結算局前流程。預設 no-op。
+     *
+     * @param gameId 對局識別碼。
+     * @return 預備。呼叫端在呈現排入後、或提交失敗時釋放。
+     */
+    fun reserveOpening(gameId: Uuid): OpeningPresentationReservation = OpeningPresentationReservation.NONE
+
+    /**
      * 通知平台呈現一次流局結算。預設 no-op。
      *
      * @param gameId 對局識別碼。

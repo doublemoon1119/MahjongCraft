@@ -75,7 +75,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundC
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RoundStartUntimedResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.singleResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -342,7 +344,9 @@ class GameFlowCoordinatorTest {
         var abortReason: String? = null
         var abortDiagnostic: String? = null
         var abortedGame: Game? = null
+        var abortCount = 0
         val abortGameHandler = GameAbortHandler { expectedGame, reasonId, diagnostic ->
+            abortCount++
             val current = gameRepo.getGame(expectedGame.id)
             if (current != expectedGame) {
                 false
@@ -389,7 +393,8 @@ class GameFlowCoordinatorTest {
                 eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-                beginRuleDecisionUseCase = beginRuleDecisionUseCase,
+                resolverRegistry = ruleDecisionResolvers,
+                abortGameHandler = abortGameHandler,
                 absenceSettings = MatchAbsenceSettings.DISABLED,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
@@ -849,6 +854,21 @@ class GameFlowCoordinatorTest {
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.roundCompletion)
         fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
+    }
+
+    /** 換局時新局的局前選擇違反規則契約：協調器只經換局用例以讀到的對局中止一次，不再按場次中止，也不寫入新局。 */
+    @Test
+    fun `a round start contract violation during the round change aborts the match once`() = runTest {
+        val fixtures = Fixtures(ruleDecisionResolvers = singleResolverRegistry(RoundStartUntimedResolver))
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
+
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+        fixtures.coordinator.resumePendingGameTransition(gameId)
+
+        assertEquals(1, fixtures.abortCount)
+        assertEquals(PendingGameTransition.AdvanceRound, fixtures.abortedGame?.pendingTransition)
+        assertNull(fixtures.gameRepo.getGame(gameId))
     }
 
     /**

@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
@@ -344,6 +345,36 @@ class CompactReplayCodecTest {
         assertEquals(state.players.sortedBy { it.initialSeatIndex }.map { it.id }, header.players.map { it.id })
         assertEquals(listOf(null, null, "test:ai", null), header.players.map { it.aiStrategyKey })
         assertFailsWith<IllegalArgumentException> { CompactReplayCodec.decodeHeader(document, Uuid.random()) }
+    }
+
+    /** 開局與局前選擇視窗的事實在同一筆交易時，這筆交易開啟本局，事實依原順序保存。 */
+    @Test
+    fun `a round start window in the opening transaction stays in order`() {
+        val state = GameInitializer.initialize(
+            id = Uuid.random(),
+            playerIds = List(4) { Uuid.random() },
+            module = RiichiRuleModule("test:riichi", RiichiRuleConfig()),
+            randomness = testRoundRandomness(),
+        ).tableState
+        val matchId = Uuid.random()
+        val events = listOf(
+            HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), emptyMap())),
+            HistoryOutboxEvent(matchId, state.id, 1, 2, 1, 100, null, HistoryFact.RuleDecisionStarted(RuleDecisionTiming.ROUND_START, "test:round_start", 0)),
+            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 400, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
+            HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 500, null, HistoryFact.ReturnedToRoom),
+        )
+        val registries = bundledPersistenceRegistries()
+        val document = CompactReplayCodec.encodeCompact(
+            events = events,
+            mapper = HistoryRecordingPersistenceMapper(registries),
+            registries = registries,
+            presentationNotes = ReplayPresentationNotes.NONE,
+        )
+
+        val opening = CompactReplayCodec.decodeRounds(document).single().transactions.first()
+
+        assertTrue(opening.isRoundOpening)
+        assertEquals(listOf(HistoryFactTypeKeys.RULE_DECISION_STARTED), opening.facts.map { it[ReplaySourceKeys.TYPE]?.jsonPrimitive?.content })
     }
 
     /** 規則設定解碼只展開 header，不需要解碼任何局內交易。 */

@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPre
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningPresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -505,6 +506,12 @@ class ServerThreadGamePresentationPublisher(
             }
         }
         job.invokeOnCompletion { releaseCenter() }
+    }
+
+    /** 以一張待執行 lease 預備開局呈現；開局呈現排入時各自取得 lease，之後才釋放這一張。 */
+    override fun reserveOpening(gameId: Uuid): OpeningPresentationReservation {
+        val lease = busyTracker.beginPending(gameId, "opening reservation")
+        return OpeningPresentationReservation { lease.complete() }
     }
 
     /**

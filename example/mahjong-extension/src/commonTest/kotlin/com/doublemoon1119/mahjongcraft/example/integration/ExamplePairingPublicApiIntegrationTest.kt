@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionG
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -55,7 +56,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.server.noRuleDecisionBeginUseCase
+import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -385,7 +386,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
-                beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepository, moduleRegistry, snapshotSynchronizer),
+                resolverRegistry = emptyRuleDecisionResolverRegistry(),
             )
             drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents, presentations, componentRegistry = componentRegistry)
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry)
@@ -419,7 +420,8 @@ class ExamplePairingPublicApiIntegrationTest {
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
-                beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepository, moduleRegistry, snapshotSynchronizer),
+                resolverRegistry = emptyRuleDecisionResolverRegistry(),
+                abortGameHandler = GameAbortHandler { _, _, _ -> false },
                 absenceSettings = MatchAbsenceSettings.DISABLED,
                 failurePolicy = ExtensionFailurePolicy.Default,
             )

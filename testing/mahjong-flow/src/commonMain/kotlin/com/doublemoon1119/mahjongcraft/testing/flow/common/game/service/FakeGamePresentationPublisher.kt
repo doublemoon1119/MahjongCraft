@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPre
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningPresentationReservation
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
@@ -22,6 +23,37 @@ import kotlin.uuid.Uuid
  * 正確觸發呈現。
  */
 class FakeGamePresentationPublisher : GamePresentationPublisher {
+    /** 依對局 Uuid 依序紀錄開局呈現預備的取得與釋放。 */
+    private val openingReservationEvents = mutableMapOf<Uuid, MutableList<String>>()
+
+    /** 取得開局呈現預備時呼叫，供測試檢查當下的權威狀態。 */
+    var onReserveOpening: (Uuid) -> Unit = {}
+
+    /** 依對局 Uuid 紀錄收到開局發牌的次數。 */
+    private val initialDealCounts = mutableMapOf<Uuid, Int>()
+
+    /**
+     * 記錄取得預備；釋放時記錄這次預備之後是否收到新的開局發牌，之前的局留下的發牌紀錄不算。
+     *
+     * @param gameId 對局識別碼。
+     * @return 釋放時記錄事件的預備。
+     */
+    override fun reserveOpening(gameId: Uuid): OpeningPresentationReservation {
+        onReserveOpening(gameId)
+        val events = openingReservationEvents.getOrPut(gameId, ::mutableListOf)
+        events += RESERVED
+        val dealsBefore = initialDealCounts[gameId] ?: 0
+        return OpeningPresentationReservation { events += if ((initialDealCounts[gameId] ?: 0) > dealsBefore) RELEASED_AFTER_DEAL else RELEASED }
+    }
+
+    /**
+     * 取得開局呈現預備的事件，依發生順序排列：[RESERVED]、[RELEASED] 或 [RELEASED_AFTER_DEAL]（這次預備之後收到新的開局發牌）。
+     *
+     * @param gameId 對局識別碼。
+     * @return 事件；沒有時為空。
+     */
+    fun getOpeningReservationEvents(gameId: Uuid): List<String> = openingReservationEvents[gameId].orEmpty().toList()
+
     /** 依對局 Uuid 依序紀錄每次收到的桌況步驟。 */
     private val tableStepBatches = mutableMapOf<Uuid, MutableList<List<TableStep>>>()
 
@@ -111,6 +143,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         dealBatchSizes: List<Int>,
         openingDiceCounts: List<Int>,
     ) {
+        initialDealCounts[gameId] = (initialDealCounts[gameId] ?: 0) + 1
         initialDeals[gameId] = InitialDealContext(
             handTileIdsBySeatIndex = handTileIdsBySeatIndex,
             postFlipHandTileIdsBySeatIndex = tableState.players.withIndex().associate { (seatIndex, player) -> seatIndex to player.hand.tiles.map { it.id } },
@@ -208,4 +241,16 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     /** 取得指定對局最後一次終局結算呈現。 */
     fun getPublishedMatchSettlement(gameId: Uuid): MatchSettlementPresentationRequest? = matchSettlements[gameId]
+
+    /** 開局呈現預備的事件名稱。 */
+    companion object {
+        /** 取得預備。 */
+        const val RESERVED: String = "reserved"
+
+        /** 尚未收到開局發牌就釋放預備。 */
+        const val RELEASED: String = "released"
+
+        /** 收到開局發牌之後才釋放預備。 */
+        const val RELEASED_AFTER_DEAL: String = "released after deal"
+    }
 }

@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -26,6 +28,27 @@ class TablePresentationBusyTrackerTest {
         first.complete()
         assertTrue(tracker.isBusy(tableId))
         second.complete()
+        assertFalse(tracker.isBusy(tableId))
+    }
+
+    /** 兩條執行緒在同一桌反覆取得與完成 lease：取得之後、完成之前，牌桌一定是忙碌的，不會因為另一張 lease 同時完成而遺失。 */
+    @Test
+    fun `a lease taken while another completes is never lost`() {
+        val tracker = tracker()
+        val tableId = Uuid.random()
+        val lost = AtomicInteger()
+        val workers = List(WORKERS) {
+            thread {
+                repeat(ROUNDS) {
+                    val lease = tracker.beginPending(tableId, "race")
+                    if (!tracker.isBusy(tableId)) lost.incrementAndGet()
+                    lease.complete()
+                }
+            }
+        }
+        workers.forEach(Thread::join)
+
+        assertEquals(0, lost.get())
         assertFalse(tracker.isBusy(tableId))
     }
 
@@ -109,4 +132,12 @@ class TablePresentationBusyTrackerTest {
      * @return 僅依待完成工作判斷忙碌狀態的測試追蹤器。
      */
     private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry())
+
+    private companion object {
+        /** 同時取得與完成 lease 的執行緒數。 */
+        const val WORKERS = 4
+
+        /** 每條執行緒取得與完成的次數。 */
+        const val ROUNDS = 20_000
+    }
 }

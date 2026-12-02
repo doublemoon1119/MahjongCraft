@@ -7,12 +7,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -38,7 +41,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeG
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
-import com.doublemoon1119.mahjongcraft.testing.flow.server.noRuleDecisionBeginUseCase
+import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -46,6 +49,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -76,8 +80,14 @@ class AdvanceRoundUseCaseTest {
      * @property presentationPublisher 記錄呈現要求的替身。
      * @property useCase 受測換局用例。
      * @param absenceSettings 無人操作時結束對局的設定。
+     * @param resolverRegistry 規則提供的局前選擇流程。
+     * @param abortGameHandler 開窗時規則違反契約的中止處理。
      */
-    private class Fixtures(absenceSettings: MatchAbsenceSettings = MatchAbsenceSettings.DISABLED) {
+    private class Fixtures(
+        absenceSettings: MatchAbsenceSettings = MatchAbsenceSettings.DISABLED,
+        resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+        abortGameHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> false },
+    ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val snapshotRepo = FakeGameSnapshotRepository()
@@ -93,7 +103,8 @@ class AdvanceRoundUseCaseTest {
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepo, moduleRegistry, snapshotSynchronizer),
+            resolverRegistry = resolverRegistry,
+            abortGameHandler = abortGameHandler,
             absenceSettings = absenceSettings,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
@@ -283,6 +294,102 @@ class AdvanceRoundUseCaseTest {
     /**
      * 驗證下一局的牌山由對局種子與下一局的局序號衍生，讓每一局都使用不同的亂數。
      */
+    /**
+     * 建立一局已結算、下一局繼續的對局。
+     *
+     * @param fixtures 測試環境。
+     * @return 寫入的對局。
+     */
+    private suspend fun completedRoundThatContinues(fixtures: Fixtures): Game {
+        val winner = FakeMahjongPlayerFactory.create(Wind.SOUTH).copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(FakeMahjongPlayerFactory.create(Wind.EAST), winner, FakeMahjongPlayerFactory.create(Wind.WEST), FakeMahjongPlayerFactory.create(Wind.NORTH)),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            roundNumber = 1,
+            prevalentWind = Wind.EAST,
+        ).copy(roundSerial = 2)
+        fixtures.setCompletedState(table)
+        return checkNotNull(fixtures.gameRepo.getGame(gameId))
+    }
+
+    /** 新局與局前選擇視窗在同一筆交易寫入，事實接在擲骰之後；開局呈現的預備在寫入前取得、開局發牌排入後才釋放。 */
+    @Test
+    fun `the round start window is committed with the next round`() = runTest {
+        val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartAutoResolver))
+        val completed = completedRoundThatContinues(fixtures)
+        val writesBefore = fixtures.gameRepo.writeCount
+        var writesAtReservation: Int? = null
+        fixtures.presentationPublisher.onReserveOpening = { writesAtReservation = fixtures.gameRepo.writeCount }
+
+        assertTrue(fixtures.useCase(gameId) is Outcome.Success)
+
+        val next = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(RuleDecisionTiming.ROUND_START, next.pendingRuleDecision?.timing)
+        val commit = fixtures.gameRepo.committedFacts.single { it.game?.tableState?.roundSerial == next.tableState.roundSerial }
+        assertEquals(completed, commit.previousGame)
+        assertTrue(commit.facts[0].fact is HistoryFact.RoundCompleted)
+        assertTrue(commit.facts[1].fact is HistoryFact.RoundStarted)
+        assertEquals(RoundStartAutoResolver.STEP_ID, (commit.facts.last().fact as HistoryFact.RuleDecisionStarted).stepId)
+        assertEquals(writesBefore, writesAtReservation)
+        assertEquals(
+            expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED_AFTER_DEAL),
+            actual = fixtures.presentationPublisher.getOpeningReservationEvents(gameId),
+        )
+    }
+
+    /** 開窗時規則違反契約：不寫入新局，以交易讀到的對局中止一次並回報已中止；開局呈現的預備仍會釋放。 */
+    @Test
+    fun `a rule contract violation at the round start aborts the read game once`() = runTest {
+        val aborted = mutableListOf<Game>()
+        val fixtures = Fixtures(
+            resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver),
+            abortGameHandler = GameAbortHandler { expected, _, _ ->
+                aborted += expected
+                true
+            },
+        )
+        val completed = completedRoundThatContinues(fixtures)
+
+        val result = fixtures.useCase(gameId)
+
+        assertIs<GameError.MatchAborted>((result as Outcome.Error).error)
+        assertEquals(listOf(completed), aborted)
+        assertEquals(completed, fixtures.gameRepo.getGame(gameId))
+        assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(gameId))
+        assertEquals(
+            expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
+            actual = fixtures.presentationPublisher.getOpeningReservationEvents(gameId),
+        )
+    }
+
+    /** 同一桌之前的局已經發過牌：這次開窗違反契約、沒有發新的牌就釋放預備時，不記成發牌之後才釋放。 */
+    @Test
+    fun `an earlier deal does not count as dealt for a later reservation`() = runTest {
+        val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
+        completedRoundThatContinues(fixtures)
+        val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId)).tableState
+        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier, emptyMap(), emptyList(), emptyList())
+
+        fixtures.useCase(gameId)
+
+        assertEquals(
+            expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
+            actual = fixtures.presentationPublisher.getOpeningReservationEvents(gameId),
+        )
+    }
+
+    /** 開窗時規則違反契約，但這一場已不是交易讀到的對局而沒有中止：回報找不到對局。 */
+    @Test
+    fun `a rule contract violation without an abort reports the game as gone`() = runTest {
+        val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
+        completedRoundThatContinues(fixtures)
+
+        val result = fixtures.useCase(gameId)
+
+        assertIs<GameError.GameNotFound>((result as Outcome.Error).error)
+    }
+
     @Test
     fun `test advance round deals the next round from the match seed`() = runTest {
         val fixtures = Fixtures()
