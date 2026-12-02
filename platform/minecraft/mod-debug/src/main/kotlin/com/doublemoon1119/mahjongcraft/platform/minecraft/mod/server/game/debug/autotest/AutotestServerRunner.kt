@@ -21,8 +21,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverDirectory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverSprinting
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobbyInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
@@ -185,6 +188,18 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 量測專用伺服器牌局步驟的時間花在哪裡。系統屬性 [PROFILE_PROPERTY] 為 `false` 時關閉；客戶端的分段計時不受影響。 */
     private val profiling = System.getProperty(PROFILE_PROPERTY) != "false"
 
+    /**
+     * 系統屬性 [SPRINT_PROPERTY] 為 `true` 時要求試驗：第一場對局以原版 `/tick sprint` 加速，只用來估以刻計時的等待能省多少；兩段的報告都註明有要求。
+     * 這個版本沒有 sprint 或無法開始時，第一場對局的檢查失敗。
+     */
+    private val sprintTrial = System.getProperty(SPRINT_PROPERTY) == "true"
+
+    /** 第一場對局正在進行的 sprint 試驗。沒有在加速時為 null。只在伺服器主執行緒讀寫。 */
+    private var activeSprint: AutotestSprint? = null
+
+    /** 關服時才停下的 sprint 試驗結果與量測值。沒有時為 null。 */
+    private var sprintAtShutdown: Pair<AutotestSprint.StopResult, AutotestTiming>? = null
+
     /** [profiling] 開啟時量測牌局步驟。 */
     private val profiler = AutotestMatchProfiler(enabled = profiling)
 
@@ -219,7 +234,13 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         // 關服觀測與報告只屬於這一段測試綁定的那次開啟；其他伺服器的事件不寫進這份報告。
         events.onServerStopping { server ->
-            if (server.isDedicatedServer && server === boundServer?.get()) shutdownOrder.onStopping(server)
+            if (!server.isDedicatedServer || server !== boundServer?.get()) return@onServerStopping
+            shutdownOrder.onStopping(server)
+            // 第一場對局在加速中被取消時，步驟沒有留下結果；在這裡停下 sprint，把結果寫進關機那一步的報告。
+            activeSprint?.let { sprint ->
+                activeSprint = null
+                sprintAtShutdown = sprint.stop() to sprint.timing()
+            }
         }
         events.onServerStopped { server ->
             if (!server.isDedicatedServer || server !== boundServer?.get()) return@onServerStopped
@@ -478,7 +499,58 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val game = games.getValue(table.rule)
             check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
         }
-        profiled(tables.map { it to games.getValue(it.rule) }) { waitForMatchesToFinish(games) }
+        profiled(tables.map { it to games.getValue(it.rule) }) {
+            // 先記下伺服器：關服時存檔解除綁定後，停止仍要送到同一個伺服器。
+            val server = worldTest().server
+            val sprint = if (sprintTrial) {
+                AutotestSprint(runCommand = { command -> runServerCommand(server, command) }, sprinting = { serverSprinting(server) }, budgetTicks = SPRINT_BUDGET_TICKS)
+            } else {
+                null
+            }
+            if (sprint != null) {
+                val started = sprint.start()
+                if (!check("The first match runs under /tick sprint", started == AutotestSprint.StartResult.STARTED, "$started")) {
+                    timings += sprint.timing()
+                    return@profiled
+                }
+                activeSprint = sprint
+            }
+            try {
+                waitForMatchesToFinish(games)
+            } finally {
+                sprint?.let {
+                    activeSprint = null
+                    val stopped = it.stop()
+                    timings += it.timing()
+                    check("The /tick sprint of the first match is no longer running", stopped != AutotestSprint.StopResult.STOP_FAILED, "$stopped")
+                }
+            }
+        }
+        recordOutcomes(games)
+    }
+
+    /**
+     * 以伺服器權限執行一道指令，不送出回饋。結果值的意義依指令而定；這裡只給 sprint 試驗使用，結果以原版的加速狀態確認。
+     *
+     * @param server 執行指令的伺服器。
+     * @param command 指令，不含開頭的 `/`。
+     * @return 原版的結果值。
+     */
+    private fun runServerCommand(server: MinecraftServer, command: String): Int = performCommand(server, server.createCommandSourceStack().withSuppressedOutput(), command)
+
+    /**
+     * 記下各桌這一場的終局摘要（完成方式、原因、最後一局的局數與名次分數），供加速前後的執行互相比對。收到終局事件才通過。
+     *
+     * @param games 各規則開局時的牌局。
+     */
+    private fun AutotestServerContext.recordOutcomes(games: Map<String, Game>) {
+        for (table in tables) {
+            val event = worldTest().endedMatches[games.getValue(table.rule).matchId]
+            val summary = event?.let { ended ->
+                "${ended.completion} ${ended.reasonId} round ${ended.roundContext?.roundNumber ?: "missing"} scores ${ended.standings.map { it.score }}"
+            }
+            check("The ${table.rule} match outcome is recorded for comparison", event != null, summary)
+        }
     }
 
     /**
@@ -1057,6 +1129,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val elapsed = stopRequestedAt?.elapsedNow()
         context.check("The server stops within $STOP_LIMIT", elapsed != null && elapsed <= STOP_LIMIT, "took $elapsed")
         with(shutdownOrder) { context.verify() }
+        sprintAtShutdown?.let { (stopped, timing) ->
+            context.timings += timing
+            context.check("The /tick sprint left running by a cancelled first match is stopped at shutdown", stopped != AutotestSprint.StopResult.STOP_FAILED, "$stopped")
+        }
         val errors = AutotestErrorLog.drain()
         context.check("MahjongCraft logged no errors", errors.isEmpty(), errors.joinToString(" | ").takeIf(String::isNotEmpty))
         val passed = context.checks.all { it.passed }
@@ -1082,6 +1158,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 EULA_NOTE,
                 "The resume phase has not run yet; run the autotestServer task to run both phases".takeUnless { finished },
                 "Match profiling was turned off ($PROFILE_PROPERTY=false)".takeUnless { profiling },
+                "A /tick sprint trial of the first match was requested to estimate savings; whether it ran is in the first-match step (or the start-shutdown step if the server stopped during the match), and behaviour equivalence was not verified".takeIf { sprintTrial },
             ),
             steps = steps,
         )
@@ -1136,6 +1213,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 開發執行以這個系統屬性傳入測試的目標。 */
         private const val TARGET_PROPERTY = "mahjongcraft.autotest.target"
+
+        /** 值為 `true` 時第一場對局以原版 `/tick sprint` 加速。 */
+        private const val SPRINT_PROPERTY = "mahjongcraft.autotest.sprint"
+
+        /** 量測用 sprint 最多跑的刻數，只作為安全上限。 */
+        private const val SPRINT_BUDGET_TICKS = 200_000L
 
         /** 值為 `false` 時不量測牌局步驟的時間分布，用來估量測本身的開銷。 */
         private const val PROFILE_PROPERTY = "mahjongcraft.autotest.profile"

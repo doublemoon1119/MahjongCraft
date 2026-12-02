@@ -251,14 +251,21 @@ const val AUTOTEST_SERVER_RUN_DIRECTORY: String = "run/autotest-server"
  * - 伺服器自動測試不需要 `mahjongcraftAutotest`，沒有設定時執行全部步驟。
  * - 設定了 `mahjongcraftAutotest` 時，它的值是要執行的步驟，與用戶端自動測試相同。
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
+ * - `mahjongcraftAutotestSprint` 為 `true` 時要求試驗：第一段的第一場對局以原版 `/tick sprint` 加速，用來估以刻計時的等待能省多少。
+ *   兩段都收到這個屬性，報告都註明有要求；沒有 sprint 的版本或無法開始時，第一場對局的檢查失敗。沒有指定時不加速。
  *
  * @param phase 第幾段，[AUTOTEST_SERVER_START] 或 [AUTOTEST_SERVER_RESUME]。
  * @return 系統屬性名稱與值。
- * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數時拋出。
+ * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數、`mahjongcraftAutotestProfile` 或 `mahjongcraftAutotestSprint`
+ *   不是 true／false 時拋出。
  */
 fun Project.autotestServerSystemProperties(phase: String): Map<String, String> {
     val selection = providers.gradleProperty("mahjongcraftAutotest").orNull?.takeIf(::isAutotestEnabled) ?: "true"
-    return autotestProperties(selection) + ("mahjongcraft.autotest.serverPhase" to phase)
+    val sprint = providers.gradleProperty("mahjongcraftAutotestSprint").orNull?.let { value ->
+        value.toBooleanStrictOrNull() ?: throw GradleException("mahjongcraftAutotestSprint must be true or false: $value")
+    } == true
+    return autotestProperties(selection) + ("mahjongcraft.autotest.serverPhase" to phase) +
+        listOfNotNull(("mahjongcraft.autotest.sprint" to "true").takeIf { sprint })
 }
 
 /** 啟動故障測試的執行目錄名稱，相對於模組資料夾。 */

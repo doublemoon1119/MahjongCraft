@@ -26,3 +26,11 @@ fun performCommand(server: MinecraftServer, source: CommandSourceStack, command:
  * @return 資料夾路徑。
  */
 fun serverDirectory(server: MinecraftServer): Path = server.serverDirectory
+
+/**
+ * 伺服器是否正在以原版 `/tick sprint` 加速。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @return 正在加速時為 `true`。
+ */
+fun serverSprinting(server: MinecraftServer): Boolean? = server.tickRateManager().isSprinting

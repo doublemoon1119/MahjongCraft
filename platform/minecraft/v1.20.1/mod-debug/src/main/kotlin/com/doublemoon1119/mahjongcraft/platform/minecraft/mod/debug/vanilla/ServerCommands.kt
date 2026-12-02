@@ -21,3 +21,12 @@ fun performCommand(server: MinecraftServer, source: CommandSourceStack, command:
  * @return 資料夾路徑。
  */
 fun serverDirectory(server: MinecraftServer): Path = server.serverDirectory.toPath()
+
+/**
+ * 伺服器是否正在以原版 `/tick sprint` 加速。這個版本沒有這個功能。
+ *
+ * @param server 目前伺服器。
+ * @return 一律為 null。
+ */
+@Suppress("UnusedParameter") // 與其他版本相同的簽名。
+fun serverSprinting(server: MinecraftServer): Boolean? = null
