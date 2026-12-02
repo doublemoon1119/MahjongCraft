@@ -1,7 +1,10 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
@@ -22,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatCollisionScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
@@ -97,7 +101,7 @@ class AiCharacterManager internal constructor(
                 if (ticks % RECONCILE_INTERVAL == 0L) reconcile()
             }
         }
-        events.onChunkUnload { world, chunk ->
+        events.withEntryKind(WorldEntryKind.CLEANUP).onChunkUnload { world, chunk ->
             if (activeServer !== world.server) return@onChunkUnload
             bindings.coordinator.keys().forEach { key ->
                 val actor = bindings.coordinator.find(key) ?: return@forEach

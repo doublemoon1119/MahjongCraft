@@ -40,7 +40,7 @@ class WorldServerEventsTest {
         val level = WorldRuntimeTestSupport.allocate(ServerLevel::class.java)
         val player = WorldRuntimeTestSupport.allocate(ServerPlayer::class.java)
         val state = Blocks.STONE.defaultBlockState()
-        assertTrue(events.fireBeforePlayerBreakBlock(level, player, BlockPos.ZERO, state))
+        assertTrue(events.fireBeforePlayerBreakBlock(level, player, BlockPos.ZERO, state) { true })
 
         val asked = mutableListOf<String>()
         events.onBeforePlayerBreakBlock { _, _, _, _ ->
@@ -56,7 +56,7 @@ class WorldServerEventsTest {
             true
         }
 
-        assertFalse(events.fireBeforePlayerBreakBlock(level, player, BlockPos.ZERO, state))
+        assertFalse(events.fireBeforePlayerBreakBlock(level, player, BlockPos.ZERO, state) { true })
         assertEquals(listOf("allow", "refuse"), asked)
     }
 
@@ -67,7 +67,7 @@ class WorldServerEventsTest {
         val level = WorldRuntimeTestSupport.allocate(ServerLevel::class.java)
         val player = WorldRuntimeTestSupport.allocate(ServerPlayer::class.java)
         val entity: Entity = WorldRuntimeTestSupport.allocate(Marker::class.java)
-        assertEquals(InteractionResult.PASS, events.firePlayerUseEntity(player, level, InteractionHand.MAIN_HAND, entity))
+        assertEquals(InteractionResult.PASS, events.firePlayerUseEntity(player, level, InteractionHand.MAIN_HAND, entity) { true })
 
         val asked = mutableListOf<String>()
         events.onPlayerUseEntity { _, _, _, _ ->
@@ -83,7 +83,7 @@ class WorldServerEventsTest {
             InteractionResult.SUCCESS
         }
 
-        assertEquals(InteractionResult.CONSUME, events.firePlayerUseEntity(player, level, InteractionHand.MAIN_HAND, entity))
+        assertEquals(InteractionResult.CONSUME, events.firePlayerUseEntity(player, level, InteractionHand.MAIN_HAND, entity) { true })
         assertEquals(listOf("pass", "consume"), asked)
     }
 

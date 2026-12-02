@@ -32,6 +32,8 @@ import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,7 +49,7 @@ import kotlin.uuid.Uuid
 class HistoryOutboxWriterTest {
     /** 保留部分紀錄時，SQL 終止證據與缺口提交後可清除已排空的權威 metadata。 */
     @Test
-    fun `retained partial metadata is acknowledged only after durable synchronization`() = runBlocking {
+    fun `retained partial metadata is acknowledged only after durable synchronization`() = runBlocking<Unit> {
         val pending = event()
         val store = AuthoritativeStateStore()
         store.load(
@@ -83,7 +85,7 @@ class HistoryOutboxWriterTest {
 
     /** 已清理場次的舊 outbox 重啟後只丟棄已證明的場次，不製造新缺口。 */
     @Test
-    fun `tombstoned inactive outbox is acknowledged without resurrection`() = runBlocking {
+    fun `tombstoned inactive outbox is acknowledged without resurrection`() = runBlocking<Unit> {
         val pending = event()
         val store = AuthoritativeStateStore()
         store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(pending))))
@@ -104,7 +106,7 @@ class HistoryOutboxWriterTest {
 
     /** 從存檔還原的可接續場次即使有 tombstone 也保留 Game 與原有待寫事件。 */
     @Test
-    fun `tombstoned active outbox remains protected and stops appending`() = runBlocking {
+    fun `tombstoned active outbox remains protected and stops appending`() = runBlocking<Unit> {
         val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
         val pending = event().copy(matchId = game.matchId, venueId = game.id)
         val store = AuthoritativeStateStore()
@@ -133,7 +135,7 @@ class HistoryOutboxWriterTest {
 
     /** 容量不足與設定總開關分開回報，未知紀錄超標時不刪除資料。 */
     @Test
-    fun `oversized unknown data pauses storage without disabling policy`() = runBlocking {
+    fun `oversized unknown data pauses storage without disabling policy`() = runBlocking<Unit> {
         val path = createTempDirectory("history-capacity-pause-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
         val id = Uuid.random().toString()
@@ -155,7 +157,7 @@ class HistoryOutboxWriterTest {
 
     /** 已保存的待寫事件能跨資料庫重新開啟讀回，且確認不清除缺口。 */
     @Test
-    fun `committed events are acknowledged without clearing gaps`() = runBlocking {
+    fun `committed events are acknowledged without clearing gaps`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
         val event = event()
         store.load(
@@ -185,7 +187,7 @@ class HistoryOutboxWriterTest {
 
     /** 解除接線時在等待保留政策鎖期間被取消，writer 仍回到未接上的狀態，可以重新接上。 */
     @Test
-    fun `a detach cancelled while waiting for the retention lock still allows reattaching`() = runBlocking {
+    fun `a detach cancelled while waiting for the retention lock still allows reattaching`() = runBlocking<Unit> {
         val coordinator = HistoryRetentionCoordinator()
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
@@ -196,6 +198,7 @@ class HistoryOutboxWriterTest {
             coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
                 holding.complete(Unit)
                 release.await()
+                true
             }
         }
         holding.await()
@@ -218,7 +221,7 @@ class HistoryOutboxWriterTest {
      * 接上中的 session 卡在資料庫工作時結束 session，不等待那項工作。工作返回後不發布連線，之後可以接上新的 session。
      */
     @Test
-    fun `releasing a session does not wait for work stuck while attaching`() = runBlocking {
+    fun `releasing a session does not wait for work stuck while attaching`() = runBlocking<Unit> {
         val coordinator = HistoryRetentionCoordinator()
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
@@ -228,6 +231,7 @@ class HistoryOutboxWriterTest {
             coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
                 holding.complete(Unit)
                 release.await()
+                true
             }
         }
         holding.await()
@@ -252,7 +256,7 @@ class HistoryOutboxWriterTest {
      * 存檔撤除發生在接上途中（卡在資料庫工作時）：工作返回後不發布連線，也解除開好的資料庫；撤除不可逆，之後的接上一律失敗。
      */
     @Test
-    fun `retiring during an attach never publishes the connection`() = runBlocking {
+    fun `retiring during an attach never publishes the connection`() = runBlocking<Unit> {
         val coordinator = HistoryRetentionCoordinator()
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
@@ -262,6 +266,7 @@ class HistoryOutboxWriterTest {
             coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
                 holding.complete(Unit)
                 release.await()
+                true
             }
         }
         holding.await()
@@ -282,7 +287,7 @@ class HistoryOutboxWriterTest {
 
     /** 已接上的 writer 撤除後不再連線，撤除可重複呼叫，之後也不能再接上。 */
     @Test
-    fun `a retired writer stays disconnected`() = runBlocking {
+    fun `a retired writer stays disconnected`() = runBlocking<Unit> {
         val writer = writer(AuthoritativeStateStore())
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
         assertTrue(writer.attach(path))
@@ -297,7 +302,7 @@ class HistoryOutboxWriterTest {
 
     /** 不做最後寫入直接結束 session 後，writer 可以重新接上。 */
     @Test
-    fun `a released session can be attached again`() = runBlocking {
+    fun `a released session can be attached again`() = runBlocking<Unit> {
         val writer = writer(AuthoritativeStateStore())
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
         writer.attach(path)
@@ -312,7 +317,7 @@ class HistoryOutboxWriterTest {
 
     /** 已寫入的同鍵異內容不可被重送覆寫，待寫事件與原始資料均保留。 */
     @Test
-    fun `conflicting startup event remains pending and blocks its match`() = runBlocking {
+    fun `conflicting startup event remains pending and blocks its match`() = runBlocking<Unit> {
         val event = event()
         val store = AuthoritativeStateStore()
         store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(event))))
@@ -331,7 +336,7 @@ class HistoryOutboxWriterTest {
 
     /** 資料庫無法開啟時不啟用記錄，也不移除既有待寫事件。 */
     @Test
-    fun `failed open keeps recording disabled and pending event intact`() = runBlocking {
+    fun `failed open keeps recording disabled and pending event intact`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
         val event = event()
         store.load(
@@ -351,7 +356,7 @@ class HistoryOutboxWriterTest {
 
     /** 資料庫開啟失敗時，原本啟用的有效記錄政策仍須保留。 */
     @Test
-    fun `failed open preserves enabled recording policy`() = runBlocking {
+    fun `failed open preserves enabled recording policy`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val writer = writer(store)
         val invalidPath = createTempDirectory("mahjongcraft-history-writer-")
@@ -364,7 +369,7 @@ class HistoryOutboxWriterTest {
 
     /** 成功建立資料庫連線不得將停用的有效記錄政策改為啟用。 */
     @Test
-    fun `successful open does not enable disabled recording policy`() = runBlocking {
+    fun `successful open does not enable disabled recording policy`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
         val writer = writer(store)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
@@ -377,7 +382,7 @@ class HistoryOutboxWriterTest {
 
     /** 斷開 writer 後，原本啟用的有效記錄政策仍須保留。 */
     @Test
-    fun `enabled recording policy remains after detach`() = runBlocking {
+    fun `enabled recording policy remains after detach`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val writer = writer(store)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
@@ -390,7 +395,7 @@ class HistoryOutboxWriterTest {
 
     /** 沒有待寫事件時，設定停用的場次診斷仍須提交至資料庫。 */
     @Test
-    fun `stopped recording decision is persisted with an empty outbox`() = runBlocking {
+    fun `stopped recording decision is persisted with an empty outbox`() = runBlocking<Unit> {
         val matchId = Uuid.random()
         val store = AuthoritativeStateStore()
         store.load(
@@ -414,7 +419,7 @@ class HistoryOutboxWriterTest {
 
     /** 只有場次已離開權威遊戲且沒有待寫事件時，停止診斷才可由 decisions 移除。 */
     @Test
-    fun `decision acknowledgement retains active games and pending events`() = runBlocking {
+    fun `decision acknowledgement retains active games and pending events`() = runBlocking<Unit> {
         val activeGame = Game(FakeTableStateFactory.create(), GameFlowConfig())
         val pending = event()
         val removedMatchId = Uuid.random()
@@ -449,7 +454,7 @@ class HistoryOutboxWriterTest {
 
     /** 資料庫缺少必要的表而無法開啟時暫停記錄，新對局只留缺口，不累積待寫事件。 */
     @Test
-    fun `failed open pauses recording for new games`() = runBlocking {
+    fun `failed open pauses recording for new games`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val writer = writer(store)
         writer.attach(databaseMissingResultTables())
@@ -467,7 +472,7 @@ class HistoryOutboxWriterTest {
 
     /** 開啟失敗時保留的待寫事件，在之後成功開啟的 session 寫入資料庫並恢復記錄。 */
     @Test
-    fun `pending events from failed open are written once a later session opens`() = runBlocking {
+    fun `pending events from failed open are written once a later session opens`() = runBlocking<Unit> {
         val pending = event()
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(pending))))
@@ -491,7 +496,7 @@ class HistoryOutboxWriterTest {
 
     /** 背景寫入遇到 SQL 錯誤而停止時暫停記錄，之後的對局不再累積待寫事件。 */
     @Test
-    fun `SQL failure during writing pauses recording`() = runBlocking {
+    fun `SQL failure during writing pauses recording`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val writer = writer(store)
         val path = createTempDirectory("history-sql-failure-").resolve("history.sqlite")
@@ -541,7 +546,7 @@ class HistoryOutboxWriterTest {
 
     /** 沒有待寫事件、紀錄狀態也沒有變化時，背景 writer 不再同步也不讀取墓碑。 */
     @Test
-    fun `idle writer does not query the database`() = runBlocking {
+    fun `idle writer does not query the database`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
         val stages = CopyOnWriteArrayList<HistoryWriterStage>()
         val writer = writer(store, observer = stageRecorder(stages))
@@ -557,7 +562,7 @@ class HistoryOutboxWriterTest {
 
     /** 閒置一段時間後才產生的事件，仍由背景 writer 寫入資料庫。 */
     @Test
-    fun `events created after an idle period are written`() = runBlocking {
+    fun `events created after an idle period are written`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
         val writer = writer(store)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
@@ -580,6 +585,72 @@ class HistoryOutboxWriterTest {
             }
         } finally {
             writer.detach()
+        }
+    }
+
+    /**
+     * 關閉前的最後寫入失敗時，detachAndAwaitClosed 回報 false，事件沒有寫進資料庫，資料庫照常關閉。
+     *
+     * - 背景 writer 的寫入需要保留政策的鎖。先占住鎖、啟動 detach，等 detach 取消並結束背景 writer（writer 的背景工作欄位清空）
+     *   之後才放入事件，再放開鎖：這時只有 detach 的最後寫入會編碼這筆事件。
+     * - 編碼環節拋出的例外只注入一次，並確認確實發生在這次最後寫入。
+     */
+    @Test
+    fun `a failed last write is reported when detaching`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val failures = AtomicInteger()
+        val failing = AtomicBoolean(false)
+        val observer = object : HistoryWriterObserver {
+            override fun onStage(stage: HistoryWriterStage, duration: Duration) {
+                if (stage == HistoryWriterStage.ENCODE && failing.compareAndSet(true, false)) {
+                    failures.incrementAndGet()
+                    error("Injected last write failure")
+                }
+            }
+
+            override fun onEventsWritten(count: Int) = Unit
+        }
+        val coordinator = HistoryRetentionCoordinator()
+        val writer = writer(store, observer = observer, retentionCoordinator = coordinator)
+        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+        writer.attach(path)
+        assertTrue(writer.status().databaseConnected)
+        val database = HistoryOutboxWriter::class.java.getDeclaredField("lastOpenedDatabase").apply { isAccessible = true }.get(writer) as SqliteHistoryDatabase
+        val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val blocker = launch {
+            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                holding.complete(Unit)
+                release.await()
+                true
+            }
+        }
+        holding.await()
+
+        val detaching = async(Dispatchers.Default) { writer.detachAndAwaitClosed(5.seconds) }
+        withTimeout(10.seconds) { while (workerField.get(writer) != null) delay(10.milliseconds) }
+        val event = event()
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                historyRecordingState = HistoryRecordingState(
+                    nextSequenceByMatchId = mapOf(event.matchId to 2L),
+                    pendingEvents = listOf(event),
+                ),
+            ),
+        )
+        failing.set(true)
+        release.complete(Unit)
+        blocker.join()
+
+        assertFalse(withTimeout(10.seconds) { detaching.await() })
+        assertEquals(1, failures.get(), "the injected failure did not come from the last write")
+        assertTrue(database.awaitClosed(5.seconds), "the database did not close after the failed last write")
+        val readBack = SqliteHistoryDatabase.open(path)
+        try {
+            assertTrue(readBack.readPending(event.matchId.toString()).isEmpty(), "the failed last write reached the database")
+        } finally {
+            readBack.close()
         }
     }
 

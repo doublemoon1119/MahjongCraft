@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerLifecycleAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner
@@ -26,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.attachPersistenceState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
@@ -35,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -87,11 +88,12 @@ class WorldRuntimeLifecycle(
      * - 組裝順序：建立 scope、登記協程 scope 的補償、組成胡牌後續判定、建立服務、登記世界事件與封包、開發工具的第二段、發布。
      * - 全部組裝成功後才發布；從建立 scope 起任何失敗（包含發布失敗）都清理這個 scope，原始例外照常往外傳，清理的例外為它的
      *   suppressed。
+     * - 已建立執行環境之後的失敗以 [WorldRuntime.close] 清理，准入因此轉為 [WorldAdmission.CLEANED]；建立之前的失敗直接釋放資源。
      *
      * @param server 即將啟動的伺服器。
      */
     fun open(server: MinecraftServer) {
-        holder.find(server)?.let { stale ->
+        holder.currentForOpening()?.let { stale ->
             if (stale.server === server) {
                 logger.error("Ignored a second world opening for the same server {}", server)
                 return
@@ -104,12 +106,13 @@ class WorldRuntimeLifecycle(
         val source = WorldScopeSource(server)
         val scope = koin.createScope<WorldScope>(scopeId = "world-${UUID.randomUUID()}", source = source)
         val resources = WorldRuntimeResources(koin = koin, scope = scope)
+        var created: WorldRuntime? = null
         try {
-            assemble(server = server, source = source, scope = scope, resources = resources)
+            assemble(server = server, source = source, scope = scope, resources = resources) { created = it }
         } catch (failure: Throwable) {
             val failures = WorldFailures()
             failures.add(failure)
-            resources.release(removedFromHolder = false, failures = failures)
+            created?.close(holder, failures) ?: resources.release(removedFromHolder = false, failures = failures)
             failures.throwIfAny()
         }
     }
@@ -121,8 +124,15 @@ class WorldRuntimeLifecycle(
      * @param source 這次開啟的 scope 來源物件。
      * @param scope 這次開啟的 Koin scope。
      * @param resources 這次開啟的清理資源。
+     * @param onCreated 建立執行環境後立即呼叫，讓失敗時的清理改走執行環境的關閉。
      */
-    private fun assemble(server: MinecraftServer, source: WorldScopeSource, scope: Scope, resources: WorldRuntimeResources) {
+    private fun assemble(
+        server: MinecraftServer,
+        source: WorldScopeSource,
+        scope: Scope,
+        resources: WorldRuntimeResources,
+        onCreated: (WorldRuntime) -> Unit,
+    ) {
         val appScope = scope.get<ServerLifecycleAppCoroutineScope>()
         resources.registerCompensation("cancel application scope") { appScope.cancel() }
         val backgroundScope = scope.get<SessionBackgroundScope>()
@@ -139,15 +149,17 @@ class WorldRuntimeLifecycle(
         val services = scope.get<WorldEntryServices>()
         registerServiceCompensations(services, resources)
         val runtime = WorldRuntime(server = server, services = services, resources = resources)
+        onCreated(runtime)
         registerWorldEvents(runtime)
         registerWorldPackets(runtime)
-        val assembly = WorldAssembly(scope)
+        val assembly = WorldAssembly(scope = scope, stopSteps = runtime.stopSteps)
         try {
             hooks.forEach { it.initialize(runtime, assembly) }
         } finally {
             assembly.close()
         }
         source.completeAssembly()
+        source.bindRuntime(runtime)
         beforePublish(runtime)
         holder.publish(runtime)
     }
@@ -192,8 +204,8 @@ class WorldRuntimeLifecycle(
         services.winCelebrationEffects.registerEvents(worldEvents)
         services.tileCollisionService.registerEvents(worldEvents)
         services.observerBroadcast.registerEvents(worldEvents)
-        worldEvents.onServerStarted { server -> startWorld(services, server) }
-        worldEvents.onServerStopping { stopWorld(services) }
+        worldEvents.onServerStarted { server -> startWorld(runtime, server) }
+        worldEvents.onServerStopping { stopWorld(runtime) }
         registerPlayerConnectionEvents(services, worldEvents)
         services.historyQueries.register(worldEvents, runtime.packets)
     }
@@ -203,11 +215,13 @@ class WorldRuntimeLifecycle(
      *
      * - 權威狀態可用時才接上牌桌位置索引與牌譜寫入器；牌譜寫入器接不上時記錄資料問題並繼續啟動。
      * - 房間與對局無法讀取時不中斷啟動：世界照常進入，權威狀態拒絕寫入，依賴它的服務本次不啟動。
+     * - 權威狀態接上成功後，在執行環境記下這次開啟的權威資料已成功載入（停止期間的清理據此判斷，見 [WorldRuntime.authorityLoaded]）。
      *
-     * @param services 這個存檔的伺服器端服務。
+     * @param runtime 這次開啟的執行環境。
      * @param server 啟動完成的伺服器。
      */
-    private fun startWorld(services: WorldEntryServices, server: MinecraftServer) {
+    private fun startWorld(runtime: WorldRuntime, server: MinecraftServer) {
+        val services = runtime.services
         val dataStatus = services.dataStatus
         val historyWriter = services.historyWriter
         val tableLocationPersistence = services.tableLocationPersistence
@@ -244,6 +258,7 @@ class WorldRuntimeLifecycle(
                 )
             }
         }
+        if (mahjongAvailable) runtime.markAuthorityLoaded()
         if (mahjongAvailable) services.tableLocationValidation.startSession(server)
         if (mahjongAvailable) services.tablePropRefresh.startSession(server)
         if (mahjongAvailable) services.tableSpaceObstruction.startSession(server)
@@ -269,16 +284,27 @@ class WorldRuntimeLifecycle(
      * - 收到 started 的執行環境仍留在 [WorldRuntimeHolder]，關服期間的玩家離線事件照常轉送，stopped 時由事件路由清理。
      * - 沒有收到 started 的執行環境在 stopping 之後就由事件路由清理。
      * - 載入器只觸發 stopped 時，事件路由先轉送 stopping，這裡的收尾照樣執行。
-     * - 每一步各自執行，前一步失敗不跳過後一步；全部執行後一次拋出，由事件路由與其他失敗一起平鋪合併。
+     * - 同步的停止與解除接線各自執行，前一步失敗不跳過後一步。
+     * - 等待中的收尾（附加步驟、本體的一般步驟與最後步驟）由 [ServerStopRunner] 執行：
+     *   - 步驟丟出的 [Exception] 或自己丟出的取消只記錄，同一組後面的步驟照常執行；
+     *   - 一組一般步驟逾時時取消並跳過同組剩下的步驟，之後的組照常執行；
+     *   - 最後步驟各自計時，前一步逾時也照樣執行下一步。
+     * - 同步步驟的失敗與等待本身拋出的例外在全部執行後一次拋出，由事件路由與其他失敗一起平鋪合併；收尾步驟的失敗與逾時只記錄。
      * - 每一步對沒有開始 session 或沒有接上的服務不做事或冪等，因此沒收到 started 的存檔也能安全執行。
+     * - 組裝時附加的關服步驟在本體收尾之前、以自己的時限執行，最後步驟排在本體的最後步驟之前；主執行緒派送器沒有綁定伺服器
+     *   時不執行。
      *
-     * @param services 這個存檔的伺服器端服務。
+     * @param runtime 要停止的存檔執行環境。
      */
-    private fun stopWorld(services: WorldEntryServices) {
+    private fun stopWorld(runtime: WorldRuntime) {
+        val services = runtime.services
         val serverThread = services.dispatchers.main
         val stopRunner = ServerStopRunner(mainDispatcher = serverThread, drain = serverThread)
         val historyWriter = services.historyWriter
         val failures = WorldFailures()
+        val serverBound = services.serverHolder.current() != null
+        val extensionFinalSteps = if (serverBound) runtime.stopSteps.final else emptyList()
+        if (serverBound) failures.attempt { stopRunner.runReporting(steps = runtime.stopSteps.ordinary, onWaitFailure = failures::add) }
         failures.attempt { services.characterSnapshots.clear() }
         failures.attempt { services.seatedParticipants.stopSession() }
         failures.attempt { services.participantPresence.stopSession() }
@@ -312,7 +338,7 @@ class WorldRuntimeLifecycle(
                 ),
                 // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
                 // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
-                finalSteps = listOf(
+                finalSteps = extensionFinalSteps + listOf(
                     StopStep("detach authoritative state") { services.statePersistence.detach() },
                     StopStep("clear session state") { services.stateCleaner.clear() },
                     StopStep("release history writer") { historyWriter.releaseSession() },
@@ -341,7 +367,7 @@ class WorldRuntimeLifecycle(
         packets.on(MahjongChannels.decisionSelection) { _, player, selection -> services.gameActionService.select(player, selection) }
         // 客戶端加入世界後主動送出的快照補送請求；麻將停用時直接略過、不提示玩家。
         packets.on(MahjongChannels.requestSnapshot) { _, player, _ ->
-            if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(player.uuid.toKotlinUuid())
+            if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(services.replyGate.replyTo(player))
         }
         // 排序偏好由客戶端自動同步，麻將停用時直接略過、不提示玩家。
         WorldPacketRoutes.handSortModes.forEach { (channel, mode) ->
@@ -353,14 +379,15 @@ class WorldRuntimeLifecycle(
         }
         // 本局自動操作集合更新只使用連線玩家身分並回覆可配對的權威結果；也接收等不到回覆時的重新同步要求。
         packets.on(MahjongChannels.automaticControlUpdate) { _, player, request ->
+            val reply = services.replyGate.replyTo(player)
             services.coroutineScope.launch {
-                services.automaticControlUpdates(player.uuid.toKotlinUuid(), request)?.let { result ->
-                    MahjongChannels.automaticControlUpdateResult.sendTo(player, json, result)
+                services.automaticControlUpdates(reply.playerId, request)?.let { result ->
+                    reply.send { current -> MahjongChannels.automaticControlUpdateResult.sendTo(current, json, result) }
                 }
             }
         }
         packets.on(MahjongChannels.requestAutomaticControlSnapshot) { _, player, _ ->
-            if (services.dataStatus.isMahjongAvailable) services.playerConnections.onAutomaticControlSnapshotRequested(player.uuid.toKotlinUuid())
+            if (services.dataStatus.isMahjongAvailable) services.playerConnections.onAutomaticControlSnapshotRequested(services.replyGate.replyTo(player))
         }
     }
 
@@ -398,8 +425,8 @@ class WorldRuntimeLifecycle(
      * 登記玩家加入與離線的處理。
      *
      * - 加入時通知玩家麻將資料狀態。
-     * - 離線時清除封包頻率限制紀錄。
-     * - 麻將資料可用時，另通知玩家連線服務。
+     * - 麻將資料可用時，另通知玩家連線服務：加入時取消舊的離線工作，離線時套用離線政策。
+     * - 離線政策是業務：只在就緒時收到，所以關服時原版登出玩家不會觸發它。同一個 UUID 已有另一條仍在玩家表中的連線時不套用。
      *
      * @param services 這個存檔的伺服器端服務。
      * @param worldEvents 這個存檔的伺服器事件登記。
@@ -410,9 +437,9 @@ class WorldRuntimeLifecycle(
             if (services.dataStatus.isMahjongAvailable) services.playerConnections.onConnected(player.uuid.toKotlinUuid())
         }
         worldEvents.onPlayerDisconnect { player ->
-            val playerId = player.uuid.toKotlinUuid()
-            C2SChannel.forgetPlayer(playerId)
-            if (services.dataStatus.isMahjongAvailable) services.playerConnections.onDisconnected(playerId)
+            if (services.dataStatus.isMahjongAvailable && player.hasNoOtherLiveConnection()) {
+                services.playerConnections.onDisconnected(player.uuid.toKotlinUuid())
+            }
         }
     }
 }

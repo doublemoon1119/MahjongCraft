@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
@@ -32,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
@@ -44,17 +46,23 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinShowcaseOverride
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.tree.CommandNode
 import net.minecraft.SharedConstants
+import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.dedicated.DedicatedServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 import org.koin.core.Koin
 import org.koin.core.KoinApplication
 import org.koin.core.annotation.KoinInternalApi
@@ -263,6 +271,76 @@ abstract class DebugDevelopmentAssemblyContract {
     }
 
     /**
+     * 正式的 debug 指令經由所屬存檔執行：存檔就緒時用到它（回覆還沒有壓力測試報告），開始停止後回覆存檔不可用並回傳失敗碼，不再用到存檔。
+     */
+    @Test
+    fun `debug commands are refused once the world starts stopping`() {
+        val koin = startDevelopment(isDevelopment = false)
+        registerExtensions(koin, DebugMahjongExtension())
+        val runtime = open(koin, WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(DebugDevelopmentEntrypoint())))
+        advance(runtime, WorldAdmission.READY)
+        val dispatcher = CommandDispatcher<CommandSourceStack>().apply { register(koin.get<DebugCommand>().build()) }
+
+        val ready = mutableListOf<Component>()
+        assertEquals(0, dispatcher.execute(STRESS_STATUS, commandSource(runtime.server, ready)), "the idle stress status did not return its failure code")
+        assertEquals(listOf(StressDebugKeys.NO_REPORT), ready.flatMap(::translationKeys), "the ready world did not answer with its idle stress status")
+
+        advance(runtime, WorldAdmission.STOPPING)
+        val stopping = mutableListOf<Component>()
+        assertEquals(0, dispatcher.execute(STRESS_STATUS, commandSource(runtime.server, stopping)))
+        assertEquals(listOf(MinecraftMessageKeys.WORLD_NOT_READY), stopping.flatMap(::translationKeys))
+    }
+
+    /**
+     * 推進執行環境的准入階段。推進方法只在主模組內可見，以反射呼叫。
+     *
+     * @param runtime 執行環境。
+     * @param next 要推進到的階段。
+     */
+    private fun advance(runtime: WorldRuntime, next: WorldAdmission) {
+        WorldRuntime::class.java.declaredMethods.single { it.name.startsWith("advanceAdmission") }.apply { isAccessible = true }.invoke(runtime, next)
+    }
+
+    /**
+     * 建立一個具管理員權限、會記錄訊息的控制台指令來源。
+     *
+     * 只設定指令與回覆會讀的欄位（訊息接收者、伺服器、權限等級）。不經建構子：建構子需要世界物件，Forge 的測試環境無法載入世界類別。
+     *
+     * @param server 指令來源的伺服器。
+     * @param messages 收到的訊息。
+     * @return 指令來源。
+     */
+    @Suppress("DEPRECATION") // 測試以 JDK 內部工具寫入略過建構子的物件，沒有其他方式。
+    private fun commandSource(server: MinecraftServer, messages: MutableList<Component>): CommandSourceStack {
+        val recipient = object : CommandSource {
+            override fun sendSystemMessage(component: Component) {
+                messages += component
+            }
+
+            override fun acceptsSuccess(): Boolean = true
+
+            override fun acceptsFailure(): Boolean = true
+
+            override fun shouldInformAdmins(): Boolean = false
+        }
+        val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
+        val source = allocate(CommandSourceStack::class.java)
+        fun field(name: String) = unsafe.objectFieldOffset(CommandSourceStack::class.java.getDeclaredField(name))
+        unsafe.putObject(source, field("source"), recipient)
+        unsafe.putObject(source, field("server"), server)
+        unsafe.putInt(source, field("permissionLevel"), ADMIN_PERMISSION_LEVEL)
+        return source
+    }
+
+    /**
+     * 取出訊息中出現的翻譯鍵，包含外層元件裡的。
+     *
+     * @param component 訊息。
+     * @return 依出現順序的翻譯鍵。
+     */
+    private fun translationKeys(component: Component): List<String> = listOfNotNull((component.contents as? TranslatableContents)?.key) + component.siblings.flatMap(::translationKeys)
+
+    /**
      * 根層的 debug 組合不開存檔就能建立指令樹與事件路由，存檔的 debug 服務在根層無法解析；開啟存檔後，scope 內的每一個定義
      * （含 debug 的定義）都能建立。
      */
@@ -303,8 +381,13 @@ abstract class DebugDevelopmentAssemblyContract {
      * @return 類別的簡單名稱。
      */
     private fun tickEndOwners(runtime: WorldRuntime): List<String> {
-        val listeners = WorldServerEvents::class.java.getDeclaredField("tickEnd").apply { isAccessible = true }.get(runtime.events) as List<*>
-        return listeners.map { listener -> checkNotNull(listener).javaClass.name.substringAfterLast('.').substringBefore('$') }
+        val listeners = WorldServerEvents::class.java.getDeclaredField("listeners").apply { isAccessible = true }.get(runtime.events)
+        val entries = listeners.javaClass.getDeclaredField("tickEnd").apply { isAccessible = true }.get(listeners) as List<*>
+        return entries.map { entry ->
+            // 一般事件的監聽器包在帶種類的項目裡。
+            val listener = checkNotNull(entry).javaClass.getDeclaredField("listener").apply { isAccessible = true }.get(entry)
+            checkNotNull(listener).javaClass.name.substringAfterLast('.').substringBefore('$')
+        }
     }
 
     /** 進入點在這次存檔接上和牌展示調整與牌桌結束通知：沒有覆寫時請求不變，牌桌結束後清掉這桌的 debug 設定。 */
@@ -457,7 +540,7 @@ abstract class DebugDevelopmentAssemblyContract {
 
         override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) = error("Not used in these tests")
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
     }
 
     /** debug 模組的識別碼與開發工具的宣告名稱。 */
@@ -467,5 +550,11 @@ abstract class DebugDevelopmentAssemblyContract {
 
         /** 本體尋找開發工具時讀取的宣告名稱。 */
         const val DEVELOPMENT_ENTRYPOINT: String = "mahjongcraft:development"
+
+        /** 經由存檔執行、控制台也能用的 debug 指令。 */
+        const val STRESS_STATUS: String = "mahjongcraft debug stress status"
+
+        /** 管理員權限等級。 */
+        const val ADMIN_PERMISSION_LEVEL: Int = 4
     }
 }

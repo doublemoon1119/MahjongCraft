@@ -32,6 +32,7 @@
   "mahjongcraft.debug.stress.clear_while_running": "請先停止壓力測試再刪除資料庫",
   "mahjongcraft.debug.stress.cleared": "已刪除壓力測試資料庫",
   "mahjongcraft.debug.stress.duplicate_option": "壓力測試選項 %s 重複",
+  "mahjongcraft.debug.stress.files_kept": "已保留壓力測試資料庫檔案，詳見伺服器日誌",
   "mahjongcraft.debug.stress.integrated_server_hint": "目前在單人世界的內建伺服器上，客戶端會分走資源，數據僅供參考；要量測伺服器上限請使用專用伺服器",
   "mahjongcraft.debug.stress.invalid_history_mode": "歷史處理方式不存在，可用 write、encode 或 off",
   "mahjongcraft.debug.stress.invalid_option_number": "壓力測試選項 %s 必須是 %s 到 %s 之間的整數",

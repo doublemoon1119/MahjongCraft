@@ -28,6 +28,21 @@ class WorldScopeSource(val server: MinecraftServer) {
     /** 組裝結束時要執行的動作，依登記順序。組裝結束後為 null。 */
     private var assemblyActions: MutableList<() -> Unit>? = mutableListOf()
 
+    /** 組裝完成、發布前綁定的執行環境。綁定前為 null，綁定後不再改變。 */
+    @Volatile
+    var runtime: WorldRuntime? = null
+        private set
+
+    /**
+     * 綁定這次開啟的執行環境。只在組裝完成、發布之前呼叫一次。
+     *
+     * @param runtime 這次開啟的執行環境。
+     */
+    internal fun bindRuntime(runtime: WorldRuntime) {
+        check(this.runtime == null) { "The runtime of this world is already bound" }
+        this.runtime = runtime
+    }
+
     /**
      * 寫入開啟時組成的胡牌後續判定。
      *

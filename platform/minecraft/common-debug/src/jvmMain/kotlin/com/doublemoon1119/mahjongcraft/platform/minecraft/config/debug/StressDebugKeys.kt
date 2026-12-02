@@ -47,6 +47,9 @@ object StressDebugKeys {
     /** 已刪除壓力測試資料庫。 */
     const val CLEARED: String = "mahjongcraft.debug.stress.cleared"
 
+    /** 壓力測試資料庫的檔案保留下來（關閉可能仍在進行或沒有完成），路徑記在伺服器日誌。 */
+    const val FILES_KEPT: String = "mahjongcraft.debug.stress.files_kept"
+
     /** 沒有壓力測試資料庫可刪除。 */
     const val NOTHING_TO_CLEAR: String = "mahjongcraft.debug.stress.nothing_to_clear"
 

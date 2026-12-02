@@ -71,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateC
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResendRequester
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
@@ -190,7 +191,7 @@ val worldScopeModule: Module = module {
 
         scoped<PlayerMembershipRepositoryImpl>() bind PlayerMembershipRepository::class
 
-        scoped<ObserverSnapshotBroadcaster>()
+        scoped<ObserverSnapshotBroadcaster>() bind ObserverResendRequester::class
 
         scoped<RoomRepositoryImpl>() bind RoomRepository::class
         scoped<JoinExternalRoomParticipantUseCase>()

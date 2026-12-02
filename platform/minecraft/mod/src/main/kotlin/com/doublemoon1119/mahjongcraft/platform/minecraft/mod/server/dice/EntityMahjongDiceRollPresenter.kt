@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
@@ -11,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
@@ -29,7 +33,8 @@ import kotlin.uuid.Uuid
 class EntityMahjongDiceRollPresenter(
     private val serverHolder: ServerHolder,
     private val spawnGateway: EntitySpawnGateway,
-) : MahjongDiceRollPresenter {
+) : MahjongDiceRollPresenter,
+    TableWorldEntityClearer {
     /**
      * 驗證 controller 後先建立新骰子。全部成功才移除同桌舊骰子。
      *
@@ -118,10 +123,19 @@ class EntityMahjongDiceRollPresenter(
      * @param tableLocation 桌子所在 dimension 與方塊位置。
      * @return 移除的骰子與結果舞台 entity 總數。
      */
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
-        val dice = findManagedDice(world, tableId, tableLocation.toBlockPos())
-        val stages = findManagedStages(world, tableId, tableLocation.toBlockPos())
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
+        val dice = findManagedDice(world, tableId, controllerPos)
+        val stages = findManagedStages(world, tableId, controllerPos)
         dice.forEach(MahjongDiceEntity::discard)
         stages.forEach(DiceRollPresentationEntity::discard)
         return dice.size + stages.size

@@ -4,8 +4,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTimeSeriesRow
 import java.io.BufferedWriter
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 
 /**
  * 寫進存檔資料夾的每秒時間序列 CSV。每列寫入後立即 flush，伺服器中途結束也保留已寫的部分。
@@ -47,6 +50,9 @@ class StressTimeSeriesFile private constructor(
     private var closed = false
 
     companion object {
+        /** 撞名時最多嘗試的檔名數。 */
+        private const val MAX_NAME_ATTEMPTS = 100
+
         /**
          * 建立新檔並寫入標題列。
          *
@@ -63,11 +69,33 @@ class StressTimeSeriesFile private constructor(
             historyMode: StressHistoryMode,
         ): StressTimeSeriesFile {
             Files.createDirectories(path.parent)
-            val writer = Files.newBufferedWriter(path)
+            val (created, writer) = createNew(path)
             writer.write(STRESS_TIME_SERIES_HEADER)
             writer.newLine()
             writer.flush()
-            return StressTimeSeriesFile(path, scenarioId, pace, historyMode, writer)
+            return StressTimeSeriesFile(created, scenarioId, pace, historyMode, writer)
+        }
+
+        /**
+         * 只建立新檔、不覆寫既有檔案；檔名已存在時依序加上 `-2`、`-3` 尾碼。
+         *
+         * @param path 想要的路徑。
+         * @return 實際建立的路徑與它的寫入器。
+         * @throws IOException 建立失敗，或尾碼用完。
+         */
+        private fun createNew(path: Path): Pair<Path, BufferedWriter> {
+            val name = path.fileName.toString()
+            val base = name.substringBeforeLast('.')
+            val extension = name.substringAfterLast('.', missingDelimiterValue = "")
+            for (attempt in 1..MAX_NAME_ATTEMPTS) {
+                val candidate = if (attempt == 1) path else path.resolveSibling("$base-$attempt${if (extension.isEmpty()) "" else ".$extension"}")
+                try {
+                    return candidate to Files.newBufferedWriter(candidate, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+                } catch (_: FileAlreadyExistsException) {
+                    continue
+                }
+            }
+            throw FileAlreadyExistsException(path.toString(), null, "No free name after $MAX_NAME_ATTEMPTS attempts")
         }
     }
 }

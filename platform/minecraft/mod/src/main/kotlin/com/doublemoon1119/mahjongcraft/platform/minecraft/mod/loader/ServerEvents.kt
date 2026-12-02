@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.mojang.brigadier.CommandDispatcher
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.core.BlockPos
@@ -152,4 +154,16 @@ interface ServerEvents {
      * @param listener 收到玩家、世界、使用的手與被點擊的實體，回傳處理結果。
      */
     fun onPlayerUseEntity(listener: (ServerPlayer, ServerLevel, InteractionHand, Entity) -> InteractionResult)
+
+    /**
+     * 取得以 [kind] 登記監聽器的同一個事件來源。
+     *
+     * - 存檔的事件登記依種類決定在哪些准入階段收到事件；沒有指定時是 [WorldEntryKind.BUSINESS]。
+     * - 不分存檔階段的事件來源（例如載入器）忽略種類，回傳自己。
+     *
+     * @param kind 之後登記的監聽器的種類。
+     * @return 以 [kind] 登記的事件來源。
+     */
+    @MahjongCraftInternalApi
+    fun withEntryKind(kind: WorldEntryKind): ServerEvents = this
 }

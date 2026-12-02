@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.History
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.IntegerColumnType
@@ -38,6 +41,7 @@ import java.sql.ResultSet
 import java.sql.SQLException
 import java.sql.Statement
 import javax.sql.DataSource
+import kotlin.time.Duration
 
 /**
  * 一筆尚未封存的權威歷史事件。
@@ -206,6 +210,9 @@ internal class SqliteHistoryDatabase private constructor(
     /** 是否已經解除 Exposed 的登記。只在持有 [lease] 時讀寫。 */
     private var unregistered = false
 
+    /** 最後一個使用權歸還、解除登記成功時完成；解除登記失敗時以那個例外完成。 */
+    private val closedSignal = CompletableDeferred<Unit>()
+
     /**
      * 要求關閉：不再給出新的使用權，正在使用的操作全部結束後解除這個資料庫在 Exposed 程序層的登記，不動其他資料庫的登記與
      * 全域預設。只解除一次，可從任何執行緒呼叫；之後的操作拋出 [IllegalStateException]。
@@ -251,7 +258,27 @@ internal class SqliteHistoryDatabase private constructor(
     private fun unregister() {
         if (unregistered) return
         unregistered = true
-        TransactionManager.closeAndUnregister(database)
+        try {
+            TransactionManager.closeAndUnregister(database)
+        } catch (failure: Throwable) {
+            closedSignal.completeExceptionally(failure)
+            throw failure
+        }
+        closedSignal.complete(Unit)
+    }
+
+    /**
+     * 等這個資料庫真正關閉：已要求關閉、最後一個使用者已歸還使用權，而且解除登記成功。[close] 只提出要求，仍有使用者時會先返回。
+     *
+     * @param timeout 最多等待的時間。
+     * @return 在 [timeout] 內關閉完成時為 `true`；逾時或解除登記失敗時為 `false`。
+     */
+    suspend fun awaitClosed(timeout: Duration): Boolean = try {
+        withTimeoutOrNull(timeout) { closedSignal.await() } != null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        false
     }
 
     /**

@@ -55,6 +55,7 @@ import java.nio.file.Path
 import java.sql.SQLException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -173,6 +174,9 @@ class HistoryOutboxWriter(
 
     /** 目前 session 的資料庫邊界。 */
     private var database: SqliteHistoryDatabase? = null
+
+    /** 最後一次開啟的資料庫，session 結束後仍保留，供 [detachAndAwaitClosed] 等它真正關閉。 */
+    @Volatile private var lastOpenedDatabase: SqliteHistoryDatabase? = null
 
     /** 目前 session 的背景寫入 worker。 */
     @Volatile private var worker: Job? = null
@@ -783,6 +787,7 @@ class HistoryOutboxWriter(
             return false
         }
         database = opened
+        lastOpenedDatabase = opened
         try {
             withContext(dispatchers.io) {
                 retentionCoordinator.withPolicy { policy ->
@@ -906,8 +911,29 @@ class HistoryOutboxWriter(
         return true
     }
 
-    /** 停止背景工作並有界嘗試提交最後的待寫事件。未提交者仍留在世界存檔。 */
-    suspend fun detach() = sessionMutex.withLock {
+    /**
+     * 與 [detach] 相同，再等最後一次開啟的資料庫真正關閉（最後一個使用者歸還使用權、解除登記成功）。session 已先被放棄或撤除時，
+     * 資料庫也仍要等它關閉完成。
+     *
+     * 結果只適用於一次性使用的寫入器：最後開啟的資料庫在鎖外讀取，並行重新接上時可能等到另一個資料庫；已經結束的 session
+     * 再呼叫一次時，因為沒有接上的資料庫而回報最後寫入正常。
+     *
+     * @param timeout 等待關閉完成的上限。
+     * @return 最後寫入正常結束，而且從未開啟資料庫或資料庫在 [timeout] 內關閉完成時為 `true`；最後寫入失敗或逾時、關閉逾時或失敗時為 `false`。
+     */
+    suspend fun detachAndAwaitClosed(timeout: Duration): Boolean {
+        val opened = lastOpenedDatabase
+        val flushed = detach()
+        val closed = opened?.awaitClosed(timeout) ?: true
+        return flushed && closed
+    }
+
+    /**
+     * 停止背景工作並有界嘗試提交最後的待寫事件。未提交者仍留在世界存檔。
+     *
+     * @return 沒有接上的資料庫，或最後寫入在期限內正常結束（包含因容量或儲存端不可用而停止）時為 `true`；最後寫入失敗或逾時時為 `false`。
+     */
+    suspend fun detach(): Boolean = sessionMutex.withLock {
         try {
             detachingSessionId = currentSessionId
             currentSessionId = null
@@ -924,8 +950,8 @@ class HistoryOutboxWriter(
             }
             cachedStorageSnapshot = null
             attemptedStoragePolicy = null
-            val activeDatabase = database ?: return@withLock
-            withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
+            val activeDatabase = database ?: return@withLock true
+            val flushed = withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
                 withContext(dispatchers.io) {
                     try {
                         retentionCoordinator.withPolicy { policy ->
@@ -933,13 +959,17 @@ class HistoryOutboxWriter(
                                 /* 已提交事件逐批確認，容量不足時保持待寫狀態。 */
                             }
                         }
+                        true
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
                         logger.error("History outbox shutdown flush failed; pending events remain in the authoritative save", error)
+                        false
                     }
                 }
-            } ?: logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
+            }
+            if (flushed == null) logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
+            flushed == true
         } finally {
             // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。
             resetSession()

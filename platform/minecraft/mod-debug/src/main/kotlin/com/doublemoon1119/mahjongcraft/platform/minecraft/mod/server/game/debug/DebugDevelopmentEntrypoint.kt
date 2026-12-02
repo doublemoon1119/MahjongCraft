@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestStartupFaultRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
@@ -82,6 +83,10 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         if (assembly.get<MinecraftEnvironment>().isDevelopment) {
             debug.entityLifecycle.registerTicking(runtime.events)
             debug.stressController.registerTicking(runtime.events)
+            assembly.registerStopSteps(
+                steps = listOf(StopStep("stop the stress test", debug.stressController::stopForShutdown)),
+                finalSteps = listOf(StopStep("close the stress test environment", debug.stressController::closeEnvironment)),
+            )
         }
         serverAutotest?.attachWorld(runtime, assembly)
         startupFault?.attachWorld(runtime)

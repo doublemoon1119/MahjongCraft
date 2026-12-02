@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.arguments.StringArgumentType
+import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
@@ -23,6 +24,8 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -125,6 +128,62 @@ class WorldCommandLookupTest {
             assertEquals(listOf(StringArgumentType.escapeIfRequired(SECOND_STRATEGY)), suggestions(current, source(server, currentMessages), "mahjongcraft room ai add "))
             assertEquals(0, current.execute("mahjongcraft room ai add", source(server, currentMessages)))
             assertTrue(currentMessages.isEmpty())
+        }
+    }
+
+    /**
+     * 存檔開始停止後，同一棵指令樹的執行回覆不可用並回傳失敗碼、補全為空；停止前同一個指令與補全都用到這個存檔。
+     */
+    @Test
+    fun `commands are refused once the world starts stopping`() {
+        val events = RecordingServerEvents()
+        val holder = WorldRuntimeHolder()
+        RoomCommand.register(events, WorldCommandLookup(holder))
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        events.commands.forEach { it(dispatcher) }
+        val server = WorldRuntimeTestSupport.server()
+        val runtime = runtimeWithStrategies(server, FIRST_STRATEGY)
+        holder.publish(runtime)
+
+        val ready = mutableListOf<Component>()
+        assertEquals(listOf(StringArgumentType.escapeIfRequired(FIRST_STRATEGY)), suggestions(dispatcher, source(server, ready), "mahjongcraft room ai add "))
+        assertEquals(0, dispatcher.execute("mahjongcraft room ai add", source(server, ready)))
+        assertTrue(ready.isEmpty(), "the command did not reach the ready world")
+
+        runtime.advanceAdmission(WorldAdmission.STOPPING)
+        val stopping = mutableListOf<Component>()
+        assertTrue(suggestions(dispatcher, source(server, stopping), "mahjongcraft room ai add ").isEmpty())
+        assertEquals(0, dispatcher.execute("mahjongcraft room ai add", source(server, stopping)))
+        assertEquals(listOf(MinecraftMessageKeys.WORLD_NOT_READY), stopping.flatMap(::translationKeys))
+    }
+
+    /**
+     * 非同步補全在完成時重驗開始時的存檔：開始停止或被另一個存檔取代之後才完成的候選改為空的；沒有改變時照常交付。
+     */
+    @Test
+    fun `asynchronous suggestions completing after the world changed are empty`() {
+        val scenarios = linkedMapOf<String, (WorldRuntimeHolder, WorldRuntime) -> Unit>(
+            "unchanged" to { _, _ -> },
+            "stopping" to { _, runtime -> runtime.advanceAdmission(WorldAdmission.STOPPING) },
+            "replaced" to { holder, runtime ->
+                holder.clear(runtime)
+                holder.publish(WorldRuntimeTestSupport.runtime(runtime.server))
+            },
+        )
+        scenarios.forEach { (name, change) ->
+            val holder = WorldRuntimeHolder()
+            val lookup = WorldCommandLookup(holder)
+            val server = WorldRuntimeTestSupport.server()
+            val runtime = WorldRuntimeTestSupport.runtime(server)
+            holder.publish(runtime)
+            val pending = CompletableFuture<Suggestions>()
+
+            val result = lookup.suggest(source(server, mutableListOf()), SuggestionsBuilder("", 0)) { pending }
+            change(holder, runtime)
+            pending.complete(SuggestionsBuilder("", 0).suggest("late").build())
+
+            val expected = if (name == "unchanged") listOf("late") else emptyList()
+            assertEquals(expected, result.get(5, TimeUnit.SECONDS).list.map { it.text }, name)
         }
     }
 

@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
@@ -40,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -48,6 +51,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.S
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decisionPhaseFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
@@ -112,6 +117,7 @@ import kotlin.uuid.toKotlinUuid
  * @property seatedParticipants 外部實體的開局前席位複核。
  * @property allowParticipant 房主解除排除的權威操作。
  * @property actionContextResolver 判斷對局目前是否正在等某位玩家做決定。
+ * @property replyGate 建立請求的回覆對象；會開啟房間畫面的占用回覆只送回原請求的連線。
  */
 class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
@@ -149,6 +155,7 @@ class MahjongTableRoomService internal constructor(
     private val seatedParticipants: SeatedParticipantService,
     private val allowParticipant: AllowRoomParticipantUseCase,
     private val actionContextResolver: PlayerActionContextResolver,
+    private val replyGate: WorldReplyGate,
 ) {
     /**
      * 將 RoomScreen 的強型別操作路由到既有權威 use case。封包中的玩家身分一律忽略。
@@ -265,21 +272,24 @@ class MahjongTableRoomService internal constructor(
         val game = authoritativeStateStore.state.value.games[tableId]
         if (game?.decisionPhaseFor(player.uuid.toKotlinUuid(), actionContextResolver) != null) return
         val ticket = tableStateDelivery.capture(tableId) ?: return
-        scope.launch(dispatchers.main) { sendCurrentOccupancy(ticket, player) }
+        val reply = replyGate.replyTo(player)
+        scope.launch(dispatchers.main) { sendCurrentOccupancy(ticket, reply) }
     }
 
     /**
      * 在交付序列內讀取當前占用內容，不使用工作排程前保存的舊房間或對局。
      *
+     * 這個回覆會開啟房間畫面，所以只送回原請求的連線：同一條連線上重生照送，連線已換、離線或存檔不再就緒時不送。
+     *
      * @param ticket 排程前捕捉的桌子與 session 來源。
-     * @param player 原請求的玩家。連線已被取代時不送出回覆。
+     * @param reply 原請求的回覆對象。
      */
-    private suspend fun sendCurrentOccupancy(ticket: TableStateTicket, player: ServerPlayer) {
-        val playerId = player.uuid.toKotlinUuid()
+    private suspend fun sendCurrentOccupancy(ticket: TableStateTicket, reply: PlayerReplyTarget) {
+        val playerId = reply.playerId
         tableStateDelivery.prepareAndSend(
             ticket = ticket,
             prepare = {
-                if (serverHolder.findPlayer(playerId) !== player) return@prepareAndSend null
+                val target = reply.currentPlayer() ?: return@prepareAndSend null
                 val state = authoritativeStateStore.state.value
                 val game = state.games[ticket.tableId]
                 val room = state.rooms[ticket.tableId]
@@ -297,9 +307,9 @@ class MahjongTableRoomService internal constructor(
                         roomSnapshot = room.toSnapshot(playerId).toDto(networkRegistries),
                     )
                     else -> tableOccupancyPayload(tableId = ticket.tableId, occupancy = TableOccupancyDto.VACANT)
-                }
+                }.let { payload -> target to payload }
             },
-            send = { payload -> MahjongChannels.tableOccupancy.sendTo(player, json, payload) },
+            send = { (target, payload) -> MahjongChannels.tableOccupancy.sendTo(target, json, payload) },
         )
     }
 
@@ -370,6 +380,7 @@ class MahjongTableRoomService internal constructor(
      */
     private fun leaveFromScreen(tableId: Uuid, player: ServerPlayer) {
         val playerId = player.uuid.toKotlinUuid()
+        val reply = replyGate.replyTo(player)
         val ticket = tableStateDelivery.capture(tableId) ?: return
         scope.launch(dispatchers.main) {
             if (membershipRepository.getVenueId(playerId) != tableId) {
@@ -388,7 +399,7 @@ class MahjongTableRoomService internal constructor(
                     if (wasHost) {
                         roomSnapshotRepository.removeSnapshot(tableId, playerId)
                     }
-                    sendCurrentOccupancy(ticket, player)
+                    sendCurrentOccupancy(ticket, reply)
                 }
                 is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameLeaveFailed)
             }
@@ -745,8 +756,9 @@ class MahjongTableRoomService internal constructor(
                 is Outcome.Success -> {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerKicked)
                     feedbackPublisher.publish(targetPlayerId, MinecraftPlayerFeedback.KickedFromGame)
+                    // 被踢者不是請求者：送給他在踢除當下的連線，之後換線或離線就不送。
                     val target = serverHolder.findPlayer(targetPlayerId)
-                    if (target != null) sendCurrentOccupancy(ticket, target)
+                    if (target != null) sendCurrentOccupancy(ticket, replyGate.replyTo(target))
                 }
                 is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.kickError(result.error))
             }

@@ -1,6 +1,9 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncSnapshot
@@ -12,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPlayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -43,7 +47,7 @@ class AiCharacterSnapshotSender internal constructor(
      * @param events 登記事件用的伺服器事件來源。
      */
     fun registerEvents(events: ServerEvents) {
-        events.onPlayerDisconnect { player -> sent.keys.removeAll { it.first === player.connection } }
+        events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect { player -> sent.keys.removeAll { it.first === player.connection } }
     }
 
     /** 伺服器停止時清除前一世界快取。 */

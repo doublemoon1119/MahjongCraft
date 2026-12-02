@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
  * 在伺服器主執行緒依序執行關服收尾，等待期間持續處理排給主執行緒的協程工作。
  *
  * - 收尾以主執行緒協程執行。暫停等待時不佔住主執行緒，在途協程與被取消的協程都能回到主執行緒繼續並釋放持有的鎖。
- * - 單一步驟失敗只記錄錯誤，其餘步驟照常執行。
+ * - 單一步驟失敗（包括步驟自己丟出取消）只記錄錯誤，其餘步驟照常執行。
  * - 超過時限時記錄停在哪一步並取消剩下的收尾，讓關服繼續。
  * - 最後的收尾步驟一定執行：一般步驟全部完成，或逾時取消之後，再以自己的時限依序執行。
  *   放在這裡的是下一次啟動前必須完成的重設，例如解除存檔接線與清除 session 狀態，同一程序之後開啟的世界才能正常使用。
@@ -112,6 +112,9 @@ class ServerStopRunner(
         if (steps.isEmpty()) return emptyList()
         val unfinished = mutableListOf<String>()
         var nextIndex = 0
+
+        // 步驟自己丟出的取消只記錄；收尾本身被取消時由 ensureActive 往外丟，取消沒有被吞掉。
+        @Suppress("SuspendFunSwallowedCancellation")
         val job = CoroutineScope(SupervisorJob()).launch(mainDispatcher) {
             while (nextIndex < steps.size) {
                 ensureActive()
@@ -119,7 +122,9 @@ class ServerStopRunner(
                 try {
                     step.action()
                 } catch (cancellation: CancellationException) {
-                    throw cancellation
+                    ensureActive()
+                    logger.error("{} step '{}' was cancelled", label, step.name, cancellation)
+                    unfinished += step.name
                 } catch (exception: Exception) {
                     logger.error("{} step '{}' failed", label, step.name, exception)
                     unfinished += step.name

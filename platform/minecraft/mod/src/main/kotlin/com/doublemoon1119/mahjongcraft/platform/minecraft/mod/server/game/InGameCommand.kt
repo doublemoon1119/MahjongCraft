@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
@@ -139,22 +140,16 @@ class InGameCommand(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             candidateResolver.listHandTileCandidates(player.uuid.toKotlinUuid()).forEach { candidate ->
                 builder.suggest(
                     StringArgumentType.escapeIfRequired(candidate.token),
                     candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
                 )
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        return future
     }
 
     /**
@@ -168,13 +163,8 @@ class InGameCommand(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             val resolved = candidateResolver.resolveActionCandidates(player.uuid.toKotlinUuid())
             resolved?.actions.orEmpty().forEach { candidate ->
                 builder.suggest(
@@ -190,9 +180,8 @@ class InGameCommand(
                     ),
                 )
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        return future
     }
 
     /**
@@ -206,13 +195,8 @@ class InGameCommand(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             val completedTokens = builder.remaining
                 .trimStart()
                 .split(Regex("\\s+"))
@@ -229,9 +213,8 @@ class InGameCommand(
                 .orEmpty()
                 .filterNot { it.token in completedTokens }
                 .forEach { tile -> currentTokenBuilder.suggestTile(tile) }
-            future.complete(currentTokenBuilder.build())
+            currentTokenBuilder.build()
         }
-        return future
     }
 
     /**

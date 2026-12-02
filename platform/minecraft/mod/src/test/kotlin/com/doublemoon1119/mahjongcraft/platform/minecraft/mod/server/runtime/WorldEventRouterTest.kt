@@ -100,7 +100,7 @@ class WorldEventRouterTest {
         assertEquals(expected, received)
         assertEquals(false, allowed)
         assertEquals(InteractionResult.SUCCESS, interaction)
-        assertNull(holder.find(server))
+        assertNull(holder.findOwnedBy(server))
     }
 
     /** 換了執行環境之後只呼叫新環境的 tick 結束監聽器；向載入器登記的生命週期監聽器數量維持不變。 */
@@ -138,7 +138,7 @@ class WorldEventRouterTest {
 
         assertFailsWith<IllegalStateException> { loader.fire("stopped", runtime.server) }
 
-        assertNull(holder.find(runtime.server))
+        assertNull(holder.findOwnedBy(runtime.server))
     }
 
     /** 沒有收到 started 的執行環境在 stopping 的監聽器執行完後撤除，監聽器拋出例外時也一樣，例外照常往外傳。 */
@@ -149,18 +149,18 @@ class WorldEventRouterTest {
         WorldEventRouter(holder).install(loader)
         val quiet = WorldRuntimeTestSupport.runtime()
         val seenDuringStopping = mutableListOf<WorldRuntime?>()
-        quiet.events.onServerStopping { seenDuringStopping += holder.find(quiet.server) }
+        quiet.events.onServerStopping { seenDuringStopping += holder.findOwnedBy(quiet.server) }
         holder.publish(quiet)
 
         loader.fire("stopping", quiet.server)
 
         assertEquals(listOf<WorldRuntime?>(quiet), seenDuringStopping)
-        assertNull(holder.find(quiet.server))
+        assertNull(holder.findOwnedBy(quiet.server))
         val failing = WorldRuntimeTestSupport.runtime()
         failing.events.onServerStopping { error("listener failed") }
         holder.publish(failing)
         assertFailsWith<IllegalStateException> { loader.fire("stopping", failing.server) }
-        assertNull(holder.find(failing.server))
+        assertNull(holder.findOwnedBy(failing.server))
     }
 
     /** 收到 started 的執行環境在 stopping 之後仍保留，關服途中的玩家離線照常送到它，到 stopped 才撤除。 */
@@ -175,9 +175,9 @@ class WorldEventRouterTest {
         loader.fire("started", runtime.server)
         loader.fire("stopping", runtime.server)
 
-        assertSame(runtime, holder.find(runtime.server))
+        assertSame(runtime, holder.findOwnedBy(runtime.server))
         loader.fire("stopped", runtime.server)
-        assertNull(holder.find(runtime.server))
+        assertNull(holder.findOwnedBy(runtime.server))
     }
 
     /** 只收到 stopped 時先轉送 stopping 再轉送 stopped，之後撤除；已經轉送過 stopping 時不重複轉送。 */
@@ -195,7 +195,7 @@ class WorldEventRouterTest {
         loader.fire("stopped", skipped.server)
 
         assertEquals(listOf("stopping", "stopped"), received)
-        assertNull(holder.find(skipped.server))
+        assertNull(holder.findOwnedBy(skipped.server))
         val normal = WorldRuntimeTestSupport.runtime()
         received.clear()
         normal.events.onServerStopping { received += "stopping" }
@@ -221,7 +221,7 @@ class WorldEventRouterTest {
         holder.publish(current)
 
         assertTrue(!holder.clear(stale))
-        assertSame(current, holder.find(current.server))
+        assertSame(current, holder.findOwnedBy(current.server))
         assertFailsWith<IllegalStateException> { holder.publish(WorldRuntimeTestSupport.runtime()) }
     }
 }

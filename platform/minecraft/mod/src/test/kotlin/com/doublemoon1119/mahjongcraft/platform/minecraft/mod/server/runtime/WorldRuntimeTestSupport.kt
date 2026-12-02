@@ -2,16 +2,23 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.mojang.brigadier.CommandDispatcher
+import io.netty.channel.embedded.EmbeddedChannel
+import kotlinx.coroutines.CoroutineDispatcher
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.core.BlockPos
+import net.minecraft.network.Connection
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.dedicated.DedicatedPlayerList
 import net.minecraft.server.dedicated.DedicatedServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
+import net.minecraft.server.players.PlayerList
 import net.minecraft.util.thread.BlockableEventLoop
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -22,8 +29,12 @@ import net.minecraft.world.level.chunk.LevelChunk
 import sun.misc.Unsafe
 import java.lang.reflect.Field
 import java.util.Queue
+import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 建立執行環境測試用的物件。
@@ -87,6 +98,85 @@ internal object WorldRuntimeTestSupport {
     }
 
     /**
+     * 建立 [player] 的遊玩連線處理器，並把它設為玩家目前的連線。
+     *
+     * @param player 玩家。
+     * @return 連線處理器。
+     */
+    fun listener(player: ServerPlayer): ServerGamePacketListenerImpl {
+        val listener = allocate(ServerGamePacketListenerImpl::class.java)
+        put(listener, ServerGamePacketListenerImpl::class.java.getDeclaredField("player"), player)
+        put(player, ServerPlayer::class.java.getDeclaredField("connection"), listener)
+        return listener
+    }
+
+    /**
+     * 取得 [server] 玩家表中以 UUID 查找的表；伺服器還沒有玩家表時建立一個空的。
+     *
+     * @param server 伺服器。
+     * @return 可寫入的查找表，與 `server.playerList.getPlayer` 讀的是同一份。
+     */
+    fun playerTable(server: MinecraftServer): MutableMap<UUID, ServerPlayer> {
+        val listField = MinecraftServer::class.java.getDeclaredField("playerList").apply { isAccessible = true }
+        val list = listField.get(server) as? PlayerList ?: allocate(DedicatedPlayerList::class.java).also { put(server, listField, it) }
+        val tableField = PlayerList::class.java.getDeclaredField("playersByUUID").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") // 原版的欄位型別。
+        return tableField.get(list) as? MutableMap<UUID, ServerPlayer> ?: HashMap<UUID, ServerPlayer>().also { put(list, tableField, it) }
+    }
+
+    /**
+     * 讓 [player] 以一條開著的新連線加入 [server]：建立連線處理器、設為玩家目前的連線，並放進玩家表（取代同 UUID 的舊項目）。
+     *
+     * @param player 玩家。
+     * @param server 伺服器。
+     * @return 連線處理器；[isAcceptingMessages][ServerGamePacketListenerImpl.isAcceptingMessages] 為 `true`，直到 [disconnect]。
+     */
+    fun connect(player: ServerPlayer, server: MinecraftServer): ServerGamePacketListenerImpl {
+        val listener = listener(player)
+        val connection = allocate(Connection::class.java)
+        put(connection, Connection::class.java.getDeclaredField("channel"), EmbeddedChannel())
+        put(listener, field(listener.javaClass, "connection"), connection)
+        playerTable(server)[player.uuid] = player
+        return listener
+    }
+
+    /**
+     * 關閉連線，但不從玩家表移除（登出清理還沒更新玩家表的窗口）。
+     *
+     * @param listener 以 [connect] 建立的連線處理器。
+     */
+    fun disconnect(listener: ServerGamePacketListenerImpl) {
+        val connection = field(listener.javaClass, "connection").apply { isAccessible = true }.get(listener) as Connection
+        (Connection::class.java.getDeclaredField("channel").apply { isAccessible = true }.get(connection) as EmbeddedChannel).close()
+    }
+
+    /**
+     * 在同一條連線上重生：建立同 UUID 的新玩家物件，設為連線處理器的玩家並放進玩家表，連線處理器不變。
+     *
+     * @param listener 連線處理器。
+     * @param server 伺服器。
+     * @return 重生後的玩家物件。
+     */
+    fun respawn(listener: ServerGamePacketListenerImpl, server: MinecraftServer): ServerPlayer {
+        val respawned = player(listener.player.uuid.toKotlinUuid(), server)
+        put(listener, ServerGamePacketListenerImpl::class.java.getDeclaredField("player"), respawned)
+        put(respawned, ServerPlayer::class.java.getDeclaredField("connection"), listener)
+        playerTable(server)[respawned.uuid] = respawned
+        return respawned
+    }
+
+    /**
+     * 在類別或它的父類別中找出欄位。
+     *
+     * @param type 起點類別。
+     * @param name 欄位名稱。
+     * @return 欄位。
+     */
+    private fun field(type: Class<*>, name: String): Field = generateSequence(type) { it.superclass }
+        .firstNotNullOfOrNull { candidate -> candidate.declaredFields.firstOrNull { it.name == name } }
+        ?: error("${type.name} has no field $name")
+
+    /**
      * 建立一個屬於 [server] 的世界。
      *
      * @param server 世界所在的伺服器。
@@ -124,9 +214,38 @@ internal object WorldRuntimeTestSupport {
      * 建立一個執行環境。服務組是空的物件，測試要用到的欄位需先以 [put] 寫入。
      *
      * @param server 執行環境的伺服器。
+     * @param admission 執行環境的准入階段；預設就緒。
      * @return 執行環境。
      */
-    fun runtime(server: MinecraftServer = server()): WorldRuntime = WorldRuntime(server = server, services = allocate(WorldEntryServices::class.java))
+    fun runtime(server: MinecraftServer = server(), admission: WorldAdmission = WorldAdmission.READY): WorldRuntime = WorldRuntime(server = server, services = allocate(WorldEntryServices::class.java)).also { it.advanceAdmission(admission) }
+}
+
+/** 把工作排進佇列、由測試決定何時執行的 dispatcher，例如代替伺服器主執行緒。 */
+internal class QueuedDispatcher : CoroutineDispatcher() {
+    /** 排入的工作。 */
+    val tasks = ConcurrentLinkedQueue<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        tasks += block
+    }
+
+    /** 執行並清空排入的工作，包含執行途中新排入的。 */
+    fun drain() {
+        while (true) (tasks.poll() ?: return).run()
+    }
+}
+
+/**
+ * 只提供主執行緒的 dispatcher 組。
+ *
+ * @property mainDispatcher 代替伺服器主執行緒的 dispatcher。
+ */
+internal class MainOnlyDispatchers(private val mainDispatcher: CoroutineDispatcher) : CoroutineDispatchers {
+    override val main: CoroutineDispatcher get() = mainDispatcher
+    override val io: CoroutineDispatcher get() = error("Not used in these tests")
+    override val default: CoroutineDispatcher get() = error("Not used in these tests")
+    override val aiDecision: CoroutineDispatcher get() = error("Not used in these tests")
+    override val aiDecisionParallelism: Int get() = error("Not used in these tests")
 }
 
 /**

@@ -430,6 +430,7 @@ private val STRESS_FALLBACKS: Map<String, String> = mapOf(
     StressDebugKeys.NOT_RUNNING to "There is no running stress test",
     StressDebugKeys.NO_REPORT to "There is no stress test report yet",
     StressDebugKeys.CLEARED to "The stress test database was deleted",
+    StressDebugKeys.FILES_KEPT to "Stress test database files were kept; see the server log",
     StressDebugKeys.NOTHING_TO_CLEAR to "There is no stress test database to delete",
     StressDebugKeys.CLEAR_WHILE_RUNNING to "Stop the stress test before deleting its database",
     StressDebugKeys.TITLE_RUNNING to "Stress test running",

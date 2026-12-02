@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
@@ -19,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionCont
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
@@ -31,6 +34,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -67,6 +72,7 @@ import kotlin.uuid.toKotlinUuid
  * @property failurePolicy 判斷命令執行中丟出的失敗能否記錄後回覆拒絕。協程取消與無法隔離的失敗原樣往外傳。
  * @property dataStatus 麻將資料無法讀取時拒絕操作並提示玩家。
  * @property visibilityPolicy 依本人的讀取權裁切手牌與副露牌面。
+ * @property replyGate 建立請求的回覆對象；提交結果只送回原提交的連線。
  */
 class MahjongTableGameActionService(
     private val scope: AppCoroutineScope,
@@ -86,6 +92,7 @@ class MahjongTableGameActionService(
     private val failurePolicy: ExtensionFailurePolicy,
     private val dataStatus: MahjongDataStatus,
     private val visibilityPolicy: GameVisibilityPolicy,
+    private val replyGate: WorldReplyGate,
 ) {
     /** 對局命令與自動銜接失敗時的專用 logger。 */
     private val logger = mahjongCraftLogger(MahjongTableGameActionService::class)
@@ -111,6 +118,7 @@ class MahjongTableGameActionService(
     fun select(player: ServerPlayer, selection: PlayerDecisionSelectionDto) {
         if (dataStatus.rejectIfUnavailable(player)) return
         val playerId = player.uuid.toKotlinUuid()
+        val reply = replyGate.replyTo(player)
         scope.launch {
             if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) {
                 try {
@@ -133,7 +141,7 @@ class MahjongTableGameActionService(
             ) {
                 processFinalSelection(playerId, selection)
             }
-            replyToFinalSubmission(player, selection, result)
+            replyToFinalSubmission(reply, selection, result)
         }
     }
 
@@ -262,21 +270,20 @@ class MahjongTableGameActionService(
     /**
      * 每一筆最終提交都回傳處理結果。空 ID 也會原樣回覆，讓無效 client 封包得到確定結果。
      *
-     * @param player 收到提交結果的玩家。
+     * 只送回原提交的連線：送出前在主執行緒重驗，連線已換、離線或存檔不再就緒時不送。
+     *
+     * @param reply 原提交的回覆對象。
      * @param selection 原始提交資料，回覆沿用其中的識別欄位。
      * @param result 提交處理結果。
      */
-    private fun replyToFinalSubmission(
-        player: ServerPlayer,
+    private suspend fun replyToFinalSubmission(
+        reply: PlayerReplyTarget,
         selection: PlayerDecisionSelectionDto,
         result: PlayerDecisionSubmissionResultKindDto,
     ) {
         if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) return
-        MahjongChannels.decisionSubmissionResult.sendTo(
-            player = player,
-            json = json,
-            value = PlayerDecisionSubmissionResultDto(selection.gameId, selection.decisionKey, selection.submissionId, result),
-        )
+        val value = PlayerDecisionSubmissionResultDto(selection.gameId, selection.decisionKey, selection.submissionId, result)
+        reply.send { player -> MahjongChannels.decisionSubmissionResult.sendTo(player = player, json = json, value = value) }
     }
 
     /**

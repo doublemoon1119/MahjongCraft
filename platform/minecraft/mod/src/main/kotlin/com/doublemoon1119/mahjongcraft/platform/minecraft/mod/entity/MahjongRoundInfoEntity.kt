@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
@@ -91,7 +92,7 @@ class MahjongRoundInfoEntity(
             if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) return discard()
         }
         applyVisibility()
-        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server)?.services
+        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services
         offlinePaused = managedTableId?.let { services?.offlineMatchPause?.isPaused(it) } == true
     }
 
@@ -116,20 +117,16 @@ class MahjongRoundInfoEntity(
      * Minecraft 內建的 entity 回呼：某位玩家的用戶端剛開始收到這個 entity 的同步（通常是走近到追蹤
      * 距離內、或剛連上伺服器時本來就在範圍內）。
      *
-     * 這裡借用這個時機處理旁觀：如果這位玩家不是這桌的在場玩家（不在四個座位裡），代表他很可能是
-     * 路過或想旁觀的人——如果房間設定允許旁觀，就幫他補送一份依旁觀規則過濾過的對局快照（例如要不要
-     * 看得到手牌），讓他的用戶端能正確顯示牌面，而不是一直卡在「不知道是什麼牌」的預設外觀。
-     * 在場玩家已經有別的流程（右鍵桌子）負責同步，這裡看到在場玩家就直接跳過，不重複處理。
-     *
-     * 之後這位旁觀者會不會持續收到最新的牌局變化？會——不需要在這裡額外處理，伺服器每次牌局有變化
-     * 時，本來就會重新同步「目前所有已經同步過的人」，第一次同步過之後就會自動被納入。
+     * - 這位玩家不是這桌的在場玩家、而且房間設定允許旁觀時，補送一份依旁觀規則過濾過的對局快照（例如是否看得到手牌）。
+     * - 在場玩家略過：他們的快照由其他流程同步。
+     * - 收到這份快照之後，這位觀看者也會收到後續每次牌局變化的同步，不需要在這裡另外登記。
      *
      * @param player 開始追蹤此局況顯示的伺服器玩家。
      */
     override fun startSeenByPlayer(player: ServerPlayer) {
         super.startSeenByPlayer(player)
         val tableId = managedTableId ?: return
-        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server)?.services?.spectatorObservation
+        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services?.spectatorObservation
             ?.onStartedObserving(player.uuid.toKotlinUuid(), tableId)
     }
 
@@ -145,7 +142,7 @@ class MahjongRoundInfoEntity(
     override fun stopSeenByPlayer(player: ServerPlayer) {
         super.stopSeenByPlayer(player)
         val tableId = managedTableId ?: return
-        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server)?.services?.spectatorObservation
+        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services?.spectatorObservation
             ?.onStoppedObserving(player.uuid.toKotlinUuid(), tableId)
     }
 

@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -31,7 +34,8 @@ import kotlin.uuid.Uuid
 class EntityMahjongTileSelectionConfirmPresenter(
     private val serverHolder: ServerHolder,
     private val spawnGateway: EntitySpawnGateway,
-) : MahjongTileSelectionConfirmPresenter {
+) : MahjongTileSelectionConfirmPresenter,
+    TableWorldEntityClearer {
     override fun present(presentation: MahjongTileSelectionConfirmPresentation): MahjongTileSelectionConfirmPresentationResult {
         val world = resolveWorld(presentation.tableLocation) ?: return MahjongTileSelectionConfirmPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
@@ -81,9 +85,17 @@ class EntityMahjongTileSelectionConfirmPresenter(
         return panels.size
     }
 
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
-        val controllerPos = tableLocation.toBlockPos()
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
         val panels = findManagedPanels(world, tableId, controllerPos)
         panels.forEach { it.discard() }
         return panels.size

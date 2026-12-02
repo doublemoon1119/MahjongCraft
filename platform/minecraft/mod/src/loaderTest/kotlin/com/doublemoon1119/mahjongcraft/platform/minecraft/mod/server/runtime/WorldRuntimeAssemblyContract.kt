@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTrans
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
@@ -41,14 +42,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Mah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import net.minecraft.SharedConstants
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.dedicated.DedicatedPlayerList
 import net.minecraft.server.dedicated.DedicatedServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
+import net.minecraft.server.players.PlayerList
 import net.minecraft.util.thread.BlockableEventLoop
 import net.minecraft.world.entity.Entity
 import org.koin.core.Koin
@@ -64,7 +71,9 @@ import org.koin.core.scope.Scope
 import sun.misc.Unsafe
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
+import java.util.Collections
 import java.util.Queue
+import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.reflect.KClass
 import kotlin.test.AfterTest
@@ -119,7 +128,7 @@ abstract class WorldRuntimeAssemblyContract {
         val failures = rootDefinitionFailures(koin)
 
         assertEquals(emptyMap(), failures)
-        assertNull(koin.get<WorldRuntimeHolder>().find(allocate(DedicatedServer::class.java)))
+        assertNull(koin.get<WorldRuntimeHolder>().findOwnedBy(allocate(DedicatedServer::class.java)))
         assertEquals(emptyList(), WORLD_ONLY_TYPES.filter { type -> rootProvides(koin, type) }.map { it.simpleName })
     }
 
@@ -132,7 +141,7 @@ abstract class WorldRuntimeAssemblyContract {
         val server = allocate(DedicatedServer::class.java)
 
         loader.fire("onServerAboutToStart", server)
-        val scope = worldScope(koin, assertNotNull(koin.get<WorldRuntimeHolder>().find(server)))
+        val scope = worldScope(koin, assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server)))
 
         assertEquals(emptyMap(), scopeDefinitionFailures(koin, scope))
         assertSame(scope.get<GameRepository>(), scope.get<GameRepositoryImpl>())
@@ -178,7 +187,7 @@ abstract class WorldRuntimeAssemblyContract {
         WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         loader.fire("onServerAboutToStart", server)
-        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().find(server))
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
         val scope = worldScope(koin, runtime)
         val scopeId = scope.id
         val names = scope.get<ServerAiPlayerDisplayNameResolver>()
@@ -199,6 +208,60 @@ abstract class WorldRuntimeAssemblyContract {
         val charactersForMatch = ServerAiPlayerDisplayNameResolver::class.java.getDeclaredField("charactersForMatch")
             .apply { isAccessible = true }.get(names) as (Uuid) -> Map<Uuid, *>
         assertEquals(emptyMap<Uuid, Any?>(), charactersForMatch(Uuid.random()))
+    }
+
+    /**
+     * 組裝時附加的關服步驟在伺服器主執行緒執行，這時主執行緒派送器仍綁著伺服器：
+     *
+     * - 一般步驟在本體收尾之前執行，經過背景執行緒後回到主執行緒，存檔的協程範圍仍在執行。
+     * - 最後步驟在本體的一般步驟（含結束存檔的協程範圍）之後、伺服器解除綁定之前執行。
+     * - 之後登記的 stopping 監聽器看到伺服器已解除綁定。
+     * 組裝結束後不能再登記。
+     */
+    @Test
+    fun `stop steps registered during assembly run first on the server thread`() {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        val tool = StopStepDevelopmentTool()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool)).install(loader.events)
+        val server = schedulingServer(ConcurrentLinkedQueue())
+        val serverThread = Thread.currentThread()
+        put(server, MinecraftServer::class.java, "serverThread", serverThread)
+        loader.fire("onServerAboutToStart", server)
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
+        runtime.events.onServerStopping { tool.observed += "stopping listener: bound ${runtime.services.serverHolder.current() != null}" }
+        runtime.services.serverHolder.set(server)
+
+        // 本體部分停止處理需要真實的世界，在略過建構的伺服器上會失敗；附加步驟與其餘收尾照常執行。
+        assertFailsWith<InvocationTargetException> { loader.fire("onServerStopped", server) }
+
+        assertEquals(
+            expected = listOf(
+                "step: server thread true, bound true, app scope active true",
+                "final: server thread true, bound true, app scope active false",
+                "stopping listener: bound false",
+            ),
+            actual = tool.observed,
+        )
+        assertFailsWith<IllegalStateException> { checkNotNull(tool.assembly).registerStopSteps(emptyList()) }
+    }
+
+    /** 沒有收到 started 的存檔（主執行緒派送器沒有綁定伺服器）關服時，不執行附加的關服步驟，存檔照常清理。 */
+    @Test
+    fun `stop steps are skipped for a world that never started`() {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        val tool = StopStepDevelopmentTool()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool)).install(loader.events)
+        val server = schedulingServer(ConcurrentLinkedQueue())
+        loader.fire("onServerAboutToStart", server)
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
+
+        // 本體部分停止處理可能需要真實的世界而失敗；這裡只看附加步驟與清理，不看本體的失敗。
+        runCatching { loader.fire("onServerStopped", server) }
+
+        assertEquals(emptyList(), tool.observed)
+        assertTrue(runtime.resources.isReleased, "the world that never started was not cleaned up")
     }
 
     /**
@@ -251,9 +314,10 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
-     * 以測試用的事件來源觸發實際註冊的伺服器即將啟動回呼：執行環境從空的查找表建立並發布，在 started 之前手動送出的事件已送到這一次的執行環境。
+     * 以測試用的事件來源觸發實際註冊的伺服器即將啟動回呼：執行環境從空的查找表建立並發布，在 started 之前手動送出的事件依准入送到這一次的執行環境。
      *
      * - 以正式服務不處理的 tick 開始事件觀察路由，避免空的區塊物件進入正式服務。
+     * - started 之前只收集類的監聽器收到事件，業務類的不收到。
      * - 開啟的存檔為每個路由的頻道都登記了處理。
      */
     @Test
@@ -263,16 +327,19 @@ abstract class WorldRuntimeAssemblyContract {
         WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
         val server = allocate(DedicatedServer::class.java)
         val holder = koin.get<WorldRuntimeHolder>()
-        assertNull(holder.find(server))
+        assertNull(holder.findOwnedBy(server))
 
         loader.fire("onServerAboutToStart", server)
-        val runtime = assertNotNull(holder.find(server))
+        val runtime = assertNotNull(holder.findOwnedBy(server))
         assertEquals(WorldPacketRoutes.serverChannels.toSet(), runtime.packets.registeredChannels())
         val received = mutableListOf<MinecraftServer>()
-        runtime.events.onServerTickStart { received += it }
+        val business = mutableListOf<MinecraftServer>()
+        runtime.events.withEntryKind(WorldEntryKind.COLLECT).onServerTickStart { received += it }
+        runtime.events.onServerTickStart { business += it }
         loader.fire("onServerTickStart", server)
 
         assertEquals(listOf<MinecraftServer>(server), received)
+        assertTrue(business.isEmpty(), "a business listener received an event before started")
     }
 
     /**
@@ -290,7 +357,7 @@ abstract class WorldRuntimeAssemblyContract {
         val server = allocate(DedicatedServer::class.java)
 
         loader.fire("onServerAboutToStart", server)
-        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().find(server))
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
 
         val lifecycle = WorldRuntimeLifecycle::class.java.simpleName
         listOf("started", "stopping", "playerJoin", "playerDisconnect").forEach { event ->
@@ -313,13 +380,13 @@ abstract class WorldRuntimeAssemblyContract {
         val holder = koin.get<WorldRuntimeHolder>()
         val firstServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", firstServer)
-        val first = assertNotNull(holder.find(firstServer))
+        val first = assertNotNull(holder.findOwnedBy(firstServer))
         first.close(holder, WorldFailures())
         val secondServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", secondServer)
-        val second = assertNotNull(holder.find(secondServer))
+        val second = assertNotNull(holder.findOwnedBy(secondServer))
 
-        val events = WorldServerEvents::class.java.declaredFields.filter { List::class.java.isAssignableFrom(it.type) }.map { it.name }
+        val events = listenersClass.declaredFields.filter { List::class.java.isAssignableFrom(it.type) }.map { it.name }
         assertTrue("tickEnd" in events)
         events.forEach { event ->
             assertEquals(listenerOwners(first, event), listenerOwners(second, event), "$event handling differs on the second opening")
@@ -331,17 +398,26 @@ abstract class WorldRuntimeAssemblyContract {
      * 列出執行環境某種事件的監聽器所屬的類別，依登記順序。
      *
      * @param runtime 執行環境。
-     * @param event [WorldServerEvents] 保存這種事件監聽器的欄位名稱。
+     * @param event [WorldServerEvents] 的監聽器清單中保存這種事件的欄位名稱。
      * @return 類別的簡單名稱。
      */
     private fun listenerOwners(runtime: WorldRuntime, event: String): List<String> {
-        val listeners = WorldServerEvents::class.java.getDeclaredField(event).apply { isAccessible = true }.get(runtime.events) as List<*>
-        return listeners.map { listener -> checkNotNull(listener).javaClass.name.substringAfterLast('.').substringBefore('$') }
+        val listeners = WorldServerEvents::class.java.getDeclaredField("listeners").apply { isAccessible = true }.get(runtime.events)
+        val entries = listenersClass.getDeclaredField(event).apply { isAccessible = true }.get(listeners) as List<*>
+        return entries.map { entry ->
+            // 一般事件的監聽器包在帶種類的項目裡；生命週期事件直接是監聽器。
+            val listener = checkNotNull(entry).takeUnless { it.javaClass.simpleName == "Entry" }
+                ?: entry.javaClass.getDeclaredField("listener").apply { isAccessible = true }.get(entry)
+            checkNotNull(listener).javaClass.name.substringAfterLast('.').substringBefore('$')
+        }
     }
+
+    /** [WorldServerEvents] 保存各種事件監聽器的類別。 */
+    private val listenersClass: Class<*> = Class.forName("${WorldServerEvents::class.java.name}\$Listeners")
 
     /**
      * 上一次漏收停止事件時，下一次開啟先撤除並清理殘留的執行環境；組裝在世界掛鉤的任一段失敗時，發布槽保持為空，這次的 scope
-     * 已關閉，原始例外照常往外傳，之後仍能正常開啟。
+     * 已關閉，原始例外照常往外傳，之後仍能正常開啟。已建立的執行環境（第二段失敗時）經由它自己的關閉轉為 CLEANED。
      */
     @Test
     fun `a failed assembly cleans up its scope and never reaches the stale one`() {
@@ -352,7 +428,7 @@ abstract class WorldRuntimeAssemblyContract {
         WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool)).install(loader.events)
         val staleServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", staleServer)
-        val stale = assertNotNull(holder.find(staleServer))
+        val stale = assertNotNull(holder.findOwnedBy(staleServer))
         val staleScopeId = checkNotNull(stale.resources.scopeId)
         val staleTicks = mutableListOf<Unit>()
         stale.events.onServerTickEnd { staleTicks += Unit }
@@ -360,9 +436,13 @@ abstract class WorldRuntimeAssemblyContract {
         FailingDevelopmentTool.Phase.entries.forEach { phase ->
             tool.failIn = phase
             val failedServer = allocate(DedicatedServer::class.java)
+            tool.initialized = null
             val failure = assertFailsWith<InvocationTargetException> { loader.fire("onServerAboutToStart", failedServer) }
             assertEquals("Injected $phase failure", failure.targetException.message)
-            assertNull(holder.find(failedServer))
+            if (phase == FailingDevelopmentTool.Phase.INITIALIZE) {
+                assertEquals(WorldAdmission.CLEANED, assertNotNull(tool.initialized).admission)
+            }
+            assertNull(holder.findOwnedBy(failedServer))
             assertEquals(emptyList(), worldScopeIds(koin), "the $phase failure kept its scope")
             loader.fire("onServerTickEnd", failedServer)
             loader.fire("onServerStopped", failedServer)
@@ -374,18 +454,20 @@ abstract class WorldRuntimeAssemblyContract {
         tool.failIn = null
         val nextServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", nextServer)
-        assertNotSame(stale, assertNotNull(holder.find(nextServer)))
+        assertNotSame(stale, assertNotNull(holder.findOwnedBy(nextServer)))
     }
 
-    /** 發布前有競爭者先發布時，發布失敗的這次開啟清理自己的 scope；競爭者仍保持發布。 */
+    /** 發布前有競爭者先發布時，發布失敗的這次開啟經由執行環境的關閉清理自己的 scope 並轉為 CLEANED；競爭者仍保持發布。 */
     @Test
     fun `a lost publication cleans up its own scope`() {
         val koin = startProduction()
         val holder = koin.get<WorldRuntimeHolder>()
         val competitor = WorldRuntime(server = allocate(DedicatedServer::class.java), services = allocate(WorldEntryServices::class.java))
         val scopeIds = mutableListOf<String>()
+        val lost = mutableListOf<WorldRuntime>()
         val lifecycle = WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()) { runtime ->
             scopeIds += checkNotNull(runtime.resources.scopeId)
+            lost += runtime
             holder.publish(competitor)
         }
         val loader = CapturingServerEvents()
@@ -393,8 +475,10 @@ abstract class WorldRuntimeAssemblyContract {
 
         assertFailsWith<InvocationTargetException> { loader.fire("onServerAboutToStart", allocate(DedicatedServer::class.java)) }
 
-        assertSame(competitor, holder.find(competitor.server))
+        assertSame(competitor, holder.findOwnedBy(competitor.server))
         assertNull(koin.getScopeOrNull(scopeIds.single()))
+        assertEquals(WorldAdmission.CLEANED, lost.single().admission)
+        assertEquals(WorldAdmission.EARLY, competitor.admission)
     }
 
     /** 同一個伺服器的第二次開啟被拒絕，原本的執行環境不受影響。 */
@@ -406,11 +490,11 @@ abstract class WorldRuntimeAssemblyContract {
         WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
         val server = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", server)
-        val opened = assertNotNull(holder.find(server))
+        val opened = assertNotNull(holder.findOwnedBy(server))
 
         loader.fire("onServerAboutToStart", server)
 
-        assertSame(opened, holder.find(server))
+        assertSame(opened, holder.findOwnedBy(server))
         assertTrue(!opened.resources.isReleased)
     }
 
@@ -423,11 +507,11 @@ abstract class WorldRuntimeAssemblyContract {
         WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
         val firstServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", firstServer)
-        val first = assertNotNull(holder.find(firstServer))
+        val first = assertNotNull(holder.findOwnedBy(firstServer))
         first.close(holder, WorldFailures())
         val secondServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", secondServer)
-        val second = assertNotNull(holder.find(secondServer))
+        val second = assertNotNull(holder.findOwnedBy(secondServer))
 
         assertNotSame(first.events, second.events)
         assertNotSame(first.packets, second.packets)
@@ -602,16 +686,43 @@ abstract class WorldRuntimeAssemblyContract {
         return player
     }
 
+    /**
+     * 給 [server] 一個空的玩家表，並回傳它的 UUID 對照表，測試可以直接放入目前的玩家。
+     *
+     * @param server 伺服器。
+     * @return 玩家表的 UUID 對照表。
+     */
+    protected fun playerTable(server: MinecraftServer): MutableMap<UUID, ServerPlayer> {
+        val table = HashMap<UUID, ServerPlayer>()
+        val playerList = allocate(DedicatedPlayerList::class.java)
+        put(playerList, PlayerList::class.java, "playersByUUID", table)
+        put(server, MinecraftServer::class.java, "playerList", playerList)
+        return table
+    }
+
+    /**
+     * 建立 [player] 的遊玩連線處理器，並把它設為玩家目前的連線。
+     *
+     * @param player 玩家。
+     * @return 連線處理器。
+     */
+    protected fun listener(player: ServerPlayer): ServerGamePacketListenerImpl {
+        val listener = allocate(ServerGamePacketListenerImpl::class.java)
+        put(listener, ServerGamePacketListenerImpl::class.java, "player", player)
+        put(player, ServerPlayer::class.java, "connection", listener)
+        return listener
+    }
+
     /** 記錄頻道宣告與接收器註冊的收送方式；不送出封包。 */
     protected class RecordingPacketTransport : PacketTransport {
         /** 以頻道識別碼為鍵的接收器。 */
-        private val receivers = mutableMapOf<ResourceLocation, (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit>()
+        private val receivers = mutableMapOf<ResourceLocation, (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit>()
 
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
         override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) = error("Not used in these tests")
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit) {
+        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
             check(receivers.put(channelId, receiver) == null) { "$channelId registered more than one receiver" }
         }
 
@@ -621,7 +732,7 @@ abstract class WorldRuntimeAssemblyContract {
          * @param channel 頻道。
          * @return 接收器。
          */
-        fun receiver(channel: C2SChannel<*>): (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit = receivers.getValue(channel.channelId)
+        fun receiver(channel: C2SChannel<*>): (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit = receivers.getValue(channel.channelId)
     }
 
     /** 開發工具的世界掛鉤；[failIn] 指定的那一段丟例外。 */
@@ -638,13 +749,60 @@ abstract class WorldRuntimeAssemblyContract {
         /** 下一次組裝要失敗的那一段。不失敗時為 null。 */
         var failIn: Phase? = null
 
+        /** 最近一次第二段收到的執行環境。 */
+        var initialized: WorldRuntime? = null
+
         override fun koinModules(): List<Module> = emptyList()
 
         override fun initialize(koin: Koin, events: ServerEvents) = Unit
 
         override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
             check(failIn != Phase.PREPARE) { "Injected PREPARE failure" }
-            return DevelopmentWorldHook { _, _ -> check(failIn != Phase.INITIALIZE) { "Injected INITIALIZE failure" } }
+            return DevelopmentWorldHook { runtime, _ ->
+                initialized = runtime
+                check(failIn != Phase.INITIALIZE) { "Injected INITIALIZE failure" }
+            }
+        }
+    }
+
+    /** 組裝時登記一個一般與一個最後關服步驟的開發工具，記下步驟執行當下的執行緒、伺服器綁定與存檔協程範圍。 */
+    private class StopStepDevelopmentTool : MahjongCraftDevelopmentEntrypoint {
+        /** 依序記下的觀察。 */
+        val observed: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+        /** 組裝時收到的入口。 */
+        var assembly: WorldAssembly? = null
+
+        override fun koinModules(): List<Module> = emptyList()
+
+        override fun initialize(koin: Koin, events: ServerEvents) = Unit
+
+        override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
+            val serverThread = Thread.currentThread()
+            return DevelopmentWorldHook { runtime, assembly ->
+                this.assembly = assembly
+                val step = StopStep("observe the step") {
+                    withContext(Dispatchers.Default) { }
+                    observed += "step: ${describe(runtime, serverThread)}"
+                }
+                assembly.registerStopSteps(
+                    steps = listOf(step),
+                    finalSteps = listOf(StopStep("observe the final step") { observed += "final: ${describe(runtime, serverThread)}" }),
+                )
+            }
+        }
+
+        /**
+         * 描述步驟執行當下的狀態。
+         *
+         * @param runtime 存檔執行環境。
+         * @param serverThread 伺服器主執行緒。
+         * @return 描述。
+         */
+        private fun describe(runtime: WorldRuntime, serverThread: Thread): String {
+            val services = runtime.services
+            return "server thread ${Thread.currentThread() === serverThread}, bound ${services.serverHolder.current() != null}, " +
+                "app scope active ${services.appScope.coroutineContext[Job]?.isActive}"
         }
     }
 

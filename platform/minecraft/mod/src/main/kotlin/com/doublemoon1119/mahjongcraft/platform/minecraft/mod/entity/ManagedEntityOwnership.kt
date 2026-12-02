@@ -5,6 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import net.minecraft.server.level.ServerLevel
 import org.koin.core.context.GlobalContext
@@ -59,7 +60,7 @@ object ManagedEntityOwnership {
      * @return 應移除 entity 時為 true。
      */
     private fun isGone(level: ServerLevel, ownerId: Uuid?, ownerIds: (AuthoritativeStateSnapshot) -> Set<Uuid>): Boolean {
-        val services = GlobalContext.get().get<WorldRuntimeHolder>().find(level.server)?.services ?: return false
+        val services = GlobalContext.get().get<WorldRuntimeHolder>().find(level.server, WorldEntryKind.BUSINESS)?.services ?: return false
         return isGone(
             ownerId = ownerId,
             isDataAvailable = services.dataStatus.isMahjongAvailable,

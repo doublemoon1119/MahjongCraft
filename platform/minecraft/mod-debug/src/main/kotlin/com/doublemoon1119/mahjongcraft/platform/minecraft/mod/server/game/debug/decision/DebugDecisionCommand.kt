@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
@@ -28,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardReadiness
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerUpdatePayloadDto
@@ -42,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -49,7 +53,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
-import kotlinx.coroutines.launch
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
@@ -242,13 +245,8 @@ class DebugDecisionCommand(
             builder: SuggestionsBuilder,
         ) -> Unit,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        val job = scope.launch {
+        val player = source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             val playerId = player.uuid.toKotlinUuid()
             val tableId = membershipRepository.getVenueId(playerId)
             val pending = tableId?.let { gameRepository.getGame(it)?.pendingRuleDecision }
@@ -256,11 +254,8 @@ class DebugDecisionCommand(
             if (input != null && playerId !in pending.submissionsByPlayerId) {
                 appendSuggestions(input, pending, builder)
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        // 工作被取消（包含尚未開始就取消）或失敗時，以空的候選完成，補全不會一直等待。
-        job.invokeOnCompletion { future.complete(SuggestionsBuilder(builder.input, builder.start).build()) }
-        return future
     }
 
     /**

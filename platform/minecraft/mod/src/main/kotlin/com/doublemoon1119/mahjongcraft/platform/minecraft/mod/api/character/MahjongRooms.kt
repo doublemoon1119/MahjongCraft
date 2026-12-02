@@ -13,17 +13,34 @@ object MahjongRooms {
     /** 目前 session 的查詢登記。不對第三方公開生命週期操作。 */
     private val current = AtomicReference<Registration?>(null)
 
+    /** 判斷實體所在的存檔是否接受這次查詢（就緒）。MahjongCraft 初始化時提供；初始化前一律不接受。 */
+    @Volatile
+    private var admission: (Entity) -> Boolean = { false }
+
     /**
      * 從實體當下位置查詢附近可加入的等待房間。
      *
-     * 框架另限制距離、數量及頻率。被限流、無資格或沒有空席都回傳空清單。
+     * 框架另限制距離、數量及頻率。被限流、無資格、實體所在的存檔不在可用階段（開服中、關服中）或沒有空席都回傳空清單。
      * 結果只代表當下可用，到達及入座時仍須重新驗證。
      *
      * @param entity 已載入、已登記且由整合者確認有控制／工作授權的實體。
      * @param maximumDistance 呼叫端要求的更小範圍。超過框架上限不會增加搜尋範圍。
      * @return 此實體可加入的有界席位清單，沒有時不洩漏其他房間存在。
      */
-    fun findVacancies(entity: Entity, maximumDistance: Double = TableInteractionReach.SURVIVAL): List<RoomVacancy> = current.get()?.handler?.invoke(entity, maximumDistance).orEmpty()
+    fun findVacancies(entity: Entity, maximumDistance: Double = TableInteractionReach.SURVIVAL): List<RoomVacancy> {
+        if (!admission(entity)) return emptyList()
+        return current.get()?.handler?.invoke(entity, maximumDistance).orEmpty()
+    }
+
+    /**
+     * 由 MahjongCraft 初始化時提供存檔的准入判斷。
+     *
+     * @param admits 實體所在的存檔接受查詢時回傳 `true`。
+     */
+    @JvmSynthetic
+    internal fun installAdmission(admits: (Entity) -> Boolean) {
+        admission = admits
+    }
 
     /**
      * 安裝目前 session 的查詢入口，取代之前的登記。

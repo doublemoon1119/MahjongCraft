@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.readCompressedNbtFile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnChunkRadius
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongTableLocationsSavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
@@ -118,7 +119,7 @@ internal class AutotestEarlyTableLoads {
         runtime.resources.onReleased { synchronized(this) { if (world === services) world = null } }
         val owner = runtime.server
         // 監聽器只處理這次開啟的伺服器送來的事件，並且只在這個存檔仍是目前登記的存檔時寫入觀測；已清理的存檔晚到的回呼不寫。
-        runtime.events.onBlockEntityLoad { blockEntity, level ->
+        runtime.events.withEntryKind(WorldEntryKind.COLLECT).onBlockEntityLoad { blockEntity, level ->
             if (level.server !== owner || synchronized(this) { world !== services }) return@onBlockEntityLoad
             val location = level.toTableLocation(blockEntity.blockPos)
             if (blockEntity is MahjongTableController && tables.values.any { it.location() == location }) loads += Load(location, nextOrder++)

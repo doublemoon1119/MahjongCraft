@@ -186,12 +186,19 @@ class AuthoritativeStateStore(
     }
 
     /**
-     * 以相同交易邊界更新政策與外部有效設定。關閉後不恢復已停止場次。
+     * 更新新場資格政策。關閉後不恢復已停止場次。
+     *
+     * 取得鎖之後、套用之前呼叫 [shouldApply]；回傳 `false` 時什麼都不改。呼叫端用它在等待鎖的期間情況改變時放棄這次套用。
      *
      * @param policy 新場資格政策。
-     * @param onApplied 同步發布有效設定的非阻塞 callback。不得重入 store 或執行 I/O。
+     * @param shouldApply 在鎖內確認仍要套用。不得重入 store 或執行 I/O。
+     * @return 有套用時為 `true`；[shouldApply] 回傳 `false` 時為 `false`。
      */
-    suspend fun applyHistoryRecordingPolicy(policy: HistoryRecordingPolicy, onApplied: () -> Unit = {}) = mutex.withLock {
+    suspend fun applyHistoryRecordingPolicy(
+        policy: HistoryRecordingPolicy,
+        shouldApply: () -> Boolean = { true },
+    ): Boolean = mutex.withLock {
+        if (!shouldApply()) return@withLock false
         var recording = restoreDecisions(currentState)
         if (!policy.enabled) {
             recording.transfersByMatchId.keys.forEach { id ->
@@ -205,9 +212,9 @@ class AuthoritativeStateStore(
                 }
             }
         }
-        onApplied()
         recordingPolicy = policy
         commit(currentState.copy(historyRecordingState = recording))
+        true
     }
 
     /**

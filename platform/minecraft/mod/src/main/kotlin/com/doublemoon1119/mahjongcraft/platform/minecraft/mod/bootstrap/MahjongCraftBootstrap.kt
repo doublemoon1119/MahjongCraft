@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.MahjongRooms
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import org.koin.core.Koin
 
@@ -55,8 +57,9 @@ class MahjongCraftBootstrap(
         ModEntities.register(registrar)
         ModAchievements.register(registrar)
         val holder = koin.get<WorldRuntimeHolder>()
-        MahjongTables.install { level -> holder.find(level.server)?.services }
-        ModBlocks.register(registrar = registrar, seatLookup = { level -> holder.find(level.server)?.services?.stoolSeatService })
+        MahjongTables.install { level -> holder.findOwnedBy(level.server) }
+        MahjongRooms.installAdmission { entity -> entity.level().server?.let { holder.find(it, WorldEntryKind.BUSINESS) } != null }
+        ModBlocks.register(registrar = registrar, seatLookup = { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService })
         ModItemGroups.register(registrar)
 
         WorldRuntimeLifecycle(koin = koin, developmentTools = developmentTools).install(events)

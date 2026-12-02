@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalAtomicApi::class)
+@file:OptIn(MahjongCraftInternalApi::class, ExperimentalAtomicApi::class)
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroa
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinExternalRoomParticipantUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
@@ -30,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPlayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.RoomStartSeating
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
@@ -152,7 +154,8 @@ internal class SeatedParticipantService(
     fun registerEvents(events: ServerEvents) {
         events.onStartTracking { entity, _ -> refreshTrackedPreview(entity) }
         events.onStopTracking { entity, _ -> refreshTrackedPreview(entity) }
-        events.onEntityUnload { entity, world ->
+        // 只把確認離開者記在記憶體，下一次掃描才結算；停止期間也收。
+        events.withEntryKind(WorldEntryKind.CLEANUP).onEntityUnload { entity, world ->
             if (server !== world.server || !ParticipantRemovalPolicy.isConfirmedDeparture(entity.removalReason)) return@onEntityUnload
             val state = persistence.characterSnapshot() ?: return@onEntityUnload
             val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())

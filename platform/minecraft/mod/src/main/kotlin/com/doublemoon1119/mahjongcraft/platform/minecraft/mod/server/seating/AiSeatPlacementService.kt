@@ -1,6 +1,9 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterBindingKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.BlockUseInterception
@@ -8,9 +11,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SRateLimits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.PlayerRequestRateLimiter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RequestQuotaResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatItemPlacementCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatItemPlacementResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftSeatPlacementKeys
@@ -60,7 +66,9 @@ internal class AiSeatPlacementService(
      * @param events 登記事件用的伺服器事件來源。
      */
     fun registerEvents(events: ServerEvents) {
-        events.onPlayerDisconnect { player -> limiter.forget(player.uuid.toKotlinUuid()) }
+        events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect { player ->
+            if (player.hasNoOtherLiveConnection()) limiter.forget(player.uuid.toKotlinUuid())
+        }
         events.onPlayerUseEntity(::interact)
     }
 
@@ -82,7 +90,7 @@ internal class AiSeatPlacementService(
         check(world.server.isSameThread) { "Seat interaction requires the server thread" }
         if (player.isShiftKeyDown) return InteractionResult.PASS
         val (key, actor) = bindings.findEntity(entity) ?: return InteractionResult.PASS
-        if (limiter.tryAcquire(player.uuid.toKotlinUuid()) != PlayerRequestRateLimiter.Result.Accepted) return InteractionResult.FAIL
+        if (limiter.tryAcquire(player.uuid.toKotlinUuid()) != RequestQuotaResult.Accepted) return InteractionResult.FAIL
         if (entity.isPassenger || entity.isVehicle) return InteractionResult.FAIL
         val stack = player.getItemInHand(hand).copy()
         if (stack.isEmpty) return InteractionResult.PASS

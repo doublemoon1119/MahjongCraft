@@ -49,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
@@ -98,6 +99,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property seatedParticipants 入座的參與者。
  * @property aiSeatPlacement AI 座位放置。
  * @property tableLifecycle 牌桌生命週期。
+ * @property replacedTableWorldCleanup 停止期間被替換的麻將桌只清世界實體。
+ * @property replyGate 建立請求的回覆對象。
  * @property tableLocationValidation 牌桌位置檢查。
  * @property tableLocationRegistry 牌桌位置索引。
  * @property tablePropRefresh 牌桌道具的更新。
@@ -156,6 +159,8 @@ class WorldEntryServices internal constructor(
     internal val seatedParticipants: SeatedParticipantService,
     internal val aiSeatPlacement: AiSeatPlacementService,
     val tableLifecycle: TableLifecycleService,
+    val replacedTableWorldCleanup: ReplacedTableWorldCleanup,
+    val replyGate: WorldReplyGate,
     val tableLocationValidation: TableLocationValidationService,
     val tableLocationRegistry: TableLocationRegistry,
     val tablePropRefresh: TablePropRefreshScheduler,

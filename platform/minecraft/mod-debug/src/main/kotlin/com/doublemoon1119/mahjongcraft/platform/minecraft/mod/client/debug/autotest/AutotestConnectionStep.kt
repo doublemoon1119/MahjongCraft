@@ -1,0 +1,185 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
+
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.server.MinecraftServer
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
+import org.koin.core.context.GlobalContext
+import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
+
+/**
+ * 在真實的載入器回呼上確認連線身分與破壞否決。
+ *
+ * - 同一條連線上死亡並重生：伺服器上的玩家物件換了，連線處理器不變。
+ * - 重生後送出真的開房封包：伺服器照常處理，房間有這位玩家。
+ * - 就緒時破壞有房間的麻將桌：伺服器記下這位玩家在這個位置的破壞判斷為拒絕，方塊仍在；破壞一般方塊的判斷為允許，方塊移除。
+ * - 這個步驟沒有驗證的（由共用層以真的玩家表與可控排程的單元測試涵蓋）：
+ *   - 早期與停止期間的破壞否決；
+ *   - 收件之後才換線、重新登入的舊封包，以及重新登入後處理器換成新的；
+ *   - 派送時交給處理的是哪一個玩家物件（這裡只確認重生後的真實開房封包有效）。
+ */
+internal object AutotestConnectionStep : AutotestStep {
+    override val id: String = "connection"
+
+    override suspend fun run(context: AutotestContext) {
+        val client = context.client
+        val playerUuid = checkNotNull(client.player).uuid
+        val before = context.onServer { server -> server.playerList.getPlayer(playerUuid)?.let { it to it.connection } }
+        if (!context.check("The player is on the server", before != null)) return
+        val (playerBefore, connectionBefore) = checkNotNull(before)
+
+        if (!context.runCheckedCommand("kill @s")) return
+        if (!context.check("The player died", context.waitUntil(SYNC_TIMEOUT) { client.player?.isDeadOrDying == true })) return
+        checkNotNull(client.player).respawn()
+        val respawned = context.waitUntil(SYNC_TIMEOUT) {
+            context.onServer { server -> server.playerList.getPlayer(playerUuid)?.let { it !== playerBefore && it.isAlive } == true }
+        }
+        client.setScreen(null)
+        if (!context.check("The player respawned", respawned)) return
+        val after = context.onServer { server -> server.playerList.getPlayer(playerUuid)?.let { it to it.connection } }
+        context.check("Respawning replaces the server player object", after != null && after.first !== playerBefore)
+        context.check("Respawning keeps the same connection handler", after?.second === connectionBefore)
+
+        val tableId = placeTableAndOpenRoom(context) ?: return
+        breakTableAndStone(context, tableId)
+    }
+
+    /**
+     * 放一張新的麻將桌並右鍵打開房間畫面，再以真的離開封包離開前面步驟留下的房間，最後以真的開房封包建立房間，確認重生後的玩家在房間裡。
+     *
+     * 玩家同時只能屬於一個房間；前面步驟的共用測試桌房間還在時，開新房會被拒絕。
+     *
+     * @param context 自動測試的環境。
+     * @return 桌子 ID；任何一步失敗時為 null。
+     */
+    private suspend fun placeTableAndOpenRoom(context: AutotestContext): Uuid? {
+        val client = context.client
+        val player = checkNotNull(client.player)
+        if (!context.teleport(x = TABLE.x + 0.5, y = -60.0, z = TABLE.z - 2.5, yaw = 0f, pitch = 30f)) return null
+        player.inventory.selected = 0
+        if (!context.clearInventory()) return null
+        if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
+        if (!context.check("Holding a wooden table", context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
+        val below = TABLE.below()
+        client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
+        val placed = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
+        if (!context.check("Placed a table after respawning", placed)) return null
+        client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
+        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen })) return null
+        val tableId = checkNotNull(client.screen as? RoomScreen).tableId
+        client.setScreen(null)
+        if (!context.clearInventory()) return null
+        val koin = GlobalContext.get()
+        val json = koin.get<NetworkJson>()
+        val playerId = player.uuid.toKotlinUuid()
+        context.onServer { server -> roomsWith(server, playerId) }.forEach { venue -> MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Leave(venue.toString())) }
+        val left = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
+        if (!context.check("A real leave packet after respawning leaves the earlier room", left, "${context.onServer { server -> roomsWith(server, playerId) }}")) return null
+        MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(tableId.toString()))
+        val inRoom = context.waitUntil(SYNC_TIMEOUT) { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
+        val detail = context.onServer { server -> "rooms with the player ${roomsWith(server, playerId)}, room at $tableId ${AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.playerIds}" }
+        return tableId.takeIf { context.check("A real room packet after respawning creates a room with the player", inRoom, detail) }
+    }
+
+    /**
+     * 找出權威狀態中有這位玩家的房間。
+     *
+     * @param server 整合伺服器。
+     * @param playerId 玩家。
+     * @return 房間所在的場地 UUID。
+     */
+    private fun roomsWith(server: MinecraftServer, playerId: Uuid): List<Uuid> = AutotestWorldServices.services(server).authoritativeStore.state.value.rooms.values.filter { playerId in it.playerIds }.map { it.id }
+
+    /**
+     * 一般方塊照常移除；有房間的麻將桌被玩家破壞時，載入器的破壞回呼拒絕，方塊仍在。
+     *
+     * - 創造模式兩次破壞之間有冷卻，先破壞石頭，等客戶端過了冷卻的 tick 數再破壞桌子。
+     * - 以 `startDestroyBlock` 的回傳值確認這次破壞確實送出，避免把冷卻中沒送出的操作當成被拒絕。
+     * - 伺服器端以破壞判斷的觀察者記下每次判斷的玩家、位置與結果；等到這位玩家在這個位置的判斷出現，再確認伺服器上的方塊。
+     * - 創造模式的破壞會先在客戶端預測成空氣；被拒絕後伺服器送回原本的方塊，客戶端恢復成桌子。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 有房間的桌子 ID。
+     */
+    private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid) {
+        val router = GlobalContext.get().get<WorldEventRouter>()
+        val server = checkNotNull(context.client.singleplayerServer)
+        val decisions = ConcurrentLinkedQueue<Triple<UUID, BlockPos, Boolean>>()
+        val previous = router.breakDecisionObserver
+        router.breakDecisionObserver = { player, pos, allowed ->
+            if (player.server === server) decisions += Triple(player.uuid, pos, allowed)
+            previous?.invoke(player, pos, allowed)
+        }
+        try {
+            breakTableAndStone(context, tableId, decisions)
+        } finally {
+            router.breakDecisionObserver = previous
+        }
+    }
+
+    /**
+     * [breakTableAndStone] 的內容。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 有房間的桌子 ID。
+     * @param decisions 伺服器記下的破壞判斷：玩家 UUID、位置與是否允許。
+     */
+    private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid, decisions: ConcurrentLinkedQueue<Triple<UUID, BlockPos, Boolean>>) {
+        val client = context.client
+        val playerId = checkNotNull(client.player).uuid
+
+        /** @return 伺服器對這位玩家在 [pos] 的破壞判斷；還沒判斷時為 null。 */
+        fun decisionAt(pos: BlockPos): Boolean? = decisions.lastOrNull { (id, at, _) -> id == playerId && at == pos }?.third
+        if (!context.runCheckedCommand("setblock ${STONE.x} ${STONE.y} ${STONE.z} minecraft:stone")) return
+        if (!context.check("A stone block is placed", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).getBlockState(STONE).`is`(Blocks.STONE) })) return
+        if (!context.check("Breaking the stone is sent", client.gameMode?.startDestroyBlock(STONE, Direction.UP) == true)) return
+        if (!context.check("The server decides the stone break", context.waitUntil(SYNC_TIMEOUT) { decisionAt(STONE) != null })) return
+        if (!context.check("The server allows breaking an ordinary block", decisionAt(STONE) == true)) return
+        val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getBlockState(STONE).isAir } }
+        if (!context.check("Breaking an ordinary block removes it", removed)) return
+
+        val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS
+        if (!context.check("The break cooldown passed", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).gameTime > cooledAt })) return
+        if (!context.check("Breaking the table is sent", client.gameMode?.startDestroyBlock(TABLE, Direction.UP) == true)) return
+        if (!context.check("The client predicts the table break", checkNotNull(client.level).getBlockState(TABLE).isAir)) return
+        if (!context.check("The server decides the table break", context.waitUntil(SYNC_TIMEOUT) { decisionAt(TABLE) != null })) return
+        if (!context.check("The server refuses breaking a table with room $tableId", decisionAt(TABLE) == false)) return
+        val restored = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
+        if (!context.check("The server answers the table break by sending the table back", restored)) return
+        val tableKept = context.onServer { server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(TABLE).block).toString() == TABLE_ITEM }
+        context.check("Breaking a table with room $tableId is refused and the table stays", tableKept)
+    }
+
+    /** 創造模式兩次破壞之間的冷卻 tick 數。 */
+    private const val DESTROY_COOLDOWN_TICKS = 5L
+
+    /** 這個步驟新放的麻將桌位置，離共用的測試桌夠遠。 */
+    private val TABLE: BlockPos = BlockPos(8, -60, 6)
+
+    /** 用來確認一般方塊可以破壞的位置。 */
+    private val STONE: BlockPos = BlockPos(8, -60, 2)
+
+    /** 木製麻將桌的物品與方塊 ID。 */
+    private const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"
+
+    /** 等伺服器與客戶端同步的上限。 */
+    private val SYNC_TIMEOUT = 30.seconds
+}

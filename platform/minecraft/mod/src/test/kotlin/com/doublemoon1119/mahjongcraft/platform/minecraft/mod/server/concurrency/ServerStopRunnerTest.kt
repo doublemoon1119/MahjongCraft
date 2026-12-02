@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -270,7 +271,7 @@ class ServerStopRunnerTest {
         assertTrue(waitFailures.isEmpty())
     }
 
-    /** 步驟依清單順序執行。單一步驟失敗只回報該步驟，之後的步驟照常執行。 */
+    /** 步驟依清單順序執行。單一步驟失敗（包括步驟自己丟出取消）只回報該步驟，之後的步驟照常執行。 */
     @Test
     fun `steps run in order and a failing step does not stop the rest`() {
         val log = mutableListOf<String>()
@@ -280,13 +281,14 @@ class ServerStopRunnerTest {
                 steps = listOf(
                     StopStep("first") { log += "first" },
                     StopStep("failing") { error("stop failure") },
+                    StopStep("cancelling itself") { throw CancellationException("step cancelled itself") },
                     StopStep("last") { log += "last" },
                 ),
                 timeout = 5.seconds,
             )
         }
 
-        assertEquals(listOf("failing"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("failing", "cancelling itself"), unfinished.get(5, TimeUnit.SECONDS))
         assertEquals(listOf("first", "last"), log)
     }
 

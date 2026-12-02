@@ -17,6 +17,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -60,6 +61,19 @@ class HistoryRecordingPolicyTest {
         val game = checkNotNull(store.getGame(table.id))
         assertEquals(HistoryRecordingDecision.EXCLUDED_AI, recording.decisionsByMatchId[game.matchId])
         assertTrue(recording.pendingEvents.isEmpty(), "Excluded games must not create history events")
+    }
+
+    /** 鎖內確認不再套用時什麼都不改：政策、場次狀態都維持原值，回傳 false。 */
+    @Test
+    fun `a policy that should no longer apply changes nothing`() = runTest {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val before = store.snapshot()
+
+        val result = store.applyHistoryRecordingPolicy(HistoryRecordingPolicy(enabled = false), shouldApply = { false })
+
+        assertFalse(result)
+        assertTrue(store.isHistoryRecordingEnabled)
+        assertEquals(before, store.snapshot())
     }
 
     /** 關閉後重新開啟政策也不會恢復已停止的進行中對局。 */

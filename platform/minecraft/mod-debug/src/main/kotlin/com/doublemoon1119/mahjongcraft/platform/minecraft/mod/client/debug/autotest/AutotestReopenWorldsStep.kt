@@ -49,11 +49,11 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         val firstWorld = checkNotNull(first)
         if (!leave(context, "Left the first world")) return
         // 第一個世界的撤除可能在伺服器結束後才完成；等它離開發布槽再模擬漏收 stopped。
-        val cleared = context.waitUntil(LEAVE_TIMEOUT) { holder.find(firstWorld.server) == null }
+        val cleared = context.waitUntil(LEAVE_TIMEOUT) { holder.findOwnedBy(firstWorld.server) == null }
         if (!context.check("No world runtime is open after the first world stopped", cleared)) return
 
         holder.publish(firstWorld)
-        if (!context.check("The first world's runtime is published again as if it missed its stopped event", holder.find(firstWorld.server) === firstWorld)) return
+        if (!context.check("The first world's runtime is published again as if it missed its stopped event", holder.findOwnedBy(firstWorld.server) === firstWorld)) return
         val staleJoins = AtomicInteger()
         val freshJoins = AtomicInteger()
         firstWorld.events.onPlayerJoin { staleJoins.incrementAndGet() }
@@ -64,7 +64,7 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         } finally {
             AutotestWorldOpenings.cancel()
         }
-        val opened = context.onServer { server -> Opened(server === holder.find(server)?.server, holder.find(server), staleJoins.get(), freshJoins.get()) }
+        val opened = context.onServer { server -> Opened(server === holder.findOwnedBy(server)?.server, holder.findOwnedBy(server), staleJoins.get(), freshJoins.get()) }
         val second = opened.runtime
         context.check("The runtime left by the first world is discarded", second != null && second !== firstWorld)
         context.check("The new runtime belongs to the second world's server", opened.ownServer)
@@ -100,7 +100,7 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Create(tableId.toString()))
         if (!context.check("The room snapshot shows the player in the room", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.isInRoom == true })) return
         // 回覆只代表伺服器處理了封包，再到伺服器上查證：查找表仍是第二個世界的執行環境，房間與牌桌位置在它的服務中。
-        val current = context.onServer { server -> holder().find(server) }
+        val current = context.onServer { server -> holder().findOwnedBy(server) }
         if (!context.check("The second world's runtime is still the open one", current === second)) return
         val playerId = player.uuid.toKotlinUuid()
         val room = second.services.roomRepository.getRoom(tableId)

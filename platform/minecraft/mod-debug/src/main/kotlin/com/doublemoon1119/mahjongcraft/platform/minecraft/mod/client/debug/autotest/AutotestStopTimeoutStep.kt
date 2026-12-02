@@ -39,6 +39,7 @@ internal object AutotestStopTimeoutStep : AutotestStep {
                 coordinator.apply(policy) {
                     holding.complete(Unit)
                     release.await()
+                    true
                 }
             }
             if (!context.check("The history retention lock is held", context.waitUntil(SYNC_TIMEOUT) { holding.isCompleted })) return

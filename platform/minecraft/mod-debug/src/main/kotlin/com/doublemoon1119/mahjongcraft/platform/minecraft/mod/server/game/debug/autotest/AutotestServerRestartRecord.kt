@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
  * @property decision 關機時正在倒數的機器人決策時間。
  * @property spawnChunkX 主世界出生點所在區塊的 X 座標。
  * @property spawnChunkZ 主世界出生點所在區塊的 Z 座標。
+ * @property waitingSeat 關機時仍在線、坐在等待室的機器人。
+ * @property collisionTile 關機前記下、仍開啟碰撞的一張牌的 UUID。
  */
 @Serializable
 internal data class AutotestServerRestartRecord(
@@ -17,6 +19,20 @@ internal data class AutotestServerRestartRecord(
     val decision: AutotestServerDecisionRecord,
     val spawnChunkX: Int,
     val spawnChunkZ: Int,
+    val waitingSeat: AutotestServerSeatRecord,
+    val collisionTile: String,
+)
+
+/**
+ * 關機時仍在線、坐在等待室的機器人。離線政策是立即離開，但關服造成的離線不套用政策，重開後席位仍在。
+ *
+ * @property tableId 等待室所在的牌桌識別碼。
+ * @property playerId 機器人玩家識別碼。
+ */
+@Serializable
+internal data class AutotestServerSeatRecord(
+    val tableId: String,
+    val playerId: String,
 )
 
 /**

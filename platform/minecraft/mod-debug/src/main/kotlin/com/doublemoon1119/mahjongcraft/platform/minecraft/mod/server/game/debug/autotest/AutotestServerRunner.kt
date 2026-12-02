@@ -7,12 +7,14 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
@@ -32,8 +34,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
 import kotlinx.coroutines.CancellationException
@@ -45,6 +49,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
@@ -55,6 +60,8 @@ import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDateTime
+import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import kotlin.time.Duration
@@ -158,6 +165,20 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 要求關機的時間，還沒要求時為 null。 */
     private var stopRequestedAt: TimeMark? = null
 
+    /** 非預設碰撞設定在開服前載入與讀完設定後新放的牌上都生效。 */
+    private val collisionConfig = AutotestCollisionConfig()
+
+    /** 第一段最後讓機器人坐在等待室的第四張牌桌。 */
+    private val waitingSeat = AutotestServerTable(
+        rule = BuiltInRuleModuleIds.RIICHI,
+        botName = "MahjongSeatBot",
+        position = BlockPos(36, -60, 6),
+        seedNumbers = listOf(1, 1, 1),
+    )
+
+    /** 坐在等待室的機器人的識別碼。第一段加入前為 null。只存識別碼，存檔清理後不保有玩家物件。 */
+    private var waitingSeatBotId: Uuid? = null
+
     /** 第二段確認存檔中的牌桌在開服前載入，並由這些載入補回位置索引。 */
     private val earlyLoads = AutotestEarlyTableLoads()
 
@@ -204,7 +225,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * - 一個程序只綁定第一次開啟的存檔：兩段都把它的服務綁定到一個測試物件，之後的開啟不綁定，測試不會讀到其他存檔。
      * - 存檔清理時解除事件歸屬並取消它的測試工作。
-     * - 第二段另外登記開服前載入與關服順序的監聽器。
+     * - 兩段都登記關服順序的監聽器；第二段另外登記開服前載入與碰撞設定的監聽器。
      *
      * @param runtime 正在組裝的存檔執行環境。
      * @param assembly 這次存檔的受限取得入口。
@@ -236,10 +257,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
             // 清理後不保留這次開啟的玩家物件；報告只需要已記下的結果。
             bots.clear()
             spectator = null
+            AutotestBotPlayer.forget(runtime.server)
         }
+        shutdownOrder.attach(runtime)
         if (phase != PHASE_RESUME) return
         earlyLoads.attach(runtime)
-        shutdownOrder.attach(runtime)
+        collisionConfig.attach(runtime) { readRun(runtime.server).record?.collisionTile?.let(UUID::fromString) }
     }
 
     /**
@@ -332,6 +355,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         if (!step("second-match") { startSecondMatch() }) return
         if (!step("game-owned-cleanup") { checkGameOwnedCleanup(server) }) return
         if (!step("offline-pause") { pauseWhileOffline(server) }) return
+        if (!step("waiting-seat") { sitInWaitingRoom(server) }) return
+        if (!step("collision-config") { with(collisionConfig) { disableCollisionInFile(server, world()) } }) return
         step("interrupt") { interruptSecondMatch() }
     }
 
@@ -345,6 +370,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 在任何機器人登入或碰到世界之前確認：機器人登入會載入牌桌附近的區塊。
         if (!step("early-table-loads") { with(earlyLoads) { verify(server, SYNC_TIMEOUT) } }) return
         if (!step("restore") { checkRestored() }) return
+        if (!step("waiting-seat-kept") { checkWaitingSeatKept() }) return
+        if (!step("collision-config-applied") { with(collisionConfig) { verify(server, world(), readRecord()?.collisionTile?.let(UUID::fromString)) } }) return
         if (!step("restart-pause") { checkPausedAfterRestart(server) }) return
         if (!step("rejoin") { joinBots(server) }) return
         if (!step("resume") { checkResumedAfterRestart(server) }) return
@@ -352,7 +379,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         if (!step("offline-timeout") { abortAfterOfflineLimit(server) }) return
         if (!step("inactive-end") { endInactiveMatch(server) }) return
         if (!step("commands") { checkCommands(server) }) return
-        step("shutdown-bot") { with(shutdownOrder) { joinBot(server) } }
+        step("shutdown-bot") { with(shutdownOrder) { joinBot(server, tables) } }
     }
 
     /**
@@ -679,7 +706,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         .getEntitiesOfClass(MahjongRoundInfoEntity::class.java, AABB(table.position).inflate(ROUND_INFO_SEARCH_RADIUS)) { it.managedTableId == table.tableId }
         .firstOrNull()
 
-    /** 記下各桌的牌局進度與日麻桌機器人剩下的決策時間。 */
+    /** 記下各桌的牌局進度、日麻桌機器人剩下的決策時間、坐在等待室的機器人與碰撞檢查用的牌，供第二段比對。 */
     private suspend fun AutotestServerContext.interruptSecondMatch() {
         val riichi = tables.first()
         val tableId = checkNotNull(riichi.tableId)
@@ -713,8 +740,82 @@ internal class AutotestServerRunner(private val koin: Koin) {
             ),
             spawnChunkX = spawn.x,
             spawnChunkZ = spawn.z,
+            collisionTile = checkNotNull(collisionConfig.recordedTile).toString(),
+            waitingSeat = AutotestServerSeatRecord(tableId = checkNotNull(waitingSeat.tableId).toString(), playerId = checkNotNull(waitingSeatBotId).toString()),
         )
         Files.writeString(outputDirectory.resolve(RESTART_JSON), JSON.encodeToString(AutotestServerRestartRecord.serializer(), record))
+    }
+
+    /**
+     * 讓一位機器人在第四張牌桌開房、坐在等待室，並把離線政策改成立即離開，留到關機（不恢復設定）。
+     *
+     * - 先以另一位機器人作對照：它加入同一個等待室後正常離線，依政策立即離開。
+     * - 之後只有開房的機器人留在等待室，關機時被原版中斷；關服造成的離線不套用政策，第二段讀回時席位仍在。
+     *
+     * @param server 目前伺服器。
+     */
+    private suspend fun AutotestServerContext.sitInWaitingRoom(server: MinecraftServer) {
+        val host = AutotestBotPlayer.join(server, waitingSeat.botName)
+        waitingSeatBotId = host.playerId()
+        val tableId = waitingSeat.place(host)
+        if (!check("${waitingSeat.botName} places a table", tableId != null)) return
+        val id = checkNotNull(tableId)
+        if (!check("The waiting seat table location is registered", waitUntil(SYNC_TIMEOUT) { world().tableLocationRegistry.get(id) != null })) return
+        AutotestServerTable.rooms(world()).createFromScreen(id, host)
+        if (!check("${waitingSeat.botName} opens a room", waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(id)?.playerIds?.contains(host.playerId()) == true })) return
+        world().configState.replace(world().configState.current.copy(disconnectedPlayerPolicy = DisconnectedPlayerPolicy.LEAVE_IMMEDIATELY))
+
+        val guest = AutotestBotPlayer.join(server, WAITING_SEAT_GUEST)
+        waitingSeat.approach(guest)
+        AutotestServerTable.rooms(world()).joinFromScreen(id, guest)
+        if (!check("A guest joins the waiting room", waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(id)?.playerIds?.contains(guest.playerId()) == true })) return
+        // 診斷：記下這次離線送到存檔的清理類與業務類處理時，玩家表中是否仍是同一條連線。
+        val disconnects = mutableListOf<String>()
+        val runtime = checkNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
+        runtime.events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect { player ->
+            if (player.uuid == guest.uuid) disconnects += "cleanup(listed=${player.server.playerList.getPlayer(player.uuid)?.let { it.connection === player.connection }})"
+        }
+        runtime.events.onPlayerDisconnect { player -> if (player.uuid == guest.uuid) disconnects += "business(${runtime.admission})" }
+        AutotestBotPlayer.leave(guest)
+        check(
+            name = "A normal disconnect leaves the waiting room immediately",
+            passed = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(id)?.playerIds?.contains(guest.playerId()) == false },
+            detail = "events $disconnects, room ${world().roomRepository.getRoom(id)?.playerIds}, data available ${world().dataStatus.isMahjongAvailable}",
+        )
+        check("The host still sits in the waiting room before shutdown", world().roomRepository.getRoom(id)?.playerIds?.contains(host.playerId()) == true)
+        check("The disconnect policy is to leave immediately before shutdown", world().configState.current.disconnectedPlayerPolicy == DisconnectedPlayerPolicy.LEAVE_IMMEDIATELY)
+        // 排到玩家清單第一位，關服時一定會被原版中斷，再觀察這次離線只送到清理類處理。
+        // 有的載入器對外只給唯讀的玩家清單，改動背後那份可變清單。
+        val players = mutablePlayerList(server)
+        val index = players.indexOf(host)
+        if (!check("The host is in the player list", index >= 0)) return
+        Collections.swap(players, 0, index)
+        with(shutdownOrder) { armFor(host) }
+    }
+
+    /**
+     * 取得玩家表背後那份可變的玩家清單。原版直接回傳它；有的載入器對外改回傳唯讀檢視，這時從欄位中找出同樣內容的可變清單。
+     *
+     * @param server 目前伺服器。
+     * @return 與 `playerList.players` 內容相同、可以改動順序的清單。
+     */
+    private fun mutablePlayerList(server: MinecraftServer): MutableList<ServerPlayer> {
+        val view = server.playerList.players
+        @Suppress("UNCHECKED_CAST") // 玩家表欄位中與檢視內容相同的清單就是玩家清單。
+        return generateSequence<Class<*>>(server.playerList.javaClass) { it.superclass }
+            .flatMap { type -> type.declaredFields.asSequence() }
+            .filter { MutableList::class.java.isAssignableFrom(it.type) }
+            .mapNotNull { field -> field.apply { isAccessible = true }.get(server.playerList) as? MutableList<ServerPlayer> }
+            .firstOrNull { list -> list !== view && list == view && list.javaClass.name.startsWith("java.util.ArrayList") }
+            ?: view as MutableList<ServerPlayer>
+    }
+
+    /** 第二段在任何機器人加入之前確認：關機時仍在線的等待室席位讀回後仍在。 */
+    private suspend fun AutotestServerContext.checkWaitingSeatKept() {
+        val seat = checkNotNull(readRecord()).waitingSeat
+        val room = world().roomRepository.getRoom(Uuid.parse(seat.tableId))
+        check("The waiting room survives the restart", room != null, seat.tableId)
+        check("The seat of the player online at shutdown survives the restart", room?.playerIds?.contains(Uuid.parse(seat.playerId)) == true, "${room?.playerIds}")
     }
 
     /** 第二段開機時立刻取得讀回的牌局與決策時間。 */
@@ -1018,6 +1119,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 旁觀的機器人名稱。它不入座，在房主都離線時確認對局仍然暫停。 */
         private const val SPECTATOR_NAME = "MahjongSpectator"
+
+        /** 加入等待室後正常離線、作為對照的機器人名稱。 */
+        private const val WAITING_SEAT_GUEST = "MahjongSeatGuest"
 
         /** 確認暫停時，對局至少要累計暫停這麼久。 */
         private val PAUSE_HOLD = 3.seconds

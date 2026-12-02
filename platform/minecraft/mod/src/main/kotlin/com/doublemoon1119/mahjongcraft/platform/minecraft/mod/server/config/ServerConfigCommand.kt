@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.forCurrentConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configReloadFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
@@ -32,12 +34,14 @@ import net.minecraft.network.chat.Component
  * @property mahjongTileCollisionService 將有效碰撞設定套用至麻將牌的服務。
  * @property scope 執行設定 reload 的應用協程作用域。
  * @property dispatchers 提供伺服器主執行緒 dispatcher。
+ * @property worldOpen 延後回覆前確認所屬存檔仍就緒。
  */
 class ServerConfigCommand(
     private val configManager: ServerConfigManager,
     private val mahjongTileCollisionService: MahjongTileCollisionService,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
+    private val worldOpen: WorldOpenCheck,
 ) {
     /** 記錄 config 指令執行者與結果。 */
     private val logger = mahjongCraftLogger(ServerConfigCommand::class)
@@ -51,23 +55,33 @@ class ServerConfigCommand(
     internal fun reload(source: CommandSourceStack): Int {
         scope.launch {
             val result = configManager.reload()
-            withContext(dispatchers.main) { reportReload(source, result) }
+            withContext(dispatchers.main) {
+                // 碰撞以目前的有效設定重套，較早完成的重載不會把較新的值蓋回去；文字回覆另外重驗，存檔已不就緒或玩家已離線時不送。
+                when (result) {
+                    is MinecraftServerConfigUpdateResult.Success -> {
+                        mahjongTileCollisionService.applyToLoaded(source.server, configManager.current)
+                        logger.info("Server config reloaded by {}", source.textName)
+                    }
+                    is MinecraftServerConfigUpdateResult.Failure ->
+                        logger.warn("Server config reload requested by {} failed: {}", source.textName, result.message)
+                }
+                if (!worldOpen.isOpen()) return@withContext
+                val recipient = source.forCurrentConnection() ?: return@withContext
+                reportReload(recipient, result)
+            }
         }
         return COMMAND_SUCCESS
     }
 
     /**
-     * 在主執行緒套用碰撞設定並回覆已完成的 reload。
+     * 回覆已完成的 reload。
      *
-     * @param source 發起 reload 的管理員。
+     * @param source 接收回覆的命令來源（玩家來源已換成同一帳號目前的連線）。
      * @param result 完整設定與記錄政策的更新結果。
-     * @return Brigadier 結果碼。
      */
-    private fun reportReload(source: CommandSourceStack, result: MinecraftServerConfigUpdateResult): Int = when (result) {
-        is MinecraftServerConfigUpdateResult.Success -> {
-            mahjongTileCollisionService.applyToLoaded(source.server, result.config)
-            logger.info("Server config reloaded by {}", source.textName)
-            source.sendSuccess(
+    private fun reportReload(source: CommandSourceStack, result: MinecraftServerConfigUpdateResult) {
+        when (result) {
+            is MinecraftServerConfigUpdateResult.Success -> source.sendSuccess(
                 {
                     prefixedConfigMessage(
                         message = Component.translatable(
@@ -79,14 +93,9 @@ class ServerConfigCommand(
                 },
                 false,
             )
-            COMMAND_SUCCESS
-        }
-        is MinecraftServerConfigUpdateResult.Failure -> {
-            logger.warn("Server config reload requested by {} failed: {}", source.textName, result.message)
-            source.sendFailure(
+            is MinecraftServerConfigUpdateResult.Failure -> source.sendFailure(
                 configReloadFailureMessage(Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG), result.message).readableBy(source),
             )
-            COMMAND_FAILURE
         }
     }
 
@@ -119,9 +128,6 @@ class ServerConfigCommand(
 
         /** Brigadier 成功回傳值。 */
         private const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        private const val COMMAND_FAILURE: Int = 0
 
         /**
          * 將 `/mahjongcraft config reload|show` 加入每次建立的指令分派器。

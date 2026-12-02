@@ -50,10 +50,10 @@ internal class AutotestStartupFaultRunner(private val holder: WorldRuntimeHolder
             server.halt(false)
         }
         events.onServerStopping { server ->
-            if (server.isDedicatedServer) update(server) { it.copy(removedAtStopping = holder.find(server) == null, errors = it.errors + AutotestErrorLog.drain()) }
+            if (server.isDedicatedServer) update(server) { it.copy(removedAtStopping = holder.findOwnedBy(server) == null, errors = it.errors + AutotestErrorLog.drain()) }
         }
         events.onServerStopped { server ->
-            if (server.isDedicatedServer) update(server) { it.copy(removedAtStopped = holder.find(server) == null, errors = it.errors + AutotestErrorLog.drain()) }
+            if (server.isDedicatedServer) update(server) { it.copy(removedAtStopped = holder.findOwnedBy(server) == null, errors = it.errors + AutotestErrorLog.drain()) }
         }
     }
 
@@ -89,7 +89,7 @@ internal class AutotestStartupFaultRunner(private val holder: WorldRuntimeHolder
      */
     private fun inject(server: MinecraftServer) {
         val runId = Files.readString(runIdFile(server)).trim()
-        val runtime = holder.find(server)?.takeIf { it.server === server }
+        val runtime = holder.findOwnedBy(server)?.takeIf { it.server === server }
         report = AutotestStartupFaultReport(
             runId = runId,
             injected = true,

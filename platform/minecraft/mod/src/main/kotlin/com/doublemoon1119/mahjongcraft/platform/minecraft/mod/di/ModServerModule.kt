@@ -116,8 +116,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ReachableMahjongTableResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
@@ -134,6 +137,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Entit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongTileSelectionConfirmPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.OrphanedTableCleanupService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ServerTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableCleanupQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
@@ -193,7 +197,7 @@ val modServerModule = module {
     // 程序常駐的座位 provider 只保存查找，每次解析時才以世界找出所屬存檔的乘坐服務。
     single<StoolSeatServiceLookup> {
         val holder = get<WorldRuntimeHolder>()
-        StoolSeatServiceLookup { level -> holder.find(level.server)?.services?.stoolSeatService }
+        StoolSeatServiceLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService }
     }
     single<SeatProviderRegistryImpl>()
     single<MahjongStoolSeatProvider>() bind SeatProvider::class
@@ -204,6 +208,7 @@ val modServerModule = module {
     scope<WorldScope> {
         scoped<MinecraftServer> { checkNotNull(getSource<WorldScopeSource>()).server }
         scoped<WinRoundContinuationResolution> { checkNotNull(getSource<WorldScopeSource>()).winRoundContinuation() }
+        scoped<WorldReplyGate> { WorldReplyGate(source = checkNotNull(getSource<WorldScopeSource>()), holder = get(), dispatchers = get()) } bind WorldOpenCheck::class
         scoped<AiSeatPlacementService>()
 
         scoped<ServerHolder>()
@@ -333,6 +338,21 @@ val modServerModule = module {
         scoped<TablePropRefreshScheduler>()
         scoped<TableSpaceObstructionService>()
         scoped<TablePresentationCleaner>()
+        scoped {
+            ReplacedTableWorldCleanup(
+                clearers = listOf(
+                    get<EntityMahjongDiceRollPresenter>(),
+                    get<EntityMahjongTileWallPresenter>(),
+                    get<EntityMahjongPlayerAreaPresenter>(),
+                    get<EntityTablePropPresenter>(),
+                    get<EntityMahjongRoundInfoPresenter>(),
+                    get<EntityMahjongPlayerInfoPresenter>(),
+                    get<MahjongLobbyInfoPresenter>(),
+                    get<EntityMahjongTileSelectionConfirmPresenter>(),
+                    get<TablePresentationCleaner>(),
+                ),
+            )
+        }
         scoped<BroadcastTableRemovalNotifier>() bind TableRemovalNotifier::class
         scoped<TableStateDelivery>()
         scoped<ServerTableStateDeliveryEnvironment>() bind TableStateDeliveryEnvironment::class

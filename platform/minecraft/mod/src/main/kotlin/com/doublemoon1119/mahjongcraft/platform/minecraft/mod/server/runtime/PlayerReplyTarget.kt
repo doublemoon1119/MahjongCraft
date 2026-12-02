@@ -1,0 +1,64 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import kotlinx.coroutines.withContext
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
+import java.util.UUID
+import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
+
+/**
+ * 一個請求的回覆對象：送出請求的存檔、玩家與收件的連線。只用來送出這個請求的結果，不用於已提交狀態的通知。
+ *
+ * - 實際送出時在伺服器主執行緒重驗：存檔仍就緒且仍是發布中的那一個、玩家目前的連線仍是同一條而且仍接受訊息。
+ * - 同一條連線上重生時照送，送給重生後的玩家物件；重新登入、離線、存檔停止或換代時不送。
+ * - 處理途中每次 suspend 或 I/O 之後都要在送出前再透過它取得玩家，不保留之前取得的玩家物件。
+ *
+ * @property gate 送出請求的存檔的回覆閘門。
+ * @property server 收到請求的伺服器。
+ * @property listener 收件的連線處理器。
+ */
+@MahjongCraftInternalApi
+class PlayerReplyTarget internal constructor(
+    private val gate: WorldReplyGate,
+    private val server: MinecraftServer,
+    private val listener: ServerGamePacketListenerImpl,
+) {
+    /** 建立時記下的玩家 UUID。 */
+    private val javaPlayerId: UUID = listener.player.uuid
+
+    /** 送出請求的玩家。 */
+    val playerId: Uuid = javaPlayerId.toKotlinUuid()
+
+    /**
+     * 取得仍可收到這個請求結果的玩家。必須在伺服器主執行緒呼叫。
+     *
+     * @return 重驗都通過時回傳玩家表中目前的玩家；否則為 null。
+     */
+    fun currentPlayer(): ServerPlayer? {
+        if (!gate.isOpen()) return null
+        return WorldPacketRoutes.currentPlayerOf(server, listener, javaPlayerId)
+    }
+
+    /**
+     * 重驗通過時把結果送給目前的玩家。必須在伺服器主執行緒呼叫。
+     *
+     * @param send 以目前的玩家送出結果。
+     * @return 有送出時為 `true`。
+     */
+    inline fun sendIfCurrent(send: (ServerPlayer) -> Unit): Boolean {
+        val player = currentPlayer() ?: return false
+        send(player)
+        return true
+    }
+
+    /**
+     * 從任何執行緒呼叫：切到伺服器主執行緒重驗，通過時把結果送給目前的玩家。
+     *
+     * @param send 以目前的玩家送出結果。
+     * @return 有送出時為 `true`。
+     */
+    suspend fun send(send: (ServerPlayer) -> Unit): Boolean = withContext(gate.mainDispatcher) { sendIfCurrent(send) }
+}

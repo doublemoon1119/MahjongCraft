@@ -48,13 +48,13 @@ class WorldLifecycleForwardingTest {
         loader.fire("started", runtime.server)
         loader.fire("started", runtime.server)
         loader.fire("stopping", runtime.server)
-        assertSame(runtime, holder.find(runtime.server))
+        assertSame(runtime, holder.findOwnedBy(runtime.server))
         loader.fire("stopping", runtime.server)
         loader.fire("stopped", runtime.server)
         loader.fire("stopped", runtime.server)
 
         assertEquals(listOf("started", "stopping", "stopped", "cleanup"), received)
-        assertNull(holder.find(runtime.server))
+        assertNull(holder.findOwnedBy(runtime.server))
         assertTrue(runtime.resources.isReleased)
     }
 
@@ -78,7 +78,7 @@ class WorldLifecycleForwardingTest {
         loader.fire("stopping", runtime.server)
 
         assertEquals(listOf("started", "stopping"), received)
-        assertSame(runtime, holder.find(runtime.server))
+        assertSame(runtime, holder.findOwnedBy(runtime.server))
         assertTrue(!runtime.resources.isReleased)
     }
 
@@ -147,7 +147,7 @@ class WorldLifecycleForwardingTest {
         loader.fire("stopping", old.server)
 
         assertEquals(emptyList(), received)
-        assertSame(current, holder.find(current.server))
+        assertSame(current, holder.findOwnedBy(current.server))
     }
 
     /**
@@ -171,7 +171,7 @@ class WorldLifecycleForwardingTest {
         assertEquals("stopping 1", failure.message)
         assertEquals(listOf("shared", "compensation"), failure.suppressed.map { it.message })
         assertEquals(listOf("stopping 2", "released 1/2"), received)
-        assertNull(holder.find(runtime.server))
+        assertNull(holder.findOwnedBy(runtime.server))
     }
 
     /** 清理依登記的相反順序執行補償，只執行一次；清理後才登記的補償立即執行。 */
@@ -204,7 +204,7 @@ class WorldLifecycleForwardingTest {
 
         runtime.close(holder, WorldFailures())
 
-        assertNull(holder.find(runtime.server))
+        assertNull(holder.findOwnedBy(runtime.server))
         assertEquals(1, reports.size)
     }
 
@@ -219,7 +219,7 @@ class WorldLifecycleForwardingTest {
 
         old.close(holder, WorldFailures())
 
-        assertSame(current, holder.find(current.server))
+        assertSame(current, holder.findOwnedBy(current.server))
         assertEquals(false, reports.single().removedFromHolder)
     }
 

@@ -272,6 +272,75 @@ class ObserverSnapshotBroadcasterTest {
         assertTrue(sender.sent.isEmpty())
     }
 
+    /** 要求重送後，內容沒變也對那位觀察者重送一次完整內容；其他觀察者不重送，之後也不再重複送出。 */
+    @Test
+    fun `a resend request sends the unchanged snapshot to that observer once`() = runTest {
+        val store = AuthoritativeStateStore()
+        val audience = MutableAudienceSource()
+        val sender = RecordingSender()
+        val broadcaster = broadcaster(store, audience, sender)
+        store.setRoom(room())
+        audience.observers = mapOf(id to setOf(hostId, observerId))
+        broadcaster.broadcast()
+        sender.sent.clear()
+
+        broadcaster.requestResend(observerId)
+        broadcaster.broadcast()
+        broadcaster.broadcast()
+
+        assertEquals(listOf(observerId), sender.sent.map { it.second })
+        assertIs<ObserverSnapshot.OfRoom>(sender.sent.single().third)
+    }
+
+    /**
+     * 同一個觀察者 ID 在桌況與觀察者集合都沒變時再次要求重送（例如同一帳號快速換線）：只有他收到一次對局內容，
+     * 與先前送給他的完全相同，其中自己的手牌每張都看得到、規則選擇帶著自己要輸入的項目；其他參與者與旁觀者不重送。
+     */
+    @Test
+    fun `a resend request for the same observer resends its full own game view`() = runTest {
+        val store = AuthoritativeStateStore()
+        val audience = MutableAudienceSource()
+        val sender = RecordingSender()
+        val broadcaster = broadcaster(store, audience, sender)
+        val base = game().let { game ->
+            game.copy(
+                tableState = game.tableState.copy(
+                    players = game.tableState.players.map { player ->
+                        if (player.id == hostId) player.copy(hand = FakeHandFactory.create(tiles = TENPAI_TILES)) else player
+                    },
+                ),
+            )
+        }
+        val otherId = base.tableState.players.last().id
+        val spectatorId = Uuid.random()
+        val pending = PendingRuleDecision(
+            id = Uuid.random(),
+            timing = RuleDecisionTiming.entries.first(),
+            step = RuleDecisionStep(
+                stepId = "mahjongcraft:test_step",
+                stepIndex = 0,
+                inputSpecsByPlayerId = mapOf(hostId to RuleDecisionInputSpec.Confirmation, otherId to RuleDecisionInputSpec.Confirmation),
+            ),
+        )
+        store.setGame(base.copy(pendingRuleDecision = pending))
+        audience.observers = mapOf(id to setOf(hostId, otherId, spectatorId))
+        broadcaster.broadcast()
+        val initial = sender.sent.associate { (_, observer, snapshot) -> observer to assertIs<ObserverSnapshot.OfGame>(snapshot) }
+        sender.sent.clear()
+
+        broadcaster.requestResend(hostId)
+        broadcaster.broadcast()
+        broadcaster.broadcast()
+
+        val (_, receiver, snapshot) = sender.sent.single()
+        val resent = assertIs<ObserverSnapshot.OfGame>(snapshot)
+        assertEquals(hostId, receiver)
+        assertEquals(initial.getValue(hostId), resent)
+        val ownHand = resent.game.players.single { it.id == hostId }.hand.standingTiles
+        assertTrue(ownHand.isNotEmpty() && ownHand.all { it.tile != null }, "the resent view lost the player's own hand")
+        assertEquals(RuleDecisionInputSpec.Confirmation, resent.ruleDecision?.ownInputSpec)
+    }
+
     /** 內容改變後所有觀察者都收到新內容。 */
     @Test
     fun `a changed room is sent to every observer`() = runTest {

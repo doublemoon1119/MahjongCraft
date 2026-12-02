@@ -5,6 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.fabric.di
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimePlayerContract
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents
@@ -39,12 +40,12 @@ class FabricWorldRuntimeAssemblyTest : WorldRuntimePlayerContract() {
         val level = allocate(ServerLevel::class.java)
         ServerLevel::class.java.getDeclaredField("server").apply { isAccessible = true }.set(level, server)
         val blockEntity = allocate(ChestBlockEntity::class.java)
-        assertNull(holder.find(server))
+        assertNull(holder.findOwnedBy(server))
 
         ServerLifecycleEvents.SERVER_STARTING.invoker().onServerStarting(server)
-        val runtime = assertNotNull(holder.find(server))
+        val runtime = assertNotNull(holder.findOwnedBy(server))
         val loaded = mutableListOf<BlockEntity>()
-        runtime.events.onBlockEntityLoad { entity, _ -> loaded += entity }
+        runtime.events.withEntryKind(WorldEntryKind.COLLECT).onBlockEntityLoad { entity, _ -> loaded += entity }
         ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.invoker().onLoad(blockEntity, level)
 
         assertEquals(listOf<BlockEntity>(blockEntity), loaded)

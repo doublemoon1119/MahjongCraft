@@ -44,7 +44,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import net.minecraft.server.MinecraftServer
 import java.io.IOException
 import java.time.LocalDateTime
@@ -85,7 +86,7 @@ import kotlin.uuid.toJavaUuid
  * - 單步在主執行緒上的耗時超過 [SLOW_STEP_LOG_THRESHOLD] 時，在 log 記下該步最久的 AI 決策情境。
  * - 每秒檢查各桌進行中的 AI 決策，超過 [STUCK_DECISION_LOG_THRESHOLD] 仍未結束就先記下情境。
  *
- * @property environments 建立壓力測試資料環境。
+ * @param environments 建立壓力測試資料環境。
  * @property runtimes 在共用權威來源中建立全 AI 對局。
  * @property scope 執行 tick 工作的應用作用域。
  * @property dispatchers 切換到伺服器主執行緒。
@@ -94,7 +95,7 @@ import kotlin.uuid.toJavaUuid
  * @param failurePolicy 判斷 AI 策略丟出的失敗能否改用固定結果。
  */
 class StressTestController(
-    private val environments: StressTestEnvironmentFactory,
+    environments: StressTestEnvironmentFactory,
     private val runtimes: RegisteredHistoryGenerationRuntimeFactory,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
@@ -129,6 +130,12 @@ class StressTestController(
             historySource.current = value?.historySource
         }
 
+    /** 為新的一輪開啟資料環境。測試在開始任何一輪之前替換。 */
+    internal var openEnvironment: suspend (MinecraftServer, StressHistoryMode) -> StressTestEnvironment? = environments::open
+
+    /** 所屬存檔是否已經開始關服收尾。之後不再開始測試。 */
+    @Volatile private var shuttingDown = false
+
     /** 所屬存檔是否已經撤除。撤除後不再開始測試。 */
     @Volatile private var abandoned = false
 
@@ -137,6 +144,13 @@ class StressTestController(
 
     /** 最近一次已停止的報告。 */
     private var lastReport: StressTestReport? = null
+
+    /**
+     * 讓開始、停止、清除、安全閥觸發的停止與關服時的停止依序執行：檢查、等待資料庫關閉、發布新環境與寫入報告不交錯。
+     *
+     * 關服時關閉資料環境不取這把鎖，改由資料庫只做一次、不需要伺服器執行緒的關閉決定，與進行中的清除得到同一個結果。
+     */
+    private val operations = Mutex()
 
     /** 本 tick 開始的時刻。 */
     private var tickStart = TimeSource.Monotonic.markNow()
@@ -151,7 +165,7 @@ class StressTestController(
     private var started = false
 
     /**
-     * 註冊 tick 量測、逐 tick 推進與伺服器關閉時的清理。
+     * 註冊 tick 量測與逐 tick 推進。關服時的收尾見 [stopForShutdown] 與 [closeEnvironment]。
      *
      * @param events 登記事件用的伺服器事件來源。
      */
@@ -163,17 +177,31 @@ class StressTestController(
             started = true
         }
         events.onServerTickEnd(::onTickEnd)
-        events.onServerStopping {
-            runBlocking {
-                stopRun(StressStopReason.SERVER_STOPPING)
-                environment?.closeAndDelete()
-                environment = null
-            }
-        }
     }
 
     /**
-     * 開始壓力測試。上一輪的壓力測試資料庫會先刪除，寫入模式再重新建立。
+     * 關服時停止執行中的測試，之後不再開始新的一輪。等進行中的開始、停止或清除結束後才停止，在途的開始不會在之後發布新的一輪。
+     */
+    suspend fun stopForShutdown() {
+        shuttingDown = true
+        operations.withLock { stopRun(StressStopReason.SERVER_STOPPING) }
+    }
+
+    /**
+     * 關閉並清掉目前的資料環境；有資料庫時正常關閉後刪除檔案。沒有資料環境時不做事。關服時在 [stopForShutdown] 之後呼叫。
+     *
+     * 呼叫端不再等待時（例如關服收尾逾時），資料庫的關閉與刪除決定在背景照常完成；保留檔案時寫進伺服器日誌。
+     */
+    suspend fun closeEnvironment() {
+        val closing = environment ?: return
+        environment = null
+        closing.closeAndDelete()
+    }
+
+    /**
+     * 開始壓力測試。先等上一輪的壓力測試資料庫做完關閉與刪除的決定，寫入模式再為這一輪建立新的資料庫。
+     *
+     * 上一輪的檔案保留時（見伺服器日誌），那個資料庫可能還在背景關閉，或關閉沒有成功。
      *
      * @param server 執行中的伺服器。
      * @param scenarioId 對局情境識別碼。
@@ -187,13 +215,37 @@ class StressTestController(
         mode: StressTestMode,
         options: StressRunOptions,
         starterId: Uuid?,
+    ): StressTestStartResult = operations.withLock { startLocked(server, scenarioId, mode, options, starterId) }
+
+    /**
+     * [start] 在 [operations] 鎖內的內容。
+     *
+     * @param server 執行中的伺服器。
+     * @param scenarioId 對局情境識別碼。
+     * @param mode 桌數安排。
+     * @param options 節奏、歷史處理方式、卡頓門檻與暖機秒數。
+     * @param starterId 下指令的玩家。
+     * @return 開始的結果。
+     */
+    private suspend fun startLocked(
+        server: MinecraftServer,
+        scenarioId: String,
+        mode: StressTestMode,
+        options: StressRunOptions,
+        starterId: Uuid?,
     ): StressTestStartResult {
+        if (abandoned || shuttingDown) return StressTestStartResult.StorageUnavailable
         if (run != null) return StressTestStartResult.Busy
-        if (abandoned) return StressTestStartResult.StorageUnavailable
         val scenario = HeadlessHistoryScenario.entries.firstOrNull { it.identifier == scenarioId } ?: return StressTestStartResult.InvalidScenario
         environment?.closeAndDelete()
         environment = null
-        val opened = environments.open(server, options.historyMode) ?: return StressTestStartResult.StorageUnavailable
+        // 等待關閉與開啟的期間可能已開始關服；之後不開啟、不發布，開到一半的由這裡關閉。
+        if (abandoned || shuttingDown) return StressTestStartResult.StorageUnavailable
+        val opened = openEnvironment(server, options.historyMode) ?: return StressTestStartResult.StorageUnavailable
+        if (shuttingDown) {
+            opened.closeAndDelete()
+            return StressTestStartResult.StorageUnavailable
+        }
         environment = opened
         lastReport = null
         val timeSeries = openTimeSeries(server, scenario, options.pace, options.historyMode)
@@ -234,7 +286,7 @@ class StressTestController(
      *
      * @return 有停止執行中的測試時為 `true`。
      */
-    suspend fun stop(): Boolean = stopRun(StressStopReason.REQUESTED) != null
+    suspend fun stop(): Boolean = operations.withLock { stopRun(StressStopReason.REQUESTED) != null }
 
     /**
      * 目前或最近一次的報告。從未執行過時為 null。
@@ -244,17 +296,17 @@ class StressTestController(
     fun report(): StressTestReport? = run?.report(running = true, stopReason = null) ?: lastReport
 
     /**
-     * 刪除壓力測試資料庫。測試仍在執行時不刪除。
+     * 關閉並刪除最近一輪的壓力測試資料庫。測試仍在執行時不刪除。
      *
-     * @return 資料庫已刪除、無資料庫可刪，或因測試執行中而未刪除的結果。
+     * @return 已刪除、有檔案保留、無資料庫可刪，或因測試執行中而未刪除的結果。
      */
-    suspend fun clear(): StressTestClearResult {
-        if (run != null) return StressTestClearResult.RUNNING
-        val current = environment ?: return StressTestClearResult.NOTHING_TO_CLEAR
-        current.closeAndDelete()
+    suspend fun clear(): StressTestClearResult = operations.withLock {
+        if (run != null) return@withLock StressTestClearResult.RUNNING
+        val current = environment ?: return@withLock StressTestClearResult.NOTHING_TO_CLEAR
+        val deleted = current.closeAndDelete()
         environment = null
         lastReport = null
-        return StressTestClearResult.CLEARED
+        if (deleted) StressTestClearResult.CLEARED else StressTestClearResult.FILES_KEPT
     }
 
     /**
@@ -299,12 +351,12 @@ class StressTestController(
                     msptMillis = tickStart.elapsedNow().toDouble(DurationUnit.MILLISECONDS),
                     intervalMillis = tickInterval?.toDouble(DurationUnit.MILLISECONDS),
                 )
-                if (stopReason != null) stopRun(stopReason)?.let { report -> notifyStarter(server, current.starterId, report) }
+                if (stopReason != null) stopOwnRun(server, current, stopReason)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                logger.error("Stress test tick failed; stopping the stress test", error)
-                stopRun(StressStopReason.RUN_FAILED)?.let { report -> notifyStarter(server, current.starterId, report) }
+                logger.error("Stress test tick failed; stopping that run if it is still running", error)
+                stopOwnRun(server, current, StressStopReason.RUN_FAILED)
             } finally {
                 processing = false
             }
@@ -312,13 +364,27 @@ class StressTestController(
     }
 
     /**
+     * 安全閥或 tick 失敗時，在 [operations] 鎖內停止 [current]，並把報告送給下指令的玩家。[current] 已經不是執行中的測試
+     * （例如推進途中已被指令停止，又開始了新的一輪）時不做任何事。
+     *
+     * @param server 目前執行的伺服器。
+     * @param current 觸發停止的那一輪。
+     * @param reason 停止原因。
+     */
+    private suspend fun stopOwnRun(server: MinecraftServer, current: StressRun, reason: StressStopReason) {
+        val report = operations.withLock { stopRun(reason, expected = current) } ?: return
+        notifyStarter(server, current.starterId, report)
+    }
+
+    /**
      * 停止執行中的測試並保留報告：剩下的桌從權威來源移除，沒有寫進資料庫的環境一併關閉。沒有執行中的測試時回傳 null。
      *
      * @param reason 停止原因。
-     * @return 停止後的報告。原本沒有執行中的測試時為 null。
+     * @param expected 只在執行中的是這一輪時才停止。null 表示停止目前執行中的任何一輪。
+     * @return 停止後的報告。沒有執行中的測試，或執行中的不是 [expected] 時為 null。
      */
-    private suspend fun stopRun(reason: StressStopReason): StressTestReport? {
-        val current = run ?: return null
+    private suspend fun stopRun(reason: StressStopReason, expected: StressRun? = null): StressTestReport? {
+        val current = run?.takeIf { expected == null || it === expected } ?: return null
         run = null
         val report = current.report(running = false, stopReason = reason)
         current.closeTimeSeries()

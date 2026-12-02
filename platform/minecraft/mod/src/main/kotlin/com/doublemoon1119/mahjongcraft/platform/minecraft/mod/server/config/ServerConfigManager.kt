@@ -1,7 +1,10 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlCodec
@@ -9,14 +12,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 /**
  * 載入器設定目錄與共用 server config codec 之間的檔案 adapter。
@@ -27,6 +33,7 @@ import java.nio.file.Path
  * @property store 原子套用歷史政策的權威交易邊界。
  * @property dispatchers 檔案 I/O 與設定發布的執行緒邊界。
  * @property retentionCoordinator 排序有效設定發布與正在執行的歷史清理。
+ * @property worldOpen 重載在提交點重驗所屬存檔仍就緒；不就緒時不提交。
  */
 class ServerConfigManager(
     private val state: MinecraftServerConfigState,
@@ -35,6 +42,7 @@ class ServerConfigManager(
     private val store: AuthoritativeStateStore,
     private val dispatchers: CoroutineDispatchers,
     private val retentionCoordinator: HistoryRetentionCoordinator,
+    private val worldOpen: WorldOpenCheck,
 ) {
     /** 排序多個 reload，避免先讀取的設定覆蓋後提交的設定。 */
     private val reloadMutex = Mutex()
@@ -104,9 +112,14 @@ class ServerConfigManager(
     }
 
     /**
-     * 重新讀取並原子發布完整設定與記錄政策。檔案錯誤不修改有效值。
+     * 重新讀取設定檔，提交後發布錄製政策、牌譜保留政策與記憶體設定。檔案錯誤不修改有效值。
      *
-     * @return 更新後設定或載入失敗原因。協程取消仍向外傳遞。
+     * - 提交界線：在主執行緒、權威 store 取得鎖之後重驗所屬存檔仍就緒並套用錄製政策。進入主執行緒時也先重驗一次。
+     * - 提交之前（讀檔、等待鎖、重驗失敗）可以取消；重驗失敗時三處都維持原值，回傳失敗。
+     * - 提交之後在同一段主執行緒工作中、沒有暫停點地依序發布：錄製政策、牌譜保留政策、記憶體設定。之後的取消不會留下只發布一部分的狀態。
+     * - 三處在主執行緒上依序寫入，其他執行緒在這段期間可能讀到部分已更新的值。
+     *
+     * @return 更新後設定或載入失敗原因。協程取消仍向外傳遞（提交之後才取消時，三處已經發布）。
      * @throws IllegalStateException 呼叫時尚未綁定伺服器設定位置。
      */
     suspend fun reload(): MinecraftServerConfigUpdateResult = reloadMutex.withLock {
@@ -115,12 +128,18 @@ class ServerConfigManager(
             val config = withContext(dispatchers.io) {
                 codec.decode(Files.readString(attachedLocation.path, StandardCharsets.UTF_8))
             }
-            retentionCoordinator.apply(config.history.retentionPolicy()) {
+            val applied = retentionCoordinator.apply(config.history.retentionPolicy()) { publishRetention ->
                 withContext(dispatchers.main) {
                     check(location == attachedLocation) { "Server config session changed during reload" }
-                    store.applyHistoryRecordingPolicy(config.historyRecordingPolicy()) { state.replace(config) }
+                    val committed = worldOpen.isOpen() && store.applyHistoryRecordingPolicy(config.historyRecordingPolicy(), shouldApply = worldOpen::isOpen)
+                    if (committed) {
+                        publishRetention()
+                        state.replace(config)
+                    }
+                    committed
                 }
             }
+            check(applied) { "The world stopped before the reloaded server config was applied" }
             MinecraftServerConfigUpdateResult.Success(config, createdDefaultFile = false)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -156,22 +175,22 @@ class ServerConfigManager(
     }
 
     /**
-     * 在設定檔缺少時原樣複製隨模組提供的預設範本。
+     * 在設定檔缺少時原樣複製隨模組提供的預設範本，不覆寫既有檔案，也不留下寫到一半的檔案（見 [createFileWithoutOverwrite]）。
+     * 檔案系統不支援安全建立時不建立檔案，這次開啟沿用記憶體中的預設設定。
      *
-     * @return 已建立檔案時為 true。檔案原已存在時為 false。
-     * @throws IllegalStateException 找不到打包的預設範本。
-     * @throws java.io.IOException 建立目錄或複製檔案失敗。
+     * @return 已建立檔案時為 true。檔案原已存在（含另一個開啟先建立）時為 false。
+     * @throws IllegalStateException 找不到打包的預設範本，或檔案系統不支援安全建立。
+     * @throws IOException 建立目錄、寫入暫存檔或發布失敗。
      */
     private fun createDefaultFileIfMissing(): Boolean {
         if (Files.exists(path)) return false
         Files.createDirectories(path.parent)
-        val template = checkNotNull(javaClass.getResourceAsStream(DEFAULT_TEMPLATE_RESOURCE)) {
-            "Missing bundled server config template $DEFAULT_TEMPLATE_RESOURCE"
-        }
-        template.use { input ->
-            Files.copy(input, path)
-        }
-        return true
+        return createFileWithoutOverwrite(target = path, displayPath = displayPath, write = { temp ->
+            val template = checkNotNull(javaClass.getResourceAsStream(DEFAULT_TEMPLATE_RESOURCE)) {
+                "Missing bundled server config template $DEFAULT_TEMPLATE_RESOURCE"
+            }
+            template.use { input -> Files.copy(input, temp, StandardCopyOption.REPLACE_EXISTING) }
+        })
     }
 
     /**

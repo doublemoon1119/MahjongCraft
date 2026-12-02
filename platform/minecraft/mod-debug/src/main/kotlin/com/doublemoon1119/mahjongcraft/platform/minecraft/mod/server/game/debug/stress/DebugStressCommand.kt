@@ -133,6 +133,7 @@ class DebugStressCommand(
         scope.launch(dispatchers.main) {
             when (controller.clear()) {
                 StressTestClearResult.CLEARED -> source.sendSuccess({ stressTestMessage(StressDebugKeys.CLEARED, ChatFormatting.GREEN) }, false)
+                StressTestClearResult.FILES_KEPT -> source.sendFailure(stressTestMessage(StressDebugKeys.FILES_KEPT, ChatFormatting.YELLOW))
                 StressTestClearResult.NOTHING_TO_CLEAR -> source.sendFailure(stressTestMessage(StressDebugKeys.NOTHING_TO_CLEAR, ChatFormatting.RED))
                 StressTestClearResult.RUNNING -> source.sendFailure(stressTestMessage(StressDebugKeys.CLEAR_WHILE_RUNNING, ChatFormatting.RED))
             }

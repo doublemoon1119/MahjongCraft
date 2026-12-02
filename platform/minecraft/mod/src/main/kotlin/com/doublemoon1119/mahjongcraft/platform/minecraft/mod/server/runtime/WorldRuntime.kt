@@ -24,12 +24,52 @@ class WorldRuntime(
     val events: WorldServerEvents = WorldServerEvents(),
     val packets: WorldPacketHandlers = WorldPacketHandlers(),
 ) {
+    /** 組裝時附加的關服收尾步驟。 */
+    internal val stopSteps = WorldStopSteps()
+
     /** 生命週期事件的轉送狀態。只由 [WorldEventRouter] 在伺服器主執行緒讀寫。 */
     internal val lifecycle = WorldLifecycleState()
 
+    /** 目前的准入階段。只由生命週期轉送與清理在伺服器主執行緒推進，不會倒退；任何執行緒都可以讀。 */
+    @Volatile
+    var admission: WorldAdmission = WorldAdmission.EARLY
+        private set
+
     /**
-     * 清理這次開啟：從 [holder] 撤除自己，再釋放 [resources]。
+     * 這次開啟的權威資料是否已成功載入。started 內權威狀態接上成功時設為 `true`，之後不再改變，停止期間也保留。
      *
+     * 停止期間的資料狀態會被清空，清空後「沒有錯誤」不代表資料可用，所以停止期間的判斷改看這個值：載入失敗或尚未載入時為 `false`。
+     */
+    @Volatile
+    var authorityLoaded: Boolean = false
+        private set
+
+    /** 記下這次開啟的權威資料已成功載入。只在 started 內呼叫一次。 */
+    internal fun markAuthorityLoaded() {
+        authorityLoaded = true
+    }
+
+    /**
+     * 判斷目前的准入階段是否收到某種入口。每次呼叫都重新讀取階段。
+     *
+     * @param kind 入口的種類。
+     * @return 收到時為 `true`。
+     */
+    fun admits(kind: WorldEntryKind): Boolean = admission.admits(kind)
+
+    /**
+     * 推進准入階段。只往後推進；目標在目前階段之前或相同時不變。
+     *
+     * @param next 要推進到的階段。
+     */
+    internal fun advanceAdmission(next: WorldAdmission) {
+        if (next > admission) admission = next
+    }
+
+    /**
+     * 清理這次開啟：先封閉准入，再從 [holder] 撤除自己，最後釋放 [resources]。
+     *
+     * - 准入一律先設為 [WorldAdmission.CLEANED]，不論 [holder] 是否已換成別的執行環境、這次呼叫是否重入。
      * - 每次呼叫都撤除：已清理的執行環境仍在 [holder] 時也撤除，不會一直佔著發布槽。已被取代時不撤除別人。
      * - [resources] 只釋放一次；之後的呼叫只做撤除。
      *
@@ -37,6 +77,7 @@ class WorldRuntime(
      * @param failures 收集失敗的地方；每一步的失敗都記在這裡，不中斷後面的步驟。
      */
     internal fun close(holder: WorldRuntimeHolder, failures: WorldFailures) {
+        advanceAdmission(WorldAdmission.CLEANED)
         var removed = false
         failures.attempt { removed = holder.clear(this) }
         if (resources.isReleased) return

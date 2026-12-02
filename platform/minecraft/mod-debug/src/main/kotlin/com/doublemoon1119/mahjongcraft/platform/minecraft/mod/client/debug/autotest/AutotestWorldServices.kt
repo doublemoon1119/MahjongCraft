@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
@@ -21,7 +22,7 @@ internal object AutotestWorldServices {
     /**
      * 取得整合伺服器所屬存檔的執行環境。
      *
-     * @return 執行環境。沒有開啟中的單人世界時丟例外。
+     * @return 執行環境。沒有開啟中的單人世界，或它的執行環境尚未就緒或已開始停止時丟例外。
      */
     fun runtime(): WorldRuntime {
         val server = checkNotNull(Minecraft.getInstance().singleplayerServer) { "No singleplayer server is running" }
@@ -31,23 +32,23 @@ internal object AutotestWorldServices {
     /**
      * 取得整合伺服器所屬存檔的伺服器端服務。
      *
-     * @return 伺服器端服務。沒有開啟中的單人世界時丟例外。
+     * @return 伺服器端服務。沒有開啟中的單人世界，或它的執行環境尚未就緒或已開始停止時丟例外。
      */
     fun services(): WorldEntryServices = runtime().services
 
     /**
-     * 以排程時捕捉的伺服器呼叫 [WorldRuntimeHolder.find]，取得目前發布的執行環境。
+     * 以排程時捕捉的伺服器呼叫 [WorldRuntimeHolder.find]，取得收業務入口的執行環境。
      *
      * @param server 排程時捕捉的伺服器。
-     * @return 執行環境。沒有開啟中的存檔時丟例外。
+     * @return 執行環境。沒有開啟、尚未就緒或已開始停止時丟例外。
      */
-    fun runtime(server: MinecraftServer): WorldRuntime = checkNotNull(GlobalContext.get().get<WorldRuntimeHolder>().find(server)) { "No world runtime is open" }
+    fun runtime(server: MinecraftServer): WorldRuntime = checkNotNull(GlobalContext.get().get<WorldRuntimeHolder>().find(server, WorldEntryKind.BUSINESS)) { "No world runtime is open" }
 
     /**
      * 取得 [runtime] 以同一個伺服器查到的執行環境的伺服器端服務。
      *
      * @param server 排程時捕捉的伺服器。
-     * @return 伺服器端服務。沒有開啟中的存檔時丟例外。
+     * @return 伺服器端服務。沒有開啟、尚未就緒或已開始停止時丟例外。
      */
     fun services(server: MinecraftServer): WorldEntryServices = runtime(server).services
 }

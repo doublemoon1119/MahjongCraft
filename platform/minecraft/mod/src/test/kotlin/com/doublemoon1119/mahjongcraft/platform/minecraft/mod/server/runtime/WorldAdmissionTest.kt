@@ -1,0 +1,239 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableStructureBlock
+import net.minecraft.SharedConstants
+import net.minecraft.core.BlockPos
+import net.minecraft.server.Bootstrap
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.level.BlockGetter
+import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.state.BlockBehaviour
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.block.state.StateHolder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+/**
+ * 驗證准入階段：各階段收到的入口種類、三種查找、生命週期推進階段的時機、逐監聽器的判斷與麻將桌的破壞否決。
+ */
+class WorldAdmissionTest {
+    /** 發布槽。 */
+    private val holder = WorldRuntimeHolder()
+
+    /** 事件路由。 */
+    private val router = WorldEventRouter(holder)
+
+    /** 記錄向載入器登記的監聽器。 */
+    private val loader = RecordingServerEvents().also(router::install)
+
+    /** 早期只收集類、就緒全部、停止只清理類、已清理都不收。 */
+    @Test
+    fun `each admission admits its entry kinds`() {
+        val expected = mapOf(
+            WorldAdmission.EARLY to setOf(WorldEntryKind.COLLECT),
+            WorldAdmission.READY to WorldEntryKind.entries.toSet(),
+            WorldAdmission.STOPPING to setOf(WorldEntryKind.CLEANUP),
+            WorldAdmission.CLEANED to emptySet(),
+        )
+        expected.forEach { (admission, kinds) ->
+            assertEquals(kinds, WorldEntryKind.entries.filter(admission::admits).toSet(), "$admission")
+        }
+    }
+
+    /** 一般查找依階段與伺服器實例；生命週期與開啟的查找不看階段；別的伺服器一律找不到。 */
+    @Test
+    fun `general lookups depend on the admission while lifecycle lookups do not`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val other = WorldRuntimeTestSupport.server()
+        holder.publish(runtime)
+
+        assertSame(runtime, holder.find(runtime.server, WorldEntryKind.COLLECT))
+        assertNull(holder.find(runtime.server, WorldEntryKind.BUSINESS))
+        runtime.advanceAdmission(WorldAdmission.STOPPING)
+        assertNull(holder.find(runtime.server, WorldEntryKind.COLLECT))
+        assertSame(runtime, holder.find(runtime.server, WorldEntryKind.CLEANUP))
+        assertSame(runtime, holder.findOwnedBy(runtime.server))
+        assertSame(runtime, holder.currentForOpening())
+        assertNull(holder.find(other, WorldEntryKind.CLEANUP))
+        assertNull(holder.findOwnedBy(other))
+    }
+
+    /** 階段只往後推進，不會倒退。 */
+    @Test
+    fun `admission never moves backwards`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.STOPPING)
+
+        runtime.advanceAdmission(WorldAdmission.READY)
+
+        assertEquals(WorldAdmission.STOPPING, runtime.admission)
+    }
+
+    /** started 的監聽器都成功時就緒；之後的停止通知立即推進到停止，清理後是已清理。 */
+    @Test
+    fun `a successful start becomes ready and a stop notice closes general entries at once`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val seenDuringStopping = mutableListOf<WorldAdmission>()
+        runtime.events.onServerStopping { seenDuringStopping += runtime.admission }
+        holder.publish(runtime)
+
+        loader.fire("started", runtime.server)
+        assertEquals(WorldAdmission.READY, runtime.admission)
+        loader.fire("stopping", runtime.server)
+        loader.fire("stopped", runtime.server)
+
+        assertEquals(listOf(WorldAdmission.STOPPING), seenDuringStopping)
+        assertEquals(WorldAdmission.CLEANED, runtime.admission)
+    }
+
+    /** started 的監聽器拋出例外時不就緒，例外照常往外傳。 */
+    @Test
+    fun `a failing started listener never becomes ready`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        runtime.events.onServerStarted { error("started failed") }
+        holder.publish(runtime)
+
+        runCatching { loader.fire("started", runtime.server) }
+
+        assertEquals(WorldAdmission.EARLY, runtime.admission)
+        assertNull(holder.find(runtime.server, WorldEntryKind.BUSINESS))
+    }
+
+    /** started 轉送中收到 stopping、只收到 stopped（含監聽器內重入）時都直接停止，不經就緒。 */
+    @Test
+    fun `stop notices during or without started skip the ready admission`() {
+        val reentrant = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val seen = mutableListOf<WorldAdmission>()
+        reentrant.events.onServerStarted { server ->
+            loader.fire("stopping", server)
+            seen += reentrant.admission
+        }
+        holder.publish(reentrant)
+        loader.fire("started", reentrant.server)
+        assertEquals(listOf(WorldAdmission.STOPPING), seen)
+        assertFalse(reentrant.admits(WorldEntryKind.BUSINESS))
+        reentrant.close(holder, WorldFailures())
+
+        val stoppedOnly = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val seenStopping = mutableListOf<WorldAdmission>()
+        stoppedOnly.events.onServerStopping { seenStopping += stoppedOnly.admission }
+        holder.publish(stoppedOnly)
+        loader.fire("stopped", stoppedOnly.server)
+        assertEquals(listOf(WorldAdmission.STOPPING), seenStopping)
+        assertEquals(WorldAdmission.CLEANED, stoppedOnly.admission)
+    }
+
+    /** 清理一律先封閉准入，即使發布槽已經換成別的執行環境。 */
+    @Test
+    fun `closing a replaced runtime still seals its admission`() {
+        val old = WorldRuntimeTestSupport.runtime()
+        holder.publish(WorldRuntimeTestSupport.runtime())
+
+        old.close(holder, WorldFailures())
+
+        assertEquals(WorldAdmission.CLEANED, old.admission)
+    }
+
+    /** 同一批監聽器中途觸發停止時，之後的業務監聽器不執行，清理監聽器照常。 */
+    @Test
+    fun `listeners after a synchronous stop follow the new admission`() {
+        val runtime = WorldRuntimeTestSupport.runtime()
+        val received = mutableListOf<String>()
+        runtime.events.onServerTickEnd { server ->
+            received += "first"
+            loader.fire("stopping", server)
+        }
+        runtime.events.onServerTickEnd { received += "business" }
+        runtime.events.withEntryKind(WorldEntryKind.CLEANUP).onServerTickEnd { received += "cleanup" }
+        holder.publish(runtime)
+        loader.fire("started", runtime.server)
+
+        loader.fire("tickEnd", runtime.server)
+
+        assertEquals(listOf("first", "cleanup"), received)
+    }
+
+    /** 舊伺服器晚到的一般事件不送進目前的執行環境。 */
+    @Test
+    fun `late events of an old server never reach the current runtime`() {
+        val current = WorldRuntimeTestSupport.runtime()
+        val received = mutableListOf<String>()
+        current.events.onServerTickEnd { received += "tick" }
+        current.events.withEntryKind(WorldEntryKind.CLEANUP).onServerTickEnd { received += "cleanup" }
+        holder.publish(current)
+
+        loader.fire("tickEnd", WorldRuntimeTestSupport.server())
+
+        assertTrue(received.isEmpty())
+    }
+
+    /** 不在就緒時，玩家破壞麻將桌的任何部位一律拒絕，不詢問監聽器；其他方塊照監聽器的結果。 */
+    @Test
+    fun `breaking a table is refused outside ready while other blocks keep their result`() {
+        bootstrap()
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val asked = mutableListOf<String>()
+        runtime.events.onBeforePlayerBreakBlock { _, _, _, _ ->
+            asked += "business"
+            true
+        }
+        holder.publish(runtime)
+        val level = WorldRuntimeTestSupport.level(runtime.server)
+        val player = WorldRuntimeTestSupport.allocate(ServerPlayer::class.java)
+
+        assertFalse(router.beforePlayerBreakBlock(level, player, BlockPos.ZERO, tablePart()))
+        assertTrue(router.beforePlayerBreakBlock(level, player, BlockPos.ZERO, Blocks.STONE.defaultBlockState()))
+        assertTrue(asked.isEmpty())
+
+        runtime.advanceAdmission(WorldAdmission.READY)
+        assertTrue(router.beforePlayerBreakBlock(level, player, BlockPos.ZERO, tablePart()))
+        assertEquals(listOf("business"), asked)
+    }
+
+    /** 就緒時監聽器全部允許，但途中觸發了停止：回傳允許前再確認，麻將桌仍被拒絕。 */
+    @Test
+    fun `a stop triggered while asking listeners still refuses a table`() {
+        bootstrap()
+        val runtime = WorldRuntimeTestSupport.runtime()
+        runtime.events.onBeforePlayerBreakBlock { level, _, _, _ ->
+            loader.fire("stopping", level.server)
+            true
+        }
+        holder.publish(runtime)
+        val level = WorldRuntimeTestSupport.level(runtime.server)
+        val player = WorldRuntimeTestSupport.allocate(ServerPlayer::class.java)
+
+        assertFalse(router.beforePlayerBreakBlock(level, player, BlockPos.ZERO, tablePart()))
+    }
+
+    /** 原版方塊註冊需要先初始化。 */
+    private fun bootstrap() {
+        SharedConstants.tryDetectVersion()
+        Bootstrap.bootStrap()
+    }
+
+    /**
+     * 建立一個屬於麻將桌結構的方塊狀態。方塊與狀態都略過建構子配置（註冊表已凍結，不能建立新方塊），只用來辨認型別。
+     *
+     * @return 方塊狀態。
+     */
+    private fun tablePart(): BlockState {
+        val state = WorldRuntimeTestSupport.allocate(BlockState::class.java)
+        WorldRuntimeTestSupport.put(state, StateHolder::class.java, "owner", WorldRuntimeTestSupport.allocate(TablePart::class.java))
+        return state
+    }
+
+    /** 只用來辨認型別的麻將桌結構方塊。 */
+    private class TablePart(properties: BlockBehaviour.Properties) :
+        Block(properties),
+        MahjongTableStructureBlock {
+        override fun mahjongTableControllerPos(world: BlockGetter, pos: BlockPos, state: BlockState): BlockPos? = null
+    }
+}
