@@ -137,6 +137,7 @@ internal class AutotestClientRunner(
             sounds = emptyList(),
             error = null,
             timings = emptyList(),
+            replays = emptyList(),
         )
     }
 
@@ -190,6 +191,7 @@ internal class AutotestClientRunner(
             sounds = AutotestRuntime.drainSounds().map { AutotestSoundRecord(it.soundId, it.at.inWholeMilliseconds) },
             error = error?.stackTraceToString(),
             timings = context.timings.toList(),
+            replays = emptyList(),
         )
         running = null
         logger.info("Autotest step {} {}", step.id, if (passed) "passed" else "failed")
@@ -244,7 +246,7 @@ internal class AutotestClientRunner(
          * @param id 步驟識別碼。
          * @return 略過的結果。
          */
-        fun skipped(id: String) = AutotestStepResult(id, AutotestStatus.SKIPPED, 0, emptyList(), emptyList(), emptyList(), null, emptyList())
+        fun skipped(id: String) = AutotestStepResult(id, AutotestStatus.SKIPPED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
 
         /**
          * 遊戲關閉時正在執行的步驟。
@@ -252,6 +254,6 @@ internal class AutotestClientRunner(
          * @param id 步驟識別碼。
          * @return 中止的結果。
          */
-        fun abortedStep(id: String) = AutotestStepResult(id, AutotestStatus.ABORTED, 0, emptyList(), emptyList(), emptyList(), null, emptyList())
+        fun abortedStep(id: String) = AutotestStepResult(id, AutotestStatus.ABORTED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
     }
 }

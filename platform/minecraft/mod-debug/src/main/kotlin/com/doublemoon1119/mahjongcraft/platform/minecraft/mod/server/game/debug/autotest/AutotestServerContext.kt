@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -14,6 +15,9 @@ internal class AutotestServerContext {
 
     /** 這個步驟量到的耗時分布，依加入順序。 */
     val timings = mutableListOf<AutotestTiming>()
+
+    /** 這個步驟封存的牌譜指紋，依加入順序。 */
+    val replays = mutableListOf<AutotestReplayFingerprint>()
 
     /**
      * 記錄一項檢查。

@@ -27,8 +27,9 @@ class AutotestReportMarkdownTest {
                     sounds = listOf(AutotestSoundRecord("minecraft:ui.button.click", 120)),
                     error = "java.lang.IllegalStateException: boom",
                     timings = listOf(AutotestTiming("riichi", mapOf("presentingTicks" to 12L, "sampledTicks" to 40L))),
+                    replays = listOf(AutotestReplayFingerprint("mahjongcraft:riichi", 0, 1, "ab".repeat(32), 120, "replays/riichi-0.json")),
                 ),
-                AutotestStepResult("screens", AutotestStatus.SKIPPED, 0, emptyList(), emptyList(), emptyList(), null, emptyList()),
+                AutotestStepResult("screens", AutotestStatus.SKIPPED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList()),
             ),
         )
 
@@ -42,6 +43,7 @@ class AutotestReportMarkdownTest {
         assertContains(markdown, "120 ms `minecraft:ui.button.click`")
         assertContains(markdown, "java.lang.IllegalStateException: boom")
         assertContains(markdown, "Timings:\n- riichi: presentingTicks 12, sampledTicks 40")
+        assertContains(markdown, "Replays:\n- `mahjongcraft:riichi` match 0: 120 transactions, sha256 `${"ab".repeat(32)}` ([replays/riichi-0.json](replays/riichi-0.json))")
         assertFalse(markdown.contains("## screens"))
     }
 
@@ -57,6 +59,7 @@ class AutotestReportMarkdownTest {
             sounds = emptyList(),
             error = null,
             timings = listOf(AutotestTiming("riichi", mapOf("sampledTicks" to 40L, "endedAtMillis" to 1_000L))),
+            replays = listOf(AutotestReplayFingerprint("mahjongcraft:riichi", 0, 1, "ab".repeat(32), 120, "replays/riichi-0.json")),
         )
         val report = AutotestReport(
             target = "minecraft_v1.21.1_neoforge",

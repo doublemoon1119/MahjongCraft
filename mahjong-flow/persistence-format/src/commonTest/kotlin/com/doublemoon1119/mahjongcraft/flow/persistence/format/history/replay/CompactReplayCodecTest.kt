@@ -307,6 +307,45 @@ class CompactReplayCodecTest {
         assertEquals("Aborted matches cannot be archived as complete replays", error.message)
     }
 
+    /** 逐局解碼與逐交易解碼內容一致，並另外提供開局投影與開局牌種；header 依初始座位列出玩家與 AI 策略。 */
+    @Test
+    fun `rounds and header decode the opening and the players`() {
+        val base = GameInitializer.initialize(
+            id = Uuid.random(),
+            playerIds = List(4) { Uuid.random() },
+            module = RiichiRuleModule("test:riichi", RiichiRuleConfig()),
+            randomness = testRoundRandomness(),
+        ).tableState
+        val state = base.copy(players = base.players.reversed())
+        val aiPlayer = state.players.single { it.initialSeatIndex == 2 }.id
+        val matchId = Uuid.random()
+        val events = listOf(
+            HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), mapOf(aiPlayer to "test:ai"))),
+            HistoryOutboxEvent(matchId, state.id, 1, 2, 2, 400, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
+            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 500, null, HistoryFact.ReturnedToRoom),
+        )
+        val registries = bundledPersistenceRegistries()
+        val document = CompactReplayCodec.encodeCompact(
+            events = events,
+            mapper = HistoryRecordingPersistenceMapper(registries),
+            registries = registries,
+            presentationNotes = ReplayPresentationNotes.NONE,
+        )
+
+        val rounds = CompactReplayCodec.decodeRounds(document)
+        val header = CompactReplayCodec.decodeHeader(document, matchId)
+
+        assertEquals(CompactReplayCodec.decodeCompact(document), rounds.map { it.transactions })
+        val round = rounds.single()
+        assertEquals(1, round.number)
+        assertEquals(round.initial, round.transactions.first().projection)
+        assertTrue(round.openingTileTypes.isNotEmpty())
+        assertTrue(round.openingTileTypes.all { it in header.tileTypes.indices })
+        assertEquals(state.players.sortedBy { it.initialSeatIndex }.map { it.id }, header.players.map { it.id })
+        assertEquals(listOf(null, null, "test:ai", null), header.players.map { it.aiStrategyKey })
+        assertFailsWith<IllegalArgumentException> { CompactReplayCodec.decodeHeader(document, Uuid.random()) }
+    }
+
     /** 規則設定解碼只展開 header，不需要解碼任何局內交易。 */
     @Test
     fun `rule settings decode uses header only`() {

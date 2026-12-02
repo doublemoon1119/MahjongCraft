@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedLi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
@@ -38,6 +39,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryReplayDocumentRead
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
@@ -49,11 +52,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
@@ -545,7 +550,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             }
             if (accelerationRequested && !accelerateUntilReturned(server, tables.map { it to games.getValue(it.rule) }, label = "first match")) return@profiled
             try {
-                waitForMatchesToFinish(games)
+                waitForMatchesToFinish(games, matchIndex = 0)
             } finally {
                 sprint?.let {
                     activeSprint = null
@@ -1043,7 +1048,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val started = games.mapValues { checkNotNull(it.value) }
         profiled(tables.map { it to started.getValue(it.rule) }) {
             if (accelerationRequested && !accelerateUntilReturned(worldTest().server, tables.map { it to started.getValue(it.rule) }, label = "resumed matches")) return@profiled
-            waitForMatchesToFinish(started)
+            waitForMatchesToFinish(started, matchIndex = 1)
         }
         recordOutcomes(started, expectedReason = null)
     }
@@ -1097,9 +1102,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val configured = waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(world(), tableId, config) }
         if (!check("The ${table.rule} room plays an East round with a $INACTIVE_BASE_TIME decision time", configured)) return
         val guests = INACTIVE_GUEST_NAMES.map { name -> AutotestBotPlayer.join(server, name).also(table::approach) }
-        guests.forEach { AutotestServerTable.rooms(world()).joinFromScreen(tableId, it) }
-        val joined = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.humanPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
-        if (!check("Two more bots join the ${table.rule} room", joined)) return
+        // 逐一加入並等到進房，座位順序才固定，各次執行的牌譜可以比對。
+        for ((name, guest) in INACTIVE_GUEST_NAMES.zip(guests)) {
+            AutotestServerTable.rooms(world()).joinFromScreen(tableId, guest)
+            val joined = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.humanPlayerIds?.contains(guest.playerId()) == true }
+            if (!check("$name joins the ${table.rule} room", joined)) return
+        }
         guests.forEach { AutotestServerTable.rooms(world()).ready(it) }
         val ready = waitUntil(SYNC_TIMEOUT) { world().roomRepository.getRoom(tableId)?.readyPlayerIds?.containsAll(guests.map { it.playerId() }) == true }
         if (!check("The joined bots are ready", ready)) return
@@ -1131,7 +1139,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
                     detail = "${event.completion} ${event.reasonId}; rounds $activityByRound",
                 )
-                check("The ${table.rule} match is archived", waitForArchive(game.matchId))
+                if (check("The ${table.rule} match is archived", waitForArchive(game.matchId))) recordReplay(table, game, matchIndex = 2)
             }
         }
     }
@@ -1194,16 +1202,73 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 等各桌這一場打完回到房間，並封存進牌譜。
+     * 等各桌這一場打完回到房間，並封存進牌譜，再記下各場牌譜的指紋。
      *
      * @param games 各規則開局時的牌局。
+     * @param matchIndex 各桌的第幾場對局，從 0 起算。
      */
-    private suspend fun AutotestServerContext.waitForMatchesToFinish(games: Map<String, Game>) {
+    private suspend fun AutotestServerContext.waitForMatchesToFinish(games: Map<String, Game>, matchIndex: Int) {
         for (table in tables) {
             val game = games.getValue(table.rule)
             val finished = waitUntil(MATCH_TIMEOUT) { AutotestServerTable.isWaitingRoom(world(), game.id) }
             if (!check("The ${table.rule} match finishes and returns to the room", finished)) continue
-            check("The ${table.rule} match is archived", waitForArchive(game.matchId))
+            if (check("The ${table.rule} match is archived", waitForArchive(game.matchId))) recordReplay(table, game, matchIndex)
+        }
+    }
+
+    /**
+     * 讀出一場已封存的牌譜，整理後寫進報告資料夾，並把指紋加進這一步的報告。讀不到、解不開或寫不出時記為失敗並寫明原因，
+     * 不留下寫到一半的檔案。sprint 試驗會改變牌局，比對沒有意義，不記錄。
+     *
+     * @param table 牌桌。
+     * @param game 這一場開局時的牌局。
+     * @param matchIndex 這張牌桌的第幾場對局，從 0 起算。
+     */
+    private suspend fun AutotestServerContext.recordReplay(table: AutotestServerTable, game: Game, matchIndex: Int) {
+        if (sprintTrial) return
+        val name = "The ${table.rule} replay fingerprint is recorded"
+        val writer = world().historyWriter
+        val sessionId = writer.currentSessionId ?: return run { check(name, false, "no history session") }
+        var read: HistoryManagementResult<HistoryReplayDocumentRead>? = null
+        // 另一項歷史管理工作進行中時回傳忙碌，在同步時限內重試。
+        waitUntil(SYNC_TIMEOUT) {
+            read = writer.replayDocument(game.matchId, REPLAY_MAXIMUM_BYTES, sessionId)
+            read !is HistoryManagementResult.Busy
+        }
+        val document = when (val result = read) {
+            is HistoryManagementResult.Success -> when (val value = result.value) {
+                is HistoryReplayDocumentRead.Found -> value.document
+                else -> return run { check(name, false, "read $value after the archive receipt") }
+            }
+            else -> return run { check(name, false, "history management returned $result") }
+        }
+        val file = "$REPLAY_FOLDER/${table.rule.replace(':', '-').replace('/', '-')}-$matchIndex.json"
+        val path = outputDirectory.resolve(file)
+        // 寫到一半失敗、或寫完後還沒登錄指紋就被取消時，不留下沒有登錄的檔案。
+        var registered = false
+        try {
+            val recorded = withContext(Dispatchers.IO) {
+                Files.createDirectories(path.parent)
+                val written = Files.newBufferedWriter(path).use { out -> AutotestReplayNormalizer.write(document, game.matchId, out, NORMALIZED_REPLAY_MAXIMUM_CHARS) }
+                AutotestReplayFingerprint(
+                    rule = table.rule,
+                    matchIndex = matchIndex,
+                    normalization = AutotestReplayNormalizer.VERSION,
+                    sha256 = written.sha256,
+                    transactionCount = written.transactionCount,
+                    file = file,
+                )
+            }
+            replays += recorded
+            registered = true
+            check(name, true, "${recorded.transactionCount} transactions, sha256 ${recorded.sha256}")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            check(name, false, "${failure::class.simpleName}: ${failure.message}")
+        } finally {
+            // 刪不掉時只記錄，不取代原本的失敗或取消。
+            if (!registered) runCatching { Files.deleteIfExists(path) }.onFailure { logger.warn("Could not delete the unregistered replay file {}", path, it) }
         }
     }
 
@@ -1364,6 +1429,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
         /** 等伺服器處理房間操作的最長時間。 */
         private val SYNC_TIMEOUT = 30.seconds
 
+        /** 報告資料夾中存放整理後牌譜的子資料夾。 */
+        private const val REPLAY_FOLDER = "replays"
+
+        /** 讀取一場牌譜時允許的解壓後大小。測試的單場牌譜在 1 MB 以內。 */
+        private const val REPLAY_MAXIMUM_BYTES = 8 * 1024 * 1024
+
+        /** 一場整理後牌譜的字元數上限。測試的單場整理後約 1 MB 以內。 */
+        private const val NORMALIZED_REPLAY_MAXIMUM_CHARS = 32L * 1024 * 1024
+
         /** 等一場打完或等到指定狀態的最長時間。 */
         private val MATCH_TIMEOUT = 15.minutes
 
@@ -1416,6 +1490,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             sounds = emptyList(),
             error = error?.stackTraceToString(),
             timings = context.timings.toList(),
+            replays = context.replays.toList(),
         )
     }
 }

@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.pa
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -469,6 +470,31 @@ class HistoryOutboxWriter(
                 null
             }
         }.toMap()
+    }
+
+    /**
+     * 讀取一場已封存的牌譜文件，不解碼內容。
+     *
+     * @param matchId 欲讀取的對局識別碼。
+     * @param maximumBytes 允許載入與解析的牌譜解壓後 UTF-8 位元組上限。
+     * @param sessionId 呼叫端捕捉的存檔 session。
+     * @return 牌譜文件或讀不到的原因，或受管理邊界限制的失敗結果。
+     */
+    @MahjongCraftInternalApi
+    suspend fun replayDocument(
+        matchId: Uuid,
+        maximumBytes: Int,
+        sessionId: Uuid,
+    ): HistoryManagementResult<HistoryReplayDocumentRead> = manage(sessionId) { activeDatabase, _ ->
+        when (val read = activeDatabase.readReplayPayload(matchId.toString(), maximumBytes)) {
+            HistoryReplayPayloadRead.Missing -> HistoryReplayDocumentRead.Missing
+            HistoryReplayPayloadRead.TooLarge -> HistoryReplayDocumentRead.TooLarge
+            is HistoryReplayPayloadRead.Unreadable -> HistoryReplayDocumentRead.Unreadable
+            is HistoryReplayPayloadRead.Found -> when (val parsed = parseBoundedReplayJson(read.payload, ReplayJsonParseLimits(maximumUtf8Bytes = maximumBytes))) {
+                is ReplayReadResult.Success -> HistoryReplayDocumentRead.Found(parsed.value)
+                else -> HistoryReplayDocumentRead.Unparseable
+            }
+        }
     }
 
     /**

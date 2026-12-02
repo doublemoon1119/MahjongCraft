@@ -33,6 +33,7 @@ internal data class AutotestReport(
  * @property sounds 步驟期間被攔下的聲音播放要求。
  * @property error 使步驟中斷的錯誤與堆疊。沒有時為 null。
  * @property timings 步驟期間的量測值（耗時、次數與時刻），供分析等待花在哪裡；不影響步驟結果。沒有量測時為空。
+ * @property replays 步驟中封存的牌譜指紋，供不同次執行逐場比對。沒有時為空。
  */
 @Serializable
 internal data class AutotestStepResult(
@@ -44,6 +45,7 @@ internal data class AutotestStepResult(
     val sounds: List<AutotestSoundRecord>,
     val error: String?,
     val timings: List<AutotestTiming>,
+    val replays: List<AutotestReplayFingerprint>,
 )
 
 /**
@@ -54,6 +56,26 @@ internal data class AutotestStepResult(
  */
 @Serializable
 internal data class AutotestTiming(val name: String, val values: Map<String, Long>)
+
+/**
+ * 一場封存牌譜的指紋：去掉每次執行都會不同的部分後的內容雜湊。
+ *
+ * @property rule 牌桌的規則識別碼。
+ * @property matchIndex 這張牌桌的第幾場對局，從 0 起算。
+ * @property normalization 去掉執行差異的規則版本；版本不同的指紋不能比較。
+ * @property sha256 處理後內容的 SHA-256，十六進位小寫。
+ * @property transactionCount 各局交易筆數的總和。
+ * @property file 處理後內容的檔名，相對於報告所在資料夾。
+ */
+@Serializable
+internal data class AutotestReplayFingerprint(
+    val rule: String,
+    val matchIndex: Int,
+    val normalization: Int,
+    val sha256: String,
+    val transactionCount: Int,
+    val file: String,
+)
 
 /**
  * 一項檢查。

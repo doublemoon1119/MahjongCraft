@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.intOrNull
@@ -53,6 +54,56 @@ object CompactReplayCodec {
         registries: PersistenceRegistries,
         expectedMatchId: Uuid,
     ): GameConfig {
+        val header = readHeader(document, expectedMatchId)
+        val ruleJson = header[ReplayFormatKeys.RULE] ?: error("Replay header lacks rule configuration")
+        val ruleDto = persistenceJson.decodeFromJsonElement(TypedPersistenceDto.serializer(), ruleJson)
+        val flowJson = header[ReplayFormatKeys.FLOW] ?: error("Replay header lacks flow configuration")
+        val flowDto = persistenceJson.decodeFromJsonElement(GameFlowConfigPersistenceDto.serializer(), flowJson)
+        return GameConfig(
+            ruleConfig = registries.ruleConfigs.decode(ruleDto),
+            flowConfig = flowDto.toDomain(),
+        )
+    }
+
+    /**
+     * 只解碼已完成 Replay 的 header 中描述場次內容的欄位，不重建交易。
+     *
+     * @param document 已封存的精簡 Replay 文件。
+     * @param expectedMatchId 呼叫端預期的對局 ID。不一致時拒絕文件。
+     * @param limits 讀取 header 的資源上限，在展開字典時檢查，超過時拋出 [IllegalArgumentException]。null 時不檢查。
+     * @return 玩家、規則與流程設定的保存資料，以及全場牌種字典。
+     */
+    fun decodeHeader(document: JsonObject, expectedMatchId: Uuid, limits: ReplayReadLimits? = null): DecodedReplayHeader {
+        val header = readHeader(document, expectedMatchId, limits?.let { ReplayReadBudget(it) {} })
+        val players = header[ReplayFormatKeys.PLAYERS] as? JsonArray ?: error("Replay header lacks players")
+        return DecodedReplayHeader(
+            players = players.map { element ->
+                val player = element as? JsonObject ?: error("Replay player must be an object")
+                val id = player[ReplaySourceKeys.ID]?.jsonPrimitive?.contentOrNull
+                    ?.let { runCatching { parseCanonicalUuid(it) }.getOrNull() }
+                    ?: error("Replay player lacks a valid ID")
+                val ai = when (val strategy = player[ReplayFormatKeys.PLAYER_AI]) {
+                    null, JsonNull -> null
+                    is JsonPrimitive -> strategy.contentOrNull ?: error("Replay AI strategy must be a string")
+                    else -> error("Replay AI strategy must be a string")
+                }
+                DecodedReplayPlayer(id = id, aiStrategyKey = ai)
+            },
+            rule = header[ReplayFormatKeys.RULE] ?: error("Replay header lacks rule configuration"),
+            flow = header[ReplayFormatKeys.FLOW] ?: error("Replay header lacks flow configuration"),
+            tileTypes = (header[ReplayFormatKeys.TYPES] as? JsonArray ?: error("Replay header lacks tile types")).toList(),
+        )
+    }
+
+    /**
+     * 只還原 Replay 的 header，並確認格式版本與對局 ID。
+     *
+     * @param document 已封存的精簡 Replay 文件。
+     * @param expectedMatchId 呼叫端預期的對局 ID。不一致時拒絕文件。
+     * @param budget 讀取的資源上限。null 時不檢查。
+     * @return 還原後的 header。
+     */
+    private fun readHeader(document: JsonObject, expectedMatchId: Uuid, budget: ReplayReadBudget? = null): JsonObject {
         require(document.keys == setOf(ReplayFormatKeys.FORMAT_VERSION, ReplayFormatKeys.PAYLOAD)) {
             "Replay document contains unexpected fields"
         }
@@ -60,12 +111,16 @@ object CompactReplayCodec {
             "Unsupported replay format version"
         }
         val payload = document[ReplayFormatKeys.PAYLOAD] as? JsonObject ?: error("Replay payload must be an object")
-        val content = CompactReplayDictionary.decodeFields(
-            encoded = payload,
-            fields = setOf(ReplayFormatKeys.VERSION, ReplayFormatKeys.HEADER),
-        )
-        require(content.keys == setOf(ReplayFormatKeys.VERSION, ReplayFormatKeys.HEADER)) {
-            "Replay content lacks rule settings header"
+        val headerFields = setOf(ReplayFormatKeys.VERSION, ReplayFormatKeys.HEADER)
+        val content = if (budget == null) {
+            CompactReplayDictionary.decodeFields(encoded = payload, fields = headerFields)
+        } else {
+            budget.inspectInput(document)
+            val view = CompactReplayDictionary.open(payload, budget)
+            JsonObject(view.fields(view.data).filterKeys { it in headerFields }.mapValues { (_, value) -> view.expand(value) })
+        }
+        require(content.keys == headerFields) {
+            "Replay content lacks its header"
         }
         require(content[ReplayFormatKeys.VERSION]?.jsonPrimitive?.intOrNull == FORMAT_VERSION) {
             "Unsupported replay content version"
@@ -75,14 +130,30 @@ object CompactReplayCodec {
             ?.let { runCatching { parseCanonicalUuid(it) }.getOrNull() }
             ?: error("Replay header lacks a valid match ID")
         require(expectedMatchId == matchId) { "Replay match ID does not match the request" }
-        val ruleJson = header[ReplayFormatKeys.RULE] ?: error("Replay header lacks rule configuration")
-        val ruleDto = persistenceJson.decodeFromJsonElement(TypedPersistenceDto.serializer(), ruleJson)
-        val flowJson = header[ReplayFormatKeys.FLOW] ?: error("Replay header lacks flow configuration")
-        val flowDto = persistenceJson.decodeFromJsonElement(GameFlowConfigPersistenceDto.serializer(), flowJson)
-        return GameConfig(
-            ruleConfig = registries.ruleConfigs.decode(ruleDto),
-            flowConfig = flowDto.toDomain(),
-        )
+        if (budget != null) checkHeaderLimits(header, budget.limits)
+        return header
+    }
+
+    /**
+     * 確認 header 中的玩家、牌種與呈現字典數量都在上限內。
+     *
+     * @param header 已還原的 header。
+     * @param limits 讀取的資源上限。
+     */
+    private fun checkHeaderLimits(header: JsonObject, limits: ReplayReadLimits) {
+        withinLimit((header[ReplayFormatKeys.PLAYERS] as? JsonArray)?.size ?: 0, limits.maxPlayers)
+        withinLimit((header[ReplayFormatKeys.TYPES] as? JsonArray)?.size ?: 0, limits.maxTiles)
+        withinLimit((header[ReplayFormatKeys.PRESENTATION_TYPES] as? JsonArray)?.size ?: 0, limits.maxPresentationTypes)
+    }
+
+    /**
+     * 數量超過上限時拒絕讀取。
+     *
+     * @param count 數量。
+     * @param limit 上限。
+     */
+    private fun withinLimit(count: Int, limit: Int) {
+        if (count > limit) throw ReplayReadException(ReplayReadError.LIMIT_EXCEEDED)
     }
 
     /**
@@ -229,14 +300,61 @@ object CompactReplayCodec {
      * @param document [encodeCompact] 產生的 Replay 文件。
      * @return 每局依交易順序排列的投影、語意事實與新牌宣告。
      */
-    fun decodeCompact(document: JsonObject): List<List<DecodedReplayTransaction>> {
+    fun decodeCompact(document: JsonObject): List<List<DecodedReplayTransaction>> = decodeRounds(document).map { it.transactions }
+
+    /**
+     * 解碼精簡 Replay 的每一局：開局牌種、開局投影與逐交易內容。
+     *
+     * 與 [decodeCompact] 相同，只重建查閱所需的投影，不重新執行規則。
+     *
+     * @param document [encodeCompact] 產生的 Replay 文件。
+     * @return 依局序排列的各局內容。
+     */
+    fun decodeRounds(document: JsonObject): List<DecodedReplayRound> {
+        val rounds = mutableListOf<DecodedReplayRound>()
+        var transactions = mutableListOf<DecodedReplayTransaction>()
+        visitRounds(
+            document = document,
+            visitor = object : ReplayRoundVisitor {
+                override fun round(number: Int, openingTileTypes: List<Int>, initial: JsonElement) {
+                    transactions = mutableListOf()
+                    rounds += DecodedReplayRound(number, openingTileTypes, initial, transactions)
+                }
+
+                override fun transaction(transaction: DecodedReplayTransaction) {
+                    transactions += transaction
+                }
+            },
+        )
+        return rounds
+    }
+
+    /**
+     * 依序走過精簡 Replay 的每一局與每筆交易，不保留已交給 [visitor] 的內容。
+     *
+     * 與 [decodeRounds] 內容相同；呼叫端可以邊走邊處理，不必同時持有整場的每份投影。
+     *
+     * @param document [encodeCompact] 產生的 Replay 文件。
+     * @param visitor 依序收到每一局的開局內容與其後的每筆交易。
+     * @param limits 整場讀取共用的資源上限，在展開字典與重建每份投影時檢查，超過時拋出 [IllegalArgumentException]。
+     * null 時不檢查，與 [decodeRounds] 相同。
+     */
+    fun visitRounds(document: JsonObject, visitor: ReplayRoundVisitor, limits: ReplayReadLimits? = null) {
         require(document.keys == setOf(ReplayFormatKeys.FORMAT_VERSION, ReplayFormatKeys.PAYLOAD)) { "Replay document contains unexpected fields" }
         require(document[ReplayFormatKeys.FORMAT_VERSION]?.jsonPrimitive?.intOrNull == FORMAT_VERSION) { "Unsupported replay format version" }
+        val budget = limits?.let { ReplayReadBudget(it) {} }
+        budget?.inspectInput(document)
         val payload = document[ReplayFormatKeys.PAYLOAD] as? JsonObject ?: error("Replay payload must be an object")
-        val content = CompactReplayDictionary.decode(payload) as? JsonObject ?: error("Replay content must be an object")
+        val expanded = if (budget == null) {
+            CompactReplayDictionary.decode(payload)
+        } else {
+            CompactReplayDictionary.open(payload, budget).let { view -> view.expand(view.data) }
+        }
+        val content = expanded as? JsonObject ?: error("Replay content must be an object")
         require(content.keys == setOf(ReplayFormatKeys.VERSION, ReplayFormatKeys.HEADER, ReplayFormatKeys.ROUNDS)) { "Replay content contains unexpected fields" }
         require(content[ReplayFormatKeys.VERSION]?.jsonPrimitive?.intOrNull == FORMAT_VERSION) { "Unsupported replay content version" }
         val header = content[ReplayFormatKeys.HEADER] as? JsonObject ?: error("Replay header must be an object")
+        budget?.let { checkHeaderLimits(header, it.limits) }
         val players = header[ReplayFormatKeys.PLAYERS] as? JsonArray ?: error("Replay header lacks players")
         require(players.isNotEmpty()) { "Replay requires at least one player" }
         val tileTypes = header[ReplayFormatKeys.TYPES] as? JsonArray ?: error("Replay header lacks tile types")
@@ -249,21 +367,34 @@ object CompactReplayCodec {
             segments.toList()
         }
         val rounds = content[ReplayFormatKeys.ROUNDS] as? JsonArray ?: error("Replay rounds must be an array")
-        return rounds.map { roundElement ->
+        budget?.let { withinLimit(rounds.size, it.limits.maxRounds) }
+        rounds.forEach { roundElement ->
             val round = roundElement as? JsonObject ?: error("Replay round must be an object")
-            var projection = round[ReplayFormatKeys.INITIAL] ?: error("Replay round lacks initial projection")
+            val number = (round[ReplayFormatKeys.ROUND_NUMBER] as? JsonPrimitive)?.intOrNull ?: error("Replay round lacks its number")
+            val initial = round[ReplayFormatKeys.INITIAL] ?: error("Replay round lacks initial projection")
+            var projection = initial
             val openingTiles = round[ReplayFormatKeys.TILES] as? JsonArray ?: error("Replay round lacks tile types")
-            openingTiles.forEach { requireTypeIndex(it, tileTypes.size) }
+            budget?.let { withinLimit(openingTiles.size, it.limits.maxTiles) }
+            val openingTileTypes = openingTiles.map { requireTypeIndex(it, tileTypes.size) }
             val transactions = round[ReplayFormatKeys.TRANSACTIONS] as? JsonArray ?: error("Replay transactions must be an array")
-            transactions.map { transactionElement ->
+            budget?.let { withinLimit(transactions.size, it.limits.maxTransactionsPerRound) }
+            budget?.inspectProjection(initial)
+            // 這一局已宣告的實體牌數，開局的牌加上之後每筆交易新宣告的牌。
+            var roundTiles = openingTiles.size
+            visitor.round(number, openingTileTypes, initial)
+            transactions.forEach { transactionElement ->
                 val transaction = transactionElement as? JsonObject ?: error("Replay transaction must be an object")
                 require(transaction.keys.all { it in setOf(ReplayFormatKeys.TIME_DELTA, ReplayFormatKeys.ROUND_OPENING, ReplayFormatKeys.NEW_TILES, ReplayFormatKeys.FACTS, ReplayFormatKeys.ACTORS, ReplayFormatKeys.PATCH) }) { "Replay transaction contains unexpected fields" }
                 val newTileTypes = when (val declared = transaction[ReplayFormatKeys.NEW_TILES]) {
                     null -> emptyList()
-                    is JsonArray -> declared.map { requireTypeIndex(it, tileTypes.size) }
+                    is JsonArray -> {
+                        roundTiles += declared.size
+                        budget?.let { withinLimit(roundTiles, it.limits.maxTiles) }
+                        declared.map { requireTypeIndex(it, tileTypes.size) }
+                    }
                     else -> error("Replay new tile types must be an array")
                 }
-                val facts = decodeFacts(transaction[ReplayFormatKeys.FACTS], factTypes, actionTypes).map { expandPresentations(it, presentationTypes) }
+                val facts = decodeFacts(transaction[ReplayFormatKeys.FACTS], factTypes, actionTypes, budget).map { expandPresentations(it, presentationTypes) }
                 val actorSeats = when (val encodedActors = transaction[ReplayFormatKeys.ACTORS]) {
                     null -> List(facts.size) { null }
                     is JsonArray -> {
@@ -287,9 +418,16 @@ object CompactReplayCodec {
                 }
                 val patch = transaction[ReplayFormatKeys.PATCH]
                 if (patch != null && patch !is JsonNull) {
-                    projection = FlatPatchCodec.apply(projection, patch as? JsonArray ?: error("Replay patch must be an array"), paths)
+                    val operations = patch as? JsonArray ?: error("Replay patch must be an array")
+                    projection = if (budget == null) FlatPatchCodec.apply(projection, operations, paths) else FlatPatchCodec.applyBounded(projection, operations, paths, budget)
                 }
-                DecodedReplayTransaction(projection, facts, actorSeats, newTileTypes)
+                budget?.transactionRebuilt()
+                val opening = when (val flag = transaction[ReplayFormatKeys.ROUND_OPENING]) {
+                    null -> false
+                    is JsonPrimitive -> flag.takeUnless { it.isString }?.booleanOrNull ?: error("Replay round opening flag must be a boolean")
+                    else -> error("Replay round opening flag must be a boolean")
+                }
+                visitor.transaction(DecodedReplayTransaction(projection, facts, actorSeats, newTileTypes, opening))
             }
         }
     }
