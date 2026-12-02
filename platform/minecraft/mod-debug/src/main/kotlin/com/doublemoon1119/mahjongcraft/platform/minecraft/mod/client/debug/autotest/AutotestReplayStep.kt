@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
@@ -30,11 +31,49 @@ import kotlin.time.Duration.Companion.seconds
 internal object AutotestReplayStep : AutotestStep {
     override val id: String = "replay"
 
+    /** 這一次執行的分段計時。開始執行前為 null。 */
+    private var phases: AutotestPhaseTimer? = null
+
     override suspend fun run(context: AutotestContext) {
-        val matchIds = HistoryFixtures.ALL.associateWith { fixture -> context.generate(fixture) ?: return }
+        val timer = AutotestPhaseTimer(id)
+        phases = timer
+        try {
+            context.runMeasured()
+        } finally {
+            phases = null
+            context.timings += timer.timing()
+        }
+    }
+
+    /**
+     * 在 [phases] 計入 [phase]。沒有在執行時直接執行。
+     *
+     * @param T 結果型別。
+     * @param phase 段落名稱。
+     * @param block 這一段的動作。
+     * @return [block] 的結果。
+     */
+    private suspend fun <T> measured(phase: String, block: suspend () -> T): T {
+        val timer = phases ?: return block()
+        return timer.measure(phase, block)
+    }
+
+    /**
+     * 截一張圖，耗時計入 `screenshot` 段。
+     *
+     * @param name 截圖名稱。
+     */
+    private suspend fun AutotestContext.shot(name: String) {
+        measured(SCREENSHOT) { screenshot(name) }
+    }
+
+    /** 產生測試牌譜，依序瀏覽與回放各場對局。 */
+    private suspend fun AutotestContext.runMeasured() {
+        val context = this
+        val matchIds = HistoryFixtures.ALL.associateWith { fixture -> measured(GENERATE) { context.generate(fixture) } ?: return }
         context.client.setScreen(null)
         if (!context.openAllMatches(matchIds.values)) return
-        context.screenshot("list")
+        context.shot("list")
         val ponRiichi = matchIds.getValue(HistoryFixtures.RIICHI_PON_RIICHI_IPPATSU_TSUMO)
         if (!context.browseMatch(ponRiichi)) return
         if (!context.replayRound(name = "pon-riichi-tsumo", round = 1, targets = PON_RIICHI_TARGETS, checkDrags = true)) return
@@ -94,12 +133,12 @@ internal object AutotestReplayStep : AutotestStep {
      * @param matchIds 應該出現在列表中的對局識別碼。
      * @return 列表打開而且包含全部對局時為 true。
      */
-    private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>): Boolean {
+    private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>): Boolean = measured(LIST) {
         historyScreens().openFromCommand()
-        if (!check("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST) != null, describe())) return false
-        if (!check("The history list switches to every match", automation().automationShowAllMatches(), describe())) return false
+        if (!check("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST) != null, describe())) return@measured false
+        if (!check("The history list switches to every match", automation().automationShowAllMatches(), describe())) return@measured false
         val listed = waitForPage(HistoryScreenAutomationPage.LIST)
-        return check("The history list shows every fixture", listed?.listedMatchIds?.containsAll(matchIds) == true, "listed ${listed?.listedMatchIds}")
+        check("The history list shows every fixture", listed?.listedMatchIds?.containsAll(matchIds) == true, "listed ${listed?.listedMatchIds}")
     }
 
     /**
@@ -110,9 +149,9 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.browseMatch(matchId: String): Boolean {
         if (!openPage("match summary", HistoryScreenAutomationPage.SUMMARY) { it.automationOpenSummary(matchId) }) return false
-        screenshot("summary")
+        shot("summary")
         if (!openPage("rule settings", HistoryScreenAutomationPage.RULE_SETTINGS) { it.automationOpenRuleSettings() }) return false
-        screenshot("rule-settings")
+        shot("rule-settings")
         return openPage("summary again", HistoryScreenAutomationPage.SUMMARY) { it.automationBackToSummary() }
     }
 
@@ -127,13 +166,13 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.replayRound(name: String, round: Int, targets: List<ReplayTarget>, checkDrags: Boolean = false): Boolean {
         if (!openPage("round $round events", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationOpenRound(round) }) return false
-        screenshot("$name-events")
+        shot("$name-events")
         if (!openPage("round $round initial state", HistoryScreenAutomationPage.ROUND_STATE) { it.automationOpenRoundState(null) }) return false
-        screenshot("$name-state")
+        shot("$name-state")
         if (checkDrags && !checkRoundStateDragEndsOnResize()) return false
         if (!openPage("round $round events again", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return false
         if (!openPage("round $round replay", HistoryScreenAutomationPage.ROUND_REPLAY) { it.automationOpenReplay(0) }) return false
-        val loaded = waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.replayTransactions?.isNotEmpty() == true }
+        val loaded = measured(REPLAY_LOAD) { waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.replayTransactions?.isNotEmpty() == true } }
         if (!check("The round $round replay loads its events", loaded, describe())) return false
         val transactions = automation().automationSnapshot()!!.replayTransactions
         var previous = 0
@@ -143,20 +182,22 @@ internal object AutotestReplayStep : AutotestStep {
             if (!check("The round $round replay has ${target.name}", index != null, describeFacts(transactions))) return false
             val step = checkNotNull(index) + 1
             previous = step
-            val shown = automation().automationReplayTo(step) &&
-                waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == step && it.replayStepReady } == true }
+            val shown = measured(REPLAY_STEP) {
+                automation().automationReplayTo(step) &&
+                    waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == step && it.replayStepReady } == true }
+            }
             if (!check("The replay shows ${target.name} at step $step", shown, describe())) return false
-            screenshot("$name-${target.name.replace(' ', '-')}")
+            shot("$name-${target.name.replace(' ', '-')}")
         }
         val visibility = automation().automationOpenReplayVisibility()
         if (!check("The replay visibility settings open", visibility)) return false
-        screenshot("$name-visibility")
+        shot("$name-visibility")
         client.screen?.onClose()
         val returned = waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.page == HistoryScreenAutomationPage.ROUND_REPLAY }
         if (!check("The replay returns from its visibility settings", returned)) return false
         // 遊戲面板預設隱藏；打開本局資訊與每一家的玩家資訊截一張，再恢復預設值。
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
-        screenshot("$name-panels")
+        shot("$name-panels")
         return check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))
     }
 
@@ -290,7 +331,7 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.openPage(name: String, page: HistoryScreenAutomationPage, action: (HistoryScreenAutomation) -> Boolean): Boolean {
         val accepted = action(automation())
-        val ready = accepted && waitForPage(page) != null
+        val ready = accepted && measured("$PAGE:${page.name.lowercase()}") { waitForPage(page) } != null
         return check("The history $name opens", ready, describe())
     }
 
@@ -468,4 +509,22 @@ internal object AutotestReplayStep : AutotestStep {
 
     /** 等牌譜畫面查詢回應的最長時間。 */
     private val LOAD_TIMEOUT = 30.seconds
+
+    /** 分段計時：產生測試牌譜並等它封存。 */
+    private const val GENERATE = "generate"
+
+    /** 分段計時：打開牌譜列表、切換成所有人的對局，等列表就緒後檢查測試牌譜都在。 */
+    private const val LIST = "list"
+
+    /** 分段計時：切換頁面後等新頁面載入完成（畫面切到該頁，且不在載入中或已失敗）。實際名稱後面接頁面種類。 */
+    private const val PAGE = "page"
+
+    /** 分段計時：回放頁面就緒後，等事件列表出現。 */
+    private const val REPLAY_LOAD = "replayLoad"
+
+    /** 分段計時：要求跳到回放的某一步，等畫面停在那一步而且 `replayStepReady`。 */
+    private const val REPLAY_STEP = "replayStep"
+
+    /** 分段計時：截圖。 */
+    private const val SCREENSHOT = "screenshot"
 }

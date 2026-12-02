@@ -10,9 +10,12 @@ import kotlin.test.assertTrue
 
 /** 驗證總報告如何讀取各目標的報告。 */
 class AutotestSummaryTest {
-    /** 這次執行期間的報告讀出整體結果、提醒事項與未通過的檢查。 */
+    /**
+     * 這次執行期間的報告讀出整體結果、提醒事項、未通過的檢查與量到的耗時分布；沒有量測的步驟（world 沒有 timings 欄位）不列，
+     * 量測不影響結果。
+     */
     @Test
-    fun `a report from this run lists its result, notes and failed checks`() = withRoot { root ->
+    fun `a report from this run lists its result, notes, failed checks and timings`() = withRoot { root ->
         writeReport(root, "2026-11-24_15-00-05", status = "failed")
 
         val entry = AutotestSummary.read("fabric client", root, startedAt = "2026-11-24_15-00-00")
@@ -20,7 +23,10 @@ class AutotestSummaryTest {
         assertEquals("failed", entry.status)
         assertEquals(listOf("EULA accepted"), entry.notes)
         assertEquals(listOf("table: The room opens - timed out"), entry.failures)
-        assertTrue(AutotestSummary.markdown("2026-11-24_15-00-00", listOf(entry)).contains("- [ ] table: The room opens - timed out"))
+        assertEquals(listOf("table / riichi: presentingTicks 12, sampledTicks 40"), entry.timings)
+        val markdown = AutotestSummary.markdown("2026-11-24_15-00-00", listOf(entry))
+        assertTrue(markdown.contains("- [ ] table: The room opens - timed out"), markdown)
+        assertTrue(markdown.contains("## fabric client: timings\n\n- table / riichi: presentingTicks 12, sampledTicks 40"), markdown)
     }
 
     /** 比總任務開始還早的報告不算，記為沒有報告。 */
@@ -47,6 +53,8 @@ class AutotestSummaryTest {
 
         val markdown = AutotestSummary.markdown("2026-11-24_15-00-00", listOf(entry))
 
+        assertEquals("passed", entry.status, "timings in a passed report change its result")
+        assertTrue(markdown.contains("- Result: PASSED"), markdown)
         assertEquals("minecraft_test_fabric-server", AutotestSummary.folderName("minecraft_test_fabric server"))
         assertTrue(markdown.contains("([report](minecraft_test_fabric-server/report.md))"), markdown)
     }
@@ -99,7 +107,8 @@ class AutotestSummaryTest {
                 {"id": "world", "status": "passed", "durationMillis": 1, "checks": [{"name": "Entered", "passed": true, "detail": null}],
                   "screenshots": [], "sounds": [], "error": null},
                 {"id": "table", "status": "failed", "durationMillis": 1, "checks": [{"name": "The room opens", "passed": false, "detail": "timed out"}],
-                  "screenshots": [], "sounds": [], "error": null}
+                  "screenshots": [], "sounds": [], "error": null,
+                  "timings": [{"name": "riichi", "values": {"presentingTicks": 12, "sampledTicks": 40}}]}
               ]
             }
             """.trimIndent(),

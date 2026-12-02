@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -10,6 +11,9 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class AutotestServerContext {
     /** 這個步驟記錄的檢查，依發生順序。 */
     val checks = mutableListOf<AutotestCheck>()
+
+    /** 這個步驟量到的耗時分布，依加入順序。 */
+    val timings = mutableListOf<AutotestTiming>()
 
     /**
      * 記錄一項檢查。

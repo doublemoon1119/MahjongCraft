@@ -32,6 +32,7 @@ internal data class AutotestReport(
  * @property screenshots 截圖檔名，相對於報告所在資料夾。
  * @property sounds 步驟期間被攔下的聲音播放要求。
  * @property error 使步驟中斷的錯誤與堆疊。沒有時為 null。
+ * @property timings 步驟期間的量測值（耗時、次數與時刻），供分析等待花在哪裡；不影響步驟結果。沒有量測時為空。
  */
 @Serializable
 internal data class AutotestStepResult(
@@ -42,7 +43,17 @@ internal data class AutotestStepResult(
     val screenshots: List<String>,
     val sounds: List<AutotestSoundRecord>,
     val error: String?,
+    val timings: List<AutotestTiming>,
 )
+
+/**
+ * 一組量測值（耗時、次數與時刻）。
+ *
+ * @property name 量測對象，例如某張牌桌或伺服器刻。
+ * @property values 量測值，以名稱索引；單位寫在名稱結尾（`Ticks`、`Millis`、`Micros`、`Count`）。量不到的項目不出現，與 0 區分。
+ */
+@Serializable
+internal data class AutotestTiming(val name: String, val values: Map<String, Long>)
 
 /**
  * 一項檢查。

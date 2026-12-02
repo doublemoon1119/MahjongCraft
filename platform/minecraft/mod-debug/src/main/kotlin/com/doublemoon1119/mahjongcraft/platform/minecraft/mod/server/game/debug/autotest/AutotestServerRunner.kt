@@ -182,6 +182,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 第二段確認存檔中的牌桌在開服前載入，並由這些載入補回位置索引。 */
     private val earlyLoads = AutotestEarlyTableLoads()
 
+    /** 量測專用伺服器牌局步驟的時間花在哪裡。系統屬性 [PROFILE_PROPERTY] 為 `false` 時關閉；客戶端的分段計時不受影響。 */
+    private val profiling = System.getProperty(PROFILE_PROPERTY) != "false"
+
+    /** [profiling] 開啟時量測牌局步驟。 */
+    private val profiler = AutotestMatchProfiler(enabled = profiling)
+
     /** 第二段確認最後一次關服時，存檔在關服途中仍收得到玩家離線，關服完成後才撤除。 */
     private val shutdownOrder = AutotestShutdownOrder(koin.get())
 
@@ -196,7 +202,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 val world = currentWorld ?: return@MatchEndedListener
                 // 只收屬於目前存檔交付 session 的事件；舊存檔晚到的事件不寫進這次的測試物件。
                 val owner = runCatching { GameEventContexts.server(context) }.getOrNull()
-                if (owner === world.server) world.endedMatches[event.matchId] = event
+                if (owner === world.server) {
+                    world.endedMatches[event.matchId] = event
+                    profiler.mark(event.matchId, AutotestMatchProfiler.ENDED)
+                }
             },
         )
         // 開服前準備只對這個程序綁定的那次開啟執行；其他開啟不讀也不改它的牌桌位置索引。
@@ -260,6 +269,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             AutotestBotPlayer.forget(runtime.server)
         }
         shutdownOrder.attach(runtime)
+        profiler.attach(runtime)
         if (phase != PHASE_RESUME) return
         earlyLoads.attach(runtime)
         collisionConfig.attach(runtime) { readRun(runtime.server).record?.collisionTile?.let(UUID::fromString) }
@@ -468,7 +478,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val game = games.getValue(table.rule)
             check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
         }
-        waitForMatchesToFinish(games)
+        profiled(tables.map { it to games.getValue(it.rule) }) { waitForMatchesToFinish(games) }
     }
 
     /**
@@ -860,7 +870,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val game = checkNotNull(games[table.rule])
             check("${table.botName} turns on automatic controls again", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
         }
-        waitForMatchesToFinish(games.mapValues { checkNotNull(it.value) })
+        val started = games.mapValues { checkNotNull(it.value) }
+        profiled(tables.map { it to started.getValue(it.rule) }) { waitForMatchesToFinish(started) }
     }
 
     /**
@@ -923,22 +934,24 @@ internal class AutotestServerRunner(private val koin: Koin) {
             // 每一局最後記到的操作紀錄，檢查沒通過時寫進報告。
             val names = (INACTIVE_GUEST_NAMES + table.botName).associateBy(AutotestBotPlayer::playerIdOf)
             val activityByRound = linkedMapOf<Int, String>()
-            val ended = waitUntil(MATCH_TIMEOUT) {
-                world().gameRepository.getGame(tableId)?.takeIf { it.matchId == game.matchId }?.let { current ->
-                    val activity = current.roundActivity
-                    activityByRound[current.tableState.roundSerial] = "active=${activity.activePlayerIds.map(names::get)} " +
-                        "timedOut=${activity.timedOutPlayerIds.map(names::get)} streak=${current.inactiveRoundStreak}"
+            profiled(listOf(table to game)) {
+                val ended = waitUntil(MATCH_TIMEOUT) {
+                    world().gameRepository.getGame(tableId)?.takeIf { it.matchId == game.matchId }?.let { current ->
+                        val activity = current.roundActivity
+                        activityByRound[current.tableState.roundSerial] = "active=${activity.activePlayerIds.map(names::get)} " +
+                            "timedOut=${activity.timedOutPlayerIds.map(names::get)} streak=${current.inactiveRoundStreak}"
+                    }
+                    worldTest().endedMatches[game.matchId] != null
                 }
-                worldTest().endedMatches[game.matchId] != null
+                if (!check("The ${table.rule} match of idle players ends", ended)) return@profiled
+                val event = checkNotNull(worldTest().endedMatches[game.matchId])
+                check(
+                    name = "The match ends normally because nobody acted for a round",
+                    passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
+                    detail = "${event.completion} ${event.reasonId}; rounds $activityByRound",
+                )
+                check("The ${table.rule} match is archived", waitForArchive(game.matchId))
             }
-            if (!check("The ${table.rule} match of idle players ends", ended)) return@withServerConfig
-            val event = checkNotNull(worldTest().endedMatches[game.matchId])
-            check(
-                name = "The match ends normally because nobody acted for a round",
-                passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
-                detail = "${event.completion} ${event.reasonId}; rounds $activityByRound",
-            )
-            check("The ${table.rule} match is archived", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(world(), game.matchId) })
         }
     }
 
@@ -1009,7 +1022,32 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val game = games.getValue(table.rule)
             val finished = waitUntil(MATCH_TIMEOUT) { AutotestServerTable.isWaitingRoom(world(), game.id) }
             if (!check("The ${table.rule} match finishes and returns to the room", finished)) continue
-            check("The ${table.rule} match is archived", waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(world(), game.matchId) })
+            check("The ${table.rule} match is archived", waitForArchive(game.matchId))
+        }
+    }
+
+    /**
+     * 等場次的牌譜封存回執出現，量測中時記下看到的時刻。
+     *
+     * @param matchId 場次。
+     * @return 在時限內看到回執時為 `true`。
+     */
+    private suspend fun AutotestServerContext.waitForArchive(matchId: Uuid): Boolean = waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(world(), matchId) }.also { archived ->
+        if (archived) profiler.mark(matchId, AutotestMatchProfiler.ARCHIVE_OBSERVED_UPPER_BOUND)
+    }
+
+    /**
+     * 量測 [games] 這幾張牌桌在 [body] 期間的時間花在哪裡，結束（含失敗）時把量測值加進這一步的報告。
+     *
+     * @param games 要追蹤的牌桌與它們進行中的牌局。
+     * @param body 等待牌局進行的步驟內容。
+     */
+    private suspend fun AutotestServerContext.profiled(games: List<Pair<AutotestServerTable, Game>>, body: suspend () -> Unit) {
+        profiler.start(games.map { (table, game) -> AutotestMatchProfiler.Target(table.rule, checkNotNull(table.tableId), game.matchId) })
+        try {
+            body()
+        } finally {
+            timings += profiler.stop()
         }
     }
 
@@ -1043,6 +1081,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             notes = listOfNotNull(
                 EULA_NOTE,
                 "The resume phase has not run yet; run the autotestServer task to run both phases".takeUnless { finished },
+                "Match profiling was turned off ($PROFILE_PROPERTY=false)".takeUnless { profiling },
             ),
             steps = steps,
         )
@@ -1097,6 +1136,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 開發執行以這個系統屬性傳入測試的目標。 */
         private const val TARGET_PROPERTY = "mahjongcraft.autotest.target"
+
+        /** 值為 `false` 時不量測牌局步驟的時間分布，用來估量測本身的開銷。 */
+        private const val PROFILE_PROPERTY = "mahjongcraft.autotest.profile"
 
         /** 報告的 JSON 檔名。 */
         private const val REPORT_JSON = "report.json"
@@ -1165,6 +1207,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             screenshots = emptyList(),
             sounds = emptyList(),
             error = error?.stackTraceToString(),
+            timings = context.timings.toList(),
         )
     }
 }

@@ -94,6 +94,7 @@ abstract class AutotestSummaryTask : DefaultTask() {
  * @property report 模組寫出的報告資料夾。沒有這次的報告時為 null。
  * @property notes 報告中的提醒事項。
  * @property failures 未通過的步驟與檢查。
+ * @property timings 各步驟的量測值（耗時、次數與時刻），每行一組，依步驟順序。沒有量測時為空。
  */
 internal data class AutotestSummaryEntry(
     val label: String,
@@ -101,6 +102,7 @@ internal data class AutotestSummaryEntry(
     val report: File?,
     val notes: List<String>,
     val failures: List<String>,
+    val timings: List<String>,
 )
 
 /** 讀取各目標的報告並寫成總報告。 */
@@ -167,7 +169,7 @@ internal object AutotestSummary {
         val folderName = root.resolve("latest.txt").takeIf(File::isFile)?.readText()?.trim()
         val folder = folderName?.takeIf { isReportFolder(it) && it >= startedAt }?.let(root::resolve)
         val reportFile = folder?.resolve("report.json")?.takeIf(File::isFile)
-            ?: return AutotestSummaryEntry(label, MISSING, null, emptyList(), listOf("No report written by this run in $root"))
+            ?: return AutotestSummaryEntry(label, MISSING, null, emptyList(), listOf("No report written by this run in $root"), emptyList())
         val report = Json.parseToJsonElement(reportFile.readText()).jsonObject
         val failures = report.getValue("steps").jsonArray.map { it.jsonObject }.flatMap { step ->
             val id = step.string("id")
@@ -181,11 +183,17 @@ internal object AutotestSummary {
             }
         }
         val notes = (report["notes"] as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
-        return AutotestSummaryEntry(label, report.string("status"), folder, notes, failures)
+        val timings = report.getValue("steps").jsonArray.map { it.jsonObject }.flatMap { step ->
+            (step["timings"] as? JsonArray).orEmpty().map { it.jsonObject }.map { timing ->
+                val values = timing.getValue("values").jsonObject.entries.joinToString { (key, value) -> "$key ${value.jsonPrimitive.content}" }
+                "${step.string("id")} / ${timing.string("name")}: $values"
+            }
+        }
+        return AutotestSummaryEntry(label, report.string("status"), folder, notes, failures, timings)
     }
 
     /**
-     * 總報告的 Markdown：每份報告的結果與連結，接著列出提醒事項與未通過的檢查。
+     * 總報告的 Markdown：每份報告的結果與連結，接著列出提醒事項、未通過的檢查與各報告的量測值。
      *
      * - 連結是相對於總報告的路徑，指向收在 [folderName] 子資料夾中的報告。
      * - 沒有任何報告要彙整時寫明沒有要執行的測試。
@@ -216,6 +224,12 @@ internal object AutotestSummary {
             appendLine("## ${entry.label}: ${entry.status.uppercase()}")
             appendLine()
             entry.failures.forEach { appendLine("- [ ] $it") }
+        }
+        entries.filter { it.timings.isNotEmpty() }.forEach { entry ->
+            appendLine()
+            appendLine("## ${entry.label}: timings")
+            appendLine()
+            entry.timings.forEach { appendLine("- $it") }
         }
     }
 

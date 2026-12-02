@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.mojang.blaze3d.platform.NativeImage
 import kotlinx.coroutines.delay
@@ -38,6 +39,9 @@ internal class AutotestContext(
 
     /** 目前步驟的截圖檔名。 */
     val screenshots = mutableListOf<String>()
+
+    /** 目前步驟量到的耗時分布，依加入順序。 */
+    val timings = mutableListOf<AutotestTiming>()
 
     /**
      * 記錄一項檢查。

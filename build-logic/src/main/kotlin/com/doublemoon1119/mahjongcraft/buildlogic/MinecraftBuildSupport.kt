@@ -128,16 +128,22 @@ fun Project.autotestSystemProperties(): Map<String, String> {
 /**
  * 啟用自動測試的遊戲要收到的系統屬性。
  *
+ * - `mahjongcraftAutotestProfile` 只控制專用伺服器牌局步驟的量測：沒有指定或為 `true` 時量測，`false` 時關閉，用來估量測本身的開銷。
+ *   客戶端的分段計時不受影響。
+ *
  * @param selection 要執行的步驟，原樣傳給 debug 模組。
  * @return 系統屬性名稱與值。
- * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數時拋出。
+ * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數，或 `mahjongcraftAutotestProfile` 不是 true／false 時拋出。
  */
 private fun Project.autotestProperties(selection: String): Map<String, String> {
     val keep = providers.gradleProperty("mahjongcraftAutotestKeep").orNull?.let { value ->
         value.toIntOrNull()?.takeIf { it >= 1 } ?: throw GradleException("mahjongcraftAutotestKeep must be a positive integer: $value")
     }
+    val profile = providers.gradleProperty("mahjongcraftAutotestProfile").orNull?.let { value ->
+        value.toBooleanStrictOrNull()?.toString() ?: throw GradleException("mahjongcraftAutotestProfile must be true or false: $value")
+    }
     return mapOf("mahjongcraft.autotest" to selection, "mahjongcraft.autotest.target" to name) +
-        listOfNotNull(keep?.let { "mahjongcraft.autotest.keep" to it.toString() })
+        listOfNotNull(keep?.let { "mahjongcraft.autotest.keep" to it.toString() }, profile?.let { "mahjongcraft.autotest.profile" to it })
 }
 
 /**
