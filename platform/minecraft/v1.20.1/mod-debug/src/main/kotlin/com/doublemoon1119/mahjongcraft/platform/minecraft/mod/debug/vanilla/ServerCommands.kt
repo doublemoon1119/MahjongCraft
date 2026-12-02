@@ -30,3 +30,31 @@ fun serverDirectory(server: MinecraftServer): Path = server.serverDirectory.toPa
  */
 @Suppress("UnusedParameter") // 與其他版本相同的簽名。
 fun serverSprinting(server: MinecraftServer): Boolean? = null
+
+/**
+ * 伺服器目前的刻速（每秒刻數）。這個版本沒有可調整的刻速。
+ *
+ * @param server 目前伺服器。
+ * @return 一律為 null。
+ */
+@Suppress("UnusedParameter") // 與其他版本相同的簽名。
+fun serverTickRate(server: MinecraftServer): Float? = null
+
+/**
+ * 設定伺服器的刻速（每秒刻數），與原版 `/tick rate` 相同。這個版本沒有可調整的刻速，不做事。
+ *
+ * @param server 目前伺服器。
+ * @param ticksPerSecond 每秒刻數。
+ * @return 一律為 `false`。
+ */
+@Suppress("UnusedParameter") // 與其他版本相同的簽名。
+fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean = false
+
+/**
+ * 伺服器是否以原版 `/tick freeze` 凍結。這個版本沒有這個功能。
+ *
+ * @param server 目前伺服器。
+ * @return 一律為 null。
+ */
+@Suppress("UnusedParameter") // 與其他版本相同的簽名。
+fun serverFrozen(server: MinecraftServer): Boolean? = null

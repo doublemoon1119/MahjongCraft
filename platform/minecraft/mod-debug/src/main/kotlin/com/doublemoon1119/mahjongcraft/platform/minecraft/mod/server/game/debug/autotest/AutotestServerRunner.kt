@@ -25,7 +25,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverDirectory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverSprinting
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverTickRate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerTickRate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobbyInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
@@ -200,6 +203,18 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 關服時才停下的 sprint 試驗結果與量測值。沒有時為 null。 */
     private var sprintAtShutdown: Pair<AutotestSprint.StopResult, AutotestTiming>? = null
 
+    /**
+     * 系統屬性 [ACCELERATE_PROPERTY] 為 `true` 時，第一場對局從開局到全部回到房間以 [AutotestAcceleration] 提高刻速，有牌局在推進時改回原速；
+     * 兩段的報告都註明有要求。這個版本不能調整刻速、或與 sprint 試驗同時要求時，第一場對局的檢查失敗。
+     */
+    private val accelerationRequested = System.getProperty(ACCELERATE_PROPERTY) == "true"
+
+    /** 第一場對局正在進行的刻加速，以及它要看是否在推進的對局。沒有在加速時為 null。只在伺服器主執行緒讀寫。 */
+    private var activeAcceleration: Pair<AutotestAcceleration, List<Uuid>>? = null
+
+    /** 關服時還在加速或還沒改回原速的刻加速。沒有時為 null。 */
+    private var accelerationAtShutdown: AutotestAcceleration? = null
+
     /** [profiling] 開啟時量測牌局步驟。 */
     private val profiler = AutotestMatchProfiler(enabled = profiling)
 
@@ -240,6 +255,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
             activeSprint?.let { sprint ->
                 activeSprint = null
                 sprintAtShutdown = sprint.stop() to sprint.timing()
+            }
+            // 加速中、或改回原速失敗時關服：在這裡改回原速，關機那一步的報告在停止後再讀一次最新結果。
+            activeAcceleration?.let { (acceleration, _) ->
+                acceleration.stop()
+                accelerationAtShutdown = acceleration
             }
         }
         events.onServerStopped { server ->
@@ -291,6 +311,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         shutdownOrder.attach(runtime)
         profiler.attach(runtime)
+        // 刻加速每刻結束時依是否有牌局在推進決定之後的刻速；排在本體的推進排程之後，看得到在此之前登記的推進。
+        runtime.events.onServerTickEnd {
+            activeAcceleration?.let { (acceleration, gameIds) ->
+                acceleration.onTick(advancing = gameIds.any(runtime.services.advanceManager::isAdvancing))
+            }
+        }
         if (phase != PHASE_RESUME) return
         earlyLoads.attach(runtime)
         collisionConfig.attach(runtime) { readRun(runtime.server).record?.collisionTile?.let(UUID::fromString) }
@@ -500,6 +526,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
         }
         profiled(tables.map { it to games.getValue(it.rule) }) {
+            if (!check("Only one of the sprint trial and the tick acceleration is requested", !(sprintTrial && accelerationRequested))) return@profiled
             // 先記下伺服器：關服時存檔解除綁定後，停止仍要送到同一個伺服器。
             val server = worldTest().server
             val sprint = if (sprintTrial) {
@@ -515,6 +542,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 }
                 activeSprint = sprint
             }
+            if (accelerationRequested && !accelerateUntilReturned(server, games)) return@profiled
             try {
                 waitForMatchesToFinish(games)
             } finally {
@@ -530,6 +558,52 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
+     * 三桌開局並要求自動操作後，以刻加速等各桌回到房間，之後改回原速；牌譜封存收據由呼叫端在改回原速後等待。
+     * 呼叫端確保沒有同時進行 sprint 試驗。
+     *
+     * @param server 這一段的伺服器；關服時存檔解除綁定後，改回刻速仍設定到同一個伺服器。
+     * @param games 各規則開局時的牌局。
+     * @return 加速有開始、至少有一個刻間隔以加速刻速排程、沒有提早結束、各桌在時限內回到房間，而且確認改回原速時為 `true`；
+     *   否則已記下失敗的檢查，呼叫端不再等待封存。
+     */
+    private suspend fun AutotestServerContext.accelerateUntilReturned(server: MinecraftServer, games: Map<String, Game>): Boolean {
+        val acceleration = AutotestAcceleration(
+            vanilla = object : AutotestAcceleration.VanillaTickRate {
+                override fun tickRate(): Float? = serverTickRate(server)
+
+                override fun setTickRate(ticksPerSecond: Float): Boolean = setServerTickRate(server, ticksPerSecond)
+
+                override fun sprinting(): Boolean? = serverSprinting(server)
+
+                override fun frozen(): Boolean? = serverFrozen(server)
+            },
+            fastTicksPerSecond = ACCELERATED_TICKS_PER_SECOND,
+            tickBudget = ACCELERATION_TICK_BUDGET,
+            timeBudget = MATCH_TIMEOUT,
+        )
+        val started = acceleration.start()
+        if (!check("The first match runs with tick acceleration", started == AutotestAcceleration.StartResult.STARTED, "$started")) {
+            timings += acceleration.timing()
+            return false
+        }
+        activeAcceleration = acceleration to games.values.map(Game::id)
+        var returned = false
+        var restored = false
+        try {
+            returned = waitUntil(MATCH_TIMEOUT) { tables.all { AutotestServerTable.isWaitingRoom(world(), games.getValue(it.rule).id) } }
+        } finally {
+            val stopped = acceleration.stop()
+            restored = stopped == AutotestAcceleration.StopResult.RESTORED
+            // 改回失敗時保留，關服時再試一次並寫進關機那一步的報告。
+            if (restored) activeAcceleration = null
+            timings += acceleration.timing()
+            check("The tick rate is back to normal after the first match", restored, "$stopped")
+        }
+        val ran = check("The first match ran with accelerated ticks until every table returned", acceleration.ranFast && !acceleration.endedEarly, "ran fast ${acceleration.ranFast}, ended early ${acceleration.endedEarly}")
+        return check("Every table returns to its room while accelerated", returned) && ran && restored
+    }
+
+    /**
      * 以伺服器權限執行一道指令，不送出回饋。結果值的意義依指令而定；這裡只給 sprint 試驗使用，結果以原版的加速狀態確認。
      *
      * @param server 執行指令的伺服器。
@@ -539,7 +613,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private fun runServerCommand(server: MinecraftServer, command: String): Int = performCommand(server, server.createCommandSourceStack().withSuppressedOutput(), command)
 
     /**
-     * 記下各桌這一場的終局摘要（完成方式、原因、最後一局的局數與名次分數），供加速前後的執行互相比對。收到終局事件才通過。
+     * 記下各桌這一場的終局摘要（完成方式、原因、最後一局的局數與名次分數），供加速前後的執行互相比對。按賽程正常打完才通過。
      *
      * @param games 各規則開局時的牌局。
      */
@@ -549,7 +623,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val summary = event?.let { ended ->
                 "${ended.completion} ${ended.reasonId} round ${ended.roundContext?.roundNumber ?: "missing"} scores ${ended.standings.map { it.score }}"
             }
-            check("The ${table.rule} match outcome is recorded for comparison", event != null, summary)
+            check(
+                name = "The ${table.rule} match completes on schedule; its outcome is recorded for comparison",
+                passed = event?.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED,
+                detail = summary,
+            )
         }
     }
 
@@ -1133,6 +1211,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
             context.timings += timing
             context.check("The /tick sprint left running by a cancelled first match is stopped at shutdown", stopped != AutotestSprint.StopResult.STOP_FAILED, "$stopped")
         }
+        accelerationAtShutdown?.let { acceleration ->
+            // 再停止一次：改回原速失敗時重試，已改回時回傳同一個結果。
+            val stopped = acceleration.stop()
+            context.timings += acceleration.timing()
+            context.check("The tick acceleration running when the server stopped is restored", stopped == AutotestAcceleration.StopResult.RESTORED, "$stopped")
+        }
         val errors = AutotestErrorLog.drain()
         context.check("MahjongCraft logged no errors", errors.isEmpty(), errors.joinToString(" | ").takeIf(String::isNotEmpty))
         val passed = context.checks.all { it.passed }
@@ -1158,6 +1242,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 EULA_NOTE,
                 "The resume phase has not run yet; run the autotestServer task to run both phases".takeUnless { finished },
                 "Match profiling was turned off ($PROFILE_PROPERTY=false)".takeUnless { profiling },
+                "Tick acceleration of the first match was requested; whether it ran is in the first-match step (or the start-shutdown step)".takeIf { accelerationRequested },
                 "A /tick sprint trial of the first match was requested to estimate savings; whether it ran is in the first-match step (or the start-shutdown step if the server stopped during the match), and behaviour equivalence was not verified".takeIf { sprintTrial },
             ),
             steps = steps,
@@ -1219,6 +1304,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 量測用 sprint 最多跑的刻數，只作為安全上限。 */
         private const val SPRINT_BUDGET_TICKS = 200_000L
+
+        /** 值為 `true` 時第一場對局以刻加速進行。 */
+        private const val ACCELERATE_PROPERTY = "mahjongcraft.autotest.accelerate"
+
+        /** 刻加速在沒有牌局推進時的刻速（每秒刻數）。 */
+        private const val ACCELERATED_TICKS_PER_SECOND = 1_000f
+
+        /** 刻加速最多經過的刻數，只作為安全上限。 */
+        private const val ACCELERATION_TICK_BUDGET = 200_000L
 
         /** 值為 `false` 時不量測牌局步驟的時間分布，用來估量測本身的開銷。 */
         private const val PROFILE_PROPERTY = "mahjongcraft.autotest.profile"
