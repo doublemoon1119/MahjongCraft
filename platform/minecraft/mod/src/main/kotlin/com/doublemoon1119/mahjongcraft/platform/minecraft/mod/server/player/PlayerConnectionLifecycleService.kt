@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
@@ -30,6 +31,8 @@ import kotlin.uuid.Uuid
  *
  * @property scope 執行斷線處理與快照重建工作的伺服器 coroutine scope。
  * @property timeoutScope 等待斷線逾時的背景作用域。關服時直接取消，不等待倒數結束。
+ * @property dispatchers 斷線倒數在 [CoroutineDispatchers.main] 上計時：伺服器的主執行緒派送器以伺服器刻計算延遲，
+ *   倒數因此與決策計時一樣隨伺服器刻前進，伺服器刻停止時（例如單人遊戲暫停）倒數也停止。
  * @property configState 提供斷線玩家處理政策的設定狀態。
  * @property membershipRepository 查詢玩家所屬麻將桌。
  * @property roomRepository 讀取等待室狀態。
@@ -44,6 +47,7 @@ import kotlin.uuid.Uuid
 class PlayerConnectionLifecycleService(
     private val scope: AppCoroutineScope,
     private val timeoutScope: SessionBackgroundScope,
+    private val dispatchers: CoroutineDispatchers,
     private val configState: MinecraftServerConfigState,
     private val membershipRepository: PlayerMembershipRepository,
     private val roomRepository: RoomRepository,
@@ -172,14 +176,14 @@ class PlayerConnectionLifecycleService(
     }
 
     /**
-     * 依設定時間安排離開工作，完成或取消後移除工作索引。
+     * 依設定時間安排離開工作，完成或取消後移除工作索引。倒數以伺服器刻計時，見 [dispatchers]。
      *
      * @param playerId 逾時後要離開等待室的玩家 UUID。
      * @param timeout 延遲離開的時間。
      */
     private fun scheduleTimeout(playerId: Uuid, timeout: Duration) {
         logger.debug("Scheduled disconnected-player timeout of {} for player {}", timeout, playerId)
-        val job = timeoutScope.launch {
+        val job = timeoutScope.launch(dispatchers.main) {
             delay(timeout)
             logger.debug("Disconnected-player timeout expired for player {}", playerId)
             leaveWaitingRoom(playerId)

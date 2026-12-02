@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -94,6 +95,49 @@ class PlayerConnectionLifecycleServiceTest {
         advanceTimeBy(1.milliseconds)
         runCurrent()
         assertNull(fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /**
+     * 斷線倒數以伺服器主執行緒派送器的時鐘計時，不看背景派送器：只推進主執行緒派送器的測試時鐘，到期限時仍會移出玩家。
+     */
+    @Test
+    fun `test timeout counts on the server thread clock`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds, backgroundScheduler = TestCoroutineScheduler())
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+
+        assertNull(fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 倒數到期的那一刻，重連先於到期的工作執行時，取消逾時離開，玩家留在等待室。 */
+    @Test
+    fun `test reconnect at the deadline before the expiry runs keeps the player`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds)
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        fixture.service.onConnected(fixture.playerId)
+        advanceUntilIdle()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 關服時取消背景作用域後，倒數不再移出玩家。 */
+    @Test
+    fun `test shutdown cancels the pending timeout`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds)
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        fixture.timeoutScope.cancel()
+        advanceTimeBy(10.seconds)
+        runCurrent()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
     }
 
     /** 玩家在寬限時間內重連時應取消逾時離開。 */
@@ -211,14 +255,16 @@ class PlayerConnectionLifecycleServiceTest {
      *
      * @param policy 本次測試套用的斷線政策。
      * @param timeout 逾時離開的寬限時間。
+     * @param backgroundScheduler 背景派送器使用的時鐘；省略時與其他派送器共用測試的時鐘。
      * @return 包含受測服務與測試 repository 的 fixture。
      */
     private suspend fun TestScope.createFixture(
         policy: DisconnectedPlayerPolicy,
         timeout: Duration = 300.seconds,
+        backgroundScheduler: TestCoroutineScheduler = testScheduler,
     ): Fixture {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val dispatchers = TestCoroutineDispatchers(dispatcher, dispatcher, dispatcher)
+        val dispatchers = TestCoroutineDispatchers(default = StandardTestDispatcher(backgroundScheduler), io = dispatcher, main = dispatcher)
         val scope = createTestAppCoroutineScope(dispatchers)
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
@@ -256,9 +302,11 @@ class PlayerConnectionLifecycleServiceTest {
         )
         val automaticControlSnapshots = RecordingAutomaticControlSnapshotSender()
         val resendRequests = mutableListOf<Uuid>()
+        val timeoutScope = SessionBackgroundScope(dispatchers)
         val service = PlayerConnectionLifecycleService(
             scope = scope,
-            timeoutScope = SessionBackgroundScope(dispatchers),
+            timeoutScope = timeoutScope,
+            dispatchers = dispatchers,
             configState = configState,
             membershipRepository = memberships,
             roomRepository = roomRepository,
@@ -284,6 +332,7 @@ class PlayerConnectionLifecycleServiceTest {
             players = players,
             reply = replyTarget(playerId),
             resendRequests = resendRequests,
+            timeoutScope = timeoutScope,
         )
     }
 
@@ -315,6 +364,7 @@ class PlayerConnectionLifecycleServiceTest {
      * @property players 測試房主與測試玩家組成的固定玩家清單，供對局測試建立 [FakeTableStateFactory] 用。
      * @property reply 測試玩家的回覆對象。
      * @property resendRequests 已要求觀察者推送重送的觀察者。
+     * @property timeoutScope 斷線倒數所在的背景作用域，測試以取消它模擬關服。
      */
     private data class Fixture(
         val service: PlayerConnectionLifecycleService,
@@ -330,6 +380,7 @@ class PlayerConnectionLifecycleServiceTest {
         val players: List<MahjongPlayer>,
         val reply: PlayerReplyTarget,
         val resendRequests: List<Uuid>,
+        val timeoutScope: SessionBackgroundScope,
     )
 
     /** 記錄重連流程要求送出或清除的個人自動操作快照。 */

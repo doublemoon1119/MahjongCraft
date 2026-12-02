@@ -20,6 +20,8 @@ policy = "leave_immediately"
 
 # Time in seconds before removing a disconnected player when policy is "leave_after_timeout".
 # This value is ignored by the other policies.
+# Counted in server ticks (20 per second): it does not advance while the game is paused,
+# and takes longer in real time when the server runs below 20 ticks per second.
 # Allowed range: 1 to 3600 (1 hour).
 timeout-seconds = 30
 
