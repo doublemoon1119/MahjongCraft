@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPre
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningPresentationReservation
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
@@ -38,12 +38,12 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      * @param gameId 對局識別碼。
      * @return 釋放時記錄事件的預備。
      */
-    override fun reserveOpening(gameId: Uuid): OpeningPresentationReservation {
+    override fun reserveOpening(gameId: Uuid): PresentationReservation {
         onReserveOpening(gameId)
         val events = openingReservationEvents.getOrPut(gameId, ::mutableListOf)
         events += RESERVED
         val dealsBefore = initialDealCounts[gameId] ?: 0
-        return OpeningPresentationReservation { events += if ((initialDealCounts[gameId] ?: 0) > dealsBefore) RELEASED_AFTER_DEAL else RELEASED }
+        return PresentationReservation { events += if ((initialDealCounts[gameId] ?: 0) > dealsBefore) RELEASED_AFTER_DEAL else RELEASED }
     }
 
     /**
@@ -53,6 +53,52 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      * @return 事件；沒有時為空。
      */
     fun getOpeningReservationEvents(gameId: Uuid): List<String> = openingReservationEvents[gameId].orEmpty().toList()
+
+    /** 依對局 Uuid 依序紀錄本局結算呈現預備的取得與釋放。 */
+    private val roundConclusionReservationEvents = mutableMapOf<Uuid, MutableList<String>>()
+
+    /** 依對局 Uuid 記錄尚未釋放的本局結算呈現預備數。 */
+    private val activeRoundConclusionReservations = mutableMapOf<Uuid, Int>()
+
+    /** 取得本局結算呈現預備時呼叫，供測試檢查當下的權威狀態。 */
+    var onReserveRoundConclusion: (Uuid) -> Unit = {}
+
+    /**
+     * 記錄取得與釋放本局結算呈現預備。重複釋放只記錄一次。
+     *
+     * @param gameId 對局識別碼。
+     * @return 釋放時記錄事件的預備。
+     */
+    override fun reserveRoundConclusion(gameId: Uuid): PresentationReservation {
+        onReserveRoundConclusion(gameId)
+        val events = roundConclusionReservationEvents.getOrPut(gameId, ::mutableListOf)
+        events += RESERVED
+        activeRoundConclusionReservations[gameId] = (activeRoundConclusionReservations[gameId] ?: 0) + 1
+        var released = false
+        return PresentationReservation {
+            if (!released) {
+                released = true
+                events += RELEASED
+                activeRoundConclusionReservations[gameId] = (activeRoundConclusionReservations[gameId] ?: 1) - 1
+            }
+        }
+    }
+
+    /**
+     * 取得本局結算呈現預備的事件，依發生順序排列：[RESERVED] 或 [RELEASED]。
+     *
+     * @param gameId 對局識別碼。
+     * @return 事件；沒有時為空。
+     */
+    fun getRoundConclusionReservationEvents(gameId: Uuid): List<String> = roundConclusionReservationEvents[gameId].orEmpty().toList()
+
+    /**
+     * 是否仍有尚未釋放的本局結算呈現預備。
+     *
+     * @param gameId 對局識別碼。
+     * @return 有尚未釋放的預備時為 true。
+     */
+    fun isRoundConclusionReserved(gameId: Uuid): Boolean = (activeRoundConclusionReservations[gameId] ?: 0) > 0
 
     /** 依對局 Uuid 依序紀錄每次收到的桌況步驟。 */
     private val tableStepBatches = mutableMapOf<Uuid, MutableList<List<TableStep>>>()
@@ -103,7 +149,11 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 依對局 Uuid 紀錄每次完整胡牌呈現內的段落順序。 */
     private val publishOrder = mutableMapOf<Uuid, MutableList<List<WinPresentationSegment>>>()
 
+    /** 發布流局結算呈現時、記下之前呼叫，供測試模擬發布失敗。 */
+    var onPublishExhaustiveDrawSettlement: (Uuid) -> Unit = {}
+
     override fun publishExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
+        onPublishExhaustiveDrawSettlement(gameId)
         exhaustiveDrawSettlements[gameId] = request
     }
 

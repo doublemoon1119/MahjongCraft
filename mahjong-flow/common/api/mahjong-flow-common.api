@@ -1491,6 +1491,13 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Pendin
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition$BeginRoundEndDecision : com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition$BeginRoundEndDecision;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition$ReturnToRoom : com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition$ReturnToRoom;
 	public fun equals (Ljava/lang/Object;)Z

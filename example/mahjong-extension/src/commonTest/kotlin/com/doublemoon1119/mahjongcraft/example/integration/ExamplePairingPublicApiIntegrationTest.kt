@@ -33,10 +33,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDet
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclaredExhaustiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -147,8 +149,17 @@ class ExamplePairingPublicApiIntegrationTest {
             assertTrue(currentDraw != null)
             assertIs<Outcome.Success<*>>(fixtures.discardTileUseCase(roomId, current.id, currentDraw.id))
         }
-        assertIs<Outcome.Success<*>>(fixtures.declareExhaustiveDrawUseCase(roomId))
-        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(roomId))
+        val exhausted = fixtures.gameRepository.getGame(roomId)!!
+        assertEquals(
+            expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
+            actual = fixtures.scheduleRoundConclusionStepUseCase(exhausted, ScheduleRoundConclusionStepUseCase.Step.EXHAUSTIVE_DRAW_SETTLEMENT),
+        )
+        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(exhausted)).value.game
+        assertEquals(
+            expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
+            actual = fixtures.scheduleRoundConclusionStepUseCase(settled, ScheduleRoundConclusionStepUseCase.Step.ROUND_CHANGE),
+        )
+        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameRepository.getGame(roomId)!!))
         assertIs<Outcome.Success<*>>(fixtures.returnToRoomUseCase(roomId))
 
         val snapshot = fixtures.store.snapshot()
@@ -329,6 +340,9 @@ class ExamplePairingPublicApiIntegrationTest {
         /** 宣告荒牌流局的 use case。 */
         val declareExhaustiveDrawUseCase: DeclareExhaustiveDrawUseCase
 
+        /** 排定流局結算與其後換局的 use case。 */
+        val scheduleRoundConclusionStepUseCase: ScheduleRoundConclusionStepUseCase
+
         /** 推進流局後回合的 use case。 */
         val advanceRoundUseCase: AdvanceRoundUseCase
 
@@ -413,6 +427,13 @@ class ExamplePairingPublicApiIntegrationTest {
                 componentRegistry = componentRegistry,
             )
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents)
+            scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                resolverRegistry = emptyRuleDecisionResolverRegistry(),
+                snapshotSynchronizer = snapshotSynchronizer,
+                abortGameHandler = GameAbortHandler { _, _, _ -> false },
+            )
             advanceRoundUseCase = AdvanceRoundUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,

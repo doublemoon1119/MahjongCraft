@@ -326,10 +326,10 @@ class AuthoritativeStatePersistenceDtoTest {
         assertEquals(4_250.milliseconds, restored.offlinePauseElapsed)
     }
 
-    /** 驗證開局世代與決策修訂隨權威遊戲保存及恢復，三種待完成流程都保留原樣。 */
+    /** 驗證開局世代與決策修訂隨權威遊戲保存及恢復，每一種待轉移（包括沒有待轉移）都保留原樣。 */
     @Test
     fun `game identity round-trips with every pending transition`() {
-        listOf(null, PendingGameTransition.AdvanceRound, PendingGameTransition.SettleExhaustiveDraw, PendingGameTransition.ReturnToRoom).forEach { transition ->
+        listOf(null, PendingGameTransition.AdvanceRound, PendingGameTransition.SettleExhaustiveDraw, PendingGameTransition.BeginRoundEndDecision, PendingGameTransition.ReturnToRoom).forEach { transition ->
             val game = Game(
                 tableState = createGame(),
                 flowConfig = GameFlowConfig(),

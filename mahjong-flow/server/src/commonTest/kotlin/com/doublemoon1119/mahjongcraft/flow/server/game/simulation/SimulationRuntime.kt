@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundC
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
@@ -274,6 +275,7 @@ internal class SimulationRuntime(
 
     /** 在指定時間點開啟規則選擇視窗。 */
     val beginRuleDecisionUseCase = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler)
+    val scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler)
 
     /** 決策計時使用的時鐘。 */
     private val clock = MonotonicClockImpl()
@@ -309,9 +311,12 @@ internal class SimulationRuntime(
                 ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
             ),
             beginRuleDecisionUseCase = beginRuleDecisionUseCase,
+            scheduleRoundConclusionStepUseCase = scheduleRoundConclusionStepUseCase,
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
+            diagnostics = GameFailureDiagnosticsReporter.NONE,
+            failurePolicy = ExtensionFailurePolicy.Default,
         ),
         advanceRoundUseCase = AdvanceRoundUseCase(
             gameRepository = gameRepository,

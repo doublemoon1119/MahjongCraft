@@ -69,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundC
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -223,6 +224,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             val ruleDecisions = registries.ruleDecisionResolverRegistry
             val ruleDecisionWins = RuleDecisionWinPresentationStager(winHandoff, winDetails)
             val beginRuleDecision = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisions, synchronizer, abort)
+            val scheduleRoundConclusionStep = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisions, synchronizer, abort)
             val router = GameActionRouter(
                 drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents, presentation, componentRegistry = registries.componentRegistry),
                 discardTileUseCase = DiscardTileUseCase(gameRepository, moduleRegistry, synchronizer, handSort, postAction, gameEvents, presentation, componentRegistry = registries.componentRegistry),
@@ -275,9 +277,12 @@ class HeadlessFlowHistoryRuntime private constructor(
                         ruleDecisionResolverRegistry = ruleDecisions,
                     ),
                     beginRuleDecisionUseCase = beginRuleDecision,
+                    scheduleRoundConclusionStepUseCase = scheduleRoundConclusionStep,
                     exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation),
                     winPresentationHandoff = winHandoff,
                     presentationPublisher = presentation,
+                    diagnostics = GameFailureDiagnosticsReporter.NONE,
+                    failurePolicy = ExtensionFailurePolicy.Default,
                 ),
                 advanceRoundUseCase = AdvanceRoundUseCase(
                     gameRepository = gameRepository,

@@ -42,6 +42,7 @@ import kotlin.uuid.Uuid
  *
  * 決定方式：
  *
+ * - 只處理與讀到時同一局、掛著 [PendingGameTransition.AdvanceRound] 且沒有開著選擇視窗的對局。
  * - 呼叫前必須已有 [Game.roundCompletion]。
  * - 不讀取 `actionHistory` 猜測連莊，也不以固定局數自行判斷終局。
  * - 把結算後桌況、權威結果摘要與規則 comparator 產生的排行交給 `MatchProgressionPolicy`，驗證它的決策後才一次寫回終局或
@@ -91,14 +92,16 @@ class AdvanceRoundUseCase(
      * - 新一局與它的局前選擇視窗在同一筆交易寫入，提交之前預備開局呈現，開局呈現排入後才釋放。
      * - 開窗時規則違反契約：不寫入新局，以交易讀到的對局中止這一場，只處理一次。
      *
-     * @param gameId 對局 Uuid。
-     * @return 執行結果，成功時為 [AdvanceRoundResult]，失敗時為 [GameError]。開窗時規則違反契約並中止這一場時為
-     *   [GameError.MatchAborted]；這一場已經不是交易讀到的對局、沒有中止時為 [GameError.GameNotFound]。
+     * @param round 決定換局時讀到的對局，只用它的場地、場次、局序與開局世代辨認同一局。
+     * @return 執行結果，成功時為 [AdvanceRoundResult]，失敗時為 [GameError]：
+     *   - 開窗時規則違反契約並中止這一場時為 [GameError.MatchAborted]。
+     *   - 對局不存在、已不是待換局的同一局，或這一場已經不是交易讀到的對局而沒有中止時為 [GameError.GameNotFound]。
      */
-    suspend operator fun invoke(gameId: Uuid): Outcome<AdvanceRoundResult, GameError> {
+    suspend operator fun invoke(round: Game): Outcome<AdvanceRoundResult, GameError> {
+        val gameId = round.id
         val reservation = presentationPublisher.reserveOpening(gameId)
         try {
-            return advanceReserved(gameId)
+            return advanceReserved(round)
         } finally {
             reservation.release()
         }
@@ -107,10 +110,11 @@ class AdvanceRoundUseCase(
     /**
      * 已預備開局呈現時執行連莊/過莊、開下一局。參數與結果見 [invoke]。
      *
-     * @param gameId 對局 Uuid。
+     * @param round 決定換局時讀到的對局。
      * @return 執行結果。
      */
-    private suspend fun advanceReserved(gameId: Uuid): Outcome<AdvanceRoundResult, GameError> {
+    private suspend fun advanceReserved(round: Game): Outcome<AdvanceRoundResult, GameError> {
+        val gameId = round.id
         // 1. 以原子方式讀取桌況、計算連莊/過莊結果，連同局前選擇視窗一起寫回
         var basis: Game? = null
         val outcome = try {
@@ -144,8 +148,12 @@ class AdvanceRoundUseCase(
             ) { game ->
                 basis = game
                 val state = game?.tableState
+                val scheduled = game != null &&
+                    game.isSameRoundAs(round) &&
+                    game.pendingTransition == PendingGameTransition.AdvanceRound &&
+                    game.pendingRuleDecision == null
                 when {
-                    game == null || state == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
+                    game == null || state == null || !scheduled -> game to Outcome.Error(GameError.GameNotFound(gameId))
                     else -> {
                         val module = moduleRegistry.getModule(state.config)
                         val completion = game.roundCompletion

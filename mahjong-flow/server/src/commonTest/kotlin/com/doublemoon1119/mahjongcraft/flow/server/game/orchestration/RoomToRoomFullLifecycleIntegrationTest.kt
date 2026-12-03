@@ -323,9 +323,12 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
                 ),
                 beginRuleDecisionUseCase = ruleDecisions.begin,
+                scheduleRoundConclusionStepUseCase = ruleDecisions.scheduleRoundConclusionStep,
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             advanceRoundUseCase = advanceRoundUseCase,
             returnToRoomUseCase = ReturnToRoomUseCase(
@@ -416,10 +419,11 @@ class RoomToRoomFullLifecycleIntegrationTest {
         fixtures.presentationBusyGate.setPresentingContinuingWin(roomId, true)
         fixtures.playUntilRoundTransition(roomId, hostId)
         fixtures.presentationBusyGate.setPresentingContinuingWin(roomId, false)
-        val firstRound = checkNotNull(fixtures.gameRepo.getGame(roomId)).tableState.roundSerial
+        val waiting = checkNotNull(fixtures.gameRepo.getGame(roomId))
+        val firstRound = waiting.tableState.roundSerial
         barrier.arm { fixtures.gameRepo.getGame(roomId)?.tableState?.roundSerial != firstRound }
 
-        val advance = async { fixtures.advanceRoundUseCase(roomId) }
+        val advance = async { fixtures.advanceRoundUseCase(waiting) }
         barrier.reached.await()
         assertTrue(fixtures.gameRepo.getGame(roomId)?.tableState?.dealerPlayerId in aiIds)
         fixtures.coordinator.advanceAutomatedPlayerStep(roomId)

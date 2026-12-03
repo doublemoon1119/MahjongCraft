@@ -22,6 +22,9 @@ data class PendingGameTransitionPersistenceDto(
         /** 進行一般流局結算。 */
         SETTLE_EXHAUSTIVE_DRAW,
 
+        /** 開啟本局結算後的規則選擇並排定換局。 */
+        BEGIN_ROUND_END_DECISION,
+
         /** 返回房間。 */
         RETURN_TO_ROOM,
     }

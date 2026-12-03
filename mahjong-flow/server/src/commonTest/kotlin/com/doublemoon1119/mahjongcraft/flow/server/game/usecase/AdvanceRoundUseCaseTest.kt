@@ -6,7 +6,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
@@ -170,10 +173,56 @@ class AdvanceRoundUseCaseTest {
                     roundActivity = roundActivity,
                     inactiveRoundStreak = inactiveRoundStreak,
                     roundCompletion = completion,
+                    pendingTransition = PendingGameTransition.AdvanceRound,
                     matchSeed = testMatchSeed(0),
                 ),
             )
         }
+
+        /**
+         * 以倉庫目前的對局作為讀到的對局執行換局。
+         *
+         * @param gameId 對局識別碼。
+         * @return 換局結果。
+         */
+        suspend fun advance(gameId: Uuid): Outcome<AdvanceRoundUseCase.AdvanceRoundResult, GameError> = useCase(checkNotNull(gameRepo.peekGame(gameId)))
+    }
+
+    /** 驗證不是待換局的同一局時不換局、不改變對局，回報找不到待換局的對局。 */
+    @Test
+    fun `a stale or unscheduled round change leaves the game unchanged`() = runTest {
+        val fixtures = Fixtures()
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) },
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+        )
+        fixtures.setCompletedState(table)
+        val scheduled = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+        val cases = listOf(
+            "no pending round change" to (scheduled.copy(pendingTransition = null) to scheduled.copy(pendingTransition = null)),
+            "round end still pending" to (scheduled.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision) to scheduled),
+            "next round" to (scheduled to scheduled.copy(tableState = table.copy(roundSerial = table.roundSerial + 1))),
+            "next opening" to (scheduled to scheduled.copy(openingGeneration = scheduled.openingGeneration + 1L)),
+            "another match" to (scheduled to scheduled.copy(matchId = Uuid.random())),
+            "round end choice still open" to (
+                scheduled.copy(
+                    pendingRuleDecision = PendingRuleDecision.open(
+                        step = RuleDecisionStep(stepId = "test:round_end", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
+                        timing = RuleDecisionTiming.ROUND_END,
+                    ),
+                ) to scheduled
+                ),
+        )
+        cases.forEach { (label, games) ->
+            val (stored, read) = games
+            fixtures.gameRepo.setGame(stored)
+
+            assertEquals(Outcome.Error(GameError.GameNotFound(gameId)), fixtures.useCase(read), label)
+
+            assertEquals(stored, fixtures.gameRepo.peekGame(gameId), label)
+        }
+        assertTrue(fixtures.gameRepo.historyDrafts.isEmpty())
     }
 
     /**
@@ -208,7 +257,7 @@ class AdvanceRoundUseCaseTest {
         )
         val completed = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -280,7 +329,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -327,7 +376,7 @@ class AdvanceRoundUseCaseTest {
         var writesAtReservation: Int? = null
         fixtures.presentationPublisher.onReserveOpening = { writesAtReservation = fixtures.gameRepo.writeCount }
 
-        assertTrue(fixtures.useCase(gameId) is Outcome.Success)
+        assertTrue(fixtures.advance(gameId) is Outcome.Success)
 
         val next = checkNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(RuleDecisionTiming.ROUND_START, next.pendingRuleDecision?.timing)
@@ -360,7 +409,7 @@ class AdvanceRoundUseCaseTest {
         )
         val completed = completedRoundThatContinues(fixtures)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertIs<GameError.MatchAborted>((result as Outcome.Error).error)
         assertEquals(listOf(completed), aborted)
@@ -381,7 +430,7 @@ class AdvanceRoundUseCaseTest {
         val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId)).tableState
         fixtures.presentationPublisher.publishInitialDeal(gameId, earlier, emptyMap(), emptyList(), emptyList())
 
-        fixtures.useCase(gameId)
+        fixtures.advance(gameId)
 
         assertEquals(
             expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
@@ -395,7 +444,7 @@ class AdvanceRoundUseCaseTest {
         val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
         completedRoundThatContinues(fixtures)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertIs<GameError.GameNotFound>((result as Outcome.Error).error)
     }
@@ -416,7 +465,7 @@ class AdvanceRoundUseCaseTest {
         val seed = MatchSeed.fromByteArray(ByteArray(MatchSeed.SIZE_BYTES) { 9 })
         fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(matchSeed = seed))
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = result.value.tableState
@@ -451,7 +500,7 @@ class AdvanceRoundUseCaseTest {
         ).copy(publicTileEvidenceIds = setOf(Uuid.random()))
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -490,7 +539,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -526,7 +575,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -562,7 +611,7 @@ class AdvanceRoundUseCaseTest {
         val table = continuingTable()
         fixtures.setCompletedState(table, roundActivity = allTimedOut(table), inactiveRoundStreak = 1)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertTrue(result.value.isMatchOver)
@@ -581,7 +630,7 @@ class AdvanceRoundUseCaseTest {
         val table = continuingTable().copy(config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame))
         fixtures.setCompletedState(table, roundActivity = allTimedOut(table))
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertTrue(result.value.isMatchOver)
@@ -597,7 +646,7 @@ class AdvanceRoundUseCaseTest {
         val table = continuingTable()
         fixtures.setCompletedState(table, roundActivity = allTimedOut(table))
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
@@ -613,7 +662,7 @@ class AdvanceRoundUseCaseTest {
         val table = continuingTable()
         fixtures.setCompletedState(table, roundActivity = allTimedOut(table), inactiveRoundStreak = TableState.MAX_ROUND_COUNT)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(TableState.MAX_ROUND_COUNT, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak)
@@ -627,7 +676,7 @@ class AdvanceRoundUseCaseTest {
         fixtures.setCompletedState(table)
         val before = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Error && result.error is GameError.InvalidMatchProgression, "Expected an invalid progression but got $result")
         assertEquals(before, fixtures.gameRepo.getGame(gameId))
@@ -641,7 +690,7 @@ class AdvanceRoundUseCaseTest {
         val before = checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(automaticControlRevision = Long.MAX_VALUE)
         fixtures.gameRepo.setGame(before)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Error && result.error is GameError.InvalidMatchProgression, "Expected an invalid progression but got $result")
         assertEquals(before, fixtures.gameRepo.getGame(gameId))
@@ -654,7 +703,7 @@ class AdvanceRoundUseCaseTest {
         val table = continuingTable()
         fixtures.setCompletedState(table, roundActivity = allTimedOut(table), inactiveRoundStreak = 5)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
@@ -668,7 +717,7 @@ class AdvanceRoundUseCaseTest {
         val activity = allTimedOut(table).withActive(table.players.first().id)
         fixtures.setCompletedState(table, roundActivity = activity, inactiveRoundStreak = 1)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
@@ -683,7 +732,7 @@ class AdvanceRoundUseCaseTest {
         val activity = RoundPlayerActivity(timedOutPlayerIds = table.players.drop(1).mapTo(mutableSetOf()) { it.id })
         fixtures.setCompletedState(table, roundActivity = activity)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
@@ -703,7 +752,7 @@ class AdvanceRoundUseCaseTest {
             roundActivity = RoundPlayerActivity(timedOutPlayerIds = humans),
         )
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
@@ -720,7 +769,7 @@ class AdvanceRoundUseCaseTest {
             roundActivity = allTimedOut(table),
         )
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
@@ -788,7 +837,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -826,7 +875,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -853,7 +902,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        assertFailsWith<RuleContractViolationException> { fixtures.useCase(gameId) }
+        assertFailsWith<RuleContractViolationException> { fixtures.advance(gameId) }
         assertEquals(table, fixtures.gameRepo.getTableState(gameId))
     }
 
@@ -878,7 +927,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -907,7 +956,7 @@ class AdvanceRoundUseCaseTest {
         )
         fixtures.setCompletedState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.advance(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val advanceResult = result.value
@@ -939,7 +988,7 @@ class AdvanceRoundUseCaseTest {
         fixtures.snapshotRepo.setSnapshot(dealerId, table.toSnapshot(setOf(dealerId)))
         fixtures.snapshotRepo.setSnapshot(p2.id, table.toSnapshot(setOf(p2.id)))
 
-        fixtures.useCase(gameId)
+        fixtures.advance(gameId)
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealerId))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, p2.id))
@@ -955,7 +1004,7 @@ class AdvanceRoundUseCaseTest {
     fun `test advance round fails when game not found`() = runTest {
         val fixtures = Fixtures()
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.useCase(Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig()))
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)

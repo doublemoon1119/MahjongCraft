@@ -3,6 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -14,7 +17,9 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -49,9 +54,9 @@ class EndRoundForNextRoundTest {
         )
     }
 
-    /** 對局已結束、本局已結算或已有待轉移時不登記，對局維持原物件。 */
+    /** 對局已結束、本局已結束或已結算、已有待轉移或規則選擇開著時不登記，對局維持原物件。 */
     @Test
-    fun `a finished match, a settled round or a pending transition is left untouched`() = runTest {
+    fun `a finished match, an ended or settled round, a pending transition or an open decision is left untouched`() = runTest {
         val blocked = listOf(
             "The match has already ended" to { game: Game -> game.copy(isMatchOver = true) },
             "This round has already been settled" to { game: Game ->
@@ -65,8 +70,20 @@ class EndRoundForNextRoundTest {
                     ),
                 )
             },
+            "This round has already ended" to { game: Game ->
+                val winnerId = game.tableState.players.first().id
+                game.copy(tableState = game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winnerId)))))
+            },
             "A transition is already pending" to { game: Game -> game.copy(pendingTransition = PendingGameTransition.AdvanceRound) },
             "A transition is already pending" to { game: Game -> game.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw) },
+            "A rule decision is open" to { game: Game ->
+                game.copy(
+                    pendingRuleDecision = PendingRuleDecision.open(
+                        step = RuleDecisionStep(stepId = "test:open", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
+                        timing = RuleDecisionTiming.DRAW_FOLLOW_UP,
+                    ),
+                )
+            },
         )
         blocked.forEach { (message, block) ->
             val store = AuthoritativeStateStore()

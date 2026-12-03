@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationH
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 
@@ -56,6 +57,14 @@ class RuleDecisionTestUseCases(
     private val winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry)
 
     val begin: BeginRuleDecisionUseCase = BeginRuleDecisionUseCase(
+        gameRepository = gameRepository,
+        moduleRegistry = moduleRegistry,
+        resolverRegistry = resolverRegistry,
+        snapshotSynchronizer = snapshotSynchronizer,
+        abortGameHandler = abortGameHandler,
+    )
+
+    val scheduleRoundConclusionStep: ScheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,

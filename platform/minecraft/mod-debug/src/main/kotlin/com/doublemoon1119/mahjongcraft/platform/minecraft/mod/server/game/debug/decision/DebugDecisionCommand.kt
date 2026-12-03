@@ -6,9 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.DiscardReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
@@ -105,6 +103,9 @@ class DebugDecisionCommand(
 ) {
     /** 每位測試者最後一次 HUD 預覽的虛擬 game ID，供 clear 精確停止同一份 client state。 */
     private val debugDecisionGameIds = mutableMapOf<UUID, String>()
+
+    /** 各牌桌最近一次開啟的規則選擇預覽視窗，取消時只在它仍開著時關閉。 */
+    private val previewWindows = RuleDecisionPreviewWindows()
 
     /**
      * `decision_hud` 預覽的規則分組。
@@ -261,8 +262,8 @@ class DebugDecisionCommand(
 
     /**
      * 在呼叫者已入座的對局建立測試用的規則選擇。[RuleDecisionPreview.TILES] 以該玩家的手牌預覽，張數範圍由 [minCount]／[maxCount]
-     * 指定，預設須選三張。寫入後同步快照，再以 [GameDecisionAvailabilityService.reconcile] 校正決策狀態與
-     * [PlayerDecisionPhase.RULE_DECISION] 的計時器（呈現忙碌或離線暫停時計時暫停）。
+     * 指定，預設須選三張。已有規則選擇開著或已排定收尾流程時不建立，見 [openRuleDecisionPreview]。建立後同步快照，再以
+     * [GameDecisionAvailabilityService.reconcile] 校正決策狀態與 [PlayerDecisionPhase.RULE_DECISION] 的計時器（呈現忙碌或離線暫停時計時暫停）。
      *
      * @param source 執行指令的玩家來源。
      * @param preview 要建立的 rule decision 輸入種類。
@@ -271,34 +272,31 @@ class DebugDecisionCommand(
      * @return Brigadier 指令結果碼。
      */
     private fun startRuleDecision(source: CommandSourceStack, preview: RuleDecisionPreview, minCount: Int = 3, maxCount: Int = 3): Int = playerTableScope.runSuspending(source) { tableId, playerId ->
-        val changed = gameRepository.updateGame(tableId) { game ->
-            if (game == null) return@updateGame null to false
-            val input = when (preview) {
-                RuleDecisionPreview.CONFIRM -> RuleDecisionInputSpec.Confirmation
-                RuleDecisionPreview.CHOICE -> RuleDecisionInputSpec.SingleChoice(DEBUG_OPTION_IDS)
-                RuleDecisionPreview.TILES -> RuleDecisionInputSpec.TileSelection(
-                    eligibleTileIds = game.tableState.players.first { it.id == playerId }.hand.allTiles
-                        .mapTo(linkedSetOf()) { it.id },
-                    minCount = minCount,
-                    maxCount = maxCount,
-                )
-            }
-            game.copy(
-                pendingRuleDecision = PendingRuleDecision.open(
-                    step = RuleDecisionStep(
-                        stepId = preview.stepId,
-                        stepIndex = 0,
-                        inputSpecsByPlayerId = mapOf(playerId to input),
-                    ),
-                    timing = RuleDecisionTiming.ROUND_START,
-                ),
-            ) to true
-        }
-        if (changed) {
+        val written = openRuleDecisionPreview(
+            tableId = tableId,
+            gameRepository = gameRepository,
+            playerId = playerId,
+            stepId = preview.stepId,
+            inputFor = { game ->
+                when (preview) {
+                    RuleDecisionPreview.CONFIRM -> RuleDecisionInputSpec.Confirmation
+                    RuleDecisionPreview.CHOICE -> RuleDecisionInputSpec.SingleChoice(DEBUG_OPTION_IDS)
+                    RuleDecisionPreview.TILES -> RuleDecisionInputSpec.TileSelection(
+                        eligibleTileIds = game.tableState.players.first { it.id == playerId }.hand.allTiles
+                            .mapTo(linkedSetOf()) { it.id },
+                        minCount = minCount,
+                        maxCount = maxCount,
+                    )
+                }
+            },
+            nextOpeningOrder = previewWindows::nextOpeningOrder,
+        )
+        if (written is RuleDecisionPreviewWrite.Opened) {
+            previewWindows.opened(tableId, written.windowId, written.order)
             snapshotSynchronizer.syncAll(tableId)
             decisionAvailabilityService.reconcile(tableId)
         }
-        "Rule decision ${preview.name.lowercase()} preview ${if (changed) "started" else "failed"}"
+        "Rule decision ${preview.name.lowercase()} preview ${written.reply}"
     }
 
     /**
@@ -330,18 +328,22 @@ class DebugDecisionCommand(
     }
 
     /**
-     * 清除 development-only 測試 rule decision state，同步快照後以 [GameDecisionAvailabilityService.reconcile] 校正並同步目前的決策計時狀態。
+     * 關閉這張牌桌記錄中的規則選擇預覽，只在它仍是開著的視窗時關閉，其他選擇維持開著，見 [closeRuleDecisionPreview]。預覽記錄只在記憶體，伺服器
+     * 重新載入後無法以這個指令關閉先前開啟的預覽。關閉後同步快照，再以
+     * [GameDecisionAvailabilityService.reconcile] 校正並同步目前的決策計時狀態。
      *
      * @param context Brigadier 指令內容。
      * @return Brigadier 指令結果碼。
      */
     private fun cancelRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runSuspending(context.source) { tableId, _ ->
-        gameRepository.updateGame(tableId) { game ->
-            game?.copy(pendingRuleDecision = null) to Unit
+        val previewWindowId = previewWindows.latest(tableId)
+        val written = closeRuleDecisionPreview(tableId = tableId, gameRepository = gameRepository, previewWindowId = previewWindowId)
+        if (written == RuleDecisionPreviewWrite.Closed) {
+            previewWindows.closed(tableId, checkNotNull(previewWindowId) { "Only a remembered preview window can be closed" })
+            snapshotSynchronizer.syncAll(tableId)
+            decisionAvailabilityService.reconcile(tableId)
         }
-        snapshotSynchronizer.syncAll(tableId)
-        decisionAvailabilityService.reconcile(tableId)
-        "Rule decision preview cancelled"
+        "Rule decision preview ${written.reply}"
     }
 
     /**

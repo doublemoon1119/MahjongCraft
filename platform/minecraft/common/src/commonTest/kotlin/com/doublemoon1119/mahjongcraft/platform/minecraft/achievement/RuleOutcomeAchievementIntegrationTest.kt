@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -109,6 +110,7 @@ class RuleOutcomeAchievementIntegrationTest {
         )
         val game = initial.copy(
             tableState = state,
+            pendingTransition = PendingGameTransition.AdvanceRound,
             roundCompletion = RoundCompletionSummary(
                 outcomeId = BuiltInRoundOutcomeIds.TSUMO,
                 classification = RoundCompletionClassification.WIN,
@@ -135,7 +137,7 @@ class RuleOutcomeAchievementIntegrationTest {
             absenceSettings = MatchAbsenceSettings.DISABLED,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
-        assertTrue(useCase(game.id) is Outcome.Success, "The real progression should end a busted match")
+        assertTrue(useCase(game) is Outcome.Success, "The real progression should end a busted match")
 
         val facts = assertNotNull(submitted.lastOrNull())
         assertTrue(facts.facts.any { (it.fact as? HistoryFact.MatchCompleted)?.reasonId == BuiltInMatchEndReasonIds.PLAYER_BUSTED })

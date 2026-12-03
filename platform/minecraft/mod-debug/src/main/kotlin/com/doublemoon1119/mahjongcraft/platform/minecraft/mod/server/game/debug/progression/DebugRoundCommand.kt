@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -125,7 +126,8 @@ class DebugRoundCommand(
 /**
  * 登記 [tableId] 待進行的一般流局結算，由正式流程接手結算本局並開下一局。
  *
- * - 對局已結束、本局已結算或已有待轉移時不登記，避免重複結算本局或在同一局重新登記已處理過的轉移。
+ * - 對局已結束、本局已結束或已結算、已有待轉移或規則選擇開著時不登記，避免重複結算本局、在同一局重新登記已處理過的轉移，
+ *   或讓開著的選擇與登記並存。
  * - 規則現在無法以一般流局結束本局時不登記，例如規則要求牌山先摸完。
  * - 檢查與登記在同一次權威寫入內完成。
  *
@@ -143,7 +145,9 @@ internal suspend fun endRoundForNextRound(
         game == null -> null to "Game not found"
         game.isMatchOver -> game to "The match has already ended"
         game.pendingTransition != null -> game to "A transition is already pending"
+        game.pendingRuleDecision != null -> game to "A rule decision is open"
         game.roundCompletion != null -> game to "This round has already been settled"
+        game.tableState.turnPhase is TurnPhase.RoundOver -> game to "This round has already ended"
         !canEndAsExhaustiveDraw(game.tableState) -> game to "This rule cannot end the round as an exhaustive draw now"
         else -> game.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw) to
             "The round ends as an exhaustive draw; the next round follows the settlement"

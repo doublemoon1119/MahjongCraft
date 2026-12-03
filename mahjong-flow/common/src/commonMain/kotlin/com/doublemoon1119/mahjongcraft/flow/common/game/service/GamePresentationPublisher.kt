@@ -59,7 +59,17 @@ interface GamePresentationPublisher {
      * @param gameId 對局識別碼。
      * @return 預備。呼叫端在呈現排入後、或提交失敗時釋放。
      */
-    fun reserveOpening(gameId: Uuid): OpeningPresentationReservation = OpeningPresentationReservation.NONE
+    fun reserveOpening(gameId: Uuid): PresentationReservation = PresentationReservation.NONE
+
+    /**
+     * 在提交本局結算之前預備結算呈現：持有期間平台把這張牌桌當作呈現忙碌。呼叫端持有到局末接續返回或工作退出為止，
+     * 期間結算呈現排入後由呈現自己的忙碌標記接續。
+     * 這樣結算提交後、呈現開始前，接續流程不會先開啟本局結算後的規則選擇或換局。預設 no-op。
+     *
+     * @param gameId 對局識別碼。
+     * @return 預備。呼叫端在局末接續返回或工作退出時釋放，包括提交失敗與取消。
+     */
+    fun reserveRoundConclusion(gameId: Uuid): PresentationReservation = PresentationReservation.NONE
 
     /**
      * 通知平台呈現一次流局結算。預設 no-op。

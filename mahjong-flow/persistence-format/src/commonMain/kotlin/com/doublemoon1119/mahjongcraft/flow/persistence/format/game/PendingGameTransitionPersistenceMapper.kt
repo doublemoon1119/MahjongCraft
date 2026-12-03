@@ -11,6 +11,7 @@ fun PendingGameTransition.toPersistenceDto(): PendingGameTransitionPersistenceDt
     type = when (this) {
         PendingGameTransition.AdvanceRound -> PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND
         PendingGameTransition.SettleExhaustiveDraw -> PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW
+        PendingGameTransition.BeginRoundEndDecision -> PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION
         PendingGameTransition.ReturnToRoom -> PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM
     },
 )
@@ -23,5 +24,6 @@ fun PendingGameTransition.toPersistenceDto(): PendingGameTransitionPersistenceDt
 fun PendingGameTransitionPersistenceDto.toDomain(): PendingGameTransition = when (type) {
     PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND -> PendingGameTransition.AdvanceRound
     PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW -> PendingGameTransition.SettleExhaustiveDraw
+    PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION -> PendingGameTransition.BeginRoundEndDecision
     PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM -> PendingGameTransition.ReturnToRoom
 }

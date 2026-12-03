@@ -434,7 +434,8 @@ class GameFlowCoordinator(
      *
      * - [Game.pendingTransition] 會持久化，因此正常執行期間與 server 重啟後都可由平台心跳重複呼叫本方法。
      * - 根據明確的 [PendingGameTransition] 補做一般流局結算（[RoundConclusionFollowUp.settleExhaustiveDraw]）、
-     *   [advanceRoundUseCase] 或 [returnToRoomUseCase]，不從桌況或呈現實作反推權威意圖。
+     *   開啟本局結算後的規則選擇（[RoundConclusionFollowUp.beginRoundEndDecision]）、[advanceRoundUseCase] 或
+     *   [returnToRoomUseCase]，不從桌況或呈現實作反推權威意圖。
      * - 只在呈現已經閒置時收斂，不會自行掛起等待，適合每次心跳輪詢。
      * - 回傳 `true` 代表偵測到待完成的流程：已執行收斂，或因契約矛盾而中止該場。
      *   呼叫端這一輪不再驅動自動操作，不對無法執行的同一步無限重試。
@@ -458,15 +459,19 @@ class GameFlowCoordinator(
         pendingTransitionMutex.lock()
         try {
             val basis = gameRepository.getGame(gameId) ?: return false
+            // 等鎖或讀取期間，其他工作可能已預備結算呈現並提交結算；讀到對局後再確認一次，呈現排入前不接續。
+            if (presentationBusyGate.isBusy(gameId) || presentationBusyGate.isPresentingContinuingWin(gameId)) return false
             val transition = basis.pendingTransition ?: return false
             // 排定的流程要等規則選擇視窗關閉後才接續。
             if (basis.pendingRuleDecision != null) return false
             guardProgress(basis) {
                 val result = when (transition) {
-                    PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(gameId, basis.tableState)
+                    PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, basis.tableState)
+
+                    PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis)
 
                     PendingGameTransition.AdvanceRound -> {
-                        when (val result = advanceRoundUseCase(gameId)) {
+                        when (val result = advanceRoundUseCase(basis)) {
                             is Outcome.Success -> Outcome.Success(Unit)
                             is Outcome.Error -> result
                         }
@@ -726,7 +731,7 @@ class GameFlowCoordinator(
         val result = dispatchCommand() ?: return null
 
         if (result is Outcome.Error && result.error is GameError.WallExhausted) {
-            roundConclusionFollowUp.afterWallExhausted(gameId, previousState)
+            roundConclusionFollowUp.afterWallExhausted(game, previousState)?.let { aborted -> return aborted }
         } else if (result is Outcome.Success) {
             roundConclusionFollowUp.afterCommandSucceeded(gameId, previousState)
         }

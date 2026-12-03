@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -33,6 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -110,6 +112,20 @@ class BeginRuleDecisionUseCaseTest {
         invoke(repository, resolvers)
 
         assertEquals("test:player", repository.getGame(game.tableState.id)?.pendingRuleDecision?.stepId)
+    }
+
+    /** 已排定一般流局結算時，即使規則會請玩家選擇也不開窗，對局維持原物件。 */
+    @Test
+    fun `a scheduled transition keeps other rule decisions closed`() = runTest {
+        val repository = FakeGameRepository()
+        val game = game(flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))
+            .copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        repository.setGame(game)
+        val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
+
+        invoke(repository, resolvers, timing = RuleDecisionTiming.DRAW_FOLLOW_UP)
+
+        assertSame(game, repository.getGame(game.tableState.id))
     }
 
     /** 比照一般遊戲動作計時的規則選擇，不需要另外提供規則選擇時間。 */
