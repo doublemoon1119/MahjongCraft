@@ -243,7 +243,6 @@ class HeadlessFlowHistoryRuntime private constructor(
             )
             val getLegal = GetLegalActionsUseCase(gameRepository, moduleRegistry)
             val ai = AiTurnDriver(
-                gameRepository = gameRepository,
                 getLegalActionsUseCase = getLegal,
                 aiStrategyRegistry = aiStrategies,
                 visibilityPolicy = aiPolicy,
@@ -300,7 +299,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 presentationBusyGate = busy,
                 abortGameUseCase = abort,
                 automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
-                ruleDecisionAiDriver = RuleDecisionAiDriver(gameRepository, moduleRegistry, ruleDecisions, aiStrategies, aiPolicy, decisionExecutor),
+                ruleDecisionAiDriver = RuleDecisionAiDriver(moduleRegistry, ruleDecisions, aiStrategies, aiPolicy, decisionExecutor),
                 advanceAutomaticRuleDecisionUseCase = AdvanceAutomaticRuleDecisionUseCase(
                     gameRepository = gameRepository,
                     moduleRegistry = moduleRegistry,

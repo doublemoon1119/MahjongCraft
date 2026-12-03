@@ -240,7 +240,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val state = runtime.createGame(playerIds = playerIds)
         runtime.restore(runtime.snapshotWith(state, aiPlayerStrategyKeys = playerIds.associateWith { RandomAiStrategy.KEY }))
 
-        val action = runtime.aiTurnDriver.resolveNextAction(state.id)
+        val action = runtime.gameRepository.getGame(state.id)?.let(runtime.aiTurnDriver::capture)?.let { runtime.aiTurnDriver.decide(it) }
 
         assertEquals(state.currentPlayer.id to GameCommand.Draw, action?.let { it.playerId to it.command })
         assertNull(runtime.memberships.getVenueId(state.currentPlayer.id))
@@ -505,7 +505,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         /** AI 決策解析器。 */
         val aiTurnDriver = AiTurnDriver(
-            gameRepository = gameRepository,
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry),
             aiStrategyRegistry = MahjongAiStrategyRegistryImpl(
                 defaultKey = RandomAiStrategy.KEY,

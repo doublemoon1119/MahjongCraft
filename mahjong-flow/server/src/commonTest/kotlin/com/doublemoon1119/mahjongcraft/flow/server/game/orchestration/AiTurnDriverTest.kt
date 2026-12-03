@@ -106,7 +106,6 @@ class AiTurnDriverTest {
         }
         val actionContextResolver = PlayerActionContextResolver()
         val driver = AiTurnDriver(
-            gameRepository = gameRepo,
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepo, moduleRegistry, actionContextResolver),
             aiStrategyRegistry = strategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
@@ -115,6 +114,14 @@ class AiTurnDriverTest {
             commandResolver = AutomaticGameCommandResolver(moduleRegistry, actionContextResolver),
             actionContextResolver = actionContextResolver,
         )
+
+        /**
+         * 以 [gameRepo] 目前的遊戲擷取並計算下一個 AI 決策。
+         *
+         * @param gameId 遊戲識別碼。
+         * @return 決策。沒有 AI 該行動時為 null。
+         */
+        suspend fun resolveNextAction(gameId: Uuid): AiTurnDecision? = gameRepo.getGame(gameId)?.let(driver::capture)?.let { driver.decide(it) }
     }
 
     /** 測試策略的登記資訊。 */
@@ -157,7 +164,7 @@ class AiTurnDriverTest {
         )
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertEquals(aiId to GameCommand.RespondToRobbing(GameAction.Pass, windowId), result?.let { it.playerId to it.command })
         assertEquals(AiDecisionPhase.RespondingToRobbing, fixtures.strategy.lastContext?.phase)
@@ -189,7 +196,7 @@ class AiTurnDriverTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertNull(result)
         assertEquals(0, fixtures.strategy.callCount)
@@ -223,7 +230,7 @@ class AiTurnDriverTest {
         )
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertNull(result)
     }
@@ -262,7 +269,7 @@ class AiTurnDriverTest {
         val fixtures = Fixtures(strategyCommand = GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(table.pendingReaction).id))
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertEquals(
             expected = aiId to GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(table.pendingReaction).id),
@@ -303,7 +310,7 @@ class AiTurnDriverTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertNull(result)
     }
@@ -322,7 +329,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertEquals(aiId to GameCommand.Draw, result?.let { it.playerId to it.command })
         assertEquals(0, fixtures.strategy.callCount, "Drawing is not a strategic decision; the strategy should not be consulted.")
@@ -356,7 +363,7 @@ class AiTurnDriverTest {
             ),
         )
 
-        assertNull(fixtures.driver.resolveNextAction(gameId))
+        assertNull(fixtures.resolveNextAction(gameId))
         assertEquals(0, fixtures.strategy.callCount)
     }
 
@@ -378,7 +385,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertEquals(aiId to strategyCommand, result?.let { it.playerId to it.command })
         assertEquals(AiDecisionPhase.OwnTurn, fixtures.strategy.lastContext?.phase)
@@ -403,7 +410,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai, other), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        fixtures.driver.resolveNextAction(gameId)
+        fixtures.resolveNextAction(gameId)
 
         val snapshot = assertNotNull(fixtures.strategy.lastContext).snapshot
         val ownFace = assertNotNull(snapshot.players.single { it.id == aiId }.hand.standingTiles.single { it.id == ownRedFive.id }.face)
@@ -430,7 +437,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        fixtures.driver.resolveNextAction(gameId)
+        fixtures.resolveNextAction(gameId)
 
         assertEquals(setOf(lastDrawn.id), fixtures.strategy.lastContext?.discardableTileIds)
     }
@@ -450,7 +457,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0, turnPhase = TurnPhase.AwaitingDiscard)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertEquals(aiId to strategyCommand, result?.let { it.playerId to it.command })
         assertEquals(AiDecisionPhase.OwnTurn, fixtures.strategy.lastContext?.phase)
@@ -467,7 +474,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(human), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertNull(result)
     }
@@ -479,7 +486,7 @@ class AiTurnDriverTest {
     fun `test game not found returns null`() = runTest {
         val fixtures = Fixtures()
 
-        val result = fixtures.driver.resolveNextAction(gameId)
+        val result = fixtures.resolveNextAction(gameId)
 
         assertNull(result)
     }
@@ -500,7 +507,7 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = assertNotNull(fixtures.driver.resolveNextAction(gameId))
+        val result = assertNotNull(fixtures.resolveNextAction(gameId))
 
         assertEquals(fixtures.gameRepo.getGame(gameId), result.basis)
         assertEquals(table.id, fixtures.strategy.lastContext?.snapshot?.id)
@@ -519,9 +526,60 @@ class AiTurnDriverTest {
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
-        val result = assertNotNull(fixtures.driver.resolveNextAction(gameId))
+        val result = assertNotNull(fixtures.resolveNextAction(gameId))
 
         assertEquals(GameCommand.Discard(lastDrawn.id), result.command)
         assertEquals(AiDecisionExecutor.DEFAULT_TIMEOUT.inWholeMilliseconds, testScheduler.currentTime)
+    }
+
+    /**
+     * 驗證擷取與計算只用擷取時的遊戲：
+     *
+     * - 兩段都不讀寫資料倉庫。
+     * - 擷取後權威遊戲被移除，策略仍依擷取的情境決定，結果附上擷取時的遊戲。
+     */
+    @Test
+    fun `test capture and decide use only the captured game`() = runTest {
+        val strategyCommand = GameCommand.Discard(Uuid.random())
+        val fixtures = Fixtures(strategyCommand = strategyCommand)
+        val aiId = Uuid.random()
+        val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)))
+        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
+        val game = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        val reads = fixtures.gameRepo.getGameCallCount
+        val tableReads = fixtures.gameRepo.getTableStateCallCount
+        val writes = fixtures.gameRepo.writeCount
+
+        val request = assertNotNull(fixtures.driver.capture(game))
+        fixtures.gameRepo.removeTableState(gameId)
+        val result = assertNotNull(fixtures.driver.decide(request))
+
+        assertEquals(aiId to strategyCommand, result.playerId to result.command)
+        assertEquals(game, result.basis)
+        assertEquals(reads, fixtures.gameRepo.getGameCallCount)
+        assertEquals(tableReads, fixtures.gameRepo.getTableStateCallCount)
+        assertEquals(writes + 1, fixtures.gameRepo.writeCount, "Only the test's own removal should write.")
+    }
+
+    /** 驗證策略逾時改用的後備命令依擷取時的桌況產生，擷取後權威遊戲被移除也不影響。 */
+    @Test
+    fun `test the timeout fallback uses the captured table`() = runTest {
+        val fixtures = Fixtures(strategyHangs = true)
+        val aiId = Uuid.random()
+        val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
+        val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
+        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
+        val request = assertNotNull(fixtures.driver.capture(assertNotNull(fixtures.gameRepo.getGame(gameId))))
+        fixtures.gameRepo.removeTableState(gameId)
+        val reads = fixtures.gameRepo.getGameCallCount
+        val tableReads = fixtures.gameRepo.getTableStateCallCount
+
+        val result = assertNotNull(fixtures.driver.decide(request))
+
+        assertEquals(GameCommand.Discard(lastDrawn.id), result.command)
+        assertEquals(reads, fixtures.gameRepo.getGameCallCount)
+        assertEquals(tableReads, fixtures.gameRepo.getTableStateCallCount)
     }
 }

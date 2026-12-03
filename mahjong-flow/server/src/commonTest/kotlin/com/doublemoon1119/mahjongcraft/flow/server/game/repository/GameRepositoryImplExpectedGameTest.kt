@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -142,6 +143,44 @@ class GameRepositoryImplExpectedGameTest {
 
         assertEquals(ExpectedGameResult.Stale, result)
         assertNotNull(repository.getGame(game.id))
+    }
+
+    /** 命令沒有寫入就返回、權威遊戲也沒變時，結果照常套用。 */
+    @Test
+    fun `a command that returns without writing on the unchanged game is applied`() = runTest {
+        val game = createGame()
+
+        val result = repository.withExpectedGame(game.id, game) { "rejected" }
+
+        assertEquals(ExpectedGameResult.Applied("rejected"), result)
+    }
+
+    /** 命令沒有寫入就返回，而權威遊戲已被範圍外的寫入改變時，結果為過期。 */
+    @Test
+    fun `a command that returns without writing after the game changed is stale`() = runTest {
+        val game = createGame()
+
+        val result = repository.withExpectedGame(game.id, game) {
+            launch { repository.updateGame(game.id) { it?.copy(automaticControlRevision = 1) to Unit } }.join()
+            "rejected"
+        }
+
+        assertEquals(ExpectedGameResult.Stale, result)
+        assertEquals(1, repository.getGame(game.id)?.automaticControlRevision)
+    }
+
+    /** 命令的寫入已通過比對，之後權威遊戲再被範圍外的寫入改變時，命令的結果仍然套用。 */
+    @Test
+    fun `a checked command keeps its result after a later change`() = runTest {
+        val game = createGame()
+
+        val result = repository.withExpectedGame(game.id, game) {
+            repository.updateGame(game.id) { it to "checked" }.also {
+                launch { repository.updateGame(game.id) { it?.copy(automaticControlRevision = 1) to Unit } }.join()
+            }
+        }
+
+        assertEquals(ExpectedGameResult.Applied("checked"), result)
     }
 
     /** 候選桌況的組件不合法時以規則契約違反拒絕寫入，並保留驗證失敗作為原因。 */

@@ -91,6 +91,8 @@ interface GameRepository {
      * - [command] 執行期間對這一局的權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]），
      *   會在同一個交易內、執行修改區塊之前比對目前的遊戲與 [expectedGame]。
      * - 不符時不寫入，並以例外中止 [command]，結果為 [ExpectedGameResult.Stale]。
+     * - [command] 沒有經過交易內比對就正常返回（例如在寫入前就拒絕）時，返回前讀取權威遊戲；已不是 [expectedGame] 時結果同樣為
+     *   [ExpectedGameResult.Stale]。已在交易內比對通過的結果不受之後的外部寫入影響。
      * - [command] 對這一局最多寫入一次。第二次寫入丟出 [ExpectedGameWrittenTwiceException]，此時第一次寫入可能已經提交。
      * - 範圍只涵蓋 [command] 本身，不影響其他遊戲的寫入，也不能巢狀使用。
      *

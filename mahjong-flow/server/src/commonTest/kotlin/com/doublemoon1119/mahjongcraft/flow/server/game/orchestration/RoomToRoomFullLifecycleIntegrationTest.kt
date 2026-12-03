@@ -265,7 +265,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
         )
         val getLegalActionsUseCase = GetLegalActionsUseCase(gameRepo, moduleRegistry)
         val aiTurnDriver = AiTurnDriver(
-            gameRepository = gameRepo,
             getLegalActionsUseCase = getLegalActionsUseCase,
             aiStrategyRegistry = aiStrategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),

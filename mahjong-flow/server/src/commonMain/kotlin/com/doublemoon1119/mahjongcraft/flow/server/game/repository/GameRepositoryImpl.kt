@@ -106,5 +106,5 @@ class GameRepositoryImpl(
         }
     }
 
-    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId, expectedGame, command)
+    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId = gameId, expectedGame = expectedGame, currentGame = { getGame(gameId) }, command = command)
 }

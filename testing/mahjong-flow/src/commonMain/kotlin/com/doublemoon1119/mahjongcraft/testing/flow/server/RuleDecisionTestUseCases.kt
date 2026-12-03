@@ -84,7 +84,6 @@ class RuleDecisionTestUseCases(
     )
 
     val aiDriver: RuleDecisionAiDriver = RuleDecisionAiDriver(
-        gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
         aiStrategyRegistry = aiStrategyRegistry,

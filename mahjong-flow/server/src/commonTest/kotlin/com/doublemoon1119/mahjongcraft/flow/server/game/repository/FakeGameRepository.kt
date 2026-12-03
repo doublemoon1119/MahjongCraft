@@ -37,7 +37,30 @@ class FakeGameRepository : GameRepository {
      */
     var committedFactsFailure: Throwable? = null
 
-    override suspend fun getGame(gameId: Uuid): Game? = games[gameId]
+    /** 累計 [getGame] 被呼叫的次數，供驗證某段流程不讀權威狀態。 */
+    var getGameCallCount: Int = 0
+        private set
+
+    /** 每次 [getGame] 讀到結果後執行，供測試在兩次讀取之間插入其他寫入。 */
+    var afterGetGame: (suspend () -> Unit)? = null
+
+    /** 每次 [updateGame] 寫入後執行，供測試在寫入完成、命令返回前插入其他寫入。 */
+    var afterUpdateGame: (suspend () -> Unit)? = null
+
+    override suspend fun getGame(gameId: Uuid): Game? {
+        getGameCallCount++
+        val game = games[gameId]
+        afterGetGame?.invoke()
+        return game
+    }
+
+    /**
+     * 不經 [getGame] 直接查看目前的遊戲，不計次數也不觸發 [afterGetGame]。
+     *
+     * @param gameId 遊戲識別碼。
+     * @return 目前的遊戲。
+     */
+    fun peekGame(gameId: Uuid): Game? = games[gameId]
 
     override suspend fun getAllGameIds(): Set<Uuid> = games.keys.toSet()
 
@@ -104,6 +127,7 @@ class FakeGameRepository : GameRepository {
                 currentCoroutineContext()[CommitFailureDeferral]?.record(failure) ?: throw failure
             }
         }
+        afterUpdateGame?.invoke()
         return result
     }
 
@@ -123,5 +147,5 @@ class FakeGameRepository : GameRepository {
         nextGame to result
     }
 
-    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId, expectedGame, command)
+    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId = gameId, expectedGame = expectedGame, currentGame = { getGame(gameId) }, command = command)
 }

@@ -327,7 +327,6 @@ internal class SimulationRuntime(
             failurePolicy = ExtensionFailurePolicy.Default,
         ),
         aiTurnDriver = AiTurnDriver(
-            gameRepository = gameRepository,
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry),
             aiStrategyRegistry = aiStrategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
@@ -351,7 +350,6 @@ internal class SimulationRuntime(
         abortGameUseCase = abortHandler,
         automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
         ruleDecisionAiDriver = RuleDecisionAiDriver(
-            gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = ruleDecisionResolverRegistry,
             aiStrategyRegistry = aiStrategyRegistry,

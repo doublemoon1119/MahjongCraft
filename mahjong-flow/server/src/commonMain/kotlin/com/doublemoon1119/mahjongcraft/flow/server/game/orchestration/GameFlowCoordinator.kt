@@ -76,7 +76,7 @@ import kotlin.uuid.Uuid
  * @property advanceRoundUseCase 連莊/過莊/開下一局用例。
  * @property returnToRoomUseCase 對局結束後把場地轉回房間用例。[advanceRoundUseCase] 判定對局結束時
  *   會先持久化 [PendingGameTransition.ReturnToRoom]，再於同一次待完成流程收斂中呼叫此用例。
- * @property aiTurnDriver 找出下一個該行動的 AI 玩家與其命令。
+ * @property aiTurnDriver 擷取下一個該行動的 AI 玩家需要的資料，並據此決定命令。
  * @property forcedAutoPlayDriver 找出下一個必須由伺服器固定操作的真人玩家與命令。
  * @property automaticDecisionDriver 找出下一個由真人玩家本局自動設定立即執行的命令。
  * @property decisionAvailabilityService 在呈現忙碌時暫停玩家決策，閒置時恢復或調整計時並立即同步。
@@ -89,7 +89,7 @@ import kotlin.uuid.Uuid
  * @property abortGameUseCase 無法安全繼續時中止原場次並還原房間。
  * @property automaticCommandResolver 從同一份權威桌況取得安全代打命令。
  * @property failurePolicy 判斷流程中擴充失敗是否能隔離。取消與致命錯誤原樣外傳。
- * @property ruleDecisionAiDriver 解析下一筆自動規則選擇提交。
+ * @property ruleDecisionAiDriver 選出下一位由伺服器代為提交規則選擇的參與者，並決定提交內容。
  * @property advanceAutomaticRuleDecisionUseCase 收斂無須玩家輸入的規則選擇步驟。
  * @property beginRuleDecisionUseCase 在一般流局結算前與本局結算後開啟規則選擇視窗。
  */
@@ -218,79 +218,106 @@ class GameFlowCoordinator(
      * 推進一次自動操作鏈中的單一步驟。
      *
      * - 依序處理待完成流程、規則選擇、強制自動操作、真人自動設定與 AI 決策。
-     * - 呈現忙碌、沒有可執行決策，或命令沒有改變權威 [Game] 時，立即停止。
+     * - 呈現忙碌、沒有可執行決策、自動提交已過期，或命令沒有改變權威 [Game] 時，立即停止。
      * - 不會等待下一步，適合由外部逐次收集自動操作事件並以背壓控制推進速度。
      * - 只經 [AutomatedAdvanceManager.runExclusive] 呼叫。
      *
-     * @param gameId 欲推進的遊戲。
-     * @return 權威 [Game] 或其待完成流程確實改變時為 `true`。沒有可推進的工作、呈現忙碌或命令
-     *   未造成狀態變更時為 `false`。
-     */
-    internal suspend fun advanceAutomatedPlayerStep(gameId: Uuid): Boolean = deferringCommitFailures { advanceAutomatedPlayerStepWithin(gameId) }
-
-    /**
-     * [advanceAutomatedPlayerStep] 的本體。交易提交後才發生的嚴重錯誤由 [advanceAutomatedPlayerStep] 在收尾完成後丟出。
+     * 一步分成三段，只有第一段與第三段讀寫權威狀態，等待 AI 策略時不讀寫：
+     * 1. [prepareAutomatedStep]：完成不需要等待的處理；輪到 AI 時只擷取決策需要的資料。
+     * 2. [computeAutomatedDecision]：問 AI 策略，只用擷取的資料。
+     * 3. [commitAutomatedDecision]：只在權威 [Game] 仍是擷取時的遊戲時提交結果，或以同一個條件中止失敗的場次。
      *
      * @param gameId 欲推進的遊戲。
-     * @return 權威 [Game] 或其待完成流程確實改變時為 `true`。
+     * @return 權威 [Game] 或其待完成流程確實改變時為 `true`。沒有可推進的工作、呈現忙碌、自動提交已過期或命令
+     *   未造成狀態變更時為 `false`。
      */
-    private suspend fun advanceAutomatedPlayerStepWithin(gameId: Uuid): Boolean {
-        val basis = gameRepository.getGame(gameId) ?: return false
-        return try {
-            advanceAutomatedPlayerStepUnchecked(gameId)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Throwable) {
-            if (!failurePolicy.isIsolatable(failure)) throw failure
-            abortAfterFailure(basis, failure)
-            basis != gameRepository.getGame(gameId)
+    internal suspend fun advanceAutomatedPlayerStep(gameId: Uuid): Boolean = deferringCommitFailures {
+        when (val prepared = prepareAutomatedStep(gameId)) {
+            is PreparedStep.Done -> prepared.progressed
+            is PreparedStep.Compute -> commitAutomatedDecision(prepared, computeAutomatedDecision(prepared.request))
         }
     }
 
     /**
-     * 執行一次已受失敗保護的推進。例外由外層依場次身分處理。
+     * 推進的第一段：依序完成不需要等待的處理；輪到 AI 時擷取決策需要的資料，不問策略。
+     *
+     * - 擷取前的處理失敗時，依步驟開始時的場次中止，與原本的推進失敗相同。
+     * - 擷取失敗時，只在權威 [Game] 仍是擷取時的遊戲時中止，見 [abortCapturedFailure]。
+     *
+     * @param gameId 欲推進的遊戲。
+     * @return 已處理完的結果，或待計算的 AI 請求。
+     */
+    private suspend fun prepareAutomatedStep(gameId: Uuid): PreparedStep {
+        val stepStart = gameRepository.getGame(gameId) ?: return PreparedStep.Done(progressed = false)
+        val prepared = try {
+            prepareAutomatedStepUnchecked(gameId, stepStart)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            if (!failurePolicy.isIsolatable(failure)) throw failure
+            abortAfterFailure(stepStart, failure)
+            return PreparedStep.Done(progressed = stepStart != gameRepository.getGame(gameId))
+        }
+        return when (prepared) {
+            is CaptureFailed -> PreparedStep.Done(progressed = abortCapturedFailure(prepared.basis, prepared.failure))
+            is PreparedStep -> prepared
+        }
+    }
+
+    /**
+     * [prepareAutomatedStep] 的本體。擷取前的處理失敗由外層依場次處理，擷取失敗以 [CaptureFailed] 回傳。
      *
      * @param gameId 要推進的場地。
-     * @return 權威狀態是否前進。
+     * @param stepStart 步驟開始時的場次，處理失敗時的中止依據。
+     * @return 這一段的結果。
      */
-    private suspend fun advanceAutomatedPlayerStepUnchecked(gameId: Uuid): Boolean {
-        if (!decisionAvailabilityService.reconcile(gameId)) return false
-        val stepBefore = gameRepository.getGame(gameId) ?: return false
+    private suspend fun prepareAutomatedStepUnchecked(gameId: Uuid, stepStart: Game): PreparationResult {
+        if (!decisionAvailabilityService.reconcile(gameId)) return PreparedStep.Done(progressed = false)
+        val stepBefore = gameRepository.getGame(gameId) ?: return PreparedStep.Done(progressed = false)
 
         if (resumePendingGameTransition(gameId)) {
-            return stepBefore != gameRepository.getGame(gameId)
+            return PreparedStep.Done(progressed = stepBefore != gameRepository.getGame(gameId))
         }
         if ((beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP) as? Outcome.Success)?.value == true) {
-            return stepBefore != gameRepository.getGame(gameId)
+            return PreparedStep.Done(progressed = stepBefore != gameRepository.getGame(gameId))
         }
         if (advanceAutomaticRuleDecisionUseCase(gameId)) {
             handleHandConclusionIfPresent(
                 gameId = gameId,
                 previousState = stepBefore.tableState,
             )
-            return stepBefore != gameRepository.getGame(gameId)
+            return PreparedStep.Done(progressed = stepBefore != gameRepository.getGame(gameId))
         }
 
-        val ruleDecisionAction = ruleDecisionAiDriver.resolveNextAction(gameId)
-        if (ruleDecisionAction != null) {
-            val result = submitAutomatedDecision(gameId, ruleDecisionAction.playerId, ruleDecisionAction.command, ruleDecisionAction.basis)
-            if (ruleDecisionAction.clearsForcedAutoPlay && result is Outcome.Success) {
-                clearForcedAutoPlay(gameId, ruleDecisionAction.playerId)
-                recordRoundActivity(gameId, ruleDecisionAction.playerId, stepBefore.tableState.roundSerial, timedOut = true)
-                decisionAvailabilityService.reconcile(gameId, ruleDecisionAction.playerId)
+        val ruleGame = gameRepository.getGame(gameId) ?: return PreparedStep.Done(progressed = false)
+        val participant = when (val selected = capturing(ruleGame) { ruleDecisionAiDriver.nextParticipant(ruleGame) }) {
+            is CaptureResult.Failed -> return CaptureFailed(ruleGame, selected.failure)
+            is CaptureResult.Captured -> selected.value
+        }
+        if (participant != null) {
+            // AI 的資料在確認呈現閒置後才備齊；逾時真人的固定提交不受影響。
+            if (ruleGame.isAi(participant) && presentationBusyGate.isBusy(gameId)) return PreparedStep.Done(progressed = false)
+            return when (val captured = capturing(ruleGame) { ruleDecisionAiDriver.capture(ruleGame, participant) }) {
+                is CaptureResult.Failed -> CaptureFailed(ruleGame, captured.failure)
+
+                is CaptureResult.Captured -> when (val capture = captured.value) {
+                    // 規則沒有解析器時，選擇視窗維持等待。
+                    null -> PreparedStep.Done(progressed = false)
+                    is RuleDecisionCapture.Ready -> PreparedStep.Done(progressed = commitRuleDecision(capture.decision, stepBefore) ?: false)
+                    is RuleDecisionCapture.Pending -> PreparedStep.Compute(AutomatedDecisionRequest.RuleDecision(capture), stepStart, stepBefore)
+                }
             }
-            return stepBefore != gameRepository.getGame(gameId)
         }
 
         // 規則選擇仍在等待參與者提交時，暫停一般自動決策，直到選擇步驟完成。
-        if (gameRepository.getGame(gameId)?.pendingRuleDecision != null) return false
+        if (ruleGame.pendingRuleDecision != null) return PreparedStep.Done(progressed = false)
 
         val forcedAction = forcedAutoPlayDriver.resolveNextAction(gameId)
         val automaticAction = if (forcedAction == null) automaticDecisionDriver?.resolveNextAction(gameId) else null
         val humanAction = forcedAction ?: automaticAction
         if (humanAction != null) {
             val (playerId, command) = humanAction
-            val result = submitAutomatedDecision(gameId, playerId, command, stepBefore)
+            val result = submitAutomatedDecision(gameId, playerId, command, stepBefore) ?: return PreparedStep.Done(progressed = false)
             if (result is Outcome.Success) {
                 recordRoundActivity(gameId, playerId, stepBefore.tableState.roundSerial, timedOut = forcedAction != null)
             }
@@ -298,15 +325,137 @@ class GameFlowCoordinator(
                 clearForcedAutoPlay(gameId, playerId)
                 decisionAvailabilityService.reconcile(gameId, playerId)
             }
-        } else {
-            val decision = aiTurnDriver.resolveNextAction(gameId) ?: return false
-            submitAutomatedDecision(gameId, decision.playerId, decision.command, decision.basis)
+            return PreparedStep.Done(progressed = resumeAfterCommand(gameId, stepBefore))
         }
-        if (presentationBusyGate.isBusy(gameId)) {
-            return stepBefore != gameRepository.getGame(gameId)
+
+        if (presentationBusyGate.isBusy(gameId)) return PreparedStep.Done(progressed = false)
+        val turnGame = gameRepository.getGame(gameId) ?: return PreparedStep.Done(progressed = false)
+        return when (val captured = capturing(turnGame) { aiTurnDriver.capture(turnGame) }) {
+            is CaptureResult.Failed -> CaptureFailed(turnGame, captured.failure)
+            is CaptureResult.Captured ->
+                captured.value
+                    ?.let { PreparedStep.Compute(AutomatedDecisionRequest.Turn(it), stepStart, stepBefore) }
+                    ?: PreparedStep.Done(progressed = false)
         }
-        resumePendingGameTransition(gameId)
+    }
+
+    /**
+     * 推進的第二段：問 AI 策略。只用 [request] 內擷取的資料，不讀寫權威狀態。
+     *
+     * @param request 第一段擷取的請求。
+     * @return 決策、沒有決策（這一局已有策略呼叫正在計算），或歸屬擷取時遊戲的失敗。取消與無法隔離的失敗原樣外傳。
+     */
+    private suspend fun computeAutomatedDecision(request: AutomatedDecisionRequest): ComputedDecision {
+        val decided = capturing(request.basis) {
+            when (request) {
+                is AutomatedDecisionRequest.Turn -> aiTurnDriver.decide(request.request)?.let(ComputedDecision::Turn)
+                is AutomatedDecisionRequest.RuleDecision -> ruleDecisionAiDriver.decide(request.pending)?.let(ComputedDecision::RuleDecision)
+            }
+        }
+        return when (decided) {
+            is CaptureResult.Captured -> decided.value ?: ComputedDecision.NoDecision
+            is CaptureResult.Failed -> ComputedDecision.Failed(request.basis, decided.failure)
+        }
+    }
+
+    /**
+     * 推進的第三段：提交第二段的結果。
+     *
+     * - 決策只在權威 [Game] 仍是擷取時的遊戲時提交；過期時這一步沒有進展，也不做任何後續銜接。
+     * - 計算失敗時，只在權威 [Game] 仍是擷取時的遊戲時中止，見 [abortCapturedFailure]。
+     * - 提交途中的失敗依步驟開始時的場次中止，與原本的推進失敗相同。
+     *
+     * @param prepared 第一段的結果。
+     * @param computed 第二段的結果。
+     * @return 權威狀態是否前進。
+     */
+    private suspend fun commitAutomatedDecision(prepared: PreparedStep.Compute, computed: ComputedDecision): Boolean {
+        val gameId = prepared.request.basis.id
+        return when (computed) {
+            ComputedDecision.NoDecision -> false
+
+            is ComputedDecision.Failed -> abortCapturedFailure(computed.basis, computed.failure)
+
+            is ComputedDecision.Turn, is ComputedDecision.RuleDecision -> try {
+                when (computed) {
+                    is ComputedDecision.Turn -> {
+                        val decision = computed.decision
+                        submitAutomatedDecision(gameId, decision.playerId, decision.command, decision.basis) ?: return false
+                        resumeAfterCommand(gameId, prepared.stepBefore)
+                    }
+
+                    is ComputedDecision.RuleDecision -> commitRuleDecision(computed.decision, prepared.stepBefore) ?: false
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                if (!failurePolicy.isIsolatable(failure)) throw failure
+                abortAfterFailure(prepared.stepStart, failure)
+                prepared.stepStart != gameRepository.getGame(gameId)
+            }
+        }
+    }
+
+    /**
+     * 提交一筆自動規則選擇。參與者在強制自動操作名單內時，提交成功後解除名單、記錄逾時並校正計時；逾時記錄不含 AI。
+     *
+     * @param decision 要提交的規則選擇。
+     * @param stepBefore 這一步的進展比較基準。
+     * @return 權威狀態是否前進。提交已過期或呈現忙碌時為 null。
+     */
+    private suspend fun commitRuleDecision(decision: AutomatedRuleDecision, stepBefore: Game): Boolean? {
+        val gameId = decision.basis.id
+        val result = submitAutomatedDecision(gameId, decision.playerId, decision.command, decision.basis) ?: return null
+        if (decision.clearsForcedAutoPlay && result is Outcome.Success) {
+            clearForcedAutoPlay(gameId, decision.playerId)
+            recordRoundActivity(gameId, decision.playerId, stepBefore.tableState.roundSerial, timedOut = true)
+            decisionAvailabilityService.reconcile(gameId, decision.playerId)
+        }
         return stepBefore != gameRepository.getGame(gameId)
+    }
+
+    /**
+     * 自動命令已套用後，呈現閒置時接續待完成流程。
+     *
+     * @param gameId 場地識別碼。
+     * @param stepBefore 這一步的進展比較基準。
+     * @return 權威狀態是否前進。
+     */
+    private suspend fun resumeAfterCommand(gameId: Uuid, stepBefore: Game): Boolean {
+        if (!presentationBusyGate.isBusy(gameId)) resumePendingGameTransition(gameId)
+        return stepBefore != gameRepository.getGame(gameId)
+    }
+
+    /**
+     * 只在權威 [Game] 仍是 [basis] 時，以擷取或計算階段的失敗中止這一場。
+     *
+     * 不在其他推進失敗的保護範圍內呼叫，中止或收尾丟出的錯誤不會再依場次中止一次。
+     *
+     * @param basis 擷取時的遊戲。
+     * @param failure 擷取或計算的失敗。
+     * @return 確實中止時為 true。遊戲已改變、已移除或已正常結束時為 false。
+     */
+    private suspend fun abortCapturedFailure(basis: Game, failure: Throwable): Boolean {
+        val reasonId = (failure as? RuleContractViolationException)?.reasonId ?: GameAbortReasonIds.RULE_EXECUTION_FAILED
+        return abortGameUseCase.abortAfterFailure(basis, reasonId, failure)
+    }
+
+    /**
+     * 執行擷取或計算，把可隔離的失敗轉成結果。取消與無法隔離的失敗原樣外傳。
+     *
+     * @param T 結果型別。
+     * @param basis 失敗所歸屬的遊戲，只用於說明呼叫端的用途。
+     * @param block 擷取或計算。
+     * @return 結果或可隔離的失敗。
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private suspend fun <T> capturing(basis: Game, block: suspend () -> T): CaptureResult<T> = try {
+        CaptureResult.Captured(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Throwable) {
+        if (!failurePolicy.isIsolatable(failure)) throw failure
+        CaptureResult.Failed(failure)
     }
 
     /**
@@ -389,7 +538,7 @@ class GameFlowCoordinator(
     ): Outcome<Unit, GameError> {
         val basis = gameRepository.getGame(gameId) ?: return Outcome.Error(GameError.GameNotFound(gameId))
         val result = guardProgress(basis) {
-            dispatchAndChain(gameId, playerId, command) { gameActionRouter(gameId, playerId, command) }
+            dispatchAndChain(gameId, playerId, command, expectedGame = null) { gameActionRouter(gameId, playerId, command) }
         }
         return reconcileAfter(gameId, playerId, requireNotNull(result) { "An unconditional dispatch is never stale" })
     }
@@ -398,7 +547,10 @@ class GameFlowCoordinator(
      * 送出依 [expectedGame] 決定的自動命令，只在權威遊戲仍是 [expectedGame] 時套用。
      *
      * 呈現忙碌時不送出。命令的那一次權威寫入在交易內比對 [expectedGame]（見 [GameRepository.withExpectedGame]）。
-     * 不符時命令完全沒有執行，也不做系統銜接與計時調整，由下一輪推進重新判斷誰該行動。
+     * 判定過期時，不做系統銜接、後備命令與計時調整，由下一輪推進重新判斷誰該行動：
+     *
+     * - 交易內比對不符：命令的權威寫入沒有發生。
+     * - 命令沒有經過交易內比對就返回，而權威遊戲已改變：命令的結果被捨棄，但命令在返回前做的其他動作不會撤銷。
      *
      * @param gameId 對局 Uuid。
      * @param playerId 由策略或伺服器代操作的玩家。
@@ -450,7 +602,7 @@ class GameFlowCoordinator(
         playerId: Uuid,
         command: GameCommand,
         expectedGame: Game,
-    ): Outcome<Unit, GameError>? = dispatchAndChain(gameId, playerId, command) {
+    ): Outcome<Unit, GameError>? = dispatchAndChain(gameId, playerId, command, expectedGame) {
         val conditional = try {
             gameRepository.withExpectedGame(gameId, expectedGame) { gameActionRouter(gameId, playerId, command) }
         } catch (violation: ExpectedGameWrittenTwiceException) {
@@ -571,26 +723,35 @@ class GameFlowCoordinator(
      *
      * 規則選擇視窗開著，或已排定 [Game.pendingTransition] 時，除了 [GameCommand.SubmitRuleDecision] 以外一律拒絕。
      *
+     * 帶 [expectedGame] 時：
+     *
+     * - 讀到的權威遊戲不是 [expectedGame] 就不分派，回傳 null。
+     * - 上述拒絕判斷與結算前桌況都取自這次讀到的遊戲。
+     * - 回傳拒絕前再讀一次權威遊戲，已不是 [expectedGame] 時改回傳 null。
+     *
      * @param gameId 對局識別碼。
      * @param playerId 發出命令的玩家識別碼。
      * @param command 欲分派的命令。
+     * @param expectedGame 自動決策所依據的遊戲。真人命令為 null。
      * @param dispatchCommand 實際分派 [command] 的方式。回傳 null 代表命令因過期而沒有執行，此時不做任何系統銜接。
-     * @return 命令的執行結果。[dispatchCommand] 回傳 null 時為 null。
+     * @return 命令的執行結果。已過期或 [dispatchCommand] 回傳 null 時為 null。
      */
     private suspend fun dispatchAndChain(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
+        expectedGame: Game?,
         dispatchCommand: suspend () -> Outcome<Unit, GameError>?,
     ): Outcome<Unit, GameError>? {
-        val game = gameRepository.getGame(gameId)
-            ?: return Outcome.Error(GameError.GameNotFound(gameId))
+        val current = gameRepository.getGame(gameId)
+        if (expectedGame != null && current != expectedGame) return null
+        val game = current ?: return Outcome.Error(GameError.GameNotFound(gameId))
         // 規則選擇視窗開著，或本局已排定結算、換局或回到房間時，只接受規則選擇的提交，不再接受摸打。
         if ((game.pendingRuleDecision != null || game.pendingTransition != null) && command !is GameCommand.SubmitRuleDecision) {
+            if (expectedGame != null && gameRepository.getGame(gameId) != expectedGame) return null
             return Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
         }
-        val previousState = gameRepository.getTableState(gameId)
-            ?: return Outcome.Error(GameError.GameNotFound(gameId))
+        val previousState = game.tableState
         val result = dispatchCommand() ?: return null
 
         if (result is Outcome.Error && result.error is GameError.WallExhausted) {
