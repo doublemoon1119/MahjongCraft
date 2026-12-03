@@ -69,9 +69,15 @@ internal class HistoryRetentionService(
      * @param database 目前 session 的資料庫。
      * @param policy coordinator 固定的有效政策。
      * @param onCommitted 每次 SQL 刪除已提交後的場數通知。不得阻塞或重入儲存端。
+     * @param isCurrentSession 套用儲存端可用性前，在權威狀態鎖內確認 [database] 所屬的連線仍然有效。不得阻塞或重入儲存端。
      * @return 實際刪除與磁碟回收結果。
      */
-    suspend fun run(database: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, onCommitted: (Int) -> Unit = {}): HistoryCleanupResult {
+    suspend fun run(
+        database: SqliteHistoryDatabase,
+        policy: HistoryRetentionPolicy,
+        onCommitted: (Int) -> Unit = {},
+        isCurrentSession: () -> Boolean = { true },
+    ): HistoryCleanupResult {
         val before = database.measureDiskUsage()
         val plan = preview(database, policy)
         var removed = prune(database, plan.removals, onCommitted)
@@ -85,7 +91,7 @@ internal class HistoryRetentionService(
         }
         val after = recovery.usage
         val available = after.totalBytes <= policy.maxDiskBytes
-        store.applyHistoryStorageAvailability(available)
+        store.applyHistoryStorageAvailability(available, isCurrentSession)
         return HistoryCleanupResult(
             removedMatches = removed,
             diskBefore = before,

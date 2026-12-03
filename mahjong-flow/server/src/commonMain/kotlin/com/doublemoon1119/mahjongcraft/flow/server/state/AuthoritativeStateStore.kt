@@ -220,11 +220,20 @@ class AuthoritativeStateStore(
     /**
      * 更新歷史儲存端容量旗標。不可用期間仍保留權威交易，但不建立待寫事件。
      *
+     * 取得鎖之後、任何變更之前呼叫 [shouldApply]；回傳 `false` 時什麼都不改。呼叫端用它確認發出要求的儲存端連線仍然有效，
+     * 已結束的連線晚到的結果不會改到新連線的狀態。
+     *
      * @param available 儲存端是否可接受新的歷史事件。
+     * @param shouldApply 在鎖內確認仍要套用。不得重入 store 或執行 I/O。
+     * @return 有套用時為 `true`；[shouldApply] 回傳 `false` 時為 `false`。
      */
-    suspend fun applyHistoryStorageAvailability(available: Boolean) = mutex.withLock {
+    suspend fun applyHistoryStorageAvailability(
+        available: Boolean,
+        shouldApply: () -> Boolean = { true },
+    ): Boolean = mutex.withLock {
+        if (!shouldApply()) return@withLock false
         isHistoryStorageAvailable = available
-        if (available) return@withLock
+        if (available) return@withLock true
         var recording = restoreDecisions(currentState)
         recording.transfersByMatchId.keys.forEach { id ->
             recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE)
@@ -238,6 +247,7 @@ class AuthoritativeStateStore(
             }
         }
         commit(currentState.copy(historyRecordingState = recording))
+        true
     }
 
     /**

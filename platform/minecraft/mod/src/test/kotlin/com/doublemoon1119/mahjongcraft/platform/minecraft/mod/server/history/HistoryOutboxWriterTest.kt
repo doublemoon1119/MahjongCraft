@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -31,7 +32,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.sql.DriverManager
+import java.sql.SQLException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
@@ -300,19 +304,93 @@ class HistoryOutboxWriterTest {
         assertFalse(writer.attach(path))
     }
 
-    /** 不做最後寫入直接結束 session 後，writer 可以重新接上。 */
+    /** 不做最後寫入直接結束 session 後，writer 可以重新接上，新 session 已連線、儲存端可用且沒有錯誤。 */
     @Test
     fun `a released session can be attached again`() = runBlocking<Unit> {
-        val writer = writer(AuthoritativeStateStore())
+        val store = AuthoritativeStateStore()
+        val writer = writer(store)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
-        writer.attach(path)
+        assertTrue(writer.attach(path))
+        val firstSession = writer.currentSessionId
 
         writer.releaseSession()
         writer.releaseSession()
 
-        writer.attach(path)
-        assertNull(writer.lastError)
-        writer.detach()
+        try {
+            assertTrue(writer.attach(path))
+            assertTrue(writer.currentSessionId != null && writer.currentSessionId != firstSession)
+            assertNull(writer.lastError)
+            assertTrue(writer.status().databaseConnected)
+            assertTrue(store.isHistoryStorageAvailable)
+        } finally {
+            writer.detach()
+        }
+    }
+
+    /**
+     * 舊 session 的背景寫入失敗在 session 結束、新 session 接上之後才處理：不改到新 session 的錯誤、連線與儲存端可用性，
+     * 新 session 照常寫入。資料庫關閉後的狀態錯誤與 SQL 錯誤各驗一次。
+     */
+    @Test
+    fun `a late failure from a released session does not affect the next session`() = runBlocking<Unit> {
+        listOf(IllegalStateException("History database is closed"), SQLException("History database connection lost")).forEach { failure ->
+            assertLateFailureLeavesNextSessionIntact(failure)
+        }
+    }
+
+    /**
+     * 讓舊 session 的背景寫入在發布失敗前停住，結束 session 並接上新 session 後才放行，再檢查新 session。
+     *
+     * @param failure 舊 session 背景寫入第一次量測用量時丟出的失敗。
+     */
+    private suspend fun assertLateFailureLeavesNextSessionIntact(failure: Exception) {
+        val store = AuthoritativeStateStore()
+        val inject = AtomicBoolean(true)
+        val observer = object : HistoryWriterObserver {
+            override fun onStage(stage: HistoryWriterStage, duration: Duration) {
+                if (stage == HistoryWriterStage.DISK_USAGE && inject.compareAndSet(true, false)) throw failure
+            }
+
+            override fun onEventsWritten(count: Int) = Unit
+        }
+        val writer = writer(store, observer = observer)
+        val reached = CompletableDeferred<Job>()
+        val release = CountDownLatch(1)
+        val releasedInTime = AtomicBoolean(false)
+        writer.beforeWorkerFailurePublish = { error, job ->
+            if (error === failure) {
+                reached.complete(job)
+                releasedInTime.set(release.await(5, TimeUnit.SECONDS))
+            }
+        }
+        val path = createTempDirectory("history-late-failure-").resolve("history.sqlite")
+        try {
+            assertTrue(writer.attach(path))
+            val oldWorker = withTimeout(5.seconds) { reached.await() }
+            writer.releaseSession()
+            assertTrue(writer.attach(path))
+            release.countDown()
+            withTimeout(5.seconds) { oldWorker.join() }
+
+            assertTrue(releasedInTime.get(), "The old worker must wait until the next session is attached")
+            assertNull(writer.lastError, failure::class.simpleName)
+            assertTrue(writer.status().databaseConnected, failure::class.simpleName)
+            assertTrue(store.isHistoryStorageAvailable, failure::class.simpleName)
+            val event = event()
+            store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
+            withTimeout(5.seconds) {
+                while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
+            }
+            val written = SqliteHistoryDatabase.open(path)
+            try {
+                assertEquals(listOf(event.sequence), written.readPending(event.matchId.toString()).map { it.sequence })
+            } finally {
+                written.close()
+            }
+        } finally {
+            release.countDown()
+            writer.detach()
+        }
     }
 
     /** 已寫入的同鍵異內容不可被重送覆寫，待寫事件與原始資料均保留。 */

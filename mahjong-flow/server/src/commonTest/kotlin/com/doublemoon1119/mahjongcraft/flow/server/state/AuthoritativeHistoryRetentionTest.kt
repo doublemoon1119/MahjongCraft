@@ -10,10 +10,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
@@ -178,6 +183,34 @@ class AuthoritativeHistoryRetentionTest {
         assertFailsWith<IllegalArgumentException> {
             HistoryPruningConfirmation(Uuid.random(), 1L, " ")
         }
+    }
+
+    /** 停用儲存端的要求在等待鎖期間失效時，鎖內的條件擋下停用：可用性旗標與記錄決定都不變。 */
+    @Test
+    fun `a storage pause that becomes stale while waiting for the lock is not applied`() = runTest {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val game = store.openGame(FakeTableStateFactory.create())
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch {
+            store.update { state ->
+                holding.complete(Unit)
+                release.await()
+                AuthoritativeStateUpdate(state, Unit)
+            }
+        }
+        holding.await()
+        var stillValid = true
+        val pausing = async { store.applyHistoryStorageAvailability(false) { stillValid } }
+        yield()
+
+        stillValid = false
+        release.complete(Unit)
+        holder.join()
+
+        assertFalse(pausing.await())
+        assertTrue(store.isHistoryStorageAvailable)
+        assertEquals(HistoryRecordingDecision.RECORDING, store.snapshot().historyRecordingState.decisionsByMatchId[game.matchId])
     }
 
     /** 確認儲存端暫停時既有場次留下缺口，恢復後不會重新開始追加。 */

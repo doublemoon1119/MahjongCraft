@@ -46,6 +46,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -208,6 +209,44 @@ class HistoryOutboxWriter(
     fun isCurrentSession(id: Uuid?): Boolean = id != null && currentSessionId == id
 
     /**
+     * [sessionId] 仍是目前 session 時，在發布鎖內執行 [publish]。用於可能在 session 結束後才返回的工作發布共用欄位，
+     * 已結束的 session 不會改到之後接上的 session。[publish] 只做欄位更新，不得執行 I/O、等待鎖或寫 log。
+     *
+     * @param sessionId 發出工作的 session。
+     * @param publish 要發布的欄位更新。
+     * @return 有發布時為 [publish] 的結果，只做欄位更新時為 [Unit]；session 已結束時為 null。
+     */
+    private inline fun <T : Any> publishForSession(sessionId: Uuid, publish: () -> T): T? = synchronized(publication) {
+        if (currentSessionId == sessionId) publish() else null
+    }
+
+    /**
+     * [sessionId] 仍是目前 session 時停用儲存端，條件在權威狀態鎖內確認。
+     *
+     * @param sessionId 發出要求的 session。
+     * @return 有停用時為 `true`。
+     */
+    private suspend fun disableStorageForSession(sessionId: Uuid): Boolean = store.applyHistoryStorageAvailability(false) { currentSessionId == sessionId }
+
+    /**
+     * [sessionId] 仍是目前 session 時撤除連線發布，[opened] 仍是發布中的資料庫時一併撤除。
+     *
+     * @param sessionId 發出工作的 session。
+     * @param opened 工作使用的資料庫。
+     * @return 撤除了 [opened] 的發布、應由呼叫端關閉它時為 `true`。
+     */
+    private fun releaseConnection(sessionId: Uuid, opened: SqliteHistoryDatabase): Boolean = publishForSession(sessionId) {
+        connected = false
+        (database === opened).also { owned -> if (owned) database = null }
+    } ?: false
+
+    /**
+     * 測試用的停點，正式環境不做任何事。背景寫入失敗後、發布之前，在背景工作的執行緒上同步呼叫，帶入失敗與背景工作。
+     * 呼叫時保留政策的鎖已釋放，發布鎖與權威狀態鎖都還沒取得。測試須在接上 session 之前設定。
+     */
+    internal var beforeWorkerFailurePublish: (Throwable, Job) -> Unit = { _, _ -> }
+
+    /**
      * 記住已結束場次的參與者與固定記錄決策，供保存尚未建立 SQL 參與者列時授權狀態查詢。
      *
      * @param matchId 已結束場次識別碼。
@@ -272,7 +311,7 @@ class HistoryOutboxWriter(
         archiveService.archiveReady(activeDatabase, store.snapshot(), scanAllPending = false)
         synchronizeRecordingDecisions(activeDatabase)
         val archived = activeDatabase.readGenerationReceipt(setOf(matchId.toString()))
-        maintain(activeDatabase, policy)
+        maintain(activeDatabase, policy, sessionId)
         val maintained = activeDatabase.readGenerationReceipt(setOf(matchId.toString()))
         maintained.copy(replayBytes = archived.replayBytes + maintained.replayBytes)
     }
@@ -336,17 +375,23 @@ class HistoryOutboxWriter(
      */
     @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
     internal suspend fun runCleanup(expectedSessionId: Uuid? = currentSessionId): HistoryManagementResult<HistoryCleanupReport> = manage(expectedSessionId) { activeDatabase, policy ->
+        val sessionId = checkNotNull(expectedSessionId) { "A management operation runs only for a session" }
         var before: HistoryDiskUsage? = null
         var committed = 0L
         try {
             before = activeDatabase.measureDiskUsage()
-            val result = retentionService.run(activeDatabase, policy) { committed = Math.addExact(committed, it.toLong()) }
+            val result = retentionService.run(
+                database = activeDatabase,
+                policy = policy,
+                onCommitted = { committed = Math.addExact(committed, it.toLong()) },
+                isCurrentSession = { currentSessionId == sessionId },
+            )
             recoveryPending = result.recoveryIncomplete
             logDiskLimitTransition(result, policy)
             knownGaps = activeDatabase.readGaps()
             synchronizedStops = activeDatabase.readRecordingStops()
             synchronizedRecording = null
-            refreshStorageSafely(activeDatabase, policy)
+            refreshStorageSafely(activeDatabase, policy, sessionId)
             val report = HistoryCleanupReport(
                 removedMatches = committed,
                 diskBefore = result.diskBefore,
@@ -371,7 +416,7 @@ class HistoryOutboxWriter(
             logger.info("History cleanup cancelled after {} committed match removal(s)", committed)
             throw cancelled
         } catch (error: Exception) {
-            store.applyHistoryStorageAvailability(false)
+            disableStorageForSession(sessionId)
             val after = runCatching { activeDatabase.measureDiskUsage() }.getOrNull()
             throw HistoryManagementFailure(
                 report = HistoryCleanupReport(
@@ -691,7 +736,8 @@ class HistoryOutboxWriter(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            lastError = error.message ?: error::class.simpleName
+            val session = expectedSessionId ?: return HistoryManagementResult.SessionChanged
+            publishForSession(session) { lastError = error.message ?: error::class.simpleName } ?: return HistoryManagementResult.SessionChanged
             logger.error("History management operation failed", error)
             return HistoryManagementResult.Failed((error as? HistoryManagementFailure)?.report, cachedStorageSnapshot)
         } finally {
@@ -778,7 +824,7 @@ class HistoryOutboxWriter(
         synchronizedStops = emptyMap()
         synchronizedRecording = null
         archiveService.resetSession()
-        store.applyHistoryStorageAvailability(true)
+        store.applyHistoryStorageAvailability(true) { currentSessionId == sessionId }
         retentionCoordinator.apply(configState.current.history.retentionPolicy())
         open(path, sessionId)
     }
@@ -803,9 +849,9 @@ class HistoryOutboxWriter(
             pendingOpen.get()?.close()
             throw cancelled
         } catch (error: Exception) {
-            lastError = error.message ?: error::class.simpleName
+            publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } ?: return false
             logger.error("History database could not be opened; $PAUSED_RECORDING_CONSEQUENCE", error)
-            store.applyHistoryStorageAvailability(false)
+            disableStorageForSession(sessionId)
             return false
         }
         if (currentSessionId != sessionId) {
@@ -825,22 +871,25 @@ class HistoryOutboxWriter(
                         knownGaps = it
                         archiveService.archiveReady(opened, snapshot, scanAllPending = true)
                     }
-                    maintain(opened, policy)
-                    refreshStorageSafely(opened, policy)
+                    maintain(opened, policy, sessionId)
+                    refreshStorageSafely(opened, policy, sessionId)
                 }
             }
         } catch (cancelled: CancellationException) {
-            database = null
-            connected = false
+            releaseConnection(sessionId, opened)
             opened.close()
             throw cancelled
         } catch (error: Exception) {
-            lastError = error.message ?: error::class.simpleName
-            logger.error("History startup reconciliation failed; $PAUSED_RECORDING_CONSEQUENCE", error)
-            store.applyHistoryStorageAvailability(false)
-            database = null
-            connected = false
-            opened.close()
+            // 停用儲存端等鎖時被取消也要撤除發布並關閉這次開啟的資料庫，此時還沒有背景工作可以代為收回。
+            try {
+                if (publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } != null) {
+                    logger.error("History startup reconciliation failed; $PAUSED_RECORDING_CONSEQUENCE", error)
+                    disableStorageForSession(sessionId)
+                }
+            } finally {
+                releaseConnection(sessionId, opened)
+                opened.close()
+            }
             return false
         }
         val job = CoroutineScope(SupervisorJob() + dispatchers.io).launch(start = CoroutineStart.LAZY) {
@@ -858,13 +907,13 @@ class HistoryOutboxWriter(
                                 val snapshot = store.snapshot()
                                 knownGaps = archiveService.reconcile(opened, snapshot.historyRecordingState)
                                 archiveService.archiveReady(opened, snapshot, scanAllPending = false)
-                                maintain(opened, policy)
+                                maintain(opened, policy, sessionId)
                             }
                             lastPolicy = policy
                             maintenanceMark = TimeSource.Monotonic.markNow()
                         }
                         if (attemptedStoragePolicy != policy || storageRefreshMark.elapsedNow() >= STORAGE_REFRESH_INTERVAL) {
-                            measured(HistoryWriterStage.STORAGE_STATS) { refreshStorageSafely(opened, policy) }
+                            measured(HistoryWriterStage.STORAGE_STATS) { refreshStorageSafely(opened, policy, sessionId) }
                         }
                         if (!store.isHistoryStorageAvailable) return@withPolicy false
                         val wrote = flushOneBatch(opened)
@@ -873,7 +922,7 @@ class HistoryOutboxWriter(
                             if (snapshot.historyRecordingState.pendingEvents.isEmpty()) {
                                 measured(HistoryWriterStage.ARCHIVE) {
                                     knownGaps = archiveService.reconcile(opened, snapshot.historyRecordingState)
-                                    if (archiveService.archiveReady(opened, snapshot, scanAllPending = false) > 0) maintain(opened, policy)
+                                    if (archiveService.archiveReady(opened, snapshot, scanAllPending = false) > 0) maintain(opened, policy, sessionId)
                                     synchronizedRecording = null
                                 }
                             }
@@ -885,17 +934,18 @@ class HistoryOutboxWriter(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: SQLException) {
-                    lastError = error.message ?: error::class.simpleName
+                    // session 已結束時不發布也不收資料庫，資料庫由結束 session 的一方收回。
+                    beforeWorkerFailurePublish(error, coroutineContext.job)
+                    publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } ?: return@launch
                     logger.error("History database connection failed; $PAUSED_RECORDING_CONSEQUENCE", error)
-                    store.applyHistoryStorageAvailability(false)
-                    connected = false
-                    database = null
-                    opened.close()
+                    disableStorageForSession(sessionId)
+                    if (releaseConnection(sessionId, opened)) opened.close()
                     return@launch
                 } catch (error: Exception) {
-                    lastError = error.message ?: error::class.simpleName
+                    beforeWorkerFailurePublish(error, coroutineContext.job)
+                    publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } ?: return@launch
                     logger.error("History outbox write failed; pending events remain in the authoritative save", error)
-                    store.applyHistoryStorageAvailability(false)
+                    disableStorageForSession(sessionId)
                     lastPolicy = null
                     delay(retryDelay)
                     retryDelay = (retryDelay * 2).coerceAtMost(MAX_RETRY_DELAY)
@@ -964,8 +1014,11 @@ class HistoryOutboxWriter(
      */
     suspend fun detach(): Boolean = sessionMutex.withLock {
         try {
-            detachingSessionId = currentSessionId
-            currentSessionId = null
+            // 接管與失效在發布鎖內一起完成，背景工作的錯誤處理不會在比對之後才撤除 detach 接管的資料庫。
+            synchronized(publication) {
+                detachingSessionId = currentSessionId
+                currentSessionId = null
+            }
             synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
             attachedServer = null
             worker?.cancelAndJoin()
@@ -1066,15 +1119,16 @@ class HistoryOutboxWriter(
      *
      * @param activeDatabase 同一 session 的資料庫。
      * @param policy 協調邊界固定的有效政策。
+     * @param sessionId 發出工作的 session。停用儲存端與套用可用性只在它仍是目前 session 時生效。
      */
-    private suspend fun maintain(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy) {
+    private suspend fun maintain(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, sessionId: Uuid) {
         attemptedStoragePolicy = null
         val result = try {
-            retentionService.run(activeDatabase, policy)
+            retentionService.run(activeDatabase, policy, isCurrentSession = { currentSessionId == sessionId })
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            store.applyHistoryStorageAvailability(false)
+            disableStorageForSession(sessionId)
             throw error
         }
         recoveryPending = result.recoveryIncomplete
@@ -1152,16 +1206,19 @@ class HistoryOutboxWriter(
      *
      * @param activeDatabase 同一 session 的資料庫。
      * @param policy 固定的有效政策。
+     * @param sessionId 發出工作的 session。失敗只在它仍是目前 session 時發布。
      */
-    private suspend fun refreshStorageSafely(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy) {
+    private suspend fun refreshStorageSafely(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, sessionId: Uuid) {
         try {
             refreshStorage(activeDatabase, policy)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            attemptedStoragePolicy = policy
-            storageRefreshMark = TimeSource.Monotonic.markNow()
-            lastError = error.message ?: error::class.simpleName
+            publishForSession(sessionId) {
+                attemptedStoragePolicy = policy
+                storageRefreshMark = TimeSource.Monotonic.markNow()
+                lastError = error.message ?: error::class.simpleName
+            } ?: return
             logger.error("History storage statistics could not be refreshed", error)
         }
     }
