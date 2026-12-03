@@ -192,6 +192,9 @@ class HistoryOutboxWriter(
     /** 正在由 [detach] 做最後寫入的 session；它的資料庫在最後寫入之後才解除。 */
     @Volatile private var detachingSessionId: Uuid? = null
 
+    /** 目前 session 還沒重設前一個 session 留下的封存狀態。接上時設定，第一次進到啟動對帳時重設並清除；只在 session 鎖內讀寫。 */
+    private var archiveResetPending = false
+
     /**
      * 開啟目前世界的資料庫。連線狀態不改變資格政策，失敗時待寫事件仍由有界佇列保留。
      *
@@ -229,6 +232,19 @@ class HistoryOutboxWriter(
     private suspend fun disableStorageForSession(sessionId: Uuid): Boolean = store.applyHistoryStorageAvailability(false) { currentSessionId == sessionId }
 
     /**
+     * 發出要求的一方是否仍擁有權威歷史狀態的修改權。在權威狀態鎖內呼叫，作為確認與轉移入口的條件。
+     *
+     * - 一般工作（背景寫入、管理、生成、重新連線）只在 [sessionId] 仍是目前 session 時擁有。
+     * - [detach] 的轉移收尾與最後寫入只在 [sessionId] 仍是正在結束的 session 時擁有。detach 接管之後，同一 session 的其他工作不再擁有。
+     * - [releaseSession] 與 [retire] 同時撤銷兩者。
+     *
+     * @param sessionId 發出要求的 session。
+     * @param finalWrite 要求是否來自 [detach] 的收尾。
+     * @return 仍擁有修改權時為 `true`。
+     */
+    private fun owns(sessionId: Uuid, finalWrite: Boolean): Boolean = if (finalWrite) detachingSessionId == sessionId else currentSessionId == sessionId
+
+    /**
      * [sessionId] 仍是目前 session 時撤除連線發布，[opened] 仍是發布中的資料庫時一併撤除。
      *
      * @param sessionId 發出工作的 session。
@@ -245,6 +261,18 @@ class HistoryOutboxWriter(
      * 呼叫時保留政策的鎖已釋放，發布鎖與權威狀態鎖都還沒取得。測試須在接上 session 之前設定。
      */
     internal var beforeWorkerFailurePublish: (Throwable, Job) -> Unit = { _, _ -> }
+
+    /**
+     * 測試用的停點，正式環境不做任何事。一批事件已提交到資料庫、確認之前，在寫入的執行緒上同步呼叫，帶入發出寫入的 session。
+     * 呼叫時可能持有保留政策的鎖，發布鎖與權威狀態鎖都還沒取得。測試須在接上 session 之前設定。
+     */
+    internal var beforeEventAcknowledgement: (Uuid) -> Unit = {}
+
+    /**
+     * 測試用的停點，正式環境不做任何事。同步記錄決策與 metadata 確認之前，在同步的執行緒上同步呼叫，帶入發出同步的 session。
+     * 啟動對帳、背景維護與寫入前的同步都會呼叫，呼叫時可能持有保留政策的鎖，發布鎖與權威狀態鎖都還沒取得。測試須在接上 session 之前設定。
+     */
+    internal var beforeRecordingSynchronization: (Uuid) -> Unit = {}
 
     /**
      * 記住已結束場次的參與者與固定記錄決策，供保存尚未建立 SQL 參與者列時授權狀態查詢。
@@ -280,7 +308,7 @@ class HistoryOutboxWriter(
     suspend fun beginGeneration(game: Game, sessionId: Uuid): HistoryManagementResult<Boolean> = manage(sessionId) { _, _ ->
         val config = configState.current.history
         val eligibility = HistoryRecordingPolicy(config.enabled, config.includeAiMatches)
-        eligibility.decide(game) == HistoryRecordingDecision.RECORDING && store.beginHistoryTransfer(game)
+        eligibility.decide(game) == HistoryRecordingDecision.RECORDING && store.beginHistoryTransfer(game) { owns(sessionId, finalWrite = false) }
     }
 
     /**
@@ -292,8 +320,8 @@ class HistoryOutboxWriter(
      * @return 接收、背壓或安全停止結果。
      */
     suspend fun appendGeneration(matchId: Uuid, events: List<HistoryOutboxEvent>, sessionId: Uuid): HistoryManagementResult<HistoryTransferResult> = manage(sessionId) { activeDatabase, _ ->
-        val result = store.appendHistoryTransfer(matchId, events)
-        if (result != HistoryTransferResult.STOPPED) flushOneBatch(activeDatabase)
+        val result = store.appendHistoryTransfer(matchId, events) { owns(sessionId, finalWrite = false) }
+        if (result != HistoryTransferResult.STOPPED) flushOneBatch(activeDatabase, sessionId)
         result
     }
 
@@ -306,10 +334,10 @@ class HistoryOutboxWriter(
      * @return session 管理結果。
      */
     suspend fun finishGeneration(matchId: Uuid, terminal: HistoryRecordingTerminal, sessionId: Uuid): HistoryManagementResult<HistoryGenerationReceipt> = manage(sessionId) { activeDatabase, policy ->
-        store.finishHistoryTransfer(matchId, terminal)
-        synchronizeRecordingDecisions(activeDatabase)
+        store.finishHistoryTransfer(matchId, terminal) { owns(sessionId, finalWrite = false) }
+        synchronizeRecordingDecisions(activeDatabase, sessionId)
         archiveService.archiveReady(activeDatabase, store.snapshot(), scanAllPending = false)
-        synchronizeRecordingDecisions(activeDatabase)
+        synchronizeRecordingDecisions(activeDatabase, sessionId)
         val archived = activeDatabase.readGenerationReceipt(setOf(matchId.toString()))
         maintain(activeDatabase, policy, sessionId)
         val maintained = activeDatabase.readGenerationReceipt(setOf(matchId.toString()))
@@ -334,7 +362,7 @@ class HistoryOutboxWriter(
      */
     suspend fun abortGeneration(matchId: Uuid, terminal: HistoryRecordingTerminal, sessionId: Uuid) {
         retentionCoordinator.withPolicy {
-            if (isCurrentSession(sessionId)) store.finishHistoryTransfer(matchId, terminal.copy(completed = false))
+            store.finishHistoryTransfer(matchId, terminal.copy(completed = false)) { isCurrentSession(sessionId) }
         }
     }
 
@@ -719,18 +747,25 @@ class HistoryOutboxWriter(
         if (expectedSessionId == null && currentSessionId == null) return HistoryManagementResult.Disconnected(cachedStorageSnapshot)
         if (!isCurrentSession(expectedSessionId)) return HistoryManagementResult.SessionChanged
         if (!managementMutex.tryLock()) return HistoryManagementResult.Busy(cachedStorageSnapshot)
-        val job = currentCoroutineContext()[Job]
         try {
-            managementJob = job
             return withContext(dispatchers.io) {
-                retentionCoordinator.withPolicy { policy ->
-                    if (!isCurrentSession(expectedSessionId)) return@withPolicy HistoryManagementResult.SessionChanged
-                    val activeDatabase = database.takeIf { connected } ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
-                    val session = expectedSessionId ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
-                    currentCoroutineContext().ensureActive()
-                    val value = operation(activeDatabase, policy)
-                    currentCoroutineContext().ensureActive()
-                    if (!isCurrentSession(session)) HistoryManagementResult.SessionChanged else HistoryManagementResult.Success(value, session)
+                // 登記這項操作自己的工作，撤銷只取消這一次操作，不會取消呼叫端之後發起的其他操作。
+                // 登記與 session 失效在同一個發布鎖內，撤銷不會漏掉或取消到其他 session 的管理工作。
+                val operationJob = coroutineContext.job
+                val registered = synchronized(publication) { isCurrentSession(expectedSessionId).also { current -> if (current) managementJob = operationJob } }
+                if (!registered) return@withContext HistoryManagementResult.SessionChanged
+                try {
+                    retentionCoordinator.withPolicy { policy ->
+                        if (!isCurrentSession(expectedSessionId)) return@withPolicy HistoryManagementResult.SessionChanged
+                        val activeDatabase = database.takeIf { connected } ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
+                        val session = expectedSessionId ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
+                        currentCoroutineContext().ensureActive()
+                        val value = operation(activeDatabase, policy)
+                        currentCoroutineContext().ensureActive()
+                        if (!isCurrentSession(session)) HistoryManagementResult.SessionChanged else HistoryManagementResult.Success(value, session)
+                    }
+                } finally {
+                    synchronized(publication) { if (managementJob === operationJob) managementJob = null }
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -741,7 +776,6 @@ class HistoryOutboxWriter(
             logger.error("History management operation failed", error)
             return HistoryManagementResult.Failed((error as? HistoryManagementFailure)?.report, cachedStorageSnapshot)
         } finally {
-            if (managementJob === job) managementJob = null
             managementMutex.unlock()
         }
     }
@@ -770,27 +804,59 @@ class HistoryOutboxWriter(
      * @param expectedSessionId 指令建立時的 session。等待鎖期間切換存檔時拒絕操作。
      * @return 重新連線、已連線或失敗結果。
      */
-    suspend fun retry(server: MinecraftServer, expectedSessionId: Uuid? = currentSessionId): HistoryRetryResult = sessionMutex.withLock {
+    suspend fun retry(server: MinecraftServer, expectedSessionId: Uuid? = currentSessionId): HistoryRetryResult = retrySession(server, expectedSessionId) {
+        HistoryDatabasePath.resolve(server)
+    }
+
+    /**
+     * 路徑版本供無 Minecraft server 的整合測試使用，只適用於以路徑接上的 session。
+     *
+     * @param path 歷史資料庫檔案位置。
+     * @param expectedSessionId 要求建立時的 session。
+     * @return 重新連線、已連線或失敗結果。
+     */
+    internal suspend fun retry(path: Path, expectedSessionId: Uuid? = currentSessionId): HistoryRetryResult = retrySession(null, expectedSessionId) { path }
+
+    /**
+     * 斷線時重新開啟同一 session 的資料庫。
+     *
+     * @param server 要求來自的 Minecraft 伺服器。以路徑接上的 session 為 null。
+     * @param expectedSessionId 要求建立時的 session。
+     * @param path 取得資料庫位置。
+     * @return 重新連線、已連線或失敗結果。
+     */
+    private suspend fun retrySession(server: MinecraftServer?, expectedSessionId: Uuid?, path: () -> Path): HistoryRetryResult = sessionMutex.withLock {
         if (!isCurrentSession(expectedSessionId)) return@withLock HistoryRetryResult.Failed
-        if (currentSessionId == null) return@withLock HistoryRetryResult.Failed
+        val sessionId = expectedSessionId ?: return@withLock HistoryRetryResult.Failed
         if (attachedServer != null && attachedServer !== server) return@withLock HistoryRetryResult.Failed
         if (connected) return@withLock HistoryRetryResult.AlreadyConnected
-        worker?.cancelAndJoin()
-        managementJob?.cancelAndJoin()
-        worker = null
-        database?.close()
-        database = null
+        // 只收回這個 session 自己的工作與資料庫；等待期間 session 被結束時，欄位已由結束的一方收走。
+        val (oldWorker, oldManagement, oldDatabase) = synchronized(publication) {
+            if (currentSessionId != sessionId) return@withLock HistoryRetryResult.Failed
+            Triple(worker, managementJob, database).also {
+                worker = null
+                database = null
+            }
+        }
+        try {
+            oldWorker?.cancelAndJoin()
+            oldManagement?.cancelAndJoin()
+        } finally {
+            // 等待期間被取消也要關閉：欄位已清空，結束 session 的一方不會再收回這個資料庫。
+            oldDatabase?.close()
+        }
         retentionCoordinator.withPolicy {
             val transfers = store.snapshot().historyRecordingState.transfersByMatchId
             transfers.forEach { (id, transfer) ->
-                store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId))
+                store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(sessionId, finalWrite = false) }
             }
         }
-        cachedStorageSnapshot = null
-        attemptedStoragePolicy = null
-        lastError = null
-        val sessionId = currentSessionId ?: return@withLock HistoryRetryResult.Failed
-        if (open(HistoryDatabasePath.resolve(server), sessionId)) HistoryRetryResult.Reconnected else HistoryRetryResult.Failed
+        publishForSession(sessionId) {
+            cachedStorageSnapshot = null
+            attemptedStoragePolicy = null
+            lastError = null
+        } ?: return@withLock HistoryRetryResult.Failed
+        if (open(path(), sessionId)) HistoryRetryResult.Reconnected else HistoryRetryResult.Failed
     }
 
     /**
@@ -808,8 +874,8 @@ class HistoryOutboxWriter(
      */
     private suspend fun attachSession(path: Path, server: MinecraftServer?) = sessionMutex.withLock {
         check(currentSessionId == null) { "History writer is already attached" }
-        // 已結束的 session 可能因工作卡在 I/O 而沒有清完，接上新 session 前先清除。
-        resetSession()
+        // 接上新 session 前清掉前一個 session 留下的欄位。
+        revokeSession(retire = false)
         val sessionId = Uuid.random()
         val started = synchronized(publication) { (!retired).also { if (it) currentSessionId = sessionId } }
         if (!started) return@withLock false
@@ -823,7 +889,7 @@ class HistoryOutboxWriter(
         knownGaps = emptyMap()
         synchronizedStops = emptyMap()
         synchronizedRecording = null
-        archiveService.resetSession()
+        archiveResetPending = true
         store.applyHistoryStorageAvailability(true) { currentSessionId == sessionId }
         retentionCoordinator.apply(configState.current.history.retentionPolicy())
         open(path, sessionId)
@@ -854,18 +920,31 @@ class HistoryOutboxWriter(
             disableStorageForSession(sessionId)
             return false
         }
-        if (currentSessionId != sessionId) {
+        val installed = synchronized(publication) {
+            (currentSessionId == sessionId).also { current ->
+                if (current) {
+                    database = opened
+                    lastOpenedDatabase = opened
+                }
+            }
+        }
+        if (!installed) {
             opened.close()
             return false
         }
-        database = opened
-        lastOpenedDatabase = opened
         try {
             withContext(dispatchers.io) {
                 retentionCoordinator.withPolicy { policy ->
+                    // 取得保留政策的鎖之後才重設封存狀態，前一個 session 仍持鎖的對帳不會和重設交錯。
+                    // 第一次開庫失敗時留到這個 session 之後的重新連線再重設。
+                    check(currentSessionId == sessionId) { "History session ended before startup reconciliation" }
+                    if (archiveResetPending) {
+                        archiveService.resetSession()
+                        archiveResetPending = false
+                    }
                     archiveService.beginConnection()
                     synchronizedStops = opened.readRecordingStops()
-                    synchronizeRecordingDecisions(opened)
+                    synchronizeRecordingDecisions(opened, sessionId)
                     val snapshot = store.snapshot()
                     archiveService.reconcile(opened, snapshot.historyRecordingState).also {
                         knownGaps = it
@@ -903,7 +982,7 @@ class HistoryOutboxWriter(
                         val maintenanceDue = lastPolicy != policy || maintenanceMark.elapsedNow() >= MAINTENANCE_INTERVAL || recoveryPending
                         if (maintenanceDue || (pressure && store.isHistoryStorageAvailable)) {
                             measured(HistoryWriterStage.MAINTENANCE) {
-                                synchronizeRecordingDecisions(opened)
+                                synchronizeRecordingDecisions(opened, sessionId)
                                 val snapshot = store.snapshot()
                                 knownGaps = archiveService.reconcile(opened, snapshot.historyRecordingState)
                                 archiveService.archiveReady(opened, snapshot, scanAllPending = false)
@@ -916,7 +995,7 @@ class HistoryOutboxWriter(
                             measured(HistoryWriterStage.STORAGE_STATS) { refreshStorageSafely(opened, policy, sessionId) }
                         }
                         if (!store.isHistoryStorageAvailable) return@withPolicy false
-                        val wrote = flushOneBatch(opened)
+                        val wrote = flushOneBatch(opened, sessionId)
                         if (wrote) {
                             val snapshot = store.snapshot()
                             if (snapshot.historyRecordingState.pendingEvents.isEmpty()) {
@@ -963,8 +1042,7 @@ class HistoryOutboxWriter(
         }
         if (!published) {
             job.cancel()
-            database = null
-            connected = false
+            synchronized(publication) { if (database === opened) database = null }
             opened.close()
             return false
         }
@@ -978,9 +1056,8 @@ class HistoryOutboxWriter(
             job.cancel()
             synchronized(publication) {
                 if (worker === job) worker = null
-                connected = false
+                if (database === opened) database = null
             }
-            database = null
             opened.close()
             return false
         }
@@ -1015,29 +1092,33 @@ class HistoryOutboxWriter(
     suspend fun detach(): Boolean = sessionMutex.withLock {
         try {
             // 接管與失效在發布鎖內一起完成，背景工作的錯誤處理不會在比對之後才撤除 detach 接管的資料庫。
-            synchronized(publication) {
-                detachingSessionId = currentSessionId
+            // 只收回這個 session 自己的工作；[releaseSession] 或 [retire] 中途撤銷時，之後的轉移收尾與最後寫入都不再確認。
+            val (detachingId, oldWorker, oldManagement) = synchronized(publication) {
+                val id = currentSessionId
+                detachingSessionId = id
                 currentSessionId = null
+                Triple(id, worker, managementJob)
             }
             synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
             attachedServer = null
-            worker?.cancelAndJoin()
-            managementJob?.cancelAndJoin()
-            worker = null
+            oldWorker?.cancelAndJoin()
+            oldManagement?.cancelAndJoin()
+            synchronized(publication) { if (worker === oldWorker) worker = null }
+            if (detachingId == null) return@withLock true
             retentionCoordinator.withPolicy {
                 val transfers = store.snapshot().historyRecordingState.transfersByMatchId
                 transfers.forEach { (id, transfer) ->
-                    store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId))
+                    store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(detachingId, finalWrite = true) }
                 }
             }
             cachedStorageSnapshot = null
             attemptedStoragePolicy = null
-            val activeDatabase = database ?: return@withLock true
+            val activeDatabase = synchronized(publication) { database.takeIf { detachingSessionId == detachingId } } ?: return@withLock true
             val flushed = withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
                 withContext(dispatchers.io) {
                     try {
                         retentionCoordinator.withPolicy { policy ->
-                            while (store.isHistoryStorageAvailable && activeDatabase.measureDiskUsage().totalBytes <= policy.maxDiskBytes && flushOneBatch(activeDatabase)) {
+                            while (store.isHistoryStorageAvailable && activeDatabase.measureDiskUsage().totalBytes <= policy.maxDiskBytes && flushOneBatch(activeDatabase, detachingId, finalWrite = true)) {
                                 /* 已提交事件逐批確認，容量不足時保持待寫狀態。 */
                             }
                         }
@@ -1053,8 +1134,8 @@ class HistoryOutboxWriter(
             if (flushed == null) logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
             flushed == true
         } finally {
-            // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。
-            resetSession()
+            // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。detach 持有 session 鎖，這段期間不會有新 session。
+            revokeSession(retire = false)
         }
     }
 
@@ -1062,25 +1143,41 @@ class HistoryOutboxWriter(
      * 不做最後寫入，直接結束目前 session 並回到未接上的狀態。關服收尾逾時後與存檔清理時使用，不等待 session 鎖，可從任何執行緒呼叫。
      *
      * - 尚未寫入資料庫的事件仍留在權威存檔的待寫佇列，下次接上時繼續寫入。
-     * - 一律取消背景工作；資料庫等使用中的操作結束才解除登記。
-     * - 其他工作持有 session 鎖（例如卡在資料庫 I/O）時只結束 session 並取消背景工作。那項工作返回後不再發布連線，
-     *   並解除它持有的資料庫。
+     * - 一律取消背景工作並要求關閉資料庫，不等待工作結束；資料庫等使用中的操作結束才解除登記。
+     * - 其他工作持有 session 鎖（例如卡在資料庫 I/O 或正在 [detach]）時也立即生效。那項工作之後的確認與發布都不再生效，
+     *   也不會取消或關閉之後接上的 session 的工作與資料庫。
      */
     fun releaseSession() {
-        synchronized(publication) { currentSessionId = null }
-        cancelAndReset()
+        revokeSession(retire = false)
     }
 
-    /** 已使 session 失效之後，取消背景工作，並在 session 鎖空閒時清除 session 欄位。 */
-    private fun cancelAndReset() {
-        worker?.cancel()
-        managementJob?.cancel()
-        if (!sessionMutex.tryLock()) return
-        try {
-            resetSession()
-        } finally {
-            sessionMutex.unlock()
+    /**
+     * 使目前 session（包含正由 [detach] 做最後寫入的 session）失效，並在同一個發布鎖內取走它的背景工作、管理工作與資料庫，
+     * 清除連線衍生的欄位。鎖外只取消取走的工作、要求關閉取走的資料庫，之後接上的 session 的工作與資料庫不受影響。
+     *
+     * @param retire 是否同時撤除所屬存檔，之後不再開始 session。
+     */
+    private fun revokeSession(retire: Boolean) {
+        val (revokedWorker, revokedManagement, revokedDatabase) = synchronized(publication) {
+            if (retire) retired = true
+            connected = false
+            currentSessionId = null
+            detachingSessionId = null
+            attachedServer = null
+            cachedStorageSnapshot = null
+            attemptedStoragePolicy = null
+            recoveryPending = false
+            // 已結束場次的證據和 session 一起交接，之後接上的 session 記下的證據不會被晚到的撤銷清掉。
+            synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
+            Triple(worker, managementJob, database).also {
+                worker = null
+                managementJob = null
+                database = null
+            }
         }
+        revokedWorker?.cancel()
+        revokedManagement?.cancel()
+        revokedDatabase?.close()
     }
 
     /**
@@ -1089,29 +1186,7 @@ class HistoryOutboxWriter(
      */
     fun retire() {
         // 撤除、連線狀態與 session 失效在同一個臨界區完成，進行中的開庫在啟動後的檢查一定會看到 session 已失效。
-        synchronized(publication) {
-            retired = true
-            connected = false
-            currentSessionId = null
-        }
-        cancelAndReset()
-    }
-
-    /** 取消背景工作並清除 session 欄位，不等待工作結束；資料庫立即要求關閉，等使用中的操作結束才解除登記。 */
-    private fun resetSession() {
-        currentSessionId = null
-        attachedServer = null
-        synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
-        worker?.cancel()
-        managementJob?.cancel()
-        database?.close()
-        worker = null
-        managementJob = null
-        cachedStorageSnapshot = null
-        attemptedStoragePolicy = null
-        recoveryPending = false
-        database = null
-        connected = false
+        revokeSession(retire = true)
     }
 
     /**
@@ -1229,11 +1304,15 @@ class HistoryOutboxWriter(
      * 權威紀錄狀態自上次同步後有變更時先同步診斷。有可嘗試提交的待寫事件時才讀取清理墓碑。
      *
      * @param activeDatabase 目前 session 的固定資料庫。
-     * @return 是否成功提交至少一筆事件。
+     * @param sessionId 發出寫入的 session。確認只在發出的一方仍擁有修改權時生效，見 [owns]；已提交但沒有確認的事件留在待寫佇列，
+     *   之後由擁有修改權的一方重送。
+     * @param finalWrite 寫入是否來自 [detach] 的最後寫入。
+     * @return 提交了一批事件，而且發出的一方仍擁有修改權時為 `true`；沒有可提交的事件或已失去修改權時為 `false`，呼叫端不再繼續寫入。
      */
-    private suspend fun flushOneBatch(activeDatabase: SqliteHistoryDatabase): Boolean {
+    private suspend fun flushOneBatch(activeDatabase: SqliteHistoryDatabase, sessionId: Uuid, finalWrite: Boolean = false): Boolean {
+        if (!owns(sessionId, finalWrite)) return false
         if (store.snapshot().historyRecordingState != synchronizedRecording) {
-            measured(HistoryWriterStage.DECISION_SYNC) { synchronizeRecordingDecisions(activeDatabase) }
+            measured(HistoryWriterStage.DECISION_SYNC) { synchronizeRecordingDecisions(activeDatabase, sessionId, finalWrite) }
         }
         val candidates = store.snapshot().historyRecordingState.pendingEvents
             .filterNot { it.matchId.toString() in archiveService.blockedMatchIds }
@@ -1243,9 +1322,10 @@ class HistoryOutboxWriter(
         if (batch.isEmpty()) return false
         val records = measured(HistoryWriterStage.ENCODE) { batch.map { event -> mapper.encodePendingRecord(event) } }
         measured(HistoryWriterStage.BATCH_WRITE) { activeDatabase.appendPendingBatch(records) }
-        store.acknowledgeHistoryEvents(batch.map { it.matchId to it.sequence }.toSet())
+        beforeEventAcknowledgement(sessionId)
+        store.acknowledgeHistoryEvents(batch.map { it.matchId to it.sequence }.toSet()) { owns(sessionId, finalWrite) }
         observer?.onEventsWritten(batch.size)
-        return true
+        return owns(sessionId, finalWrite)
     }
 
     /**
@@ -1265,9 +1345,14 @@ class HistoryOutboxWriter(
      * 將設定停止原因冪等同步至資料庫，再確認已離開權威狀態的診斷。
      *
      * @param activeDatabase 目前 session 的固定資料庫。
+     * @param sessionId 發出同步的 session。各項確認只在發出的一方仍擁有修改權時生效，見 [owns]。
+     * @param finalWrite 同步是否來自 [detach] 的最後寫入。
      */
-    private suspend fun synchronizeRecordingDecisions(activeDatabase: SqliteHistoryDatabase) {
-        store.acknowledgePrunedHistory(activeDatabase.readPruningConfirmations())
+    private suspend fun synchronizeRecordingDecisions(activeDatabase: SqliteHistoryDatabase, sessionId: Uuid, finalWrite: Boolean = false) {
+        beforeRecordingSynchronization(sessionId)
+        // 同步途中被拒絕或取消時，先前留下的同步紀錄可能和目前狀態相同；先清掉，只有完整走完且仍擁有修改權時才記下。
+        synchronizedRecording = null
+        store.acknowledgePrunedHistory(activeDatabase.readPruningConfirmations()) { owns(sessionId, finalWrite) }
         val recording = store.snapshot().historyRecordingState
         activeDatabase.recordTerminals(
             terminals = recording.terminalByMatchId.map { (id, terminal) ->
@@ -1308,9 +1393,11 @@ class HistoryOutboxWriter(
             .filterTo(mutableSetOf()) { it.toString() in archived }
         val persistedPartial = activeDatabase.readTerminalPartialIds()
         val partial = recording.terminalByMatchId.keys.filterTo(mutableSetOf()) { it.toString() in persistedPartial }
-        store.acknowledgeHistoryDecisions(completed + stopped.keys)
-        store.acknowledgeHistoryMetadata(completed + partial)
-        synchronizedRecording = store.snapshot().historyRecordingState
+        store.acknowledgeHistoryDecisions(completed + stopped.keys) { owns(sessionId, finalWrite) }
+        store.acknowledgeHistoryMetadata(completed + partial) { owns(sessionId, finalWrite) }
+        // 確認可能因失去修改權而被拒絕，這時不記下同步紀錄，接手的一方寫入時會重新確認。
+        val recorded = store.snapshot().historyRecordingState
+        synchronizedRecording = recorded.takeIf { owns(sessionId, finalWrite) }
     }
 
     private companion object {

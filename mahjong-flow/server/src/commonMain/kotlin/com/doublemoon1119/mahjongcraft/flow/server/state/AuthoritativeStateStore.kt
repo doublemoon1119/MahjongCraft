@@ -274,8 +274,10 @@ class AuthoritativeStateStore(
      * 確認已同步的資格診斷，只移除已離開權威狀態且沒有待寫事件的場次。
      *
      * @param matchIds 儲存端已接收診斷或完整封存的場次。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      */
-    suspend fun acknowledgeHistoryDecisions(matchIds: Set<Uuid>) = mutex.withLock {
+    suspend fun acknowledgeHistoryDecisions(matchIds: Set<Uuid>, shouldApply: () -> Boolean = { true }) = mutex.withLock {
+        if (!shouldApply()) return@withLock
         val recording = currentState.historyRecordingState
         val protected = buildSet {
             currentState.games.values.mapTo(this) { it.matchId }
@@ -290,8 +292,10 @@ class AuthoritativeStateStore(
      * 確認已同步的場次 metadata，僅清除沒有對局與待寫事件保護的項目。
      *
      * @param matchIds 已由儲存端確認的場次 UUID。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      */
-    suspend fun acknowledgeHistoryMetadata(matchIds: Set<Uuid>) = mutex.withLock {
+    suspend fun acknowledgeHistoryMetadata(matchIds: Set<Uuid>, shouldApply: () -> Boolean = { true }) = mutex.withLock {
+        if (!shouldApply()) return@withLock
         val recording = currentState.historyRecordingState
         val protected = buildSet {
             currentState.games.values.mapTo(this) { it.matchId }
@@ -315,8 +319,13 @@ class AuthoritativeStateStore(
      * 可接續的同 ID 對局保留既有待寫資料並停止新增，待真正終止後再確認。
      *
      * @param confirmations 由儲存 adapter 讀取已提交 tombstone 所建立的收據，不得由玩家輸入建立。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      */
-    suspend fun acknowledgePrunedHistory(confirmations: Collection<HistoryPruningConfirmation>) = mutex.withLock {
+    suspend fun acknowledgePrunedHistory(
+        confirmations: Collection<HistoryPruningConfirmation>,
+        shouldApply: () -> Boolean = { true },
+    ) = mutex.withLock {
+        if (!shouldApply()) return@withLock
         val confirmed = confirmations.mapTo(mutableSetOf()) { it.matchId }
         if (confirmed.isEmpty()) return@withLock
         val active = currentState.games.values.mapTo(mutableSetOf()) { it.matchId } + currentState.historyRecordingState.transfersByMatchId.keys
@@ -371,8 +380,15 @@ class AuthoritativeStateStore(
         }
     }
 
-    /** 僅確認資料庫已提交的事件 ID，保留同時新增的事件、下一序號與缺口。 */
-    suspend fun acknowledgeHistoryEvents(ids: Set<Pair<Uuid, Long>>): Int = mutex.withLock {
+    /**
+     * 僅確認資料庫已提交的事件 ID，保留同時新增的事件、下一序號與缺口。
+     *
+     * @param ids 已提交事件的場次與序號。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
+     * @return 實際移除的事件數。[shouldApply] 回傳 `false` 時為 0。
+     */
+    suspend fun acknowledgeHistoryEvents(ids: Set<Pair<Uuid, Long>>, shouldApply: () -> Boolean = { true }): Int = mutex.withLock {
+        if (!shouldApply()) return@withLock 0
         if (ids.isEmpty()) return@withLock 0
         val recording = currentState.historyRecordingState
         val remaining = recording.pendingEvents.filterNot { (it.matchId to it.sequence) in ids }
@@ -417,9 +433,11 @@ class AuthoritativeStateStore(
      * 為隔離的權威來源固定記錄資格，不將來源 Room 或 Game 加入目前狀態。
      *
      * @param game 已走正式開局流程的來源對局。
-     * @return 是否建立可接收事件的轉移。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
+     * @return 是否建立可接收事件的轉移。[shouldApply] 回傳 `false` 時為 false。
      */
-    suspend fun beginHistoryTransfer(game: Game): Boolean = mutex.withLock {
+    suspend fun beginHistoryTransfer(game: Game, shouldApply: () -> Boolean = { true }): Boolean = mutex.withLock {
+        if (!shouldApply()) return@withLock false
         val recording = currentState.historyRecordingState
         require(game.id !in currentState.games && game.id !in currentState.rooms) { "History transfer venue conflicts with a live venue" }
         require(game.matchId !in recording.nextSequenceByMatchId && game.matchId !in recording.decisionsByMatchId && game.matchId !in recording.transfersByMatchId) {
@@ -444,9 +462,15 @@ class AuthoritativeStateStore(
      *
      * @param matchId 已建立轉移的場次。
      * @param events 原始權威事件。最多 64 筆，且不得切斷來源交易。
-     * @return 接收、等待容量或永久停止的結果。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
+     * @return 接收、等待容量或永久停止的結果。[shouldApply] 回傳 `false` 時為 [HistoryTransferResult.STOPPED]。
      */
-    suspend fun appendHistoryTransfer(matchId: Uuid, events: List<HistoryOutboxEvent>): HistoryTransferResult = mutex.withLock {
+    suspend fun appendHistoryTransfer(
+        matchId: Uuid,
+        events: List<HistoryOutboxEvent>,
+        shouldApply: () -> Boolean = { true },
+    ): HistoryTransferResult = mutex.withLock {
+        if (!shouldApply()) return@withLock HistoryTransferResult.STOPPED
         require(events.isNotEmpty() && events.size <= MAX_TRANSFER_BATCH) { "History transfer batch size must be between 1 and 64" }
         val recording = currentState.historyRecordingState
         val transfer = recording.transfersByMatchId[matchId] ?: error("History transfer is not active")
@@ -494,8 +518,14 @@ class AuthoritativeStateStore(
      *
      * @param matchId 欲結束的隔離轉移。
      * @param terminal 來源的權威終點證據。正常完成時保留原時間戳。
+     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      */
-    suspend fun finishHistoryTransfer(matchId: Uuid, terminal: HistoryRecordingTerminal) = mutex.withLock {
+    suspend fun finishHistoryTransfer(
+        matchId: Uuid,
+        terminal: HistoryRecordingTerminal,
+        shouldApply: () -> Boolean = { true },
+    ) = mutex.withLock {
+        if (!shouldApply()) return@withLock
         val recording = currentState.historyRecordingState
         val transfer = recording.transfersByMatchId[matchId] ?: return@withLock
         require(terminal.venueId == transfer.venueId) { "History transfer terminal venue does not match" }

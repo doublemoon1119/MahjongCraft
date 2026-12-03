@@ -69,7 +69,9 @@ internal class HistoryRetentionService(
      * @param database 目前 session 的資料庫。
      * @param policy coordinator 固定的有效政策。
      * @param onCommitted 每次 SQL 刪除已提交後的場數通知。不得阻塞或重入儲存端。
-     * @param isCurrentSession 套用儲存端可用性前，在權威狀態鎖內確認 [database] 所屬的連線仍然有效。不得阻塞或重入儲存端。
+     * @param isCurrentSession 確認 [database] 所屬的連線仍然有效：每批刪除與回收開始前檢查，已失效時停止；確認修剪與套用儲存端可用性時
+     *   在權威狀態鎖內檢查。
+     *   不得阻塞或重入儲存端。
      * @return 實際刪除與磁碟回收結果。
      */
     suspend fun run(
@@ -80,14 +82,14 @@ internal class HistoryRetentionService(
     ): HistoryCleanupResult {
         val before = database.measureDiskUsage()
         val plan = preview(database, policy)
-        var removed = prune(database, plan.removals, onCommitted)
+        var removed = prune(database, plan.removals, onCommitted, isCurrentSession)
         val budget = RecoveryBudget(maxRecoveryBatches)
-        var recovery = reclaim(database, policy, budget)
+        var recovery = reclaim(database, policy, budget, isCurrentSession)
         for (candidate in plan.remaining) {
             currentCoroutineContext().ensureActive()
             if (recovery.stop != RecoveryStop.FREE_PAGES_EXHAUSTED) break
-            removed += prune(database, mapOf(candidate.matchId to HistoryCleanupReason.DISK_LIMIT), onCommitted)
-            recovery = reclaim(database, policy, budget)
+            removed += prune(database, mapOf(candidate.matchId to HistoryCleanupReason.DISK_LIMIT), onCommitted, isCurrentSession)
+            recovery = reclaim(database, policy, budget, isCurrentSession)
         }
         val after = recovery.usage
         val available = after.totalBytes <= policy.maxDiskBytes
@@ -109,11 +111,18 @@ internal class HistoryRetentionService(
      * @param database 同一維護工作的資料庫。
      * @param policy 這次維護的有效政策。
      * @param budget 這次維護剩下的回收批數。
+     * @param isCurrentSession 每批回收前確認 [database] 所屬的連線仍然有效，已失效時不再回收。
      * @return 停止原因與停止時的用量。
      */
-    private suspend fun reclaim(database: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, budget: RecoveryBudget): RecoveryOutcome {
+    private suspend fun reclaim(
+        database: SqliteHistoryDatabase,
+        policy: HistoryRetentionPolicy,
+        budget: RecoveryBudget,
+        isCurrentSession: () -> Boolean,
+    ): RecoveryOutcome {
         while (true) {
             currentCoroutineContext().ensureActive()
+            if (!isCurrentSession()) return RecoveryOutcome(RecoveryStop.SESSION_ENDED, database.measureDiskUsage(), budget.incrementalSupported)
             if (budget.remaining == 0) {
                 val usage = database.measureDiskUsage()
                 val stop = if (usage.totalBytes <= policy.maxDiskBytes) RecoveryStop.WITHIN_LIMIT else RecoveryStop.BUDGET_EXHAUSTED
@@ -141,17 +150,24 @@ internal class HistoryRetentionService(
      * @param database 同一維護工作的資料庫。
      * @param removals 此批 ID 與清理原因。
      * @param onCommitted SQL 刪除提交後立即回報場數，即使之後對帳或回收失敗也保留事實。
+     * @param isCurrentSession 開始刪除前與確認修剪時，確認 [database] 所屬的連線仍然有效。確認在權威狀態鎖內檢查；
+     *   連線已失效時不開始刪除，已提交的刪除也不確認，留給下一次對帳。
      * @return SQL 實際移除的場數。
      */
-    private suspend fun prune(database: SqliteHistoryDatabase, removals: Map<String, HistoryCleanupReason>, onCommitted: (Int) -> Unit): Int {
+    private suspend fun prune(
+        database: SqliteHistoryDatabase,
+        removals: Map<String, HistoryCleanupReason>,
+        onCommitted: (Int) -> Unit,
+        isCurrentSession: () -> Boolean,
+    ): Int {
         val protected = protectedMatchIds()
         val allowed = removals.filterKeys { it !in protected }
-        if (allowed.isEmpty()) return 0
+        if (allowed.isEmpty() || !isCurrentSession()) return 0
         currentCoroutineContext().ensureActive()
         val removed = database.pruneMatches(allowed.mapValues { it.value.name }, clock.now().toEpochMilliseconds())
         onCommitted(removed)
         val committed = database.readPruningConfirmations().filter { it.matchId.toString() in allowed }
-        store.acknowledgePrunedHistory(committed)
+        store.acknowledgePrunedHistory(committed, isCurrentSession)
         return removed
     }
 
@@ -205,6 +221,9 @@ internal class HistoryRetentionService(
 
         /** 這次維護的回收批數已用完。 */
         BUDGET_EXHAUSTED,
+
+        /** 資料庫所屬的連線已失效，不再替它回收。 */
+        SESSION_ENDED,
     }
 
     private companion object {

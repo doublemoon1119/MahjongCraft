@@ -213,6 +213,44 @@ class AuthoritativeHistoryRetentionTest {
         assertEquals(HistoryRecordingDecision.RECORDING, store.snapshot().historyRecordingState.decisionsByMatchId[game.matchId])
     }
 
+    /** 確認、診斷與清理收據的確認在等待鎖期間失效時，鎖內的條件擋下確認，權威狀態不變。 */
+    @Test
+    fun `history acknowledgements that become stale while waiting for the lock are not applied`() = runTest {
+        val ended = Uuid.random()
+        val pending = HistoryOutboxEvent(
+            matchId = Uuid.random(),
+            venueId = Uuid.random(),
+            roundNumber = 1,
+            sequence = 1L,
+            transactionFirstSequence = 1L,
+            occurredAtEpochMillis = 1L,
+            actorPlayerId = null,
+            fact = HistoryFact.ReturnedToRoom,
+        )
+        val state = AuthoritativeStateSnapshot(
+            historyRecordingState = HistoryRecordingState(
+                nextSequenceByMatchId = mapOf(ended to 3L, pending.matchId to 2L),
+                pendingEvents = listOf(pending),
+                decisionsByMatchId = mapOf(ended to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE),
+                terminalByMatchId = mapOf(ended to HistoryRecordingTerminal(100L, true, Uuid.random())),
+            ),
+        )
+        val requests = listOf<suspend AuthoritativeStateStore.(() -> Boolean) -> Unit>(
+            { acknowledgeHistoryDecisions(setOf(ended), it) },
+            { acknowledgeHistoryMetadata(setOf(ended), it) },
+            { acknowledgePrunedHistory(listOf(HistoryPruningConfirmation(ended, 300L, "archived")), it) },
+            { acknowledgeHistoryEvents(setOf(pending.matchId to pending.sequence), it) },
+        )
+        requests.forEach { request ->
+            val store = AuthoritativeStateStore()
+            store.load(state)
+            assertStaleHistoryRequestIgnored(store) { shouldApply -> store.request(shouldApply) }
+        }
+        val rejected = AuthoritativeStateStore()
+        rejected.load(state)
+        assertEquals(0, rejected.acknowledgeHistoryEvents(setOf(pending.matchId to pending.sequence)) { false })
+    }
+
     /** 確認儲存端暫停時既有場次留下缺口，恢復後不會重新開始追加。 */
     @Test
     fun `storage pause stops current match without resuming it`() = runTest {

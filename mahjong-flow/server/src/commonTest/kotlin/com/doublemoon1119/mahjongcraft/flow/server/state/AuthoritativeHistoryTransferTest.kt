@@ -99,6 +99,27 @@ class AuthoritativeHistoryTransferTest {
         assertEquals(HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE, storageStopped.snapshot().historyRecordingState.decisionsByMatchId[storageGame.matchId])
     }
 
+    /** 開始、追加與結束轉移在等待鎖期間失效時，鎖內的條件擋下要求，權威狀態不變；失效的要求回報未開始或停止。 */
+    @Test
+    fun `history transfer requests that become stale while waiting for the lock are not applied`() = runTest {
+        val beginning = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val beginGame = game()
+        assertFalse(beginning.beginHistoryTransfer(beginGame) { false })
+        assertStaleHistoryRequestIgnored(beginning) { beginning.beginHistoryTransfer(beginGame, it) }
+
+        val appending = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val appendGame = game()
+        assertTrue(appending.beginHistoryTransfer(appendGame))
+        val batch = events(appendGame, 1, HistoryFact.MatchStarted(appendGame.tableState, appendGame.flowConfig, appendGame.aiPlayerStrategyKeys))
+        assertEquals(HistoryTransferResult.STOPPED, appending.appendHistoryTransfer(appendGame.matchId, batch) { false })
+        assertStaleHistoryRequestIgnored(appending) { appending.appendHistoryTransfer(appendGame.matchId, batch, it) }
+
+        val finishing = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val finishGame = game()
+        assertTrue(finishing.beginHistoryTransfer(finishGame))
+        assertStaleHistoryRequestIgnored(finishing) { finishing.finishHistoryTransfer(finishGame.matchId, HistoryRecordingTerminal(100L, false, finishGame.id), it) }
+    }
+
     /** 完成轉移必須先接收整場完成與返回房間事實。 */
     @Test
     fun `history transfer completion requires match completed and returned`() = runTest {

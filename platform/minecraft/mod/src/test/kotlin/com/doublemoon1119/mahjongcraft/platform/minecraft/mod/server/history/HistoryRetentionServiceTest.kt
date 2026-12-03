@@ -44,6 +44,36 @@ class HistoryRetentionServiceTest {
         assertTrue(result.storageAvailable)
     }
 
+    /**
+     * 清理只替仍然有效的連線動手：
+     *
+     * - 開始刪除前連線已失效時，不刪除任何紀錄。
+     * - 刪除提交後連線才失效時，資料庫留下清理收據，權威狀態的場次資料不確認，留給下一次對帳；刪除留下的空頁也不再回收。
+     */
+    @Test
+    fun `test cleanup for an ended session neither deletes nor acknowledges`() = runBlocking {
+        val database = database()
+        // 刪除後留下的空頁少於一批回收的頁數，回收過就不會剩下。
+        val old = archive(Uuid.random(), 100L, payloadBytes = SMALL_FREE_PAGES_PAYLOAD_BYTES)
+        database.archive(old)
+        database.archive(archive(Uuid.random(), 200L))
+        val oldId = Uuid.parse(old.matchId)
+        val store = AuthoritativeStateStore()
+        store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(oldId to 4L))))
+        val service = HistoryRetentionService(store, fixedClock())
+
+        assertEquals(0, service.run(database, policy(), isCurrentSession = { false }).removedMatches)
+        assertTrue(old.matchId in database.readReplayIds())
+        assertTrue(database.readTombstones().isEmpty())
+
+        var current = true
+        val removed = service.run(database, policy(), onCommitted = { current = false }, isCurrentSession = { current }).removedMatches
+        assertEquals(1, removed)
+        assertEquals(setOf(old.matchId), database.readTombstones())
+        assertEquals(4L, store.snapshot().historyRecordingState.nextSequenceByMatchId[oldId])
+        assertTrue(database.recoverDiskSpace().freePagesBefore > 0, "Disk space must not be reclaimed for an ended session")
+    }
+
     /** 回復的可接續 Game 優先於資料庫摘要，不得因場數限制刪除。 */
     @Test
     fun `test active match is protected even when archive exists`() = runBlocking {
@@ -191,6 +221,9 @@ class HistoryRetentionServiceTest {
 
         /** 到期大牌譜回放中的隨機資料大小，刪除後留下的空頁遠超過一批回收量。 */
         const val LARGE_PAYLOAD_BYTES = 5 * 1024 * 1024
+
+        /** 刪除後留下幾十頁空頁的牌譜大小，少於一批回收的頁數。 */
+        const val SMALL_FREE_PAGES_PAYLOAD_BYTES = 200 * 1024
 
         /** 回收批數上限為 1 時，接續回收最多執行的維護次數。 */
         const val MAX_FOLLOW_UP_RUNS = 20
