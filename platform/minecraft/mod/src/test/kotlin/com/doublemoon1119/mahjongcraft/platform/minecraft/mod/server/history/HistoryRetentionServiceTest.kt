@@ -74,6 +74,30 @@ class HistoryRetentionServiceTest {
         assertTrue(database.recoverDiskSpace().freePagesBefore > 0, "Disk space must not be reclaimed for an ended session")
     }
 
+    /** 刪除提交後連線失效、資料庫隨即關閉時，清理照常結束，停止時的用量沿用同一工作最近一次的量測。 */
+    @Test
+    fun `test cleanup ending with a closed database reports the last measured usage`() = runBlocking {
+        val database = database()
+        database.archive(archive(Uuid.random(), 100L))
+        database.archive(archive(Uuid.random(), 200L))
+        val service = HistoryRetentionService(AuthoritativeStateStore(), fixedClock())
+        var ended = false
+
+        val result = service.run(
+            database = database,
+            policy = policy(),
+            onCommitted = { ended = true },
+            isCurrentSession = {
+                // 連線結束時資料庫跟著關閉，之後的量測要求都會被拒絕。
+                if (ended) database.close()
+                !ended
+            },
+        )
+
+        assertEquals(1, result.removedMatches)
+        assertEquals(result.diskBefore, result.diskAfter)
+    }
+
     /** 回復的可接續 Game 優先於資料庫摘要，不得因場數限制刪除。 */
     @Test
     fun `test active match is protected even when archive exists`() = runBlocking {

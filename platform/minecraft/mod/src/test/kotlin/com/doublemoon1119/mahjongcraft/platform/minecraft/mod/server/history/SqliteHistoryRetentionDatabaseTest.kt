@@ -1,10 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import java.nio.file.AccessDeniedException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.Path
+import java.sql.Connection
 import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** SQLite 歷史保留資料邊界測試。 */
@@ -73,6 +81,105 @@ class SqliteHistoryRetentionDatabaseTest {
         val usage = database.measureDiskUsage()
         assertTrue(usage.dbBytes > 0L)
         assertEquals(usage.dbBytes + usage.walBytes + usage.shmBytes, usage.totalBytes)
+    }
+
+    /** 量測期間其他連線關閉，即使原本是最後一條，sidecar 也不會在量測途中被刪。 */
+    @Test
+    fun `test measuring keeps sidecars that closing the last other connection would delete`() {
+        val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
+        val database = SqliteHistoryDatabase.open(path)
+        val other = connectionWithCommittedWrite(path)
+        var closedOther = false
+        val usage = try {
+            assertTrue(Files.size(Path.of("$path-wal")) > 0L)
+            database.measureDiskUsage { file ->
+                if (!closedOther) {
+                    other.close()
+                    closedOther = true
+                }
+                Files.size(file)
+            }
+        } finally {
+            other.close()
+        }
+
+        assertTrue(closedOther)
+        assertTrue(usage.walBytes > 0L, "The WAL must still exist while it is measured.")
+        assertTrue(usage.shmBytes > 0L, "The shared-memory file must still exist while it is measured.")
+    }
+
+    /** 對照：沒有其他連線時，最後一條連線關閉會刪除兩個 sidecar。 */
+    @Test
+    fun `test closing the last connection deletes both sidecars`() {
+        val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
+        SqliteHistoryDatabase.open(path).close()
+        connectionWithCommittedWrite(path).use {
+            assertTrue(Files.exists(Path.of("$path-wal")))
+            assertTrue(Files.exists(Path.of("$path-shm")))
+        }
+
+        assertFalse(Files.exists(Path.of("$path-wal")))
+        assertFalse(Files.exists(Path.of("$path-shm")))
+    }
+
+    /** 讀取時找不到的 sidecar 計為零。 */
+    @Test
+    fun `test a sidecar missing when read counts as zero`() {
+        val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
+        val database = SqliteHistoryDatabase.open(path)
+
+        val usage = database.measureDiskUsage { file ->
+            if (file.fileName.toString().endsWith("-wal")) throw NoSuchFileException(file.toString())
+            Files.size(file)
+        }
+
+        assertEquals(0L, usage.walBytes)
+        assertTrue(usage.shmBytes > 0L)
+    }
+
+    /** sidecar 存在但讀不到大小時回報錯誤，不當成零。 */
+    @Test
+    fun `test an unreadable sidecar size fails`() {
+        val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
+        val database = SqliteHistoryDatabase.open(path)
+
+        val failure = assertFailsWith<IllegalStateException> {
+            database.measureDiskUsage { file ->
+                if (file.fileName.toString().endsWith("-shm")) throw AccessDeniedException(file.toString())
+                Files.size(file)
+            }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("$path-shm"))
+        assertIs<AccessDeniedException>(failure.cause)
+    }
+
+    /** 主檔大小讀不到時回報錯誤，即使是找不到檔案也不當成零。 */
+    @Test
+    fun `test a missing main file size fails`() {
+        val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
+        val database = SqliteHistoryDatabase.open(path)
+
+        val failure = assertFailsWith<IllegalStateException> {
+            database.measureDiskUsage { file ->
+                if (file == database.path) throw NoSuchFileException(file.toString())
+                Files.size(file)
+            }
+        }
+
+        assertTrue(failure.message.orEmpty().contains(database.path.toString()))
+        assertIs<NoSuchFileException>(failure.cause)
+    }
+
+    /** 主檔已被移除時量測失敗，量測連線不會建立新的空資料庫。 */
+    @Test
+    fun `test measuring does not recreate a removed database`() {
+        val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
+        val database = SqliteHistoryDatabase.open(path)
+        Files.delete(path)
+
+        assertFails { database.measureDiskUsage() }
+        assertFalse(Files.exists(path))
     }
 
     /** 新資料庫啟用 incremental vacuum，重新開啟不得改變既有模式。 */
@@ -195,4 +302,24 @@ class SqliteHistoryRetentionDatabaseTest {
         payloadVersion = 1,
         payload = "{}",
     )
+
+    /**
+     * 開啟原始連線並寫入測試資料，保持開啟，讓 WAL 有內容。寫入失敗時先關閉連線再拋出。
+     *
+     * @param path 資料庫路徑。
+     * @return 仍開著的連線，由呼叫端關閉。
+     */
+    private fun connectionWithCommittedWrite(path: Path): Connection {
+        val connection = DriverManager.getConnection("jdbc:sqlite:$path")
+        try {
+            connection.createStatement().use { statement ->
+                statement.execute("CREATE TABLE probe_write(value INTEGER)")
+                statement.execute("INSERT INTO probe_write VALUES (1)")
+            }
+        } catch (failure: Throwable) {
+            runCatching { connection.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
+        return connection
+    }
 }

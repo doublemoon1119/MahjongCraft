@@ -34,8 +34,12 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
+import org.sqlite.SQLiteOpenMode
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.sql.ResultSet
 import java.sql.SQLException
@@ -189,11 +193,13 @@ internal data class HistoryTerminalRecord(
  * @property path 資料庫檔案的固定位置。
  * @property database 執行交易的 Exposed 連線設定。
  * @property dataSource 建立資料庫連線的來源。
+ * @property measurementDataSource 量測檔案大小時使用的連線來源，只開啟既有資料庫，不建立新檔。
  */
 internal class SqliteHistoryDatabase private constructor(
     val path: Path,
     private val database: Database,
     private val dataSource: DataSource,
+    private val measurementDataSource: DataSource,
 ) {
     /** 記錄無法還原的 Replay 等讀取診斷的 logger。 */
     private val logger = mahjongCraftLogger(SqliteHistoryDatabase::class)
@@ -1363,13 +1369,39 @@ internal class SqliteHistoryDatabase private constructor(
     /**
      * 取得主資料庫與 SQLite sidecar 檔案的實際大小。
      *
+     * - 量測期間開著一條讀過資料庫的連線，其他連線關閉時就不會是最後一條，SQLite 不會在量測途中刪除 sidecar。
+     * - 結果包含量測當下存在的 WAL 與 SHM，其中可能有量測連線自己建立或維持的部分。
+     * - 三個檔案依序讀取，並行的寫入或 checkpoint 仍可能讓各檔長度來自不同時點。
+     *
+     * - 讀取時找不到的 WAL 或 SHM 計為零。
+     *
+     * @return 三個檔案的大小摘要。
+     * @throws IllegalStateException 資料庫已關閉時拋出。主檔大小讀不到，或 WAL、SHM 存在但讀不到大小時也拋出，訊息含檔案路徑，
+     *   原因保留讀取時的原始例外。
+     * @throws SQLException 量測連線無法開啟或讀取資料庫時拋出，例如主檔已被移除。
+     */
+    fun measureDiskUsage(): HistoryDiskUsage = measureDiskUsage(Files::size)
+
+    /**
+     * 以指定的讀取方式量測三個檔案的大小，其餘行為同 [measureDiskUsage]。
+     *
+     * @param readSize 讀取檔案位元組數的方式。
      * @return 三個檔案的大小摘要。
      */
-    fun measureDiskUsage(): HistoryDiskUsage = HistoryDiskUsage(
-        dbBytes = fileSize(path),
-        walBytes = sidecarSize(Path.of("$path-wal")),
-        shmBytes = sidecarSize(Path.of("$path-shm")),
-    )
+    internal fun measureDiskUsage(readSize: (Path) -> Long): HistoryDiskUsage = withLease {
+        measurementDataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("PRAGMA main.schema_version").use { result ->
+                    check(result.next()) { "History database schema version is unavailable" }
+                }
+            }
+            HistoryDiskUsage(
+                dbBytes = fileSize(path, readSize),
+                walBytes = sidecarSize(Path.of("$path-wal"), readSize),
+                shmBytes = sidecarSize(Path.of("$path-shm"), readSize),
+            )
+        }
+    }
 
     /**
      * 先截斷 WAL，再以有界 incremental vacuum 回收一批空頁，最後再截斷一次 WAL 讓主檔縮小。
@@ -1454,18 +1486,33 @@ internal class SqliteHistoryDatabase private constructor(
      * 讀取檔案大小。主資料庫大小未知時不得回報零。
      *
      * @param file 要量測的檔案。
-     * @return 檔案位元組數。無法量測時拋出例外。
+     * @param readSize 讀取檔案位元組數的方式。
+     * @return 檔案位元組數。
+     * @throws IllegalStateException 無法量測時拋出，保留原因與路徑。
      */
-    private fun fileSize(file: Path): Long = runCatching { Files.size(file) }
-        .getOrElse { throw IllegalStateException("History database size is unavailable", it) }
+    private fun fileSize(file: Path, readSize: (Path) -> Long): Long = try {
+        readSize(file)
+    } catch (failure: IOException) {
+        throw IllegalStateException("History database size is unavailable: $file", failure)
+    }
 
     /**
-     * 不存在的 SQLite sidecar 視為零。存在但大小未知時回報錯誤。
+     * 讀取 SQLite sidecar 的大小。
+     *
+     * - 讀取時檔案不存在，大小計為 0。
+     * - 檔案存在但讀不到大小時，拋出 [IllegalStateException]。
      *
      * @param file sidecar 檔案路徑。
-     * @return sidecar 位元組數。檔案不存在時為 0。
+     * @param readSize 讀取檔案位元組數的方式。
+     * @return sidecar 位元組數。
      */
-    private fun sidecarSize(file: Path): Long = if (Files.notExists(file)) 0L else fileSize(file)
+    private fun sidecarSize(file: Path, readSize: (Path) -> Long): Long = try {
+        readSize(file)
+    } catch (_: NoSuchFileException) {
+        0L
+    } catch (failure: IOException) {
+        throw IllegalStateException("History database size is unavailable: $file", failure)
+    }
 
     companion object {
         /** 單次大小查詢的參數數量上限，避免不限場數時超出 SQLite bind 限制。 */
@@ -1549,7 +1596,15 @@ internal class SqliteHistoryDatabase private constructor(
                 TransactionManager.closeAndUnregister(database)
                 throw failure
             }
-            return SqliteHistoryDatabase(path = normalized, database = database, dataSource = dataSource)
+            val measurementDataSource = SQLiteDataSource(SQLiteConfig().apply { resetOpenMode(SQLiteOpenMode.CREATE) }).apply {
+                url = "jdbc:sqlite:$normalized"
+            }
+            return SqliteHistoryDatabase(
+                path = normalized,
+                database = database,
+                dataSource = dataSource,
+                measurementDataSource = measurementDataSource,
+            )
         }
 
         /**
