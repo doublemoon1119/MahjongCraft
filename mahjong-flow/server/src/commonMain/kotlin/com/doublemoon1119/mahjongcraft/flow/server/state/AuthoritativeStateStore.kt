@@ -271,12 +271,26 @@ class AuthoritativeStateStore(
     }
 
     /**
-     * 確認已同步的資格診斷，只移除已離開權威狀態且沒有待寫事件的場次。
+     * 確認儲存端已同步的紀錄診斷與場次 metadata，只移除同步之後沒有再變動的項目。
      *
-     * @param matchIds 儲存端已接收診斷或完整封存的場次。
+     * 在鎖內以同一份確認前的狀態判定，兩類候選重疊時不會因為其中一類先移除而影響另一類：
+     * - 仍有對局、待寫事件或進行中轉移的場次不移除。
+     * - 決策候選：目前的記錄決策與 [synced] 相同（包含兩邊都沒有）時，移除決策。
+     * - metadata 候選：下一序號、最早缺口、記錄決策與終點四項都與 [synced] 相同（包含兩邊都沒有）時，四項一起移除。
+     *
+     * 同步之後才出現的變動留在權威狀態，等下一次實際寫入儲存端前的同步再處理；儲存端拒絕寫入時照樣保留。
+     *
+     * @param synced 這次同步取樣、用來寫入儲存端與比對的權威紀錄狀態。
+     * @param decisionIds 儲存端已接收診斷或完整封存，可以移除記錄決策的場次。
+     * @param metadataIds 儲存端已確認，可以移除全部 metadata 的場次。
      * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      */
-    suspend fun acknowledgeHistoryDecisions(matchIds: Set<Uuid>, shouldApply: () -> Boolean = { true }) = mutex.withLock {
+    suspend fun acknowledgeSynchronizedHistory(
+        synced: HistoryRecordingState,
+        decisionIds: Set<Uuid>,
+        metadataIds: Set<Uuid>,
+        shouldApply: () -> Boolean = { true },
+    ) = mutex.withLock {
         if (!shouldApply()) return@withLock
         val recording = currentState.historyRecordingState
         val protected = buildSet {
@@ -284,30 +298,20 @@ class AuthoritativeStateStore(
             recording.pendingEvents.mapTo(this) { it.matchId }
             addAll(recording.transfersByMatchId.keys)
         }
-        val removable = matchIds - protected
-        commit(currentState.copy(historyRecordingState = recording.copy(decisionsByMatchId = recording.decisionsByMatchId - removable)))
-    }
-
-    /**
-     * 確認已同步的場次 metadata，僅清除沒有對局與待寫事件保護的項目。
-     *
-     * @param matchIds 已由儲存端確認的場次 UUID。
-     * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
-     */
-    suspend fun acknowledgeHistoryMetadata(matchIds: Set<Uuid>, shouldApply: () -> Boolean = { true }) = mutex.withLock {
-        if (!shouldApply()) return@withLock
-        val recording = currentState.historyRecordingState
-        val protected = buildSet {
-            currentState.games.values.mapTo(this) { it.matchId }
-            recording.pendingEvents.mapTo(this) { it.matchId }
-            addAll(recording.transfersByMatchId.keys)
+        val removableDecisions = (decisionIds - protected).filterTo(mutableSetOf()) { id ->
+            recording.decisionsByMatchId[id] == synced.decisionsByMatchId[id]
         }
-        val removable = matchIds - protected
+        val removableMetadata = (metadataIds - protected).filterTo(mutableSetOf()) { id ->
+            recording.nextSequenceByMatchId[id] == synced.nextSequenceByMatchId[id] &&
+                recording.firstMissingSequenceByMatchId[id] == synced.firstMissingSequenceByMatchId[id] &&
+                recording.decisionsByMatchId[id] == synced.decisionsByMatchId[id] &&
+                recording.terminalByMatchId[id] == synced.terminalByMatchId[id]
+        }
         val next = recording.copy(
-            nextSequenceByMatchId = recording.nextSequenceByMatchId - removable,
-            firstMissingSequenceByMatchId = recording.firstMissingSequenceByMatchId - removable,
-            decisionsByMatchId = recording.decisionsByMatchId - removable,
-            terminalByMatchId = recording.terminalByMatchId - removable,
+            nextSequenceByMatchId = recording.nextSequenceByMatchId - removableMetadata,
+            firstMissingSequenceByMatchId = recording.firstMissingSequenceByMatchId - removableMetadata,
+            decisionsByMatchId = recording.decisionsByMatchId - removableDecisions - removableMetadata,
+            terminalByMatchId = recording.terminalByMatchId - removableMetadata,
         )
         commit(currentState.copy(historyRecordingState = next))
     }

@@ -404,6 +404,28 @@ internal class SqliteHistoryDatabase private constructor(
     }
 
     /**
+     * 讀取指定場次已保存的終點。
+     *
+     * @param matchIds 場次 ID。
+     * @return 依場次 ID 分組的終點；沒有終點的場次不在結果中。
+     */
+    fun readTerminals(matchIds: Collection<String>): Map<String, List<HistoryTerminalRecord>> {
+        if (matchIds.isEmpty()) return emptyMap()
+        return leasedTransaction {
+            HistoryTerminalTable.selectAll().where { HistoryTerminalTable.matchId inList matchIds }
+                .map { row ->
+                    HistoryTerminalRecord(
+                        matchId = row[HistoryTerminalTable.matchId],
+                        tableId = row[HistoryTerminalTable.tableId],
+                        endedAtEpochMillis = row[HistoryTerminalTable.endedAtEpochMillis],
+                        completed = row[HistoryTerminalTable.completed],
+                    )
+                }
+                .groupBy { it.matchId }
+        }
+    }
+
+    /**
      * 按權威序號讀取指定場次的原始暫存事件。
      *
      * @param matchId 對局穩定識別碼。
@@ -501,6 +523,21 @@ internal class SqliteHistoryDatabase private constructor(
      */
     fun readReplayIds(): Set<String> = leasedTransaction {
         HistoryReplayTable.select(HistoryReplayTable.matchId).mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
+    }
+
+    /**
+     * 讀取指定場次中已有 Replay 的場次，不載入 payload。
+     *
+     * @param matchIds 要檢查的場次 ID。
+     * @return 其中已有 Replay 的場次 ID。
+     */
+    fun readReplayIds(matchIds: Collection<String>): Set<String> {
+        if (matchIds.isEmpty()) return emptySet()
+        return leasedTransaction {
+            HistoryReplayTable.select(HistoryReplayTable.matchId)
+                .where { HistoryReplayTable.matchId inList matchIds }
+                .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
+        }
     }
 
     /**

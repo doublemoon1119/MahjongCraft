@@ -139,12 +139,159 @@ class AuthoritativeHistoryRetentionTest {
             ),
         )
 
-        store.acknowledgeHistoryMetadata(setOf(active, terminal))
+        store.acknowledgeSynchronizedHistory(store.snapshot().historyRecordingState, decisionIds = emptySet(), metadataIds = setOf(active, terminal))
 
         val state = store.snapshot().historyRecordingState
         assertEquals(2L, state.nextSequenceByMatchId[active])
         assertTrue(terminal !in state.nextSequenceByMatchId)
         assertTrue(terminal !in state.terminalByMatchId)
+    }
+
+    /** 同步之後四項 metadata 任一項變動的場次都留著，等下一次同步；沒變動的場次四項一起移除。 */
+    @Test
+    fun `metadata acknowledgement keeps matches changed after the sync`() = runTest {
+        val unchanged = Uuid.random()
+        val nextChanged = Uuid.random()
+        val missingChanged = Uuid.random()
+        val decisionChanged = Uuid.random()
+        val terminalChanged = Uuid.random()
+        val ids = listOf(unchanged, nextChanged, missingChanged, decisionChanged, terminalChanged)
+        val terminal = HistoryRecordingTerminal(100L, true, Uuid.random())
+        val synced = HistoryRecordingState(
+            nextSequenceByMatchId = ids.associateWith { 3L },
+            firstMissingSequenceByMatchId = ids.associateWith { 2L },
+            decisionsByMatchId = ids.associateWith { HistoryRecordingDecision.RECORDING },
+            terminalByMatchId = ids.associateWith { terminal },
+        )
+        val current = synced.copy(
+            nextSequenceByMatchId = synced.nextSequenceByMatchId + (nextChanged to 4L),
+            firstMissingSequenceByMatchId = synced.firstMissingSequenceByMatchId - missingChanged,
+            decisionsByMatchId = synced.decisionsByMatchId + (decisionChanged to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE),
+            terminalByMatchId = synced.terminalByMatchId + (terminalChanged to terminal.copy(endedAtEpochMillis = 200L)),
+        )
+        val store = AuthoritativeStateStore()
+        store.load(AuthoritativeStateSnapshot(historyRecordingState = current))
+
+        store.acknowledgeSynchronizedHistory(synced, decisionIds = emptySet(), metadataIds = ids.toSet())
+
+        val state = store.snapshot().historyRecordingState
+        val retained = ids - unchanged
+        assertEquals(retained.toSet(), state.nextSequenceByMatchId.keys)
+        assertEquals(retained.toSet() - missingChanged, state.firstMissingSequenceByMatchId.keys)
+        assertEquals(retained.toSet(), state.decisionsByMatchId.keys)
+        assertEquals(retained.toSet(), state.terminalByMatchId.keys)
+        assertEquals(
+            expected = current.copy(
+                nextSequenceByMatchId = current.nextSequenceByMatchId - unchanged,
+                firstMissingSequenceByMatchId = current.firstMissingSequenceByMatchId - unchanged,
+                decisionsByMatchId = current.decisionsByMatchId - unchanged,
+                terminalByMatchId = current.terminalByMatchId - unchanged,
+            ),
+            actual = state,
+        )
+    }
+
+    /** 記錄決策的確認只比對決策；同步之後換成別的決策，或同步時還沒有決策的場次都留著。 */
+    @Test
+    fun `decision acknowledgement keeps decisions changed after the sync`() = runTest {
+        val unchanged = Uuid.random()
+        val changed = Uuid.random()
+        val added = Uuid.random()
+        val synced = HistoryRecordingState(
+            nextSequenceByMatchId = mapOf(unchanged to 2L, changed to 2L, added to 2L),
+            decisionsByMatchId = mapOf(
+                unchanged to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE,
+                changed to HistoryRecordingDecision.RECORDING,
+            ),
+        )
+        val current = synced.copy(
+            nextSequenceByMatchId = synced.nextSequenceByMatchId + (unchanged to 5L),
+            decisionsByMatchId = synced.decisionsByMatchId +
+                (changed to HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED) +
+                (added to HistoryRecordingDecision.STOPPED_PRUNED),
+        )
+        val store = AuthoritativeStateStore()
+        store.load(AuthoritativeStateSnapshot(historyRecordingState = current))
+
+        store.acknowledgeSynchronizedHistory(synced, decisionIds = setOf(unchanged, changed, added), metadataIds = emptySet())
+
+        val state = store.snapshot().historyRecordingState
+        assertEquals(
+            expected = mapOf(
+                changed to HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED,
+                added to HistoryRecordingDecision.STOPPED_PRUNED,
+            ),
+            actual = state.decisionsByMatchId,
+        )
+        assertEquals(current.nextSequenceByMatchId, state.nextSequenceByMatchId)
+    }
+
+    /**
+     * 同一場次同時是兩類候選時，兩類都用確認前的同一份狀態判定：
+     * - 全部沒變動時四項一起移除，不會因為決策先移除而被當成有變動。
+     * - 只有終點變動時移除決策、保留其他 metadata。
+     */
+    @Test
+    fun `overlapping acknowledgements are judged against one state`() = runTest {
+        val unchanged = Uuid.random()
+        val terminalChanged = Uuid.random()
+        val terminal = HistoryRecordingTerminal(100L, true, Uuid.random())
+        val synced = HistoryRecordingState(
+            nextSequenceByMatchId = mapOf(unchanged to 3L, terminalChanged to 3L),
+            decisionsByMatchId = mapOf(
+                unchanged to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE,
+                terminalChanged to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE,
+            ),
+            terminalByMatchId = mapOf(unchanged to terminal),
+        )
+        val current = synced.copy(terminalByMatchId = synced.terminalByMatchId + (terminalChanged to terminal))
+        val store = AuthoritativeStateStore()
+        store.load(AuthoritativeStateSnapshot(historyRecordingState = current))
+
+        val both = setOf(unchanged, terminalChanged)
+        store.acknowledgeSynchronizedHistory(synced, decisionIds = both, metadataIds = both)
+
+        assertEquals(
+            expected = HistoryRecordingState(
+                nextSequenceByMatchId = mapOf(terminalChanged to 3L),
+                terminalByMatchId = mapOf(terminalChanged to terminal),
+            ),
+            actual = store.snapshot().historyRecordingState,
+        )
+    }
+
+    /** 仍有待寫事件或進行中轉移的場次，就算同步之後沒變動也不移除決策或 metadata。 */
+    @Test
+    fun `synchronized acknowledgement protects pending and transferring matches`() = runTest {
+        val pending = HistoryOutboxEvent(
+            matchId = Uuid.random(),
+            venueId = Uuid.random(),
+            roundNumber = 1,
+            sequence = 1L,
+            transactionFirstSequence = 1L,
+            occurredAtEpochMillis = 1L,
+            actorPlayerId = null,
+            fact = HistoryFact.ReturnedToRoom,
+        )
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                historyRecordingState = HistoryRecordingState(
+                    pendingEvents = listOf(pending),
+                    nextSequenceByMatchId = mapOf(pending.matchId to 2L),
+                    decisionsByMatchId = mapOf(pending.matchId to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE),
+                ),
+            ),
+        )
+        val transferred = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        assertTrue(store.beginHistoryTransfer(transferred))
+        val transferring = transferred.matchId
+        val base = store.snapshot().historyRecordingState
+
+        val both = setOf(pending.matchId, transferring)
+        store.acknowledgeSynchronizedHistory(base, decisionIds = both, metadataIds = both)
+
+        assertEquals(base, store.snapshot().historyRecordingState)
     }
 
     /** 確認清理證明只影響指定的非活動場次。 */
@@ -236,8 +383,8 @@ class AuthoritativeHistoryRetentionTest {
             ),
         )
         val requests = listOf<suspend AuthoritativeStateStore.(() -> Boolean) -> Unit>(
-            { acknowledgeHistoryDecisions(setOf(ended), it) },
-            { acknowledgeHistoryMetadata(setOf(ended), it) },
+            { acknowledgeSynchronizedHistory(state.historyRecordingState, setOf(ended), emptySet(), it) },
+            { acknowledgeSynchronizedHistory(state.historyRecordingState, emptySet(), setOf(ended), it) },
             { acknowledgePrunedHistory(listOf(HistoryPruningConfirmation(ended, 300L, "archived")), it) },
             { acknowledgeHistoryEvents(setOf(pending.matchId to pending.sequence), it) },
         )

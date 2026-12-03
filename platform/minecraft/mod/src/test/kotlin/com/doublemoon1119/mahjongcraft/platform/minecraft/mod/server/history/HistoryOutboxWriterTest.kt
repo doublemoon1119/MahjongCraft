@@ -37,17 +37,21 @@ import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteExisting
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -522,14 +526,14 @@ class HistoryOutboxWriterTest {
             ),
         )
         val allMatchIds = setOf(activeGame.matchId, pending.matchId, removedMatchId)
-        store.acknowledgeHistoryDecisions(allMatchIds)
+        store.acknowledgeSynchronizedHistory(store.snapshot().historyRecordingState, decisionIds = allMatchIds, metadataIds = emptySet())
         assertEquals(
             expected = setOf(activeGame.matchId, pending.matchId),
             actual = store.snapshot().historyRecordingState.decisionsByMatchId.keys,
         )
 
         store.acknowledgeHistoryEvents(setOf(pending.matchId to pending.sequence))
-        store.acknowledgeHistoryDecisions(setOf(pending.matchId))
+        store.acknowledgeSynchronizedHistory(store.snapshot().historyRecordingState, decisionIds = setOf(pending.matchId), metadataIds = emptySet())
         assertEquals(
             expected = setOf(activeGame.matchId),
             actual = store.snapshot().historyRecordingState.decisionsByMatchId.keys,
@@ -907,26 +911,317 @@ class HistoryOutboxWriterTest {
     }
 
     /**
-     * 新 session 第一次開庫失敗、之後重新連線成功時，前一個 session 留下的封存錯誤已重設，不會出現在新 session 的狀態裡。
+     * 新 session 第一次開庫失敗時，狀態只顯示這次的開庫錯誤，不顯示前一個 session 留下的封存錯誤與已知缺口；
+     * 之後重新連線成功時，前一個 session 的封存錯誤已重設。
      */
     @Test
     fun `reconnecting after a failed first open resets the previous session's archive state`() = runBlocking<Unit> {
-        val writer = writer(AuthoritativeStateStore())
+        val store = AuthoritativeStateStore()
+        val writer = writer(store)
         val directory = createTempDirectory("history-archive-reset-")
         val path = directory.resolve("history.sqlite")
         assertTrue(writer.attach(path))
-        val archiveService = HistoryOutboxWriter::class.java.getDeclaredField("archiveService").apply { isAccessible = true }.get(writer)
-        HistoryArchiveService::class.java.getDeclaredField("lastArchiveError").apply { isAccessible = true }.set(archiveService, "previous session archive error")
+        awaitSynchronized(writer, store)
+        leavePreviousSessionDiagnostics(writer)
         writer.detach()
 
         // 先在資料庫的位置放一個目錄擋住第一次開庫，移除之後同一個位置就能開啟。
         val nextPath = directory.resolve("next-history.sqlite").createDirectories()
         assertFalse(writer.attach(nextPath))
+        val failed = writer.status()
+        assertFalse(failed.databaseConnected)
+        assertEquals(0, failed.knownGapCount)
+        assertNotNull(failed.lastError)
+        assertNotEquals(PREVIOUS_ARCHIVE_ERROR, failed.lastError)
         nextPath.deleteExisting()
         try {
             assertEquals(HistoryRetryResult.Reconnected, writer.retry(nextPath))
             assertTrue(writer.status().databaseConnected)
             assertNull(writer.status().lastError)
+        } finally {
+            writer.detach()
+        }
+    }
+
+    /**
+     * 同步取得要寫入的權威狀態之後才停止記錄的對局，在下一次寫入前的同步就寫進資料庫，不必等下一輪維護：
+     * - 下一次同步取得的權威狀態帶有新的停止原因與最早缺口，資料庫寫入同樣的值。
+     * - 確認本身改變權威狀態時，背景 writer 再同步一次；之後幾輪空閒的寫入不再同步。
+     */
+    @Test
+    fun `a recording stop made after the sync samples the state is written by the next sync`() = runBlocking<Unit> {
+        val ended = Uuid.random()
+        val trigger = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val stoppedLater = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val store = recordingStore(trigger, stoppedLater, stoppedDecisions = mapOf(ended to HistoryRecordingDecision.STOPPED_CONFIG_DISABLED))
+        val stages = CopyOnWriteArrayList<HistoryWriterStage>()
+        val writer = writer(store, observer = stageRecorder(stages))
+        val synchronizations = AtomicInteger()
+        writer.beforeRecordingSynchronization = { synchronizations.incrementAndGet() }
+        val afterSample = runAfterNextRecordingSample(writer)
+        val path = createTempDirectory("history-stop-after-sample-").resolve("history.sqlite")
+        try {
+            assertTrue(writer.attach(path))
+            // 已結束場次的停止診斷寫入後由確認移除；確認改變了權威狀態，背景 writer 再同步一次後停下。
+            awaitSynchronized(writer, store)
+            assertTrue(ended !in store.snapshot().historyRecordingState.decisionsByMatchId)
+            assertEquals(PARTIAL_CONFIG_DISABLED, withDatabase(path) { it.readRecordingStops()[ended.toString()] })
+
+            val sampled = CompletableDeferred<Unit>()
+            val resampled = CompletableDeferred<HistoryRecordingState>()
+            afterSample.set {
+                store.stopHistoryRecording(stoppedLater.matchId)
+                afterSample.set { resampled.complete(store.snapshot().historyRecordingState) }
+                sampled.complete(Unit)
+            }
+            store.stopHistoryRecording(trigger.matchId)
+            withTimeout(5.seconds) { sampled.await() }
+
+            val next = withTimeout(5.seconds) { resampled.await() }
+            assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, next.decisionsByMatchId[stoppedLater.matchId])
+            val firstMissing = checkNotNull(next.firstMissingSequenceByMatchId[stoppedLater.matchId])
+            val id = stoppedLater.matchId.toString()
+            withTimeout(5.seconds) {
+                while (withDatabase(path) { id !in it.readRecordingStops() || id !in it.readGaps() }) delay(10.milliseconds)
+            }
+            assertEquals(PARTIAL_EXTERNALLY_MODIFIED, withDatabase(path) { it.readRecordingStops()[id] })
+            assertEquals(firstMissing, withDatabase(path) { it.readGaps()[id] })
+            awaitSynchronized(writer, store)
+            assertNoFurtherSynchronization(stages, synchronizations)
+        } finally {
+            writer.detach()
+        }
+    }
+
+    /**
+     * 載入較舊的世界存檔後，已有 Replay 的場次在同步取樣之後又停止記錄並結束，以資料庫為準：
+     * - 資料庫已有不同終點的場次，資料庫的終點不變；資料庫還沒有終點的場次補寫存檔中的終點。
+     * - 兩場都不寫入停止原因與缺口，存檔中的終點、停止原因、缺口與序號都在之後的同步確認移除。
+     * - 寫入不中斷，兩場都收斂之後才停止記錄的其他場次照常寫入停止原因。
+     */
+    @Test
+    fun `a match ending again after its replay was saved keeps the database version`() = runBlocking<Unit> {
+        val trigger = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val conflicting = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val unended = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val later = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val store = recordingStore(trigger, conflicting, unended, later)
+        val writer = writer(store)
+        val afterSample = runAfterNextRecordingSample(writer)
+        val path = createTempDirectory("history-ended-after-replay-").resolve("history.sqlite")
+        val conflictingId = conflicting.matchId.toString()
+        val unendedId = unended.matchId.toString()
+        val saved = HistoryTerminalRecord(conflictingId, conflicting.id.toString(), endedAtEpochMillis = 1L, completed = true)
+        try {
+            assertTrue(writer.attach(path))
+            awaitSynchronized(writer, store)
+            insertStoredReplay(path = path, matchId = conflictingId, json = "{}")
+            insertStoredReplay(path = path, matchId = unendedId, json = "{}")
+            withDatabase(path) { it.recordTerminals(listOf(saved)) }
+
+            val unendedTerminalAfterSample = CompletableDeferred<HistoryRecordingTerminal>()
+            afterSample.set {
+                listOf(conflicting, unended).forEach { game ->
+                    store.stopHistoryRecording(game.matchId)
+                    store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) }
+                }
+                unendedTerminalAfterSample.complete(checkNotNull(store.snapshot().historyRecordingState.terminalByMatchId[unended.matchId]))
+            }
+            store.stopHistoryRecording(trigger.matchId)
+            val unendedTerminal = withTimeout(5.seconds) { unendedTerminalAfterSample.await() }
+            awaitSynchronized(writer, store)
+
+            val recording = store.snapshot().historyRecordingState
+            listOf(conflicting.matchId, unended.matchId).forEach { matchId ->
+                assertTrue(matchId !in recording.decisionsByMatchId)
+                assertTrue(matchId !in recording.terminalByMatchId)
+                assertTrue(matchId !in recording.firstMissingSequenceByMatchId)
+                assertTrue(matchId !in recording.nextSequenceByMatchId)
+            }
+            val expectedTerminals = mapOf(
+                conflictingId to listOf(saved),
+                unendedId to listOf(HistoryTerminalRecord(unendedId, unended.id.toString(), unendedTerminal.endedAtEpochMillis, unendedTerminal.completed)),
+            )
+            assertEquals(expectedTerminals, withDatabase(path) { it.readTerminals(listOf(conflictingId, unendedId)) })
+            withDatabase(path) { database ->
+                assertTrue(database.readRecordingStops().keys.none { it == conflictingId || it == unendedId })
+                assertTrue(database.readGaps().keys.none { it == conflictingId || it == unendedId })
+            }
+            assertTrue(store.isHistoryStorageAvailable)
+            assertNull(writer.lastError)
+
+            store.stopHistoryRecording(later.matchId)
+            val laterId = later.matchId.toString()
+            withTimeout(5.seconds) {
+                while (withDatabase(path) { it.readRecordingStops()[laterId] != PARTIAL_EXTERNALLY_MODIFIED }) delay(10.milliseconds)
+            }
+        } finally {
+            writer.detach()
+        }
+    }
+
+    /**
+     * 載入較舊的世界存檔後，已有 Replay 的場次在存檔中還有待寫事件或只剩缺口，以資料庫為準：
+     * - 待寫事件不寫入，資料庫中同鍵的事件不變，存檔中的事件確認移除。
+     * - 只剩缺口的場次不寫入缺口，存檔中的缺口確認移除。
+     * - 其他場次的事件照常寫入。
+     */
+    @Test
+    fun `pending events and gaps of a match whose replay was saved are dropped`() = runBlocking<Unit> {
+        val superseded = event()
+        val other = event()
+        val gapOnly = Uuid.random()
+        val path = createTempDirectory("history-pending-after-replay-").resolve("history.sqlite")
+        val stored = PendingHistoryRecord(
+            matchId = superseded.matchId.toString(),
+            sequence = superseded.sequence,
+            roundNumber = superseded.roundNumber,
+            occurredAtEpochMillis = superseded.occurredAtEpochMillis + 1L,
+            payloadVersion = 1,
+            payload = "{}",
+        )
+        withDatabase(path) { it.appendPending(stored) }
+        insertStoredReplay(path = path, matchId = superseded.matchId.toString(), json = "{}")
+        insertStoredReplay(path = path, matchId = gapOnly.toString(), json = "{}")
+        val store = AuthoritativeStateStore()
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                historyRecordingState = HistoryRecordingState(
+                    pendingEvents = listOf(superseded, other),
+                    nextSequenceByMatchId = mapOf(superseded.matchId to 2L, other.matchId to 2L),
+                    firstMissingSequenceByMatchId = mapOf(gapOnly to 3L),
+                ),
+            ),
+        )
+        val writer = writer(store)
+        try {
+            assertTrue(writer.attach(path))
+            awaitSynchronized(writer, store)
+
+            val recording = store.snapshot().historyRecordingState
+            assertTrue(recording.pendingEvents.isEmpty())
+            assertTrue(gapOnly !in recording.firstMissingSequenceByMatchId)
+            assertTrue(superseded.matchId !in recording.nextSequenceByMatchId)
+            withDatabase(path) { database ->
+                assertEquals(listOf(stored), database.readPending(superseded.matchId.toString()))
+                assertEquals(1, database.readPending(other.matchId.toString()).size)
+                assertTrue(gapOnly.toString() !in database.readGaps())
+            }
+            assertTrue(store.isHistoryStorageAvailable)
+            assertNull(writer.lastError)
+        } finally {
+            writer.detach()
+        }
+    }
+
+    /**
+     * 狀態查詢不顯示前一個 session 的封存錯誤與已知缺口：
+     * - 沒有 session 時不顯示。
+     * - 下一個 session 已發布、第一次啟動對帳還在等保留政策的鎖時不顯示。
+     * - 第一次啟動對帳完成後顯示新 session 自己的狀態，之後新 session 自己的缺口與封存錯誤照常顯示。
+     */
+    @Test
+    fun `status hides the previous session's diagnostics until the next session finishes its first reconciliation`() = runBlocking<Unit> {
+        val coordinator = HistoryRetentionCoordinator()
+        val store = AuthoritativeStateStore()
+        val writer = writer(store, retentionCoordinator = coordinator)
+        val directory = createTempDirectory("history-status-handover-")
+        val release = CompletableDeferred<Unit>()
+        try {
+            assertTrue(writer.attach(directory.resolve("first.sqlite")))
+            awaitSynchronized(writer, store)
+            leavePreviousSessionDiagnostics(writer)
+            val previous = writer.status()
+            assertEquals(1, previous.knownGapCount)
+            assertEquals(PREVIOUS_ARCHIVE_ERROR, previous.lastError)
+            writer.detach()
+            assertDisconnectedWithoutDiagnostics(writer.status())
+
+            val holding = CompletableDeferred<Unit>()
+            val holder = launch(Dispatchers.Default) {
+                coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                    holding.complete(Unit)
+                    release.await()
+                    false
+                }
+            }
+            withTimeout(5.seconds) { holding.await() }
+            val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
+            withTimeout(5.seconds) { while (writer.currentSessionId == null) delay(10.milliseconds) }
+            assertDisconnectedWithoutDiagnostics(writer.status())
+            release.complete(Unit)
+
+            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            holder.join()
+            val next = writer.status()
+            assertTrue(next.databaseConnected)
+            assertEquals(0, next.knownGapCount)
+            assertNull(next.lastError)
+            awaitSynchronized(writer, store)
+            leavePreviousSessionDiagnostics(writer)
+            val own = writer.status()
+            assertEquals(1, own.knownGapCount)
+            assertEquals(PREVIOUS_ARCHIVE_ERROR, own.lastError)
+        } finally {
+            release.complete(Unit)
+            writer.detach()
+        }
+    }
+
+    /**
+     * 狀態查詢讀取期間發生交接、權威缺口也跟著增加時，不混用兩邊的資料：
+     * - 只橫跨一次交接時重讀，回報交接後的狀態與交接後的權威缺口。
+     * - 兩次讀取都橫跨交接時只回權威存檔本身的摘要，不帶任何 session 的連線、缺口或錯誤，權威缺口是最後一次讀到的。
+     */
+    @Test
+    fun `status sampled across a session handover never mixes sessions`() = runBlocking<Unit> {
+        val missing = Uuid.random()
+        val first = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val second = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val store = recordingStore(first, second)
+        store.update { state ->
+            val recording = state.historyRecordingState
+            AuthoritativeStateUpdate(
+                state = state.copy(
+                    historyRecordingState = recording.copy(
+                        nextSequenceByMatchId = recording.nextSequenceByMatchId + (missing to 3L),
+                        firstMissingSequenceByMatchId = recording.firstMissingSequenceByMatchId + (missing to 2L),
+                    ),
+                ),
+                result = Unit,
+            )
+        }
+        val writer = writer(store)
+        val handovers = ConcurrentLinkedQueue<suspend () -> Unit>()
+        writer.afterStatusSample = { handovers.poll()?.let { handover -> runBlocking { handover() } } }
+        val directory = createTempDirectory("history-status-sample-")
+        try {
+            assertTrue(writer.attach(directory.resolve("first.sqlite")))
+            awaitSynchronized(writer, store)
+            leavePreviousSessionDiagnostics(writer)
+            handovers += {
+                writer.detach()
+                store.stopHistoryRecording(first.matchId)
+            }
+            val retried = writer.status()
+            assertTrue(handovers.isEmpty())
+            assertFalse(retried.databaseConnected)
+            assertEquals(2, retried.knownGapCount)
+            assertNull(retried.lastError)
+
+            assertTrue(writer.attach(directory.resolve("second.sqlite")))
+            awaitSynchronized(writer, store)
+            leavePreviousSessionDiagnostics(writer)
+            handovers += { writer.detach() }
+            handovers += {
+                assertTrue(writer.attach(directory.resolve("third.sqlite")))
+                store.stopHistoryRecording(second.matchId)
+            }
+            val summary = writer.status()
+            assertTrue(handovers.isEmpty())
+            assertFalse(summary.databaseConnected)
+            assertEquals(3, summary.knownGapCount)
+            assertNull(summary.lastError)
         } finally {
             writer.detach()
         }
@@ -1068,6 +1363,107 @@ class HistoryOutboxWriterTest {
     }
 
     /**
+     * 建立已有進行中、記錄中對局的權威狀態。對局還沒產生事件，資料庫也沒有這些對局的事件。
+     *
+     * @param games 進行中的對局。
+     * @param stoppedDecisions 另外放入的已結束場次記錄決策。
+     * @return 已載入狀態的權威狀態來源。
+     */
+    private suspend fun recordingStore(
+        vararg games: Game,
+        stoppedDecisions: Map<Uuid, HistoryRecordingDecision> = emptyMap(),
+    ): AuthoritativeStateStore {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                games = games.associateBy { it.id },
+                historyRecordingState = HistoryRecordingState(
+                    nextSequenceByMatchId = games.associate { it.matchId to 1L },
+                    decisionsByMatchId = games.associate { it.matchId to HistoryRecordingDecision.RECORDING } + stoppedDecisions,
+                ),
+            ),
+        )
+        return store
+    }
+
+    /**
+     * 讓下一次同步取得要寫入的權威狀態之後，執行一次測試放入的動作。停點在接上 session 之前設定，動作之後再放入。
+     *
+     * @param writer 受測的 writer。
+     * @return 放入動作的位置；動作執行一次後清空。
+     */
+    private fun runAfterNextRecordingSample(writer: HistoryOutboxWriter): AtomicReference<(suspend () -> Unit)?> {
+        val action = AtomicReference<(suspend () -> Unit)?>(null)
+        writer.afterRecordingSample = { action.getAndSet(null)?.let { pending -> runBlocking { pending() } } }
+        return action
+    }
+
+    /**
+     * 等背景 writer 寫完待寫事件，並且最近一次同步寫入的權威狀態就是目前的狀態，之後沒有變動就不會再同步。
+     *
+     * @param writer 受測的 writer。
+     * @param store 受測 writer 的權威狀態來源。
+     */
+    private suspend fun awaitSynchronized(writer: HistoryOutboxWriter, store: AuthoritativeStateStore) {
+        val synchronizedField = HistoryOutboxWriter::class.java.getDeclaredField("synchronizedRecording").apply { isAccessible = true }
+        withTimeout(5.seconds) {
+            while (true) {
+                val current = store.snapshot().historyRecordingState
+                if (current.pendingEvents.isEmpty() && synchronizedField.get(writer) == current) break
+                delay(10.milliseconds)
+            }
+        }
+    }
+
+    /**
+     * 在目前 session 留下一個資料庫已知缺口與一個封存錯誤，代表交接後不應再顯示的舊診斷。
+     *
+     * @param writer 受測的 writer，背景 writer 已同步完畢。
+     */
+    private fun leavePreviousSessionDiagnostics(writer: HistoryOutboxWriter) {
+        HistoryOutboxWriter::class.java.getDeclaredField("knownGaps").apply { isAccessible = true }
+            .set(writer, mapOf(Uuid.random().toString() to 1L))
+        val archiveService = HistoryOutboxWriter::class.java.getDeclaredField("archiveService").apply { isAccessible = true }.get(writer)
+        HistoryArchiveService::class.java.getDeclaredField("lastArchiveError").apply { isAccessible = true }.set(archiveService, PREVIOUS_ARCHIVE_ERROR)
+    }
+
+    /**
+     * 確認背景 writer 之後再跑三輪寫入都沒有再同步。每一輪寫入開頭都會量測磁碟用量。
+     *
+     * @param stages 受測 writer 的 observer 記下的環節。
+     * @param synchronizations 受測 writer 開始同步的次數。
+     */
+    private suspend fun assertNoFurtherSynchronization(stages: List<HistoryWriterStage>, synchronizations: AtomicInteger) {
+        val before = synchronizations.get()
+        val rounds = stages.count { it == HistoryWriterStage.DISK_USAGE }
+        // 每一輪在開頭回報，等到第四次回報時前三輪都已走過同步檢查。
+        withTimeout(5.seconds) { while (stages.count { it == HistoryWriterStage.DISK_USAGE } < rounds + 4) delay(10.milliseconds) }
+        assertEquals(before, synchronizations.get())
+    }
+
+    private fun assertDisconnectedWithoutDiagnostics(status: HistoryWriterStatus) {
+        assertFalse(status.databaseConnected)
+        assertEquals(0, status.knownGapCount)
+        assertNull(status.lastError)
+    }
+
+    /**
+     * 另外開一個連線操作同一個歷史資料庫，用完就關閉。
+     *
+     * @param path 歷史資料庫檔案位置。
+     * @param block 使用資料庫的操作。
+     * @return [block] 傳回的值。
+     */
+    private fun <T> withDatabase(path: Path, block: (SqliteHistoryDatabase) -> T): T {
+        val database = SqliteHistoryDatabase.open(path)
+        try {
+            return block(database)
+        } finally {
+            database.close()
+        }
+    }
+
+    /**
      * 記錄背景 writer 完成的環節。
      *
      * @param stages 依完成順序加入的環節。
@@ -1126,6 +1522,12 @@ class HistoryOutboxWriterTest {
         },
         observer = observer,
     )
+
+    private companion object {
+        const val PREVIOUS_ARCHIVE_ERROR = "previous session archive error"
+        const val PARTIAL_CONFIG_DISABLED = "PARTIAL_CONFIG_DISABLED"
+        const val PARTIAL_EXTERNALLY_MODIFIED = "PARTIAL_EXTERNALLY_MODIFIED"
+    }
 
     /** 不依賴桌況快照的最小可序列化事件。 */
     private fun event(): HistoryOutboxEvent = HistoryOutboxEvent(

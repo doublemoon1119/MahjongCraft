@@ -55,6 +55,9 @@ internal class HistoryArchiveService(
     /** 上一次對帳已記錄過的待寫事件問題（場次與序號）。問題持續存在時不重複記錄。 */
     private var reportedEventProblems: Set<Pair<String, Long>> = emptySet()
 
+    /** 上一次同步已警告過、因資料庫已有 Replay 而略過存檔資料的場次。問題持續存在時不重複記錄。 */
+    private var warnedSupersededMatchIds: Set<String> = emptySet()
+
     /**
      * 本次資料庫連線中，每場已解碼驗證且確認從 1 起連續的最高序號。只用來省略重複解碼，不影響完整性判定。
      *
@@ -68,7 +71,22 @@ internal class HistoryArchiveService(
         blockedMatchIds = emptySet()
         warnedOrphanMatchIds = emptySet()
         reportedEventProblems = emptySet()
+        warnedSupersededMatchIds = emptySet()
         validatedThrough.clear()
+    }
+
+    /**
+     * 記錄資料庫已有 Replay、因而略過存檔中不同的終點、停止原因、缺口或待寫事件的場次。只警告這次新出現的場次。
+     *
+     * 例如載入較舊的世界存檔後，已封存的對局又結束一次。
+     *
+     * @param matchIds 這次同步略過資料的全部場次。
+     */
+    fun reportSupersededByReplay(matchIds: Set<String>) {
+        (matchIds - warnedSupersededMatchIds).forEach { matchId ->
+            logger.warn("History match {} already has a saved replay; the save's differing end, stop reason, gap or pending events for it are ignored", matchId)
+        }
+        warnedSupersededMatchIds = matchIds
     }
 
     /** 開啟資料庫（包含重新連線）時清空已驗證的序號，讓接下來的對帳完整解碼這次連線的所有待寫事件。 */

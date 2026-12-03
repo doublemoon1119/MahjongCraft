@@ -226,8 +226,9 @@ class StressTestEnvironmentFactory(
                     writerTimer.onStage(HistoryWriterStage.ENCODE, mark.elapsedNow())
                     store.acknowledgeHistoryEvents(batch.mapTo(mutableSetOf()) { it.matchId to it.sequence })
                     writerTimer.onEventsWritten(batch.size)
-                    val ended = store.snapshot().historyRecordingState.terminalByMatchId.keys
-                    if (ended.isNotEmpty()) store.acknowledgeHistoryMetadata(ended)
+                    val recording = store.snapshot().historyRecordingState
+                    val ended = recording.terminalByMatchId.keys
+                    if (ended.isNotEmpty()) store.acknowledgeSynchronizedHistory(recording, decisionIds = emptySet(), metadataIds = ended)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
