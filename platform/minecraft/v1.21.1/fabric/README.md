@@ -53,6 +53,7 @@ example module declare the same groups:
   names its target method without parameter types, and Fabric Loader's development-run remapping fails on it.
   Installed games do not remap mixins this way, so players can use 1.8.14; check it with the packaged JAR.
 - `modmenu`: ModMenu, for checking the mod list entry, whose settings button opens the client settings.
+- `recipes`: JEI and the MezzConfig library it requires, for checking crafting recipes in game.
 
 ```shell
 ./gradlew :minecraft_v1.21.1_fabric:runClient "-PmahjongcraftTarget=minecraft-v1.21.1-fabric" "-PmahjongcraftDevMods=shaders,modmenu"

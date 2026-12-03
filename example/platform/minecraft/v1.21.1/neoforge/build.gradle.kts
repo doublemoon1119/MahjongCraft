@@ -130,6 +130,7 @@ devMods {
     group("shaders", mc1211.bundles.dev.neoforge.iris)
     // NeoForge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
     group("modmenu")
+    group("recipes", mc1211.bundles.dev.neoforge.jei)
     shaderPack(group = "shaders", pack = mc1211.dev.shader.complementary.reimagined)
 }
 

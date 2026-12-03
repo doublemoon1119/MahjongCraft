@@ -50,6 +50,7 @@ devMods {
     group("shaders", mc1201.bundles.dev.forge.oculus)
     // Forge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
     group("modmenu")
+    group("recipes", mc1201.bundles.dev.forge.jei)
 }
 
 // 範例中呼叫 Minecraft 但不用載入器的程式在 :example-minecraft_v1.20.1_mod 與它一起編譯的跨版本共用

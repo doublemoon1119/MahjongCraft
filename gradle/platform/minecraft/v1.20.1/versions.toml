@@ -48,6 +48,11 @@ complementary-reimagined = "r5.10"
 jcpp = "1.4.14"
 glsl-transformer = "2.0.1"
 antlr-runtime = "4.13.1"
+# recipes 組合的配方檢視模組 JEI。Modrinth 上同一版本號的各載入器檔案是不同版本，以 Modrinth 版本 ID 指定；
+# 行尾註明對應的版本號。使用 15.49.0.194：之後的版本要求 Fabric Loader 0.19.4 以上，本專案使用 0.19.3；
+# Forge 用同一版本，兩個載入器的組合內容一致。
+jei-fabric = "1BXsO0ZU" # 15.49.0.194
+jei-forge = "Izr1ghu3" # 15.49.0.194
 
 [libraries]
 
@@ -76,6 +81,8 @@ dev-shader-complementary-reimagined = { group = "maven.modrinth", name = "comple
 jcpp = { group = "org.anarres", name = "jcpp", version.ref = "jcpp" }
 glsl-transformer = { group = "io.github.douira", name = "glsl-transformer", version.ref = "glsl-transformer" }
 antlr-runtime = { group = "org.antlr", name = "antlr4-runtime", version.ref = "antlr-runtime" }
+jei-fabric = { group = "maven.modrinth", name = "jei", version.ref = "jei-fabric" }
+jei-forge = { group = "maven.modrinth", name = "jei", version.ref = "jei-forge" }
 
 [bundles]
 # 開發執行時可選載入的相容測試組合，以 -PmahjongcraftDevMods 選擇；同一個載入器的本體與範例模組共用。
@@ -84,3 +91,6 @@ dev-fabric-iris = ["sodium", "iris", "jcpp", "glsl-transformer", "antlr-runtime"
 dev-fabric-modmenu = ["mod-menu"]
 # Forge 的光影組合：Oculus 與它需要的 Embeddium。
 dev-forge-oculus = ["embeddium", "oculus"]
+# 配方檢視組合：JEI。
+dev-fabric-jei = ["jei-fabric"]
+dev-forge-jei = ["jei-forge"]

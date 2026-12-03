@@ -98,6 +98,7 @@ NeoForge example declare the same groups:
   before the client starts, so manual runs and automated tests both run with shaders.
 - `modmenu`: empty, so the switch also works when Fabric is selected together; NeoForge's own mod list
   already has the settings button that opens the client settings.
+- `recipes`: JEI and the MezzConfig library it requires, for checking crafting recipes in game.
 
 ```shell
 ./gradlew :minecraft_v1.21.1_neoforge:runClient "-PmahjongcraftTarget=minecraft-v1.21.1-neoforge" "-PmahjongcraftDevMods=shaders"

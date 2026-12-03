@@ -49,6 +49,7 @@ example module declare the same groups:
   puts the Complementary Reimagined shader pack in `run/client/shaderpacks` and turns it on before the client
   starts, so manual runs and automated tests both run with shaders.
 - `modmenu`: ModMenu, for checking the mod list entry, whose settings button opens the client settings.
+- `recipes`: JEI, for checking crafting recipes in game.
 
 ```shell
 ./gradlew :minecraft_v1.20.1_fabric:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" "-PmahjongcraftDevMods=shaders,modmenu"

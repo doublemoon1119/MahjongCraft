@@ -52,6 +52,14 @@ complementary-reimagined = "r5.10"
 jcpp = "1.4.14"
 glsl-transformer = "2.0.1"
 antlr-runtime = "4.13.1"
+# recipes 組合的配方檢視模組 JEI 與它要求的 MezzConfig。Modrinth 上同一版本號的各載入器檔案是不同版本，
+# 以 Modrinth 版本 ID 指定；行尾註明對應的版本號。
+# JEI 使用 19.56.0.441：之後的 Fabric 版以 Loom 1.18 建置，本專案的 Loom 1.17 無法在開發執行時載入；
+# NeoForge 用同一版本，兩個載入器的組合內容一致。
+jei-fabric = "r1Jkfnic" # 19.56.0.441
+jei-neoforge = "ZWGz5dZX" # 19.56.0.441
+mezzconfig-fabric = "kgMiIa84" # 0.7.1
+mezzconfig-neoforge = "V6oWFnxW" # 0.7.1
 
 [libraries]
 
@@ -81,6 +89,10 @@ dev-shader-complementary-reimagined = { group = "maven.modrinth", name = "comple
 jcpp = { group = "org.anarres", name = "jcpp", version.ref = "jcpp" }
 glsl-transformer = { group = "io.github.douira", name = "glsl-transformer", version.ref = "glsl-transformer" }
 antlr-runtime = { group = "org.antlr", name = "antlr4-runtime", version.ref = "antlr-runtime" }
+jei-fabric = { group = "maven.modrinth", name = "jei", version.ref = "jei-fabric" }
+jei-neoforge = { group = "maven.modrinth", name = "jei", version.ref = "jei-neoforge" }
+mezzconfig-fabric = { group = "maven.modrinth", name = "mezzconfig", version.ref = "mezzconfig-fabric" }
+mezzconfig-neoforge = { group = "maven.modrinth", name = "mezzconfig", version.ref = "mezzconfig-neoforge" }
 
 [bundles]
 # 開發執行時可選載入的相容測試組合，以 -PmahjongcraftDevMods 選擇；同一個載入器的本體與範例模組共用。
@@ -89,3 +101,6 @@ dev-fabric-iris = ["sodium", "iris", "jcpp", "glsl-transformer", "antlr-runtime"
 dev-fabric-modmenu = ["mod-menu"]
 # NeoForge 的 Iris 組合：Iris 與它需要的 Sodium。NeoForge 的開發執行保留 mod 內嵌的程式庫，不需要另外提供。
 dev-neoforge-iris = ["sodium-neoforge", "iris-neoforge"]
+# 配方檢視組合：JEI 與它需要的 MezzConfig。
+dev-fabric-jei = ["mezzconfig-fabric", "jei-fabric"]
+dev-neoforge-jei = ["mezzconfig-neoforge", "jei-neoforge"]
