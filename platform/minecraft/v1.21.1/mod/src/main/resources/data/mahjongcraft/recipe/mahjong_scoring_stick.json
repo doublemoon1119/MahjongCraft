@@ -2,11 +2,11 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     " D ",
-    "WWW"
+    "BBB"
   ],
   "key": {
-    "W": {
-      "item": "minecraft:white_concrete"
+    "B": {
+      "item": "minecraft:bone"
     },
     "D": [
       {

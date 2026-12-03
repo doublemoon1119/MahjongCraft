@@ -13,22 +13,39 @@ import kotlin.test.assertIs
 
 /** 驗證這個 Minecraft 版本的資料包檔案：配方、掉落表與物品標籤。這些檔案的格式與資料夾名稱會隨 Minecraft 版本改變。 */
 class MinecraftDataFilesTest {
-    /** 驗證無形配方使用三種既定材料並產出兩顆骰子。 */
+    /** 驗證無形配方使用骨塊與兩種點數染料，並一次產出四顆骰子。 */
     @Test
-    fun `dice recipe combines concrete and pip dyes`() {
+    fun `dice recipe combines a bone block and pip dyes`() {
         val recipe = loadJson("/${DataPackLayout.RECIPES}/mahjong_dice.json")
-        val ingredients = recipe.getValue("ingredients").jsonArray.mapTo(mutableSetOf()) { ingredient ->
+        val ingredients = recipe.getValue("ingredients").jsonArray.map { ingredient ->
             ingredient.jsonObject.getValue("item").jsonPrimitive.content
         }
         val result = recipe.getValue("result").jsonObject
 
         assertEquals("minecraft:crafting_shapeless", recipe.getValue("type").jsonPrimitive.content)
+        assertEquals(3, ingredients.size)
         assertEquals(
-            expected = setOf("minecraft:white_concrete", "minecraft:red_dye", "minecraft:black_dye"),
-            actual = ingredients,
+            expected = setOf("minecraft:bone_block", "minecraft:red_dye", "minecraft:black_dye"),
+            actual = ingredients.toSet(),
         )
         assertEquals("mahjongcraft:mahjong_dice", result.getValue(DataPackLayout.RECIPE_RESULT_ITEM).jsonPrimitive.content)
-        assertEquals(2, result.getValue("count").jsonPrimitive.content.toInt())
+        assertEquals(4, result.getValue("count").jsonPrimitive.content.toInt())
+    }
+
+    /** 驗證點棒配方以一排骨頭搭配紅色或黑色染料，並一次產出六根。 */
+    @Test
+    fun `scoring stick recipe uses bones and a red or black dye`() {
+        val recipe = loadJson("/${DataPackLayout.RECIPES}/mahjong_scoring_stick.json")
+
+        assertEquals("minecraft:crafting_shaped", recipe.getValue("type").jsonPrimitive.content)
+        assertEquals(listOf(" D ", "BBB"), recipe.getValue("pattern").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("minecraft:bone", recipe.keyEntry("B").getValue("item").jsonPrimitive.content)
+        assertEquals(
+            expected = listOf("minecraft:red_dye", "minecraft:black_dye"),
+            actual = recipe.getValue("key").jsonObject.getValue("D").jsonArray.map { it.jsonObject.getValue("item").jsonPrimitive.content },
+        )
+        assertEquals("mahjongcraft:mahjong_scoring_stick", recipe.resultItem())
+        assertEquals(6, recipe.resultCount())
     }
 
     /** 驗證兩款掉落表各自只掉落一個對應 BlockItem。 */
@@ -96,19 +113,16 @@ class MinecraftDataFilesTest {
     private fun JsonObject.resultCount(): Int = getValue("result").jsonObject
         .getValue("count").jsonPrimitive.content.toInt()
 
-    /** 驗證麻將牌配方使用這個版本的染料標籤、牌背接受綠色與黃綠色混凝土，並一次產出 32 張。 */
+    /** 驗證麻將牌配方以骨頭做牌面、竹子做牌背、使用這個版本的染料標籤，並一次產出 32 張。 */
     @Test
     fun `tile recipe uses the version dye tag and produces thirty two tiles`() {
         val recipe = loadJson("/${DataPackLayout.RECIPES}/mahjong_tile.json")
         val key = recipe.getValue("key").jsonObject
         val result = recipe.getValue("result").jsonObject
 
-        assertEquals(listOf(" WG", "DWG", " WG"), assertIs<JsonArray>(recipe["pattern"]).map { it.jsonPrimitive.content })
-        assertEquals("minecraft:white_concrete", key.getValue("W").jsonObject.getValue("item").jsonPrimitive.content)
-        assertEquals(
-            expected = listOf("minecraft:green_concrete", "minecraft:lime_concrete"),
-            actual = key.getValue("G").jsonArray.map { it.jsonObject.getValue("item").jsonPrimitive.content },
-        )
+        assertEquals(listOf(" BM", "DBM", " BM"), assertIs<JsonArray>(recipe["pattern"]).map { it.jsonPrimitive.content })
+        assertEquals("minecraft:bone", key.getValue("B").jsonObject.getValue("item").jsonPrimitive.content)
+        assertEquals("minecraft:bamboo", key.getValue("M").jsonObject.getValue("item").jsonPrimitive.content)
         assertEquals(DataPackLayout.DYE_TAG, key.getValue("D").jsonObject.getValue("tag").jsonPrimitive.content)
         assertEquals("mahjongcraft:mahjong_tile", result.getValue(DataPackLayout.RECIPE_RESULT_ITEM).jsonPrimitive.content)
         assertEquals(32, result.getValue("count").jsonPrimitive.content.toInt())

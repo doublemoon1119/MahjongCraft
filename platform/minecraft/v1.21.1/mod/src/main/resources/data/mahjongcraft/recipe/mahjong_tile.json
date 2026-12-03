@@ -2,22 +2,17 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " WG",
-    "DWG",
-    " WG"
+    " BM",
+    "DBM",
+    " BM"
   ],
   "key": {
-    "W": {
-      "item": "minecraft:white_concrete"
+    "B": {
+      "item": "minecraft:bone"
     },
-    "G": [
-      {
-        "item": "minecraft:green_concrete"
-      },
-      {
-        "item": "minecraft:lime_concrete"
-      }
-    ],
+    "M": {
+      "item": "minecraft:bamboo"
+    },
     "D": {
       "tag": "c:dyes"
     }

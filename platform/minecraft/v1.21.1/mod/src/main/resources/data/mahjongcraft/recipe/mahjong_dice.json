@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "minecraft:white_concrete"
+      "item": "minecraft:bone_block"
     },
     {
       "item": "minecraft:red_dye"
@@ -13,6 +13,6 @@
   ],
   "result": {
     "id": "mahjongcraft:mahjong_dice",
-    "count": 2
+    "count": 4
   }
 }
