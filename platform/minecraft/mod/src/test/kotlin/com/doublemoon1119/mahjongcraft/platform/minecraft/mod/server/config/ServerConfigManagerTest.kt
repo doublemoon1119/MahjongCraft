@@ -225,9 +225,17 @@ class ServerConfigManagerTest {
         }
         holding.await()
 
-        val reload = async(Dispatchers.Default) { fixture.manager.reload() }
-        fixture.firstOpenCheck.await()
-        reload.cancel()
+        // 在第一次檢查裡同步取消，確認取消後才放開 store 的鎖：重載一定在鎖仍被佔住時才去等鎖，不會不經等待就直接取得。
+        val cancelled = CompletableDeferred<Unit>()
+        val reload = async(Dispatchers.Default, start = CoroutineStart.LAZY) { fixture.manager.reload() }
+        fixture.checkHook.set { count ->
+            if (count == 1) {
+                reload.cancel()
+                cancelled.complete(Unit)
+            }
+        }
+        reload.start()
+        cancelled.await()
         release.countDown()
 
         assertFailsWith<CancellationException> { reload.await() }
