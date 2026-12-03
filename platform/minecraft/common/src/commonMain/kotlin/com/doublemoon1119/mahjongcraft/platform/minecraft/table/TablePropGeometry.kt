@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+
 /**
  * 判斷桌面物件是否會占用桌面中央區域。
  *

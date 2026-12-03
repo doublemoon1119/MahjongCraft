@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 
 /**
  * 接收已完成權威交易的事實通知。

@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
@@ -9,7 +11,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-
 /** 驗證規則用語 registry 的中立用語、規則覆寫與登記限制。 */
 class RuleWordingRegistryImplTest {
     /** 日麻覆寫自己的說法。台麻、第三方規則與不在對局中時使用中立用語。 */

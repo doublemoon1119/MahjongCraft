@@ -27,32 +27,35 @@ object GameEventContexts {
     }
 
     /**
-     * 安裝目前 session 的轉換綁定。只由伺服器 session 的生命週期呼叫。
+     * 安裝目前 session 的轉換綁定，取代之前的綁定。只由伺服器 session 的生命週期呼叫。
      *
      * @param serverProvider 取得此 session 所屬的伺服器。不得改為動態查詢另一個 session。
      * @param isValid 驗證情境是否仍屬於有效 session。
+     * @return 這次的綁定，解除時傳給 [clear]。
      */
     @JvmSynthetic
     internal fun install(
         serverProvider: () -> MinecraftServer,
         isValid: (GameEventContext) -> Boolean,
-    ) {
-        activeBinding.set(Binding(serverProvider, isValid))
-    }
+    ): Binding = Binding(serverProvider, isValid).also(activeBinding::set)
 
-    /** 清除目前 session 的轉換綁定。只由伺服器 session 的生命週期呼叫。 */
+    /**
+     * 只在目前的綁定仍是 [binding] 時清除它；之後安裝的綁定不受影響。只由伺服器 session 的生命週期呼叫，可從任何執行緒呼叫。
+     *
+     * @param binding [install] 回傳的綁定。
+     */
     @JvmSynthetic
-    internal fun clear() {
-        activeBinding.set(null)
+    internal fun clear(binding: Binding) {
+        activeBinding.compareAndSet(binding, null)
     }
 
     /**
-     * 目前 session 的 server 與情境驗證函式。
+     * 一個 session 的 server 與情境驗證函式，也是解除時的登記身分。
      *
      * @property serverProvider 取得綁定時所屬的 Minecraft server。
      * @property isValid 驗證情境是否仍屬於目前 session。
      */
-    private class Binding(
+    internal class Binding(
         val serverProvider: () -> MinecraftServer,
         val isValid: (GameEventContext) -> Boolean,
     )

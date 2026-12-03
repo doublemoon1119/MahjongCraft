@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawReasonDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawSettlementStatusLabels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawSettlementStatusLabelsDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -9,7 +12,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /** 驗證流局原因顯示名稱 registry 的完整 ID 與凍結契約。 */
 class ExhaustiveDrawReasonDisplayNameRegistryTest {
     @Test

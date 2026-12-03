@@ -2,6 +2,9 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
@@ -9,9 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPre
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -31,13 +32,18 @@ import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.logic.tile.component.publicFaceUpWallTileIds
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.WinPresentationCleanupPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTileFaces
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDicePresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
@@ -72,24 +78,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentationFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerScoreChange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriber
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.exhaustiveDrawSettlementStageInputs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.findTile
@@ -118,7 +120,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PlannedTileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableStepMotionPlanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangementInput
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionPhase
@@ -164,15 +165,15 @@ import kotlin.uuid.toJavaUuid
  * @property tableLocationRegistry 麻將桌最後已知位置索引。
  * @property serverHolder 目前運行中的 server，供世界／方塊狀態查詢使用。
  * @property playerIdentities 真人最後已知普通名稱來源。
+ * @property busyTracker 查詢／標記該桌是否呈現動畫播放中，供輸入分派入口與自動操作心跳擋下操作，見
+ *   [TablePresentationBusyTracker] KDoc。
  * @property openingOperations 開局呈現操作的生命週期追蹤器。
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property winCelebrationAdjusters 和牌演出開始前調整展示請求。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
- * @property busyTracker 查詢／標記該桌是否呈現動畫播放中，供輸入分派入口與自動操作心跳擋下操作，見
- *   [TablePresentationBusyTracker] KDoc。
  * @property gameRepository 唯讀取得桌況、手牌與副露，建立呈現資料。不透過此元件修改權威狀態。
- * @property componentRegistry 解析所有來源的牌張組件。
  * @property moduleRegistry 解析對局採用的規則模組，取得 [publishWinCelebration] 算牌序需要的 `tileOrder`。
+ * @property componentRegistry 解析所有來源的牌張組件。
  * @property effectScheduler 胡牌慶祝演出降臨特效（粒子聚合光柱）的排程器。
  * @property showcaseScheduler 胡牌手牌展示排程器。
  * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。
@@ -505,6 +506,18 @@ class ServerThreadGamePresentationPublisher(
             }
         }
         job.invokeOnCompletion { releaseCenter() }
+    }
+
+    /** 以一張待執行 lease 預備開局呈現；開局呈現排入時各自取得 lease，之後才釋放這一張。 */
+    override fun reserveOpening(gameId: Uuid): PresentationReservation {
+        val lease = busyTracker.beginPending(gameId, "opening reservation")
+        return PresentationReservation { lease.complete() }
+    }
+
+    /** 以一張待執行 lease 預備本局結算呈現；結算呈現排入時各自取得 lease，這一張持有到局末接續返回或工作退出。 */
+    override fun reserveRoundConclusion(gameId: Uuid): PresentationReservation {
+        val lease = busyTracker.beginPending(gameId, "round conclusion reservation")
+        return PresentationReservation { lease.complete() }
     }
 
     /**

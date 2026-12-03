@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.room.repository
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import kotlin.uuid.Uuid
 
 /**
@@ -50,6 +50,26 @@ interface RoomSnapshotRepository {
         observerId: Uuid,
         isStillValid: () -> Boolean,
     ): Boolean
+
+    /**
+     * 在 repository 互斥鎖內確認來源仍有效後，替指定收件者與目前已有該房間快照的觀察者寫入各自的快照。
+     *
+     * - 寫入對象是 [recipientIds] 與鎖內已有 [roomId] 快照的觀察者。收件者即使原本沒有快照也會寫入，之後成為觀察者。
+     * - [isStillValid] 先於 [snapshotFor] 呼叫。兩者都在鎖內執行，只能讀取已發布資料，必須快速、沒有副作用，不得阻塞、
+     *   重新呼叫此 repository 或修改來源。
+     *
+     * @param roomId 房間的 Uuid。
+     * @param recipientIds 一定寫入的收件者，例如房間成員。
+     * @param snapshotFor 依觀察者裁切快照。
+     * @param isStillValid 鎖內寫入前確認來源仍屬於這次工作的條件。
+     * @return 條件成立時為去重後的 [recipientIds]。條件不成立時不修改資料並回傳空集合。
+     */
+    suspend fun setRoomSnapshotsIf(
+        roomId: Uuid,
+        recipientIds: Collection<Uuid>,
+        snapshotFor: (Uuid) -> RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Set<Uuid>
 
     /**
      * 獲取目前所有正在觀察該房間的所有觀察者 Uuid 集合。

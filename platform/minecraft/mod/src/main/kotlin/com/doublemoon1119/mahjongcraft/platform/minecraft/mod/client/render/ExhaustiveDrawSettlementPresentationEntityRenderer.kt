@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveDrawSettlementPlayerSnapshot
@@ -15,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ScoreRankingAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.exhaustiveDrawSettlementStatusTranslationKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileSetAppearanceDefinition
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
@@ -33,12 +34,12 @@ import kotlin.uuid.Uuid as KotlinUuid
  * 統一流局結算的 client-only billboard 排行榜。
  *
  * @param context Minecraft entity renderer 共用資源。
- * @param reasonDisplayNames 流局原因的本地化顯示名稱。
- * @param portraitRenderer 共用真人／AI 頭像 renderer。
- * @param tileFaceRenderer 共用牌面 renderer。
- * @param playerNames 共用玩家顯示名稱解析器。
- * @param configStore 控制流局結算呈現可見性的客戶端設定。
- * @param tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
+ * @property reasonDisplayNames 流局原因的本地化顯示名稱。
+ * @property portraitRenderer 共用真人／AI 頭像 renderer。
+ * @property tileFaceRenderer 共用牌面 renderer。
+ * @property playerNames 共用玩家顯示名稱解析器。
+ * @property configStore 控制流局結算呈現可見性的客戶端設定。
+ * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  */
 class ExhaustiveDrawSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -117,7 +118,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             val rankingPresentation = ScoreRankingPresentation(entity.players.map { player -> player.toScoreRankingPlayer() })
             val scoreRows = ScoreRankingAnimation.rows(rankingPresentation, scoreProgress)
             val liveRanks = ScoreRankingAnimation.liveRanks(scoreRows)
-            val snapshotsById = entity.players.associateBy { KotlinUuid.parse(it.playerId) }
+            val snapshotsById = entity.players.associateBy { parseCanonicalUuid(it.playerId) }
             val animatedRows = scoreRows.sortedBy { it.player.previousRank }.mapIndexed { rowIndex, row ->
                 AnimatedRow(
                     player = snapshotsById.getValue(row.player.playerId),
@@ -140,7 +141,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 drawRow(
                     player = player,
                     reasonId = entity.reasonId,
-                    displayedRank = liveRanks.getValue(KotlinUuid.parse(player.playerId)),
+                    displayedRank = liveRanks.getValue(parseCanonicalUuid(player.playerId)),
                     layout = rankingLayout,
                     score = row.score,
                     delta = row.delta,
@@ -353,6 +354,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param alpha 此列透明度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
+     * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun drawInformationRow(
         player: ExhaustiveDrawSettlementPlayerSnapshot,
@@ -412,7 +414,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) = portraitRenderer.render(
-        playerId = KotlinUuid.parse(player.playerId),
+        playerId = parseCanonicalUuid(player.playerId),
         isAi = player.isAi,
         x = x,
         y = y,
@@ -435,6 +437,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param alpha 牌面透明度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
+     * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun renderTileFace(
         assetKey: String,
@@ -628,7 +631,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @return 共用排行動畫使用的玩家資料。
      */
     private fun ExhaustiveDrawSettlementPlayerSnapshot.toScoreRankingPlayer(): ScoreRankingPlayer = ScoreRankingPlayer(
-        playerId = KotlinUuid.parse(playerId),
+        playerId = parseCanonicalUuid(playerId),
         seatIndex = seatIndex,
         isAi = isAi,
         previousScore = previousScore,

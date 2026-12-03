@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundDefinition
 
 /** 擴充登記動作音效時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface GameActionSoundPresentationRegistrar {

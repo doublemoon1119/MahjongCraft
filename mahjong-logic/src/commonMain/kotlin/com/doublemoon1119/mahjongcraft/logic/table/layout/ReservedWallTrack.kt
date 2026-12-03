@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
-/** 可依序取得保留區各墩位置的內部軌道。 */
-internal interface ReservedWallTrack {
+/** 可依序取得保留區各墩位置的軌道。實作只有本模組提供的單邊與環狀軌道。 */
+sealed interface ReservedWallTrack {
     /**
      * 取得軌道上第 [index] 墩指定 [layer] 的位置。
      *

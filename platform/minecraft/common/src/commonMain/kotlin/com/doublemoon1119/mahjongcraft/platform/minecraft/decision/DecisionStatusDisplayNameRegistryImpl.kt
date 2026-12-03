@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.decision
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
-
 /** [DecisionStatusDisplayNameRegistry] 的記憶體實作。 */
 class DecisionStatusDisplayNameRegistryImpl : DecisionStatusDisplayNameRegistry {
     /** 預設登記的狀態翻譯鍵，以狀態 ID 為索引。 */

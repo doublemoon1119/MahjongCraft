@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
@@ -41,13 +42,13 @@ fun PendingReactionPersistenceDto.toDomain(
     exhaustiveDrawReasonRegistry: PersistenceDtoRegistry<ExhaustiveDrawReason>,
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
 ): PendingReaction = PendingReaction(
-    id = Uuid.parse(id),
-    selectedTileIds = selectedTileIds.mapKeys { Uuid.parse(it.key) }.mapValues { (_, ids) -> ids.map(Uuid::parse) },
-    discarderId = Uuid.parse(discarderId),
-    tileId = Uuid.parse(tileId),
-    eligiblePlayerIds = eligiblePlayerIds.map(Uuid::parse).toSet(),
-    ronPlayerIds = ronPlayerIds.map(Uuid::parse).toSet(),
-    responses = responses.mapKeys { Uuid.parse(it.key) }.mapValues {
+    id = parseCanonicalUuid(id),
+    selectedTileIds = selectedTileIds.mapKeys { parseCanonicalUuid(it.key) }.mapValues { (_, ids) -> ids.map(::parseCanonicalUuid) },
+    discarderId = parseCanonicalUuid(discarderId),
+    tileId = parseCanonicalUuid(tileId),
+    eligiblePlayerIds = eligiblePlayerIds.map(::parseCanonicalUuid).toSet(),
+    ronPlayerIds = ronPlayerIds.map(::parseCanonicalUuid).toSet(),
+    responses = responses.mapKeys { parseCanonicalUuid(it.key) }.mapValues {
         it.value.toDomain(exhaustiveDrawReasonRegistry, extensionGameActionRegistry)
     },
 )
@@ -69,6 +70,7 @@ fun PendingRobbingReaction.toPersistenceDto(
     declaredAction = declaredAction.toPersistenceDto(exhaustiveDrawReasonRegistry, extensionGameActionRegistry),
     robbedTile = robbedTile.toPersistenceDto(componentRegistry),
     eligiblePlayerIds = eligiblePlayerIds.map(Uuid::toString).toSet(),
+    id = id.toString(),
     responses = responses.mapKeys { it.key.toString() }.mapValues {
         it.value.toPersistenceDto(exhaustiveDrawReasonRegistry, extensionGameActionRegistry)
     },
@@ -88,11 +90,12 @@ fun PendingRobbingReactionPersistenceDto.toDomain(
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
     componentRegistry: ComponentPersistenceRegistry,
 ): PendingRobbingReaction = PendingRobbingReaction(
-    declarerId = Uuid.parse(declarerId),
+    declarerId = parseCanonicalUuid(declarerId),
     declaredAction = declaredAction.toDomain(exhaustiveDrawReasonRegistry, extensionGameActionRegistry),
     robbedTile = robbedTile.toDomain(componentRegistry),
-    eligiblePlayerIds = eligiblePlayerIds.map(Uuid::parse).toSet(),
-    responses = responses.mapKeys { Uuid.parse(it.key) }.mapValues {
+    eligiblePlayerIds = eligiblePlayerIds.map(::parseCanonicalUuid).toSet(),
+    id = parseCanonicalUuid(id),
+    responses = responses.mapKeys { parseCanonicalUuid(it.key) }.mapValues {
         it.value.toDomain(exhaustiveDrawReasonRegistry, extensionGameActionRegistry)
     },
     pendingFollowUpDraws = pendingFollowUpDraws.map { it.toDomain(exhaustiveDrawReasonRegistry, extensionGameActionRegistry) },

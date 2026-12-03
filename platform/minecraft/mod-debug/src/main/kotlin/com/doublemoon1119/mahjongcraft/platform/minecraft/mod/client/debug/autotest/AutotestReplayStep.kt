@@ -1,15 +1,21 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenAutomationSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseTimer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
+import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
+import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -19,18 +25,59 @@ import kotlin.time.Duration.Companion.seconds
  * - 從牌譜列表依序打開摘要、規則設定、單局事件、牌面與回放，在回放中跳到要檢查的步驟截圖。
  * - 每份測試牌譜照腳本產生，內容固定。
  * - 要看的步驟依回放中的事件種類找出，不寫死第幾步。
+ * - 第一局另外檢查拖曳中重建版面時，舊的拖曳會結束：單局桌況的捲軸遇到改變視窗大小，回放的進度條與場景轉動遇到切換全螢幕或
+ *   改變視窗大小。
  */
 internal object AutotestReplayStep : AutotestStep {
     override val id: String = "replay"
 
+    /** 這一次執行的分段計時。開始執行前為 null。 */
+    private var phases: AutotestPhaseTimer? = null
+
     override suspend fun run(context: AutotestContext) {
-        val matchIds = HistoryFixtures.ALL.associateWith { fixture -> context.generate(fixture) ?: return }
+        val timer = AutotestPhaseTimer(id)
+        phases = timer
+        try {
+            context.runMeasured()
+        } finally {
+            phases = null
+            context.timings += timer.timing()
+        }
+    }
+
+    /**
+     * 在 [phases] 計入 [phase]。沒有在執行時直接執行。
+     *
+     * @param T 結果型別。
+     * @param phase 段落名稱。
+     * @param block 這一段的動作。
+     * @return [block] 的結果。
+     */
+    private suspend fun <T> measured(phase: String, block: suspend () -> T): T {
+        val timer = phases ?: return block()
+        return timer.measure(phase, block)
+    }
+
+    /**
+     * 截一張圖，耗時計入 `screenshot` 段。
+     *
+     * @param name 截圖名稱。
+     */
+    private suspend fun AutotestContext.shot(name: String) {
+        measured(SCREENSHOT) { screenshot(name) }
+    }
+
+    /** 產生測試牌譜，依序瀏覽與回放各場對局。 */
+    private suspend fun AutotestContext.runMeasured() {
+        val context = this
+        val matchIds = HistoryFixtures.ALL.associateWith { fixture -> measured(GENERATE) { context.generate(fixture) } ?: return }
         context.client.setScreen(null)
         if (!context.openAllMatches(matchIds.values)) return
-        context.screenshot("list")
+        context.shot("list")
         val ponRiichi = matchIds.getValue(HistoryFixtures.RIICHI_PON_RIICHI_IPPATSU_TSUMO)
         if (!context.browseMatch(ponRiichi)) return
-        if (!context.replayRound(name = "pon-riichi-tsumo", round = 1, targets = PON_RIICHI_TARGETS)) return
+        if (!context.replayRound(name = "pon-riichi-tsumo", round = 1, targets = PON_RIICHI_TARGETS, checkDrags = true)) return
+        if (!context.checkReplayDragsEndOnRebuild()) return
         automation().automationClose()
         if (!context.openAllMatches(matchIds.values)) return
         val ronDraw = matchIds.getValue(HistoryFixtures.RIICHI_RON_THEN_EXHAUSTIVE_DRAW)
@@ -65,16 +112,16 @@ internal object AutotestReplayStep : AutotestStep {
     }
 
     /**
-     * 產生一份測試牌譜並等它封存完成。
+     * 產生一份測試牌譜並等它封存完成。等待與最終讀取都使用開始時這個存檔的產生器。
      *
      * @param fixture 測試牌譜。
      * @return 封存的對局識別碼。失敗時為 null。
      */
     private suspend fun AutotestContext.generate(fixture: HistoryFixture): String? {
+        val generation = historyGeneration()
         if (!runCheckedCommand("mahjongcraft debug history fixture ${fixture.id}")) return null
-        val generator = GlobalContext.get().get<HistoryGenerationController>()
-        val finished = waitUntil(GENERATION_TIMEOUT) { generator.snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
-        val progress = generator.snapshot()
+        val finished = waitUntil(GENERATION_TIMEOUT) { generation.snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
+        val progress = generation.snapshot()
         val archived = progress?.archivedMatchIds?.singleOrNull()
         check("Fixture ${fixture.id} is generated and archived", finished && progress?.failure == null && archived != null, "progress $progress")
         return archived.takeIf { finished && progress?.failure == null }
@@ -86,12 +133,12 @@ internal object AutotestReplayStep : AutotestStep {
      * @param matchIds 應該出現在列表中的對局識別碼。
      * @return 列表打開而且包含全部對局時為 true。
      */
-    private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>): Boolean {
+    private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>): Boolean = measured(LIST) {
         historyScreens().openFromCommand()
-        if (!check("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST) != null, describe())) return false
-        if (!check("The history list switches to every match", automation().automationShowAllMatches(), describe())) return false
+        if (!check("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST) != null, describe())) return@measured false
+        if (!check("The history list switches to every match", automation().automationShowAllMatches(), describe())) return@measured false
         val listed = waitForPage(HistoryScreenAutomationPage.LIST)
-        return check("The history list shows every fixture", listed?.listedMatchIds?.containsAll(matchIds) == true, "listed ${listed?.listedMatchIds}")
+        check("The history list shows every fixture", listed?.listedMatchIds?.containsAll(matchIds) == true, "listed ${listed?.listedMatchIds}")
     }
 
     /**
@@ -102,9 +149,9 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.browseMatch(matchId: String): Boolean {
         if (!openPage("match summary", HistoryScreenAutomationPage.SUMMARY) { it.automationOpenSummary(matchId) }) return false
-        screenshot("summary")
+        shot("summary")
         if (!openPage("rule settings", HistoryScreenAutomationPage.RULE_SETTINGS) { it.automationOpenRuleSettings() }) return false
-        screenshot("rule-settings")
+        shot("rule-settings")
         return openPage("summary again", HistoryScreenAutomationPage.SUMMARY) { it.automationBackToSummary() }
     }
 
@@ -114,16 +161,18 @@ internal object AutotestReplayStep : AutotestStep {
      * @param name 截圖名稱前綴。
      * @param round 局序號。
      * @param targets 要看的步驟與找出它的條件。
+     * @param checkDrags 是否在單局桌況檢查改變視窗大小時結束捲軸拖曳。
      * @return 全部步驟都找到並截圖時為 true。
      */
-    private suspend fun AutotestContext.replayRound(name: String, round: Int, targets: List<ReplayTarget>): Boolean {
+    private suspend fun AutotestContext.replayRound(name: String, round: Int, targets: List<ReplayTarget>, checkDrags: Boolean = false): Boolean {
         if (!openPage("round $round events", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationOpenRound(round) }) return false
-        screenshot("$name-events")
+        shot("$name-events")
         if (!openPage("round $round initial state", HistoryScreenAutomationPage.ROUND_STATE) { it.automationOpenRoundState(null) }) return false
-        screenshot("$name-state")
+        shot("$name-state")
+        if (checkDrags && !checkRoundStateDragEndsOnResize()) return false
         if (!openPage("round $round events again", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return false
         if (!openPage("round $round replay", HistoryScreenAutomationPage.ROUND_REPLAY) { it.automationOpenReplay(0) }) return false
-        val loaded = waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.replayTransactions?.isNotEmpty() == true }
+        val loaded = measured(REPLAY_LOAD) { waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.replayTransactions?.isNotEmpty() == true } }
         if (!check("The round $round replay loads its events", loaded, describe())) return false
         val transactions = automation().automationSnapshot()!!.replayTransactions
         var previous = 0
@@ -133,21 +182,143 @@ internal object AutotestReplayStep : AutotestStep {
             if (!check("The round $round replay has ${target.name}", index != null, describeFacts(transactions))) return false
             val step = checkNotNull(index) + 1
             previous = step
-            val shown = automation().automationReplayTo(step) &&
-                waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == step && it.replayStepReady } == true }
+            val shown = measured(REPLAY_STEP) {
+                automation().automationReplayTo(step) &&
+                    waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == step && it.replayStepReady } == true }
+            }
             if (!check("The replay shows ${target.name} at step $step", shown, describe())) return false
-            screenshot("$name-${target.name.replace(' ', '-')}")
+            shot("$name-${target.name.replace(' ', '-')}")
         }
         val visibility = automation().automationOpenReplayVisibility()
         if (!check("The replay visibility settings open", visibility)) return false
-        screenshot("$name-visibility")
+        shot("$name-visibility")
         client.screen?.onClose()
         val returned = waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.page == HistoryScreenAutomationPage.ROUND_REPLAY }
         if (!check("The replay returns from its visibility settings", returned)) return false
         // 遊戲面板預設隱藏；打開本局資訊與每一家的玩家資訊截一張，再恢復預設值。
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
-        screenshot("$name-panels")
+        shot("$name-panels")
         return check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))
+    }
+
+    /**
+     * 在回放畫面以真實的滑鼠與按鍵事件檢查：按住進度條時切換全螢幕或改變視窗大小，之後移動滑鼠不會換步；放開後重新按下
+     * 進度條可以照常換步。
+     *
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkReplayDragsEndOnRebuild(): Boolean {
+        val screen = client.screen
+        val stepCount = automation().automationSnapshot()?.replayTransactions?.size?.plus(1) ?: 0
+        if (!check("The replay has steps to drag across", screen != null && stepCount >= 3, describe())) return false
+        checkNotNull(screen)
+        val start = 1
+        val last = stepCount - 1
+        val moved = automation().automationReplayTo(start) &&
+            waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == start && it.replayStepReady } == true }
+        if (!check("The replay moves to step $start before dragging", moved, describe())) return false
+
+        /**
+         * 按住進度條的起點，執行版面重建，再把滑鼠拖到新版面的終點。
+         *
+         * @param name 檢查名稱。
+         * @param rebuild 重建版面的操作。
+         * @return 拖曳後步數不變時為 true。
+         */
+        fun dragAcross(name: String, rebuild: () -> Unit): Boolean {
+            val (pressX, pressY) = automation().automationReplayProgressPoint(start) ?: return check("The replay progress bar is shown before $name", false)
+            screen.mouseClicked(pressX, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            val pressed = automation().automationSnapshot()?.replayStep == start
+            rebuild()
+            val (dragX, dragY) = automation().automationReplayProgressPoint(last) ?: return check("The replay progress bar is shown after $name", false)
+            screen.mouseDragged(dragX, dragY, GLFW.GLFW_MOUSE_BUTTON_LEFT, dragX - pressX, dragY - pressY)
+            val step = automation().automationSnapshot()?.replayStep
+            screen.mouseReleased(dragX, dragY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            return check("A progress drag ends when $name", pressed && step == start, "step $step, ${describe()}")
+        }
+        if (!dragAcross("full screen is toggled") { screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0) }) return false
+        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!dragAcross("the window is resized") { screen.resize(client, screen.width, screen.height) }) return false
+        val (x, y) = automation().automationReplayProgressPoint(last) ?: return check("The replay progress bar is shown again", false)
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        if (!check("A new press on the progress bar moves the replay", automation().automationSnapshot()?.replayStep == last, describe())) return false
+        return checkSceneDragEndsOnRebuild(screen, start)
+    }
+
+    /**
+     * 在回放畫面檢查：按住場景轉動時切換全螢幕或改變視窗大小，之後移動滑鼠不會再轉動；重新按下可以照常轉動。
+     *
+     * @param screen 回放畫面。
+     * @param step 檢查時停留的步數，選在沒有結算卡片蓋住場景的步數。
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkSceneDragEndsOnRebuild(screen: Screen, step: Int): Boolean {
+        val moved = automation().automationReplayTo(step) &&
+            waitUntil(LOAD_TIMEOUT) { automation().automationSnapshot()?.let { it.replayStep == step && it.replayStepReady } == true }
+        if (!check("The replay moves to step $step before rotating the scene", moved, describe())) return false
+
+        /**
+         * 按住場景中央，執行版面重建，再往右拖曳。
+         *
+         * @param name 檢查名稱。
+         * @param rebuild 重建版面的操作。
+         * @return 拖曳後角度不變時為 true。
+         */
+        fun rotateAcross(name: String, rebuild: () -> Unit): Boolean {
+            val (pressX, pressY, before) = automation().automationReplayScene() ?: return check("The replay scene can be rotated before $name", false)
+            screen.mouseClicked(pressX, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            rebuild()
+            screen.mouseDragged(pressX + SCENE_DRAG_PIXELS, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+            val after = automation().automationReplayScene()?.third
+            screen.mouseReleased(pressX + SCENE_DRAG_PIXELS, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            return check("A scene rotation ends when $name", after == before, "yaw $before -> $after")
+        }
+        if (!rotateAcross("full screen is toggled") { screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0) }) return false
+        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!rotateAcross("the window is resized") { screen.resize(client, screen.width, screen.height) }) return false
+        val (x, y, before) = automation().automationReplayScene() ?: return check("The replay scene can be rotated again", false)
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+        val after = automation().automationReplayScene()?.third
+        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        return check("A new press on the scene rotates it", after != null && after != before, "yaw $before -> $after")
+    }
+
+    /**
+     * 在單局桌況畫面檢查：按住捲軸時改變視窗大小，之後移動滑鼠不會再捲動；重新按下可以照常捲動。先展開牌牆讓內容需要捲動，
+     * 檢查完收起。
+     *
+     * @return 全部檢查通過時為 true。
+     */
+    private fun AutotestContext.checkRoundStateDragEndsOnResize(): Boolean {
+        val screen = client.screen ?: return check("The round state screen is shown", false)
+        if (!check("The round state wall expands", automation().automationExpandRoundStateWall(expanded = true))) return false
+        val passed = checkRoundStateScrollbar(screen)
+        return check("The round state wall collapses", automation().automationExpandRoundStateWall(expanded = false)) && passed
+    }
+
+    /**
+     * 按住單局桌況的捲軸，改變視窗大小後拖曳，再重新按下拖曳。
+     *
+     * @param screen 單局桌況畫面。
+     * @return 全部檢查通過時為 true。
+     */
+    private fun AutotestContext.checkRoundStateScrollbar(screen: Screen): Boolean {
+        val (x, y, before) = automation().automationRoundStateScrollbar() ?: return check("The round state content can be scrolled", false, describe())
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        val pressed = automation().automationRoundStateScrollbar()?.third
+        screen.resize(client, screen.width, screen.height)
+        screen.mouseDragged(x, y + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT, 0.0, SCROLLBAR_DRAG_PIXELS)
+        val dragged = automation().automationRoundStateScrollbar()?.third
+        screen.mouseReleased(x, y + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        if (!check("A scrollbar drag ends when the round state screen is resized", dragged == pressed, "scroll $before, pressed $pressed, dragged $dragged")) return false
+        val (againX, againY, start) = automation().automationRoundStateScrollbar() ?: return check("The round state content can be scrolled again", false)
+        screen.mouseClicked(againX, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(againX, againY + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT, 0.0, SCROLLBAR_DRAG_PIXELS)
+        val scrolled = automation().automationRoundStateScrollbar()?.third
+        screen.mouseReleased(againX, againY + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        return check("A new press on the round state scrollbar scrolls it", scrolled != null && scrolled > start, "scroll $start -> $scrolled")
     }
 
     /**
@@ -160,7 +331,7 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.openPage(name: String, page: HistoryScreenAutomationPage, action: (HistoryScreenAutomation) -> Boolean): Boolean {
         val accepted = action(automation())
-        val ready = accepted && waitForPage(page) != null
+        val ready = accepted && measured("$PAGE:${page.name.lowercase()}") { waitForPage(page) } != null
         return check("The history $name opens", ready, describe())
     }
 
@@ -205,6 +376,9 @@ internal object AutotestReplayStep : AutotestStep {
      * @return 牌譜畫面的開啟入口。
      */
     private fun historyScreens(): HistoryScreenController = GlobalContext.get().get<HistoryScreenController>()
+
+    /** @return 目前執行環境附加的測試牌譜產生器；沒有 [DebugWorldServices] 附屬時拋出例外。 */
+    private fun historyGeneration() = checkNotNull(AutotestWorldServices.runtime().attachment(DebugWorldServices.KEY)).historyGeneration
 
     /**
      * 回放中要看的一個步驟。
@@ -324,9 +498,33 @@ internal object AutotestReplayStep : AutotestStep {
     /** 和牌結算的事件種類。 */
     private const val WIN_SETTLED = "win_settled"
 
+    /** 檢查場景轉動時往右拖曳的距離。 */
+    private const val SCENE_DRAG_PIXELS = 60.0
+
+    /** 檢查捲軸拖曳時往下拖曳的距離。 */
+    private const val SCROLLBAR_DRAG_PIXELS = 30.0
+
     /** 等測試牌譜產生並封存的最長時間。 */
     private val GENERATION_TIMEOUT = 3.minutes
 
     /** 等牌譜畫面查詢回應的最長時間。 */
     private val LOAD_TIMEOUT = 30.seconds
+
+    /** 分段計時：產生測試牌譜並等它封存。 */
+    private const val GENERATE = "generate"
+
+    /** 分段計時：打開牌譜列表、切換成所有人的對局，等列表就緒後檢查測試牌譜都在。 */
+    private const val LIST = "list"
+
+    /** 分段計時：切換頁面後等新頁面載入完成（畫面切到該頁，且不在載入中或已失敗）。實際名稱後面接頁面種類。 */
+    private const val PAGE = "page"
+
+    /** 分段計時：回放頁面就緒後，等事件列表出現。 */
+    private const val REPLAY_LOAD = "replayLoad"
+
+    /** 分段計時：要求跳到回放的某一步，等畫面停在那一步而且 `replayStepReady`。 */
+    private const val REPLAY_STEP = "replayStep"
+
+    /** 分段計時：截圖。 */
+    private const val SCREENSHOT = "screenshot"
 }

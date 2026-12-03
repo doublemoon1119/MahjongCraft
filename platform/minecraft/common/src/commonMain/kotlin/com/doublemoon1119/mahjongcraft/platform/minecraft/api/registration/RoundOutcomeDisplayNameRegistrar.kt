@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.RoundOutcomeDisplayNameDefinition
 
 /** 擴充登記特殊本局結果與自訂整場終止原因名稱時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RoundOutcomeDisplayNameRegistrar {

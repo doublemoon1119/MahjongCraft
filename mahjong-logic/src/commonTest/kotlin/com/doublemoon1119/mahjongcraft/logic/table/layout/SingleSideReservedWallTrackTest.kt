@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.SingleSideReservedWallTrackPlanner
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
 /** [SingleSideReservedWallTrackPlanner] 的開門面固定、連續格位與碰撞拒絕測試。 */
 class SingleSideReservedWallTrackTest {
     /** 低點數開門時應將八墩軌道向面內平移，且全部保留在開門面。 */

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSourceDefinition
 
 /** 擴充登記玩家頭像來源時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface PlayerPortraitSourceRegistrar {

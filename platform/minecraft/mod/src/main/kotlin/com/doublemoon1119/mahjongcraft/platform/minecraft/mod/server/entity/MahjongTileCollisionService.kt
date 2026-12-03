@@ -1,9 +1,13 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import net.minecraft.server.MinecraftServer
 
 /**
@@ -20,7 +24,8 @@ class MahjongTileCollisionService(
      * @param events 登記事件用的伺服器事件來源。
      */
     fun registerEvents(events: ServerEvents) {
-        events.onEntityLoad { entity, _ ->
+        // 只設定碰撞旗標、套用當下的設定值，早期載入也收；讀完設定後的全量重套另外處理。
+        events.withEntryKind(WorldEntryKind.COLLECT).onEntityLoad { entity, _ ->
             if (entity is MahjongTileEntity) apply(entity, configState.current)
         }
     }

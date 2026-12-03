@@ -10,8 +10,12 @@ class HistoryReplaySceneNoticeTest {
     @Test
     fun `a missing rule is explained before anything else`() {
         assertEquals(MinecraftHistoryScreenKeys.REPLAY_RULE_NOT_INSTALLED, key(ruleInstalled = false, rulesStatus = HistoryBrowseStatus.Loading))
-        // 規則設定讀到了卻換不成規則模組，同樣是這台電腦用不了這套規則。
-        assertEquals(MinecraftHistoryScreenKeys.REPLAY_RULE_NOT_INSTALLED, key(rulesStatus = HistoryBrowseStatus.Ready))
+    }
+
+    /** 規則已安裝、規則設定也讀到了，卻換不成規則模組時，說明是規則設定無法使用，而不是沒裝規則。 */
+    @Test
+    fun `unusable rule settings are explained apart from a missing rule`() {
+        assertEquals(MinecraftHistoryScreenKeys.REPLAY_RULE_SETTINGS_UNUSABLE, key(rulesStatus = HistoryBrowseStatus.Ready))
     }
 
     /** 規則設定讀取中顯示讀取中，讀取失敗顯示失敗原因。 */

@@ -1,16 +1,17 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledTaiwanExtension
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanSpecialFlowerWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
@@ -57,7 +58,7 @@ class RuleDecisionWinPresentationStagerTest {
         )
         val winningFlowerId = robbedFlower.id
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+        val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             BundledTaiwanExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
@@ -83,14 +84,17 @@ class RuleDecisionWinPresentationStagerTest {
             ),
         )
 
-        stager.stage(
-            gameId = previous.id,
+        fun settlement(win: RuleDecisionWin) = stager.settlement(
             previousState = previous,
             currentState = current,
             module = moduleRegistry.getModule(current.config),
             aiPlayerIds = emptySet(),
-            win = win(revealsWinnerHands = false),
+            win = win,
         )
+        val hidden = win(revealsWinnerHands = false)
+        val hiddenSettlement = settlement(hidden)
+
+        stager.stage(gameId = previous.id, currentState = current, win = hidden, settlement = hiddenSettlement)
 
         val staged = assertNotNull(handoff.take(previous.id, setOf(winner.id)))
         assertEquals(winningFlowerId, staged.celebration.winningTileId)
@@ -106,13 +110,8 @@ class RuleDecisionWinPresentationStagerTest {
         )
         assertEquals(WinSettlementDetailValue.TileFaces(listOf(TileFaceView(robbedFlower.tile))), fields[TaiwanWinSettlementIds.WINNING_FLOWER_FIELD])
 
-        val draft = stager.historyDraft(
-            previousState = previous,
-            currentState = current,
-            module = moduleRegistry.getModule(current.config),
-            aiPlayerIds = emptySet(),
-            win = win(revealsWinnerHands = false),
-        )
+        val draft = stager.historyDraft(win = hidden, settlement = hiddenSettlement)
+        assertFalse(draft.extensionDataUnavailable)
         val fact = assertIs<HistoryFact.WinSettled>(draft.fact)
         assertEquals(TaiwanRoundOutcomeIds.SEVEN_FLOWERS, fact.outcomeId)
         assertEquals(listOf(payer.id), fact.responsiblePlayerIds)
@@ -123,14 +122,9 @@ class RuleDecisionWinPresentationStagerTest {
         // 不攤牌時不記手牌，但仍記下和牌張，回放才能把胡牌特效打在它上面。
         assertEquals(winningFlowerId, fact.winningTileId)
 
+        val shown = win(revealsWinnerHands = true)
         val revealed = assertIs<HistoryFact.WinSettled>(
-            value = stager.historyDraft(
-                previousState = previous,
-                currentState = current,
-                module = moduleRegistry.getModule(current.config),
-                aiPlayerIds = emptySet(),
-                win = win(revealsWinnerHands = true),
-            ).fact,
+            value = stager.historyDraft(win = shown, settlement = settlement(shown)).fact,
         ).winDetails.single().hand
         assertEquals(winner.hand.standingTiles.map { it.id }.toSet(), assertNotNull(revealed).standingTileIds.toSet())
         assertEquals(winningFlowerId, revealed.winningTileId)

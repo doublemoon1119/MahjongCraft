@@ -1,35 +1,34 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMarkerResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.riichi.RiichiWinCelebrationCueResolver
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostReactionRoundOutcomeResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinRoundContinuationResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiNagashiManganOutcomeResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiSuukanNagareResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabulary
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyDefaultDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.AiCharacterRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.DecisionStatusDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameActionSoundPresentationRegistrar
@@ -39,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.Round
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TablePropDescriberRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.WinSettlementPresentationTemplateRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterCapabilityDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantDefinition
@@ -47,13 +47,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.R
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantAdapter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule.DebugAutoNorthRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiFamilyMinecraftPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugNotenDeclarationRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugRuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugAutoNorthRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleModule
@@ -66,7 +63,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.registerDebugWinnerDealerRiichiNetworkDtos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.registerDebugWinnerDealerRiichiPersistenceDtos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
-import org.koin.core.context.GlobalContext
 
 /**
  * 只在開發環境登記的 debug 整合，讓 debug 指令與情境需要的流程能在遊戲內驗證。
@@ -74,19 +70,16 @@ import org.koin.core.context.GlobalContext
  * 登記內容：
  *
  * - 內建規則沒有自己的規則選擇流程時，補上 debug 用的規則選擇。
- * - 可切換的胡牌後本局繼續流程、debug 情境對手使用的腳本 AI，以及決策文字卡的預覽用語。
+ * - debug 情境對手使用的腳本 AI，以及決策文字卡的預覽用語。
  * - 開發用的 [DebugAutoNorthRiichiRuleModule]、[DebugWinnerDealerRiichiRuleModule] 與 [DebugNotenDeclarationRiichiRuleModule]。
  *   它們分別沿用三人與四人日麻的途中流局、結算與 Minecraft 呈現，沒有房間設定畫面，只能透過 debug 情境載入。
  * - [DebugNotenDeclarationRiichiRuleModule] 另外使用自己的規則選擇流程 [DebugNotenDeclarationRuleDecisionResolver]。
  *
- * 只有開發執行會載入 debug 模組，正式環境沒有這個 extension。由 debug 模組的擴充進入點建立，
- * 此時本體已載入 debug 服務，狀態從全域的 Koin 取得。
- *
- * @property winRoundContinuationState debug 指令切換胡牌後本局繼續流程時共用的狀態。
+ * 只有開發執行會載入 debug 模組，正式環境沒有這個 extension。可切換的胡牌後本局繼續流程屬於每個存檔，
+ * 由 [DebugDevelopmentEntrypoint] 在開啟存檔時登記，不在這裡登記。
  */
-internal class DebugMahjongExtension(
-    private val winRoundContinuationState: DebugWinRoundContinuationState = GlobalContext.get().get(),
-) : MahjongExtension,
+internal class DebugMahjongExtension :
+    MahjongExtension,
     MinecraftMahjongExtension,
     NativeMahjongExtension {
     override val id: String = MahjongCraftMetadata.id("debug")
@@ -260,13 +253,8 @@ internal class DebugMahjongExtension(
         }
     }
 
-    override fun registerWinRoundContinuationResolvers(registry: WinRoundContinuationResolverRegistrar) {
-        DEBUG_RULE_MODULE_IDS.forEach { ruleModuleId ->
-            registry.register(DebugWinRoundContinuationResolver(ruleModuleId = ruleModuleId, state = winRoundContinuationState))
-        }
-    }
-
-    private companion object {
+    /** debug 補上的規則模組集合。 */
+    companion object {
         /** 補上 debug 規則選擇與胡牌後本局繼續流程的規則模組。 */
         val DEBUG_RULE_MODULE_IDS: List<String> = listOf(
             BuiltInRuleModuleIds.RIICHI,

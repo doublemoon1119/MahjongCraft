@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
@@ -8,6 +9,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
@@ -36,7 +38,7 @@ class MahjongLobbyInfoEntity(
 
     /** 所屬麻將桌。尚未指派或資料損壞時為 `null`。 */
     var managedTableId: Uuid?
-        get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+        get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     /** 所屬桌子的控制方塊位置，用來檢查此等待室提示是否仍有效。 */
@@ -67,7 +69,7 @@ class MahjongLobbyInfoEntity(
         if (level().isClientSide) return
         if (!ownershipChecked) {
             ownershipChecked = true
-            if (ManagedEntityOwnership.isRoomGone(managedTableId)) return discard()
+            if (ManagedEntityOwnership.isRoomGone(level() as ServerLevel, managedTableId)) return discard()
         }
         if (tickCount % ORPHAN_CHECK_INTERVAL_TICKS != 0) return
         val expectedTableId = managedTableId ?: return discard()

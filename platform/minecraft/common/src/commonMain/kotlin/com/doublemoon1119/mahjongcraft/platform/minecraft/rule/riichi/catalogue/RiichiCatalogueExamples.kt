@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueExample
-import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueTileGroup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueTileGroupRole
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
 
 /** 日麻役種目錄使用的範例牌面與情境說明鍵。 */
 internal object RiichiCatalogueExampleKeys {

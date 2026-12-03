@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsDto
@@ -17,17 +17,17 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayMarkerClassifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationFieldId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.StandardWinSettlementLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
@@ -667,10 +667,10 @@ internal data class HistoryOutcomePresentation(
  *
  * @property seatIndex 玩家座位。
  * @property score 結算後的絕對分數。沒有保存該玩家分數時為 null。
- * @property scoreChange 該筆交易的權威分數差。缺少可信的前後資料時為 null。
- * @property detailFields 該玩家已保存的和牌明細。缺少時為空，不重新計分。
  * @property beneficiary 是否屬於結算受益玩家。
  * @property responsible 是否屬於結算責任玩家。
+ * @property scoreChange 該筆交易的權威分數差。缺少可信的前後資料時為 null。
+ * @property detailFields 該玩家已保存的和牌明細。缺少時為空，不重新計分。
  */
 internal data class HistoryOutcomeRowPresentation(
     val seatIndex: Int,

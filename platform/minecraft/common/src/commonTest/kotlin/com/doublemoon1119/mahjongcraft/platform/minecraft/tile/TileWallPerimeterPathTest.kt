@@ -5,13 +5,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-
 /** 驗證相對牌牆的桌面外緣繞行路徑。 */
 class TileWallPerimeterPathTest {
     /** 南北兩端會經過桌面東側或西側的兩個外側角點。 */

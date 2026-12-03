@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
 import kotlin.uuid.Uuid
 
 /**

@@ -338,6 +338,11 @@ class MahjongHudLayoutEditorScreen(
         return true
     }
 
+    /** 結束HUD 元件的拖曳。 */
+    override fun endPointerDrags() {
+        model = model.endDrag()
+    }
+
     /** 放開左鍵後結束拖曳。 */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == 0 && model.dragging != null) {

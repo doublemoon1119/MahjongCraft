@@ -10,10 +10,10 @@
 - Track per-game seat control, including AI-controlled seats and forced automatic play.
 - Define event, snapshot, synchronization, and presentation request contracts.
 - Define history facts and observer snapshots shared by recording, replay, and spectating.
-- Project committed game facts into read-only match-start, round-settlement,
-  and match-end events; platform adapters own listener registration and
-  delivery.
-- Provide dependency-injection modules for shared services.
+- Project committed game facts into read-only events, such as match start, actions
+  performed, round settlement, rule results, round completion and match end, and
+  group each transaction's events into one batch; platform adapters own listener
+  registration and delivery.
 
 ## Boundaries
 
@@ -21,7 +21,8 @@ This module does not execute authoritative commands, persist files, send packets
 
 ## Dependencies
 
-It depends on [mahjong-logic](../../mahjong-logic/README.md) and coroutines.
+It depends on [mahjong-logic](../../mahjong-logic/README.md) and coroutines. It does not
+depend on a DI framework; platform composition registers its services.
 
 ## Testing
 
@@ -31,6 +32,7 @@ state, event projection, and win celebration cue resolution. Shared fixtures com
 
 From the repository root, run
 `./gradlew :mahjong-flow:mahjong-flow-common:check "-PmahjongcraftTarget=core"`.
-Its declared JVM event API signatures are checked as part of `check`; platform
+`check` also checks the signatures of its protected packages, listed in
+[Finding the API](../../mahjong-extension-api/README.md#finding-the-api); platform
 subscription signatures require the corresponding platform target. See
 [CONTRIBUTING.md](../../CONTRIBUTING.md) for verification policy.

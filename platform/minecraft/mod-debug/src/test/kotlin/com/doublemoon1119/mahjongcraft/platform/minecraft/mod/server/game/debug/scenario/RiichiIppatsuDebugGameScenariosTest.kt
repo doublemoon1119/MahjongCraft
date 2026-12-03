@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclarationKind
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -37,7 +37,7 @@ class RiichiIppatsuDebugGameScenariosTest {
             RED_DORA_COUNTS.forEach { redDoraCount ->
                 val context = createRiichiScenarioContext(config = RiichiRuleConfig(redDoraCount = redDoraCount))
                 val result = scenario.build(context)
-                scenarioValidator.validate(context, result)
+                scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
                 val state = result.game.tableState
                 val drawnTile = assertNotNull(state.currentPlayer.hand.lastDrawn, scenario.id)
 

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TablePropDescriberRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
 /** 依規則模組識別碼登記 [TablePropDescriber]。沒有登記的規則，桌上不會擺任何由規則描述的物件。擴充只透過 [TablePropDescriberRegistrar] 登記。 */
 interface TablePropDescriberRegistry : TablePropDescriberRegistrar {
 

@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.MeldPresentation
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
@@ -13,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import kotlin.uuid.Uuid
-
 /**
  * 剝除 [Meld] 的牌面，只保留 [MeldPresentation] 需要的資訊。
  *
@@ -50,6 +52,25 @@ fun Meld.toPresentation(revealsClosedKanTiles: Boolean): MeldPresentation {
  * - 平台在初次發牌收到前可收集同批請求，再依自己的時間線交付，不能以動畫回寫權威結果。
  */
 interface GamePresentationPublisher {
+    /**
+     * 在提交新一局之前預備開局呈現：持有期間平台把這張牌桌當作呈現忙碌，等這一局的呈現排入、由呈現自己的忙碌標記接手後再釋放。
+     * 這樣新局提交後、呈現開始前，自動推進不會先行動或結算局前流程。預設 no-op。
+     *
+     * @param gameId 對局識別碼。
+     * @return 預備。呼叫端在呈現排入後、或提交失敗時釋放。
+     */
+    fun reserveOpening(gameId: Uuid): PresentationReservation = PresentationReservation.NONE
+
+    /**
+     * 在提交本局結算之前預備結算呈現：持有期間平台把這張牌桌當作呈現忙碌。呼叫端持有到局末接續返回或工作退出為止，
+     * 期間結算呈現排入後由呈現自己的忙碌標記接續。
+     * 這樣結算提交後、呈現開始前，接續流程不會先開啟本局結算後的規則選擇或換局。預設 no-op。
+     *
+     * @param gameId 對局識別碼。
+     * @return 預備。呼叫端在局末接續返回或工作退出時釋放，包括提交失敗與取消。
+     */
+    fun reserveRoundConclusion(gameId: Uuid): PresentationReservation = PresentationReservation.NONE
+
     /**
      * 通知平台呈現一次流局結算。預設 no-op。
      *

@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
@@ -6,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySummaryRequest
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusResponseDto
@@ -25,14 +29,15 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.decodeHistoryCur
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.encode
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRoundEventsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRoundStatesUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRuleSettingsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistorySummaryUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.ListHistoryUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
@@ -48,6 +53,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketHandlers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -70,6 +80,7 @@ import kotlin.uuid.toKotlinUuid
  * @property identityStore 伺服器已知的玩家名稱索引。
  * @property stressTestHistory 壓力測試範圍讀取的壓力測試資料庫。
  * @property minecraftEnvironment 只在開發環境開放壓力測試範圍。
+ * @property replyGate 建立請求的回覆對象；延後回覆只送給原要求的連線。
  */
 class HistoryQueryService(
     private val writer: HistoryOutboxWriter,
@@ -83,12 +94,13 @@ class HistoryQueryService(
     private val identityStore: ServerPlayerIdentityStore,
     private val stressTestHistory: StressTestHistorySource,
     private val minecraftEnvironment: MinecraftEnvironment,
+    private val replyGate: WorldReplyGate,
 ) {
     /** 不向玩家傳送原始查詢例外的診斷 logger。 */
     private val logger = mahjongCraftLogger(HistoryQueryService::class)
 
-    /** 每連線最多一份待執行工作，不累積查詢佇列。 */
-    private val admission = HistoryQueryAdmission(limits = {
+    /** 每連線最多一份待執行工作，不累積查詢佇列。測試讀取它，確認玩家離線時清除紀錄。 */
+    internal val admission = HistoryQueryAdmission(limits = {
         configState.current.history.let { HistoryQueryAdmissionLimits(it.queryMinimumInterval, it.queryMaxOutstanding, it.queryRejectionReplyInterval) }
     })
 
@@ -106,11 +118,12 @@ class HistoryQueryService(
     )
 
     /**
-     * 註冊有界要求與斷線清理，不提供歷史寫入操作。
+     * 在所屬存檔登記有界要求與斷線清理，不提供歷史寫入操作。
      *
-     * @param events 登記事件用的伺服器事件來源。
+     * @param events 這個存檔的伺服器事件登記。
+     * @param packets 這個存檔的客戶端→伺服器封包處理。
      */
-    fun register(events: ServerEvents) {
+    fun register(events: ServerEvents, packets: WorldPacketHandlers) {
         events.onServerStarted { server ->
             settingsServer = server
             settingsPublisher.start { interval ->
@@ -128,13 +141,15 @@ class HistoryQueryService(
             }
         }
         events.onPlayerJoin { player -> sendQuerySettings(player) }
-        MahjongChannels.historyListRequest.registerServerReceiver(json, ::receiveList)
-        MahjongChannels.historySummaryRequest.registerServerReceiver(json, ::receiveSummary)
-        MahjongChannels.historyRuleSettingsRequest.registerServerReceiver(json, ::receiveRuleSettings)
-        MahjongChannels.historyArchiveStatusRequest.registerServerReceiver(json, ::receiveArchiveStatus)
-        MahjongChannels.historyRoundEventsRequest.registerServerReceiver(json, ::receiveRoundEvents)
-        MahjongChannels.historyRoundStateRequest.registerServerReceiver(json, ::receiveRoundState)
-        events.onPlayerDisconnect { player -> admission.remove(player.uuid.toKotlinUuid()) }
+        packets.on(MahjongChannels.historyListRequest, ::receiveList)
+        packets.on(MahjongChannels.historySummaryRequest, ::receiveSummary)
+        packets.on(MahjongChannels.historyRuleSettingsRequest, ::receiveRuleSettings)
+        packets.on(MahjongChannels.historyArchiveStatusRequest, ::receiveArchiveStatus)
+        packets.on(MahjongChannels.historyRoundEventsRequest, ::receiveRoundEvents)
+        packets.on(MahjongChannels.historyRoundStateRequest, ::receiveRoundState)
+        events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect { player ->
+            if (player.hasNoOtherLiveConnection()) admission.remove(player.uuid.toKotlinUuid())
+        }
     }
 
     /**
@@ -165,7 +180,7 @@ class HistoryQueryService(
             },
             hasContent = { it.events != null },
             participants = { it.events?.identity?.players.orEmpty().filter { identity -> identity.aiStrategyId == null }.mapNotNull { identity -> identity.playerId } },
-            send = { MahjongChannels.historyRoundEventsResponse.sendTo(player, json, it) },
+            send = { target, response -> MahjongChannels.historyRoundEventsResponse.sendTo(target, json, response) },
         )
     }
 
@@ -188,7 +203,7 @@ class HistoryQueryService(
             },
             hasContent = { it.states.isNotEmpty() },
             participants = { it.states.firstOrNull()?.identity?.players.orEmpty().filter { identity -> identity.aiStrategyId == null }.mapNotNull { identity -> identity.playerId } },
-            send = { MahjongChannels.historyRoundStateResponse.sendTo(player, json, it) },
+            send = { target, response -> MahjongChannels.historyRoundStateResponse.sendTo(target, json, response) },
         )
     }
 
@@ -205,7 +220,7 @@ class HistoryQueryService(
      * @param query 有界且已授權的背景查詢。
      * @param hasContent 判斷是否需再次確認公開性。
      * @param participants 只取成功內容中的真人身分。
-     * @param send 主執行緒送出回覆。
+     * @param send 主執行緒上以重驗過的目前玩家送出回覆。
      */
     private fun <R : Any> receiveRoundQuery(
         server: MinecraftServer,
@@ -217,25 +232,26 @@ class HistoryQueryService(
         query: suspend (HistoryQueryAccess, WorldSessionHistoryQueryRepository) -> R,
         hasContent: (R) -> Boolean,
         participants: (R) -> Collection<String>,
-        send: (R) -> Unit,
+        send: (ServerPlayer, R) -> Unit,
     ) {
         if (!validRequestId(requestId)) return
+        val reply = replyGate.replyTo(player)
         val queryScope = wireScope.toDomain()
-        val source = sourceFor(wireScope) ?: return send(failure(HistoryQueryErrorCodeDto.NOT_AVAILABLE))
+        val source = sourceFor(wireScope) ?: return send(player, failure(HistoryQueryErrorCodeDto.NOT_AVAILABLE))
         val access = player.queryAccess()
         val sessionId = source.writer.currentSessionId
         val accepted = admission.acquire(access.principalId)
         if (accepted !is HistoryQueryAdmission.Admission.Accepted) {
-            if (admission.shouldSendRejection(access.principalId)) send(failure(accepted.errorCode()))
+            if (admission.shouldSendRejection(access.principalId)) send(player, failure(accepted.errorCode()))
             return
         }
         execution.launchAccepted(
             principalId = access.principalId,
             token = accepted.token,
-            canStart = { sameConnection(server, player, source, sessionId) },
+            canStart = { sameConnection(reply, source, sessionId) },
             query = {
                 try {
-                    val id = Uuid.parse(matchId)
+                    val id = parseCanonicalUuid(matchId)
                     var result = query(access, WorldSessionHistoryQueryRepository(source.writer, sessionId, identityStore))
                     if (hasContent(result)) {
                         val confirmed = source.writer.confirmRoundPublication(access, id, queryScope, sessionId)
@@ -253,15 +269,17 @@ class HistoryQueryService(
                 logger.error("History round query failed", error)
                 failure(HistoryQueryErrorCodeDto.NOT_AVAILABLE)
             },
-            isCurrentSession = { sameConnection(server, player, source, sessionId) },
+            isCurrentSession = { sameConnection(reply, source, sessionId) },
             send = { initialResponse ->
+                val requester = reply.currentPlayer() ?: return@launchAccepted
                 var response = initialResponse
-                val invalid = replyError(player.queryAccess(), policy(), queryScope)
+                val invalid = replyError(requester.queryAccess(), policy(), queryScope)
                 if (invalid != null) response = failure(invalid)
                 val canonicalMatchId = runCatching { Uuid.parse(matchId).toString() }.getOrNull()
                 if (canonicalMatchId in activeMatches(source)) response = failure(HistoryQueryErrorCodeDto.NOT_AVAILABLE)
-                sendIdentities(player, participants(response))
-                send(response)
+                sendIdentities(reply, participants(response))
+                val target = reply.currentPlayer() ?: return@launchAccepted
+                send(target, response)
             },
         )
     }
@@ -278,6 +296,7 @@ class HistoryQueryService(
      */
     private fun receiveArchiveStatus(server: MinecraftServer, player: ServerPlayer, request: HistoryArchiveStatusRequestDto) {
         if (!validRequestId(request.requestId)) return
+        val reply = replyGate.replyTo(player)
         val access = player.queryAccess()
         val initialPolicy = policy()
         val sessionId = writer.currentSessionId
@@ -295,10 +314,10 @@ class HistoryQueryService(
         execution.launchAccepted(
             principalId = access.principalId,
             token = accepted.token,
-            canStart = { sameConnection(server, player, formalSource(), sessionId) },
+            canStart = { sameConnection(reply, formalSource(), sessionId) },
             query = {
                 try {
-                    val matchId = Uuid.parse(request.matchId)
+                    val matchId = parseCanonicalUuid(request.matchId)
                     when (val result = writer.archiveStatus(access, matchId, sessionId)) {
                         is HistoryManagementResult.Success -> HistoryArchiveStatusResponseDto(request.requestId, result.value, errorCode = null)
                         else -> HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.MISSING, result.queryErrorCode())
@@ -312,18 +331,20 @@ class HistoryQueryService(
                 logger.error("History archive status query failed", error)
                 HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.MISSING, HistoryQueryErrorCodeDto.NOT_AVAILABLE)
             },
-            isCurrentSession = { sameConnection(server, player, formalSource(), sessionId) },
+            isCurrentSession = { sameConnection(reply, formalSource(), sessionId) },
             send = { initialResponse ->
+                val requester = reply.currentPlayer() ?: return@launchAccepted
                 var response = initialResponse
                 val currentPolicy = policy()
                 if (!currentPolicy.queryEnabled) {
                     response = HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.DISABLED, errorCode = null)
                 } else if (access.isAdministrator &&
-                    (!player.queryAccess().isAdministrator || initialPolicy.allowAdministratorQuery && !currentPolicy.allowAdministratorQuery)
+                    (!requester.queryAccess().isAdministrator || initialPolicy.allowAdministratorQuery && !currentPolicy.allowAdministratorQuery)
                 ) {
                     response = HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.DENIED, HistoryQueryErrorCodeDto.ACCESS_DENIED)
                 }
-                MahjongChannels.historyArchiveStatusResponse.sendTo(player, json, response)
+                val target = reply.currentPlayer() ?: return@launchAccepted
+                MahjongChannels.historyArchiveStatusResponse.sendTo(target, json, response)
             },
         )
     }
@@ -337,6 +358,7 @@ class HistoryQueryService(
      */
     private fun receiveList(server: MinecraftServer, player: ServerPlayer, request: HistoryListRequestDto) {
         if (!validRequestId(request.requestId)) return
+        val reply = replyGate.replyTo(player)
         val access = player.queryAccess()
         val source = sourceFor(request.scope) ?: return MahjongChannels.historyListResponse.sendTo(
             player = player,
@@ -368,7 +390,7 @@ class HistoryQueryService(
         execution.launchAccepted(
             principalId = access.principalId,
             token = accepted.token,
-            canStart = { sameConnection(server, player, source, sessionId) },
+            canStart = { sameConnection(reply, source, sessionId) },
             query = {
                 val response = try {
                     require((request.cursor?.length ?: 0) <= HistoryQueryLimits.CURSOR_LENGTH) { "History cursor exceeds its length limit" }
@@ -384,7 +406,7 @@ class HistoryQueryService(
                 val appearances = linkedMapOf<String, AiCharacterHistoryPayload>()
                 var remainingBytes = AiCharacterSyncPayload.MAX_BYTES
                 for (entry in response.entries) {
-                    val domain = HistorySummaryRequest(Uuid.parse(entry.matchId), request.scope.toDomain())
+                    val domain = HistorySummaryRequest(parseCanonicalUuid(entry.matchId), request.scope.toDomain())
                     val result = source.writer.characterAppearances(access, domain, sessionId)
                     val snapshots = when (result) {
                         is HistoryManagementResult.Success -> result.value
@@ -418,23 +440,25 @@ class HistoryQueryService(
                     appearances = emptyMap(),
                 )
             },
-            isCurrentSession = { sameConnection(server, player, source, sessionId) },
+            isCurrentSession = { sameConnection(reply, source, sessionId) },
             send = { initialResponse ->
+                val requester = reply.currentPlayer() ?: return@launchAccepted
                 var response = initialResponse.response
-                val invalid = replyError(player.queryAccess(), policy(), request.scope.toDomain())
+                val invalid = replyError(requester.queryAccess(), policy(), request.scope.toDomain())
                 if (invalid != null) response = emptyHistoryListResponse(request.requestId, invalid)
                 val active = activeMatches(source)
                 if (response.entries.any { it.matchId in active }) {
                     response = emptyHistoryListResponse(request.requestId, HistoryQueryErrorCodeDto.NOT_AVAILABLE)
                 }
                 response = response.copy(
-                    allowAll = canQueryAll(player.queryAccess(), policy()),
-                    allowStressTest = canQueryStressTest(player.queryAccess(), policy()),
+                    allowAll = canQueryAll(requester.queryAccess(), policy()),
+                    allowStressTest = canQueryStressTest(requester.queryAccess(), policy()),
                 )
-                sendIdentities(player, response.entries.flatMap { entry -> entry.participants.filter { it.aiStrategyId == null }.map { it.playerId } })
-                MahjongChannels.historyListResponse.sendTo(player, json, response)
+                sendIdentities(reply, response.entries.flatMap { entry -> entry.participants.filter { it.aiStrategyId == null }.map { it.playerId } })
+                val target = reply.currentPlayer() ?: return@launchAccepted
+                MahjongChannels.historyListResponse.sendTo(target, json, response)
                 response.entries.forEach { entry ->
-                    initialResponse.appearances[entry.matchId]?.let { MahjongChannels.aiCharacterHistory.sendTo(player, json, it) }
+                    initialResponse.appearances[entry.matchId]?.let { MahjongChannels.aiCharacterHistory.sendTo(target, json, it) }
                 }
             },
         )
@@ -471,6 +495,7 @@ class HistoryQueryService(
      */
     private fun receiveSummary(server: MinecraftServer, player: ServerPlayer, request: HistorySummaryRequestDto) {
         if (!validRequestId(request.requestId)) return
+        val reply = replyGate.replyTo(player)
         val access = player.queryAccess()
         val source = sourceFor(request.scope) ?: return MahjongChannels.historySummaryResponse.sendTo(
             player = player,
@@ -488,10 +513,10 @@ class HistoryQueryService(
         execution.launchAccepted(
             principalId = access.principalId,
             token = accepted.token,
-            canStart = { sameConnection(server, player, source, sessionId) },
+            canStart = { sameConnection(reply, source, sessionId) },
             query = {
                 val response = try {
-                    val domain = HistorySummaryRequest(Uuid.parse(request.matchId), request.scope.toDomain())
+                    val domain = HistorySummaryRequest(parseCanonicalUuid(request.matchId), request.scope.toDomain())
                     val repository = WorldSessionHistoryQueryRepository(source.writer, sessionId, identityStore)
                     when (val result = GetHistorySummaryUseCase(repository, ::policy)(access, domain)) {
                         is HistoryQueryResult.Failure -> HistorySummaryResponseDto(request.requestId, errorCode = result.error.code.toDto(), detail = null)
@@ -501,7 +526,7 @@ class HistoryQueryService(
                     HistorySummaryResponseDto(request.requestId, errorCode = HistoryQueryErrorCodeDto.INVALID_REQUEST, detail = null)
                 }
                 val appearances = if (response.detail != null) {
-                    val domain = HistorySummaryRequest(Uuid.parse(request.matchId), request.scope.toDomain())
+                    val domain = HistorySummaryRequest(parseCanonicalUuid(request.matchId), request.scope.toDomain())
                     when (val appearanceResult = source.writer.characterAppearances(access, domain, sessionId)) {
                         is HistoryManagementResult.Success -> appearanceResult.value
                         else -> emptyMap()
@@ -516,20 +541,22 @@ class HistoryQueryService(
                 logger.error("History summary query failed", error)
                 PreparedCharacterSummary(HistorySummaryResponseDto(request.requestId, errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE, detail = null), emptyMap())
             },
-            isCurrentSession = { sameConnection(server, player, source, sessionId) },
+            isCurrentSession = { sameConnection(reply, source, sessionId) },
             send = { initialResponse ->
+                val requester = reply.currentPlayer() ?: return@launchAccepted
                 var response = boundedHistorySummary(request.requestId, initialResponse.response, json)
-                val invalid = replyError(player.queryAccess(), policy(), request.scope.toDomain())
+                val invalid = replyError(requester.queryAccess(), policy(), request.scope.toDomain())
                 if (invalid != null) response = HistorySummaryResponseDto(request.requestId, errorCode = invalid, detail = null)
                 if (response.detail?.summary?.matchId in activeMatches(source)) response = HistorySummaryResponseDto(request.requestId, errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE, detail = null)
                 response.detail?.let { detail ->
-                    sendIdentities(player, detail.summary.participants.filter { it.aiStrategyId == null }.map { it.playerId })
+                    sendIdentities(reply, detail.summary.participants.filter { it.aiStrategyId == null }.map { it.playerId })
                 }
-                MahjongChannels.historySummaryResponse.sendTo(player, json, response)
+                val target = reply.currentPlayer() ?: return@launchAccepted
+                MahjongChannels.historySummaryResponse.sendTo(target, json, response)
                 response.detail?.let { detail ->
                     val allowed = detail.summary.participants.mapTo(mutableSetOf()) { it.playerId }
                     val payload = AiCharacterHistoryPayload(request.requestId, detail.summary.matchId, initialResponse.appearances.filterKeys { it in allowed }.map { (id, snapshot) -> snapshot.toNetworkDto(id) })
-                    MahjongChannels.aiCharacterHistory.sendTo(player, json, payload)
+                    MahjongChannels.aiCharacterHistory.sendTo(target, json, payload)
                 }
             },
         )
@@ -544,6 +571,7 @@ class HistoryQueryService(
      */
     private fun receiveRuleSettings(server: MinecraftServer, player: ServerPlayer, request: HistoryRuleSettingsRequestDto) {
         if (!validRequestId(request.requestId)) return
+        val reply = replyGate.replyTo(player)
         val access = player.queryAccess()
         val source = sourceFor(request.scope) ?: return MahjongChannels.historyRuleSettingsResponse.sendTo(
             player = player,
@@ -565,7 +593,7 @@ class HistoryQueryService(
         execution.launchAccepted(
             principalId = access.principalId,
             token = accepted.token,
-            canStart = { sameConnection(server, player, source, sessionId) },
+            canStart = { sameConnection(reply, source, sessionId) },
             query = {
                 try {
                     val domain = request.toDomain()
@@ -591,10 +619,11 @@ class HistoryQueryService(
                 logger.error("History rule settings query failed", error)
                 HistoryRuleSettingsResponseDto(request.requestId, errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE, config = null)
             },
-            isCurrentSession = { sameConnection(server, player, source, sessionId) },
+            isCurrentSession = { sameConnection(reply, source, sessionId) },
             send = { initialResponse ->
+                val requester = reply.currentPlayer() ?: return@launchAccepted
                 var response = initialResponse
-                val invalid = replyError(player.queryAccess(), policy(), request.scope.toDomain())
+                val invalid = replyError(requester.queryAccess(), policy(), request.scope.toDomain())
                 if (invalid != null) response = HistoryRuleSettingsResponseDto(request.requestId, errorCode = invalid, config = null)
                 val requestedMatchId = runCatching { Uuid.parse(request.matchId).toString() }.getOrNull()
                 if (requestedMatchId != null && requestedMatchId in activeMatches(source)) {
@@ -604,7 +633,8 @@ class HistoryQueryService(
                         config = null,
                     )
                 }
-                MahjongChannels.historyRuleSettingsResponse.sendTo(player, json, response)
+                val target = reply.currentPlayer() ?: return@launchAccepted
+                MahjongChannels.historyRuleSettingsResponse.sendTo(target, json, response)
             },
         )
     }
@@ -646,15 +676,14 @@ class HistoryQueryService(
     )
 
     /**
-     * 確認回覆仍屬於原玩家連線與資料來源的 session。
+     * 確認回覆仍屬於原要求的連線與資料來源的 session。
      *
-     * @param server 原伺服器。
-     * @param player 原連線玩家實例。
+     * @param reply 原要求的回覆對象。
      * @param source 原要求讀取的資料來源。
      * @param sessionId 原資料來源 session。
      * @return 仍可安全回覆原要求。
      */
-    private fun sameConnection(server: MinecraftServer, player: ServerPlayer, source: HistoryDataSource, sessionId: Uuid?): Boolean = server.playerList.getPlayer(player.uuid) === player &&
+    private fun sameConnection(reply: PlayerReplyTarget, source: HistoryDataSource, sessionId: Uuid?): Boolean = reply.currentPlayer() != null &&
         (source.writer.isCurrentSession(sessionId) || sessionId == null && source.writer.currentSessionId == null)
 
     /**
@@ -672,13 +701,13 @@ class HistoryQueryService(
     /**
      * 只同步本次已授權回應涉及的真人身分，不建立全伺服器名單。
      *
-     * @param player 已驗證的收件玩家。
+     * @param reply 原要求的回覆對象。
      * @param playerIds 回應中涉及的玩家 UUID 字串。
      */
-    private suspend fun sendIdentities(player: ServerPlayer, playerIds: Collection<String>) {
+    private suspend fun sendIdentities(reply: PlayerReplyTarget, playerIds: Collection<String>) {
         playerIdentities.send(
-            targetId = player.uuid.toKotlinUuid(),
-            playerIds = playerIds.mapNotNull { runCatching { Uuid.parse(it) }.getOrNull() },
+            reply = reply,
+            playerIds = playerIds.mapNotNull { parseCanonicalUuidOrNull(it) },
         )
     }
 }

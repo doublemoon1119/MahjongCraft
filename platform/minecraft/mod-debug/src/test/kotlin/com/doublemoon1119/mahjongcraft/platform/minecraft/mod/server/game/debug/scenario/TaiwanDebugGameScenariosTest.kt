@@ -173,7 +173,7 @@ class TaiwanDebugGameScenariosTest {
     private fun build(id: String): Pair<TableState, Uuid> {
         val context = createRiichiScenarioContext()
         val result = registry.get(id)!!.build(context)
-        validator.validate(context, result)
+        validator.validate(context, result.withNextOpeningGeneration(context.currentGame))
         assertIs<TaiwanRuleConfig>(result.game.tableState.config)
         return result.game.tableState to context.invokingPlayerId
     }

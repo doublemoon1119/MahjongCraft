@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RoomMemberAppearanceSourceRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSource
 /** 依 priority 與 provider ID 解析房間成員外觀的凍結式 registry。擴充只透過 [RoomMemberAppearanceSourceRegistrar] 登記。 */
 interface RoomMemberAppearanceSourceRegistry : RoomMemberAppearanceSourceRegistrar {
 

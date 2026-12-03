@@ -1,15 +1,18 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
+import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,7 +41,7 @@ class ChangeAiStrategyUseCaseTest {
     @Test
     fun `test change ai strategy rejects strategy keys that are not registered`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
         val aiId = Uuid.random()
         val room = Room(
             id = roomId,
@@ -62,7 +65,7 @@ class ChangeAiStrategyUseCaseTest {
     @Test
     fun `test host changes ai strategy successfully`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
 
         val aiId = Uuid.random()
         val room = Room(
@@ -90,7 +93,7 @@ class ChangeAiStrategyUseCaseTest {
     @Test
     fun `test change ai strategy fails when room does not exist`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
 
         val result = useCase(roomId, hostId, Uuid.random(), "mahjongcraft:random")
         assertTrue(result is Outcome.Error)
@@ -103,7 +106,7 @@ class ChangeAiStrategyUseCaseTest {
     @Test
     fun `test change ai strategy fails when operator is not host`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
 
         val guestId = Uuid.random()
         val aiId = Uuid.random()
@@ -127,7 +130,7 @@ class ChangeAiStrategyUseCaseTest {
     @Test
     fun `test change ai strategy fails when target not in room`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
 
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
@@ -144,7 +147,7 @@ class ChangeAiStrategyUseCaseTest {
     @Test
     fun `test change ai strategy fails when target is not ai`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
 
         val guestId = Uuid.random()
         val room = Room(
@@ -165,7 +168,7 @@ class ChangeAiStrategyUseCaseTest {
      *
      * @return 已凍結的策略 registry。
      */
-    private fun strategyRegistry(): MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER).apply {
+    private fun strategyRegistry(): MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER, services = emptyAiStrategyServices()).apply {
         setOf(BuiltInAiStrategyKeys.BEGINNER, "mahjongcraft:random", "mymod:hard").forEach { key ->
             register(MahjongAiStrategyDefinition(key) { error("Strategies are not created in this test") })
         }

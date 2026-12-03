@@ -6,24 +6,26 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ExecutorService
@@ -33,6 +35,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -144,7 +148,8 @@ class ServerStopRunnerTest {
 
             assertEquals(emptyList(), unfinished.get(5, TimeUnit.SECONDS))
         } finally {
-            background.cancel()
+            // 等背景工作完成解鎖及喚醒排程，再由測試收尾關閉模擬主執行緒。
+            runBlocking { background.coroutineContext.job.cancelAndJoin() }
         }
     }
 
@@ -174,7 +179,101 @@ class ServerStopRunnerTest {
         assertEquals(listOf("first", "cancelled"), log)
     }
 
-    /** 步驟依清單順序執行。單一步驟失敗只回報該步驟，之後的步驟照常執行。 */
+    /** 一般步驟逾時被取消後，最後的收尾步驟仍依序執行。 */
+    @Test
+    fun `final steps run after the other steps time out`() {
+        val log = mutableListOf<String>()
+
+        val unfinished = executor.submit<List<String>> {
+            runner.run(
+                steps = listOf(
+                    StopStep("wait forever") { awaitCancellation() },
+                    StopStep("skipped") { log += "skipped" },
+                ),
+                finalSteps = listOf(
+                    StopStep("release") { log += "release" },
+                    StopStep("clear") { log += "clear" },
+                ),
+                timeout = 200.milliseconds,
+            )
+        }
+
+        assertEquals(listOf("wait forever", "skipped"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("release", "clear"), log)
+    }
+
+    /** 最後的收尾步驟有自己的時限，卡住時也會放行並回報。 */
+    @Test
+    fun `final steps give up after their own timeout`() {
+        val unfinished = executor.submit<List<String>> {
+            runner.run(
+                steps = emptyList(),
+                finalSteps = listOf(StopStep("stuck final") { awaitCancellation() }),
+                finalTimeout = 200.milliseconds,
+            )
+        }
+
+        assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
+    }
+
+    /** 一個最後收尾步驟卡住到逾時，之後的最後收尾步驟仍各自執行。 */
+    @Test
+    fun `a stuck final step does not skip the final steps after it`() {
+        val log = mutableListOf<String>()
+
+        val unfinished = executor.submit<List<String>> {
+            runner.run(
+                steps = emptyList(),
+                finalSteps = listOf(
+                    StopStep("stuck final") { awaitCancellation() },
+                    StopStep("detach") { log += "detach" },
+                    StopStep("clear") { log += "clear" },
+                ),
+                finalTimeout = 200.milliseconds,
+            )
+        }
+
+        assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("detach", "clear"), log)
+    }
+
+    /**
+     * 等待本身拋出例外時，那一段的工作被取消，尚未執行的一般步驟不再前進；之後仍嘗試每一個最後步驟，即使前一個最後步驟的等待也拋出例外。
+     * 全部嘗試完才拋出第一個例外，其餘依發生順序為它的 suppressed。
+     *
+     * 以受控的佇列製造「已排入但尚未執行」：拋出例外的等待不處理任何工作。
+     */
+    @Test
+    fun `a failing wait stops the steps and still tries every final step`() {
+        val log = mutableListOf<String>()
+        val pending = ArrayDeque<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                pending += block
+            }
+        }
+        val waitFailures = ArrayDeque(listOf<Throwable?>(IllegalStateException("wait 1"), null, IllegalStateException("wait 2"), null, null))
+        val drain = MainThreadDrain { isDone, _ ->
+            waitFailures.removeFirst()?.let { throw it }
+            while (!isDone()) pending.removeFirst().run()
+            true
+        }
+        val controlled = ServerStopRunner(mainDispatcher = dispatcher, drain = drain)
+
+        val failure = assertFailsWith<IllegalStateException> {
+            controlled.run(
+                steps = listOf(StopStep("first") { log += "first" }, StopStep("second") { log += "second" }),
+                finalSteps = listOf(StopStep("final 1") { log += "final 1" }, StopStep("final 2") { log += "final 2" }),
+            )
+        }
+
+        assertEquals("wait 1", failure.message)
+        assertEquals(listOf("wait 2"), failure.suppressed.map { it.message })
+        assertEquals(listOf("final 2"), log)
+        assertTrue(waitFailures.isEmpty())
+    }
+
+    /** 步驟依清單順序執行。單一步驟失敗（包括步驟自己丟出取消）只回報該步驟，之後的步驟照常執行。 */
     @Test
     fun `steps run in order and a failing step does not stop the rest`() {
         val log = mutableListOf<String>()
@@ -184,13 +283,14 @@ class ServerStopRunnerTest {
                 steps = listOf(
                     StopStep("first") { log += "first" },
                     StopStep("failing") { error("stop failure") },
+                    StopStep("cancelling itself") { throw CancellationException("step cancelled itself") },
                     StopStep("last") { log += "last" },
                 ),
                 timeout = 5.seconds,
             )
         }
 
-        assertEquals(listOf("failing"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("failing", "cancelling itself"), unfinished.get(5, TimeUnit.SECONDS))
         assertEquals(listOf("first", "last"), log)
     }
 

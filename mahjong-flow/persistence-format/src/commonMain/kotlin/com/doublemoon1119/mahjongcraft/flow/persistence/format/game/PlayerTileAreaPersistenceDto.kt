@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
 import kotlinx.serialization.Serializable
-
 /**
  * 明確保存玩家移出牌區的身分與牌張版本。
  *

@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.example
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.example.action.registerExamplePairingRevealHandFactory
 import com.doublemoon1119.mahjongcraft.example.action.registerExamplePairingRevealHandHandler
 import com.doublemoon1119.mahjongcraft.example.ai.ExampleAiStrategyIds
+import com.doublemoon1119.mahjongcraft.example.ai.ExampleCautiousAiStrategy
 import com.doublemoon1119.mahjongcraft.example.ai.ExampleTsumogiriAiStrategy
 import com.doublemoon1119.mahjongcraft.example.decision.ExamplePairingRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.example.format.registerExampleNetworkDtos
@@ -16,11 +17,11 @@ import com.doublemoon1119.mahjongcraft.example.pairing.registerExamplePairingCom
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameActionCommandFactoryRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameCommandExecutorRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.TileTypeRegistrar
@@ -56,9 +57,10 @@ open class ExampleMahjongExtension : MahjongExtension {
     /** 登記獨立的保存格式，供權威存檔與歷史沿用。 */
     override fun registerPersistenceDtos(registries: PersistenceRegistrars) = registerExamplePersistenceDtos(registries)
 
-    /** 登記不重新計算規則的摸切策略。 */
+    /** 登記不重新計算規則的摸切策略，以及沿用內建期望值策略的謹慎策略。 */
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
         registry.register(MahjongAiStrategyDefinition(key = ExampleAiStrategyIds.TSUMOGIRI) { ExampleTsumogiriAiStrategy() })
+        registry.register(MahjongAiStrategyDefinition(key = ExampleAiStrategyIds.CAUTIOUS, factory = ExampleCautiousAiStrategy::create))
     }
 
     /** 登記攤牌動作的命令建立方式。 */

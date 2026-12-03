@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -268,6 +268,11 @@ internal class RoomExcludedParticipantsScreen(
             return true
         }
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    }
+
+    /** 結束清單的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        scroll.endDrag()
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {

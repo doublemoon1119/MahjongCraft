@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.isCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayIdentityDto
@@ -16,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryWinnerDet
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.HistoryQueryLimits
-import kotlin.uuid.Uuid
 
 /** 單局歷史回覆的可接受結果。 */
 internal sealed interface HistoryRoundValidationResult<out T> {
@@ -296,11 +296,11 @@ internal object HistoryRoundResponseValidator {
      * @return 所有身份識別碼格式正確且對局相符時為 true。
      */
     private fun validIdentity(identity: HistoryReplayIdentityDto, expectedMatchId: String): Boolean = identity.matchId == expectedMatchId &&
-        canonicalUuid(identity.matchId) &&
-        canonicalUuid(identity.venueId) &&
+        isCanonicalUuid(identity.matchId) &&
+        isCanonicalUuid(identity.venueId) &&
         identity.players.all { player ->
             val playerId = player.playerId
-            playerId == null || canonicalUuid(playerId)
+            playerId == null || isCanonicalUuid(playerId)
         }
 
     /**
@@ -406,14 +406,6 @@ internal object HistoryRoundResponseValidator {
      * @return 識別碼格式有效時為 true。
      */
     private fun namespaced(value: String): Boolean = NamespacedId.isValid(value)
-
-    /**
-     * 驗證字串是否為標準 UUID 表示。
-     *
-     * @param value 待驗證字串。
-     * @return 可解析且格式與標準字串一致時為 true。
-     */
-    private fun canonicalUuid(value: String): Boolean = runCatching { Uuid.parse(value).toString() == value.lowercase() }.getOrDefault(false)
 
     /**
      * 驗證一組牌索引均落在目錄範圍。

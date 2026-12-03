@@ -37,12 +37,12 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
     /**
      * 排定新的效果 entity。相同胡牌張的既有任務尚未到期時直接忽略，胡牌張 entity 找不到時記錄警告並略過。
      *
-     * @param onComplete 任務到期時額外呼叫一次的程序內收尾動作。debug 指令用來移除臨時牌。
      * @param world 胡牌張所在的世界。
      * @param tableId 觸發慶祝效果的牌桌識別碼。
      * @param targetTileId 效果跟隨的胡牌張識別碼。
      * @param startGameTime 效果時間軸的絕對起始 game time。
      * @param endGameTime 效果到期的絕對 game time，必須晚於起始時間。
+     * @param onComplete 任務到期時額外呼叫一次的程序內收尾動作。debug 指令用來移除臨時牌。
      */
     fun schedule(
         world: ServerLevel,

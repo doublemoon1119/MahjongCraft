@@ -15,7 +15,7 @@
 
 ## Round Openings
 
-A rule can override `MahjongRuleModule.createRoundOpeningProcedure()` to request
+A rule can override `MahjongRuleModule.createRoundOpeningProcedure(playerCount)` to request
 several dice rolls, choose the initial dealer, and determine where the wall opens.
 Each request names the player and dice count. The initializer generates the
 results and passes the completed rolls back to the procedure; the rule does not
@@ -25,7 +25,8 @@ roll dice or keep progress in mutable fields.
 initial dealer leaves the player list in its fixed seat order. On later rounds,
 the opening procedure must retain the dealer chosen by match progression.
 Bundled rules use the default single-roll procedure around their existing wall
-opening formula.
+opening formula, except Riichi played without building a wall, which uses a fixed
+opening without dice.
 
 ## Boundaries
 

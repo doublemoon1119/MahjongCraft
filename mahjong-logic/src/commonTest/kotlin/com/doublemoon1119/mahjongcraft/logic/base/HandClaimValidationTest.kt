@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.logic.base
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
-
 /** 驗證純手牌操作也拒絕重複牌、錯誤來源與不存在的持有牌。 */
 class HandClaimValidationTest {
     /** 從他家鳴取的來源牌不能標成自家方向，避免呈現時沒有可放置來源牌的位置。 */

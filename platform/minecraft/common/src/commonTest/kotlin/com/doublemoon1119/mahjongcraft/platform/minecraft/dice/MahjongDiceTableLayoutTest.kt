@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.dice
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.uuid.Uuid
-
 /** [MahjongDiceTableLayout] 的骰子數量、variant 輪替與雙重旋轉測試。 */
 class MahjongDiceTableLayoutTest {
     /** 公開宣告支援的每個骰子數量都有擺放位置，位於固定桌面高度且互不重疊。 */

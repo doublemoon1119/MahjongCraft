@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import kotlin.uuid.Uuid
 
@@ -31,6 +31,18 @@ class FakeRoomSnapshotRepository : RoomSnapshotRepository {
         if (!isStillValid()) return false
         snapshots.remove(roomId to observerId)
         return true
+    }
+
+    override suspend fun setRoomSnapshotsIf(
+        roomId: Uuid,
+        recipientIds: Collection<Uuid>,
+        snapshotFor: (Uuid) -> RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Set<Uuid> {
+        if (!isStillValid()) return emptySet()
+        val recipients = recipientIds.toSet()
+        (recipients + getAllObservers(roomId)).forEach { observerId -> snapshots[roomId to observerId] = snapshotFor(observerId) }
+        return recipients
     }
 
     override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = snapshots.keys

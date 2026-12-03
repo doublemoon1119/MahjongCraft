@@ -1,12 +1,17 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -32,13 +37,13 @@ import kotlin.uuid.toKotlinUuid
  *
  * - 右鍵、蹲下右鍵桌子是既有的建房、加入、離開方式，這裡提供功能相同的指令版本。
  * - 它是與手勢並存的正式操作方式，不是暫時的除錯工具。
- * - 集中在 `room` 底下，是因為對局階段（出牌、吃碰槓胡）之後也會有自己的指令，避免全部擠在 `/mahjongcraft` 根節點。
+ * - 房間的指令集中在 `room` 子指令底下，與對局階段的 `game` 子指令分組。
  *
  * 目標桌子：
  *
  * - [join]、[leave] 需要玩家明確指定目標桌子（[TableCoordinateArgument]），不會自動選最近的一張。
  * - Tab 補全只列出玩家目前可互動範圍內的桌子（[ReachableMahjongTableResolver]），與右鍵桌子能生效的範圍一致。
- * - [ready]、[start]、[addAi]、[changeAiStrategy]、[showConfig] 改用玩家目前的房間歸屬解析目標房間，不需要指定桌子。
+ * - [ready]、[start]、[addAi]、[changeAiStrategy]、[showConfig] 以玩家目前的房間歸屬解析目標房間，不需要指定桌子。
  * - [ready]、[start] 仍要求玩家實際在桌子的可互動範圍內，[start] 還會檢查所有房間成員，見
  *   `MahjongTableRoomService.isPlayerReachable`。
  *
@@ -55,7 +60,7 @@ import kotlin.uuid.toKotlinUuid
  *   不用 [StringArgumentType.word]。策略 key 慣用的命名空間冒號，在未加引號的引數中不合法。
  * - Tab 補全時以 [StringArgumentType.escapeIfRequired] 視需要自動加上引號。
  * - 補全 AI 候選時，打進聊天框的文字固定是與語言無關的代號（[RoomMemberCandidate.token]），同一個指令不因輸入者的語言而不同。
- * - 依語言顯示的「AI 玩家 N」放在 [com.mojang.brigadier.suggestion.SuggestionsBuilder.suggest] 的 tooltip
+ * - 依語言顯示的「AI 玩家 N」放在 [SuggestionsBuilder.suggest] 的 tooltip
  *   （[Component.translatable]），由客戶端依玩家的語言解析。
  *
  * @property tableResolver 依玩家可互動範圍找出候選麻將桌。
@@ -78,83 +83,12 @@ class RoomCommand(
     private val scope: AppCoroutineScope,
 ) {
     /**
-     * 將 `/mahjongcraft room join|leave|ready|start|ai|kick` 加入指令分派器。
-     *
-     * @param events 提供指令登記時機的伺服器事件來源。
-     */
-    fun register(events: ServerEvents) {
-        events.onRegisterCommands { dispatcher ->
-            dispatcher.register(
-                literal(MinecraftModMetadata.MOD_ID)
-                    .then(
-                        literal("room")
-                            .then(
-                                literal("join")
-                                    .then(
-                                        argument(TABLE_ARGUMENT, StringArgumentType.word())
-                                            .suggests(::suggestReachableTables)
-                                            .executes { context -> join(context) },
-                                    ),
-                            )
-                            .then(
-                                literal("leave")
-                                    .then(
-                                        argument(TABLE_ARGUMENT, StringArgumentType.word())
-                                            .suggests(::suggestReachableTables)
-                                            .executes { context -> leave(context) },
-                                    ),
-                            )
-                            .then(literal("ready").executes { context -> ready(context.source) })
-                            .then(literal("start").executes { context -> start(context.source) })
-                            .then(
-                                literal("ai")
-                                    .then(
-                                        literal("add")
-                                            .executes { context -> addAi(context.source, strategyKey = null) }
-                                            .then(
-                                                argument(STRATEGY_ARGUMENT, StringArgumentType.string())
-                                                    .suggests(::suggestAiStrategies)
-                                                    .executes { context ->
-                                                        addAi(
-                                                            source = context.source,
-                                                            strategyKey = StringArgumentType.getString(context, STRATEGY_ARGUMENT),
-                                                        )
-                                                    },
-                                            ),
-                                    )
-                                    .then(
-                                        literal("strategy")
-                                            .then(
-                                                argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                                    .suggests(::suggestAiTargets)
-                                                    .then(
-                                                        argument(STRATEGY_ARGUMENT, StringArgumentType.string())
-                                                            .suggests(::suggestAiStrategies)
-                                                            .executes { context -> changeAiStrategy(context) },
-                                                    ),
-                                            ),
-                                    ),
-                            )
-                            .then(
-                                literal("kick")
-                                    .then(
-                                        argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                            .suggests(::suggestAllTargets)
-                                            .executes { context -> kick(context) },
-                                    ),
-                            )
-                            .then(literal("config").executes { context -> showConfig(context.source) }),
-                    ),
-            )
-        }
-    }
-
-    /**
      * 建立或加入指定座標的麻將桌房間，等同右鍵桌子。
      *
      * @param context Brigadier 的指令來源與引數。
+     * @return 沒有玩家來源時為 0；其他情況為 1，找不到可互動的桌子時另外送出提示。
      */
-    private fun join(context: CommandContext<CommandSourceStack>): Int = withResolvedTable(context) { player, table ->
+    internal fun join(context: CommandContext<CommandSourceStack>): Int = withResolvedTable(context) { player, table ->
         roomService.interact(table, player)
     }
 
@@ -162,8 +96,9 @@ class RoomCommand(
      * 離開指定座標麻將桌的等待階段，等同蹲下右鍵桌子。
      *
      * @param context Brigadier 的指令來源與引數。
+     * @return 沒有玩家來源時為 0；其他情況為 1，找不到可互動的桌子時另外送出提示。
      */
-    private fun leave(context: CommandContext<CommandSourceStack>): Int = withResolvedTable(context) { player, table ->
+    internal fun leave(context: CommandContext<CommandSourceStack>): Int = withResolvedTable(context) { player, table ->
         roomService.leave(table, player)
     }
 
@@ -171,8 +106,9 @@ class RoomCommand(
      * 切換玩家目前所在房間的準備狀態。
      *
      * @param source Brigadier 指令來源。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
      */
-    private fun ready(source: CommandSourceStack): Int = withPlayer(source) { player ->
+    internal fun ready(source: CommandSourceStack): Int = withPlayer(source) { player ->
         roomService.ready(player)
     }
 
@@ -180,8 +116,9 @@ class RoomCommand(
      * 房主在所有人皆已準備完成時開始遊戲。
      *
      * @param source Brigadier 指令來源。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
      */
-    private fun start(source: CommandSourceStack): Int = withPlayer(source) { player ->
+    internal fun start(source: CommandSourceStack): Int = withPlayer(source) { player ->
         roomService.start(player)
     }
 
@@ -190,8 +127,9 @@ class RoomCommand(
      *
      * @param source Brigadier 指令來源。
      * @param strategyKey 可選的 AI 策略註冊 key。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
      */
-    private fun addAi(source: CommandSourceStack, strategyKey: String?): Int = withPlayer(source) { player ->
+    internal fun addAi(source: CommandSourceStack, strategyKey: String?): Int = withPlayer(source) { player ->
         roomService.addAi(player, strategyKey)
     }
 
@@ -199,8 +137,9 @@ class RoomCommand(
      * 房主將指定的候選成員（真人或 AI）移出目前所在房間。
      *
      * @param context Brigadier 的指令來源與候選標籤。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
      */
-    private fun kick(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
+    internal fun kick(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
         val label = StringArgumentType.getString(context, TARGET_ARGUMENT)
         val playerId = player.uuid.toKotlinUuid()
         scope.launch {
@@ -217,8 +156,9 @@ class RoomCommand(
      * 房主替目前所在房間內的某個 AI 更換策略。
      *
      * @param context Brigadier 的指令來源、目標標籤與策略 key。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
      */
-    private fun changeAiStrategy(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
+    internal fun changeAiStrategy(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
         val label = StringArgumentType.getString(context, TARGET_ARGUMENT)
         val strategyKey = StringArgumentType.getString(context, STRATEGY_ARGUMENT)
         val playerId = player.uuid.toKotlinUuid()
@@ -236,8 +176,9 @@ class RoomCommand(
      * 顯示玩家目前所在房間的完整遊戲設定，訊息本身可點擊開啟編輯畫面。
      *
      * @param source Brigadier 指令來源。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
      */
-    private fun showConfig(source: CommandSourceStack): Int = withPlayer(source) { player ->
+    internal fun showConfig(source: CommandSourceStack): Int = withPlayer(source) { player ->
         roomService.showConfig(player)
     }
 
@@ -279,7 +220,7 @@ class RoomCommand(
      * @param builder 收集補全候選的 builder。
      * @return 完成桌子座標候選的 future。
      */
-    private fun suggestReachableTables(
+    internal fun suggestReachableTables(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
@@ -300,7 +241,7 @@ class RoomCommand(
      * @param builder 收集補全候選的 builder。
      * @return 完成策略 key 候選的 future。
      */
-    private fun suggestAiStrategies(
+    internal fun suggestAiStrategies(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
@@ -317,7 +258,7 @@ class RoomCommand(
      * @param builder 收集補全候選的 builder。
      * @return 完成成員候選的 future。
      */
-    private fun suggestAllTargets(
+    internal fun suggestAllTargets(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> = suggestTargets(context, builder) { playerId ->
@@ -331,7 +272,7 @@ class RoomCommand(
      * @param builder 收集補全候選的 builder。
      * @return 完成 AI 成員候選的 future。
      */
-    private fun suggestAiTargets(
+    internal fun suggestAiTargets(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> = suggestTargets(context, builder) { playerId ->
@@ -356,13 +297,8 @@ class RoomCommand(
         builder: SuggestionsBuilder,
         listCandidates: suspend (Uuid) -> List<RoomMemberCandidate>,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             listCandidates(player.uuid.toKotlinUuid()).forEach { candidate ->
                 val token = StringArgumentType.escapeIfRequired(candidate.token)
                 if (candidate.aiSequence != null) {
@@ -379,25 +315,100 @@ class RoomCommand(
                     builder.suggest(token)
                 }
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        return future
     }
 
-    private companion object {
+    /** 程序層的指令樹登記與指令常數。 */
+    companion object {
         /** 桌子座標引數名稱。 */
-        const val TABLE_ARGUMENT: String = "table"
+        private const val TABLE_ARGUMENT: String = "table"
 
         /** AI 策略引數名稱。 */
-        const val STRATEGY_ARGUMENT: String = "strategy"
+        private const val STRATEGY_ARGUMENT: String = "strategy"
 
         /** 踢除或更換策略目標引數名稱。 */
-        const val TARGET_ARGUMENT: String = "target"
+        private const val TARGET_ARGUMENT: String = "target"
 
         /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
+        private const val COMMAND_SUCCESS: Int = 1
 
         /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
+        private const val COMMAND_FAILURE: Int = 0
+
+        /**
+         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|config` 加入每次建立的指令分派器。
+         *
+         * @param events 提供指令登記時機的伺服器事件來源。
+         * @param commands 以指令來源找出所屬存檔的查找。
+         */
+        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+            events.onRegisterCommands { dispatcher ->
+                dispatcher.register(
+                    literal(MinecraftModMetadata.MOD_ID)
+                        .then(
+                            literal("room")
+                                .then(
+                                    literal("join")
+                                        .then(
+                                            argument(TABLE_ARGUMENT, StringArgumentType.word())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestReachableTables(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.join(context) } },
+                                        ),
+                                )
+                                .then(
+                                    literal("leave")
+                                        .then(
+                                            argument(TABLE_ARGUMENT, StringArgumentType.word())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestReachableTables(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.leave(context) } },
+                                        ),
+                                )
+                                .then(literal("ready").executes { context -> commands.execute(context.source) { it.services.roomCommand.ready(context.source) } })
+                                .then(literal("start").executes { context -> commands.execute(context.source) { it.services.roomCommand.start(context.source) } })
+                                .then(
+                                    literal("ai")
+                                        .then(
+                                            literal("add")
+                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.addAi(context.source, strategyKey = null) } }
+                                                .then(
+                                                    argument(STRATEGY_ARGUMENT, StringArgumentType.string())
+                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAiStrategies(context, builder) } }
+                                                        .executes { context ->
+                                                            commands.execute(context.source) {
+                                                                it.services.roomCommand.addAi(
+                                                                    source = context.source,
+                                                                    strategyKey = StringArgumentType.getString(context, STRATEGY_ARGUMENT),
+                                                                )
+                                                            }
+                                                        },
+                                                ),
+                                        )
+                                        .then(
+                                            literal("strategy")
+                                                .then(
+                                                    argument(TARGET_ARGUMENT, StringArgumentType.string())
+                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAiTargets(context, builder) } }
+                                                        .then(
+                                                            argument(STRATEGY_ARGUMENT, StringArgumentType.string())
+                                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAiStrategies(context, builder) } }
+                                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.changeAiStrategy(context) } },
+                                                        ),
+                                                ),
+                                        ),
+                                )
+                                .then(
+                                    literal("kick")
+                                        .then(
+                                            argument(TARGET_ARGUMENT, StringArgumentType.string())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAllTargets(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.kick(context) } },
+                                        ),
+                                )
+                                .then(literal("config").executes { context -> commands.execute(context.source) { it.services.roomCommand.showConfig(context.source) } }),
+                        ),
+                )
+            }
+        }
     }
 }

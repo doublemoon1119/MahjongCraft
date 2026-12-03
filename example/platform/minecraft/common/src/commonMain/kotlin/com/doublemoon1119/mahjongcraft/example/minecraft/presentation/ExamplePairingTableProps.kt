@@ -5,14 +5,13 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingTileType
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropKinds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriber
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropTileFaces
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 
 /**
  * 描述簡易配對麻將本局中央展示的加分牌。
@@ -22,10 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableL
 object ExamplePairingTableProps : TablePropDescriber {
     override fun describe(tableState: TableState, tileFaces: TablePropTileFaces): List<TablePropPlacement> {
         val bonusTiles = requireNotNull(tableState.components[ExamplePairingComponents.BONUS_TILES]) { "Example pairing bonus tiles are required" }
-        val dealerYaw = MahjongTileTableLayout.seatYaw(
-            seatLayout = MahjongTableSeatLayout.forPlayerCount(tableState.players.size),
-            seatIndex = tableState.dealerIndex,
-        )
+        val dealerYaw = MahjongTableSeatLayout.forPlayerCount(tableState.players.size).yawOf(tableState.dealerIndex)
         val bonusProps = bonusTiles.values
             .sorted()
             .mapIndexed { index, value ->

@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /** 驗證單選欄位由設定定義提供翻譯鍵，未指定時保留完整選項 ID。 */
 class GameConfigChoiceTranslationTest {
     /** 第三方選項能取得明確指定的翻譯鍵。 */

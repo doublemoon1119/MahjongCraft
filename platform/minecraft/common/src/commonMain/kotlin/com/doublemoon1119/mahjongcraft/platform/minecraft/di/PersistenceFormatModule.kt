@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.di
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidator
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidatorImpl
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.single

@@ -26,6 +26,9 @@ object RiichiTranslationKeys {
     /** 三家和流局的名稱。 */
     const val EXHAUSTIVE_DRAW_SANCHA_HOU: String = "mahjongcraft.riichi.exhaustive_draw.sancha_hou"
 
+    /** 雙響流局的名稱。 */
+    const val EXHAUSTIVE_DRAW_DOUBLE_RON_ABORT: String = "mahjongcraft.riichi.exhaustive_draw.double_ron_abort"
+
     /** 四風連打流局的名稱。 */
     const val EXHAUSTIVE_DRAW_SUUFON_RENDA: String = "mahjongcraft.riichi.exhaustive_draw.suufon_renda"
 
@@ -189,6 +192,7 @@ object RiichiTranslationKeys {
         ACTION_PULL_NORTH_DESCRIPTION,
         EXHAUSTIVE_DRAW_SUUCHA_RIICHI,
         EXHAUSTIVE_DRAW_SANCHA_HOU,
+        EXHAUSTIVE_DRAW_DOUBLE_RON_ABORT,
         EXHAUSTIVE_DRAW_SUUFON_RENDA,
         EXHAUSTIVE_DRAW_SUUKAN_NAGARE,
         EXHAUSTIVE_DRAW_TENPAI,

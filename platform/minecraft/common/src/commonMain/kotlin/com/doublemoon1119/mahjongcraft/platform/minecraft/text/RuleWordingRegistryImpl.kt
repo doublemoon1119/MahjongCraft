@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
-
 /** [RuleWordingRegistry] 的記憶體實作。 */
 class RuleWordingRegistryImpl : RuleWordingRegistry {
     /** 依文字 ID 索引的中立用語。 */

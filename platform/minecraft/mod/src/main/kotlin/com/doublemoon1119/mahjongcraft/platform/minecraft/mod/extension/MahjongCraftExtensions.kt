@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.mergeRegistrationSources
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
@@ -100,11 +100,7 @@ internal object MahjongCraftExtensions {
                 addAll(discoveredExtensions)
             },
             registries = coreRegistries,
-            builtIn = BuiltInMahjongExtension(
-                moduleRegistry = coreRegistries.moduleRegistry,
-                extensionActionRegistry = coreRegistries.gameActionAiRegistry,
-                opponentModelRegistry = coreRegistries.opponentModelRegistry,
-            ),
+            builtIn = BuiltInMahjongExtension(),
             failurePolicy = failurePolicy,
         )
 

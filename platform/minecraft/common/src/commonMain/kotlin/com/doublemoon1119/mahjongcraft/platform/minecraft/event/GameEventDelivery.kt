@@ -8,9 +8,10 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchStartedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultsResolvedEvent
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.ActionsPerformedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.EventBatchCommittedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.GameEventContext
@@ -24,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RuleResultsR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.TableLocation
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
@@ -119,7 +119,7 @@ class GameEventDelivery(
             batch = batch,
             context = context,
             sessionId = sessionId,
-            onBatchDelivered = onBatchDelivered.takeIf { !projection.markersFailed },
+            onBatchDelivered = onBatchDelivered.takeIf { !projection.extensionDataFailed },
         )
         while (true) {
             val loaded = state.load()
@@ -320,7 +320,7 @@ class GameEventDelivery(
             try {
                 invoke(listener)
             } catch (cause: Throwable) {
-                if (cause !is CancellationException && !failurePolicy.isIsolatable(cause)) throw cause
+                if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                 report {
                     if (event == null) {
                         reporter.batchListenerFailed(pending.batch, listener, cause)
@@ -335,13 +335,15 @@ class GameEventDelivery(
     /**
      * 隔離回報器本身可以隔離的失敗。
      *
+     * 回報器是同步呼叫，丟出的取消例外不代表交付被取消，與監聽者一樣只略過這次回報。
+     *
      * @param block 欲執行的回報。
      */
     private inline fun report(block: () -> Unit) {
         try {
             block()
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
         }
     }
 

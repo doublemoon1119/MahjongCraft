@@ -3,7 +3,8 @@
 name: CI (core)
 
 # Runs on every push and pull request. Branches created before this workflow existed do not contain it,
-# so pushes to them do not run it. A change to Markdown outside src/ alone skips every job but the result.
+# so pushes to them do not run it. A change to Markdown outside src/ alone skips every job but the repository
+# checks and the result.
 on:
   push:
   pull_request:
@@ -29,6 +30,54 @@ jobs:
           fetch-depth: 0
       - id: changes
         uses: ./.github/actions/detect-changes
+
+  # Checks the repository's documentation on every change, a change to Markdown alone included: links between
+  # Markdown files and the README every module needs. The checks read files only, so no target JDK is installed.
+  repository:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Check links and READMEs
+        run: >-
+          ./gradlew verifyMarkdownLinks verifyModuleReadmes --continue --stacktrace
+          "-PmahjongcraftTarget=core"
+          "-Porg.gradle.java.installations.auto-download=false"
+
+  # Builds and tests the included build-logic build and its detekt rules subproject. The root build only compiles
+  # them, so their tests run here.
+  build-logic:
+    name: Build logic
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Build and test
+        run: >-
+          ./gradlew -p build-logic build --continue --stacktrace
+          "-Porg.gradle.java.installations.auto-download=false"
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-build-logic
+          path: build-logic/**/build/reports/
+          retention-days: 7
 
   targets:
     name: List targets
@@ -64,7 +113,7 @@ jobs:
   # the targets are and whether the change skipped them.
   result:
     name: CI (core) result
-    needs: [changes, targets, verify]
+    needs: [changes, repository, build-logic, targets, verify]
     if: always()
     runs-on: ubuntu-latest
     steps:

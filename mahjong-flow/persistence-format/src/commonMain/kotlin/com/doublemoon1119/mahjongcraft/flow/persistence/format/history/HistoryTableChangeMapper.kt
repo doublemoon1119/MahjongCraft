@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChan
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWallChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWallLayoutChange
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.RevealedHandSettlementPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TileWallPhysicalLayoutPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
@@ -146,21 +147,21 @@ internal class HistoryTableChangeMapper(
         reservedWallTiles = dto.reservedWallTiles?.map { it.toDomain(registries.components) },
         physicalWallLayout = dto.physicalWallLayout?.let { layout ->
             HistoryWallLayoutChange(
-                removedTileIds = layout.removedTileIds.map(Uuid::parse).toSet(),
+                removedTileIds = layout.removedTileIds.map(::parseCanonicalUuid).toSet(),
                 updatedPlacements = TileWallPhysicalLayoutPersistenceDto(
                     placements = layout.updatedPlacements,
                 ).toDomain().placements,
             )
         },
-        finishedPlayerIds = dto.finishedPlayerIds?.map(Uuid::parse)?.toSet(),
-        publicTileEvidenceIds = dto.publicTileEvidenceIds?.map(Uuid::parse)?.toSet(),
+        finishedPlayerIds = dto.finishedPlayerIds?.map(::parseCanonicalUuid)?.toSet(),
+        publicTileEvidenceIds = dto.publicTileEvidenceIds?.map(::parseCanonicalUuid)?.toSet(),
         revealedHandSettlements = dto.revealedHandSettlements?.map { settlement ->
             RevealedHandSettlement(
-                playerId = Uuid.parse(settlement.playerId),
+                playerId = parseCanonicalUuid(settlement.playerId),
                 waitingTiles = settlement.waitingTiles.map { it.toDomain() }.toSet(),
             )
         },
         openingDiceRolls = dto.openingDiceRolls?.map { it.toDomain() },
-        appendedDiscards = dto.appendedDiscards.map(Uuid::parse),
+        appendedDiscards = dto.appendedDiscards.map(::parseCanonicalUuid),
     )
 }

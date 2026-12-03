@@ -1,4 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntry
 /**
  * 一次目錄瀏覽的唯讀快照。原目錄保留分類，條目僅按瀏覽條件篩選。
  *

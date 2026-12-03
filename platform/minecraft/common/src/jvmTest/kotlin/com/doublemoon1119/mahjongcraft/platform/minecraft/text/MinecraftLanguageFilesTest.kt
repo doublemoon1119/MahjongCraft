@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideSc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.handbook.MinecraftHandbookScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
@@ -29,6 +29,7 @@ import java.lang.reflect.Modifier
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -88,6 +89,41 @@ class MinecraftLanguageFilesTest {
     /** MahjongCraft 胡牌結算 translation key 的命名空間前綴。 */
     private val settlementPrefix = MinecraftModMetadata.MOD_ID + ".settlement."
 
+    /** 中文的日麻終局、賽程與返點說明各有幾行。 */
+    private val chineseRuleTextLines = mapOf(
+        "mahjongcraft.riichi.rule_catalogue.basics.match_end.description" to 7,
+        "mahjongcraft.riichi.rule_catalogue.basics.match_end.three_player" to 7,
+        "mahjongcraft.riichi.rule_catalogue.basics.schedule.description" to 6,
+        "mahjongcraft.riichi.rule_catalogue.basics.schedule.three_player" to 6,
+        "mahjongcraft.riichi.room.config.field.min_points_to_win.description" to 4,
+    )
+
+    /** 日文的多句說明各有幾行，包含日麻終局、賽程與返點說明。 */
+    private val japaneseLines = mapOf(
+        "mahjongcraft.guide_screen.basics.round.intro" to 4,
+        "mahjongcraft.guide_screen.basics.round.step.next.text" to 2,
+        "mahjongcraft.guide_screen.play.call.text" to 2,
+        "mahjongcraft.guide_screen.play.declare.text" to 2,
+        "mahjongcraft.guide_screen.play.table.text" to 3,
+        "mahjongcraft.guide_screen.play.timer.text" to 2,
+        "mahjongcraft.riichi.rule_catalogue.basics.calls.description" to 4,
+        "mahjongcraft.riichi.rule_catalogue.basics.draw.description" to 5,
+        "mahjongcraft.riichi.rule_catalogue.basics.draw.three_player" to 5,
+        "mahjongcraft.riichi.rule_catalogue.basics.match_end.description" to 7,
+        "mahjongcraft.riichi.rule_catalogue.basics.match_end.three_player" to 7,
+        "mahjongcraft.riichi.rule_catalogue.basics.schedule.description" to 7,
+        "mahjongcraft.riichi.rule_catalogue.basics.schedule.three_player" to 7,
+        "mahjongcraft.riichi.rule_catalogue.basics.scoring.three_player" to 5,
+        "mahjongcraft.riichi.rule_catalogue.basics.winning.description" to 4,
+        "mahjongcraft.riichi.rule_catalogue.basics.winning.three_player" to 4,
+        "mahjongcraft.riichi.room.config.field.min_points_to_win.description" to 4,
+        "mahjongcraft.taiwan.rule_catalogue.basics.calls.description" to 4,
+        "mahjongcraft.taiwan.rule_catalogue.basics.flowers.description" to 4,
+        "mahjongcraft.taiwan.rule_catalogue.basics.payment.description" to 4,
+        "mahjongcraft.taiwan.rule_catalogue.basics.ready_declaration.description" to 4,
+        "mahjongcraft.taiwan.rule_catalogue.basics.schedule.description" to 5,
+    )
+
     /** 日麻役滿 showcase translation key 的命名空間前綴。 */
     private val showcasePrefix = "mahjongcraft.riichi.showcase."
 
@@ -107,6 +143,39 @@ class MinecraftLanguageFilesTest {
                 assertTrue(translation.isString, "$locale key $key must be a string")
                 assertTrue(translation.content.isNotBlank(), "$locale key $key must not be blank")
             }
+        }
+    }
+
+    /** 中日文不以句號（。）接句或結尾，每一行都有文字。 */
+    @Test
+    fun `chinese and japanese text has no full stops or blank lines`() {
+        listOf("zh_tw", "zh_cn", "ja_jp").forEach { locale ->
+            loadTranslations(locale).forEach { (key, value) ->
+                val text = assertIs<JsonPrimitive>(value).content
+                assertFalse('。' in text, "$locale key $key must not contain a full stop")
+                assertTrue(text.split('\n').all { it.isNotBlank() }, "$locale key $key must not contain blank lines")
+            }
+        }
+    }
+
+    /** 多句的中日文說明一句一行，每則的行數固定；英文的終局、賽程與返點說明維持一段。 */
+    @Test
+    fun `multi sentence texts keep one sentence per line`() {
+        val expectedLines = mapOf(
+            "zh_tw" to chineseRuleTextLines,
+            "zh_cn" to chineseRuleTextLines,
+            "ja_jp" to japaneseLines,
+        )
+        expectedLines.forEach { (locale, lines) ->
+            val translations = loadTranslations(locale)
+            lines.forEach { (key, count) ->
+                val text = assertIs<JsonPrimitive>(translations[key], "$locale key $key is missing").content
+                assertEquals(count, text.split('\n').size, "$locale key $key line count")
+            }
+        }
+        val english = loadTranslations("en_us")
+        chineseRuleTextLines.keys.forEach { key ->
+            assertFalse('\n' in assertIs<JsonPrimitive>(english[key]).content, "en_us key $key must stay one paragraph")
         }
     }
 

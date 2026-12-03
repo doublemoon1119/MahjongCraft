@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.sound
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
 import kotlin.test.Test
@@ -10,7 +12,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /** 驗證規則動作語音的映射、凍結與安全靜音行為。 */
 class GameActionSoundPresentationRegistryTest {
     /** 內建日麻的立直與自摸應解析至各自語音，拔北語音只登記於三人日麻。 */

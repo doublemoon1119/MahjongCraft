@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -21,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.createThreePlayerRiichiScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.seat
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugAutoNorthDrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugAutoNorthRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -120,7 +119,7 @@ class DebugAutoNorthRiichiRuleModuleTest {
     @Test
     fun `the config round trips through network and persistence formats`() {
         val config = DebugAutoNorthRiichiRuleConfig(ThreePlayerRiichiRuleConfig(redDoraCount = 0, useLocalYaku = true))
-        val debugExtension = DebugMahjongExtension(winRoundContinuationState = DebugWinRoundContinuationState())
+        val debugExtension = DebugMahjongExtension()
 
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
             registerBundledNetworkDtos()

@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -38,7 +38,7 @@ class RoomAdmissionLifecycleTest {
         )
         val rooms = RoomRepositoryImpl(AuthoritativeStateStore())
         rooms.setRoom(room)
-        val allow = AllowRoomParticipantUseCase(rooms, FakeRoomSnapshotRepository())
+        val allow = AllowRoomParticipantUseCase(rooms, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
         assertIs<Outcome.Error<RoomError>>(allow(room.id, ids.first(), null))
         assertEquals(room, rooms.getRoom(room.id))
         assertIs<Outcome.Success<Unit>>(allow(room.id, host, null))
@@ -104,7 +104,7 @@ class RoomAdmissionLifecycleTest {
         rooms.setRoom(room)
         val kick = KickPlayerUseCase(rooms, memberships, snapshots, events)
         val join = JoinRoomUseCase(rooms, memberships, snapshots, events)
-        val allow = AllowRoomParticipantUseCase(rooms, snapshots)
+        val allow = AllowRoomParticipantUseCase(rooms, snapshots, FakeRoomEventPublisher())
         assertIs<Outcome.Success<Unit>>(kick(room.id, host, guest))
         assertEquals(RoomError.ParticipantExcluded(room.id), assertIs<Outcome.Error<RoomError>>(join(room.id, guest)).error)
         assertIs<Outcome.Error<RoomError>>(allow(room.id, guest, guest))

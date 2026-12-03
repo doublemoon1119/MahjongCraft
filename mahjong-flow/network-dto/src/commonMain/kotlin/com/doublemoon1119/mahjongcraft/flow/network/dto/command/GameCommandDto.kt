@@ -18,6 +18,7 @@ sealed interface GameCommandDto {
     /**
      * SubmitRuleDecision 網路 DTO。
      *
+     * @property windowId 提交對象的規則選擇視窗識別碼。
      * @property submission 玩家提交的規則選擇資料。
      */
     @Serializable data class SubmitRuleDecision(val windowId: String, val submission: RuleDecisionSubmissionDto) : GameCommandDto
@@ -67,8 +68,9 @@ sealed interface GameCommandDto {
      * RespondToRobbing 網路 DTO。
      *
      * @property action 玩家選擇的遊戲動作。
+     * @property reactionId 要回應的搶和視窗 UUID 字串。
      */
-    @Serializable data class RespondToRobbing(val action: GameActionDto) : GameCommandDto
+    @Serializable data class RespondToRobbing(val action: GameActionDto, val reactionId: String) : GameCommandDto
 
     /**
      * DeclareExhaustiveDraw 網路 DTO。

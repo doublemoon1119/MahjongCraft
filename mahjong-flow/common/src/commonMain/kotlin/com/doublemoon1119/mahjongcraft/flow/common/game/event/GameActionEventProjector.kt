@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.event
 import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedAction
 import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedActionKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.PublicTileFace
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

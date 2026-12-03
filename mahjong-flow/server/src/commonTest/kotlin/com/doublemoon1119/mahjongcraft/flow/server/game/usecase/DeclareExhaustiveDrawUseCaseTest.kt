@@ -4,13 +4,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
@@ -34,7 +37,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -66,11 +68,23 @@ class DeclareExhaustiveDrawUseCaseTest {
         val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val eventPublisher = FakeGameEventPublisher()
         val useCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher)
+
+        /**
+         * 為倉庫目前的對局排定一般流局結算，再以它作為讀到的對局執行結算。
+         *
+         * @param gameId 對局識別碼。
+         * @return 結算結果。
+         */
+        suspend fun settleScheduled(gameId: Uuid): Outcome<DeclaredExhaustiveDraw, GameError> {
+            val scheduled = checkNotNull(gameRepo.peekGame(gameId)).copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+            gameRepo.setGame(scheduled)
+            return useCase(scheduled)
+        }
     }
 
-    /** 驗證排定的一般流局結算在同一筆寫入中被消耗，重複接續也不會再結算一次。 */
+    /** 驗證排定的一般流局結算在同一筆寫入中換成局末接續，並寫下本局摘要。 */
     @Test
-    fun `test scheduled exhaustive draw is cleared by the settlement`() = runTest {
+    fun `test scheduled exhaustive draw is replaced by the round end decision`() = runTest {
         val fixtures = Fixtures()
         val table = FakeTableStateFactory.create(
             id = gameId,
@@ -79,12 +93,50 @@ class DeclareExhaustiveDrawUseCaseTest {
         )
         fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw))
 
-        assertIs<Outcome.Success<*>>(fixtures.useCase(gameId))
+        assertIs<Outcome.Success<*>>(fixtures.useCase(assertNotNull(fixtures.gameRepo.getGame(gameId))))
 
         val game = assertNotNull(fixtures.gameRepo.getGame(gameId))
-        assertNull(game.pendingTransition)
+        assertEquals(PendingGameTransition.BeginRoundEndDecision, game.pendingTransition)
         assertNotNull(game.roundCompletion)
     }
+
+    /** 驗證不是待結算的同一局時不呼叫規則、不改變對局，回報找不到待結算的對局。 */
+    @Test
+    fun `test a stale or unscheduled settlement leaves the game unchanged`() = runTest {
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand())) + List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
+            config = RiichiRuleConfig(),
+        ).copy(roundSerial = 2)
+        val scheduled = Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw, openingGeneration = 1L)
+        val cases = listOf(
+            "no pending settlement" to (scheduled.copy(pendingTransition = null) to scheduled.copy(pendingTransition = null)),
+            "round end already pending" to (scheduled.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision) to scheduled),
+            "next round" to (scheduled to scheduled.copy(tableState = table.copy(roundSerial = 3))),
+            "next opening" to (scheduled to scheduled.copy(openingGeneration = 2L)),
+            "another match" to (scheduled to scheduled.copy(matchId = Uuid.random())),
+            "choice still open" to (scheduled.copy(pendingRuleDecision = openChoice) to scheduled),
+            "round already over" to (
+                scheduled.copy(tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.players.first().id))))) to scheduled
+                ),
+        )
+        cases.forEach { (label, games) ->
+            val (stored, read) = games
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(stored)
+
+            assertEquals(Outcome.Error(GameError.GameNotFound(gameId)), fixtures.useCase(read), label)
+
+            assertEquals(stored, fixtures.gameRepo.getGame(gameId), label)
+            assertTrue(fixtures.gameRepo.historyDrafts.isEmpty(), label)
+        }
+    }
+
+    /** 一般流局結算前尚未收齊的選擇。 */
+    private val openChoice = PendingRuleDecision.open(
+        step = RuleDecisionStep(stepId = "test:before_draw", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
+        timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW,
+    )
 
     // 十三張萬子立牌 1112345678999m；加入任一種萬子都能和牌。
     private fun tenpaiHand() = FakeHandFactory.create(
@@ -147,7 +199,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.settleScheduled(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(RiichiExhaustiveDrawReason.Normal, assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(result).value.settlement.reason)
@@ -188,7 +240,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.settleScheduled(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -226,7 +278,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.settleScheduled(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -246,7 +298,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val table = FakeTableStateFactory.create(id = gameId, players = players, config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.settleScheduled(gameId)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -270,7 +322,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         fixtures.snapshotRepo.setSnapshot(dealer.id, table.toSnapshot(setOf(dealer.id)))
         fixtures.snapshotRepo.setSnapshot(southId, table.toSnapshot(setOf(southId)))
 
-        fixtures.useCase(gameId)
+        fixtures.settleScheduled(gameId)
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealer.id))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, southId))
@@ -291,7 +343,7 @@ class DeclareExhaustiveDrawUseCaseTest {
             fixtures.snapshotRepo.setSnapshot(player.id, table.toSnapshot(setOf(player.id)))
         }
 
-        fixtures.useCase(gameId)
+        fixtures.settleScheduled(gameId)
 
         val dealerTileIds = dealer.hand.standingTiles.map { it.id }.toSet()
         assertEquals(dealerTileIds, fixtures.gameRepo.getTableState(gameId)!!.publicTileEvidenceIds)
@@ -308,7 +360,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     fun `test declare exhaustive draw fails when game not found`() = runTest {
         val fixtures = Fixtures()
 
-        val result = fixtures.useCase(gameId)
+        val result = fixtures.useCase(Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw))
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)

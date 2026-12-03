@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.RuleDecisionDisplayNameDefinition
 
 /** 擴充登記規則選擇名稱時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RuleDecisionDisplayNameRegistrar {

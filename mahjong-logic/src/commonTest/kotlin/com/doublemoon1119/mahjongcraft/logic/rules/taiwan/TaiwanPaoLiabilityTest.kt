@@ -30,6 +30,12 @@ class TaiwanPaoLiabilityTest {
     /** 預設不採用包牌的規則模組。 */
     private val defaultModule = TaiwanRuleModule(id = "mahjongcraft:taiwan", config = TaiwanRuleConfig())
 
+    /** 底分與每台分數都是 0、開啟包牌的規則。 */
+    private val zeroScoreConfig = TaiwanRuleConfig(paoLiability = true, scoreConfig = TaiwanScoreConfig(baseScore = 0, pointPerTai = 0))
+
+    /** 使用零分設定的規則模組。 */
+    private val zeroScorePaoModule = TaiwanRuleModule(id = "mahjongcraft:taiwan", config = zeroScoreConfig)
+
     /** 已有兩組三元牌副露時，碰或明槓第三種三元牌記下打出者方位。 */
     @Test
     fun `claiming the third dragon meld records liability`() {
@@ -99,6 +105,43 @@ class TaiwanPaoLiabilityTest {
         assertEquals(emptyMap(), tsumo.settlement.paymentReasonIdsByPlayerId)
     }
 
+    /** 零分設定下，別人放槍成立的包牌胡沒有任何付款，也不標示包牌付款原因。 */
+    @Test
+    fun `zero score pao ron by another discarder settles to nothing`() {
+        val table = dragonsTable(liable = true, config = zeroScoreConfig)
+
+        val ron = checkNotNull(zeroScorePaoModule.declareRon(table, table.players[WINNER], winningTile(), table.players[DISCARDER].id))
+
+        assertEquals(0, ron.totalGained)
+        assertEquals(emptyMap(), ron.paymentsByPlayerId)
+        assertEquals(emptyMap(), ron.settlement.paymentReasonIdsByPlayerId)
+    }
+
+    /** 零分設定下，包牌者本人放槍的包牌胡沒有任何付款。 */
+    @Test
+    fun `zero score pao ron by the liable player settles to nothing`() {
+        val table = dragonsTable(liable = true, config = zeroScoreConfig)
+
+        val ron = checkNotNull(zeroScorePaoModule.declareRon(table, table.players[WINNER], winningTile(), table.players[LIABLE].id))
+
+        assertEquals(0, ron.totalGained)
+        assertEquals(emptyMap(), ron.paymentsByPlayerId)
+        assertEquals(emptyMap(), ron.settlement.paymentReasonIdsByPlayerId)
+    }
+
+    /** 零分設定下，包牌自摸不產生 0 元付款，也不標示包牌付款原因。 */
+    @Test
+    fun `zero score pao tsumo settles to nothing`() {
+        val table = dragonsTable(liable = true, config = zeroScoreConfig)
+        val winner = table.players[WINNER]
+
+        val tsumo = checkNotNull(zeroScorePaoModule.declareTsumo(table, winner.copy(hand = winner.hand.copy(lastDrawn = winningTile()))))
+
+        assertEquals(0, tsumo.totalGained)
+        assertEquals(emptyMap(), tsumo.paymentsByPlayerId)
+        assertEquals(emptyMap(), tsumo.settlement.paymentReasonIdsByPlayerId)
+    }
+
     /**
      * 讓玩家碰或明槓一張字牌，取得之後的包牌責任。
      *
@@ -123,11 +166,13 @@ class TaiwanPaoLiabilityTest {
      *
      * @param liable 南家是否帶有包牌責任。
      * @param liabilityHand 包牌責任的牌型。
+     * @param config 桌況使用的規則設定。
      * @return 桌況。
      */
     private fun dragonsTable(
         liable: Boolean,
         liabilityHand: TaiwanPaoHand = TaiwanPaoHand.BIG_DRAGONS,
+        config: TaiwanRuleConfig = TaiwanRuleConfig(paoLiability = true),
     ): TableState {
         val players = Wind.entries.mapIndexed { index, wind ->
             if (index == WINNER) {
@@ -142,7 +187,7 @@ class TaiwanPaoLiabilityTest {
         }
         val table = FakeTableStateFactory.create(
             players = players,
-            config = TaiwanRuleConfig(paoLiability = true),
+            config = config,
             tileWall = TileWall(List(LIVE_TILES) { tile(Tile.Numeric(Tile.Suit.Dot, 9)) }),
         )
         if (!liable) return table

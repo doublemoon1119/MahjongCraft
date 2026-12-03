@@ -1,19 +1,19 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -24,7 +24,7 @@ import kotlin.uuid.Uuid
 /**
  * 在權威交易內開啟、推進與關閉規則選擇視窗的共用步驟。
  *
- * 只計算新的 [Game]，不寫入、不發布。呼叫端在同一筆寫入中一起保存，讓「開窗」「關窗並排定接續」都不會因中途當機而遺失。
+ * 只計算新的 [Game]，不寫入、不發布。呼叫端把桌況、視窗與待完成流程和牌譜事實在同一筆寫入中保存。
  */
 internal object RuleDecisionWindows {
     /**
@@ -62,10 +62,11 @@ internal object RuleDecisionWindows {
     }
 
     /**
-     * 套用規則對收齊視窗的處理：寫入效果，再以新的視窗身分開啟下一步。沒有下一步時關閉視窗並排定接續。
+     * 套用規則對收齊視窗的處理：寫入效果，再以新的視窗身分開啟下一步。沒有下一步時關閉視窗。
      *
-     * - [RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW] 的視窗關閉時排定一般流局結算。
-     *   其他時間點的接續已由開窗前的流程排定，或直接回到一般摸打。
+     * - 視窗關閉後的接續已由開窗前的流程排定（例如 [RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW] 開窗時已掛上一般流局結算），
+     *   或直接回到一般摸打。
+     * - 處理結果讓本局以其他方式結束時，同一筆寫入移除排定的一般流局結算，由結束本局的流程接手。
      * - [RuleDecisionTiming.ROUND_END] 時本局已結算，規則的處理結果不能改變任何玩家的分數。
      * - 處理結果直接成立和牌時，和牌結果寫入 [Game.ruleDecisionWin]，由結束本局的流程取用。
      * - 處理過程中有玩家整理手牌（[TableStepEvent.HandsSorted]）時，啟用自動理牌的玩家依規則牌序整理權威手牌。
@@ -77,7 +78,8 @@ internal object RuleDecisionWindows {
      * @param resolverRegistry 規則提供的選擇流程。
      * @param sortsHand 玩家是否啟用自動理牌。
      * @return 推進或關閉視窗後的對局。
-     * @throws RuleContractViolationException 下一步需要玩家選擇卻沒有時間設定時、本局結算後的選擇改變了分數時，
+     * @throws RuleContractViolationException 下一步需要玩家選擇卻沒有時間設定時、本局結算後的選擇改變了分數時、
+     * 排定一般流局結算時處理結果結束了本局卻仍要求下一步時，
      * 或直接成立的和牌不符合 [RuleDecisionResolution.win] 的條件時。
      */
     fun advance(
@@ -95,11 +97,18 @@ internal object RuleDecisionWindows {
             )
         }
         resolution.win?.let { win -> requireValidWin(game, decision, resolution, win) }
+        val replacesDrawSettlement = game.pendingTransition == PendingGameTransition.SettleExhaustiveDraw &&
+            resolution.tableState.turnPhase is TurnPhase.RoundOver
+        if (replacesDrawSettlement && resolution.nextStep != null) {
+            throw RuleContractViolationException(
+                reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
+                diagnostic = "A rule decision that ends the round before the exhaustive draw settlement cannot ask for another step",
+            )
+        }
         val next = resolution.nextStep?.let { step ->
             requireTimeConfiguration(game, step, module, resolverRegistry)
             PendingRuleDecision.open(step, decision.timing)
         }
-        val settlesDraw = next == null && decision.timing == RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW
         val sortedPlayerIds = resolution.steps.flatMap { step -> step.events.filterIsInstance<TableStepEvent.HandsSorted>() }
             .flatMapTo(mutableSetOf()) { it.playerIds }
             .filterTo(mutableSetOf(), sortsHand)
@@ -115,7 +124,7 @@ internal object RuleDecisionWindows {
         return game.copy(
             tableState = tableState,
             pendingRuleDecision = next,
-            pendingTransition = if (settlesDraw) PendingGameTransition.SettleExhaustiveDraw else game.pendingTransition,
+            pendingTransition = if (replacesDrawSettlement) null else game.pendingTransition,
             ruleDecisionWin = resolution.win?.outcome ?: game.ruleDecisionWin,
         )
     }
@@ -141,7 +150,7 @@ internal object RuleDecisionWindows {
         val valid = game.ruleDecisionWin == null &&
             resolution.nextStep == null &&
             decision.timing != RuleDecisionTiming.ROUND_END &&
-            win.scoreDeltas == players.associate { player -> player.id to (player.score - previousScores.getValue(player.id)) } &&
+            win.scoreDeltas.mapValues { (_, delta) -> delta.toLong() } == players.associate { player -> player.id to (player.score.toLong() - previousScores.getValue(player.id)) } &&
             win.outcome.winnerPlayerIds.all { winnerId ->
                 val lastAction = players.firstOrNull { it.id == winnerId }?.actionHistory?.lastOrNull()
                 lastAction is GameAction.Tsumo || lastAction is GameAction.Ron

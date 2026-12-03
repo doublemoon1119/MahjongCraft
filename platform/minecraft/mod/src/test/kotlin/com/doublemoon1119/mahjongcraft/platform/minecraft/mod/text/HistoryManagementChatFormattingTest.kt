@@ -96,6 +96,7 @@ class HistoryManagementChatFormattingTest {
             diskAfter = HistoryDiskUsage(2048L, 0L, 0L),
             storageAvailable = false,
             recoveryBusy = true,
+            recoveryContinuing = null,
             incrementalSupported = false,
             completed = false,
         )
@@ -115,6 +116,25 @@ class HistoryManagementChatFormattingTest {
             ),
         )
         assertEquals(ChatFormatting.GREEN.color, message.siblings.first { it.string == "2" }.style.color?.value)
+    }
+
+    /** 用完回收上限時，清理報告列出背景會繼續回收。 */
+    @Test
+    fun `cleanup report shows that recovery continues in the background`() {
+        val report = HistoryCleanupReport(
+            removedMatches = 0L,
+            diskBefore = HistoryDiskUsage(4096L, 0L, 0L),
+            diskAfter = HistoryDiskUsage(3072L, 0L, 0L),
+            storageAvailable = false,
+            recoveryBusy = false,
+            recoveryContinuing = true,
+            incrementalSupported = true,
+            completed = true,
+        )
+
+        val entry = historyCleanupReportEntries(report).single { (it.name.contents as? TranslatableContents)?.key == MinecraftConfigCommandKeys.HISTORY_RECOVERY_CONTINUING }
+
+        assertEquals(MinecraftConfigCommandKeys.HISTORY_YES, (entry.displayedValue.contents as? TranslatableContents)?.key)
     }
 
     /**

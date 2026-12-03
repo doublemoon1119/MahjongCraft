@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.room
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import kotlin.uuid.Uuid
 
 /**
  * 保存房間加入限制，不使用目前登記內容重新推算來源。
@@ -21,13 +21,13 @@ fun RoomAdmissionState.toPersistenceDto(): RoomAdmissionPersistenceDto = RoomAdm
  * @return 已驗證的加入限制。
  */
 fun RoomAdmissionPersistenceDto.toDomain(): RoomAdmissionState {
-    val memberEntries = members.map { Uuid.parse(it.playerId) to RoomParticipantIdentity(it.sourceId, Uuid.parse(it.subjectId)) }
-    val excludedEntries = excluded.map { RoomParticipantIdentity(it.sourceId, Uuid.parse(it.subjectId)) to Uuid.parse(it.playerId) }
+    val memberEntries = members.map { parseCanonicalUuid(it.playerId) to RoomParticipantIdentity(it.sourceId, parseCanonicalUuid(it.subjectId)) }
+    val excludedEntries = excluded.map { RoomParticipantIdentity(it.sourceId, parseCanonicalUuid(it.subjectId)) to parseCanonicalUuid(it.playerId) }
     require(memberEntries.distinctBy { it.first }.size == memberEntries.size) { "Duplicate admission member" }
     require(memberEntries.distinctBy { it.second }.size == memberEntries.size) { "Duplicate admission identity" }
     require(excludedEntries.distinctBy { it.first }.size == excludedEntries.size) { "Duplicate excluded identity" }
     return RoomAdmissionState(
-        instanceId = Uuid.parse(instanceId),
+        instanceId = parseCanonicalUuid(instanceId),
         memberIdentities = memberEntries.toMap(),
         excludedParticipants = excludedEntries.toMap(),
     )

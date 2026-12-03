@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionOptionsResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -17,6 +17,8 @@ import kotlin.uuid.Uuid
  * 強制捨牌或一張現有手牌。它不會把無法映射的擴充動作改送成另一種動作。找不到安全候選時
  * 回傳 null，讓呼叫端進入明確錯誤處理。
  *
+ * 只依傳入的桌況與正式啟動後已凍結的規則登記判斷，不讀取資料倉庫，因此呼叫端可以用先前讀到的桌況計算。
+ *
  * @property moduleRegistry 提供本局合法動作與強制捨牌規則的註冊中心。
  * @property actionContextResolver 解析目前玩家操作情境的服務。
  */
@@ -27,7 +29,7 @@ class AutomaticGameCommandResolver(
     /**
      * 依 [state] 為指定玩家選出一個安全的代操作命令。
      *
-     * @param state 目前的權威桌況。
+     * @param state 代操作所依據的桌況。
      * @param playerId 需要代操作的玩家。
      * @return 合法且可映射的命令。沒有安全候選時為 null。
      */
@@ -36,7 +38,7 @@ class AutomaticGameCommandResolver(
         if (context != null) {
             return when (context) {
                 is PlayerActionContext.RobbingReaction ->
-                    resolvePass(state, playerId, GameCommand::RespondToRobbing)
+                    resolvePass(state, playerId) { action -> GameCommand.RespondToRobbing(action, context.pending.id) }
 
                 is PlayerActionContext.DiscardReaction ->
                     resolvePass(state, playerId) { action -> GameCommand.RespondToDiscard(action, context.pending.id) }

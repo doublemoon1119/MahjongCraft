@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
@@ -44,10 +45,10 @@ fun buildRoundResultChatMessage(
     exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
     playerDisplayName: ((Uuid, Boolean) -> String)? = null,
 ): Component {
-    val orderedAiPlayerIds = result.players.filter { it.isAi }.sortedBy { it.seatIndex }.map { Uuid.parse(it.playerId) }
+    val orderedAiPlayerIds = result.players.filter { it.isAi }.sortedBy { it.seatIndex }.map { parseCanonicalUuid(it.playerId) }
     val details: MutableComponent = Component.empty()
     result.players.sortedBy { it.currentRank }.forEachIndexed { index, player ->
-        val playerId = Uuid.parse(player.playerId)
+        val playerId = parseCanonicalUuid(player.playerId)
         if (index > 0) details.append(Component.literal("\n"))
         details.append(
             Component.translatable(
@@ -122,8 +123,8 @@ private fun rankChangeSymbol(previousRank: Int, newRank: Int): String = when {
  * @param newSnapshot 結束對局的可見桌況。
  * @param aiPlayerIds 由 AI 操控的玩家。
  * @param module 提供權威排名排序的規則模組。
- * @param playerDisplayName 選用的玩家名稱解析。
  * @param historyCommand 選用的本地歷史畫面開啟命令，不以保存完成為前提。
+ * @param playerDisplayName 選用的玩家名稱解析。
  * @return 不是對局結束事件時回傳 null，代表呼叫端不需要顯示任何訊息。
  */
 fun buildMatchResultChatMessage(

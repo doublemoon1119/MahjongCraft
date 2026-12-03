@@ -5,9 +5,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.GameActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.GameCommandDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDomain
@@ -32,11 +34,10 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.DtoDefinition
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.RoomSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.TableStateSnapshotDto
@@ -48,7 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.base.toSnapshot
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.config.GameLength
@@ -97,6 +98,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -164,7 +166,7 @@ class DtoRoundTripTest {
             GameCommand.RespondToDiscard(GameAction.Ron(tileId), tileId),
             GameCommand.RespondToDiscard(GameAction.Pon(tileId, selectedTileIds), Uuid.random(), selectedTileIds),
             GameCommand.RespondToDiscard(RIICHI_GAME_ACTION, Uuid.random(), selectedTileIds),
-            GameCommand.RespondToRobbing(GameAction.Pass),
+            GameCommand.RespondToRobbing(GameAction.Pass, Uuid.random()),
             GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai),
         )
 
@@ -172,6 +174,20 @@ class DtoRoundTripTest {
             val encoded = json.encodeToString(GameCommandDto.serializer(), command.toDto(registries))
             val decoded = json.decodeFromString(GameCommandDto.serializer(), encoded).toDomain(registries)
             assertEquals(command, decoded, "GameCommand round-trip failed for $command")
+        }
+    }
+
+    /** 內建規則的立直與台麻聽牌指令只接受標準寫法的牌 ID，大寫或沒有連字號的寫法會被拒絕。 */
+    @Test
+    fun `test bundled extension commands reject non-canonical tile IDs`() {
+        val tileId = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
+        listOf(GameCommand.Extension(RiichiGameCommand(tileId)), GameCommand.Extension(TaiwanDeclareReadyCommand(tileId))).forEach { command ->
+            val encoded = json.encodeToString(GameCommandDto.serializer(), command.toDto(registries))
+            assertEquals(command, json.decodeFromString(GameCommandDto.serializer(), encoded).toDomain(registries))
+            listOf(tileId.toString().uppercase(), tileId.toHexString()).forEach { alias ->
+                val aliased = json.decodeFromString(GameCommandDto.serializer(), encoded.replace(tileId.toString(), alias))
+                assertFailsWith<IllegalArgumentException>("$command with $alias") { aliased.toDomain(registries) }
+            }
         }
     }
 
@@ -385,6 +401,7 @@ class DtoRoundTripTest {
             actorId = player.id.toString(),
             action = GameAction.Draw.toDto(registries),
             snapshot = snapshot.toDto(registries),
+            revision = 42L,
             aiPlayerIds = listOf(Uuid.random().toString()),
             historyMatchId = Uuid.random().toString(),
         )
@@ -409,6 +426,9 @@ class DtoRoundTripTest {
         )
         val encodedRoom = json.encodeToString(RoomUpdatePayloadDto.serializer(), roomPayload)
         assertEquals(roomPayload, json.decodeFromString(RoomUpdatePayloadDto.serializer(), encodedRoom))
+        val updatedPayload = roomPayload.copy(event = RoomUpdateEventDto.Updated)
+        val encodedUpdated = json.encodeToString(RoomUpdatePayloadDto.serializer(), updatedPayload)
+        assertEquals(updatedPayload, json.decodeFromString(RoomUpdatePayloadDto.serializer(), encodedUpdated))
     }
 
     @Test
@@ -419,6 +439,7 @@ class DtoRoundTripTest {
         val gamePayload = GameSnapshotSyncPayloadDto(
             gameId = gameSnapshot.id.toString(),
             snapshot = gameSnapshot.toDto(registries),
+            revision = 43L,
             aiPlayerIds = listOf(Uuid.random().toString()),
             handReadinessAnalysis = HandReadinessAnalysisDto(
                 ruleModuleId = "mahjongcraft:riichi",

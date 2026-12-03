@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
 import net.neoforged.neoforge.event.level.BlockEvent
 import net.neoforged.neoforge.event.level.ChunkEvent
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent
 import net.neoforged.neoforge.event.server.ServerStartedEvent
 import net.neoforged.neoforge.event.server.ServerStoppedEvent
 import net.neoforged.neoforge.event.server.ServerStoppingEvent
@@ -43,6 +44,11 @@ object NeoForgeServerEvents : ServerEvents {
 
     /** 玩家破壞的方塊移除後的處理。 */
     private val afterBreakListeners = CopyOnWriteArrayList<(ServerLevel, ServerPlayer, BlockPos, BlockState, BlockEntity?) -> Unit>()
+
+    /** NeoForge 的 [ServerAboutToStartEvent] 在 `initServer` 內、`loadLevel` 之前觸發，早於維度建立。 */
+    override fun onServerAboutToStart(listener: (MinecraftServer) -> Unit) {
+        listen<ServerAboutToStartEvent> { listener(it.server) }
+    }
 
     override fun onServerStarted(listener: (MinecraftServer) -> Unit) {
         listen<ServerStartedEvent> { listener(it.server) }

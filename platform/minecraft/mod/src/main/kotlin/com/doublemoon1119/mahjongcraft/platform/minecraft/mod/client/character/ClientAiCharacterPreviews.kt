@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSource
 import net.minecraft.ReportedException
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics

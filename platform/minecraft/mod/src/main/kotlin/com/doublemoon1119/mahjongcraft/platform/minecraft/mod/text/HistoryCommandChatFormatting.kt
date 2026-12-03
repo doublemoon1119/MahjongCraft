@@ -277,13 +277,14 @@ private fun historyCleanupPreviewEntries(preview: HistoryCleanupPreview): List<C
  * @param report 已完成或部分完成的清理結果。
  * @return 實際磁碟與回收狀態欄位。
  */
-private fun historyCleanupReportEntries(report: HistoryCleanupReport): List<ConfigPresentationEntry> = listOf(
+internal fun historyCleanupReportEntries(report: HistoryCleanupReport): List<ConfigPresentationEntry> = listOf(
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_REMOVED_MATCHES), Component.literal(report.removedMatches.toString())),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_DISK_BEFORE), Component.literal(report.diskBefore?.let(::formatDiskUsage) ?: "—")),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_DISK_AFTER), Component.literal(report.diskAfter?.let(::formatDiskUsage) ?: "—")),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_NET_DISK_CHANGE), Component.literal(formatSignedBytes(netDiskChange(report.diskBefore, report.diskAfter)))),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_STORAGE_AVAILABLE_RESULT), booleanText(report.storageAvailable)),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_RECOVERY_BUSY), booleanText(report.recoveryBusy)),
+    ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_RECOVERY_CONTINUING), booleanText(report.recoveryContinuing)),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_INCREMENTAL_SUPPORTED), booleanText(report.incrementalSupported)),
 )
 

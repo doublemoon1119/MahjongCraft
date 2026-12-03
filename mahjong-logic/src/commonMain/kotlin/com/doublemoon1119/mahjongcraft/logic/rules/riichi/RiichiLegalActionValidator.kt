@@ -109,7 +109,8 @@ class RiichiLegalActionValidator(
             !isRiichi &&
             isMenzen &&
             player.score >= RIICHI_STICK_POINTS &&
-            tableState.tileWall.remainingCount >= tableState.playerCount
+            tableState.tileWall.remainingCount >= tableState.playerCount &&
+            tableState.riichiPotHasRoomForStick()
         ) {
             val result = shantenCalculator.calculate(
                 hand = handWithIncoming,

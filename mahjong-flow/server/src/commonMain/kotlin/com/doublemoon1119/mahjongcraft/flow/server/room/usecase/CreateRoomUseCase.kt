@@ -2,10 +2,9 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
@@ -85,14 +84,11 @@ class CreateRoomUseCase(
         if (outcome is Outcome.Success) {
             val newRoom = outcome.value
 
-            // 2. 同步給所有正在觀察的玩家
-            val observers = snapshotRepository.getAllObservers(roomId)
-            observers.forEach { observerId ->
-                snapshotRepository.setSnapshot(observerId, newRoom.toSnapshot(observerId))
-            }
+            // 2. 確認房間仍是這次的結果，替房主與既有觀察者寫入快照
+            val written = RoomSnapshotPublication.write(newRoom, snapshotRepository, publishedRoom = { authoritativeStateStore.state.value.rooms[it] })
 
-            // 3. 發送創建房間通知
-            eventPublisher.publishJoin(roomId, hostId, hostId, JoinReason.Created)
+            // 3. 房主的快照寫入後發送創建房間通知
+            if (hostId in written) eventPublisher.publishJoin(roomId, hostId, hostId, JoinReason.Created)
         }
 
         return outcome

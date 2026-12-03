@@ -1,5 +1,9 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.InstanceSaveExclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugPreviewCleanupQueue
 import net.minecraft.server.level.ServerLevel
@@ -8,9 +12,12 @@ import net.minecraft.world.entity.Entity
 /**
  * 集中保管所有 debug 預覽指令排定的臨時 entity 清除工作。
  *
- * 每個子指令的動畫總時長各不相同，呼叫端各自算好自己那套動畫（含收尾緩衝）實際播完的時刻後呼叫
- * [schedule]。純記憶體佇列，不寫進世界存檔：這些本來就是全新生成、不影響任何真實對局狀態的臨時
- * entity，伺服器重啟後這批清除排程單純消失，頂多留下沒清乾淨的臨時裝飾牌，不影響任何遊戲邏輯。
+ * 每個子指令的動畫總時長各不相同，呼叫端各自算好自己那套動畫（含收尾緩衝）實際播完的時刻後呼叫 [schedule]。
+ *
+ * 登記做兩件事：
+ * - 排定到期時移除這些 entity。排程只在記憶體中，不寫進世界存檔，伺服器重啟後就消失。
+ * - 把這些實例排除在區塊保存之外（[InstanceSaveExclusion]），重開後不會留下沒有排程的預覽。它們借用正式型別，排除只套用到
+ *   登記的實例，正式生成的同型 entity 照常保存。
  *
  * 佇列由本類別獨佔，各 command family 只透過 [schedule] 排入工作，避免 child command 反向依賴 debug
  * root 才能清除自己生成的 entity。
@@ -31,7 +38,7 @@ class DebugPreviewEntityLifecycle {
     }
 
     /**
-     * 排定 [entities] 在 [endGameTime]（[world] 的絕對 game time）到期時自動清除。
+     * 排定 [entities] 在 [endGameTime]（[world] 的絕對 game time）到期時自動清除，並把它們排除在區塊保存之外。
      *
      * @param world 提供絕對 game time 的世界。
      * @param endGameTime 清除工作的到期 game time。
@@ -42,6 +49,7 @@ class DebugPreviewEntityLifecycle {
         endGameTime: Long,
         entities: List<Entity>,
     ) {
+        entities.forEach { (it as? InstanceSaveExclusion)?.excludeFromSave() }
         cleanupQueue.schedule(
             endGameTime = endGameTime,
             currentGameTime = { world.gameTime },

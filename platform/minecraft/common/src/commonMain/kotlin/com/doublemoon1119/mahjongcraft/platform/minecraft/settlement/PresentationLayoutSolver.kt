@@ -1,5 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAlignment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationContainerStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
+
 /**
  * 宣告式結算版面的量測與配置。
  *

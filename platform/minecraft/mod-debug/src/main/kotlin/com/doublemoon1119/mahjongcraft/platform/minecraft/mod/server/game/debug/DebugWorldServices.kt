@@ -1,0 +1,64 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.DebugStressCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAttachmentKey
+
+/**
+ * 開發工具在一個存檔中使用的伺服器端服務，附加在 [WorldRuntime] 上。
+ *
+ * 每次開啟存檔時在這次存檔的容器中建立一組，以 [KEY] 附加；debug 指令執行時從這裡取得各子指令的處理物件。
+ *
+ * @property historyGeneration 隔離的牌譜生成。
+ * @property scenario `scenario` 子指令的處理。
+ * @property animation 自由 entity 動畫子指令的處理。
+ * @property presentation 演出預覽子指令的處理。
+ * @property text 訊息排版預覽子指令的處理。
+ * @property decision 玩家決策互動預覽子指令的處理。
+ * @property progression 終局推進預覽子指令的處理。
+ * @property round 換局推進子指令的處理。
+ * @property room 指定座位開局子指令的處理。
+ * @property history 隔離歷史生成子指令的處理。
+ * @property stress 壓力測試子指令的處理。
+ * @property seatedParticipant 已入座外部角色驗證情境的處理。
+ * @property stressController 壓力測試的 tick 推進與停止時的清理。
+ * @property entityLifecycle 臨時 entity 的到期清除。
+ */
+internal class DebugWorldServices(
+    val historyGeneration: HistoryGenerationController,
+    val scenario: DebugScenarioCommand,
+    val animation: DebugAnimationCommand,
+    val presentation: DebugPresentationCommand,
+    val text: DebugTextCommand,
+    val decision: DebugDecisionCommand,
+    val progression: DebugProgressionCommand,
+    val round: DebugRoundCommand,
+    val room: DebugRoomCommand,
+    val history: DebugHistoryCommand,
+    val stress: DebugStressCommand,
+    val seatedParticipant: DebugSeatedParticipantCommand,
+    val stressController: StressTestController,
+    val entityLifecycle: DebugPreviewEntityLifecycle,
+) {
+    /** 附加在 [WorldRuntime] 上的鍵。 */
+    companion object {
+        /** 開發工具服務組的鍵。 */
+        val KEY: WorldRuntimeAttachmentKey<DebugWorldServices> = WorldRuntimeAttachmentKey("mahjongcraft:debug")
+    }
+}

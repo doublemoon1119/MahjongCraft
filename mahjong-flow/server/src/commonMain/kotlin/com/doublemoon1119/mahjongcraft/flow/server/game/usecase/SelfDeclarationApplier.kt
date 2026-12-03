@@ -20,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionDecision
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionPhase
-import com.doublemoon1119.mahjongcraft.logic.table.layout.resolveTransitionValidated
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.resolveTransitionValidated
 import kotlin.uuid.Uuid
 
 /**
@@ -70,8 +70,8 @@ internal object SelfDeclarationApplier {
      * @param declarerId 宣告槓牌的玩家 ID。
      * @param kanAction 本次暗槓或加槓動作。
      * @param incomingTile 觸發本次槓牌的牌張。
-     * @param componentRegistry 解析及驗證補牌組件的正式定義。
      * @param module 對局採用的規則模組。
+     * @param componentRegistry 解析及驗證補牌組件的正式定義。
      * @return 已套用的動作與補牌結果，或規則拒絕結果。
      */
     fun apply(
@@ -243,8 +243,8 @@ internal object SelfDeclarationApplier {
      * @param state 尚未套用本次動作的權威桌況。
      * @param declarerId 宣告動作的玩家 ID。
      * @param action 本次移出手牌的擴充動作。
-     * @param componentRegistry 解析及驗證補牌組件的正式定義。
      * @param module 對局採用的規則模組。
+     * @param componentRegistry 解析及驗證補牌組件的正式定義。
      */
     fun applyTileSetAside(
         state: TableState,
@@ -308,8 +308,8 @@ internal object SelfDeclarationApplier {
      * @param candidateState 已套用副露、尚未補牌的候選桌況。
      * @param actorPlayerId 執行動作的玩家 ID。
      * @param action 已套用的動作。
-     * @param componentRegistry 解析及驗證補牌組件的正式定義。
      * @param module 對局採用的規則模組。
+     * @param componentRegistry 解析及驗證補牌組件的正式定義。
      */
     fun applySupplementalDraw(
         originalState: TableState,

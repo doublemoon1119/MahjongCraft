@@ -1,11 +1,15 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobbyInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
@@ -30,7 +34,7 @@ class MahjongLobbyInfoPresenter(
     private val locations: TableLocationRegistry,
     private val spawnGateway: EntitySpawnGateway,
     private val moduleRegistry: MahjongModuleRegistry,
-) {
+) : TableWorldEntityClearer {
     /**
      * 建立或更新指定桌子的提示實體，並清除該桌多餘的重複實體。
      *
@@ -67,9 +71,18 @@ class MahjongLobbyInfoPresenter(
     fun clear(tableId: Uuid): Int {
         val location = locations.get(tableId)?.location ?: return 0
         val world = resolveWorld(location) ?: return 0
-        val controllerPos = BlockPos(location.x, location.y, location.z)
-        return findAll(world, tableId, controllerPos).onEach(MahjongLobbyInfoEntity::discard).size
+        return clearIn(world, tableId, BlockPos(location.x, location.y, location.z))
     }
+
+    /**
+     * 以明確的世界與桌位移除這張桌子的提示實體，不經位置索引。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的提示實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = findAll(world, tableId, controllerPos).onEach(MahjongLobbyInfoEntity::discard).size
 
     /**
      * 找出控制方塊附近且登記為指定桌子的提示實體。

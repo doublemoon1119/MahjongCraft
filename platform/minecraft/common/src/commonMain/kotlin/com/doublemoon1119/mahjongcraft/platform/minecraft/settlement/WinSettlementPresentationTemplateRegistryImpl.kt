@@ -1,7 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRuleTemplateBindingDefinition
 /** 記憶體 registry 實作。 */
 class WinSettlementPresentationTemplateRegistryImpl : WinSettlementPresentationTemplateRegistry {
     /** 依完整模板 key 保存的結算模板。 */

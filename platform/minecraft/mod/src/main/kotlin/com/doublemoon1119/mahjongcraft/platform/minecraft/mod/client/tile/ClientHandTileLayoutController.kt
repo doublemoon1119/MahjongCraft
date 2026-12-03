@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -244,13 +245,13 @@ class ClientHandTileLayoutController(
      * @param payload 線路資料。
      */
     fun receive(payload: PrivateHandOrderPayloadDto) {
-        timelines.getOrPut(Uuid.parse(payload.tableId)) { PrivateHandOrderTimeline() }.add(
+        timelines.getOrPut(parseCanonicalUuid(payload.tableId)) { PrivateHandOrderTimeline() }.add(
             entry = PrivateHandOrderEntry(
                 effectiveAt = payload.effectiveGameTime,
                 order = PrivateHandOrder(
-                    standing = payload.standingTileIds.map { id -> id?.let(Uuid::parse) },
-                    drawnId = payload.drawnTileId?.let(Uuid::parse),
-                    unsortedIds = payload.unsortedTileIds.map(Uuid::parse),
+                    standing = payload.standingTileIds.map { id -> id?.let(::parseCanonicalUuid) },
+                    drawnId = payload.drawnTileId?.let(::parseCanonicalUuid),
+                    unsortedIds = payload.unsortedTileIds.map(::parseCanonicalUuid),
                 ),
             ),
         )

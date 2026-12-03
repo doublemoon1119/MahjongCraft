@@ -2,11 +2,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
+import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -27,7 +30,8 @@ import kotlin.uuid.Uuid
  * - 目標玩家不在線或沒有可見快照時不送出。後續同步可取得最新狀態，但不補發這次動作事件。
  * - 對局結束時，場次參與者與記錄決策在交付前依已發布的權威狀態記下一次，不受個別封包是否送出影響。
  *
- * @property gameSnapshotRepository 玩家可見的對局快照來源。
+ * @property gameSnapshotRepository 已登記的對局觀察者。只用來判斷收件人是否觀察這場對局，送出的桌況不取自這裡。
+ * @property visibilityPolicy 依收件人裁切桌況的觀看政策，與主動同步使用同一個。
  * @property tableStateDelivery 統一檢查桌子來源並序列化桌況封包交付的邊界。
  * @property authoritativeStateStore 讀取仍存在的權威對局與歷史記錄資格。
  * @property serverHolder 目前伺服器與有效收件玩家。
@@ -39,6 +43,7 @@ import kotlin.uuid.Uuid
  */
 class GameEventPublisherImpl(
     private val gameSnapshotRepository: GameSnapshotRepository,
+    private val visibilityPolicy: GameVisibilityPolicy,
     private val tableStateDelivery: TableStateDelivery,
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val serverHolder: ServerHolder,
@@ -71,6 +76,37 @@ class GameEventPublisherImpl(
         )
     }
 
+    /**
+     * 依同一份權威狀態產生送給 [targetPlayerId] 的對局更新。
+     *
+     * 桌況與版本從 [state] 現算，和主動同步使用同一組版本；快照倉庫的內容可能落後於權威狀態。
+     *
+     * @param state 目前的權威狀態。
+     * @param gameId 對局識別碼。
+     * @param targetPlayerId 收件玩家。
+     * @param actorId 本次動作的執行者。
+     * @param action 已完成的權威動作。
+     * @return 對局更新。對局不存在時為 null。
+     */
+    internal fun gameUpdatePayload(
+        state: AuthoritativeStateSnapshot,
+        gameId: Uuid,
+        targetPlayerId: Uuid,
+        actorId: Uuid,
+        action: GameAction,
+    ): GameUpdatePayloadDto? {
+        val game = state.games[gameId] ?: return null
+        return GameUpdatePayloadDto(
+            gameId = gameId.toString(),
+            actorId = actorId.toString(),
+            action = action.toDto(networkRegistries),
+            snapshot = visibilityPolicy.snapshotFor(game, targetPlayerId).toDto(networkRegistries),
+            revision = state.gameRevisions.getValue(gameId),
+            aiPlayerIds = game.aiPlayerIds.map(Uuid::toString),
+            historyMatchId = game.takeIf { action is GameAction.MatchEnded }?.matchId?.toString(),
+        )
+    }
+
     /** 使用呼叫端捕捉的同一張桌子來源票據發布對局事件。 */
     private suspend fun publish(
         ticket: TableStateTicket,
@@ -83,26 +119,15 @@ class GameEventPublisherImpl(
             ticket = ticket,
             prepare = {
                 val player = serverHolder.findPlayer(targetPlayerId) ?: return@prepareAndSend null
-                val snapshot = gameSnapshotRepository.getSnapshot(gameId, targetPlayerId) ?: return@prepareAndSend null
-                val game = authoritativeStateStore.getGame(gameId) ?: return@prepareAndSend null
-                val endedGame = game.takeIf { action is GameAction.MatchEnded }
-                val aiPlayerIds = game.aiPlayerIds
-                playerIdentities.send(targetPlayerId, snapshot.players.map { it.id }.filterNot { it in aiPlayerIds })
-                PreparedGameUpdate(
-                    player = player,
-                    matchId = game.matchId,
-                    payload = GameUpdatePayloadDto(
-                        gameId = gameId.toString(),
-                        actorId = actorId.toString(),
-                        action = action.toDto(networkRegistries),
-                        snapshot = snapshot.toDto(networkRegistries),
-                        aiPlayerIds = aiPlayerIds.map(Uuid::toString),
-                        historyMatchId = endedGame?.matchId?.toString(),
-                    ),
-                )
+                gameSnapshotRepository.getSnapshot(gameId, targetPlayerId) ?: return@prepareAndSend null
+                val state = authoritativeStateStore.state.value
+                val game = state.games[gameId] ?: return@prepareAndSend null
+                val payload = gameUpdatePayload(state, gameId, targetPlayerId, actorId, action) ?: return@prepareAndSend null
+                playerIdentities.send(targetPlayerId, payload.snapshot.players.map { parseCanonicalUuid(it.id) }.filterNot { it in game.aiPlayerIds })
+                PreparedGameUpdate(player = player, matchId = game.matchId, payload = payload)
             },
             send = { prepared ->
-                characterSnapshots.sendAuthorized(prepared.player, gameId, prepared.matchId, prepared.payload.snapshot.players.map { Uuid.parse(it.id) }.toSet())
+                characterSnapshots.sendAuthorized(prepared.player, gameId, prepared.matchId, prepared.payload.snapshot.players.map { parseCanonicalUuid(it.id) }.toSet())
                 MahjongChannels.gameUpdate.sendTo(prepared.player, json, prepared.payload)
             },
         )

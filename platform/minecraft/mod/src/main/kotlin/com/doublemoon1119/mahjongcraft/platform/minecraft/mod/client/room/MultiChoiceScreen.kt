@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.VerticalScrollbar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
@@ -31,7 +31,7 @@ import org.lwjgl.glfw.GLFW
  * @param fieldName 欄位名稱翻譯鍵。
  * @property fieldDescriptionKey 欄位說明翻譯鍵，指向標題時顯示。
  * @property editor 多選欄位的可選項目與數量限制。
- * @param initialSelection 開啟畫面時的選取快照。
+ * @param initialSelection 開啟畫面時的選取快照。不在 [editor] 選項中的項目不帶入。
  * @property onApply 按下完成時以選取結果呼叫。由呼叫端寫回草稿並返回。
  */
 internal class MultiChoiceScreen(
@@ -43,7 +43,7 @@ internal class MultiChoiceScreen(
     private val onApply: (Set<String>) -> Unit,
 ) : MahjongScreen(Component.translatable(fieldName)) {
     /** 只在子畫面內修改的選取草稿。 */
-    private val selected = initialSelection.toMutableSet()
+    private val selected = MultiChoiceSelection.initial(current = initialSelection, editor = editor).toMutableSet()
 
     /** 選項清單的捲動位置。 */
     private val scroll = ScrollState()
@@ -182,6 +182,11 @@ internal class MultiChoiceScreen(
             return true
         }
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    }
+
+    /** 結束選項清單的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        scroll.endDrag()
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {

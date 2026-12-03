@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.Headl
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
@@ -84,6 +85,56 @@ class StressTestEnvironmentTest {
             environment.closeAndDelete()
         }
         assertFalse(path.exists(), "Encoding only must not create a database file.")
+    }
+
+    /** 放棄只編碼的環境時，背景工作立即停止：之後產生的待寫事件不再被編碼移除。 */
+    @Test
+    fun `abandoning stops the encoding work`() = runBlocking {
+        val environment = assertNotNull(factory().openAt(databasePath(), StressHistoryMode.ENCODE))
+        try {
+            environment.abandon()
+            environment.abandon()
+            val runtime = HeadlessFlowHistoryRuntime.create(
+                scenario = HeadlessHistoryScenario.RIICHI_EAST,
+                registries = bundledHeadlessHistoryRegistries(),
+                store = environment.store,
+                decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
+            )
+            repeat(RUNNING_STEPS) { runtime.step() }
+            delay(500.milliseconds)
+
+            assertTrue(environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty())
+        } finally {
+            environment.closeAndDelete()
+        }
+    }
+
+    /** 放棄寫進資料庫的環境時，寫入器的 session 結束並解除連線，檔案保留；之後仍可由刪除流程清掉。 */
+    @Test
+    fun `abandoning releases the stress database`() = runBlocking {
+        val path = databasePath()
+        val environment = assertNotNull(factory().openAt(path, StressHistoryMode.WRITE))
+        try {
+            environment.abandon()
+
+            assertTrue(environment.historyFailed(), "An abandoned stress database must no longer be connected.")
+            assertTrue(path.exists(), "Abandoning must keep the database file.")
+        } finally {
+            environment.closeAndDelete()
+        }
+        assertFalse(path.exists(), "Deleting the stress environment must remove its database file.")
+    }
+
+    /** 資料庫無法開啟時回傳 null，檔案保留原內容，不被刪除。 */
+    @Test
+    fun `a database that cannot be opened is kept`() = runBlocking {
+        val path = databasePath()
+        Files.createDirectories(path.parent)
+        Files.writeString(path, NOT_A_DATABASE)
+
+        assertNull(factory().openAt(path, StressHistoryMode.WRITE))
+
+        assertEquals(NOT_A_DATABASE, Files.readString(path))
     }
 
     /** 不記錄模式下，對局不產生任何待寫事件。 */
@@ -180,20 +231,6 @@ class StressTestEnvironmentTest {
     /** @return 新建暫存資料夾中的資料庫路徑。此時尚未建立資料庫檔案。 */
     private fun databasePath(): Path = createTempDirectory("mahjongcraft-stress-test-").resolve("stress-test-history.sqlite")
 
-    /** @return 使用內建規則、測試排程器與獨立位置索引的環境工廠。 */
-    private fun factory(): StressTestEnvironmentFactory {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        return StressTestEnvironmentFactory(
-            registries = bundledPersistenceRegistries(),
-            dispatchers = TestDispatchers,
-            moduleRegistry = moduleRegistry,
-            locations = TableLocationRegistry(),
-            presentationNotes = ReplayPresentationNotes.NONE,
-            tilePresentationResolver = HistoryTilePresentationResolverImpl(moduleRegistry, bundledCoreExtensionRegistries().componentRegistry),
-            failureReporter = AuthoritativeStateFailureReporter.NONE,
-        )
-    }
-
     /** 測試使用的 dispatcher 集合。 */
     private object TestDispatchers : CoroutineDispatchers {
         override val default: CoroutineDispatcher = Dispatchers.Default
@@ -203,8 +240,8 @@ class StressTestEnvironmentTest {
         override val aiDecisionParallelism = 1
     }
 
-    /** 測試推進與待寫佇列的控制數值。 */
-    private companion object {
+    /** 測試推進與待寫佇列的控制數值，以及共用的環境工廠。 */
+    internal companion object {
         /** 待寫事件超過這個數量時等待背景工作追上。 */
         const val BACKLOG_PAUSE = 64
 
@@ -213,6 +250,23 @@ class StressTestEnvironmentTest {
 
         /** 完整對局使用的固定種子。第 n 場使用此值加 n。 */
         const val MATCH_SEED = 1
+
+        /** 不是 SQLite 資料庫的檔案內容。 */
+        const val NOT_A_DATABASE = "this is not a database, it is long enough to fill the sqlite header area of the file"
+
+        /** @return 使用內建規則、測試排程器與獨立位置索引的環境工廠。 */
+        internal fun factory(): StressTestEnvironmentFactory {
+            val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+            return StressTestEnvironmentFactory(
+                registries = bundledPersistenceRegistries(),
+                dispatchers = TestDispatchers,
+                moduleRegistry = moduleRegistry,
+                locations = TableLocationRegistry(),
+                presentationNotes = ReplayPresentationNotes.NONE,
+                tilePresentationResolver = HistoryTilePresentationResolverImpl(moduleRegistry, bundledCoreExtensionRegistries().componentRegistry),
+                failureReporter = AuthoritativeStateFailureReporter.NONE,
+            )
+        }
     }
 
     /**

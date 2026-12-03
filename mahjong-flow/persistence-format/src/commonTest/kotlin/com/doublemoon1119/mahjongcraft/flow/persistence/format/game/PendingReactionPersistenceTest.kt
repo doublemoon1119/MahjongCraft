@@ -110,6 +110,7 @@ class PendingReactionPersistenceTest {
                 PendingFollowUpDraw(Uuid.random(), DrawSource.LiveWall),
                 PendingFollowUpDraw(Uuid.random(), DrawSource.Supplemental(kanAction)),
             ),
+            id = Uuid.random(),
         )
 
         val encoded = json.encodeToString(

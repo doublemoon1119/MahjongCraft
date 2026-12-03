@@ -1,15 +1,19 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
-import com.doublemoon1119.mahjongcraft.logic.base.PublicHandOrder
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
@@ -41,7 +45,8 @@ import kotlin.uuid.toJavaUuid
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
     private val serverHolder: ServerHolder,
-) : MahjongPlayerAreaPresenter {
+) : MahjongPlayerAreaPresenter,
+    TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
 
     /**
@@ -325,9 +330,18 @@ class EntityMahjongPlayerAreaPresenter(
      * @param tableLocation 桌子位置。
      * @return 移除的管理中牌 entity 數量。
      */
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
-        val tiles = findManagedTiles(world, tableId, tableLocation.toBlockPos())
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
+        val tiles = findManagedTiles(world, tableId, controllerPos)
         tiles.forEach(MahjongTileEntity::discard)
         return tiles.size
     }

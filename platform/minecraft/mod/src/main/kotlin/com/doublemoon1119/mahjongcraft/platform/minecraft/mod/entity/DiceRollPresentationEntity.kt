@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.nbt.CompoundTag
@@ -23,7 +24,7 @@ class DiceRollPresentationEntity(
 ) : MahjongEntity(type, world) {
     /** 所屬麻將桌。未完成設定或資料損壞時為 `null`。 */
     val managedTableId: Uuid?
-        get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+        get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
 
     /** 本次擲骰的最終點數，依投擲順序排列。 */
     val points: List<Int>

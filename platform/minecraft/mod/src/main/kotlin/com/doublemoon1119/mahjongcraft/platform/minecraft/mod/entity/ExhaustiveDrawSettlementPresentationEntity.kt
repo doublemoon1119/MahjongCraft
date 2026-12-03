@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.nbt.CompoundTag
@@ -25,7 +26,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
 
     /** 所屬麻將桌。 */
     override val managedTableId: Uuid?
-        get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+        get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
 
     /** 舞台開始的絕對遊戲時間。 */
     val startGameTime: Long get() = entityData[START_GAME_TIME]

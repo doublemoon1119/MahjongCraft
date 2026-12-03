@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.showcase
 
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 /** [WinCelebrationShowcaseRegistry] 的記憶體實作。 */
 class WinCelebrationShowcaseRegistryImpl : WinCelebrationShowcaseRegistry {
     /** 依 cue key 保存的胡牌演出定義。 */

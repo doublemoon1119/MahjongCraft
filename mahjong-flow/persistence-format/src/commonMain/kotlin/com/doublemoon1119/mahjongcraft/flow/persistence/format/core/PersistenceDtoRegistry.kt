@@ -1,11 +1,14 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.core
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceConverter
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceDtoConverter
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.PersistenceDtoDefinition
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceDtoRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlin.reflect.KClass
-
 /**
  * 開放領域介面與 persistence DTO 之間的 type key 註冊表。
  *

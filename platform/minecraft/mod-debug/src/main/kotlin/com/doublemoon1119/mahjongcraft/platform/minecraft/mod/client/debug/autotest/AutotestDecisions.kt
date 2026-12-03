@@ -1,14 +1,15 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
 import org.koin.core.context.GlobalContext
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
@@ -57,9 +58,8 @@ internal suspend fun AutotestContext.waitForAction(actionId: String): AutotestDe
 internal suspend fun AutotestContext.serverDecisionKey(): String? {
     val tableId = AutotestTable.tableId ?: return null
     val playerId = client.player?.uuid?.toKotlinUuid() ?: return null
-    val koin = GlobalContext.get()
-    val status = koin.get<GameDecisionTimerManager>().getStatuses(tableId)[playerId] ?: return null
-    return koin.get<PlayerDecisionPromptFactory>().create(tableId, playerId, status.phase)?.decisionKey
+    val status = AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[playerId] ?: return null
+    return AutotestWorldServices.services().decisionPromptFactory.create(tableId, playerId, status.phase)?.decisionKey
 }
 
 /**

@@ -8,23 +8,25 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultsResolvedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.WinGroupSource
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
@@ -37,13 +39,14 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** [GameEventProjector] 由每筆交易提交的事實產生對局事件，每次結算只產生一次。 */
 class GameEventProjectorTest {
     private val east = Uuid.random()
@@ -196,7 +199,7 @@ class GameEventProjectorTest {
         val committed = scores(31_000, 24_000, 25_000, 20_000)
 
         val event = assertIs<MatchEndedEvent>(
-            value = project(game, game, HistoryFact.MatchCompleted(REASON_ID, committed)).single(),
+            value = project(game, game, HistoryFact.MatchCompleted(REASON_ID, committed, ranks(1, 3, 2, 4))).single(),
         )
 
         assertEquals(committed, event.completedScores)
@@ -225,16 +228,16 @@ class GameEventProjectorTest {
             venueId = game.id,
             previousGame = game,
             game = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000)))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), ranks(1, 2, 3, 4)))),
         )
 
         val failed = failingProjector.projectBatchResult(facts)
         fail = false
         val recovered = failingProjector.projectBatchResult(facts)
 
-        assertTrue(failed.markersFailed)
+        assertTrue(failed.extensionDataFailed)
         assertIs<MatchEndedEvent>(failed.batch?.events?.single())
-        assertEquals(false, recovered.markersFailed)
+        assertEquals(false, recovered.extensionDataFailed)
         assertIs<MatchEndedEvent>(recovered.batch?.events?.single())
     }
 
@@ -265,9 +268,75 @@ class GameEventProjectorTest {
 
         val result = GameEventProjector(registry, markerResolvers = failingMarkers).projectBatchResult(facts)
 
-        assertTrue(result.markersFailed)
+        assertTrue(result.extensionDataFailed)
         assertIs<RoundCompletedEvent>(result.batch?.events?.single())
     }
+
+    /** 同步呼叫的標記解析器丟出取消例外時與一般失敗一樣隔離，終局事件照常交付。 */
+    @Test
+    fun `a cancellation thrown by a marker resolver is isolated`() {
+        val result = GameEventProjector(registry, markerResolvers = matchEndMarkers { throw CancellationException("test cancellation") })
+            .projectBatchResult(matchCompletedFacts())
+
+        assertTrue(result.extensionDataFailed)
+        assertIs<MatchEndedEvent>(result.batch?.events?.single())
+    }
+
+    /** 標記解析器丟出嚴重錯誤時不隔離，原樣往外傳。 */
+    @Test
+    fun `a fatal marker failure propagates`() {
+        val projector = GameEventProjector(registry, markerResolvers = matchEndMarkers { throw TestFatalError() })
+
+        assertFailsWith<TestFatalError> { projector.projectBatchResult(matchCompletedFacts()) }
+    }
+
+    /** 交易內的和牌詳情解析失敗時，這次投影標記為規則附加資料不完整，事件照常交付。 */
+    @Test
+    fun `unavailable win details mark the projection`() {
+        val facts = matchCompletedFacts()
+        val flagged = facts.copy(facts = facts.facts.map { it.copy(extensionDataUnavailable = true) })
+
+        val result = GameEventProjector(registry).projectBatchResult(flagged)
+
+        assertTrue(result.extensionDataFailed)
+        assertIs<MatchEndedEvent>(result.batch?.events?.single())
+        assertEquals(false, GameEventProjector(registry).projectBatchResult(facts).extensionDataFailed)
+    }
+
+    /**
+     * 建立只提供終局標記的解析器登記表。
+     *
+     * @param resolve 終局標記的解析。
+     * @return 已登記測試規則的登記表。
+     */
+    private fun matchEndMarkers(resolve: () -> List<RulePublicEventMarker>): GameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry().apply {
+        register(
+            definition = GameEventPublicMarkerResolverDefinition(
+                ruleModuleId = RULE_MODULE_ID,
+                resolver = object : GameEventPublicMarkerResolver {
+                    override fun resolveMatchEndMarkers(context: MatchEndPublicMarkerContext): List<RulePublicEventMarker> = resolve()
+                },
+            ),
+        )
+    }
+
+    /**
+     * 建立一筆終局交易。
+     *
+     * @return 只含終局事實的已提交交易。
+     */
+    private fun matchCompletedFacts(): CommittedGameFacts {
+        val game = game(scores(30_000, 25_000, 25_000, 20_000))
+        return CommittedGameFacts(
+            venueId = game.id,
+            previousGame = game,
+            game = game,
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted(REASON_ID, scores(30_000, 25_000, 25_000, 20_000), ranks(1, 2, 3, 4)))),
+        )
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class TestFatalError : Error("test fatal error")
 
     /** 規則在流局交易寫入本局結算摘要時，流局結算使用這份摘要。 */
     @Test
@@ -329,16 +398,19 @@ class GameEventProjectorTest {
         assertEquals(1, eventCount)
     }
 
-    /** 正常打完時依規則的終局排名列出名次，同分時起家座位較前者名次較前。 */
+    /**
+     * 正常打完時直接使用終局事實提交的名次，不依規則重新排名。這裡同分的南家與西家，提交的名次與規則依起家座位排出的順序相反。
+     */
     @Test
-    fun `a completed match ranks the standings by the match ranking`() {
+    fun `a completed match lists the committed final ranks`() {
         val game = game(scores(30_000, 25_000, 25_000, 20_000)).let { it.copy(tableState = it.tableState.withSeatWinds(Wind.SOUTH, Wind.WEST, Wind.EAST, Wind.NORTH)) }
+        val committedScores = game.tableState.players.associate { it.id to it.score }
 
-        val event = assertIs<MatchEndedEvent>(project(game, game, HistoryFact.MatchCompleted(REASON_ID, game.tableState.players.associate { it.id to it.score })).single())
+        val event = assertIs<MatchEndedEvent>(project(game, game, HistoryFact.MatchCompleted(REASON_ID, committedScores, ranks(1, 3, 2, 4))).single())
 
         assertEquals(MatchCompletion.COMPLETED, event.completion)
         assertEquals(REASON_ID, event.reasonId)
-        assertEquals(listOf(east, south, west, north), event.standings.map { it.playerId })
+        assertEquals(listOf(east, west, south, north), event.standings.map { it.playerId })
         assertEquals(listOf(1, 2, 3, 4), event.standings.map { it.rank })
         assertEquals(listOf(30_000, 25_000, 25_000, 20_000), event.standings.map { it.score })
     }
@@ -405,7 +477,7 @@ class GameEventProjectorTest {
                 .single(),
         )
         val started = assertIs<MatchStartedEvent>(project(null, before, HistoryFact.MatchStarted(before.tableState, GameFlowConfig(), emptyMap())).single())
-        val ended = assertIs<MatchEndedEvent>(project(after, after, HistoryFact.MatchCompleted(REASON_ID, emptyMap())).single())
+        val ended = assertIs<MatchEndedEvent>(project(after, after, HistoryFact.MatchCompleted(REASON_ID, emptyMap(), ranks(2, 1, 3, 4))).single())
 
         assertFails { (settled.beneficiaryPlayerIds as MutableSet<Uuid>).clear() }
         assertFails { (settled.beneficiaryPlayerIds.iterator() as MutableIterator<Uuid>).apply { next() }.remove() }
@@ -435,6 +507,14 @@ class GameEventProjectorTest {
      * @return 依玩家 UUID 索引的分數。
      */
     private fun scores(vararg values: Int): Map<Uuid, Int> = listOf(east, south, west, north).zip(values.toList()).toMap()
+
+    /**
+     * 依東南西北的順序建立終局名次。
+     *
+     * @param values 四位玩家的名次，從 1 開始。
+     * @return 依玩家 UUID 索引的名次。
+     */
+    private fun ranks(vararg values: Int): Map<Uuid, Int> = listOf(east, south, west, north).zip(values.toList()).toMap()
 
     /**
      * 以 [scores] 建立日麻的桌況。

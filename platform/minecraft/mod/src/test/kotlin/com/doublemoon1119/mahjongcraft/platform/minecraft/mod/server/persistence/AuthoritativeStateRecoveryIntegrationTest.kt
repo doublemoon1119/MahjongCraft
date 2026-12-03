@@ -3,9 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
@@ -19,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
@@ -35,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSync
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
@@ -51,19 +53,19 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.initializeRuleComponents
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -215,6 +217,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
                     ),
                     robbedTile = robbedTile,
                     eligiblePlayerIds = setOf(firstResponder.id, secondResponder.id),
+                    id = Uuid.random(),
                 ),
             ),
         )
@@ -237,7 +240,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val state = runtime.createGame(playerIds = playerIds)
         runtime.restore(runtime.snapshotWith(state, aiPlayerStrategyKeys = playerIds.associateWith { RandomAiStrategy.KEY }))
 
-        val action = runtime.aiTurnDriver.resolveNextAction(state.id)
+        val action = runtime.gameRepository.getGame(state.id)?.let(runtime.aiTurnDriver::capture)?.let { runtime.aiTurnDriver.decide(it) }
 
         assertEquals(state.currentPlayer.id to GameCommand.Draw, action?.let { it.playerId to it.command })
         assertNull(runtime.memberships.getVenueId(state.currentPlayer.id))
@@ -502,10 +505,16 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         /** AI 決策解析器。 */
         val aiTurnDriver = AiTurnDriver(
-            gameRepository = gameRepository,
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry),
-            aiStrategyRegistry = MahjongAiStrategyRegistryImpl(RandomAiStrategy.KEY).apply {
-                registerBuiltInAiStrategies(moduleRegistry, ExtensionGameActionAiRegistry(moduleRegistry), OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) })
+            aiStrategyRegistry = MahjongAiStrategyRegistryImpl(
+                defaultKey = RandomAiStrategy.KEY,
+                services = RegisteredAiStrategyServices(
+                    moduleRegistry = moduleRegistry,
+                    extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
+                    opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) },
+                ),
+            ).apply {
+                registerBuiltInAiStrategies()
             },
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             moduleRegistry = moduleRegistry,
@@ -579,7 +588,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
             snapshotSynchronizer = snapshotSynchronizer,
             eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )(gameId, playerId)
 
@@ -599,12 +607,11 @@ class AuthoritativeStateRecoveryIntegrationTest {
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
                 BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
                 freeze()
             },
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )(
             gameId = gameId,
@@ -628,12 +635,11 @@ class AuthoritativeStateRecoveryIntegrationTest {
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
                 BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
                 freeze()
             },
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-        )(gameId, playerId, GameAction.Pass)
+        )(gameId, playerId, GameAction.Pass, reactionId = checkNotNull(gameRepository.getTableState(gameId)?.pendingRobbingReaction).id)
     }
 }

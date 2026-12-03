@@ -1,30 +1,30 @@
 package com.doublemoon1119.mahjongcraft.extension
 
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.ai.expectation.NeutralOpponentModel
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMarkerResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.flow.network.dto.component.ComponentViewNetworkRegistry
+import com.doublemoon1119.mahjongcraft.flow.network.dto.component.internal.ComponentViewNetworkRegistry
 import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.DtoRegistry
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.ExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.ExtensionGameActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.ExtensionGameCommandDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.ScoreConfigDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryRegistry
@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.TileTypeRegistrar
@@ -46,16 +47,17 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.config.ScoreConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeRegistry
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistry
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistryImpl
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -71,7 +73,7 @@ class MahjongExtensionBootstrapTest {
         val networkRegistries = TestNetworkDtoRegistries()
         val persistenceRegistries = bundledPersistenceRegistries()
         val tileTypeRegistry = TileTypeRegistryImpl()
-        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY)
+        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices())
         val opponentModelRegistry = OpponentModelRegistry()
         val calls = mutableListOf<String>()
         val extension = RecordingExtension(calls)
@@ -116,7 +118,7 @@ class MahjongExtensionBootstrapTest {
             tileTypeRegistry.register(TileTypeDefinition(TileTypeId.parse("example:late")))
         }
         assertFailsWith<IllegalStateException> {
-            aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())) })
+            aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(it) })
         }
         assertEquals(setOf(RecordingExtension.RULE_MODULE_ID), opponentModelRegistry.registrationKeys)
         assertFailsWith<IllegalStateException> {
@@ -260,9 +262,7 @@ class MahjongExtensionBootstrapTest {
         )
         tileTypeRegistry.register(TileTypeDefinition(TileTypeId.parse("example:after_failure")))
         registries.aiStrategyRegistry.register(
-            definition = MahjongAiStrategyDefinition("example:after_failure") {
-                RandomAiStrategy(ExtensionGameActionAiRegistry(registries.moduleRegistry))
-            },
+            definition = MahjongAiStrategyDefinition("example:after_failure") { RandomAiStrategy(it) },
         )
         registries.opponentModelRegistry.register(OpponentModelDefinition("example:after_failure") { _, depth -> NeutralOpponentModel(depth) })
     }
@@ -362,7 +362,7 @@ private fun testCoreRegistries(
     tileTypeRegistry: TileTypeRegistry = TileTypeRegistryImpl(),
     networkRegistries: NetworkDtoRegistries = TestNetworkDtoRegistries(),
     persistenceRegistries: PersistenceRegistries = bundledPersistenceRegistries(),
-    aiStrategyRegistry: MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY),
+    aiStrategyRegistry: MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices()),
     opponentModelRegistry: OpponentModelRegistry = OpponentModelRegistry(),
 ): CoreExtensionRegistries = CoreExtensionRegistries(
     moduleRegistry = moduleRegistry,
@@ -384,7 +384,7 @@ private fun testCoreRegistries(
     postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry(),
     ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
     winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
-    winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry),
+    winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
     gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
 )
 
@@ -418,7 +418,7 @@ private class RecordingExtension(
 
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
         calls += "strategy"
-        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())) })
+        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(it) })
     }
 
     override fun registerOpponentModels(registry: OpponentModelRegistrar) {
@@ -466,7 +466,7 @@ private class StrategyExtension(override val id: String) : MahjongExtension {
     override fun registerPersistenceDtos(registries: PersistenceRegistrars) = Unit
 
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
-        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())) })
+        registry.register(MahjongAiStrategyDefinition(STRATEGY_KEY) { RandomAiStrategy(it) })
     }
 
     /** 兩個測試 extension 共用的常數。 */

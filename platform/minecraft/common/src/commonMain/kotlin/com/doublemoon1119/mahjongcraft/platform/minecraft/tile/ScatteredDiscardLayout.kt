@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.abs
@@ -8,7 +9,6 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.uuid.Uuid
-
 /**
  * 散放牌河的位置，見 [TableDiscardArea.SCATTERED]。座標以桌子為準：X 往南側座位的右手邊為正，Z 往南側座位為正。
  *

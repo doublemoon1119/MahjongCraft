@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+
 /**
  * 版面計算取得文字寬度的邊界。
  *

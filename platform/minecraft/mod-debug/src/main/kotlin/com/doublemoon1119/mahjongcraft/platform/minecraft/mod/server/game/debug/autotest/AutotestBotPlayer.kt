@@ -12,9 +12,12 @@ import io.netty.channel.embedded.EmbeddedChannel
 import io.netty.util.ReferenceCountUtil
 import net.minecraft.core.UUIDUtil
 import net.minecraft.network.Connection
+import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.PacketFlow
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
+import java.util.WeakHashMap
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -27,6 +30,9 @@ import kotlin.uuid.toKotlinUuid
  * - 名稱固定，離線模式下的 UUID 由名稱決定，伺服器重新啟動後以同一個名稱加入就是同一位玩家。
  */
 internal object AutotestBotPlayer {
+    /** 每位在線機器人的連線，以它的連線處理器找。離開或存檔清理時移除。以自身同步讀寫。 */
+    private val connections = WeakHashMap<ServerGamePacketListenerImpl, Connection>()
+
     /**
      * 讓一位機器人玩家加入伺服器。需要在伺服器主執行緒上呼叫。
      *
@@ -40,6 +46,7 @@ internal object AutotestBotPlayer {
         // 通道建立時會通知連線它已經連上；送往機器人的封包經過丟棄的處理器，不會累積在記憶體中。
         EmbeddedChannel(DiscardingOutbound(player), connection)
         placeNewPlayer(server, connection, player)
+        synchronized(connections) { connections[player.connection] = connection }
         return player
     }
 
@@ -57,8 +64,27 @@ internal object AutotestBotPlayer {
      * @param player 要離開的機器人玩家。
      */
     fun leave(player: ServerPlayer) {
-        disconnectPlayer(player, "Autotest bot disconnected")
+        val connection = synchronized(connections) { connections.remove(player.connection) }
+        if (connection == null) {
+            disconnectPlayer(player, LEAVE_REASON)
+            return
+        }
+        // 與真的連線中斷相同：先關閉通道，再由連線處理中斷；載入器的離線事件掛在這一步。
+        connection.disconnect(Component.literal(LEAVE_REASON))
+        connection.handleDisconnection()
     }
+
+    /**
+     * 移除 [server] 上所有機器人的連線紀錄。存檔清理時呼叫；正常關服中斷玩家不經過 [leave]。
+     *
+     * @param server 要清理的伺服器。
+     */
+    fun forget(server: MinecraftServer) {
+        synchronized(connections) { connections.keys.removeIf { listener -> listener.player.server === server } }
+    }
+
+    /** 機器人離線時寫進伺服器紀錄的原因。 */
+    private const val LEAVE_REASON = "Autotest bot disconnected"
 
     /**
      * 丟掉送往機器人的封包。遇到連線確認時代替用戶端回覆。

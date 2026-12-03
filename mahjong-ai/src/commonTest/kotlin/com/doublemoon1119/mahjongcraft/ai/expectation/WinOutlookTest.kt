@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -55,6 +56,17 @@ class WinOutlookTest {
         assertTrue(valuePerWin > 1000.0 && valuePerWin < 2000.0, "value per win $valuePerWin")
     }
 
+    /** 幾乎每張未見牌都能和、本局也不會提前結束時，浮點捨入不會讓和牌機率超過 1。 */
+    @Test
+    fun `a near certain win keeps the probability at most one`() {
+        val wide = TenpaiProfile.of(listOf(WaitValue(count = 16, tsumoValue = 1000.0, ronValue = 1000.0)), unseenTotal = 17)
+        val endless = DrawOutlook(ownDraws = 4, ronChancesPerCycle = 3.0, continuationRate = 1.0)
+
+        val result = wide.outlook(4, endless)
+
+        assertTrue(result.winProbability <= 1.0, "win probability ${result.winProbability}")
+    }
+
     /** 一向聽的和牌機率低於同樣聽牌型直接聽牌，兩向聽再更低。 */
     @Test
     fun `each shanten step lowers the win probability`() {
@@ -71,6 +83,45 @@ class WinOutlookTest {
         assertTrue(oneShanten.winProbability < tenpai.winProbability)
         assertTrue(twoShanten.winProbability < oneShanten.winProbability)
         assertTrue(twoShanten.winProbability > 0.0)
+    }
+
+    /** 向聽數不少於剩餘摸牌次數時無法和牌。 */
+    @Test
+    fun `a hand too far from ready for the remaining draws cannot win`() {
+        listOf(outlook.ownDraws, outlook.ownDraws + 1).forEach { shanten ->
+            val result = distantOutlook(shanten = shanten, firstAdvanceRate = 0.5, laterAdvanceRate = 0.5, tenpaiProfile = profile, outlook = outlook)
+
+            assertEquals(WinOutlook.NONE, result, "shanten $shanten")
+        }
+        assertTrue(
+            actual = distantOutlook(shanten = outlook.ownDraws - 1, firstAdvanceRate = 0.5, laterAdvanceRate = 0.5, tenpaiProfile = profile, outlook = outlook)
+                .winProbability > 0.0,
+        )
+    }
+
+    /**
+     * 預期進行的輪數：沒有輪數時為 0，每輪必定結束時為 1，每輪必定延續時等於輪數，其他情況為 1 + q + … + q^(輪數 − 1)。
+     *
+     * 沒有聽牌時每輪都摸不到和牌，延續到下一輪的機率 q 就是本局的延續率。
+     */
+    @Test
+    fun `expected cycles in play follow the geometric series`() {
+        /**
+         * 每輪延續機率為 [carryOver] 時，[cycles] 輪內預期進行的輪數。
+         *
+         * @param cycles 可進行的輪數。
+         * @param carryOver 每輪延續到下一輪的機率。
+         * @return 預期進行的輪數。
+         */
+        fun expected(cycles: Int, carryOver: Double): Double = TenpaiProfile.NONE.expectedCyclesInPlay(cycles, outlook.copy(continuationRate = carryOver))
+
+        val nearlyOne = 1 - 2.0.pow(-28)
+        assertEquals(0.0, expected(0, 0.5))
+        assertEquals(0.0, expected(-3, 0.5))
+        assertEquals(1.0, expected(5, 0.0), TOLERANCE)
+        assertEquals(1.75, expected(3, 0.5), TOLERANCE)
+        assertEquals(7.0, expected(7, 1.0))
+        assertEquals(1 + nearlyOne, expected(2, nearlyOne), TOLERANCE)
     }
 
     /** 第一步之後的有效牌較少時，兩向聽的和牌機率較低。 */
@@ -114,5 +165,11 @@ class WinOutlookTest {
 
         assertTrue(wide.expectedCyclesInPlay(10, outlook) < narrow.expectedCyclesInPlay(10, outlook))
         assertTrue(narrow.expectedCyclesInPlay(10, outlook) <= 10.0)
+    }
+
+    /** 測試常數。 */
+    private companion object {
+        /** 浮點計算允許的誤差。小於延續機率接近 1 時直接相減造成的誤差。 */
+        const val TOLERANCE: Double = 1e-12
     }
 }

@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionTimer
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.startDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.startDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import kotlin.time.Duration
 import kotlin.uuid.Uuid

@@ -3,6 +3,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigLockedField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigVariantDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -10,7 +17,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /** 驗證玩法的列出、判斷、套用、鎖定與登記檢查。 */
 class GameConfigVariantResolverTest {
     /** 沒有登記玩法的規則只有標準玩法，任何設定都符合它，所有欄位都顯示。 */

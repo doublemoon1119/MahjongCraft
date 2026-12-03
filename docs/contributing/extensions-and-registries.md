@@ -136,8 +136,10 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 
 ## Rule Decision Windows
 
-- A rule decision resolver is asked at four timings, and returns a step only when players should choose:
+- A rule decision resolver is asked at five timings, and returns a step only when players should choose:
   - `ROUND_START`: after the deal; play starts once the window closes.
+  - `DRAW_FOLLOW_UP`: after the rule's follow-ups to a draw, such as replacing flower tiles, have been
+    applied and before ordinary play resumes; the rule finishes those follow-ups once the window closes.
   - `BEFORE_EXHAUSTIVE_DRAW`: the wall has run out and before the ordinary draw is settled; the draw is
     settled once the window closes.
   - `WIN_CONTINUES`: after a win that does not end the round; the remaining players continue once the
@@ -145,7 +147,7 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   - `ROUND_END`: after the round is settled; the next round, or the end of the match, follows once the
     window closes.
 - Return `null` for every timing the rule does not use. A resolver that only checks its own options and
-  ignores the timing opens the same choice at all four.
+  ignores the timing opens the same choice at every one of them.
 - A window holds every step from opening until the last step resolves. Each step gets its own window ID;
   a submission naming another window is rejected, even when the step ID repeats. Do not rely on step IDs
   to tell one round's choice from the next.
@@ -306,7 +308,7 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   nearest seat after the discarder. Do not compare priorities by subtraction. Winning reactions still use
   the shared multi-winner settlement path; a discard can belong to only one claimed meld.
 - A declaration that also discards a tile uses
-  `ExtensionGameCommandContext.declareAndDiscardUseCase`. Its handler supplies the action and
+  `ExtensionGameCommandContext.declareAndDiscard`. Its handler supplies the action and
   discard ID, not a second repository write or its own publications. `declarationDiscardPolicy`
   returns a player-component patch, the new discard record's components, a table-component patch and
   the declared cost. An empty patch keeps the current components; removals must be listed
@@ -340,7 +342,7 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   are robbed or cancelled. Player changes plus the pot deposit must add up to zero; keep the pot balance
   in a table component and pay it out from the rule's settlement.
 - `onPlayerDrew`, `onPlayerDiscarded`, `onPlayerDeclinedWin`, `beforeDiscardClaimed` and
-  `onMeldClaimed` return player-component patches; `onMeldClaimed` keys them by player ID. A hook
+  `onMeldCompleted` return player-component patches; `onMeldCompleted` keys them by player ID. A hook
   cannot change scores, hands or discards; use the scoring policy or a declaration cost instead.
 
 ## Koin Registration
@@ -372,6 +374,28 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   skipped`, which the build keeps at info level so that it does not count as a compiler warning. Do not
   disable `compileSafety` in such a module: that also hides its definitions from the entry-point check.
 
+### Per-world definitions
+
+- Each opened world gets its own `WorldScope` scope, created when the world opens and closed when it is
+  cleaned up. The root graph keeps only definitions that hold no world data and need no world object to
+  build: registries, codecs, lookups and routers. Everything else is per-world.
+- Declare per-world definitions in the `scope<WorldScope>` blocks of the mod module (`worldScopeModule`,
+  `modServerModule`) and debug module, not in `minecraft_common`. The loaders compile the mod sources
+  together with their entry points, so only definitions in that compilation carry their scope name; the
+  compile check cannot match scoped definitions read from another module against providers in this scope.
+- Use `scoped<T>()` inside the scope, never `factory<T>()`: the compile check treats a scope `factory` as an
+  unscoped requirement that cannot see scoped providers. Per-world services hold no per-call state, so one
+  per world behaves the same.
+- Entry points take what they need from `WorldRuntime.services` or a typed attachment, built once while the
+  world is assembled. Do not call `scope.get` at run time. A definition that must take a dependency lazily to
+  avoid a construction cycle registers the lookup with `WorldScopeSource.afterAssembly`, which runs it once
+  before the world is published.
+- What the compile check does not cover, and the loader assembly contracts check at run time instead:
+  - a root definition that depends on a per-world type when the two are declared in different modules;
+  - the debug module, which is loaded with `loadModules`;
+  - that every per-world definition and alias builds through the real opening flow, and that per-world types
+    cannot be resolved from the root graph.
+
 ## Extension Bootstrap
 
 - Bootstraps in the core and platform adapters follow the same workflow: register built-ins through extension
@@ -396,14 +420,27 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 
 ### What is protected
 
-ABI protection is opt-in and exact. Each module lists the packages or individual types it promises to
-keep stable in `publicApiAbi.includedNames`. Public declarations outside those lists are not protected
-automatically. A type referenced by a protected signature needs its own matching entry to be protected
-as a separate API surface.
+One rule decides what extensions may rely on: a public type in a package on a module's protection list
+is a promise to extensions. Everything else may change without notice.
 
-The core modules protect `api.event` in Flow common, `api.registration` in the modules that provide
-registrars, and the exact `MahjongExtension` entrypoint. Platform adapters document their additional
-contracts in their own guides. For example, see the
+- Each module lists its protected packages in `publicApiAbi.includedNames`, normally as whole packages
+  (`package.**`; a single `*` does not reach nested classes). `publicApiAbi.excludedNames` leaves out
+  subpackages that are not part of the promise.
+- `internal` subpackages are never protected, even inside a protected package. Public types that
+  MahjongCraft modules share with each other but extensions must not use live there, for example
+  `logic.module.internal.MahjongModuleRegistryImpl`.
+- Where a type lives depends on what it is:
+  - Extension points, such as the definitions, resolvers, handlers and converters an extension
+    registers, live in the module's `api` packages: `api.registration` for registrars, `api.extension`
+    for core extension points, and `api.<area>` in the Minecraft modules, for example `api.tile`. Their
+    original packages also hold internal code, so whole-package protection would promise too much.
+  - Match data that rules read and produce, such as tiles, hands, tables, rounds and history, stays in
+    its own packages, for example `logic.base` and `flow.common.game.model`, and those packages are
+    protected as a whole. Public types in them that extensions do not need move to an `internal`
+    subpackage.
+- When adding a public type, decide which kind it is and place it accordingly.
+
+Platform adapters list their protected packages in their own guides. For example, see the
 [Minecraft API scope](minecraft-presentation.md#public-api-compatibility). A new platform records its scope
 in its own guide rather than extending this shared policy with platform-specific type lists.
 
@@ -428,6 +465,16 @@ in its own guide rather than extending this shared policy with platform-specific
 - Modules use `mahjongcraft.public-api-abi`, backed by Kotlin's built-in ABI validation. Commit the
   reference signatures in each module's `api/` directory. `check`, and therefore `build`, checks them
   automatically; normal builds must not regenerate them.
+- `check` also runs two reference checks that read compiled class files, including types that appear
+  only in type arguments:
+  - `verifyPublicApiReferences`, in each protected module, fails when a protected signature uses a
+    MahjongCraft type that no module's reference signatures list.
+  - `verifyPublicApiUsage`, in each example module, fails when example code uses a MahjongCraft type
+    outside the protected API. Examples show what third parties can do, so they follow the same limit.
+    It reads the compiled classes, including the annotations they keep, and checks types, not members.
+    It cannot see what the compiler leaves out of the classes: an annotation with `SOURCE` retention,
+    and code copied into the example without a reference to its owner, such as the value of a
+    `const val` or the body of an `inline` function.
 - Run `./gradlew checkKotlinAbi` with the intended platform target. The core target checks the loaded
   core modules; a platform target also checks its adapter's protected surfaces. New adapters exposing
   protected APIs must apply the convention and add reference signatures.

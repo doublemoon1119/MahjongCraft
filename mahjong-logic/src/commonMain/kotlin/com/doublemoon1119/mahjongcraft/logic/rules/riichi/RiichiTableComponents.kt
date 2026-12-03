@@ -5,12 +5,12 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 
 /** 日麻桌況攜帶的獨立規則資料。 */
 object RiichiTableComponents {
-    /** 場上供託的實際點數，跨局保留。收款後歸零。 */
+    /** 場上供託的實際點數，跨局保留，最多 [RIICHI_MAX_POT_POINTS]。收款後歸零。 */
     val POT_POINTS: ComponentType<Int> = ComponentType(
         id = "mahjongcraft:riichi/table/pot_points",
         valueClass = Int::class,
         copyValue = { it },
-        validateValue = { require(it >= 0 && it % RIICHI_STICK_POINTS == 0) { "Invalid riichi pot points" } },
+        validateValue = { require(it in 0..RIICHI_MAX_POT_POINTS && it % RIICHI_STICK_POINTS == 0) { "Invalid riichi pot points" } },
         target = BuiltInComponentOwners.TABLE,
     )
 

@@ -1,9 +1,13 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import kotlin.math.expm1
+import kotlin.math.ln1p
 import kotlin.math.pow
 
 /**
  * 一手牌在本局剩餘時間內的和牌前景。
+ *
+ * 產生和牌前景的計算把機率限制在 0 到 1，避免浮點捨入讓機率略超過 1。
  *
  * @property winProbability 本局內和牌的機率。
  * @property expectedValue 和牌機率乘上和牌時的平均點數，扣除聽牌時宣告的成本。
@@ -70,20 +74,26 @@ internal data class TenpaiProfile(
         if (winPerCycle <= 0) return WinOutlook.NONE
         val ronShare = (winPerCycle - tsumoRate).coerceAtLeast(0.0)
         val valuePerWin = (tsumoRate * tsumoValue + ronShare * ronValue) / winPerCycle
-        val winProbability = winPerCycle * expectedCyclesInPlay(cycles, outlook)
+        val winProbability = (winPerCycle * expectedCyclesInPlay(cycles, outlook)).asProbability()
         return WinOutlook(winProbability = winProbability, expectedValue = winProbability * valuePerWin)
     }
 
     /**
      * 剩餘 [cycles] 輪內，這手牌預期還會進行幾輪才和牌或本局結束。
      *
+     * 每輪延續到下一輪的機率為 q 時，結果為 1 + q + … + q^(cycles − 1)，以等比級數公式直接計算，
+     * 計算量與 [cycles] 無關。q 為 1 時為 [cycles]。q 接近 1 時以 expm1 與 ln1p 計算 1 − q^cycles，避免相減損失精度。
+     *
      * @param cycles 可進行的輪數。
      * @param outlook 本局剩餘摸牌與對手捨牌機會的估計。
      * @return 預期進行的輪數。
      */
     fun expectedCyclesInPlay(cycles: Int, outlook: DrawOutlook): Double {
+        if (cycles <= 0) return 0.0
         val carryOver = missRate(outlook) * outlook.continuationRate
-        return (0 until cycles.coerceAtLeast(0)).sumOf { carryOver.pow(it) }
+        if (carryOver >= 1.0) return cycles.toDouble()
+        val endRate = 1 - carryOver
+        return -expm1(cycles * ln1p(-endRate)) / endRate
     }
 
     /** [TenpaiProfile] 的建立方式。 */
@@ -182,14 +192,15 @@ internal fun oneShantenOutlook(branches: List<TenpaiBranch>, outlook: DrawOutloo
             expectedValue += weight * afterTenpai.expectedValue
         }
     }
-    return WinOutlook(winProbability = winProbability, expectedValue = expectedValue)
+    return WinOutlook(winProbability = winProbability.asProbability(), expectedValue = expectedValue)
 }
 
 /**
  * 兩向聽以上的和牌前景。
  *
  * 從目前的向聽前進一步的機率為 [firstAdvanceRate]，之後每一步為 [laterAdvanceRate]，逐步遞推到聽牌。
- * 聽牌之後以 [tenpaiProfile] 計算和牌。
+ * 聽牌之後以 [tenpaiProfile] 計算和牌。向聽數不少於剩餘摸牌次數時，本局已無法和牌，直接回傳 [WinOutlook.NONE]，
+ * 因此遞推的步數少於剩餘摸牌次數。每一步仍要處理每個剩餘輪數。
  *
  * @param shanten 目前的向聽數。
  * @param firstAdvanceRate 目前的手牌每次摸牌前進一向聽的機率。
@@ -206,6 +217,7 @@ internal fun distantOutlook(
     outlook: DrawOutlook,
 ): WinOutlook {
     val cycles = outlook.ownDraws
+    if (shanten >= cycles) return WinOutlook.NONE
     var previous = (0..cycles).map { tenpaiProfile.outlook(cycles = it, outlook = outlook) }
     for (step in 1..shanten) {
         val advanceRate = if (step == shanten) firstAdvanceRate else laterAdvanceRate
@@ -221,5 +233,13 @@ internal fun distantOutlook(
         }
         previous = current
     }
-    return previous[cycles]
+    val result = previous[cycles]
+    return result.copy(winProbability = result.winProbability.asProbability())
 }
+
+/**
+ * 把浮點捨入後的機率限制在 0 到 1。
+ *
+ * @return 介於 0 到 1 的機率。
+ */
+private fun Double.asProbability(): Double = coerceIn(0.0, 1.0)

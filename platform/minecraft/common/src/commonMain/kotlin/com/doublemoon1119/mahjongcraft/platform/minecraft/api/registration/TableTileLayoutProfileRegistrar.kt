@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfileDefinition
 
 /** 擴充登記桌面牌位配置時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface TableTileLayoutProfileRegistrar {

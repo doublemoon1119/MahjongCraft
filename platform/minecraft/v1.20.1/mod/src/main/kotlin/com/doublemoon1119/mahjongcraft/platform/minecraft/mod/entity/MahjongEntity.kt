@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
@@ -15,7 +18,19 @@ import net.minecraft.world.level.Level
  * @param type 實體類型。
  * @param world 實體所屬世界。
  */
-abstract class MahjongEntity(type: EntityType<*>, world: Level) : Entity(type, world) {
+abstract class MahjongEntity(type: EntityType<*>, world: Level) :
+    Entity(type, world),
+    InstanceSaveExclusion {
+    /** 這個實例是否排除在區塊保存之外。 */
+    private var excludedFromSave = false
+
+    override fun excludeFromSave() {
+        excludedFromSave = true
+    }
+
+    /** 被 [excludeFromSave] 排除的實例不隨區塊保存，其餘照常。 */
+    override fun shouldBeSaved(): Boolean = !excludedFromSave && super.shouldBeSaved()
+
     final override fun defineSynchedData() {
         defineSyncedData(
             data = object : SyncedDataDefiner {

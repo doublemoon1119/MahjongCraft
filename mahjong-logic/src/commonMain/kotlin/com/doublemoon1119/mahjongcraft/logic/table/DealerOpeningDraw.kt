@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.logic.table
 
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-
+import com.doublemoon1119.mahjongcraft.logic.table.internal.drawFromLiveWall
 /**
  * 讓莊家在局首的規則處理之前，先從活牌摸開門的第一張牌，並套用 [module] 的摸牌反應（[MahjongRuleModule.onPlayerDrew]）。
  *

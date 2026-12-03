@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.rule
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 
 /**
  * 將 [ExtensionGameCommand] 轉換成已註冊的網路 DTO。

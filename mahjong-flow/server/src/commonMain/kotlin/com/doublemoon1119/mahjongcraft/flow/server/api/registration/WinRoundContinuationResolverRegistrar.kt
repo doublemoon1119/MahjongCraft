@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
 
 /** 擴充登記和牌後續局方式解析器時取得的登記介面。解析與凍結由 MahjongCraft 進行。 */
 interface WinRoundContinuationResolverRegistrar {

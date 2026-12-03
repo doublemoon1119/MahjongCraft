@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -20,7 +21,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** 驗證正式牌區解算同時收集主規則與其他擴充，不依觀察者重跑效果。 */
 class TileComponentEffectIntegrationTest {
     /** 兩個來源可授權不同玩家，但不會把該牌變成公開或翻面。 */

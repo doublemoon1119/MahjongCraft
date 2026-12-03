@@ -302,6 +302,14 @@ Each kind of run in detail:
   `runAutotestServerResume`, loads the same world, checks what was restored and that the matches stay paused
   until the seated bots rejoin, then finishes the matches. It then aborts a match whose seated bot stays offline
   past a short pause limit, and plays a match of three idle seated bots that ends after one inactive round.
+- Before the second run starts, the test deletes the world's table location index, after checking that the
+  world and the index belong to this run's first run. It then checks that the tables load before the server
+  has started and that the index lists them again within two ticks. Running `runAutotestServerResume` on its
+  own fails this check once the latest report already has second-run results, or when the world's index does
+  not list the first run's tables.
+- At the end of the second run the test reloads the data packs and checks commands through the new command
+  dispatcher, then keeps a dedicated bot online while the server stops and checks that the world receives its
+  disconnect before it closes.
   Both runs write into the same report under `run/autotest-server/autotest/<start time>/`, which keeps the
   latest reports like the client test.
 - Every match of the test uses a fixed seed and the beginner AI strategy, whose decisions depend only on the
@@ -314,6 +322,33 @@ Each kind of run in detail:
   wrote to its `logs` folder during the run, into the summary's folder, one subfolder per report such as
   `minecraft_v1.20.1_fabric-server/`. The summary links the reports by relative path, so the folder can be
   moved or uploaded as a whole.
+
+### Startup Fault Test
+
+- A separate test checks that a dedicated server whose startup fails after the world has opened still closes
+  the world. Neither `autotestServer` nor `autotest` runs it, and CI does not run it; run it on its own:
+
+  ```shell
+  ./gradlew autotestServerStartupFault "-PmahjongcraftTarget=minecraft-v1.20.1-fabric"
+  ```
+
+- `prepareAutotestStartupFault` prepares the test's own run directory, `run/autotest-startup-fault`. It
+  deletes the previous test world, crash reports and evidence folder, writes the same fixed server settings
+  and EULA acceptance as the server test, and writes a new run identifier. The port is the server test's port
+  plus 100, so both tests can run at the same time.
+- The debug module throws an exception carrying the run identifier while the server is about to start, right
+  after the world has opened. The server then writes a crash report and stops. The test writes its evidence to
+  `run/autotest-startup-fault/autotest-startup-fault/report.json`.
+- After the server process has ended, `autotestServerStartupFault` fails unless all of these hold:
+  - The report belongs to this run, and the world was open when the exception was thrown.
+  - The server never started, and MahjongCraft logged no errors.
+  - A crash report's exception header, or one of its `Caused by:` lines, is the injected exception with this
+    run's identifier.
+  - At least one of the stopping and stopped events fired, and the world was closed after each one that
+    fired. When the startup fails before any dimension has loaded, vanilla's shutdown throws partway, so
+    Fabric never fires the stopped event, and Forge and NeoForge never fire the stopping event.
+- The check does not use the server's exit code. Gradle stops a server that is still running after five
+  minutes.
 
 ### Running Every Target
 

@@ -2,13 +2,13 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryOutboxEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingTerminal
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingTransfer
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTransfer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
@@ -17,14 +17,20 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlin.uuid.Uuid
 
 /**
@@ -84,7 +90,13 @@ class HistoryRecordingPersistenceMapper(
                 )
             },
             transfersByMatchId = state.transfersByMatchId.mapKeys { it.key.toString() }.mapValues { (_, transfer) ->
-                HistoryRecordingTransferPersistenceDto(transfer.venueId.toString(), transfer.lastAcceptedBatch.map(::encodeEvent), transfer.matchCompleted)
+                HistoryRecordingTransferPersistenceDto(
+                    venueId = transfer.venueId.toString(),
+                    lastAcceptedBatch = transfer.lastAcceptedBatch.map { event ->
+                        persistenceJson.encodeToJsonElement(HistoryOutboxEventPersistenceDto.serializer(), encodeEvent(event))
+                    },
+                    matchCompleted = transfer.matchCompleted,
+                )
             },
         )
     }
@@ -92,16 +104,19 @@ class HistoryRecordingPersistenceMapper(
     /**
      * 還原歷史記錄狀態。
      *
-     * - 待寫事件內容解碼失敗時，記錄序號缺口並略過該事件。
-     * - 無效的場次識別碼或其他狀態欄位不會略過，它們的解碼錯誤會向呼叫端傳遞。
+     * - 待寫事件內容解碼失敗時，記錄序號缺口並略過該事件。事件的場次識別碼不是標準寫法時也一樣，缺口記在它代表的場次。
+     * - 轉移中最近接收的批次只是重試確認用的快取。任一事件的內容或欄位格式無法解碼時回報並改為空批次，
+     *   轉移的場地與完成旗標照常還原。
+     * - 讀不出所屬場次的待寫事件、無效的場次索引或其他狀態欄位不會略過，它們的解碼錯誤會向呼叫端傳遞。
      *
      * @param dto 待還原的歷史記錄狀態 DTO。
      * @param skippedEventReporter 接收解碼失敗而略過的事件與原因。
      * @return 還原的歷史記錄狀態，包含無法解碼事件的序號缺口。
      */
     fun decode(dto: HistoryRecordingPersistenceDto, skippedEventReporter: SkippedHistoryEventReporter): HistoryRecordingState {
-        val missing = dto.firstMissingSequenceByMatchId.mapKeys { Uuid.parse(it.key) }.toMutableMap()
+        val missing = dto.firstMissingSequenceByMatchId.mapKeys { parseCanonicalUuid(it.key) }.toMutableMap()
         val decoded = dto.pendingEvents.mapNotNull { event ->
+            // 缺口要記在事件所屬的場次，這裡接受任何寫法；標準寫法由 decodeEvent 檢查，不符時整筆略過。
             val matchId = Uuid.parse(event.matchId)
             runCatching { decodeEvent(event) }.getOrElse { failure ->
                 skippedEventReporter.onSkipped(matchId, event.sequence, failure)
@@ -110,22 +125,53 @@ class HistoryRecordingPersistenceMapper(
             }
         }
         return HistoryRecordingState(
-            nextSequenceByMatchId = dto.nextSequenceByMatchId.mapKeys { Uuid.parse(it.key) },
+            nextSequenceByMatchId = dto.nextSequenceByMatchId.mapKeys { parseCanonicalUuid(it.key) },
             pendingEvents = decoded,
             firstMissingSequenceByMatchId = missing,
-            decisionsByMatchId = dto.decisionsByMatchId.mapKeys { Uuid.parse(it.key) }
+            decisionsByMatchId = dto.decisionsByMatchId.mapKeys { parseCanonicalUuid(it.key) }
                 .mapValues { HistoryRecordingDecision.valueOf(it.value) },
-            terminalByMatchId = dto.terminalByMatchId.mapKeys { Uuid.parse(it.key) }.mapValues { (_, terminal) ->
+            terminalByMatchId = dto.terminalByMatchId.mapKeys { parseCanonicalUuid(it.key) }.mapValues { (_, terminal) ->
                 HistoryRecordingTerminal(
                     endedAtEpochMillis = terminal.endedAtEpochMillis,
                     completed = terminal.completed,
-                    venueId = Uuid.parse(terminal.venueId),
+                    venueId = parseCanonicalUuid(terminal.venueId),
                 )
             },
-            transfersByMatchId = dto.transfersByMatchId.mapKeys { Uuid.parse(it.key) }.mapValues { (_, transfer) ->
-                HistoryRecordingTransfer(Uuid.parse(transfer.venueId), transfer.lastAcceptedBatch.map(::decodeEvent), transfer.matchCompleted)
+            transfersByMatchId = dto.transfersByMatchId.mapKeys { parseCanonicalUuid(it.key) }.mapValues { (matchId, transfer) ->
+                HistoryRecordingTransfer(
+                    venueId = parseCanonicalUuid(transfer.venueId),
+                    lastAcceptedBatch = decodeTransferBatch(matchId, transfer.lastAcceptedBatch, skippedEventReporter),
+                    matchCompleted = transfer.matchCompleted,
+                )
             },
         )
+    }
+
+    /**
+     * 還原轉移中最近接收的批次。任一事件無法解碼時回報並回傳空批次，讓載入不受批次內容影響。
+     *
+     * 事件從尚未解碼的 JSON 開始逐筆解碼，欄位格式錯誤與內容轉換失敗都在這裡處理。
+     *
+     * @param matchId 轉移所屬的場次。
+     * @param batch 已保存、尚未解碼的批次事件。
+     * @param skippedEventReporter 接收無法解碼的事件與原因。
+     * @return 還原的批次。有事件無法解碼時為空清單。
+     */
+    private fun decodeTransferBatch(
+        matchId: Uuid,
+        batch: List<JsonElement>,
+        skippedEventReporter: SkippedHistoryEventReporter,
+    ): List<HistoryOutboxEvent> {
+        val decoded = batch.map { element ->
+            element to runCatching { decodeEvent(persistenceJson.decodeFromJsonElement(HistoryOutboxEventPersistenceDto.serializer(), element)) }
+        }
+        val failures = decoded.filter { (_, result) -> result.isFailure }
+        if (failures.isEmpty()) return decoded.map { (_, result) -> result.getOrThrow() }
+        failures.forEach { (element, result) ->
+            val sequence = ((element as? JsonObject)?.get("sequence") as? JsonPrimitive)?.longOrNull
+            skippedEventReporter.onSkipped(matchId, sequence, checkNotNull(result.exceptionOrNull()))
+        }
+        return emptyList()
     }
 
     /**
@@ -152,13 +198,13 @@ class HistoryRecordingPersistenceMapper(
      * @return 還原後的權威歷史事件。
      */
     private fun decodeEvent(dto: HistoryOutboxEventPersistenceDto) = HistoryOutboxEvent(
-        matchId = Uuid.parse(dto.matchId),
-        venueId = Uuid.parse(dto.venueId),
+        matchId = parseCanonicalUuid(dto.matchId),
+        venueId = parseCanonicalUuid(dto.venueId),
         roundNumber = dto.roundNumber,
         sequence = dto.sequence,
         transactionFirstSequence = dto.transactionFirstSequence,
         occurredAtEpochMillis = dto.occurredAtEpochMillis,
-        actorPlayerId = dto.actorPlayerId?.let(Uuid::parse),
+        actorPlayerId = dto.actorPlayerId?.let(::parseCanonicalUuid),
         fact = decodeFact(dto.fact),
     )
 
@@ -223,6 +269,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.MatchCompleted -> HistoryFactPersistenceDto.MatchCompleted(
             reasonId = fact.reasonId,
             finalScoresByPlayerId = fact.finalScoresByPlayerId.mapKeys { it.key.toString() },
+            finalRanksByPlayerId = fact.finalRanksByPlayerId.mapKeys { it.key.toString() },
         )
         is HistoryFact.MatchAborted -> HistoryFactPersistenceDto.MatchAborted(fact.reasonId)
         is HistoryFact.WinContinuationResolved -> HistoryFactPersistenceDto.WinContinuationResolved(
@@ -254,7 +301,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.MatchStarted -> HistoryFact.MatchStarted(
             tableState = decodeTable(dto.state),
             flowConfig = dto.flowConfig.toDomain(),
-            aiPlayerStrategyKeys = dto.aiPlayerStrategyKeys.mapKeys { (playerId, _) -> Uuid.parse(playerId) },
+            aiPlayerStrategyKeys = dto.aiPlayerStrategyKeys.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) },
         )
         is HistoryFactPersistenceDto.RoundStarted -> HistoryFact.RoundStarted(decodeTable(dto.state))
         is HistoryFactPersistenceDto.DiceRolled -> HistoryFact.DiceRolled(dto.roll.toDomain())
@@ -277,7 +324,7 @@ class HistoryRecordingPersistenceMapper(
             timing = dto.timing.toDomain(),
             round = TileReplacementRound(
                 round = dto.round,
-                removals = dto.removals.map { removal -> TileReplacementRemoval(Uuid.parse(removal.playerId), removal.tileIds.map(Uuid::parse)) },
+                removals = dto.removals.map { removal -> TileReplacementRemoval(parseCanonicalUuid(removal.playerId), removal.tileIds.map(::parseCanonicalUuid)) },
             ),
         )
         is HistoryFactPersistenceDto.ActionAccepted -> HistoryFact.ActionAccepted(
@@ -286,12 +333,12 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.ActionScored -> HistoryFact.ActionScored(
             action = dto.action.toDomain(registries.exhaustiveDrawReasons, registries.extensionGameActions),
-            scoreDeltas = dto.scoreDeltasByPlayerId.mapKeys { Uuid.parse(it.key) },
+            scoreDeltas = dto.scoreDeltasByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
             potDeposit = dto.potDeposit,
         )
         is HistoryFactPersistenceDto.ReactionResolved -> HistoryFact.ReactionResolved(
             resolvedAction = dto.resolvedAction?.toDomain(registries.exhaustiveDrawReasons, registries.extensionGameActions),
-            actorPlayerId = dto.actorPlayerId?.let(Uuid::parse),
+            actorPlayerId = dto.actorPlayerId?.let(::parseCanonicalUuid),
         )
         is HistoryFactPersistenceDto.RoundCompleted -> HistoryFact.RoundCompleted(
             summary = dto.summary.toDomain(),
@@ -299,12 +346,13 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.WinSettled -> HistoryFact.WinSettled(
             outcomeId = dto.outcomeId,
             winDetails = dto.winDetails.map { it.toDomain(registries.componentViews) },
-            responsiblePlayerIds = dto.responsiblePlayerIds.map(Uuid::parse),
-            winningTileId = dto.winningTileId?.let(Uuid::parse),
+            responsiblePlayerIds = dto.responsiblePlayerIds.map(::parseCanonicalUuid),
+            winningTileId = dto.winningTileId?.let(::parseCanonicalUuid),
         )
         is HistoryFactPersistenceDto.MatchCompleted -> HistoryFact.MatchCompleted(
             reasonId = dto.reasonId,
-            finalScoresByPlayerId = dto.finalScoresByPlayerId.mapKeys { Uuid.parse(it.key) },
+            finalScoresByPlayerId = dto.finalScoresByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
+            finalRanksByPlayerId = dto.finalRanksByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
         )
         is HistoryFactPersistenceDto.MatchAborted -> HistoryFact.MatchAborted(dto.reasonId)
         is HistoryFactPersistenceDto.WinContinuationResolved -> HistoryFact.WinContinuationResolved(
@@ -320,7 +368,7 @@ class HistoryRecordingPersistenceMapper(
             result = HistoryTableChangeMapper(registries).decode(dto.result),
         )
         is HistoryFactPersistenceDto.TilePresentationChanged -> HistoryFact.TilePresentationChanged(
-            presentations = dto.presentations.entries.associate { (tileId, presentation) -> Uuid.parse(tileId) to presentation.toDomain(registries.componentViews) },
+            presentations = dto.presentations.entries.associate { (tileId, presentation) -> parseCanonicalUuid(tileId) to presentation.toDomain(registries.componentViews) },
         )
     }
 
@@ -374,11 +422,11 @@ private fun HistoryWinDetails.toPersistenceDto(componentViews: ComponentViewPers
  * @return 已解析玩家 UUID 與明細值的記錄。
  */
 private fun HistoryWinDetailsPersistenceDto.toDomain(componentViews: ComponentViewPersistenceRegistry) = HistoryWinDetails(
-    playerId = Uuid.parse(playerId),
+    playerId = parseCanonicalUuid(playerId),
     detailFields = detailFields.map { field ->
         WinSettlementDetailField(field.id, field.value.toDomain(componentViews))
     },
-    hand = hand?.let { HistoryWinningHand(it.standingTileIds.map(Uuid::parse), it.winningTileId?.let(Uuid::parse)) },
+    hand = hand?.let { HistoryWinningHand(it.standingTileIds.map(::parseCanonicalUuid), it.winningTileId?.let(::parseCanonicalUuid)) },
 )
 
 /**
@@ -443,8 +491,8 @@ private fun WinRoundDirective.toPersistenceDto(): WinRoundDirectivePersistenceDt
 private fun WinRoundDirectivePersistenceDto.toDomain(): WinRoundDirective = when (this) {
     WinRoundDirectivePersistenceDto.EndRound -> WinRoundDirective.EndRound
     is WinRoundDirectivePersistenceDto.ContinueRound -> WinRoundDirective.ContinueRound(
-        newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(Uuid::parse).toSet(),
-        nextPlayerId = Uuid.parse(nextPlayerId),
+        newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(::parseCanonicalUuid).toSet(),
+        nextPlayerId = parseCanonicalUuid(nextPlayerId),
         settlementDetail = ContinuingWinSettlementDetail.valueOf(settlementDetail),
     )
 }
@@ -461,10 +509,10 @@ private fun HistoryActionResult.toPersistenceDto() = HistoryActionResultPersiste
 
 /** 將動作結果 DTO 還原成 domain 結果。 */
 private fun HistoryActionResultPersistenceDto.toDomain() = HistoryActionResult(
-    affectedTileIds = affectedTileIds.map(Uuid::parse),
-    newlyRevealedTileIds = newlyRevealedTileIds.map(Uuid::parse),
+    affectedTileIds = affectedTileIds.map(::parseCanonicalUuid),
+    newlyRevealedTileIds = newlyRevealedTileIds.map(::parseCanonicalUuid),
     remainingWallTileCount = remainingWallTileCount,
-    reservedWallTileIds = reservedWallTileIds.map(Uuid::parse),
-    scoresByPlayerId = scoresByPlayerId.mapKeys { Uuid.parse(it.key) },
-    nextPlayerId = Uuid.parse(nextPlayerId),
+    reservedWallTileIds = reservedWallTileIds.map(::parseCanonicalUuid),
+    scoresByPlayerId = scoresByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
+    nextPlayerId = parseCanonicalUuid(nextPlayerId),
 )

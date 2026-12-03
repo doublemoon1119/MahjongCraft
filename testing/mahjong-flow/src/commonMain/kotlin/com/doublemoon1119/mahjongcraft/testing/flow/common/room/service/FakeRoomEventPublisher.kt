@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.common.room.service
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import kotlin.uuid.Uuid
@@ -41,6 +42,25 @@ class FakeRoomEventPublisher : RoomEventPublisher {
      */
     private val configChangeNotifications = mutableMapOf<Pair<Uuid, Uuid>, MahjongRuleConfig>()
 
+    /** 依發送順序記錄的房間更新通知，元素為（房間ID, 接收者ID）。 */
+    val updatedNotifications = mutableListOf<Pair<Uuid, Uuid>>()
+
+    /** 依發送順序記錄的離開者最後房間內容。 */
+    val departures = mutableListOf<Departure>()
+
+    /** 依發送順序記錄的解散通知，元素為（房間ID, 接收者ID）。 */
+    val dissolvedNotifications = mutableListOf<Pair<Uuid, Uuid>>()
+
+    /**
+     * 一次離開者最後房間內容的交付請求。
+     *
+     * @property roomId 房間 Uuid。
+     * @property departedPlayerId 離開房間的玩家 Uuid。
+     * @property roomInstanceId 離開時的房間實例。
+     * @property reason 離開原因。
+     */
+    data class Departure(val roomId: Uuid, val departedPlayerId: Uuid, val roomInstanceId: Uuid, val reason: LeaveReason)
+
     override suspend fun publishJoin(
         roomId: Uuid,
         targetPlayerId: Uuid,
@@ -74,6 +94,23 @@ class FakeRoomEventPublisher : RoomEventPublisher {
         newConfig: MahjongRuleConfig,
     ) {
         configChangeNotifications[roomId to targetPlayerId] = newConfig
+    }
+
+    override suspend fun publishUpdated(room: Room, targetPlayerId: Uuid) {
+        updatedNotifications += room.id to targetPlayerId
+    }
+
+    override suspend fun publishDeparted(
+        roomId: Uuid,
+        departedPlayerId: Uuid,
+        roomInstanceId: Uuid,
+        reason: LeaveReason,
+    ) {
+        departures += Departure(roomId, departedPlayerId, roomInstanceId, reason)
+    }
+
+    override suspend fun publishDissolved(roomId: Uuid, targetPlayerId: Uuid) {
+        dissolvedNotifications += roomId to targetPlayerId
     }
 
     /**

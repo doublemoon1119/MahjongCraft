@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CompletedGameActionContext
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
@@ -14,11 +15,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWr
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -26,8 +29,8 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
@@ -123,7 +126,7 @@ class RespondToDiscardUseCaseTest {
         val winPresentationHandoff = WinPresentationHandoff()
 
         /** 和牌明細的解析器註冊中心。 */
-        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
@@ -140,7 +143,6 @@ class RespondToDiscardUseCaseTest {
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
 
@@ -1822,77 +1824,162 @@ class RespondToDiscardUseCaseTest {
         assertEquals(GameError.IllegalAction(responderId, gameId, GameAction.Pon(discardedTile.id, emptyList())), result.error)
     }
 
-    /**
-     * 「只有最近的人能榮和」：兩家都能和時，開窗只讓最近的南家榮和。西家因為能碰才留在視窗裡，
-     * 提交榮和會被拒絕，仍可以碰。
-     */
+    /** 頭跳只在宣告者中取最近一家：最近的南家不和時，西家可以榮和。 */
     @Test
-    fun `test nearest winner policy keeps a meld-only respondent from winning by ron`() = runTest {
+    fun `head bump lets the next player win when the nearest one passes`() = runTest {
         val fixtures = Fixtures()
-        val westId = Uuid.random()
+        val table = openMultiRonWindow(fixtures, policy(RonResolution.NEAREST_WINNER, RonResolution.NEAREST_WINNER))
+        assertEquals(setOf(table.southId, table.westId), assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction).ronPlayerIds)
+
+        fixtures.useCase(gameId, table.southId, GameAction.Pass)
+        val result = fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.westId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
+    }
+
+    /** 兩家都宣告時，頭跳只讓最近的南家和牌。 */
+    @Test
+    fun `head bump keeps only the nearest declaring player`() = runTest {
+        val fixtures = Fixtures()
+        val table = openMultiRonWindow(fixtures, policy(RonResolution.NEAREST_WINNER, RonResolution.NEAREST_WINNER))
+
+        fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+        fixtures.useCase(gameId, table.southId, GameAction.Ron(table.discardedTile.id))
+
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.southId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
+    }
+
+    /** 三家能和但只有兩家宣告時，人數以宣告計算，套用雙響設定而不是三響設定。 */
+    @Test
+    fun `two declarations out of three eligible players use the double ron setting`() = runTest {
+        val fixtures = Fixtures()
+        val table = openMultiRonWindow(fixtures, policy(RonResolution.ALL_WINNERS, RonResolution.ABORTIVE_DRAW), withNorthWinner = true)
+        val northId = assertNotNull(table.northId)
+        assertEquals(setOf(table.southId, table.westId, northId), assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction).ronPlayerIds)
+
+        fixtures.useCase(gameId, table.southId, GameAction.Ron(table.discardedTile.id))
+        fixtures.useCase(gameId, northId, GameAction.Pass)
+        fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.southId, table.westId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
+    }
+
+    /** 雙響設定為流局時，兩家都宣告後才流局：不結算點數，記錄並廣播流局，沒有和牌演出。 */
+    @Test
+    fun `an abortive double ron policy ends the round after both declarations`() = runTest {
+        val fixtures = Fixtures()
+        val table = openMultiRonWindow(fixtures, policy(RonResolution.ABORTIVE_DRAW, RonResolution.ABORTIVE_DRAW))
+        val scoresBefore = fixtures.gameRepo.getTableState(gameId)!!.players.map { it.score }
+
+        fixtures.useCase(gameId, table.southId, GameAction.Ron(table.discardedTile.id))
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction)
+        val result = fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        val newState = fixtures.gameRepo.getTableState(gameId)!!
+        val abort = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)), newState.turnPhase)
+        assertEquals(scoresBefore, newState.players.map { it.score })
+        assertEquals(listOf(abort), fixtures.eventPublisher.getNotifiedActions(gameId, table.southId, discarderId))
+        assertEquals(abort, fixtures.gameRepo.historyDrafts.mapNotNull { (it.fact as? HistoryFact.ActionAccepted)?.action }.last())
+        assertNull(fixtures.winPresentationHandoff.take(gameId, setOf(table.southId, table.westId)))
+    }
+
+    /** 雙響設定為流局時，只要一家選擇不和，另一家就照常榮和。 */
+    @Test
+    fun `a single declaration wins under an abortive double ron policy`() = runTest {
+        val fixtures = Fixtures()
+        val table = openMultiRonWindow(fixtures, policy(RonResolution.ABORTIVE_DRAW, RonResolution.ABORTIVE_DRAW))
+
+        fixtures.useCase(gameId, table.southId, GameAction.Pass)
+        fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.westId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
+    }
+
+    /**
+     * 多家榮和測試的座位與捨牌。
+     *
+     * @property southId 放銃者下家、單騎聽紅中的南家。
+     * @property westId 雙碰聽東與紅中的西家。
+     * @property northId 單騎聽紅中的北家。沒有安排時為 null。
+     * @property discardedTile 東家打出的紅中。
+     */
+    private data class MultiRonTable(val southId: Uuid, val westId: Uuid, val northId: Uuid?, val discardedTile: IdentifiedTile)
+
+    /**
+     * 東家打出紅中，南家與西家（可選北家）都能榮和，並以正式的開窗邏輯開啟反應視窗。
+     *
+     * @param fixtures 測試替身。
+     * @param multiRonPolicy 一炮多響設定。
+     * @param withNorthWinner 是否讓北家也能榮和。
+     * @return 座位與捨牌。
+     */
+    private suspend fun openMultiRonWindow(fixtures: Fixtures, multiRonPolicy: MultiRonPolicy, withNorthWinner: Boolean = false): MultiRonTable {
         val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
         val discarder = FakeMahjongPlayerFactory.create(
             id = discarderId,
             initialSeat = Wind.EAST,
             discardPile = FakeDiscardPile().discardTile(discardedTile),
-        )
-        val south = FakeMahjongPlayerFactory.create(
-            id = responderId,
-            initialSeat = Wind.SOUTH,
-            hand = Hand(
-                tiles = listOf(
-                    Tile.Honor.White, Tile.Honor.White, Tile.Honor.White,
-                    Tile.Honor.Green, Tile.Honor.Green, Tile.Honor.Green,
-                    Tile.Numeric(Tile.Suit.Dot, 2), Tile.Numeric(Tile.Suit.Dot, 3), Tile.Numeric(Tile.Suit.Dot, 4),
-                    Tile.Numeric(Tile.Suit.Bamboo, 5), Tile.Numeric(Tile.Suit.Bamboo, 6), Tile.Numeric(Tile.Suit.Bamboo, 7),
-                    Tile.Honor.Red,
-                ).map { FakeIdentifiedTileFactory.create(it) },
-            ),
-        )
-        val westRed1 = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
-        val westRed2 = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
+        ).copy(score = 25000)
+        val south = FakeMahjongPlayerFactory.create(id = responderId, initialSeat = Wind.SOUTH, hand = redTankiHand()).copy(score = 25000)
         val west = FakeMahjongPlayerFactory.create(
-            id = westId,
             initialSeat = Wind.WEST,
             hand = Hand(
                 tiles = listOf(
                     Tile.Honor.White, Tile.Honor.White, Tile.Honor.White,
                     Tile.Numeric(Tile.Suit.Dot, 2), Tile.Numeric(Tile.Suit.Dot, 3), Tile.Numeric(Tile.Suit.Dot, 4),
                     Tile.Numeric(Tile.Suit.Bamboo, 5), Tile.Numeric(Tile.Suit.Bamboo, 6), Tile.Numeric(Tile.Suit.Bamboo, 7),
-                    Tile.Honor.East, Tile.Honor.East,
-                ).map { FakeIdentifiedTileFactory.create(it) } + listOf(westRed1, westRed2),
+                    Tile.Honor.East, Tile.Honor.East, Tile.Honor.Red, Tile.Honor.Red,
+                ).map { FakeIdentifiedTileFactory.create(it) },
             ),
-        )
-        val config = RiichiRuleConfig(
-            multiRonPolicy = MultiRonPolicy(
-                doubleRonResolution = RonResolution.NEAREST_WINNER,
-                tripleRonResolution = RonResolution.NEAREST_WINNER,
-            ),
-        )
-        val beforeDiscard = FakeTableStateFactory.create(
+        ).copy(score = 25000)
+        val north = FakeMahjongPlayerFactory.create(
+            initialSeat = Wind.NORTH,
+            hand = if (withNorthWinner) redTankiHand() else Hand(),
+        ).copy(score = 25000)
+        val config = RiichiRuleConfig(multiRonPolicy = multiRonPolicy)
+        val beforeReaction = FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(discarder, south, west),
+            players = listOf(discarder, south, west, north),
             config = config,
             currentPlayerIndex = 0,
         )
-        val opened = DiscardReactionResolver.resolve(
-            stateBeforeDiscard = beforeDiscard,
-            stateAfterDiscard = beforeDiscard,
-            module = fixtures.moduleRegistry.getModule(config),
-            discarderId = discarderId,
-            discardedTile = discardedTile,
-        ).tableState
-        val window = assertNotNull(opened.pendingReaction)
-        assertEquals(setOf(responderId, westId), window.eligiblePlayerIds)
-        assertEquals(setOf(responderId), window.ronPlayerIds)
-        fixtures.gameRepo.setTableState(opened)
-
-        val ronResult = fixtures.useCase(gameId, westId, GameAction.Ron(discardedTile.id))
-        val ponResult = fixtures.useCase(gameId, westId, GameAction.Pon(discardedTile.id, listOf(westRed1.id, westRed2.id)))
-
-        assertEquals(GameError.IllegalAction(westId, gameId, GameAction.Ron(discardedTile.id)), (ronResult as Outcome.Error).error)
-        assertTrue(ponResult is Outcome.Success, "Expected Success but got $ponResult")
+        fixtures.gameRepo.setTableState(
+            state = DiscardReactionResolver.resolve(
+                stateAfterDiscard = beforeReaction,
+                module = fixtures.moduleRegistry.getModule(config),
+                discarderId = discarderId,
+                discardedTile = discardedTile,
+            ),
+        )
+        return MultiRonTable(south.id, west.id, north.id.takeIf { withNorthWinner }, discardedTile)
     }
+
+    /**
+     * 建立白板與發財各一組刻子、兩組順子，單騎聽紅中的手牌。
+     *
+     * @return 十三張手牌。
+     */
+    private fun redTankiHand() = Hand(
+        tiles = listOf(
+            Tile.Honor.White, Tile.Honor.White, Tile.Honor.White,
+            Tile.Honor.Green, Tile.Honor.Green, Tile.Honor.Green,
+            Tile.Numeric(Tile.Suit.Dot, 2), Tile.Numeric(Tile.Suit.Dot, 3), Tile.Numeric(Tile.Suit.Dot, 4),
+            Tile.Numeric(Tile.Suit.Bamboo, 5), Tile.Numeric(Tile.Suit.Bamboo, 6), Tile.Numeric(Tile.Suit.Bamboo, 7),
+            Tile.Honor.Red,
+        ).map { FakeIdentifiedTileFactory.create(it) },
+    )
+
+    /**
+     * 建立一炮多響設定。
+     *
+     * @param double 雙響時的處理。
+     * @param triple 三響時的處理。
+     * @return 設定。
+     */
+    private fun policy(double: RonResolution, triple: RonResolution) = MultiRonPolicy(doubleRonResolution = double, tripleRonResolution = triple)
 
     /** 反應視窗結束且沒有人榮和時，捨牌記入打牌者以外每位玩家的放過清單，包含沒被詢問的玩家。 */
     @Test

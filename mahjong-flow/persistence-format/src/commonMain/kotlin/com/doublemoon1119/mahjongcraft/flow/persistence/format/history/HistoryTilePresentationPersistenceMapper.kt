@@ -2,7 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import kotlin.uuid.Uuid
 
@@ -34,6 +35,6 @@ internal fun HistoryTilePresentationPersistenceDto.toDomain(componentViews: Comp
     pose = TilePose.valueOf(pose),
     audience = when (val saved = audience) {
         HistoryTileAudiencePersistenceDto.Public -> HistoryTileAudience.Public
-        is HistoryTileAudiencePersistenceDto.Players -> HistoryTileAudience.Players(saved.playerIds.map(Uuid::parse).toSet())
+        is HistoryTileAudiencePersistenceDto.Players -> HistoryTileAudience.Players(saved.playerIds.map(::parseCanonicalUuid).toSet())
     },
 )

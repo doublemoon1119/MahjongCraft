@@ -8,12 +8,12 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
@@ -73,6 +73,7 @@ class ExampleMinecraftRegistrationTest {
         assertEquals(ExampleMinecraftMessageKeys.RULE_NAME, rules.find(ExamplePairingIds.RULE_MODULE))
         assertEquals(ExampleMinecraftMessageKeys.TILE_INVERTED_ONE_MAN, tiles.find(ExamplePairingIds.INVERTED_ONE_MAN))
         assertEquals(ExampleMinecraftMessageKeys.AI_NAME, strategies.find(ExampleAiStrategyIds.TSUMOGIRI))
+        assertEquals(ExampleMinecraftMessageKeys.AI_CAUTIOUS_NAME, strategies.find(ExampleAiStrategyIds.CAUTIOUS))
         val revealHand = assertNotNull(actions.find(ExamplePairingIds.RULE_MODULE, ExamplePairingIds.REVEAL_HAND_ACTION))
         assertEquals(ExampleMinecraftMessageKeys.REVEAL_HAND, revealHand.labelKey)
         assertEquals(ExampleMinecraftMessageKeys.REVEAL_HAND_DESCRIPTION, revealHand.descriptionKey)

@@ -6,6 +6,7 @@ import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 import net.neoforged.neoforge.network.PacketDistributor
 
 /**
@@ -24,11 +25,11 @@ object NeoForgePacketTransport : PacketTransport {
         PacketDistributor.sendToPlayer(player, NeoForgeChannelPayloads.wrap(channelId, buf))
     }
 
-    override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit) {
+    override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
         NeoForgeChannelPayloads.registerServerReceiver(channelId) { context, buf ->
-            // 送往伺服器的封包一定來自伺服器上的玩家。
-            val player = context.player() as ServerPlayer
-            receiver(player.server, player, buf)
+            // 送往伺服器的遊玩封包一定來自伺服器上的玩家；context.listener() 是收件的那條連線的處理器。
+            val listener = context.listener() as? ServerGamePacketListenerImpl ?: return@registerServerReceiver
+            receiver(listener.player.server, listener, buf)
         }
     }
 }

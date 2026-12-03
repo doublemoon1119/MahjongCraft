@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOffset
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOrientation
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
-import kotlin.uuid.Uuid
 
 /**
  * 將領域資料轉換為網路 DTO。
@@ -23,7 +23,7 @@ fun TileWallPhysicalLayout.toDto(): TileWallPhysicalLayoutDto = TileWallPhysical
  * @return 轉換後的資料。
  */
 fun TileWallPhysicalLayoutDto.toDomain(): TileWallPhysicalLayout = TileWallPhysicalLayout(
-    placements = placements.mapKeys { (tileId, _) -> Uuid.parse(tileId) }.mapValues { (_, placement) ->
+    placements = placements.mapKeys { (tileId, _) -> parseCanonicalUuid(tileId) }.mapValues { (_, placement) ->
         placement.toDomain()
     },
 )

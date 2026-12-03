@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelDefinition
+
 /**
  * [TileLabelRegistry] 的預設記憶體實作。
  *

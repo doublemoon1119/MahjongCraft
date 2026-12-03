@@ -588,6 +588,35 @@ internal class HistoryRoundStateScreen(
     }
 
     /**
+     * 展開或收起牌牆與保留牌，和玩家點牌牆標題相同。讓自動測試把內容拉長到需要捲動。
+     *
+     * @param expanded 是否展開。
+     */
+    fun setWallExpanded(expanded: Boolean) {
+        wallExpanded = expanded
+    }
+
+    /** 目前的捲動量，讓自動測試確認捲軸拖曳的效果。 */
+    val scrollOffset: Double get() = scroll
+
+    /**
+     * 捲軸可以拖曳時滑塊中心的位置，讓自動測試以真實的滑鼠事件操作捲軸。
+     *
+     * @return 位置的水平與垂直座標。牌面還沒讀完或內容不需要捲動時為 null。
+     */
+    fun scrollbarThumbPoint(): Pair<Double, Double>? {
+        if (currentRound()?.stateStatus != HistoryBrowseStatus.Ready || layout.maximumScroll(readyHeight()) <= 0) return null
+        val bar = layout.scrollbar(readyHeight(), scroll)
+        val bounds = layout.scrollbarBounds()
+        return bounds.x + bounds.width / 2.0 to bar.thumbTop + bar.thumbHeight / 2.0
+    }
+
+    /** 結束內容的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        dragging = false
+    }
+
+    /**
      * 結束拖曳。
      *
      * @param mouseX 水平座標。

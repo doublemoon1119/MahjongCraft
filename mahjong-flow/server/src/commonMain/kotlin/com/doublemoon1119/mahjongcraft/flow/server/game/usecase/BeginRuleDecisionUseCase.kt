@@ -31,9 +31,11 @@ class BeginRuleDecisionUseCase(
     private val abortGameHandler: GameAbortHandler,
 ) {
     /**
-     * 在 [timing] 開啟規則選擇視窗。規則不需要選擇時不改變對局。
+     * 在 [timing] 開啟規則選擇視窗。規則不需要選擇時只寫入 [transition]；沒有 [transition] 時不改變對局。
      *
-     * 已經有視窗開著時不再開新的，只寫入 [transition]。[transition] 與開窗在同一筆寫入中保存，視窗關閉後才接續它。
+     * - 已經有視窗開著時不再開新的，只寫入 [transition]。[transition] 與開窗在同一筆寫入中保存，視窗關閉後才接續它。
+     * - 沒有 [transition] 而對局已掛著待完成流程時不開窗、不改變對局：本局正在收尾，例如已排定一般流局結算，
+     *   不能再插入其他選擇。
      *
      * @param gameId 對局識別碼。
      * @param timing 目前的時間點。
@@ -54,6 +56,9 @@ class BeginRuleDecisionUseCase(
             ) { game ->
                 if (game == null) {
                     return@updateGame null to BeginUpdate(Outcome.Error(GameError.GameNotFound(gameId)), emptyList())
+                }
+                if (transition == null && game.pendingTransition != null) {
+                    return@updateGame game to BeginUpdate(Outcome.Success(false), emptyList())
                 }
                 val scheduled = transition?.let { game.copy(pendingTransition = it) } ?: game
                 if (scheduled.pendingRuleDecision != null) {

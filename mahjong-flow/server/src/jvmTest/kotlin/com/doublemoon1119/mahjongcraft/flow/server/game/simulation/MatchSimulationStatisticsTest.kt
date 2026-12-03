@@ -20,8 +20,8 @@ import kotlin.time.TimeSource
 /**
  * 以環境變數啟動的大量 AI 對局統計。一般建置不設定環境變數，因此這個測試會直接結束、不打任何一場。
  *
- * 啟用方式：設定 `MAHJONGCRAFT_SIMULATION_MATCHES` 後執行這個測試。Gradle 不會因為環境變數改變而重新執行
- * 已經通過的測試，因此要加上 `--rerun`：
+ * 啟用方式：設定 `MAHJONGCRAFT_SIMULATION_MATCHES` 後執行這個測試。環境變數是測試的輸入，值改變時會重新執行；
+ * 以相同的值再跑一次時，`--rerun` 讓 Gradle 不沿用上次的結果：
  *
  * ```
  * # PowerShell

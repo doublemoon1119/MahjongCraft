@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.ResolvedTileComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** 驗證同張牌在各區域的私人授權不會變成全桌公開資訊。 */
 class TileComponentVisibilityTest {
     /** 指定玩家可知牌面，不會讓旁觀者或公共事件一併取得牌面與外觀。 */

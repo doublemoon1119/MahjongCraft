@@ -1,11 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.RegisteredSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.SeatProviderRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropKindRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
@@ -17,10 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropKinds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDimensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropKindDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -68,7 +68,7 @@ class TablePropKindRegistrationTest {
     /**
      * 不讀寫世界的測試種類。
      *
-     * @property id 桌面物件種類識別碼。
+     * @param id 桌面物件種類識別碼。
      */
     private class FakeKind(id: String) : TablePropKind {
         override val definition = TablePropKindDefinition(id, TablePropDimensions(0.1, 0.1, 0.1))

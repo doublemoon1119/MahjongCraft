@@ -7,12 +7,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOrien
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableWallStagger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout.localDiscardVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout.localHandVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout.localWallVector
@@ -26,7 +29,6 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.uuid.Uuid
-
 /** 局部水平向量。沿用 [MahjongTableSide]／[MahjongTableFacing] 兩段式旋轉合成，Y 軸不受水平旋轉影響。 */
 private data class TileTableVector(val x: Double, val y: Double, val z: Double)
 
@@ -40,13 +42,13 @@ object MahjongTileTableLayout {
     /**
      * 依 controller 座標、桌子世界朝向、莊家座位與牌牆總墩數，算出單一 [TileWallPosition] 的世界座標。
      *
-     * @param stacksPerSide 這副牌牆每面的總墩數（例如四人日麻固定 17），用來將牌墩對稱置中於側面。
      * @param controllerX 麻將桌 controller 的世界 X 座標。
      * @param controllerY 麻將桌 controller 的世界 Y 座標。
      * @param controllerZ 麻將桌 controller 的世界 Z 座標。
      * @param tableFacing 麻將桌的世界朝向。
      * @param sideLayout 規則指定並已解析的牌牆面與桌邊對應。
      * @param tileLayout 該規則的桌面牌位配置，決定牌牆往桌心的移動與風車形錯開。
+     * @param stacksPerSide 這副牌牆每面的總墩數（例如四人日麻固定 17），用來將牌墩對稱置中於側面。
      * @param placement 牌牆格位、位移與牌張方向。
      * @return 對應格位的世界座標與 yaw。
      * [TileWallPlacement.offset] 使用牌張尺寸正規化的三軸位移。沿牌牆的小數位移會在相鄰兩個基本墩位
@@ -395,6 +397,12 @@ object MahjongTileTableLayout {
      * - 換莊不移動玩家或手牌。
      * - 牌牆是否隨莊家旋轉由規則的牌牆配置決定。
      *
+     * @param controllerX 麻將桌 controller 的世界 X 座標。
+     * @param controllerY 麻將桌 controller 的世界 Y 座標。
+     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
+     * @param tableFacing 麻將桌的世界朝向。
+     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
+     * @param seatIndex 玩家在固定座位順序中的 index。
      * @param handSize 這位玩家目前的手牌張數，用來把整排手牌對稱置中於局部側面。
      * @param tileIndex 這張牌在手牌裡的零基底索引（`0` 在最大 X、遞增時往負向移動，跟牌牆 `stack` 的
      * 排列方向一致）。
@@ -403,12 +411,6 @@ object MahjongTileTableLayout {
      *   - 由呼叫端依 [MahjongPlayerAreaLayout] 算好傳入，這裡只負責套用。
      *   - 整排牌一起平移，牌與牌之間的間距（`stackStep`）不變。
      *
-     * @param controllerX 麻將桌 controller 的世界 X 座標。
-     * @param controllerY 麻將桌 controller 的世界 Y 座標。
-     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
-     * @param tableFacing 麻將桌的世界朝向。
-     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
-     * @param seatIndex 玩家在固定座位順序中的 index。
      * @return 指定手牌格位的世界座標與 yaw。
      */
     fun handPlacement(
@@ -575,6 +577,13 @@ object MahjongTileTableLayout {
      * - 牌躺平、牌面朝上，與 [wallPlacement] 牌面朝下相反。整體比牌牆更靠近桌子中心。
      * - 跟 [handPlacement] 同樣直接用座位 index 算局部側面，不經過莊家相對旋轉。牌河屬於捨牌者自己，一局之中跟著座位不變。
      *
+     * @param controllerX 麻將桌 controller 的世界 X 座標。
+     * @param controllerY 麻將桌 controller 的世界 Y 座標。
+     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
+     * @param tableFacing 麻將桌的世界朝向。
+     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
+     * @param seatIndex 捨牌玩家在固定座位順序中的 index。
+     * @param discardIndex 此牌在牌河中的零基底捨牌次序。
      * @param isSidewaysMarked 這張牌是否要側身呈現，例如立直宣告牌。
      *   - 為 `true` 時額外把 yaw 轉 [SIDEWAYS_YAW_OFFSET] 度。
      *   - 側身牌沿排列方向（局部 X 軸）佔用的寬度是 [MahjongTileDimensions.TILE_HEIGHT]，
@@ -585,13 +594,6 @@ object MahjongTileTableLayout {
      * 代表這位玩家目前沒有任何側身標記牌）。同一位玩家牌河裡最多只會有一張側身標記牌。
      * @param wallRemaining 牌山是否還有剩餘牌。用來判斷第 [DISCARD_SAFE_ROWS] 排放滿後，是否往桌緣方向新增第四排，
      *   見 [localDiscardVector] KDoc。
-     * @param controllerX 麻將桌 controller 的世界 X 座標。
-     * @param controllerY 麻將桌 controller 的世界 Y 座標。
-     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
-     * @param tableFacing 麻將桌的世界朝向。
-     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
-     * @param seatIndex 捨牌玩家在固定座位順序中的 index。
-     * @param discardIndex 此牌在牌河中的零基底捨牌次序。
      * @return 牌河格位的世界座標與 yaw。
      */
     fun discardPlacement(
@@ -732,6 +734,12 @@ object MahjongTileTableLayout {
      * 跟 [handPlacement]／[discardPlacement] 同樣直接用座位 index 算局部側面，不經過莊家相對旋轉。
      * 副露屬於宣告玩家自己，一局之中跟著座位不變。
      *
+     * @param controllerX 麻將桌 controller 的世界 X 座標。
+     * @param controllerY 麻將桌 controller 的世界 Y 座標。
+     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
+     * @param tableFacing 麻將桌的世界朝向。
+     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
+     * @param seatIndex 副露玩家在固定座位順序中的 index。
      * @param alongOffsetFromCorner 這張牌中心點沿排列方向距離桌角錨點（[MELD_AREA_CORNER_OFFSET]）的實際世界距離，
      *   往玩家自己手牌方向為正。
      *   - 呼叫端需自行沿排列方向累加每張已放置牌的半寬。
@@ -743,12 +751,6 @@ object MahjongTileTableLayout {
      *   - 加槓（`MeldType.AddedKan`）補上的第 4 張牌用這個參數疊在原碰側身牌靠桌子中心的那一側，不放在排列方向的旁邊。
      *   - 其餘所有牌固定 `0.0`。
      *
-     * @param controllerX 麻將桌 controller 的世界 X 座標。
-     * @param controllerY 麻將桌 controller 的世界 Y 座標。
-     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
-     * @param tableFacing 麻將桌的世界朝向。
-     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
-     * @param seatIndex 副露玩家在固定座位順序中的 index。
      * @return 副露牌格位的世界座標與 yaw。
      */
     fun meldPlacement(
@@ -1022,15 +1024,15 @@ object MahjongTileTableLayout {
      * 錨點與偏移都以「坐在桌子南側的玩家」為基準。這裡依座位所在的桌子側面與桌子朝向旋轉，呼叫端不需要
      * 處理旋轉。跟座位一樣直接用座位 index 算側面，不經過莊家相對旋轉。
      *
-     * @param anchor 座位上的基準位置。
-     * @param offset 相對於 [anchor] 的偏移。
-     * @param yawOffset 在座位原本朝向之上額外轉動的角度（度）。
      * @param controllerX 麻將桌 controller 的世界 X 座標。
      * @param controllerY 麻將桌 controller 的世界 Y 座標。
      * @param controllerZ 麻將桌 controller 的世界 Z 座標。
      * @param tableFacing 麻將桌的世界朝向。
      * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
      * @param seatIndex 玩家在固定座位順序中的 index。
+     * @param anchor 座位上的基準位置。
+     * @param offset 相對於 [anchor] 的偏移。
+     * @param yawOffset 在座位原本朝向之上額外轉動的角度（度）。
      * @return 錨點偏移後的世界座標與 yaw。
      */
     fun seatAnchorPlacement(
@@ -1131,9 +1133,9 @@ object MahjongTileTableLayout {
      * @param controllerY 麻將桌 controller 的世界 Y 座標。
      * @param controllerZ 麻將桌 controller 的世界 Z 座標。
      * @param tableFacing 麻將桌的世界朝向。
+     * @param seatLayout 本局完整玩家名單對應的標準座位布局。
      * @param seatIndex 玩家在固定座位順序中的 index。
      * @param segmentIndex 拼湊確認面板的零基底片段索引。
-     * @param seatLayout 本局完整玩家名單對應的標準座位布局。
      * @return 確認面板片段的世界座標與 yaw。
      */
     fun tileSelectionConfirmPlacement(

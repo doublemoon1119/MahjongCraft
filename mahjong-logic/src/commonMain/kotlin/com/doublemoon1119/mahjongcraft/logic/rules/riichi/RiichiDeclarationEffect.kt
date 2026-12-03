@@ -22,8 +22,8 @@ fun riichiDeclarationEffect(
     player: MahjongPlayer,
     discardResult: Hand.DiscardResult,
 ): DeclarationDiscardEffect {
+    require(tableState.riichiPotHasRoomForStick()) { "Riichi pot points cannot exceed $RIICHI_MAX_POT_POINTS" }
     val potPoints = tableState.riichiPotPoints()
-    require(potPoints <= Int.MAX_VALUE - RIICHI_STICK_POINTS) { "Riichi pot points overflow" }
     val declaration = RiichiDeclaration(
         kind = if (tableState.isRiichiFirstGoAround(player)) RiichiDeclarationKind.DOUBLE_RIICHI else RiichiDeclarationKind.RIICHI,
         discardTileId = discardResult.tile.id,
@@ -36,3 +36,12 @@ fun riichiDeclarationEffect(
         cost = RIICHI_STICK_POINTS,
     )
 }
+
+/**
+ * 場上供託是否還放得下一支立直棒。提供立直選項與接受立直宣告都用這個判斷，讓兩者一致。
+ *
+ * 桌況沒有供託組件時不由這裡判斷，宣告本身會因缺少供託而失敗。
+ *
+ * @return 再加一支立直棒仍不超過 [RIICHI_MAX_POT_POINTS]，或桌況沒有供託組件時為 true。
+ */
+internal fun TableState.riichiPotHasRoomForStick(): Boolean = components[RiichiTableComponents.POT_POINTS]?.let { it <= RIICHI_MAX_POT_POINTS - RIICHI_STICK_POINTS } ?: true

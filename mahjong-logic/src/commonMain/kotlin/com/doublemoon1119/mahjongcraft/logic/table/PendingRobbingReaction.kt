@@ -21,6 +21,7 @@ import kotlin.uuid.Uuid
  *           要套用暗槓還是加槓），或移出手牌的 [GameAction.Extension]。
  * @property robbedTile 被搶的那張牌（暗槓/加槓觸發牌或要移出的牌），尚未套用。
  * @property eligiblePlayerIds 有資格搶和的玩家 Uuid 集合。
+ * @property id 本次視窗的識別碼。建立後連同回應保存，回應時用來確認回應的是同一個視窗。
  * @property responses 目前已收到的回應（只會是 [GameAction.Ron] 或 [GameAction.Pass]），鍵為玩家 Uuid。
  * @property pendingFollowUpDraws 摸牌後自動處理在這次移出時還沒詢問過規則的牌與它們各自的來源，依摸取順序排列。全員放過、
  *           補牌後先詢問這些牌，再詢問新補到的牌。不是摸牌後自動處理造成的視窗，或沒有剩下的牌時為空清單。
@@ -30,6 +31,7 @@ data class PendingRobbingReaction(
     val declaredAction: GameAction,
     val robbedTile: IdentifiedTile,
     val eligiblePlayerIds: Set<Uuid>,
+    val id: Uuid,
     val responses: Map<Uuid, GameAction> = emptyMap(),
     val pendingFollowUpDraws: List<PendingFollowUpDraw> = emptyList(),
 ) {

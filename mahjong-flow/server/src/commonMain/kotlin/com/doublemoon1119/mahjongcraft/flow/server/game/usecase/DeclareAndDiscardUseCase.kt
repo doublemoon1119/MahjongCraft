@@ -1,22 +1,22 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
@@ -32,7 +32,6 @@ import kotlin.uuid.Uuid
  * 規則只提供純宣告效果，權威驗證、反應判定、流局檢查與副作用由這個用例統一處理，
  * 整個命令只會對對局寫入一次。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局資料倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -40,6 +39,7 @@ import kotlin.uuid.Uuid
  * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局判定。
  * @property eventPublisher 對局事件發布器。
  * @property presentationPublisher 對局呈現發布器。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DeclareAndDiscardUseCase(
     private val gameRepository: GameRepository,
@@ -180,41 +180,31 @@ class DeclareAndDiscardUseCase(
                 ),
                 source = "declarationDiscardPolicy",
             )
-            val resolved = DiscardReactionResolver.resolve(state, updatedState, module, playerId, discard.tile)
-            val revealResult = if (resolved.abortiveDrawReason == null && resolved.tableState.pendingReaction == null) {
-                WallRevealDecisionApplier.apply(
-                    tableState = resolved.tableState,
-                    checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
-                    module = module,
-                    actorPlayerId = playerId,
-                    sourceAction = GameAction.Discard(tileId),
-                    componentRegistry = componentRegistry,
-                )
-            } else {
-                WallRevealDecisionApplier.Result.Applied(resolved.tableState)
+            val resolved = DiscardReactionResolver.resolve(updatedState, module, playerId, discard.tile)
+            if (resolved.pendingReaction != null) {
+                return@update resolved to Outcome.Success(InvocationResult(resolved, abortiveDrawReason = null))
             }
+            val revealResult = WallRevealDecisionApplier.apply(
+                tableState = resolved,
+                checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
+                module = module,
+                actorPlayerId = playerId,
+                sourceAction = GameAction.Discard(tileId),
+                componentRegistry = componentRegistry,
+            )
             if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
                 return@update state to Outcome.Error(GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId))
             }
             revealResult as WallRevealDecisionApplier.Result.Applied
             val stateAfterReveal = revealResult.tableState
-            val abortive = if (resolved.abortiveDrawReason == null && resolved.tableState.pendingReaction == null) {
-                postActionExhaustiveDrawResolverRegistry.resolve(
-                    context = CompletedGameActionContext(playerId, GameAction.Discard(tileId), stateAfterReveal),
-                    ruleModule = module,
-                )
-            } else {
-                null
-            }
+            val abortive = postActionExhaustiveDrawResolverRegistry.resolve(
+                context = CompletedGameActionContext(playerId, GameAction.Discard(tileId), stateAfterReveal),
+                ruleModule = module,
+            )
             val finalState = abortive?.let {
                 stateAfterReveal.recordAbortiveDraw(it, declarerId = null, module = module)
             } ?: stateAfterReveal
-            finalState to Outcome.Success(
-                value = InvocationResult(
-                    tableState = finalState,
-                    abortiveDrawReason = resolved.abortiveDrawReason ?: abortive,
-                ),
-            )
+            finalState to Outcome.Success(InvocationResult(tableState = finalState, abortiveDrawReason = abortive))
         }
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value

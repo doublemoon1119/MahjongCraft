@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import kotlin.uuid.Uuid
 
@@ -30,7 +30,7 @@ class MahjongAutoDrawService(
      * 輪到真人玩家且尚未摸牌時，代替他送出 [GameCommand.Draw]。
      *
      * - 輪次與合法動作由決策計時同步建立的私人操作 HUD prompt 呈現，這裡不推送「輪到你」或手牌聊天訊息。
-     * - 判斷比照 `AiTurnDriver.resolveNextAction` 對 AI 回合的判斷，套用到真人。以下情況不觸發：
+     * - 判斷比照 `AiTurnDriver.capture` 對 AI 回合的判斷，套用到真人。以下情況不觸發：
      *   - 有反應視窗開著。
      *   - 目前玩家是 AI。
      *   - 已經摸過牌，或剛吃／碰成立、準備直接捨牌。

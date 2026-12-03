@@ -9,6 +9,9 @@ object TaiwanPaymentCalculator {
     /**
      * 計算自摸三家付款或放槍者單獨付款。特殊花胡亦使用相同的付款結構。
      *
+     * 每台點數很高又連莊非常多次時，付款可能超出整數範圍，例如每台 1,000,000 點、連莊上千次。這時拒絕計算，對局以規則錯誤中止，
+     * 不付出繞回的點數。
+     *
      * @param config 底分與每台分數。
      * @param playerIds 四位玩家的不同識別碼。
      * @param winnerId 收款玩家。
@@ -17,6 +20,7 @@ object TaiwanPaymentCalculator {
      * @param dealerStreak 目前已連莊次數，初莊為0。
      * @param discarderId 單獨付款者。自摸或八仙過海為null，七搶一為被搶花者。
      * @return 贏家總收入與每位付款者金額。
+     * @throws IllegalArgumentException 參數不合法，或付款超出整數範圍時。
      */
     fun calculate(
         config: TaiwanScoreConfig,
@@ -53,7 +57,7 @@ object TaiwanPaymentCalculator {
      * - 包牌者本人放槍：照常由他付。
      * - 別人放槍：包牌者與放槍者平分。除不盡時包牌者多付一點。
      *
-     * 包牌者一律標示包牌付款原因。
+     * 包牌者有付款時標示包牌付款原因。沒有任何付款時（例如底分與每台分數都是 0）照原本的結算回傳。
      *
      * @param settlement [calculate] 算出的一般付款。
      * @param paoPlayerId 包牌者。
@@ -65,6 +69,7 @@ object TaiwanPaymentCalculator {
         paoPlayerId: Uuid,
         discarderId: Uuid?,
     ): WinSettlementResult {
+        if (settlement.totalGained == 0) return settlement
         val payments = when (discarderId) {
             null -> mapOf(paoPlayerId to settlement.totalGained)
             paoPlayerId -> settlement.paymentsByPlayerId
@@ -76,7 +81,7 @@ object TaiwanPaymentCalculator {
         return WinSettlementResult(
             totalGained = settlement.totalGained,
             paymentsByPlayerId = payments,
-            paymentReasonIdsByPlayerId = mapOf(paoPlayerId to BuiltInPaymentReasonIds.PAO),
+            paymentReasonIdsByPlayerId = mapOf(paoPlayerId to BuiltInPaymentReasonIds.PAO).filterKeys { it in payments },
         )
     }
 }

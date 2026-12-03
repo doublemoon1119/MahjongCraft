@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -47,7 +47,10 @@ internal object RuleHookResultValidator {
      * @return 規則提供的流局原因。
      * @throws RuleContractViolationException 規則沒有提供原因時。
      */
-    fun requireMultiRonAbortiveDrawReason(module: MahjongRuleModule<*>): ExhaustiveDrawReason = module.resolveMultiRonAbortiveDraw()
+    fun requireMultiRonAbortiveDrawReason(
+        module: MahjongRuleModule<*>,
+        declaredPlayerCount: Int,
+    ): ExhaustiveDrawReason = module.resolveMultiRonAbortiveDraw(declaredPlayerCount)
         ?: throw RuleContractViolationException(
             reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
             diagnostic = "Rule ${module.id} configured multi-Ron abortive draw without an abortive draw reason",

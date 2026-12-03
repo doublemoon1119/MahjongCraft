@@ -1,10 +1,12 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import kotlin.uuid.Uuid
-
 /**
  * 不具任何規則知識的對手模型。
  *

@@ -1,0 +1,194 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SetHandSortPreferenceUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.SeatedParticipantService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.WorldParticipantPresenceService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerLifecycleAppCoroutineScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerThreadCoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverSnapshotBroadcastService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.PlayerConnectionLifecycleService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongLobbyInfoLifecycleService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+
+/**
+ * 一個存檔中，入口與生命週期需要的伺服器端服務。
+ *
+ * - 集中提供本體入口（事件、封包、指令、方塊、實體）與存檔生命週期需要的伺服器端服務，入口不在 mod 初始化時捕捉它們；
+ *   開發工具的服務以附屬的方式掛在 [WorldRuntime] 上。
+ * - 由根 Koin 容器以單例提供，每次開啟存檔時取得同一個物件。
+ * - 由 Koin 建立，建構參數受編譯期檢查。
+ * - [setHandSortPreference] 是 factory 的產物，在建立這個物件時取一次。
+ *
+ * @property serverHolder 目前的 Minecraft 伺服器。
+ * @property playerIdentityStore 玩家身分的保存。
+ * @property appScope 伺服器工作的 coroutine scope。
+ * @property backgroundScope 不需要等待的背景工作。
+ * @property dispatchers 伺服器執行緒與背景執行緒的 dispatcher。
+ * @property advanceManager 自動推進。
+ * @property stateCleaner 清除 session 狀態。
+ * @property statePersistence 權威狀態的保存接線。
+ * @property historyWriter 牌譜寫入器。
+ * @property decisionTimerManager 決策計時器。
+ * @property tableLocationPersistence 牌桌位置索引的保存接線。
+ * @property configManager 伺服器設定。
+ * @property configState 目前的伺服器設定。
+ * @property tileCollisionService 牌的碰撞設定。
+ * @property openingPresentationOperations 開局呈現的進行中操作。
+ * @property gamePresentationPublisher 對局呈現。
+ * @property presentationBusyTracker 牌桌呈現是否忙碌。
+ * @property observerBroadcast 觀戰快照廣播。
+ * @property committedFactsDispatcher 已提交事實的分派。
+ * @property dataStatus 麻將資料的可用狀態。
+ * @property authoritativeStore 權威狀態。
+ * @property gameRepository 對局查詢。
+ * @property roomRepository 房間查詢。
+ * @property offlineMatchPause 離線暫停。
+ * @property playerConnections 玩家連線的生命週期。
+ * @property characterSnapshots AI 角色快照的傳送。
+ * @property aiCharacters AI 角色。
+ * @property aiDecisionObservers 每次有結果的 AI 決策的轉送點。
+ * @property participantPresence 參與者在場狀態。
+ * @property seatedParticipants 入座的參與者。
+ * @property aiSeatPlacement AI 座位放置。
+ * @property tableLifecycle 牌桌生命週期。
+ * @property replacedTableWorldCleanup 停止期間被替換的麻將桌只清世界實體。
+ * @property replyGate 建立請求的回覆對象。
+ * @property tableLocationValidation 牌桌位置檢查。
+ * @property tableLocationRegistry 牌桌位置索引。
+ * @property tablePropRefresh 牌桌道具的更新。
+ * @property tableSpaceObstruction 牌桌空間的阻擋檢查。
+ * @property lobbyInfoLifecycle 大廳資訊。
+ * @property decisionTimerScheduler 決策計時器的排程。
+ * @property tickClock 以 tick 計算的時鐘。
+ * @property tickWaiter 等待 tick 的工具。
+ * @property winCelebrationEffects 和牌慶祝效果。
+ * @property historyQueries 牌譜查詢。
+ * @property historyRetention 牌譜保留政策的協調。
+ * @property roomService 牌桌房間操作。
+ * @property gameActionService 對局操作。
+ * @property setHandSortPreference 手牌自動整理偏好的設定。
+ * @property automaticControlUpdates 自動操作的更新。
+ * @property stoolSeatService 凳子座位。
+ * @property feedbackPublisher 玩家回饋訊息。
+ * @property spectatorObservation 觀戰狀態。
+ * @property seatingSessionFactory 入座工作階段。
+ * @property decisionPromptFactory 決策提示。
+ * @property roomCommand 房間指令的處理。
+ * @property inGameCommand 對局指令的處理。
+ * @property historyCommand 牌譜指令的處理。
+ * @property configCommand 設定指令的處理。
+ */
+@MahjongCraftInternalApi
+class WorldEntryServices internal constructor(
+    val serverHolder: ServerHolder,
+    val playerIdentityStore: ServerPlayerIdentityStore,
+    val appScope: ServerLifecycleAppCoroutineScope,
+    val backgroundScope: SessionBackgroundScope,
+    val dispatchers: ServerThreadCoroutineDispatchers,
+    val advanceManager: AutomatedAdvanceManager,
+    val stateCleaner: ServerSessionStateCleaner,
+    val statePersistence: AuthoritativeStatePersistence,
+    val historyWriter: HistoryOutboxWriter,
+    val decisionTimerManager: GameDecisionTimerManager,
+    val tableLocationPersistence: TableLocationPersistence,
+    val configManager: ServerConfigManager,
+    val configState: MinecraftServerConfigState,
+    val tileCollisionService: MahjongTileCollisionService,
+    val openingPresentationOperations: TableOpeningPresentationOperationTracker,
+    val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
+    val presentationBusyTracker: TablePresentationBusyTracker,
+    val observerBroadcast: ObserverSnapshotBroadcastService,
+    val committedFactsDispatcher: CommittedFactsDispatcher,
+    val dataStatus: MahjongDataStatus,
+    val authoritativeStore: AuthoritativeStateStore,
+    val gameRepository: GameRepository,
+    val roomRepository: RoomRepository,
+    val offlineMatchPause: OfflineMatchPause,
+    val playerConnections: PlayerConnectionLifecycleService,
+    val characterSnapshots: AiCharacterSnapshotSender,
+    val aiCharacters: AiCharacterManager,
+    val aiDecisionObservers: AiDecisionObservers,
+    internal val participantPresence: WorldParticipantPresenceService,
+    internal val seatedParticipants: SeatedParticipantService,
+    internal val aiSeatPlacement: AiSeatPlacementService,
+    val tableLifecycle: TableLifecycleService,
+    val replacedTableWorldCleanup: ReplacedTableWorldCleanup,
+    val replyGate: WorldReplyGate,
+    val tableLocationValidation: TableLocationValidationService,
+    val tableLocationRegistry: TableLocationRegistry,
+    val tablePropRefresh: TablePropRefreshScheduler,
+    val tableSpaceObstruction: TableSpaceObstructionService,
+    val lobbyInfoLifecycle: MahjongLobbyInfoLifecycleService,
+    val decisionTimerScheduler: DecisionTimerScheduler,
+    val tickClock: TickMonotonicClock,
+    val tickWaiter: WorldTickWaiter,
+    val winCelebrationEffects: WinCelebrationEffectScheduler,
+    val historyQueries: HistoryQueryService,
+    val historyRetention: HistoryRetentionCoordinator,
+    val roomService: MahjongTableRoomService,
+    val gameActionService: MahjongTableGameActionService,
+    val setHandSortPreference: SetHandSortPreferenceUseCase,
+    val automaticControlUpdates: AutomaticControlUpdateService,
+    val stoolSeatService: MahjongStoolSeatService,
+    val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
+    val spectatorObservation: SpectatorObservationService,
+    val seatingSessionFactory: SeatingSessionFactory,
+    val decisionPromptFactory: PlayerDecisionPromptFactory,
+    val roomCommand: RoomCommand,
+    val inGameCommand: InGameCommand,
+    val historyCommand: HistoryCommand,
+    val configCommand: ServerConfigCommand,
+) {
+    /** 與 [appScope] 相同的物件，以 flow 的介面型別提供。 */
+    val coroutineScope: AppCoroutineScope get() = appScope
+}

@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySor
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySummaryRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
@@ -194,7 +195,7 @@ internal fun HistoryListRequest.toSqliteQuery(
  */
 private fun SqliteHistoryCursor.toDomainCursor(request: HistoryListRequest): HistoryQueryCursor = HistoryQueryCursor(
     sortValue = HistorySortValue(sortValue, nullBucket),
-    matchId = Uuid.parse(matchId),
+    matchId = parseCanonicalUuid(matchId),
     scope = request.scope,
     sortField = request.sortField,
     sortDirection = request.sortDirection,
@@ -207,7 +208,7 @@ private fun SqliteHistoryCursor.toDomainCursor(request: HistoryListRequest): His
  * @return 不推測缺少的時間、參與者或結算資料。
  */
 private fun SqliteHistoryQueryEntry.toDomainSummary(): HistoryMatchSummary = HistoryMatchSummary(
-    matchId = Uuid.parse(matchId),
+    matchId = parseCanonicalUuid(matchId),
     ruleId = ruleId,
     startedAtEpochMillis = startedAtEpochMillis,
     endedAtEpochMillis = endedAtEpochMillis,
@@ -215,11 +216,11 @@ private fun SqliteHistoryQueryEntry.toDomainSummary(): HistoryMatchSummary = His
     outcome = if (outcome == SqliteHistoryMatchOutcome.COMPLETED) HistoryOutcomeFilter.COMPLETED else HistoryOutcomeFilter.INTERRUPTED,
     integrity = if (state == HistoryStoredMatchState.COMPLETED) HistoryIntegrityFilter.COMPLETE else HistoryIntegrityFilter.INCOMPLETE,
     resultsAvailable = state == HistoryStoredMatchState.COMPLETED,
-    participants = participants.map { HistoryParticipantSummary(it.seatIndex, Uuid.parse(it.playerId), it.aiStrategyId) },
+    participants = participants.map { HistoryParticipantSummary(it.seatIndex, parseCanonicalUuid(it.playerId), it.aiStrategyId) },
     roundCount = rounds.size.takeIf { state == HistoryStoredMatchState.COMPLETED },
     results = participants.map {
         HistoryResultSummary(
-            playerId = Uuid.parse(it.playerId),
+            playerId = parseCanonicalUuid(it.playerId),
             finalScore = it.finalScore,
             finalRank = it.finalRank,
         )

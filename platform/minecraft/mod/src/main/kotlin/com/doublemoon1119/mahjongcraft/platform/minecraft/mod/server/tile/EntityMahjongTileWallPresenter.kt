@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -6,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
@@ -13,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallOpeningPresentation
@@ -44,7 +48,8 @@ import kotlin.uuid.toKotlinUuid
 class EntityMahjongTileWallPresenter(
     private val serverHolder: ServerHolder,
     private val spawnGateway: EntitySpawnGateway,
-) : MahjongTileWallPresenter {
+) : MahjongTileWallPresenter,
+    TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongTileWallPresenter::class)
 
     /**
@@ -451,7 +456,7 @@ class EntityMahjongTileWallPresenter(
      * （`tile.x`／`tile.y`／`tile.z`／`tile.yaw`）就是動畫的起訖點，不需要重新查詢牌牆結構座標——這張
      * 牌本來就已經在開門後的正確位置，手法同開局發牌動畫（`TileAnimationSteps.scheduleDealBatch`）
      * 讀取 entity 自身座標的既有慣例。同一次呼叫裡的牌全部立刻起飛，不需要額外的共用等待時刻：這裡
-     * 是同步方法、一個 tick 內跑完整個迴圈，[net.minecraft.server.level.ServerLevel.getGameTime] 對每張牌
+     * 是同步方法、一個 tick 內跑完整個迴圈，[ServerLevel.getGameTime] 對每張牌
      * 而言都是同一個值，天然同步。
      *
      * @param tableId 牌所屬桌子的 UUID。
@@ -487,9 +492,18 @@ class EntityMahjongTileWallPresenter(
      * @param tableLocation 桌子 controller 的版本無關位置。
      * @return 實際移除的牌 entity 數。世界未載入時為 0。
      */
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
-        val tiles = findManagedTiles(world, tableId, tableLocation.toBlockPos())
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
+        val tiles = findManagedTiles(world, tableId, controllerPos)
         tiles.forEach(MahjongTileEntity::discard)
         return tiles.size
     }

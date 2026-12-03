@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -12,10 +15,10 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.NeutralPositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.module.WinValue
+import com.doublemoon1119.mahjongcraft.logic.module.internal.NeutralPositionRules
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
@@ -24,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
-
 /** 從正式決策入口驗證同牌面不同特性的候選不會在估值前被合併。 */
 class ComponentDiscardDecisionTest {
     /** 即使有價值的牌先出現在手中，AI 仍能選擇打出同牌面的普通牌。 */
@@ -58,7 +60,7 @@ class ComponentDiscardDecisionTest {
         }
         val level = InformationLevel.BEGINNER.copy(winValueDetail = 1.0)
         val decision = ExpectedValueEvaluator(level, ExpectationParameters.DEFAULT, module, NeutralOpponentModel(ReadingDepth.BASIC), context)
-            .decide(ExpectationFixtures.extensionRegistry)
+            .decide(ExpectationFixtures.services)
 
         assertEquals(GameCommand.Discard(ordinary.id), decision)
     }

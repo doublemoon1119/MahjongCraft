@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSourceDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.uuid.Uuid
-
 /** 驗證房間成員外觀來源的優先序、內建 fallback 與凍結行為。 */
 class RoomMemberAppearanceSourceRegistryTest {
     /** 固定 AI 成員情境，供解析測試共用。 */

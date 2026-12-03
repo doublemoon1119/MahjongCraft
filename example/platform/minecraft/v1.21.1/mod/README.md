@@ -15,8 +15,9 @@ project path is `:example-minecraft_v1.21.1_mod`.
   format and folder names between Minecraft versions; models, textures and translations stay in the
   [Minecraft common](../../common/README.md) module.
 
-The module compiles and tests against vanilla Minecraft only, so using a loader API fails its build. The
-[Fabric 1.21.1 example](../fabric/README.md) compiles these sources and the shared example together with its own
+The module compiles and tests against vanilla Minecraft only, so using a loader API fails its build. Each
+loader's example adapter, the [Fabric 1.21.1 example](../fabric/README.md) and the
+[NeoForge 1.21.1 example](../neoforge/README.md), compiles these sources and the shared example together with its own
 and packages them into one mod; this module's own JAR is never distributed.
 
 The module compiles with MahjongCraft's access transformer. The example always runs with MahjongCraft, which

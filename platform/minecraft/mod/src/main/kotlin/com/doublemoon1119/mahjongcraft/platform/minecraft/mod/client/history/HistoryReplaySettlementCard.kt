@@ -189,7 +189,14 @@ internal class HistoryReplaySettlementCard(
      *
      * @return 原本正在拖動時為 true。
      */
-    fun mouseReleased(): Boolean {
+    fun mouseReleased(): Boolean = endDrag()
+
+    /**
+     * 結束捲軸拖動，例如放開滑鼠或版面重建時。
+     *
+     * @return 原本正在拖動時為 true。
+     */
+    fun endDrag(): Boolean {
         val dragging = scrollDragging
         scrollDragging = false
         return dragging

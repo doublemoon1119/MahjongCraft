@@ -32,6 +32,7 @@
   "mahjongcraft.debug.stress.clear_while_running": "请先停止压力测试再删除数据库",
   "mahjongcraft.debug.stress.cleared": "已删除压力测试数据库",
   "mahjongcraft.debug.stress.duplicate_option": "压力测试选项 %s 重复",
+  "mahjongcraft.debug.stress.files_kept": "已保留压力测试数据库文件，详见服务器日志",
   "mahjongcraft.debug.stress.integrated_server_hint": "当前在单人世界的内置服务器上，客户端会占用资源，数据仅供参考；要测量服务器上限请使用专用服务器",
   "mahjongcraft.debug.stress.invalid_history_mode": "历史处理方式不存在，可用 write、encode 或 off",
   "mahjongcraft.debug.stress.invalid_option_number": "压力测试选项 %s 必须是 %s 到 %s 之间的整数",

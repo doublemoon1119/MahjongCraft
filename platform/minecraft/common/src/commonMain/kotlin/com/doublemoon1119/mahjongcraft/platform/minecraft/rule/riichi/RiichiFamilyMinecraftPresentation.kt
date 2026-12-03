@@ -7,9 +7,10 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionReplayMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabulary
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.DecisionStatusDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameActionSoundPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameActionVocabularyRegistrar
@@ -17,18 +18,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.Minec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TablePropDescriberRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.WinSettlementPresentationTemplateRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriberDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftRuleTileAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.BuiltInGameActionSoundIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoArgument
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLine
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineProviderDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearanceIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftRuleTileAppearanceDefinition
 
 /**
  * 依規則模組 ID 登記的日麻 Minecraft 呈現，讓使用日麻規則元件的規則模組沿用日麻的牌面、結算版面、語音、局況資訊、

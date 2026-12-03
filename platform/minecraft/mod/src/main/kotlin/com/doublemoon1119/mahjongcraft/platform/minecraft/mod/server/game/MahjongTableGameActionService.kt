@@ -1,14 +1,17 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
@@ -18,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionCont
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
@@ -30,6 +34,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -56,16 +62,17 @@ import kotlin.uuid.toKotlinUuid
  * @property feedbackPublisher 操作結果的一次性回饋。
  * @property busyTracker 查詢該桌是否正在播放呈現動畫（例如擲骰），播放期間擋下玩家操作，避免畫面出現
  *   跟動畫不一致的桌況。
+ * @property promptFactory 從權威狀態建立私人操作 prompt。
  * @property presentationPublisher 選牌需要多選（`maxCount > 1`）時，通知平台呈現層生成／清除選牌確認
  *   面板 entity。
  * @property actionContextResolver 玩家目前操作情境的權威解析器。
  * @property actionCommandMapper 將合法動作與選牌結果轉成 Flow 命令的共用 mapper。
- * @property promptFactory 從權威狀態建立私人操作 prompt。
  * @property moduleRegistry 依對局設定解析規則模組。
  * @property json 決策提交回覆使用的序列化設定。
  * @property failurePolicy 判斷命令執行中丟出的失敗能否記錄後回覆拒絕。協程取消與無法隔離的失敗原樣往外傳。
  * @property dataStatus 麻將資料無法讀取時拒絕操作並提示玩家。
  * @property visibilityPolicy 依本人的讀取權裁切手牌與副露牌面。
+ * @property replyGate 建立請求的回覆對象；提交結果只送回原提交的連線。
  */
 class MahjongTableGameActionService(
     private val scope: AppCoroutineScope,
@@ -85,6 +92,7 @@ class MahjongTableGameActionService(
     private val failurePolicy: ExtensionFailurePolicy,
     private val dataStatus: MahjongDataStatus,
     private val visibilityPolicy: GameVisibilityPolicy,
+    private val replyGate: WorldReplyGate,
 ) {
     /** 對局命令與自動銜接失敗時的專用 logger。 */
     private val logger = mahjongCraftLogger(MahjongTableGameActionService::class)
@@ -110,6 +118,7 @@ class MahjongTableGameActionService(
     fun select(player: ServerPlayer, selection: PlayerDecisionSelectionDto) {
         if (dataStatus.rejectIfUnavailable(player)) return
         val playerId = player.uuid.toKotlinUuid()
+        val reply = replyGate.replyTo(player)
         scope.launch {
             if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) {
                 try {
@@ -132,7 +141,7 @@ class MahjongTableGameActionService(
             ) {
                 processFinalSelection(playerId, selection)
             }
-            replyToFinalSubmission(player, selection, result)
+            replyToFinalSubmission(reply, selection, result)
         }
     }
 
@@ -160,7 +169,7 @@ class MahjongTableGameActionService(
                 val candidate = candidateResolver.listActionCandidates(playerId)
                     .firstOrNull { it.token == selection.token }
                 val tileIds = selection.tileIds.map { serializedId ->
-                    runCatching { Uuid.parse(serializedId) }.getOrNull()
+                    parseCanonicalUuidOrNull(serializedId)
                 }
                 if (candidate == null || tileIds.any { it == null }) {
                     PlayerDecisionSubmissionResultKindDto.REJECTED
@@ -180,7 +189,7 @@ class MahjongTableGameActionService(
             } ?: PlayerDecisionSubmissionResultKindDto.REJECTED
 
             PlayerDecisionSelectionKindDto.DECISION_TILES -> {
-                val parsedIds = selection.tileIds.map { runCatching { Uuid.parse(it) }.getOrNull() }
+                val parsedIds = selection.tileIds.map { parseCanonicalUuidOrNull(it) }
                 if (parsedIds.any { it == null }) {
                     PlayerDecisionSubmissionResultKindDto.REJECTED
                 } else {
@@ -207,7 +216,7 @@ class MahjongTableGameActionService(
         playerId: Uuid,
         selection: PlayerDecisionSelectionDto,
     ): ResolvedSelectionPrompt? {
-        val gameId = runCatching { Uuid.parse(selection.gameId) }.getOrNull() ?: return null
+        val gameId = parseCanonicalUuidOrNull(selection.gameId) ?: return null
         val game = gameRepository.getGame(gameId) ?: return null
         val ruleDecision = game.pendingRuleDecision
         val phase = game.decisionPhaseFor(playerId, actionContextResolver) ?: return null
@@ -261,21 +270,20 @@ class MahjongTableGameActionService(
     /**
      * 每一筆最終提交都回傳處理結果。空 ID 也會原樣回覆，讓無效 client 封包得到確定結果。
      *
-     * @param player 收到提交結果的玩家。
+     * 只送回原提交的連線：送出前在主執行緒重驗，連線已換、離線或存檔不再就緒時不送。
+     *
+     * @param reply 原提交的回覆對象。
      * @param selection 原始提交資料，回覆沿用其中的識別欄位。
      * @param result 提交處理結果。
      */
-    private fun replyToFinalSubmission(
-        player: ServerPlayer,
+    private suspend fun replyToFinalSubmission(
+        reply: PlayerReplyTarget,
         selection: PlayerDecisionSelectionDto,
         result: PlayerDecisionSubmissionResultKindDto,
     ) {
         if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) return
-        MahjongChannels.decisionSubmissionResult.sendTo(
-            player = player,
-            json = json,
-            value = PlayerDecisionSubmissionResultDto(selection.gameId, selection.decisionKey, selection.submissionId, result),
-        )
+        val value = PlayerDecisionSubmissionResultDto(selection.gameId, selection.decisionKey, selection.submissionId, result)
+        reply.send { player -> MahjongChannels.decisionSubmissionResult.sendTo(player = player, json = json, value = value) }
     }
 
     /**

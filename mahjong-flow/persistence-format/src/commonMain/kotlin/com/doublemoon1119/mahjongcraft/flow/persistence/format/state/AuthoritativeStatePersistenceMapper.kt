@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
@@ -86,7 +87,7 @@ fun AuthoritativeStatePersistenceDto.toHistoryRecordingState(
  * @param ruleConfigRegistry 規則設定的持久化轉換註冊表。
  * @return 以房間識別碼為鍵的房間集合。
  */
-fun AuthoritativeStatePersistenceDto.toRooms(ruleConfigRegistry: PersistenceDtoRegistry<MahjongRuleConfig>): Map<Uuid, Room> = rooms.values.associate { room -> Uuid.parse(room.id) to room.toDomain(ruleConfigRegistry) }
+fun AuthoritativeStatePersistenceDto.toRooms(ruleConfigRegistry: PersistenceDtoRegistry<MahjongRuleConfig>): Map<Uuid, Room> = rooms.values.associate { room -> parseCanonicalUuid(room.id) to room.toDomain(ruleConfigRegistry) }
 
 /**
  * 將保存的桌況、流程設定與執行狀態組合還原成完整 [Game]。
@@ -105,7 +106,7 @@ fun AuthoritativeStatePersistenceDto.toGames(
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
     componentRegistry: ComponentPersistenceRegistry,
 ): Map<Uuid, Game> = games.values.associate { game ->
-    val id = Uuid.parse(game.id)
+    val id = parseCanonicalUuid(game.id)
     val tableState = game.toDomain(
         ruleConfigRegistry = ruleConfigRegistry,
         discardPileRegistry = discardPileRegistry,
@@ -127,16 +128,17 @@ fun AuthoritativeStatePersistenceDto.toGames(
         matchEndReasonId = runtimeState.matchEndReasonId,
         pendingRuleDecision = runtimeState.pendingRuleDecision?.toDomain(),
         ruleDecisionWin = runtimeState.ruleDecisionWin?.toDomain(),
-        hostId = Uuid.parse(runtimeState.hostId), roomPlayerIds = runtimeState.roomPlayerIds.map(Uuid::parse),
+        hostId = parseCanonicalUuid(runtimeState.hostId), roomPlayerIds = runtimeState.roomPlayerIds.map(::parseCanonicalUuid),
         aiPlayerStrategyKeys = runtimeState.toAiPlayerStrategyKeys(),
         interruptedBaseByPlayerId = runtimeState.toInterruptedBaseByPlayerId(),
-        matchId = Uuid.parse(runtimeState.matchId),
+        matchId = parseCanonicalUuid(runtimeState.matchId),
         roomAdmission = runtimeState.roomAdmission.toDomain(),
         matchSeed = runtimeState.toMatchSeed(),
-        openedRoundCount = runtimeState.openedRoundCount,
         roundActivity = runtimeState.toRoundActivity(),
         inactiveRoundStreak = runtimeState.inactiveRoundStreak,
         offlinePauseElapsed = runtimeState.offlinePauseElapsed,
+        openingGeneration = runtimeState.openingGeneration,
+        decisionRevision = runtimeState.decisionRevision,
     )
 }
 

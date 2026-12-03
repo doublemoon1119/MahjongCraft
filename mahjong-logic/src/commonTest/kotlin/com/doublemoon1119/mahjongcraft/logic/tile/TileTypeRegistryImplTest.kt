@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.logic.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /** 驗證擴充牌種 registry 的註冊、查詢與凍結契約。 */
 class TileTypeRegistryImplTest {
     /** 驗證已註冊定義可由穩定 ID 查詢並建立擴充牌。 */

@@ -1,6 +1,7 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_SERVER_RESUME
 import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_SERVER_START
+import com.doublemoon1119.mahjongcraft.buildlogic.AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModLibraryKind
 import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModPackagingExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.SERVER_RUN_DIRECTORY
@@ -11,16 +12,19 @@ import com.doublemoon1119.mahjongcraft.buildlogic.VerifyNoSplitPackagesTask
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestClientArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestClientEnvironment
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestServerSystemProperties
+import com.doublemoon1119.mahjongcraft.buildlogic.autotestStartupFaultSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.autotestSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.hideForgeDeprecationsOfVanillaApis
 import com.doublemoon1119.mahjongcraft.buildlogic.includeResourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.includeTestSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.kotlinForForge
 import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
 import com.doublemoon1119.mahjongcraft.buildlogic.modrinth
 import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestClientTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestServerTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestStartupFaultTasks
 import net.neoforged.moddevgradle.tasks.JarJar
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
@@ -49,6 +53,8 @@ repositories {
 // 的做法相同。
 includeResourcesOf(":minecraft_common", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.21.1_mod")
+// 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
+includeTestSourcesOf(":minecraft_v1.21.1_mod", "src/loaderTest/kotlin")
 
 // 與 Fabric 共用的程式只能用原版寫法，不顯示 NeoForge 對原版寫法的過時警告。
 hideForgeDeprecationsOfVanillaApis()
@@ -89,6 +95,14 @@ neoForge {
             autotestServerSystemProperties(AUTOTEST_SERVER_RESUME).forEach { (name, value) -> systemProperty(name, value) }
             programArgument("--nogui")
         }
+        // 啟動故障測試：存檔執行環境發布之後讓啟動失敗，只由 autotestServerStartupFault 任務執行。
+        create("autotestServerStartupFault") {
+            server()
+            disableIdeRun()
+            gameDirectory.set(layout.projectDirectory.dir(AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY))
+            autotestStartupFaultSystemProperties().forEach { (name, value) -> systemProperty(name, value) }
+            programArgument("--nogui")
+        }
     }
 }
 // 開發執行時可選載入的相容測試模組，以 -PmahjongcraftDevMods 選擇；不打包，也不成為模組的依賴。
@@ -103,6 +117,7 @@ devMods {
 
 registerAutotestClientTasks(clientTask = "runClient")
 registerAutotestServerTasks(startTask = "runAutotestServerStart", resumeTask = "runAutotestServerResume")
+registerAutotestStartupFaultTasks(runTask = "runAutotestServerStartupFault")
 
 dependencies {
     implementation(mc1211.kotlinforforge)

@@ -4,11 +4,11 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.presentation.ExampleMin
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleMinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigCategoryDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigFieldDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 
 /**
  * 建立簡易配對麻將的 Minecraft 設定畫面定義。共用流程欄位由本體 registry 自動附加。

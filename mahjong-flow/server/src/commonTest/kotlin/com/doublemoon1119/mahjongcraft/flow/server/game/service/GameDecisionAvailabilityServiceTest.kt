@@ -119,13 +119,14 @@ class GameDecisionAvailabilityServiceTest {
         assertTrue(service.reconcile(game.id))
         val active = assertIs<DecisionTimerUpdate.Active>(publisher.updates.last().second)
         assertEquals(3_000.milliseconds, active.baseRemaining)
-        assertEquals(8_000.milliseconds, repository.getGame(game.id)?.offlinePauseElapsed)
+        // 重新上線時，最後一段（10 秒到 15 秒）也算進暫停時間。
+        assertEquals(13_000.milliseconds, repository.getGame(game.id)?.offlinePauseElapsed)
         assertFalse(pause.isPaused(game.id))
 
         clock.now = 20_000.milliseconds
         isOnline = false
         assertFalse(service.reconcile(game.id))
-        assertEquals(8_000.milliseconds, repository.getGame(game.id)?.offlinePauseElapsed)
+        assertEquals(13_000.milliseconds, repository.getGame(game.id)?.offlinePauseElapsed)
     }
 
     /** 驗證只有 AI 的對局不因沒有真人在線而暫停。 */

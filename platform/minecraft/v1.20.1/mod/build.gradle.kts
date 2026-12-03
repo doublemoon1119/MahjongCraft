@@ -21,12 +21,7 @@ includeSharedVersionSources()
 
 publicApiAbi {
     includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.**",
+        "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.**",
         "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtension",
         "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongClientExtension",
     )

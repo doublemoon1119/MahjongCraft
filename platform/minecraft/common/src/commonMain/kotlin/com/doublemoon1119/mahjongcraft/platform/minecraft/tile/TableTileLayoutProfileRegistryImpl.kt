@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfileDefinition
 /** [TableTileLayoutProfileRegistry] 的記憶體實作。 */
 class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
     /** 依規則模組識別碼索引的配置。 */

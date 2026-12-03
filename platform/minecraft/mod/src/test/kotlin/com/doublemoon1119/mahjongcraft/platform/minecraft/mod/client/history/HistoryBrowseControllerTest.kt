@@ -31,9 +31,10 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortField
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.WindDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.MatchRoundPhaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.MatchRoundPositionDto
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
@@ -771,6 +772,18 @@ class HistoryBrowseControllerTest {
         assertEquals(HistoryBrowseStatus.Ready, controller.state.value.list.status)
     }
 
+    /** 回覆無法讀取時立即標示 UNREADABLE_RESPONSE，不等到逾時。 */
+    @Test
+    fun `an unreadable response fails the query without waiting for the timeout`() = runTest {
+        val transport = FakeHistoryQueryTransport()
+        val controller = controller(transport)
+        controller.open()
+        runCurrent()
+        transport.emit(ClientHistoryQueryState.Unreadable(transport.listRequests.last().requestId))
+        runCurrent()
+        assertEquals(HistoryBrowseStatus.Failed(HistoryBrowseFailure.UNREADABLE_RESPONSE), controller.state.value.list.status)
+    }
+
     /** session 清除會關閉瀏覽、清空內容並丟棄遲到回應。 */
     @Test
     fun `test session clear closes and discards content`() = runTest {
@@ -985,12 +998,12 @@ class HistoryBrowseControllerTest {
          * @param requestId 回應所配對的要求識別碼。
          * @param entries 回應中的清單摘要。
          * @param nextCursor 下一頁游標。
-         * @param previousCursor 上一頁游標。
-         * @param totalCount 符合條件的對局總數。
-         * @param firstEntryIndex 回應頁在完整結果中的起始位置。
          * @param errorCode 回應中的穩定錯誤碼。
          * @param allowAll 伺服器目前允許全部紀錄查詢。
          * @param allowStressTest 伺服器目前允許壓力測試紀錄查詢。
+         * @param previousCursor 上一頁游標。
+         * @param totalCount 符合條件的對局總數。
+         * @param firstEntryIndex 回應頁在完整結果中的起始位置。
          */
         fun respondList(
             requestId: String = listRequests.last().requestId,

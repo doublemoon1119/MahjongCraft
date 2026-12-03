@@ -38,6 +38,25 @@ option and the same other options deals every table the same seats, walls and di
 a table that was slow. An AI decision that times out under load falls back to a fixed command, so a replayed
 match can still take a different course.
 
+With history writing on, every run writes to its own new `stress-test-history-<start time>-<suffix>.sqlite`
+file next to the world's history database. After a run ends, its database stays open so the history screen
+can still show it. Closing it is attempted when `/mahjongcraft debug stress clear` runs, when the next run
+starts (before the new database is opened), or when the server stops. The file and its `-wal` and `-shm`
+companions are then deleted if the last write and the close finish normally.
+
+Files are kept, and the server log says which database they belong to, when:
+
+- creating the file succeeds but opening the database fails or is cancelled (if the file cannot be created,
+  there is nothing to keep);
+- the run is abandoned;
+- the last write fails, or stopping and closing do not finish within ten seconds (a close that finishes
+  later still keeps them);
+- deleting a file fails (only the files that could not be deleted remain).
+
+A kept database may still be closing in the background, or may have failed to close.
+`/mahjongcraft debug stress clear` says when files were kept. Delete kept files by hand once no server is
+using that world.
+
 ## Testing
 
 The tests run with each version's mod debug module, for example:
@@ -90,6 +109,13 @@ Steps that need fixed situations create them instead of waiting for them by chan
   way, so its fixtures script every round. A fixture whose script cannot be followed fails and is not
   archived.
 - The replay step finds the steps to show by the kind of event in the replay, not by step numbers.
+- The stop timeout step holds the history retention lock while leaving the world, so the shutdown cleanup
+  that detaches the history writer runs past its time limit. It then enters the world again in the same game
+  process and checks that mahjong is still available.
+- The reopen step runs last because it leaves the shared test world. It opens and closes one new world, puts
+  that world's runtime back as if it had missed its stopped event, then opens a second new world. It checks
+  that the leftover runtime is discarded, that the player's join reaches only the new one, and that placing a
+  table and opening a room there changes the second world's server state.
 
 Steps drive the main mod's screens only through its public entry points; the history screens offer
 `HistoryScreenAutomation` for opening pages and moving through a replay.

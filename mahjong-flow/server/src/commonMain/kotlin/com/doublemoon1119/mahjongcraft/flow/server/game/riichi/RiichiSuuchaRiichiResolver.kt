@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.riichi
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CompletedGameActionContext
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds

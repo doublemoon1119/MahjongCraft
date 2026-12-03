@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdateEventDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.LeaveReasonDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
@@ -17,34 +17,62 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPay
 import kotlin.uuid.Uuid
 
 /**
+ * 主動同步快照帶來的手牌分析，以及產生它的權威對局版本。
+ *
+ * 分析是伺服器依 [revision] 那份權威狀態算出的。動作更新只帶對局快照，兩種封包的抵達順序不固定，
+ * 因此以版本判斷分析是否仍符合目前桌況。
+ *
+ * @property analysis 手牌分析。
+ * @property revision 與分析一起抵達的對局版本。
+ */
+private data class SourcedHandReadinessAnalysis(
+    val analysis: HandReadinessAnalysisDto,
+    val revision: Long,
+)
+
+/**
  * 單一桌子的 read-side 快照集合。[ClientMahjongStateStore] 依桌子 UUID 各自保存一份，互不覆蓋。
  *
  * @property tableOccupancy 該桌目前的大廳占用狀態。
  * @property roomSnapshot 等待室快照。
  * @property gameSnapshot 對局快照。
+ * @property gameRevision [gameSnapshot] 的權威對局版本。沒有對局快照時為 null。
  * @property gameAiPlayerIds 由 AI 操控的玩家 UUID。
- * @property ruleDecisionSnapshot 規則選擇快照。
- * @property handReadinessAnalysis 只提供給該桌參與者的手牌分析。
+ * @property handReadinessAnalysis 只提供給該桌參與者的手牌分析，以及產生它的對局版本。
  * @property managedTileSnapshotsByTileId 依牌 entity UUID 索引的管理中牌快照。
  */
 private data class ClientTableState(
     val tableOccupancy: TableOccupancyPayloadDto? = null,
     val roomSnapshot: RoomSnapshot? = null,
     val gameSnapshot: TableStateSnapshot? = null,
+    val gameRevision: Long? = null,
     val gameAiPlayerIds: Set<Uuid> = emptySet(),
-    val ruleDecisionSnapshot: RuleDecisionSnapshot? = null,
-    val handReadinessAnalysis: HandReadinessAnalysisDto? = null,
+    val handReadinessAnalysis: SourcedHandReadinessAnalysis? = null,
     val managedTileSnapshotsByTileId: Map<Uuid, IdentifiedTileSnapshot> = emptyMap(),
 ) {
+    /** 依目前 [gameSnapshot] 那份權威狀態算出的手牌分析。分析來自另一個版本時為 `null`，等到對應的主動同步快照抵達才顯示。 */
+    val currentHandReadinessAnalysis: HandReadinessAnalysisDto?
+        get() = handReadinessAnalysis?.takeIf { it.revision == gameRevision }?.analysis
+
     /**
-     * 更新 [gameSnapshot] 時一併更新 [gameAiPlayerIds] 並重建 [managedTileSnapshotsByTileId]，三者不會不同步。
+     * 判斷收到的對局快照是否比手上的舊。版本相同代表同一份權威狀態，仍然套用。
+     *
+     * @param revision 收到的快照的權威對局版本。
+     * @return 手上已有更新版本的快照時為 true。
+     */
+    fun isOlderThanCurrent(revision: Long): Boolean = gameRevision != null && revision < gameRevision
+
+    /**
+     * 更新 [gameSnapshot] 時一併更新 [gameRevision]、[gameAiPlayerIds] 並重建 [managedTileSnapshotsByTileId]，四者不會不同步。
      *
      * @param snapshot 新的對局快照。`null` 代表清除對局資料。
+     * @param revision [snapshot] 的權威對局版本。清除快照時忽略。
      * @param aiPlayerIds 由 AI 操控的玩家 UUID。清除快照時會一併清空。
      * @return 更新後的桌子狀態。
      */
-    fun withGameSnapshot(snapshot: TableStateSnapshot?, aiPlayerIds: Set<Uuid> = emptySet()): ClientTableState = copy(
+    fun withGameSnapshot(snapshot: TableStateSnapshot?, revision: Long? = null, aiPlayerIds: Set<Uuid> = emptySet()): ClientTableState = copy(
         gameSnapshot = snapshot,
+        gameRevision = if (snapshot == null) null else revision,
         gameAiPlayerIds = if (snapshot == null) emptySet() else aiPlayerIds,
         handReadinessAnalysis = if (snapshot == null) null else handReadinessAnalysis,
         managedTileSnapshotsByTileId = buildManagedTileIndex(snapshot),
@@ -92,7 +120,7 @@ private data class ClientTableState(
  * 任何因為 entity tracking 觸發被動旁觀的其他桌子也會推播資料進來。用單一全域欄位存放的話，不相干
  * 桌子的推播會互相覆蓋（例如旁邊桌子隨便一個動作，就把自己正在看的房間資料洗掉、連帶把畫面關掉）。
  *
- * @param networkRegistries 網路 DTO 與領域快照轉換所需的 registry。
+ * @property networkRegistries 網路 DTO 與領域快照轉換所需的 registry。
  */
 class ClientMahjongStateStore(
     private val networkRegistries: NetworkDtoRegistries,
@@ -137,9 +165,11 @@ class ClientMahjongStateStore(
     /**
      * 取得只向該桌參與者本人同步的目前手牌分析。
      *
+     * 分析只在依目前對局快照算出時回傳。動作更新已換掉快照、對應的主動同步快照還沒抵達時為 `null`。
+     *
      * @param tableId 桌子 UUID。
      */
-    fun handReadinessAnalysis(tableId: Uuid): HandReadinessAnalysisDto? = tables[tableId]?.handReadinessAnalysis
+    fun handReadinessAnalysis(tableId: Uuid): HandReadinessAnalysisDto? = tables[tableId]?.currentHandReadinessAnalysis
 
     /**
      * 依管理中麻將牌 entity UUID 查詢指定桌子目前快照中的可見性與牌面。查不到代表這張牌不在目前對局範圍內。
@@ -168,7 +198,7 @@ class ClientMahjongStateStore(
      * @param payload 房間更新事件與其快照。
      */
     fun apply(payload: RoomUpdatePayloadDto) {
-        val tableId = Uuid.parse(payload.roomId)
+        val tableId = parseCanonicalUuid(payload.roomId)
         val event = payload.event
         if (event is RoomUpdateEventDto.Leave && event.reason == LeaveReasonDto.Dissolved) {
             applySnapshotCleared(tableId)
@@ -178,7 +208,6 @@ class ClientMahjongStateStore(
             current.withGameSnapshot(null).copy(
                 roomSnapshot = payload.snapshot.toDomain(networkRegistries),
                 tableOccupancy = current.tableOccupancy?.copy(occupancy = TableOccupancyDto.ROOM),
-                ruleDecisionSnapshot = null,
                 handReadinessAnalysis = null,
             )
         }
@@ -190,7 +219,7 @@ class ClientMahjongStateStore(
      * @param payload 桌級占用狀態與可選的房間快照。
      */
     fun apply(payload: TableOccupancyPayloadDto) {
-        val tableId = Uuid.parse(payload.tableId)
+        val tableId = parseCanonicalUuid(payload.tableId)
         updateTable(tableId) { current ->
             current.copy(
                 tableOccupancy = payload,
@@ -200,18 +229,23 @@ class ClientMahjongStateStore(
     }
 
     /**
-     * 接收帶動作的遊戲更新並保存其最新快照。手牌分析只隨主動同步快照（[applyGameSnapshot]）更新：兩種封包的抵達順序不固定，
-     * 動作更新不清除也不改變目前的手牌分析。
+     * 接收帶動作的遊戲更新並保存其最新快照。
+     *
+     * - 版本比手上的快照舊時不套用：兩種封包的抵達順序不固定，較舊的桌況不能覆蓋已收到的較新桌況。
+     * - 手牌分析只隨主動同步快照（[applyGameSnapshot]）更新。動作更新保留已收到的分析，由 [handReadinessAnalysis]
+     *   依版本判斷分析是否符合目前桌況。
      *
      * @param payload 遊戲狀態更新及 AI 操控玩家清單。
      */
     fun apply(payload: GameUpdatePayloadDto) {
-        val tableId = Uuid.parse(payload.gameId)
+        val tableId = parseCanonicalUuid(payload.gameId)
+        if (tables[tableId]?.isOlderThanCurrent(payload.revision) == true) return
         updateTable(tableId) { current ->
             val waitingConfig = current.roomSnapshot?.gameConfig?.toDto(networkRegistries)
             current.withGameSnapshot(
                 snapshot = payload.snapshot.toDomain(networkRegistries),
-                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
+                revision = payload.revision,
+                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
             ).copy(
                 tableOccupancy = current.tableOccupancy?.copy(
                     occupancy = TableOccupancyDto.GAME,
@@ -247,7 +281,6 @@ class ClientMahjongStateStore(
         updateTable(tableId) { current ->
             current.withGameSnapshot(null).copy(
                 roomSnapshot = null,
-                ruleDecisionSnapshot = null,
                 handReadinessAnalysis = null,
                 tableOccupancy = current.tableOccupancy?.copy(
                     occupancy = TableOccupancyDto.VACANT,
@@ -273,31 +306,33 @@ class ClientMahjongStateStore(
     }
 
     /**
-     * 保存沒有伴隨遊戲動作的主動同步快照。[aiPlayerIds] 為該對局由 AI 操控的玩家。
+     * 保存沒有伴隨遊戲動作的主動同步快照。[aiPlayerIds] 為該對局由 AI 操控的玩家。版本比手上的快照舊時不套用。
      *
      * @param gameId 對局／桌子 UUID。
      * @param snapshot 對局狀態快照，識別碼須與 [gameId] 相同。
+     * @param revision [snapshot] 的權威對局版本。
      * @param aiPlayerIds 由 AI 操控的玩家 UUID。
-     * @param ruleDecision 規則選擇快照。沒有時為 `null`。
-     * @param handReadinessAnalysis 目前手牌分析。沒有時為 `null`。
+     * @param handReadinessAnalysis 伺服器依 [snapshot] 同一份權威狀態算出的手牌分析。沒有時為 `null`。
      */
     fun applyGameSnapshot(
         gameId: Uuid,
         snapshot: TableStateSnapshot,
+        revision: Long,
         aiPlayerIds: Set<Uuid>,
-        ruleDecision: RuleDecisionSnapshot? = null,
         handReadinessAnalysis: HandReadinessAnalysisDto? = null,
     ) {
         require(snapshot.id == gameId) { "Game snapshot ID does not match its payload ID." }
+        if (tables[gameId]?.isOlderThanCurrent(revision) == true) return
         updateTable(gameId) { current ->
             val waitingConfig = current.roomSnapshot?.gameConfig?.toDto(networkRegistries)
-            current.withGameSnapshot(snapshot, aiPlayerIds).copy(
+            current.withGameSnapshot(snapshot = snapshot, revision = revision, aiPlayerIds = aiPlayerIds).copy(
                 tableOccupancy = current.tableOccupancy?.copy(
                     occupancy = TableOccupancyDto.GAME,
                     playingGameConfig = current.tableOccupancy.playingGameConfig ?: waitingConfig,
                 ),
-                ruleDecisionSnapshot = ruleDecision,
-                handReadinessAnalysis = handReadinessAnalysis,
+                handReadinessAnalysis = handReadinessAnalysis?.let { analysis ->
+                    SourcedHandReadinessAnalysis(analysis = analysis, revision = revision)
+                },
                 roomSnapshot = null,
             )
         }

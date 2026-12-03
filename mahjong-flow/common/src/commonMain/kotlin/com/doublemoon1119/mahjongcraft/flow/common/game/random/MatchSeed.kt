@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.random
 
 import com.doublemoon1119.mahjongcraft.logic.table.RoundRandomness
-import com.doublemoon1119.mahjongcraft.logic.table.opening.RandomDiceRollSource
+import com.doublemoon1119.mahjongcraft.logic.table.opening.internal.RandomDiceRollSource
 import kotlin.random.Random
 
 /**

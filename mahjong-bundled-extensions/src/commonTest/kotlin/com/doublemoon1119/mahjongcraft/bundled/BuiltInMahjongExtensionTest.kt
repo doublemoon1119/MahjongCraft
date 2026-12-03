@@ -4,10 +4,11 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.expectation.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -18,13 +19,13 @@ class BuiltInMahjongExtensionTest {
     @Test
     fun `registers the three expected value levels then random`() {
         val moduleRegistry = MahjongModuleRegistryImpl()
-        val extension = BuiltInMahjongExtension(
+        val services = RegisteredAiStrategyServices(
             moduleRegistry = moduleRegistry,
             extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
             opponentModelRegistry = OpponentModelRegistry(),
         )
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER).apply {
-            extension.registerAiStrategies(this)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER, services = services).apply {
+            BuiltInMahjongExtension().registerAiStrategies(this)
         }
 
         assertEquals(

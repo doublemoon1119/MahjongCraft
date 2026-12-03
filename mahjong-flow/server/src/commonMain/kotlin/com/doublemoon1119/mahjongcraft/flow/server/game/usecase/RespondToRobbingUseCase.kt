@@ -1,29 +1,31 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinner
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHistoryDetails
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWinningTileId
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementPresentationRequestFactory
+import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
@@ -49,15 +51,16 @@ import kotlin.uuid.Uuid
  * - **搶和者**是這裡呼叫 [GameAction.Ron] 的其他玩家。
  * - 搶和是用宣告者要拿去槓或移出的那張牌榮和，所以搶和成功時，宣告者是榮和結算裡的放銃者。
  *
- * 每位有資格搶和的玩家各自呼叫一次本用例記錄自己的回應，等全部人都回應完才結算。結算只有兩種結果：
+ * 每位有資格搶和的玩家各自呼叫一次本用例記錄自己的回應，等全部人都回應完才結算。有人宣告搶和時，
+ * 依宣告人數套用一炮多響設定（見 [DeclaredRonResolver]）。結算有三種結果：
  * - **有人搶和成功**：這次宣告的動作視為沒發生，改用 [RonSettlementResolver] 結算榮和。只有搶加槓計搶槓。
+ * - **依設定流局**：這次宣告的動作視為沒發生，本局以途中流局結束，不結算點數。
  * - **全員放過**：動作成立。這時才呼叫 [SelfDeclarationApplier] 補做原本暫緩的套用與收付，並讓宣告者摸嶺上牌。
  *   只有這個分支會摸牌。補到的牌再交給 [DrawFollowUpApplier] 依規則自動處理，自動處理可能再開一次搶和視窗。
  *
  * 回應驗證只接受 [GameAction.Ron]／[GameAction.Pass]。`LegalActionValidator.getLegalActions` 的反應分支不分辨
  * `sourceAction` 是不是捨牌，會一併算出吃／碰／明槓資格。這張牌不是捨牌，這些在搶和情境下都不合法。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -66,6 +69,7 @@ import kotlin.uuid.Uuid
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class RespondToRobbingUseCase(
     private val gameRepository: GameRepository,
@@ -84,9 +88,15 @@ class RespondToRobbingUseCase(
      * @param gameId 對局 Uuid。
      * @param playerId 發起回應的玩家 Uuid。
      * @param action 欲執行的回應動作（[GameAction.Pass] 或 [GameAction.Ron]）。
+     * @param reactionId 提交時所回應的搶和視窗識別碼。與目前視窗不同時拒絕。
      * @return 回應結果，成功時為 [Unit]，失敗時為 [GameError]。
      */
-    suspend operator fun invoke(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> {
+    suspend operator fun invoke(
+        gameId: Uuid,
+        playerId: Uuid,
+        action: GameAction,
+        reactionId: Uuid,
+    ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
         val outcome = gameRepository.update(
@@ -133,6 +143,16 @@ class RespondToRobbingUseCase(
                                 }
                                 resolution.followUp?.let { addAll(it.historyDrafts(declarerId, before, after)) }
                             }
+                            resolution.abortiveDrawReason?.let { reason ->
+                                add(
+                                    element = acceptedActionHistoryDraft(
+                                        actorPlayerId = resolution.abortiveDrawActorId,
+                                        action = GameAction.ExhaustiveDraw(reason),
+                                        before = before,
+                                        after = after,
+                                    ),
+                                )
+                            }
                             resolution.settlement?.let { settlement ->
                                 add(
                                     element = HistoryEventDraft(
@@ -143,6 +163,7 @@ class RespondToRobbingUseCase(
                                             responsiblePlayerIds = listOfNotNull(resolution.ronDiscarderId),
                                             winningTileId = winSettlementWinningTileId(settlement),
                                         ),
+                                        extensionDataUnavailable = settlement.detailsUnavailable,
                                     ),
                                 )
                             }
@@ -161,6 +182,8 @@ class RespondToRobbingUseCase(
                 state.players.none { it.id == playerId } ->
                     state to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
                 pending == null ->
+                    state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                pending.id != reactionId ->
                     state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
                 playerId !in pending.eligiblePlayerIds ->
                     state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
@@ -200,8 +223,19 @@ class RespondToRobbingUseCase(
                         return@update newState to Outcome.Success(RobbingResult(newState))
                     }
 
-                    val ronWinnerIds = newPending.responses.filterValues { it is GameAction.Ron }.keys
-                    if (ronWinnerIds.isNotEmpty()) {
+                    val declaredRonPlayerIds = newPending.responses.filterValues { it is GameAction.Ron }.keys
+                    val ronDecision = declaredRonPlayerIds.takeIf { it.isNotEmpty() }?.let {
+                        DeclaredRonResolver.resolve(state, module, sourcePlayerId = pending.declarerId, declaredPlayerIds = it)
+                    }
+                    if (ronDecision is DeclaredRonResolver.Decision.AbortiveDraw) {
+                        // 依一炮多響設定流局：這次宣告視為未成立，不套用副露、不補牌。
+                        val newState = stateAfterResponse.recordAbortiveDraw(ronDecision.reason, declarerId = null, module = module)
+                        return@update newState to Outcome.Success(
+                            value = RobbingResult(tableState = newState, abortiveDrawReason = ronDecision.reason, abortiveDrawActorId = pending.declarerId),
+                        )
+                    }
+                    if (ronDecision is DeclaredRonResolver.Decision.Win) {
+                        val ronWinnerIds = ronDecision.winnerIds
                         // 搶槓成功：這次槓視為沒發生，宣告者變成放銃者，改走榮和結算，不摸嶺上牌。
                         val resolved = RonSettlementResolver.resolve(
                             state = state,
@@ -251,19 +285,12 @@ class RespondToRobbingUseCase(
                             ),
                         )
                     } else {
-                        // 全員放過：可以搶槓卻沒有榮和的玩家（含一炮多響設定下沒被詢問的玩家）記入被搶的牌，
+                        // 全員放過：每位拿到搶和選項而沒有榮和的玩家記入被搶的牌，
                         // 槓真的成立，補做副露套用，並讓宣告者摸嶺上牌。
-                        val passedPlayerIds = newPending.responses.keys + RobbingEligibility.ronEligiblePlayerIds(
-                            tableState = state,
-                            declarerId = pending.declarerId,
-                            declaredAction = pending.declaredAction,
-                            robbedTile = pending.robbedTile,
-                            module = module,
-                        )
                         val stateAfterPasses = PassedTileRecorder.record(
                             tableState = stateAfterResponse,
                             tile = pending.robbedTile,
-                            playerIds = passedPlayerIds,
+                            playerIds = newPending.responses.keys,
                             module = module,
                         )
                         val applied = when (val declaredAction = pending.declaredAction) {
@@ -340,7 +367,14 @@ class RespondToRobbingUseCase(
 
         val seatedPlayerIds = newState.players.map { it.id }
         val ronWinningTileId = result.ronWinningTileId
+        val abortiveDrawReason = result.abortiveDrawReason
         when {
+            abortiveDrawReason != null -> eventPublisher.publishToAllObservers(
+                gameId = gameId,
+                seatedPlayerIds = seatedPlayerIds,
+                actorId = requireNotNull(result.abortiveDrawActorId),
+                action = GameAction.ExhaustiveDraw(abortiveDrawReason),
+            )
             ronWinningTileId != null -> result.ronWinnerIds.forEach { winnerId ->
                 eventPublisher.publishToAllObservers(
                     gameId = gameId,
@@ -420,6 +454,8 @@ class RespondToRobbingUseCase(
      * @property ronDiscarderId 搶槓榮和結算中的放銃者識別碼。
      * @property settlement 同一搶槓榮和交易建立的胡牌呈現詳情。
      * @property steps 全員放過而動作成立時依序的步驟。其他結果為 null，由呼叫端以提交的桌況呈現。
+     * @property abortiveDrawReason 多人宣告搶和而依一炮多響設定流局時的原因。其他結果為 null。
+     * @property abortiveDrawActorId 記錄途中流局動作的玩家識別碼，即被搶的宣告者。沒有流局時為 null。
      */
     private data class RobbingResult(
         val tableState: TableState,
@@ -434,9 +470,11 @@ class RespondToRobbingUseCase(
         val ronDiscarderId: Uuid? = null,
         val settlement: WinSettlementPresentationRequest? = null,
         val steps: List<TableStep>? = null,
+        val abortiveDrawReason: ExhaustiveDrawReason? = null,
+        val abortiveDrawActorId: Uuid? = null,
     ) {
-        /** 這次回應是否結束了搶和視窗：全員放過而動作成立，或有人搶和成功。 */
+        /** 這次回應是否結束了搶和視窗：全員放過而動作成立、有人搶和成功，或依一炮多響設定流局。 */
         val windowResolved: Boolean
-            get() = declarerId != null || ronWinningTileId != null
+            get() = declarerId != null || ronWinningTileId != null || abortiveDrawReason != null
     }
 }

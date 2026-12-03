@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.registry
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
-
 /** 驗證網路 DTO registry 轉換時把所屬的唯讀轉換交給已登記的轉換函式。 */
 class DtoRegistryConverterTest {
     /** 轉換函式在轉換時收到所屬整組 registry 的轉換，而不是登記時取得。 */

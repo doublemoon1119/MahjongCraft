@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryOutboxEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryOutboxEventPersistenceDto
@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.Re
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -146,7 +146,7 @@ class HistoryArchiveServiceTest {
                 transactionFirstSequence = 4,
                 occurredAtEpochMillis = 400,
                 actorPlayerId = null,
-                fact = HistoryFact.MatchCompleted("test:complete", emptyMap()),
+                fact = HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap()),
             ),
             HistoryOutboxEvent(
                 matchId = matchId,
@@ -207,7 +207,7 @@ class HistoryArchiveServiceTest {
         val table = FakeTableStateFactory.create(id = tableId, players = players, config = RiichiRuleConfig())
         val events = listOf(
             HistoryOutboxEvent(matchId, tableId, 1, 1, occurredAtEpochMillis = 100, actorPlayerId = null, fact = HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
-            HistoryOutboxEvent(matchId, tableId, 1, 2, occurredAtEpochMillis = 200, actorPlayerId = null, fact = HistoryFact.MatchCompleted("test:complete", emptyMap())),
+            HistoryOutboxEvent(matchId, tableId, 1, 2, occurredAtEpochMillis = 200, actorPlayerId = null, fact = HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap())),
             HistoryOutboxEvent(matchId, tableId, 1, 3, occurredAtEpochMillis = 300, actorPlayerId = null, fact = HistoryFact.ReturnedToRoom),
         )
         val registries = bundledPersistenceRegistries()
@@ -301,6 +301,7 @@ class HistoryArchiveServiceTest {
                         fact = HistoryFact.MatchCompleted(
                             reasonId = "mahjongcraft:test_complete",
                             finalScoresByPlayerId = after!!.tableState.players.associate { it.id to it.score },
+                            finalRanksByPlayerId = emptyMap(),
                         ),
                     ),
                 )
@@ -570,7 +571,7 @@ class HistoryArchiveServiceTest {
             val facts = listOf(
                 HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()),
                 HistoryFact.RoundStarted(table),
-                HistoryFact.MatchCompleted("test:complete", emptyMap()),
+                HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap()),
                 HistoryFact.ReturnedToRoom,
             )
             return facts.mapIndexed { index, fact ->

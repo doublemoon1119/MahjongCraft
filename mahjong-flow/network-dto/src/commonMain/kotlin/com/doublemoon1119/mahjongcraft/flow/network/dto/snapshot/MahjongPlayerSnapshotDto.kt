@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 /**
  * [MahjongPlayerSnapshot] 的網路 DTO。
  *
- * @property componentViews 本次允許交付的具型別規則資料。
  * @property id 玩家 UUID 字串。
  * @property initialSeatIndex 玩家在本局開始時的座位索引。
  * @property seatWind 玩家目前的座位風。
@@ -17,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property discardPile 玩家牌河。
  * @property tileAreas 玩家移出牌區的已裁切資料。
  * @property score 玩家目前分數。
+ * @property componentViews 本次允許交付的具型別規則資料。
  */
 @Serializable
 data class MahjongPlayerSnapshotDto(

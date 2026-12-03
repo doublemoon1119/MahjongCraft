@@ -1,13 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
 import net.minecraft.world.InteractionResult
 import java.util.UUID
+import kotlin.uuid.toJavaUuid
 
 /** 只攔截公開接管角色與已登記座位物品的右鍵，其餘實體保持原生互動。 */
 internal object ClientAiSeatInteraction {
@@ -35,7 +37,7 @@ internal object ClientAiSeatInteraction {
         events: ClientEvents,
     ) {
         MahjongChannels.aiCharacterTarget.registerClientReceiver(json) { payload ->
-            val id = runCatching { UUID.fromString(payload.entityId) }.getOrNull()
+            val id = parseCanonicalUuidOrNull(payload.entityId)?.toJavaUuid()
             if (id == null) {
                 if (!reportedInvalidTarget) logger.debug("Ignored an AI character target from the server with an invalid entity ID: {}", payload.entityId)
                 reportedInvalidTarget = true

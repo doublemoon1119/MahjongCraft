@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.taiwan
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.PublicGameActionIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -14,11 +16,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanSpecialFlowerWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolution
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -175,14 +176,14 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
 
         is TaiwanFlowerFlow.Result.Won -> {
             val winnerId = result.opportunity.winnerId
+            val scores = WinSettlementScores.resolve(
+                ruleId = ruleModuleId,
+                players = result.tableState.players,
+                settlements = mapOf(winnerId to result.settlement),
+            )
             val scored = result.tableState.copy(
                 players = result.tableState.players.map { player ->
-                    val delta = if (player.id == winnerId) {
-                        result.settlement.totalGained
-                    } else {
-                        -(result.settlement.paymentsByPlayerId[player.id] ?: 0)
-                    }
-                    val updated = if (delta == 0) player else player.copy(score = player.score + delta)
+                    val updated = scores[player.id]?.let { player.copy(score = it) } ?: player
                     if (player.id == winnerId) updated.recordAction(GameAction.Tsumo) else updated
                 },
                 turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winnerId))),

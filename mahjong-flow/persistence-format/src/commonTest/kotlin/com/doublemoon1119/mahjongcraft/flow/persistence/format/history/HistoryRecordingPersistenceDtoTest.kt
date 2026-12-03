@@ -1,17 +1,17 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryPlayerChange
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
@@ -427,7 +427,7 @@ class HistoryRecordingPersistenceDtoTest {
                     sequence = 1L,
                     occurredAtEpochMillis = 123L,
                     actorPlayerId = null,
-                    fact = HistoryFactPersistenceDto.MatchCompleted("test", mapOf("invalid-player-id" to 1)),
+                    fact = HistoryFactPersistenceDto.MatchCompleted("test", mapOf("invalid-player-id" to 1), emptyMap()),
                     transactionFirstSequence = 1L,
                 ),
                 HistoryOutboxEventPersistenceDto(
@@ -448,14 +448,87 @@ class HistoryRecordingPersistenceDtoTest {
             formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
         )
 
-        val skipped = mutableListOf<Pair<Uuid, Long>>()
+        val skipped = mutableListOf<Pair<Uuid, Long?>>()
         val decoded = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries()).decode(dto) { skippedMatchId, sequence, _ ->
             skipped += skippedMatchId to sequence
         }
 
         assertEquals(listOf(2L), decoded.pendingEvents.map { it.sequence })
         assertEquals(1L, decoded.firstMissingSequenceByMatchId.getValue(matchId))
-        assertEquals(listOf(matchId to 1L), skipped)
+        assertEquals(listOf<Pair<Uuid, Long?>>(matchId to 1L), skipped)
+    }
+
+    /** 終局名次以同一位玩家的大小寫兩種寫法為鍵時，整筆事件視為無法解碼而略過，不只留下其中一個名次。 */
+    @Test
+    fun `history event with UUID key aliases is skipped`() {
+        val matchId = Uuid.random()
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val playerId = "0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f"
+        val event = HistoryOutboxEventPersistenceDto(
+            matchId = matchId.toString(),
+            venueId = Uuid.random().toString(),
+            roundNumber = 1,
+            sequence = 1L,
+            occurredAtEpochMillis = 123L,
+            actorPlayerId = null,
+            fact = HistoryFactPersistenceDto.MatchCompleted(
+                reasonId = "test",
+                finalScoresByPlayerId = mapOf(playerId to 30000, playerId.uppercase() to 20000),
+                finalRanksByPlayerId = mapOf(playerId to 1, playerId.uppercase() to 2),
+            ),
+            transactionFirstSequence = 1L,
+        )
+        val dto = HistoryRecordingPersistenceDto(
+            nextSequenceByMatchId = mapOf(matchId.toString() to 2L),
+            pendingEvents = listOf(event),
+            firstMissingSequenceByMatchId = emptyMap(),
+            decisionsByMatchId = emptyMap(),
+            terminalByMatchId = emptyMap(),
+            transfersByMatchId = emptyMap(),
+            formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
+        )
+
+        val skipped = mutableListOf<Long?>()
+        val decoded = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries()).decode(dto) { _, sequence, _ -> skipped += sequence }
+
+        assertEquals(emptyList(), decoded.pendingEvents)
+        assertEquals(listOf<Long?>(1L), skipped)
+    }
+
+    /** 待寫事件的場次識別碼是大寫時只略過這一筆並在該場次留下缺口，其他事件與存檔照常還原。 */
+    @Test
+    fun `history event with a non-canonical match ID is skipped with a gap`() {
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val matchId = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
+        val venueId = Uuid.random().toString()
+        val aliased = HistoryOutboxEventPersistenceDto(
+            matchId = matchId.toString().uppercase(),
+            venueId = venueId,
+            roundNumber = 1,
+            sequence = 1L,
+            occurredAtEpochMillis = 123L,
+            actorPlayerId = null,
+            fact = HistoryFactPersistenceDto.ReturnedToRoom,
+            transactionFirstSequence = 1L,
+        )
+        val dto = HistoryRecordingPersistenceDto(
+            nextSequenceByMatchId = mapOf(matchId.toString() to 3L),
+            pendingEvents = listOf(aliased, aliased.copy(matchId = matchId.toString(), sequence = 2L, transactionFirstSequence = 2L)),
+            firstMissingSequenceByMatchId = emptyMap(),
+            decisionsByMatchId = emptyMap(),
+            terminalByMatchId = emptyMap(),
+            transfersByMatchId = emptyMap(),
+            formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
+        )
+
+        val skipped = mutableListOf<Pair<Uuid, Long?>>()
+        val decoded = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries()).decode(dto) { skippedMatchId, sequence, _ ->
+            skipped += skippedMatchId to sequence
+        }
+
+        assertEquals(listOf(2L), decoded.pendingEvents.map { it.sequence })
+        assertEquals(1L, decoded.firstMissingSequenceByMatchId.getValue(matchId))
+        assertEquals(listOf<Pair<Uuid, Long?>>(matchId to 1L), skipped)
     }
 
     /** 胡牌詳情的文字、條目與牌參照均可完整往返。 */

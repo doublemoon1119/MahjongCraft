@@ -56,15 +56,34 @@ sealed class RiichiExhaustiveDrawReason : ExhaustiveDrawReason {
     }
 
     /**
-     * 三家和了（トリロン）：同一張牌有多家可以榮和，且 [MultiRonPolicy] 對這個人數設定為流局
+     * 三家和了（トリロン）：同一張牌有三家宣告榮和，且 [MultiRonPolicy.tripleRonResolution] 設定為流局
      * （[RonResolution.ABORTIVE_DRAW]）。
      *
-     * - 這張牌可以是一般捨牌，也可以是被搶槓的牌（[PendingRobbingReaction]）。兩者共用同一套多響判定與這個原因。
-     * - 一般規則的三家和了只指三家同時榮和。[RiichiRuleConfig.multiRonPolicy] 也允許把雙響設定為流局，
-     *   這時同樣使用這個原因。
-     * - 雙響與三響觸發時的結果相同：本局流局、莊家連莊、不結算點數。
+     * 這張牌可以是一般捨牌，也可以是被搶槓或搶移出手牌的牌（[PendingRobbingReaction]）。
+     * 結果為本局流局、不結算點數，莊家去留由規則的局間轉換決定。
      */
     data object SanchaHou : RiichiExhaustiveDrawReason() {
         override val id: String = MahjongCraftMetadata.id("riichi/exhaustive_draw/sancha_hou")
+    }
+
+    /**
+     * 雙響流局：同一張牌有兩家宣告榮和，且 [MultiRonPolicy.doubleRonResolution] 設定為流局
+     * （[RonResolution.ABORTIVE_DRAW]）。牌的來源與結果同 [SanchaHou]。
+     */
+    data object DoubleRonAbort : RiichiExhaustiveDrawReason() {
+        override val id: String = MahjongCraftMetadata.id("riichi/exhaustive_draw/double_ron_abort")
+    }
+
+    companion object {
+        /**
+         * 取得多家宣告榮和而流局時的原因。
+         *
+         * @param declaredPlayerCount 宣告榮和的人數，至少 2。
+         * @return 三家以上為 [SanchaHou]，兩家為 [DoubleRonAbort]。
+         */
+        fun forMultiRonAbort(declaredPlayerCount: Int): RiichiExhaustiveDrawReason {
+            require(declaredPlayerCount >= 2) { "A multi-ron abort needs at least two declarations" }
+            return if (declaredPlayerCount >= 3) SanchaHou else DoubleRonAbort
+        }
     }
 }

@@ -56,6 +56,11 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             this.rootDirectory.set(rootDirectory)
             expectedReadmes.set(project.provider { expectedModuleReadmes(project) })
         }
+        val verifyMarkdownLinks = project.tasks.register("verifyMarkdownLinks", VerifyMarkdownLinksTask::class.java) {
+            group = "verification"
+            description = "Verifies that relative links in Markdown files reach an existing file and heading."
+            this.rootDirectory.set(rootDirectory)
+        }
         val verifyProvidedVersions = project.tasks.register("verifyProvidedVersions", VerifyProvidedVersionsTask::class.java) {
             group = "verification"
             description = "Verifies that no version exceeds what a platform target provides at run time."
@@ -96,6 +101,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 verifyJsonFormatBoundary,
                 verifyProjectVersionPolicy,
                 verifyModuleReadmes,
+                verifyMarkdownLinks,
                 verifyProvidedVersions,
                 verifyMinecraftLangFileKeyOrder,
                 verifyMinecraftLangKeysUsed,

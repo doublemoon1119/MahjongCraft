@@ -7,16 +7,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolution
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiScoreConfig
@@ -24,6 +24,11 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -34,7 +39,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
-
 /** 驗證伺服器依設定呈現重建房間設定：只接受房間畫面能做到的修改。 */
 class RoomConfigSubmissionTest {
     /** 房間目前的設定。 */
@@ -73,14 +77,16 @@ class RoomConfigSubmissionTest {
         assertEquals(RoomConfigSubmission.Result.Invalid, review(threePlayerWithRedFives, threePlayer, presentations, modules))
     }
 
-    /** 數值超出編輯器範圍或選項不在清單內時整份拒絕。 */
+    /** 數值超出編輯器範圍、不是要求的倍數，或選項不在清單內時整份拒絕。 */
     @Test
     fun `values the room screen cannot produce are rejected`() {
         val overflow = current.copy(ruleConfig = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(initialScore = Int.MAX_VALUE)))
         val unknownOption = current.copy(ruleConfig = RiichiRuleConfig(redDoraCount = 7))
+        val unevenPenalty = current.copy(ruleConfig = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(notenPenaltyUnit = 1001)))
 
         assertEquals(RoomConfigSubmission.Result.Invalid, review(overflow))
         assertEquals(RoomConfigSubmission.Result.Invalid, review(unknownOption))
+        assertEquals(RoomConfigSubmission.Result.Invalid, review(unevenPenalty))
     }
 
     /** 改動房間畫面上沒有編輯器的內容時整份拒絕。 */
@@ -296,7 +302,7 @@ class RoomConfigSubmissionTest {
         assertEquals(RoomConfigSubmission.Result.Accepted(submitted), review(submitted))
     }
 
-    /** 編輯器判斷值的種類與限制。整數只檢查範圍與可否為空。 */
+    /** 編輯器判斷值的種類與限制。整數檢查範圍、可否為空與倍數，不檢查步長。 */
     @Test
     fun `editor specs accept only values they can produce`() {
         val integer = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 10, step = 5)
@@ -306,6 +312,9 @@ class RoomConfigSubmissionTest {
         assertEquals(true, integer.accepts(GameConfigPresentationValue.IntegerValue(3)))
         assertEquals(false, integer.accepts(GameConfigPresentationValue.IntegerValue(11)))
         assertEquals(false, integer.accepts(GameConfigPresentationValue.IntegerValue(null)))
+        val hundreds = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 10_000, step = 100, multipleOf = 100)
+        assertEquals(true, hundreds.accepts(GameConfigPresentationValue.IntegerValue(1200)))
+        assertEquals(false, hundreds.accepts(GameConfigPresentationValue.IntegerValue(1250)))
         assertEquals(true, nullableInteger.accepts(GameConfigPresentationValue.IntegerValue(null)))
         assertEquals(true, choice.accepts(GameConfigPresentationValue.ChoiceValue("test:b")))
         assertEquals(false, choice.accepts(GameConfigPresentationValue.ChoiceValue("other:b")))

@@ -1,9 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule.DebugAutoNorthRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugWinnerDealerRiichiRuleModule
 import kotlin.test.Test
@@ -17,7 +16,7 @@ class DebugMahjongExtensionTest {
     fun `debug riichi variants register public event marker resolvers`() {
         val registry = GameEventPublicMarkerResolverRegistry()
 
-        DebugMahjongExtension(DebugWinRoundContinuationState()).registerGameEventPublicMarkerResolvers(registry)
+        DebugMahjongExtension().registerGameEventPublicMarkerResolvers(registry)
 
         assertEquals(
             expected = setOf(

@@ -2,11 +2,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
@@ -89,8 +88,8 @@ class JoinExternalRoomParticipantUseCase(
             is Outcome.Error -> result
             is Outcome.Success -> {
                 val room = result.value
-                snapshots.getAllObservers(room.id).forEach { snapshots.setSnapshot(it, room.toSnapshot(it)) }
-                room.playerIds.forEach { events.publishJoin(room.id, it, playerId, JoinReason.Joined) }
+                val written = RoomSnapshotPublication.write(room, snapshots, publishedRoom = { store.state.value.rooms[it] })
+                written.forEach { events.publishJoin(room.id, it, playerId, JoinReason.Joined) }
                 Outcome.Success(Unit)
             }
         }

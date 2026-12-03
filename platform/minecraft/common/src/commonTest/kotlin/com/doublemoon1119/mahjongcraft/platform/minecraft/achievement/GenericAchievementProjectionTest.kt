@@ -2,23 +2,24 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -353,6 +354,7 @@ class GenericAchievementProjectionTest {
                     HistoryFact.MatchCompleted(
                         reasonId = "example:complete",
                         finalScoresByPlayerId = players.associate { it.id to it.score },
+                        finalRanksByPlayerId = bundledMatchRanks(game.tableState),
                     ),
                 ),
                 achievements = players.associate { it.id to setOf(BuiltInAchievementIds.MATCH_COMPLETED) } + (winner to setOf(BuiltInAchievementIds.MATCH_COMPLETED, BuiltInAchievementIds.FIRST_PLACE)) + (players[3].id to setOf(BuiltInAchievementIds.MATCH_COMPLETED, BuiltInAchievementIds.LAST_PLACE)),
@@ -362,7 +364,7 @@ class GenericAchievementProjectionTest {
                 label = "partial completion keys",
                 facts = committed(
                     game = game,
-                    HistoryFact.MatchCompleted("example:complete", mapOf(winner to players[0].score)),
+                    HistoryFact.MatchCompleted("example:complete", mapOf(winner to players[0].score), bundledMatchRanks(game.tableState)),
                 ),
                 achievements = mapOf(
                     winner to setOf(
@@ -375,7 +377,7 @@ class GenericAchievementProjectionTest {
             ),
             ExpectedCase(
                 label = "empty completion keys",
-                facts = committed(game, HistoryFact.MatchCompleted("example:complete", emptyMap())),
+                facts = committed(game, HistoryFact.MatchCompleted("example:complete", emptyMap(), bundledMatchRanks(game.tableState))),
                 achievements = mapOf(
                     winner to setOf(BuiltInAchievementIds.FIRST_PLACE),
                     players[3].id to setOf(BuiltInAchievementIds.LAST_PLACE),

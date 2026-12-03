@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
@@ -24,7 +27,9 @@ import kotlin.uuid.Uuid
  * @property serverHolder 取得目前伺服器世界。
  * @property spawnGateway 透過平台入口生成玩家資訊 entity。
  */
-class EntityMahjongPlayerInfoPresenter(private val serverHolder: ServerHolder, private val spawnGateway: EntitySpawnGateway) : MahjongPlayerInfoPresenter {
+class EntityMahjongPlayerInfoPresenter(private val serverHolder: ServerHolder, private val spawnGateway: EntitySpawnGateway) :
+    MahjongPlayerInfoPresenter,
+    TableWorldEntityClearer {
     override fun present(
         presentation: MahjongPlayerInfoPresentation,
         tableLocation: TableLocation,
@@ -60,9 +65,17 @@ class EntityMahjongPlayerInfoPresenter(private val serverHolder: ServerHolder, p
         entity.scoreChanges = entity.scoreChanges.filter { it.endGameTime > world.gameTime } + changes
     }
 
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
-        val controllerPos = tableLocation.toBlockPos()
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
         val displays = findAll(world, tableId, controllerPos)
         displays.forEach(MahjongPlayerInfoEntity::discard)
         return displays.size

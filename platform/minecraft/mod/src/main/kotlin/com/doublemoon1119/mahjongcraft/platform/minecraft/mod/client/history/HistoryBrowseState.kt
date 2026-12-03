@@ -84,6 +84,9 @@ internal enum class HistoryBrowseFailure {
 
     /** 客戶端等待回應超過上限。 */
     CLIENT_TIMEOUT,
+
+    /** 收到的回覆過大或無法解碼，例如遊戲與伺服器的版本不同。 */
+    UNREADABLE_RESPONSE,
 }
 
 /**

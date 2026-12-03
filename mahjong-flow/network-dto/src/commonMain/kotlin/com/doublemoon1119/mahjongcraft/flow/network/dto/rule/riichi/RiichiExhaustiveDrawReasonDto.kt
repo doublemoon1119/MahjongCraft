@@ -22,6 +22,9 @@ sealed interface RiichiExhaustiveDrawReasonDto : ExhaustiveDrawReasonDto {
     /** 四位玩家都已宣告立直的四家立直。 */
     @Serializable data object SuuchaRiichi : RiichiExhaustiveDrawReasonDto
 
-    /** 多家同時榮和且多響政策指定以流局處理的三家和了原因。 */
+    /** 三家宣告榮和且多響政策指定以流局處理的三家和了原因。 */
     @Serializable data object SanchaHou : RiichiExhaustiveDrawReasonDto
+
+    /** 兩家宣告榮和且多響政策指定以流局處理的雙響流局原因。 */
+    @Serializable data object DoubleRonAbort : RiichiExhaustiveDrawReasonDto
 }

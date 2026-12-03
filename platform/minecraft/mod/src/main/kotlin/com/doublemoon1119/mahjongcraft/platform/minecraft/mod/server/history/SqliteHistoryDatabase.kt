@@ -1,8 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryPruningConfirmation
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryPruningConfirmation
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.IntegerColumnType
@@ -20,6 +24,7 @@ import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.min
 import org.jetbrains.exposed.v1.core.statements.StatementType
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -34,8 +39,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.ResultSet
 import java.sql.SQLException
+import java.sql.Statement
 import javax.sql.DataSource
-import kotlin.uuid.Uuid
+import kotlin.time.Duration
 
 /**
  * 一筆尚未封存的權威歷史事件。
@@ -176,6 +182,9 @@ internal data class HistoryTerminalRecord(
  * - 此 adapter 的操作會同步進行 JDBC I/O。呼叫端必須在專用 I/O dispatcher 執行。
  * - 每筆操作自行取得並關閉連線，資料庫物件不持有長期連線或檔案鎖。
  * - 連線一律由 SQLite 自己的 [DataSource] 建立，不經 JDBC 的 driver 查找，因為有的載入器把 mod 的函式庫放在 JDBC 查找不到的位置。
+ * - 開啟時 Exposed 會在程序層登記這個資料庫；不再使用時必須呼叫 [close] 解除，否則每次開啟都在程序中留下一份參照。
+ * - 每一次交易與直接連線都先取得使用權；[close] 之後不再給出新的使用權，等正在使用的操作全部結束才解除登記，
+ *   不會在交易進行中解除。
  *
  * @property path 資料庫檔案的固定位置。
  * @property database 執行交易的 Exposed 連線設定。
@@ -189,6 +198,89 @@ internal class SqliteHistoryDatabase private constructor(
     /** 記錄無法還原的 Replay 等讀取診斷的 logger。 */
     private val logger = mahjongCraftLogger(SqliteHistoryDatabase::class)
 
+    /** 保護使用權計數與關閉狀態。 */
+    private val lease = Any()
+
+    /** 目前持有使用權的操作數。只在持有 [lease] 時讀寫。 */
+    private var users = 0
+
+    /** 是否已經要求關閉。只在持有 [lease] 時讀寫。 */
+    private var closing = false
+
+    /** 是否已經解除 Exposed 的登記。只在持有 [lease] 時讀寫。 */
+    private var unregistered = false
+
+    /** 最後一個使用權歸還、解除登記成功時完成；解除登記失敗時以那個例外完成。 */
+    private val closedSignal = CompletableDeferred<Unit>()
+
+    /**
+     * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後，解除這個資料庫在 Exposed
+     * 程序層的登記，不動其他資料庫的登記與全域預設。只解除一次，可從任何執行緒呼叫。
+     */
+    fun close() = synchronized(lease) {
+        closing = true
+        if (users == 0) unregister()
+    }
+
+    /**
+     * 在使用權內執行一次交易。
+     *
+     * @param T 結果型別。
+     * @param statement 交易內容。
+     * @return 交易結果。
+     */
+    private fun <T> leasedTransaction(statement: JdbcTransaction.() -> T): T = withLease { transaction(database) { statement() } }
+
+    /**
+     * 取得使用權後執行 [action]，結束時歸還；歸還最後一個使用權時若已要求關閉，就解除登記。
+     *
+     * @param T 結果型別。
+     * @param action 使用資料庫的操作。
+     * @return [action] 的結果。
+     * @throws IllegalStateException 已經要求關閉時拋出。
+     */
+    private inline fun <T> withLease(action: () -> T): T {
+        synchronized(lease) {
+            check(!closing) { "History database $path is closed" }
+            users++
+        }
+        try {
+            return action()
+        } finally {
+            synchronized(lease) {
+                users--
+                if (closing && users == 0) unregister()
+            }
+        }
+    }
+
+    /** 解除 Exposed 的登記一次。呼叫端持有 [lease]。 */
+    private fun unregister() {
+        if (unregistered) return
+        unregistered = true
+        try {
+            TransactionManager.closeAndUnregister(database)
+        } catch (failure: Throwable) {
+            closedSignal.completeExceptionally(failure)
+            throw failure
+        }
+        closedSignal.complete(Unit)
+    }
+
+    /**
+     * 等這個資料庫真正關閉：已要求關閉、最後一個使用者已歸還使用權，而且解除登記成功。[close] 只提出要求，仍有使用者時會先返回。
+     *
+     * @param timeout 最多等待的時間。
+     * @return 在 [timeout] 內解除登記成功時為 `true`；逾時或解除登記發生非取消的失敗時為 `false`。取消向呼叫端傳遞。
+     */
+    suspend fun awaitClosed(timeout: Duration): Boolean = try {
+        withTimeoutOrNull(timeout) { closedSignal.await() } != null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        false
+    }
+
     /**
      * 同鍵、同內容重送視為成功。同鍵、不同內容拒絕且不覆寫原事件。
      *
@@ -197,7 +289,7 @@ internal class SqliteHistoryDatabase private constructor(
     fun appendPending(record: PendingHistoryRecord) = appendPendingBatch(listOf(record))
 
     /**
-     * 同一批事件在單一 SQLite 交易內提交。任一衝突會使整批回滾。
+     * 同一批事件在單一 SQLite 交易內處理。已清理場次的事件直接略過；其餘事件與既有同鍵事件內容不同時，整批回滾。
      *
      * @param records 待寫入的歷史事件批次。
      */
@@ -208,7 +300,7 @@ internal class SqliteHistoryDatabase private constructor(
             require(record.payloadVersion > 0) { "History payload version must be positive" }
         }
         if (records.isEmpty()) return
-        transaction(database) {
+        leasedTransaction {
             records.forEach { record -> appendPendingInTransaction(record) }
         }
     }
@@ -245,7 +337,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 以場次 ID 索引的彙總。
      */
-    fun readPendingSequenceSummaries(): Map<String, PendingSequenceSummary> = transaction(database) {
+    fun readPendingSequenceSummaries(): Map<String, PendingSequenceSummary> = leasedTransaction {
         val count = HistoryPendingEventTable.sequence.count()
         val first = HistoryPendingEventTable.sequence.min()
         val last = HistoryPendingEventTable.sequence.max()
@@ -266,7 +358,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param matchId 場次 ID。
      * @return 由小到大的序號。
      */
-    fun readPendingSequences(matchId: String): List<Long> = transaction(database) {
+    fun readPendingSequences(matchId: String): List<Long> = leasedTransaction {
         HistoryPendingEventTable.select(HistoryPendingEventTable.sequence)
             .where { HistoryPendingEventTable.matchId eq matchId }
             .orderBy(HistoryPendingEventTable.sequence)
@@ -280,7 +372,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param afterSequence 只讀取大於這個序號的事件。
      * @return 由小到大的事件。
      */
-    fun readPendingAfter(matchId: String, afterSequence: Long): List<PendingHistoryRecord> = transaction(database) {
+    fun readPendingAfter(matchId: String, afterSequence: Long): List<PendingHistoryRecord> = leasedTransaction {
         HistoryPendingEventTable.selectAll()
             .where { (HistoryPendingEventTable.matchId eq matchId) and (HistoryPendingEventTable.sequence greater afterSequence) }
             .orderBy(HistoryPendingEventTable.sequence)
@@ -294,8 +386,8 @@ internal class SqliteHistoryDatabase private constructor(
      * @param sequences 要讀取的序號。
      * @return 由小到大的事件。
      */
-    fun readPendingAt(matchId: String, sequences: Collection<Long>): List<PendingHistoryRecord> = transaction(database) {
-        if (sequences.isEmpty()) return@transaction emptyList()
+    fun readPendingAt(matchId: String, sequences: Collection<Long>): List<PendingHistoryRecord> = leasedTransaction {
+        if (sequences.isEmpty()) return@leasedTransaction emptyList()
         HistoryPendingEventTable.selectAll()
             .where { (HistoryPendingEventTable.matchId eq matchId) and (HistoryPendingEventTable.sequence inList sequences) }
             .orderBy(HistoryPendingEventTable.sequence)
@@ -307,8 +399,30 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 場次 ID。
      */
-    fun readTerminalIds(): Set<String> = transaction(database) {
+    fun readTerminalIds(): Set<String> = leasedTransaction {
         HistoryTerminalTable.select(HistoryTerminalTable.matchId).mapTo(mutableSetOf()) { it[HistoryTerminalTable.matchId] }
+    }
+
+    /**
+     * 讀取指定場次已保存的終點。
+     *
+     * @param matchIds 場次 ID。
+     * @return 依場次 ID 分組的終點；沒有終點的場次不在結果中。
+     */
+    fun readTerminals(matchIds: Collection<String>): Map<String, List<HistoryTerminalRecord>> {
+        if (matchIds.isEmpty()) return emptyMap()
+        return leasedTransaction {
+            HistoryTerminalTable.selectAll().where { HistoryTerminalTable.matchId inList matchIds }
+                .map { row ->
+                    HistoryTerminalRecord(
+                        matchId = row[HistoryTerminalTable.matchId],
+                        tableId = row[HistoryTerminalTable.tableId],
+                        endedAtEpochMillis = row[HistoryTerminalTable.endedAtEpochMillis],
+                        completed = row[HistoryTerminalTable.completed],
+                    )
+                }
+                .groupBy { it.matchId }
+        }
     }
 
     /**
@@ -317,7 +431,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param matchId 對局穩定識別碼。
      * @return 依事件序號排序的暫存事件。
      */
-    fun readPending(matchId: String): List<PendingHistoryRecord> = transaction(database) {
+    fun readPending(matchId: String): List<PendingHistoryRecord> = leasedTransaction {
         HistoryPendingEventTable.selectAll().where { HistoryPendingEventTable.matchId eq matchId }
             .orderBy(HistoryPendingEventTable.sequence)
             .map { it.toPendingRecord() }
@@ -328,7 +442,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 依場次及序號排序的待寫事件。
      */
-    fun readAllPending(): List<PendingHistoryRecord> = transaction(database) {
+    fun readAllPending(): List<PendingHistoryRecord> = leasedTransaction {
         HistoryPendingEventTable.selectAll()
             .orderBy(HistoryPendingEventTable.matchId to SortOrder.ASC, HistoryPendingEventTable.sequence to SortOrder.ASC)
             .map { it.toPendingRecord() }
@@ -339,7 +453,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 對局 ID 與最早缺少序號的對照。
      */
-    fun readGaps(): Map<String, Long> = transaction(database) {
+    fun readGaps(): Map<String, Long> = leasedTransaction {
         HistoryGapTable.selectAll().associate { it[HistoryGapTable.matchId] to it[HistoryGapTable.firstMissingSequence] }
     }
 
@@ -350,7 +464,7 @@ internal class SqliteHistoryDatabase private constructor(
      */
     fun recordGaps(gaps: Map<String, Long>) {
         if (gaps.isEmpty()) return
-        transaction(database) {
+        leasedTransaction {
             gaps.forEach { (matchId, sequence) ->
                 if (isTombstoned(matchId)) return@forEach
                 require(sequence > 0L) { "Missing history sequence must be positive" }
@@ -374,7 +488,7 @@ internal class SqliteHistoryDatabase private constructor(
      */
     fun recordRecordingStops(stops: Map<String, String>) {
         if (stops.isEmpty()) return
-        transaction(database) {
+        leasedTransaction {
             stops.forEach { (matchId, reason) ->
                 if (isTombstoned(matchId)) return@forEach
                 require(matchId.isNotBlank()) { "History match ID must not be blank" }
@@ -396,7 +510,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 對局 UUID 字串與穩定停止原因的對照。
      */
-    fun readRecordingStops(): Map<String, String> = transaction(database) {
+    fun readRecordingStops(): Map<String, String> = leasedTransaction {
         HistoryRecordingStopTable.selectAll().associate {
             it[HistoryRecordingStopTable.matchId] to it[HistoryRecordingStopTable.reason]
         }
@@ -407,8 +521,23 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 已有 Replay 的對局 ID 集合。
      */
-    fun readReplayIds(): Set<String> = transaction(database) {
+    fun readReplayIds(): Set<String> = leasedTransaction {
         HistoryReplayTable.select(HistoryReplayTable.matchId).mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
+    }
+
+    /**
+     * 讀取指定場次中已有 Replay 的場次，不載入 payload。
+     *
+     * @param matchIds 要檢查的場次 ID。
+     * @return 其中已有 Replay 的場次 ID。
+     */
+    fun readReplayIds(matchIds: Collection<String>): Set<String> {
+        if (matchIds.isEmpty()) return emptySet()
+        return leasedTransaction {
+            HistoryReplayTable.select(HistoryReplayTable.matchId)
+                .where { HistoryReplayTable.matchId inList matchIds }
+                .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
+        }
     }
 
     /**
@@ -426,14 +555,14 @@ internal class SqliteHistoryDatabase private constructor(
         require(matchId.isNotBlank()) { "History match ID must not be blank" }
         require(maximumBytes > 0) { "History replay size limit must be positive" }
         var stored = ByteArray(0)
-        val rejected = transaction(database) {
+        val rejected = leasedTransaction {
             val storedBytes = TransactionManager.current().exec(
                 stmt = "SELECT length(CAST(payload AS BLOB)) FROM history_replay WHERE match_id = ?",
                 args = listOf(VarCharColumnType() to matchId),
             ) { result ->
                 if (result.next()) result.getLong(1) else null
-            } ?: return@transaction HistoryReplayPayloadRead.Missing
-            if (storedBytes > maximumBytes.toLong()) return@transaction HistoryReplayPayloadRead.TooLarge
+            } ?: return@leasedTransaction HistoryReplayPayloadRead.Missing
+            if (storedBytes > maximumBytes.toLong()) return@leasedTransaction HistoryReplayPayloadRead.TooLarge
             stored = HistoryReplayTable.select(HistoryReplayTable.payload)
                 .where { HistoryReplayTable.matchId eq matchId }
                 .single()[HistoryReplayTable.payload]
@@ -453,7 +582,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param matchId 欲查詢的對局識別碼。
      * @return 單一交易內取得的保存證據。
      */
-    fun readArchiveStatusEvidence(matchId: String): HistoryArchiveStatusEvidence = transaction(database) {
+    fun readArchiveStatusEvidence(matchId: String): HistoryArchiveStatusEvidence = leasedTransaction {
         val replay = HistoryReplayTable.select(HistoryReplayTable.matchId).where { HistoryReplayTable.matchId eq matchId }.any()
         val tombstone = HistoryTombstoneTable.selectAll().where { HistoryTombstoneTable.matchId eq matchId }.any()
         val pending = HistoryPendingEventTable.select(HistoryPendingEventTable.matchId).where { HistoryPendingEventTable.matchId eq matchId }.any()
@@ -479,7 +608,7 @@ internal class SqliteHistoryDatabase private constructor(
         val sizes = mutableMapOf<String, Long>()
         val pruned = mutableSetOf<String>()
         if (matchIds.isNotEmpty()) {
-            transaction(database) {
+            leasedTransaction {
                 val placeholders = matchIds.joinToString(",") { "?" }
                 val arguments = matchIds.map { VarCharColumnType() to it }
                 TransactionManager.current().exec("SELECT match_id, length(CAST(payload AS BLOB)) FROM history_replay WHERE match_id IN ($placeholders)", arguments) { rows ->
@@ -494,7 +623,9 @@ internal class SqliteHistoryDatabase private constructor(
     }
 
     /**
-     * 完成資料表摘要與 Replay 的單一交易。成功後才刪除原始事件。
+     * 在同一筆 SQLite 交易中寫入摘要與 Replay，並移除原始待寫事件。
+     *
+     * - 已記錄停止診斷的場次拒絕封存；有已知序號缺口時不建立新封存。
      *
      * - Replay 以 [HistoryReplayPayloadCodec] 壓縮後存放，壓縮在交易開始前完成。
      * - 同場已有 Replay 時比對解壓後的文字，不比對壓縮後的位元組。
@@ -505,7 +636,7 @@ internal class SqliteHistoryDatabase private constructor(
      */
     fun archive(record: HistoryArchiveRecord): Boolean {
         val compressedReplay = HistoryReplayPayloadCodec.compress(record.replayPayload)
-        return transaction(database) { archiveInTransaction(record, compressedReplay) }
+        return leasedTransaction { archiveInTransaction(record, compressedReplay) }
     }
 
     /**
@@ -588,7 +719,7 @@ internal class SqliteHistoryDatabase private constructor(
             require(it.matchId.isNotBlank()) { "History match ID must not be blank" }
             require(it.tableId.isNotBlank()) { "History table ID must not be blank" }
         }
-        transaction(database) {
+        leasedTransaction {
             terminals.forEach { terminal ->
                 if (isTombstoned(terminal.matchId)) return@forEach
                 HistoryTerminalTable.insertIgnore {
@@ -614,7 +745,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 已清理對局的穩定 ID 集合。
      */
-    fun readTombstones(): Set<String> = transaction(database) {
+    fun readTombstones(): Set<String> = leasedTransaction {
         HistoryTombstoneTable.selectAll().mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] }
     }
 
@@ -623,7 +754,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 已由 SQL 保存、可精確確認權威 metadata 的部分場次。
      */
-    fun readTerminalPartialIds(): Set<String> = transaction(database) {
+    fun readTerminalPartialIds(): Set<String> = leasedTransaction {
         val diagnosed = HistoryGapTable.select(HistoryGapTable.matchId).mapTo(mutableSetOf()) { it[HistoryGapTable.matchId] } +
             HistoryRecordingStopTable.select(HistoryRecordingStopTable.matchId).map { it[HistoryRecordingStopTable.matchId] }
         HistoryTerminalTable.select(HistoryTerminalTable.matchId, HistoryTerminalTable.completed)
@@ -636,7 +767,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 單一交易內取得的資料庫統計。
      */
-    fun readStatistics(): HistoryDatabaseStatistics = transaction(database) {
+    fun readStatistics(): HistoryDatabaseStatistics = leasedTransaction {
         val tombstones = HistoryTombstoneTable.select(HistoryTombstoneTable.matchId)
             .mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] }
         val ids = mutableSetOf<String>().apply {
@@ -688,7 +819,7 @@ internal class SqliteHistoryDatabase private constructor(
         limit: Int = 20,
         cursor: HistorySummaryCursor? = null,
         excludedMatchIds: Set<String> = emptySet(),
-    ): HistorySummaryPage = transaction(database) {
+    ): HistorySummaryPage = leasedTransaction {
         val boundedLimit = limit.coerceIn(1, 100)
         val excluded = excludedMatchIds.joinToString(",") { "?" }
         val exclusionSql = if (excluded.isEmpty()) "" else "AND match_id NOT IN ($excluded)"
@@ -759,11 +890,12 @@ internal class SqliteHistoryDatabase private constructor(
      * 依已驗證的 Flow 查詢要求讀取安全摘要，不解碼 Replay 內容。
      *
      * 往前取一頁時以相反順序查詢再反轉，回傳的列一律依顯示順序排列。另以相同篩選條件計算總列數。
+     * 游標那一側已經沒有符合的列、但仍有其他符合的列時（例如翻頁途中舊牌譜被清理），往後翻改回最後一頁，往前翻改回第一頁。
      *
      * @param query 已完成權限驗證、範圍限制與游標驗證的查詢。
      * @return 有界 keyset 摘要頁。
      */
-    fun readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHistoryQueryPage = transaction(database) {
+    fun readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHistoryQueryPage = leasedTransaction {
         require(query.pageSize in 1..50) { "History query page size is out of range" }
         val arguments = mutableListOf<Pair<ColumnType<*>, Any?>>()
 
@@ -959,7 +1091,7 @@ internal class SqliteHistoryDatabase private constructor(
             $source
             WHERE ${conditions.joinToString(" AND ")}
             ORDER BY $nullOrder, $valueOrder, $idOrder
-            LIMIT ${query.pageSize + 1}
+            LIMIT ${query.pageSize}
         """.trimIndent()
         val rows = mutableListOf<SqliteHistoryQueryEntry>()
         exec(sql, ownerArguments + arguments, explicitStatementType = StatementType.SELECT) { result ->
@@ -993,8 +1125,12 @@ internal class SqliteHistoryDatabase private constructor(
                 )
             }
         }
-        val hasMore = rows.size > query.pageSize
-        val entries = rows.take(query.pageSize).let { if (backward) it.asReversed().toList() else it }
+        val entries = if (backward) rows.asReversed().toList() else rows
+        if (entries.isEmpty() && query.cursor != null && totalCount > 0) {
+            // 游標一側的列都已被清理時，改回最接近的有效頁：往後翻改回最後一頁，往前翻改回第一頁。
+            val nearest = if (backward) SqliteHistoryPageDirection.AFTER else SqliteHistoryPageDirection.BEFORE
+            return@leasedTransaction readHistoryQueryPage(query.copy(cursor = null, direction = nearest))
+        }
 
         /**
          * 取得一列在排序中的位置。
@@ -1011,19 +1147,19 @@ internal class SqliteHistoryDatabase private constructor(
             }
             return SqliteHistoryCursor(sortValue, entry.matchId, sortValue == null)
         }
-        // 從游標往一邊取頁時，游標本身就在另一邊，因此另一邊一定還有列；本頁沒有列時沿用原游標。
-        val towardCursor = query.cursor?.let { cursor -> (if (backward) entries.lastOrNull() else entries.firstOrNull())?.let(::positionOf) ?: cursor }
-        val awayFromCursor = if (hasMore) (if (backward) entries.firstOrNull() else entries.lastOrNull())?.let(::positionOf) else null
         val firstEntryIndex = when {
             entries.isEmpty() -> 0
             query.cursor == null -> if (backward) totalCount - entries.size + 1 else 1
             else -> countMatching(cursorPredicate(positionOf(entries.first()), before = true)) + 1
         }
+        // 兩側是否還有資料只看本頁在排序中的位置：前面有列才有上一頁，後面有列才有下一頁，不看翻頁的方向。
+        val hasEntriesBefore = entries.isNotEmpty() && firstEntryIndex > 1
+        val hasEntriesAfter = entries.isNotEmpty() && firstEntryIndex + entries.size - 1 < totalCount
         SqliteHistoryQueryPage(
             entries = entries,
             firstEntryIndex = firstEntryIndex,
-            nextCursor = if (backward) towardCursor else awayFromCursor,
-            previousCursor = if (backward) awayFromCursor else towardCursor,
+            nextCursor = if (hasEntriesAfter) positionOf(entries.last()) else null,
+            previousCursor = if (hasEntriesBefore) positionOf(entries.first()) else null,
             totalCount = totalCount,
         )
     }
@@ -1036,7 +1172,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param matchId 已授權的封存場次。
      * @return 最多四位參與者的固定外觀保存文字。
      */
-    fun readCharacterAppearances(matchId: String): Map<String, String> = transaction(database) {
+    fun readCharacterAppearances(matchId: String): Map<String, String> = leasedTransaction {
         TransactionManager.current().exec(
             stmt = "SELECT player_id, CASE WHEN length(CAST(character_appearance AS BLOB)) <= ? THEN character_appearance ELSE NULL END " +
                 "FROM history_participant WHERE match_id = ? AND character_appearance IS NOT NULL LIMIT 4",
@@ -1079,7 +1215,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param matchIds 要計算的對局 ID 集合。
      * @return 指定對局的 Replay 存放位元組數（壓縮後），加上暫存事件及角色外觀的 UTF-8 位元組總數。
      */
-    fun logicalPayloadBytes(matchIds: Collection<String>): Long = transaction(database) {
+    fun logicalPayloadBytes(matchIds: Collection<String>): Long = leasedTransaction {
         logicalPayloadBytesInTransaction(matchIds)
     }
 
@@ -1088,11 +1224,11 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 已提交的清理確認清單。
      */
-    fun readPruningConfirmations(): List<HistoryPruningConfirmation> = transaction(database) {
+    fun readPruningConfirmations(): List<HistoryPruningConfirmation> = leasedTransaction {
         HistoryTombstoneTable.selectAll().map { row ->
             val matchId = row[HistoryTombstoneTable.matchId]
             HistoryPruningConfirmation(
-                matchId = runCatching { Uuid.parse(matchId) }
+                matchId = runCatching { parseCanonicalUuid(matchId) }
                     .getOrElse { throw IllegalStateException("History tombstone has malformed match ID", it) },
                 prunedAtEpochMillis = row[HistoryTombstoneTable.prunedAtEpochMillis],
                 reason = row[HistoryTombstoneTable.reason],
@@ -1105,7 +1241,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 依終局時間排序的保留候選。
      */
-    fun readRetentionCandidates(): List<HistoryRetentionCandidate> = transaction(database) { retentionCandidatesInTransaction() }
+    fun readRetentionCandidates(): List<HistoryRetentionCandidate> = leasedTransaction { retentionCandidatesInTransaction() }
 
     /**
      * 在目前 SQLite 交易中建立可供保留政策評估的場次候選。
@@ -1195,7 +1331,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param prunedAtEpochMillis 清理交易的 UTC 毫秒時間。
      * @return 實際寫入清理墓碑的場次數量。
      */
-    fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int = transaction(database) {
+    fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int = leasedTransaction {
         require(prunedAtEpochMillis >= 0L) { "History prune timestamp must not be negative" }
         val eligible = retentionCandidatesInTransaction().mapTo(mutableSetOf()) { it.matchId }
         var count = 0
@@ -1236,13 +1372,22 @@ internal class SqliteHistoryDatabase private constructor(
     )
 
     /**
-     * 先截斷 WAL，再以有界 incremental vacuum 回收頁面。
+     * 先截斷 WAL，再以有界 incremental vacuum 回收一批空頁，最後再截斷一次 WAL 讓主檔縮小。
      *
-     * @return 回收是否因資料庫忙碌而延後及是否支援 incremental vacuum。
+     * @return 回收是否因資料庫忙碌而延後、是否支援 incremental vacuum，以及這次回收前後的空頁數。
      */
-    fun recoverDiskSpace(): HistoryDiskRecovery {
+    fun recoverDiskSpace(): HistoryDiskRecovery = withLease { recoverDiskSpaceInLease() }
+
+    /**
+     * 在使用權內回收空間，見 [recoverDiskSpace]。
+     *
+     * @return 回收結果。
+     */
+    private fun recoverDiskSpaceInLease(): HistoryDiskRecovery {
         var busy = false
         var supported = false
+        var freePagesBefore = 0L
+        var freePagesAfter = 0L
         dataSource.connection.use { connection ->
             try {
                 connection.createStatement().use { statement ->
@@ -1250,13 +1395,15 @@ internal class SqliteHistoryDatabase private constructor(
                         check(result.next()) { "History auto-vacuum mode is unavailable" }
                         supported = result.getInt(1) == INCREMENTAL_AUTO_VACUUM_MODE
                     }
-                    statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { result ->
-                        check(result.next()) { "History checkpoint result is unavailable" }
-                        busy = result.getInt(1) != 0
-                    }
-                    if (!busy && supported) {
-                        statement.execute("PRAGMA incremental_vacuum($VACUUM_PAGE_BATCH)")
-                        statement.resultSet?.use { result -> while (result.next()) { /* 消耗有界回收步驟。 */ } }
+                    busy = !checkpoint(statement)
+                    freePagesBefore = freePageCount(statement)
+                    freePagesAfter = freePagesBefore
+                    if (!busy && supported && freePagesBefore > 0) {
+                        // execute 只推進一步、只回收一頁；executeUpdate 執行到結束，回收整批。
+                        statement.executeUpdate("PRAGMA incremental_vacuum($VACUUM_PAGE_BATCH)")
+                        freePagesAfter = freePageCount(statement)
+                        // 回收的頁面先寫進 WAL，checkpoint 後主檔才會縮小。
+                        busy = !checkpoint(statement)
                     }
                 }
             } catch (error: SQLException) {
@@ -1264,7 +1411,34 @@ internal class SqliteHistoryDatabase private constructor(
                 busy = true
             }
         }
-        return HistoryDiskRecovery(busy = busy, incrementalSupported = supported)
+        return HistoryDiskRecovery(
+            busy = busy,
+            incrementalSupported = supported,
+            freePagesBefore = freePagesBefore,
+            freePagesAfter = freePagesAfter,
+        )
+    }
+
+    /**
+     * 把 WAL 寫回主檔並截斷 WAL。
+     *
+     * @param statement 同一連線上的查詢。
+     * @return 完成時為 `true`。有其他連線占用而無法完成時為 `false`。
+     */
+    private fun checkpoint(statement: Statement): Boolean = statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { result ->
+        check(result.next()) { "History checkpoint result is unavailable" }
+        result.getInt(1) == 0
+    }
+
+    /**
+     * 讀取資料庫目前未使用、可回收的頁數。
+     *
+     * @param statement 同一連線上的查詢。
+     * @return 空頁數。
+     */
+    private fun freePageCount(statement: Statement): Long = statement.executeQuery("PRAGMA freelist_count").use { result ->
+        check(result.next()) { "History free page count is unavailable" }
+        result.getLong(1)
     }
 
     /**
@@ -1361,9 +1535,30 @@ internal class SqliteHistoryDatabase private constructor(
                     } else {
                         statement.execute("PRAGMA auto_vacuum = INCREMENTAL")
                     }
+                    statement.executeQuery("PRAGMA journal_mode = WAL").use { result ->
+                        check(result.next() && result.getString(1).equals("wal", ignoreCase = true)) {
+                            "History database cannot use write-ahead logging"
+                        }
+                    }
                 }
             }
             val database = Database.connect(datasource = dataSource, databaseConfig = DatabaseConfig { sqlLogger = HistorySqlLogger })
+            try {
+                validateOrCreateSchema(database, existed)
+            } catch (failure: Throwable) {
+                TransactionManager.closeAndUnregister(database)
+                throw failure
+            }
+            return SqliteHistoryDatabase(path = normalized, database = database, dataSource = dataSource)
+        }
+
+        /**
+         * 新檔建立 schema v1，既有檔確認 schema 版本。
+         *
+         * @param database 剛連上的資料庫。
+         * @param existed 開啟前檔案是否已存在。
+         */
+        private fun validateOrCreateSchema(database: Database, existed: Boolean) {
             transaction(database) {
                 if (!existed) {
                     SchemaUtils.create(*historySchemaV1Tables)
@@ -1381,7 +1576,6 @@ internal class SqliteHistoryDatabase private constructor(
                     }
                 }
             }
-            return SqliteHistoryDatabase(path = normalized, database = database, dataSource = dataSource)
         }
     }
 }

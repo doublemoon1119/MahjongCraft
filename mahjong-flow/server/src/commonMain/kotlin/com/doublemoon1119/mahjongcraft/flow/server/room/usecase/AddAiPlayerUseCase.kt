@@ -3,9 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
@@ -76,14 +75,11 @@ class AddAiPlayerUseCase(
             is Outcome.Success -> {
                 val (aiId, updatedRoom) = outcome.value
 
-                // 2. 同步給所有正在觀察的玩家
-                val observers = snapshotRepository.getAllObservers(roomId)
-                observers.forEach { observerId ->
-                    snapshotRepository.setSnapshot(observerId, updatedRoom.toSnapshot(observerId))
-                }
+                // 2. 確認房間仍是這次的結果，替成員與既有觀察者寫入快照，事件只發給寫入快照的成員
+                val written = RoomSnapshotPublication.write(updatedRoom, snapshotRepository, roomRepository::getPublishedRoom)
 
                 // 3. 通知房間內所有成員
-                updatedRoom.playerIds.forEach { memberId ->
+                written.forEach { memberId ->
                     eventPublisher.publishJoin(
                         roomId = roomId,
                         targetPlayerId = memberId,

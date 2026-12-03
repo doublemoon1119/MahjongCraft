@@ -1,16 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.ExtensionGameActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugDeclareNotenAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleModule
@@ -51,7 +50,7 @@ class DebugNotenDeclarationRiichiRuleModuleTest {
     @Test
     fun `the config and the noten declaration round trip through network and persistence formats`() {
         val config = DebugNotenDeclarationRiichiRuleConfig(RiichiRuleConfig(redDoraCount = 0))
-        val debugExtension = DebugMahjongExtension(winRoundContinuationState = DebugWinRoundContinuationState())
+        val debugExtension = DebugMahjongExtension()
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
             registerBundledNetworkDtos()
             debugExtension.registerNetworkDtos(this)

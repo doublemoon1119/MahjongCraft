@@ -1,5 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAlignment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAnimationEffect
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationContainerStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimeline
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ScaleKeyframe
 /**
  * 內建規則共用的胡牌結算版面骨架，讓不同規則的面板保持同一套設計。
  *

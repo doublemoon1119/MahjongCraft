@@ -80,7 +80,7 @@ remain in the core logic and Flow layers.
 
 Minecraft presentation extensions and game-event subscriptions are separate surfaces:
 extensions register platform mappings during initialization, while event listeners observe
-committed game results. Event and seating API compatibility is limited to the scope in
+committed game results. API compatibility is limited to the scope in
 [Public API Compatibility](../../docs/contributing/extensions-and-registries.md#public-api-compatibility), not by every public class in the Minecraft modules.
 
 See [Build](../../docs/contributing/build.md) for selecting and building a target, and

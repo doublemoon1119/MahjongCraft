@@ -140,6 +140,24 @@
   version.
 - There is no coverage threshold.
 
+## Opt-In Measurements
+
+Some JVM tests measure rather than check, and run only when a `MAHJONGCRAFT_*` environment variable asks for
+them. Without the variable the test returns at once, so the normal build plays no extra matches. The variables
+are inputs of every test task: a new value runs the test again, and `--rerun` repeats a run with the same value.
+Both measurements are in `:mahjong-flow:mahjong-flow-server` and run with the `core` target:
+
+- `MAHJONGCRAFT_SIMULATION_MATCHES` plays that many AI matches in `MatchSimulationStatisticsTest` and reports win,
+  deal-in and placement statistics per strategy. The test's KDoc lists its other variables.
+- `MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES` plays that many batches of East-only and East-South matches in
+  `CompactReplayCapacityTest`, from 1 to 25, and logs the size distribution of their replays for each length.
+  Run it with `--info` to see the log.
+
+```shell
+MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
+  :mahjong-flow:mahjong-flow-server:jvmTest --tests "*CompactReplayCapacityTest*" --info
+```
+
 ## Continuous Integration
 
 - CI is split by platform: `.github/workflows/ci-core.yml` verifies the built-in `core` target, and each
@@ -155,9 +173,10 @@
   `CI (core) result`:
   - `Detect changes` compares a push with the commit the branch pointed to before it, and a pull request with
     where it branched off its base. When every changed file is Markdown outside any `src/` folder and was
-    modified or added, the workflow skips every other job. A deleted or renamed file, Markdown under `src/`,
-    any other file, a manual run, or a push it cannot compare, such as the first push of a new branch, runs
-    everything. The rules and their test are in `.github/actions/detect-changes/`.
+    modified or added, the workflow skips every other job except the repository checks of `CI (core)`. A
+    deleted or renamed file, Markdown under `src/`, any other file, a manual run, or a push it cannot
+    compare, such as the first push of a new branch, runs everything. The rules and their test are in
+    `.github/actions/detect-changes/`.
   - A build script that packages Markdown from outside `src/` must also exclude those files in
     `detect-changes.sh`, or a change to them alone would skip CI.
   - The result job always runs. It passes when every job passed or was skipped, and fails when any failed or
@@ -183,6 +202,12 @@
     `build/ci/artifacts/`; a target without distributable files, such as `core`, uploads only the coverage
     report. Each platform's build convention decides what is distributable. All uploads are kept for seven days
     and are not releases.
+- `CI (core)` also has two jobs that do not depend on a target:
+  - `Repository checks` runs `verifyMarkdownLinks` and `verifyModuleReadmes` with the `core` target on every
+    change, a change to Markdown alone included, since that is the change most likely to break a link. The
+    checks read files only, so the job installs no target JDK.
+  - `Build logic` runs `./gradlew -p build-logic build`, which builds and tests the included build and its
+    detekt rules. The root build only compiles them. A change to Markdown alone skips it.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
 - What a platform's workflow adds is described in that platform's build guide; for Minecraft see

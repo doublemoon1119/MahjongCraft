@@ -17,8 +17,8 @@ interface PositionRules {
     /**
      * 評估者以 [winningTile] 完成 [hand] 時可得的點數。
      *
-     * @param hand 不含和牌張的手牌。
      * @param view 評估者目前可見的局面。
+     * @param hand 不含和牌張的手牌。
      * @param winningTile 完成和牌的完整牌值，包含已知計分特性。
      * @param isTsumo 是否為自摸。
      * @param declarations 假設和牌前已經宣告的擴充動作。評估者本人已宣告的動作不需要重複傳入。
@@ -46,8 +46,11 @@ interface PositionRules {
      *
      * 只依手牌型態與評估者目前的狀態判斷，不保證聽牌當下一定合法。預設沒有任何動作。
      *
-     * @param hand 尚未聽牌的手牌。
+     * 呼叫方以尚未聽牌的手牌查詢一次，再自行假設之後的進張與捨牌。每多回傳一個宣告，呼叫方的估計量就會增加，
+     * 例如 AI 會對每種進張後每張打了能聽牌的捨牌多評估一次，因此只回傳可能選擇的少數宣告。
+     *
      * @param view 評估者目前可見的局面。
+     * @param hand 尚未聽牌的手牌。
      * @return 手牌聽牌後可選擇的擴充宣告。
      */
     fun prospectiveDeclarations(view: PositionView, hand: Hand): Set<GameAction.Extension> = emptySet()

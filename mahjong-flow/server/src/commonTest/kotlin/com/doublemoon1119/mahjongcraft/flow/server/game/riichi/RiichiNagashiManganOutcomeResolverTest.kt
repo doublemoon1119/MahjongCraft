@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.riichi
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
@@ -16,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 /** [RiichiNagashiManganOutcomeResolver] 的付款、供託與連莊決策測試。 */
@@ -75,6 +77,26 @@ class RiichiNagashiManganOutcomeResolverTest {
         assertEquals(-4000 - 300, outcome.scoreDeltas.getValue(dealer.id))
         others.forEach { assertEquals(-2000 - 300, outcome.scoreDeltas.getValue(it.id)) }
         assertEquals(25000 + 8900, outcome.settledTableState.players.first { it.id == achiever.id }.score)
+    }
+
+    /** 驗證流局滿貫讓莊家的分數超出整數範圍時以規則錯誤中止，不把繞回的分數寫進桌況。 */
+    @Test
+    fun `a payment that overflows the score is a rule contract violation`() {
+        val dealer = FakeMahjongPlayerFactory.create(
+            initialSeat = Wind.EAST,
+            discardPile = allYaochuuDiscardPile(),
+        ).copy(score = Int.MAX_VALUE - 5_000)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = 0)
+        }
+        val table = FakeTableStateFactory.create(
+            players = listOf(dealer) + others,
+            config = module.config,
+            // 莊家再收滿貫 12,000 點後超出整數範圍。
+            components = riichiTableComponents(potPoints = 0),
+        )
+
+        assertFailsWith<RuleContractViolationException> { RiichiNagashiManganOutcomeResolver().resolve(table, module) }
     }
 
     /** 驗證牌河曾被鳴走時不成立。 */

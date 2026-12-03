@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-
 /** 驗證未知牌與牌背預覽只使用公開外觀，且不改變基本牌素材 key。 */
 class MinecraftTilePreviewResourcesTest {
     /** 未知牌正面使用正面素材，牌背預覽裁切同一套 cover。 */

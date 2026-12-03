@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+
 /**
  * 將規則物件完整同步。任何建立、生成或出現回呼失敗時清除整批失效顯示。
  *

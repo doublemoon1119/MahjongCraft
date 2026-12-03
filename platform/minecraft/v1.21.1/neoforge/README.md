@@ -49,6 +49,16 @@ Forge provides the Kotlin libraries at run time, the other bundled libraries are
 without their Java module descriptors, and development runs load them from the unpacked `devLibraries`
 source set. NeoForge ships MixinExtras, so the mod does not embed it.
 
+## Extensions
+
+Other mods declare extensions in their `neoforge.mods.toml`, under `modproperties`, with the same names as
+the Fabric entrypoints, as on [Forge 1.20.1](../../v1.20.1/forge/README.md#extensions):
+
+```toml
+[modproperties.examplemod]
+"mahjongcraft:extension" = "com.example.ExampleExtension"
+```
+
 ## Mixins
 
 `mahjongcraft.mixins.json` lists the mixins shared with Fabric, which live in the
@@ -78,5 +88,19 @@ vanilla APIs, so this module disables the deprecation warnings as the
 
 Development runs also load the [debug tools module](../neoforge-debug/README.md), which provides the
 `/mahjongcraft debug` commands; the packaged mod does not contain it.
+
+Compatibility checks can load extra mods into development runs with `-PmahjongcraftDevMods`
+(see [Minecraft Build](../../../../docs/contributing/minecraft-build.md#development-runtime-mods)). This module and the
+NeoForge example declare the same groups:
+
+- `shaders`: Iris and the Sodium it requires, for checking rendering with and without a shader pack. The
+  group also puts the Complementary Reimagined shader pack in `run/client/shaderpacks` and turns it on
+  before the client starts, so manual runs and automated tests both run with shaders.
+- `modmenu`: empty, so the switch also works when Fabric is selected together; NeoForge's own mod list
+  already has the settings button that opens the client settings.
+
+```shell
+./gradlew :minecraft_v1.21.1_neoforge:runClient "-PmahjongcraftTarget=minecraft-v1.21.1-neoforge" "-PmahjongcraftDevMods=shaders"
+```
 
 Client and dedicated-server runs use `run/client` and `run/server` under this module.

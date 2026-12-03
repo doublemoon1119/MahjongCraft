@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplayDefinition
 
 /** 擴充登記玩家公開指標的顯示時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface PublicPlayerIndicatorDisplayRegistrar {

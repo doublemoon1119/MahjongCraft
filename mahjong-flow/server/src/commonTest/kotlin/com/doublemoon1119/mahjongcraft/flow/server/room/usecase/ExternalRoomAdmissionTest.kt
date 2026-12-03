@@ -1,16 +1,17 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -28,7 +29,7 @@ import kotlin.uuid.Uuid
 /** 外部實體的來源唯一性、過期預檢與排除不得依臨時成員編號繞過。 */
 class ExternalRoomAdmissionTest {
     /** 不建立策略實例，只驗證登記狀態。 */
-    private val strategies = MahjongAiStrategyRegistryImpl("example:strategy").apply {
+    private val strategies = MahjongAiStrategyRegistryImpl(defaultKey = "example:strategy", services = emptyAiStrategyServices()).apply {
         register(MahjongAiStrategyDefinition("example:strategy") { error("Strategy creation is not part of admission") })
         freeze()
     }

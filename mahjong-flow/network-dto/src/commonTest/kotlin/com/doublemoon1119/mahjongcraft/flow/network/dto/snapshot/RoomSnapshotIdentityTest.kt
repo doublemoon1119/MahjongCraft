@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
 import kotlin.test.Test
@@ -22,7 +22,8 @@ class RoomSnapshotIdentityTest {
         val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
         val json = NetworkJson(registries)
         val host = Uuid.random()
-        val member = Uuid.random()
+        // 含英文字母，轉大寫後必定是另一種寫法。
+        val member = Uuid.parse("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
         val identity = RoomParticipantIdentity("test:entity", Uuid.random())
         val snapshot = Room(
             id = Uuid.random(),
@@ -39,5 +40,7 @@ class RoomSnapshotIdentityTest {
         assertFailsWith<IllegalArgumentException> { restored.copy(excludedPlayerIds = emptyList()).toDomain(registries) }
         val invalid = mapOf(member.toString() to RoomParticipantIdentityDto("not namespaced", identity.subjectId.toString()))
         assertFailsWith<IllegalArgumentException> { restored.copy(excludedParticipantIdentities = invalid).toDomain(registries) }
+        val aliased = mapOf(member.toString().uppercase() to restored.excludedParticipantIdentities.getValue(member.toString()))
+        assertFailsWith<IllegalArgumentException> { restored.copy(excludedParticipantIdentities = aliased).toDomain(registries) }
     }
 }

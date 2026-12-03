@@ -67,6 +67,7 @@ data class FakeDiscardPile(
      *
      * @param tile 這筆捨牌紀錄所指的牌及其 UUID。
      * @param isTaken 這張牌是否已被吃、碰或槓走，預設為 false。
+     * @param components 這次捨牌的紀錄組件。
      */
     class FakeEntry(
         tile: IdentifiedTile,

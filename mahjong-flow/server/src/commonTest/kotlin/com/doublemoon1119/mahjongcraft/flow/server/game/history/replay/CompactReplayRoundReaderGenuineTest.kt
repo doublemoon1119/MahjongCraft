@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.history.replay
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFactTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
@@ -50,7 +50,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -59,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -159,7 +159,7 @@ class CompactReplayRoundReaderGenuineTest {
                     ),
                 ),
             ),
-            event(matchId, base.id, 4, 100L, HistoryFact.MatchCompleted("test:completed", pulled.players.associate { it.id to it.score })).copy(transactionFirstSequence = 3),
+            event(matchId, base.id, 4, 100L, HistoryFact.MatchCompleted("test:completed", pulled.players.associate { it.id to it.score }, emptyMap())).copy(transactionFirstSequence = 3),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
@@ -239,7 +239,7 @@ class CompactReplayRoundReaderGenuineTest {
                     ),
                 ),
             ),
-            event(matchId, base.id, 5, 150L, HistoryFact.MatchCompleted("test:completed", base.players.associate { it.id to it.score })).copy(transactionFirstSequence = 4),
+            event(matchId, base.id, 5, 150L, HistoryFact.MatchCompleted("test:completed", base.players.associate { it.id to it.score }, emptyMap())).copy(transactionFirstSequence = 4),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
@@ -297,7 +297,7 @@ class CompactReplayRoundReaderGenuineTest {
             event(matchId, base.id, 1, 0L, HistoryFact.MatchStarted(base, GameFlowConfig(), emptyMap())),
             event(matchId, base.id, 2, 0L, HistoryFact.TilePresentationChanged(opening)).copy(transactionFirstSequence = 1),
             event(matchId, base.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = scores))),
-            event(matchId, base.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", scores)).copy(transactionFirstSequence = 3),
+            event(matchId, base.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", scores, emptyMap())).copy(transactionFirstSequence = 3),
             event(matchId, base.id, 5, 250L, HistoryFact.TilePresentationChanged(mapOf(redFive.id to redPresentation.copy(audience = HistoryTileAudience.Public)))).copy(transactionFirstSequence = 3),
         )
         val registries = bundledPersistenceRegistries()
@@ -343,7 +343,7 @@ class CompactReplayRoundReaderGenuineTest {
             event(matchId, base.id, 1, 0L, HistoryFact.MatchStarted(base, GameFlowConfig(), emptyMap())),
             event(matchId, base.id, 2, 50L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:melds", changed))),
             event(matchId, base.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = scores))),
-            event(matchId, base.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", scores)).copy(transactionFirstSequence = 3),
+            event(matchId, base.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", scores, emptyMap())).copy(transactionFirstSequence = 3),
         )
         val registries = bundledPersistenceRegistries()
         val transactions = CompactReplayCodec.decodeCompact(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)).single()
@@ -408,7 +408,7 @@ class CompactReplayRoundReaderGenuineTest {
         val events = listOf(
             event(matchId, table.id, 1, 0L, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
             event(matchId, table.id, 2, 125L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:draw", changed))),
-            event(matchId, table.id, 3, 250L, HistoryFact.MatchCompleted("test:completed", changed.players.associate { it.id to it.score })),
+            event(matchId, table.id, 3, 250L, HistoryFact.MatchCompleted("test:completed", changed.players.associate { it.id to it.score }, emptyMap())),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
@@ -446,7 +446,7 @@ class CompactReplayRoundReaderGenuineTest {
         val events = listOf(
             event(matchId, table.id, 1, 0L, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
             event(matchId, table.id, 2, 125L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:discard", changed))),
-            event(matchId, table.id, 3, 250L, HistoryFact.MatchCompleted("test:completed", changed.players.associate { it.id to it.score })),
+            event(matchId, table.id, 3, 250L, HistoryFact.MatchCompleted("test:completed", changed.players.associate { it.id to it.score }, emptyMap())),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes { state -> JsonObject(mapOf("discards" to JsonPrimitive(state.discardOrder.size))) })
@@ -743,7 +743,7 @@ class CompactReplayRoundReaderGenuineTest {
                     ),
                 ),
             ),
-            event(matchId, base.id, 4, 100L, HistoryFact.MatchCompleted("test:completed", scores)).copy(transactionFirstSequence = 3),
+            event(matchId, base.id, 4, 100L, HistoryFact.MatchCompleted("test:completed", scores, emptyMap())).copy(transactionFirstSequence = 3),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
@@ -820,7 +820,7 @@ class CompactReplayRoundReaderGenuineTest {
             event(matchId, first.id, 3, 100L, HistoryFact.RoundStarted(repeated)).copy(transactionFirstSequence = 2),
             event(matchId, first.id, 4, 300L, HistoryFact.RoundCompleted(completion(next))),
             event(matchId, first.id, 5, 300L, HistoryFact.RoundStarted(next)).copy(transactionFirstSequence = 4),
-            event(matchId, first.id, 6, 500L, HistoryFact.MatchCompleted("test:completed", next.players.associate { it.id to it.score })),
+            event(matchId, first.id, 6, 500L, HistoryFact.MatchCompleted("test:completed", next.players.associate { it.id to it.score }, emptyMap())),
         )
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
@@ -855,7 +855,7 @@ class CompactReplayRoundReaderGenuineTest {
             event(matchId, table.id, 1, 0L, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
             event(matchId, table.id, 2, 125L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:checkpoint", changed))),
             event(matchId, table.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = settled.players.associate { it.id to it.score }))),
-            event(matchId, table.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", settled.players.associate { it.id to it.score })).copy(transactionFirstSequence = 3),
+            event(matchId, table.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", settled.players.associate { it.id to it.score }, emptyMap())).copy(transactionFirstSequence = 3),
             event(matchId, table.id, 5, 250L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:settled", settled))).copy(transactionFirstSequence = 3),
         )
         val registries = bundledPersistenceRegistries()
@@ -927,7 +927,7 @@ class CompactReplayRoundReaderGenuineTest {
                     ),
                 ),
             )
-            add(event(matchId, table.id, if (intermediate == null) 5 else 6, 300L, HistoryFact.MatchCompleted("test:completed", settledScores)))
+            add(event(matchId, table.id, if (intermediate == null) 5 else 6, 300L, HistoryFact.MatchCompleted("test:completed", settledScores, emptyMap())))
         }
         val registries = bundledPersistenceRegistries()
         return Fixture(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE), matchId, table, settled, settled)
@@ -980,7 +980,7 @@ class CompactReplayRoundReaderGenuineTest {
                     ),
                 ),
             ),
-            event(matchId, table.id, 7, 200L, HistoryFact.MatchCompleted("test:completed", scores)).copy(transactionFirstSequence = 6),
+            event(matchId, table.id, 7, 200L, HistoryFact.MatchCompleted("test:completed", scores, emptyMap())).copy(transactionFirstSequence = 6),
         )
         val registries = bundledPersistenceRegistries()
         return Fixture(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE), matchId, table, abortiveState, abortiveState)
@@ -1047,7 +1047,7 @@ class CompactReplayRoundReaderGenuineTest {
             ).copy(transactionFirstSequence = 3),
             event(matchId, table.id, 5, 300L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:continuation", continued))),
             event(matchId, table.id, 6, 400L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:win", RoundCompletionClassification.WIN, setOf(winner.id), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = continued.players.associate { it.id to it.score }))),
-            event(matchId, table.id, 7, 400L, HistoryFact.MatchCompleted("test:completed", continued.players.associate { it.id to it.score })).copy(transactionFirstSequence = 6),
+            event(matchId, table.id, 7, 400L, HistoryFact.MatchCompleted("test:completed", continued.players.associate { it.id to it.score }, emptyMap())).copy(transactionFirstSequence = 6),
         )
         val registries = bundledPersistenceRegistries()
         return Fixture(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE), matchId, table, changed, continued)

@@ -1,25 +1,30 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryOutboxEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -711,6 +716,88 @@ class AuthoritativeStateStoreTest {
         assertTrue(released)
     }
 
+    /** 對局只有本身變動時才取得新版本，其他對局或只改紀錄狀態的提交不改變它的版本。版本取自整個 store 遞增的序號。 */
+    @Test
+    fun `a game revision advances only when that game changes`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val first = FakeTableStateFactory.create()
+        val second = FakeTableStateFactory.create()
+        repository.setTableState(first)
+        repository.setTableState(second)
+        val initial = store.state.value.gameRevisions.getValue(first.id)
+
+        repository.updateGame(gameId = second.id) { current -> current!!.copy(isMatchOver = true) to Unit }
+        store.acknowledgeHistoryEvents(setOf(first.id to 0L))
+        assertEquals(initial, store.state.value.gameRevisions.getValue(first.id))
+
+        repository.updateGame(gameId = first.id) { current -> current!!.copy(isMatchOver = true) to Unit }
+        val changed = store.state.value.gameRevisions.getValue(first.id)
+        assertTrue(changed > initial)
+        assertTrue(changed > store.state.value.gameRevisions.getValue(second.id))
+    }
+
+    /**
+     * 只改本人才看得到的資料時版本不變，只換 AI 策略而 AI 名單不變時也不變。
+     * 場次、桌況、AI 名單、對局設定、本局結算摘要或整場是否結束任一項改變時版本前進。
+     */
+    @Test
+    fun `a game revision follows only the content every observer sees`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        val playerId = tableState.players.first().id
+
+        /** 目前的對局版本。 */
+        fun revision() = store.state.value.gameRevisions.getValue(tableState.id)
+
+        /**
+         * 以 [transform] 改寫對局並確認確實提交了新狀態。
+         *
+         * @param transform 對局的改寫方式。
+         */
+        suspend fun change(transform: (Game) -> Game) {
+            val before = store.getGame(tableState.id)
+            repository.updateGame(gameId = tableState.id) { current -> transform(current!!) to Unit }
+            assertTrue(store.getGame(tableState.id) != before, "The update must publish a new game state")
+        }
+
+        var current = revision()
+        change { it.copy(forcedAutoPlayPlayerIds = setOf(playerId)) }
+        change { it.copy(automaticControlRevision = it.automaticControlRevision + 1) }
+        change { it.copy(offlinePauseElapsed = 1.milliseconds) }
+        assertEquals(current, revision(), "Private changes keep the revision")
+
+        change { it.copy(aiPlayerStrategyKeys = mapOf(playerId to "mahjongcraft:random")) }
+        assertTrue(revision() > current, "A new AI player advances the revision")
+        current = revision()
+        change { it.copy(aiPlayerStrategyKeys = mapOf(playerId to "mahjongcraft:other")) }
+        assertEquals(current, revision(), "A new strategy for the same AI player keeps the revision")
+
+        listOf<Pair<String, (Game) -> Game>>(
+            "table state" to { it.copy(tableState = it.tableState.copy(comboCount = it.tableState.comboCount + 1)) },
+            "match" to { it.copy(matchId = Uuid.random()) },
+            "flow config" to { it.copy(flowConfig = it.flowConfig.copy(spectatorHandVisibility = SpectatorHandVisibility.HIDDEN)) },
+            "round completion" to { game ->
+                game.copy(
+                    roundCompletion = RoundCompletionSummary(
+                        outcomeId = "test:exhaustive",
+                        classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                        beneficiaryPlayerIds = emptySet(),
+                        transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                        settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                    ),
+                )
+            },
+            "match end" to { it.copy(isMatchOver = true) },
+        ).forEach { (name, transform) ->
+            change(transform)
+            assertTrue(revision() > current, "A $name change advances the revision")
+            current = revision()
+        }
+    }
+
     /** 接收者丟出例外時，交易照常提交，並回報接收者的失敗。 */
     @Test
     fun `a failing listener does not undo the transaction`() = runTest {
@@ -735,6 +822,100 @@ class AuthoritativeStateStoreTest {
         assertTrue(store.getGame(tableState.id)!!.isMatchOver)
         assertEquals(listOf(LISTENER_FAILURE_MESSAGE), reporter.listenerFailures.map { it.message })
     }
+
+    /** 回報接收者失敗時回報器本身丟出取消例外，交易照常完成，不往外丟。 */
+    @Test
+    fun `a reporter cancellation while reporting a listener failure does not escape the transaction`() = runTest {
+        val reporter = object : AuthoritativeStateFailureReporter {
+            override fun onHistoryRecordingFailed(matchId: Uuid, failure: Throwable) = Unit
+
+            override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
+
+            override fun onCommittedFactsListenerFailed(failure: Throwable) = throw CancellationException("reporter cancelled")
+        }
+        val store = AuthoritativeStateStore(failureReporter = reporter)
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = error(LISTENER_FAILURE_MESSAGE)
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        repository.updateGame(
+            gameId = tableState.id,
+            history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
+        ) { current -> current!!.copy(isMatchOver = true) to Unit }
+
+        assertTrue(store.getGame(tableState.id)!!.isMatchOver)
+    }
+
+    /** 在延後提交後錯誤的情境中，接收者的嚴重錯誤不打斷交易：交易照常回傳，錯誤在情境結束時才丟出。 */
+    @Test
+    fun `a fatal listener failure is rethrown after the deferring block finishes`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw TestFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+        var finishedAfterCommit = false
+
+        assertFailsWith<TestFatalError> {
+            deferringCommitFailures {
+                repository.updateGame(
+                    gameId = tableState.id,
+                    history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
+                ) { current -> current!!.copy(isMatchOver = true) to Unit }
+                finishedAfterCommit = true
+            }
+        }
+
+        assertTrue(finishedAfterCommit, "Work after the commit must run before the failure is rethrown")
+        assertTrue(store.getGame(tableState.id)!!.isMatchOver)
+    }
+
+    /** 接收者丟出嚴重錯誤時不吞掉：交易已提交，錯誤往外傳，解鎖通知照常送出。 */
+    @Test
+    fun `a fatal listener failure propagates after the commit`() = runTest {
+        val reporter = RecordingFailureReporter()
+        val store = AuthoritativeStateStore(failureReporter = reporter)
+        val repository = componentValidatedGameRepository(store)
+        val tableState = FakeTableStateFactory.create()
+        repository.setTableState(tableState)
+        var released = false
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw TestFatalError()
+
+                override fun onReleased(sequence: Long) {
+                    released = true
+                }
+            },
+        )
+
+        assertFailsWith<TestFatalError> {
+            repository.updateGame(
+                gameId = tableState.id,
+                history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
+            ) { current -> current!!.copy(isMatchOver = true) to Unit }
+        }
+
+        assertTrue(store.getGame(tableState.id)!!.isMatchOver)
+        assertTrue(released)
+        assertTrue(reporter.listenerFailures.isEmpty())
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class TestFatalError : Error("test fatal error")
 
     /** 對局中途出現、沒有開局事實的新場次不從中途建立歷史。 */
     @Test

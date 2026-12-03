@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameConfigPresentationRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 /**
  * 供內建與第三方規則登記設定呈現定義的凍結式 registry。擴充只透過 [GameConfigPresentationRegistrar] 登記。
  *

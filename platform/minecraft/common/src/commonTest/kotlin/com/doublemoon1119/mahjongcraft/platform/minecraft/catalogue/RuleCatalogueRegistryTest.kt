@@ -6,13 +6,20 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueCategory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-
 /** 驗證中立目錄契約、第三方資料與配置解析邊界。 */
 class RuleCatalogueRegistryTest {
     /** 非日麻單位與自訂牌種不依賴共用契約中的內建規則分支。 */

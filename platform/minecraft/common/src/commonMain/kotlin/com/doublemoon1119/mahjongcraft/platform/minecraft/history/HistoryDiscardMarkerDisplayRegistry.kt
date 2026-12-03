@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryDiscardMarkerDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HistoryDiscardMarkerDisplayRegistrar
-
 /** 將歷史牌河公開標記 ID 映射至呈現方式。沒有登記的標記不橫擺，提示直接顯示 ID。擴充只透過 [HistoryDiscardMarkerDisplayRegistrar] 登記。 */
 interface HistoryDiscardMarkerDisplayRegistry : HistoryDiscardMarkerDisplayRegistrar {
 

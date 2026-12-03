@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTransferResult
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryTransferResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.Headl
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHisto
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -127,19 +128,30 @@ class HistoryGenerationIntegrationTest {
     ): Int = DriverManager.getConnection("jdbc:sqlite:${database.path.toAbsolutePath()}").use { connection ->
         var begun = false
         var acknowledged = 0
-        HeadlessHistoryMatchRunner(
-            runtime = runtime,
-            limits = HeadlessHistoryRunLimits(maxDuration = 5.minutes, transferWaitTimeout = 30.seconds),
-        ).events().collect { progress ->
-            if (!begun) {
-                val game = checkNotNull(progress.game)
-                val result = checkNotNull(writer.beginGeneration(game, session) as? HistoryManagementResult.Success)
-                check(result.value) { "The live writer store must accept the isolated generation." }
-                begun = true
+        // 生成中斷時附上 writer 當下的狀態與最後的錯誤，失敗訊息直接指出寫入端發生了什麼。
+        try {
+            HeadlessHistoryMatchRunner(
+                runtime = runtime,
+                limits = HeadlessHistoryRunLimits(maxDuration = 5.minutes, transferWaitTimeout = 30.seconds),
+            ).events().collect { progress ->
+                if (!begun) {
+                    val game = checkNotNull(progress.game)
+                    val begin = writer.beginGeneration(game, session)
+                    val result = checkNotNull(begin as? HistoryManagementResult.Success) { "The writer did not begin the generation: $begin" }
+                    check(result.value) { "The live writer store must accept the isolated generation." }
+                    begun = true
+                }
+                val ids = transfer(writer, liveStore, connection, progress, session)
+                runtime.store.acknowledgeHistoryEvents(ids)
+                acknowledged += ids.size
             }
-            val ids = transfer(writer, liveStore, connection, progress, session)
-            runtime.store.acknowledgeHistoryEvents(ids)
-            acknowledged += ids.size
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: IllegalStateException) {
+            throw IllegalStateException(
+                "History generation stopped: ${error.message}; storage available: ${liveStore.isHistoryStorageAvailable}, writer: ${writer.status()}",
+                error,
+            )
         }
         acknowledged
     }

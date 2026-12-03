@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.message
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerAutomaticControlSnapshot
-import kotlin.uuid.Uuid
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 
 /**
  * 將領域資料轉換為網路 DTO。
@@ -21,7 +21,7 @@ fun PlayerAutomaticControlSnapshot.toDto(): AutomaticControlSnapshotDto = Automa
  * @return 轉換後的資料。
  */
 fun AutomaticControlSnapshotDto.toDomain(): PlayerAutomaticControlSnapshot = PlayerAutomaticControlSnapshot(
-    gameId = Uuid.parse(gameId),
+    gameId = parseCanonicalUuid(gameId),
     ruleModuleId = ruleModuleId,
     revision = revision,
     supportedControlIds = supportedControlIds,

@@ -103,9 +103,18 @@ Platform adaptation and presentation layer.
   data-source interfaces defined in `:mahjong-flow` with platform-native storage, networking, rendering, and
   I/O. Serves as the final composition root for each platform.
 - **Structure**:
-  - `platform/{platform}/common`: Platform-level common abstractions and shared implementations.
-  - `platform/{platform}/{version}/common`: Version-specific code (e.g., networking, world save format).
-  - `platform/{platform}/{version}/{loader}`: Loader-specific entry points (e.g., Fabric mod initializer).
+  - `platform/{platform}/common`: Code shared by every version of the platform that does not call the
+    platform itself, such as contracts, configuration and presentation models.
+  - `platform/{platform}/mod`: Code that calls the platform and is the same for every supported version.
+    It is a source folder, not a Gradle project; each version's mod module compiles it.
+  - `platform/{platform}/{version}/mod`: Code that calls one platform version but no loader, compiled
+    together with the shared folder above.
+  - `platform/{platform}/{loader}`: Loader code that is the same for every version, such as
+    `platform/minecraft/fabric`, compiled by each version's loader module.
+  - `platform/{platform}/{version}/{loader}`: The loader module of one version: its entry points, metadata
+    and packaging.
+  - Each of these layers has a development-only `-debug` counterpart, such as `common-debug` and
+    `{version}/{loader}-debug`.
 - **Platform target registration**:
   - Formal platform targets are declared in `gradle/platform/<platform>/<version>/targets.toml`; directory
     presence alone does not

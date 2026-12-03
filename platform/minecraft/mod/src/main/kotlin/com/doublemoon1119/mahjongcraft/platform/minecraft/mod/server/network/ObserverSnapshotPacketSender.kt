@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameSnapshotSyncPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomSnapshotSyncPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.SnapshotClearedPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -72,6 +73,7 @@ class ObserverSnapshotPacketSender(
                             payload = GameSnapshotSyncPayloadDto(
                                 gameId = id.toString(),
                                 snapshot = snapshot.game.toDto(networkRegistries),
+                                revision = snapshot.revision,
                                 aiPlayerIds = snapshot.aiPlayerIds.map { it.toString() },
                                 ruleDecision = snapshot.ruleDecision?.toDto(),
                                 handReadinessAnalysis = snapshot.handReadinessAnalysis?.let { readiness ->
@@ -94,11 +96,11 @@ class ObserverSnapshotPacketSender(
             send = { prepared ->
                 when (prepared) {
                     is PreparedSnapshot.Room -> {
-                        characterSnapshots.sendAuthorized(prepared.player, id, null, prepared.payload.snapshot.playerIds.map(Uuid::parse).toSet())
+                        characterSnapshots.sendAuthorized(prepared.player, id, null, prepared.payload.snapshot.playerIds.map(::parseCanonicalUuid).toSet())
                         MahjongChannels.roomSnapshot.sendTo(prepared.player, json, prepared.payload)
                     }
                     is PreparedSnapshot.Game -> {
-                        characterSnapshots.sendAuthorized(prepared.player, id, prepared.matchId, prepared.payload.snapshot.players.map { Uuid.parse(it.id) }.toSet())
+                        characterSnapshots.sendAuthorized(prepared.player, id, prepared.matchId, prepared.payload.snapshot.players.map { parseCanonicalUuid(it.id) }.toSet())
                         MahjongChannels.gameSnapshot.sendTo(prepared.player, json, prepared.payload)
                     }
                     is PreparedSnapshot.Cleared -> {

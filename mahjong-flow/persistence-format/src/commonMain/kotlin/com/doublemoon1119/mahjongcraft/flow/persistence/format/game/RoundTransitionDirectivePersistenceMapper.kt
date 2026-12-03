@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
-import kotlin.uuid.Uuid
 
 /**
  * 將領域層的下一任莊家轉為 persistence DTO。
@@ -22,5 +22,5 @@ fun RoundTransitionDirective.toPersistenceDto(): RoundTransitionDirectivePersist
 fun RoundTransitionDirectivePersistenceDto.toDomain(): RoundTransitionDirective = when (this) {
     RoundTransitionDirectivePersistenceDto.RepeatDealer -> RoundTransitionDirective.RepeatDealer
     RoundTransitionDirectivePersistenceDto.PassToNextSeat -> RoundTransitionDirective.PassToNextSeat
-    is RoundTransitionDirectivePersistenceDto.PassTo -> RoundTransitionDirective.PassTo(Uuid.parse(nextDealerPlayerId))
+    is RoundTransitionDirectivePersistenceDto.PassTo -> RoundTransitionDirective.PassTo(parseCanonicalUuid(nextDealerPlayerId))
 }

@@ -198,6 +198,11 @@ internal class PlayerDecisionScreen(
         return false
     }
 
+    /** 結束選項列的捲軸拖曳。 */
+    override fun endPointerDrags() {
+        draggingScrollbar = false
+    }
+
     /** 放開左鍵後結束 scrollbar 拖曳。 */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == 0 && draggingScrollbar) {

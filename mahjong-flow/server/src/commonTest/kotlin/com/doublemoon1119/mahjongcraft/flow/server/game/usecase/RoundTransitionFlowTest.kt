@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -12,11 +15,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasAllocation
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasContext
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
@@ -35,7 +38,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.server.noRuleDecisionBeginUseCase
+import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -114,9 +117,33 @@ class RoundTransitionFlowTest {
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepo, moduleRegistry, snapshotSynchronizer),
+            resolverRegistry = emptyRuleDecisionResolverRegistry(),
+            abortGameHandler = GameAbortHandler { _, _, _ -> false },
             absenceSettings = MatchAbsenceSettings.DISABLED,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
+
+        /**
+         * 為倉庫目前的對局排定一般流局結算，再以它作為讀到的對局執行結算。
+         *
+         * @return 結算結果。
+         */
+        suspend fun settleExhaustiveDraw(): Outcome<DeclaredExhaustiveDraw, GameError> {
+            val scheduled = checkNotNull(gameRepo.peekGame(gameId)).copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+            gameRepo.setGame(scheduled)
+            return exhaustiveDrawUseCase(scheduled)
+        }
+
+        /**
+         * 為倉庫目前的對局排定換局，再以它作為讀到的對局執行換局。
+         *
+         * @return 換局結果。
+         */
+        suspend fun advanceRound(): Outcome<AdvanceRoundUseCase.AdvanceRoundResult, GameError> {
+            val scheduled = checkNotNull(gameRepo.peekGame(gameId)).copy(pendingTransition = PendingGameTransition.AdvanceRound)
+            gameRepo.setGame(scheduled)
+            return advanceRoundUseCase(scheduled)
+        }
     }
 
     /** 以委派保留日麻規則，只替測試指定本局結束後的下一任莊家與換位。 */
@@ -159,14 +186,14 @@ class RoundTransitionFlowTest {
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.exhaustiveDrawUseCase(fixtures.gameId)
+        val result = fixtures.settleExhaustiveDraw()
 
         assertIs<Outcome.Success<*>>(result)
         val completed = assertNotNull(fixtures.gameRepo.getGame(fixtures.gameId))
         assertEquals(RoundTransitionDirective.RepeatDealer, completed.roundCompletion?.transitionDirective)
         assertEquals(table.players[1].id, completed.roundCompletion?.beneficiaryPlayerIds?.single())
 
-        val advanceResult = fixtures.advanceRoundUseCase(fixtures.gameId)
+        val advanceResult = fixtures.advanceRound()
 
         assertIs<Outcome.Success<*>>(advanceResult)
         val next = assertNotNull(fixtures.gameRepo.getTableState(fixtures.gameId))
@@ -224,7 +251,7 @@ class RoundTransitionFlowTest {
         assertEquals(RoundTransitionDirective.PassToNextSeat, completed.roundCompletion?.transitionDirective)
         assertEquals(RoundCompletionClassification.ABORTIVE_DRAW, completed.roundCompletion?.classification)
 
-        val advanceResult = fixtures.advanceRoundUseCase(fixtures.gameId)
+        val advanceResult = fixtures.advanceRound()
 
         assertIs<Outcome.Success<*>>(advanceResult)
         val next = assertNotNull(fixtures.gameRepo.getTableState(fixtures.gameId))
@@ -239,9 +266,9 @@ class RoundTransitionFlowTest {
         val fixtures = Fixtures({ context -> RoundTransitionDirective.PassTo(context.tableState.players[2].id) })
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
 
-        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.advanceRound())
 
         val next = assertNotNull(fixtures.gameRepo.getTableState(fixtures.gameId))
         assertEquals(table.players[2].id, next.dealerPlayerId)
@@ -254,9 +281,9 @@ class RoundTransitionFlowTest {
         val fixtures = Fixtures({ context -> RoundTransitionDirective.PassTo(context.tableState.dealerPlayerId) })
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
 
-        val result = fixtures.advanceRoundUseCase(fixtures.gameId)
+        val result = fixtures.advanceRound()
 
         assertIs<GameError.InvalidMatchProgression>(assertIs<Outcome.Error<GameError>>(result).error)
         assertEquals(table.roundNumber, fixtures.gameRepo.getTableState(fixtures.gameId)?.roundNumber)
@@ -271,9 +298,9 @@ class RoundTransitionFlowTest {
         )
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
 
-        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.advanceRound())
 
         val reversed = table.players.reversed().map { it.id }
         val next = assertNotNull(fixtures.gameRepo.getTableState(fixtures.gameId))
@@ -291,9 +318,9 @@ class RoundTransitionFlowTest {
         )
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
 
-        val result = fixtures.advanceRoundUseCase(fixtures.gameId)
+        val result = fixtures.advanceRound()
 
         assertIs<GameError.InvalidMatchProgression>(assertIs<Outcome.Error<GameError>>(result).error)
         assertEquals(table.players.map { it.id }, fixtures.gameRepo.getTableState(fixtures.gameId)?.players?.map { it.id })
@@ -309,9 +336,9 @@ class RoundTransitionFlowTest {
         )
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
 
-        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.advanceRound())
 
         assertEquals(emptyList(), fixtures.presentationPublisher.getPublishedSeatOrderChanges(fixtures.gameId))
     }
@@ -329,7 +356,7 @@ class RoundTransitionFlowTest {
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0, riichiStickCount = 2)
         fixtures.gameRepo.setTableState(table)
 
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
 
         val settled = assertNotNull(fixtures.gameRepo.getTableState(fixtures.gameId))
         assertEquals(table.players.map { it.score }.let { listOf(it[0], it[1] + 1000, it[2] + 1000, it[3]) }, settled.players.map { it.score })
@@ -351,10 +378,10 @@ class RoundTransitionFlowTest {
         )
         val table = startedTable(fixtures.gameId, currentPlayerIndex = 0, riichiStickCount = 2, gameLength = RiichiGameLength.OneGame)
         fixtures.gameRepo.setTableState(table)
-        assertIs<Outcome.Success<*>>(fixtures.exhaustiveDrawUseCase(fixtures.gameId))
+        assertIs<Outcome.Success<*>>(fixtures.settleExhaustiveDraw())
         val beforeEnd = assertNotNull(fixtures.gameRepo.getTableState(fixtures.gameId))
 
-        val result = assertIs<Outcome.Success<AdvanceRoundUseCase.AdvanceRoundResult>>(fixtures.advanceRoundUseCase(fixtures.gameId))
+        val result = assertIs<Outcome.Success<AdvanceRoundUseCase.AdvanceRoundResult>>(fixtures.advanceRound())
 
         assertEquals(true, result.value.isMatchOver)
         assertEquals(beforeEnd.players.map { it.score }, result.value.tableState.players.map { it.score })

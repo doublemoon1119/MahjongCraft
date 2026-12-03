@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -11,8 +11,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -25,7 +25,7 @@ import kotlin.uuid.Uuid
 /** 驗證 debug 情境腳本 AI 的固定行為。 */
 class DebugScriptedAiStrategyTest {
     /** 捨牌反應測試共用的視窗識別碼。 */
-    private val discardReactionId = Uuid.random()
+    private val reactionId = Uuid.random()
 
     /** 策略所操控的玩家識別碼。 */
     private val selfId = Uuid.random()
@@ -43,11 +43,11 @@ class DebugScriptedAiStrategyTest {
         val ron = GameAction.Ron(Uuid.random())
 
         assertEquals(
-            expected = GameCommand.RespondToDiscard(GameAction.Pass, discardReactionId),
+            expected = GameCommand.RespondToDiscard(GameAction.Pass, reactionId),
             actual = strategy.decideGameCommand(context(AiDecisionPhase.RespondingToDiscard, listOf(ron, GameAction.Pass))),
         )
         assertEquals(
-            expected = GameCommand.RespondToRobbing(GameAction.Pass),
+            expected = GameCommand.RespondToRobbing(GameAction.Pass, reactionId),
             actual = strategy.decideGameCommand(context(AiDecisionPhase.RespondingToRobbing, listOf(ron, GameAction.Pass))),
         )
     }
@@ -108,8 +108,8 @@ class DebugScriptedAiStrategyTest {
     @Test
     fun `win first strategy takes an offered ron or tsumo`() = runTest {
         val strategy = DebugScriptedAiStrategy(declaresKanFirst = false, winsFirst = true)
-        val ronCommand = GameCommand.RespondToDiscard(GameAction.Ron(Uuid.random()), discardReactionId)
-        val passCommand = GameCommand.RespondToDiscard(GameAction.Pass, discardReactionId)
+        val ronCommand = GameCommand.RespondToDiscard(GameAction.Ron(Uuid.random()), reactionId)
+        val passCommand = GameCommand.RespondToDiscard(GameAction.Pass, reactionId)
 
         assertEquals(
             expected = ronCommand,
@@ -124,8 +124,8 @@ class DebugScriptedAiStrategyTest {
     /** 所有腳本 AI 皆可由 registry 解析。 */
     @Test
     fun `registration exposes every scripted strategy`() {
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = DebugScriptedAiStrategy.TSUMOGIRI_KEY)
-        DebugMahjongExtension(winRoundContinuationState = DebugWinRoundContinuationState()).registerAiStrategies(registry)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = DebugScriptedAiStrategy.TSUMOGIRI_KEY, services = emptyAiStrategyServices())
+        DebugMahjongExtension().registerAiStrategies(registry)
 
         assertEquals(
             expected = setOf(
@@ -161,7 +161,7 @@ class DebugScriptedAiStrategyTest {
             selfId = selfId,
             phase = phase,
             legalActions = legalActions,
-            discardReactionId = discardReactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard },
+            reactionId = reactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard || phase == AiDecisionPhase.RespondingToRobbing },
             discardReactionCommands = reactionCommands,
         )
     }

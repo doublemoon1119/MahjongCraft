@@ -2,18 +2,19 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -115,6 +116,9 @@ class SubmitRuleDecisionUseCase(
                 completedResolution = resolution
                 updated = RuleDecisionWindows.advance(game, submitted, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
             }
+            val winSettlement = completedResolution?.win?.let { win ->
+                winPresentationStager.settlement(game.tableState, updated.tableState, module, game.aiPlayerIds, win)
+            }
             updated to RuleDecisionSubmissionUpdate(
                 outcome = Outcome.Success(Unit),
                 historyDrafts = listOf(
@@ -130,15 +134,7 @@ class SubmitRuleDecisionUseCase(
                         ),
                     ),
                 ) + completedResolution?.replacementHistoryDrafts(ruleDecision.timing).orEmpty() + listOfNotNull(
-                    element = completedResolution?.win?.let { win ->
-                        winPresentationStager.historyDraft(
-                            previousState = game.tableState,
-                            currentState = updated.tableState,
-                            module = module,
-                            aiPlayerIds = game.aiPlayerIds,
-                            win = win,
-                        )
-                    },
+                    element = completedResolution?.win?.let { win -> winPresentationStager.historyDraft(win, checkNotNull(winSettlement)) },
                 ),
                 presentationUpdate = if (submitted.isComplete) {
                     RuleDecisionPresentationUpdate(
@@ -150,23 +146,14 @@ class SubmitRuleDecisionUseCase(
                     null
                 },
                 win = completedResolution?.win,
+                winSettlement = winSettlement,
             )
         }
         val outcome = result.outcome
         if (outcome is Outcome.Success) {
             result.presentationUpdate?.let { update ->
-                val module = moduleRegistry.getModule(update.current.config)
                 update.publish(presentationPublisher)
-                result.win?.let { win ->
-                    winPresentationStager.stage(
-                        gameId = gameId,
-                        previousState = update.previous,
-                        currentState = update.current,
-                        module = module,
-                        aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty(),
-                        win = win,
-                    )
-                }
+                result.win?.let { win -> winPresentationStager.stage(gameId, update.current, win, checkNotNull(result.winSettlement)) }
             }
             snapshotSynchronizer.syncAll(gameId)
         }
@@ -180,12 +167,14 @@ class SubmitRuleDecisionUseCase(
      * @property historyDrafts 本次成功提交的歷史事件，以及完成步驟的換牌結果。失敗時為空清單。
      * @property presentationUpdate 已完成步驟的桌況差異。尚未收齊或提交失敗時為 null。
      * @property win 已完成步驟直接成立的和牌。沒有時為 null。
+     * @property winSettlement [win] 在交易內建立的結算呈現，牌譜與畫面共用。沒有和牌時為 null。
      */
     private data class RuleDecisionSubmissionUpdate(
         val outcome: Outcome<Unit, GameError>,
         val historyDrafts: List<HistoryEventDraft>,
         val presentationUpdate: RuleDecisionPresentationUpdate? = null,
         val win: RuleDecisionWin? = null,
+        val winSettlement: WinSettlementPresentationRequest? = null,
     )
 }
 

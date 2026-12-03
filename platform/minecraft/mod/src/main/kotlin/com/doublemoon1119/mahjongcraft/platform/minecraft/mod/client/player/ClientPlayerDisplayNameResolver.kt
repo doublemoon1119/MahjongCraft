@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
@@ -32,7 +33,7 @@ class ClientPlayerDisplayNameResolver(
      * @return AI 座位名稱、已快取真人名稱或未知玩家文字。
      */
     fun resolve(tableId: Uuid?, playerId: String, isAiHint: Boolean? = null): String {
-        val id = runCatching { Uuid.parse(playerId) }.getOrNull() ?: return unknownName()
+        val id = parseCanonicalUuidOrNull(playerId) ?: return unknownName()
         val room = tableId?.let(stateStore::roomSnapshot)
         val character = if (tableId == null) characters.findPlayer(id) else characters.find(tableId)?.let { it.players[id] ?: it.excludedPlayers[id] }
         val isAi = isAiHint ?: (character != null || (tableId != null && (id in stateStore.gameAiPlayerIds(tableId) || id in room?.aiPlayerIds.orEmpty())))
@@ -101,7 +102,7 @@ class ClientPlayerDisplayNameResolver(
     private fun orderedAiPlayerIds(tableId: Uuid?): List<Uuid> {
         if (tableId == null) return emptyList()
         val lobbyIds = stateStore.tableOccupancy(tableId)?.playingAiPlayerIds.orEmpty()
-            .mapNotNull { runCatching { Uuid.parse(it) }.getOrNull() }
+            .mapNotNull { parseCanonicalUuidOrNull(it) }
         if (lobbyIds.isNotEmpty()) return lobbyIds
         stateStore.roomSnapshot(tableId)?.aiPlayerIds?.takeIf { it.isNotEmpty() }?.let { return it }
         val aiPlayerIds = stateStore.gameAiPlayerIds(tableId)

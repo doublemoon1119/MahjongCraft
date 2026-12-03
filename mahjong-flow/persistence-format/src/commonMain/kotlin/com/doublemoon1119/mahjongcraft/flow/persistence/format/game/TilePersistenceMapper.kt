@@ -1,8 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.HonorPersistenceValue
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.SuitPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TilePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
-
 /**
  * 將 [Tile] 轉換成 persistence DTO。
  *

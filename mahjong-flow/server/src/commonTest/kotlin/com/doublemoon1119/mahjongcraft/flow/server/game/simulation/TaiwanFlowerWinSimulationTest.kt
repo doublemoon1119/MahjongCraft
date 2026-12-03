@@ -1,17 +1,17 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.simulation
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import com.doublemoon1119.mahjongcraft.logic.component.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
@@ -69,15 +69,11 @@ class TaiwanFlowerWinSimulationTest {
      */
     private fun setUp(key: String): Pair<SimulationRuntime, TableState> {
         val runtime = SimulationRuntime(defaultStrategyKey = key)
-        val source = MahjongAiStrategyRegistryImpl(defaultKey = key).apply {
-            registerBuiltInAiStrategies(
-                moduleRegistry = runtime.moduleRegistry,
-                extensionActionRegistry = runtime.extensionActionRegistry,
-                opponentModelRegistry = runtime.opponentModelRegistry,
-            )
+        val source = MahjongAiStrategyRegistryImpl(defaultKey = key, services = runtime.aiStrategyServices).apply {
+            registerBuiltInAiStrategies()
         }
         // 隨機出牌策略改用固定種子，讓整場結果每次相同。
-        val seededRandom = RandomAiStrategy(runtime.extensionActionRegistry, Random(RANDOM_MOVE_SEED))
+        val seededRandom = RandomAiStrategy(runtime.aiStrategyServices, Random(RANDOM_MOVE_SEED))
         source.getAllStrategyKeys().forEach { strategyKey ->
             val strategy = if (strategyKey == RandomAiStrategy.KEY) seededRandom else source.resolve(strategyKey)
             runtime.aiStrategyRegistry.register(MahjongAiStrategyDefinition(strategyKey) { strategy })

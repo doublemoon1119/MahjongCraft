@@ -1,17 +1,21 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.intersectsTablePropCenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.updateTablePropScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -34,15 +38,16 @@ import kotlin.uuid.Uuid
  *
  * @property serverHolder 取得目前伺服器世界。
  * @property spawnGateway 透過平台入口生成桌面物件 entity。
- * @property refreshQueue 保存實體尚未載入時延後重新呈現。
  * @property kindRegistry 查詢規則桌面物件種類實作。
+ * @property refreshQueue 保存實體尚未載入時延後重新呈現。
  */
 class EntityTablePropPresenter(
     private val serverHolder: ServerHolder,
     private val spawnGateway: EntitySpawnGateway,
     private val kindRegistry: TablePropKindRegistry,
     private val refreshQueue: TablePropRefreshQueue,
-) : TablePropPresenter {
+) : TablePropPresenter,
+    TableWorldEntityClearer {
     /** 記錄種類、幾何與生成失敗的診斷。 */
     private val logger = mahjongCraftLogger(EntityTablePropPresenter::class)
 
@@ -184,13 +189,34 @@ class EntityTablePropPresenter(
      * @return 被移除的桌面物件數量。
      */
     override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
+        forgetTable(tableId)
+        return resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    }
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
+        forgetTable(tableId)
+        val props = findManagedProps(world, tableId, controllerPos)
+        props.forEach { prop -> prop.entity.discard() }
+        return props.size
+    }
+
+    /**
+     * 移除這張桌子在記憶體中的保留、失敗通知與場景紀錄。
+     *
+     * @param tableId 桌子 UUID。
+     */
+    private fun forgetTable(tableId: Uuid) {
         centerReservations.remove(tableId)
         notifiedFailures.remove(tableId)
         scenes.remove(tableId)
-        val world = resolveWorld(tableLocation) ?: return 0
-        val props = findManagedProps(world, tableId, tableLocation.toBlockPos())
-        props.forEach { prop -> prop.entity.discard() }
-        return props.size
     }
 
     /**

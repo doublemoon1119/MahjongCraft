@@ -9,7 +9,7 @@ class LoggingSkippedHistoryEventReporter : SkippedHistoryEventReporter {
     /** 略過歷史事件的專用 logger。 */
     private val logger = mahjongCraftLogger(LoggingSkippedHistoryEventReporter::class)
 
-    override fun onSkipped(matchId: Uuid, sequence: Long, failure: Throwable) {
+    override fun onSkipped(matchId: Uuid, sequence: Long?, failure: Throwable) {
         logger.error(
             "History event {} of match {} could not be converted and was skipped; its history has a gap from here",
             sequence,

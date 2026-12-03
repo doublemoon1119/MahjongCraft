@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
-import kotlin.uuid.Uuid
 
 /**
  * 將領域資料轉換為網路 DTO。
@@ -29,7 +29,7 @@ fun MahjongPlayerSnapshot.toDto(registries: NetworkDtoConverter): MahjongPlayerS
  * @return 轉換後的資料。
  */
 fun MahjongPlayerSnapshotDto.toDomain(registries: NetworkDtoConverter): MahjongPlayerSnapshot = MahjongPlayerSnapshot(
-    id = Uuid.parse(id),
+    id = parseCanonicalUuid(id),
     componentViews = registries.componentViews.decode(componentViews),
     initialSeatIndex = initialSeatIndex,
     seatWind = seatWind.toDomain(),

@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryDiscardMarkerDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryDiscardMarkerDisplayDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-
 /** 驗證歷史牌河公開標記呈現 registry 的登記、查詢與凍結。 */
 class HistoryDiscardMarkerDisplayRegistryTest {
     /** 登記的標記可查回呈現方式，未登記的標記查無結果。 */

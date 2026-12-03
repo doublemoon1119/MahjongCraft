@@ -5,6 +5,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiWinSettlementTemplates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanWinSettlementDetailTexts
@@ -13,7 +21,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-
 /** 驗證內建規則共用的結算版面骨架。 */
 class StandardWinSettlementLayoutTest {
     /** 已登記所有內建模板與欄位的 registry。 */

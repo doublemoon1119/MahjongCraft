@@ -1,26 +1,26 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinner
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHistoryDetails
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWinningTileId
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
@@ -55,12 +55,11 @@ import kotlin.uuid.Uuid
  *
  * - 對應 [DiscardTileUseCase] 捨牌後開啟的 `TableState.pendingReaction`。每位有資格的玩家各自呼叫一次本用例記錄回應。
  * - 優先順序由規則提供，同級時再比較規則的次順位與距離捨牌者的座次。
- * - 吃、碰、明槓與擴充副露使用同一條裁定流程。榮和沿用開啟視窗時決定的多家和牌資格。
+ * - 吃、碰、明槓與擴充副露使用同一條裁定流程。多人宣告榮和時，依宣告的人數套用一炮多響設定。
  * - 所有人都選擇過牌時，回合交給下一位玩家。
  * - 榮和結算後手牌即結束。本用例只改動分數、贏家的 `actionHistory` 與供託相關的對局組件，
  *   `currentPlayerIndex` 不變，不像吃／碰／槓那樣把回合交給得標玩家。連莊、過莊、開下一局等後續流程由對局協調器銜接。
  *
- * @property componentRegistry 正式組件定義與純效果來源。
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
  * @property snapshotSynchronizer 對局快照同步服務。
@@ -71,6 +70,7 @@ import kotlin.uuid.Uuid
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
  * @property postActionExhaustiveDrawResolverRegistry 捨牌反應後流局解析器 registry。
+ * @property componentRegistry 正式組件定義與純效果來源。
  */
 class RespondToDiscardUseCase(
     private val gameRepository: GameRepository,
@@ -168,6 +168,7 @@ class RespondToDiscardUseCase(
                                             responsiblePlayerIds = listOfNotNull(resolution.ronDiscarderId),
                                             winningTileId = winSettlementWinningTileId(settlement),
                                         ),
+                                        extensionDataUnavailable = settlement.detailsUnavailable,
                                     ),
                                 )
                             }
@@ -436,7 +437,9 @@ class RespondToDiscardUseCase(
     /**
      * 所有有資格的玩家皆已回應，進行結算：找出優先權最高的非過牌回應套用鳴牌，或在全員過牌時單純推進回合。
      *
-     * 沒有人榮和時，這張捨牌記入打牌者以外每位仍在本局玩家的放過清單。鳴牌者隨即清除自己的清單。
+     * - 榮和優先時，依宣告榮和的玩家套用一炮多響設定；只讓部分宣告者和牌時，以實際和牌者和其他鳴牌比較，
+     *   見 [DiscardReactionArbiter]。
+     * - 沒有人榮和時，這張捨牌記入打牌者以外每位仍在本局玩家的放過清單。鳴牌者隨即清除自己的清單。
      */
     private fun resolvePendingReaction(
         state: TableState,
@@ -469,13 +472,26 @@ class RespondToDiscardUseCase(
                     (state.players.indexOfFirst { it.id == entry.key } - discarderIndex + state.players.size) % state.players.size
                 },
         )
-        val winningResponse = rankedResponses.firstOrNull()
-        val ronWinnerIds = if (winningResponse?.value?.action is GameAction.Ron) {
-            responses.filterValues { it.action is GameAction.Ron }.keys
-        } else {
-            emptySet()
+        val arbitration = DiscardReactionArbiter.arbitrate(
+            state = state,
+            module = module,
+            sourcePlayerId = pendingReaction.discarderId,
+            rankedResponderIds = rankedResponses.map { it.key },
+            ronDeclarerIds = responses.filterValues { it.action is GameAction.Ron }.keys,
+        )
+        val ronDecision = (arbitration as? DiscardReactionArbiter.Result.Ron)?.decision
+        val winningResponse = (arbitration as? DiscardReactionArbiter.Result.Claim)?.let { claim ->
+            rankedResponses.first { it.key == claim.playerId }
         }
-        if (ronWinnerIds.isNotEmpty()) {
+        if (ronDecision is DeclaredRonResolver.Decision.AbortiveDraw) {
+            return RespondResult(
+                tableState = state.copy(players = respondedPlayers).recordAbortiveDraw(ronDecision.reason, declarerId = null, module = module),
+                abortiveDrawReason = ronDecision.reason,
+                abortiveDrawActorId = pendingReaction.discarderId,
+            )
+        }
+        if (ronDecision is DeclaredRonResolver.Decision.Win) {
+            val ronWinnerIds = ronDecision.winnerIds
             val resolved = RonSettlementResolver.resolve(
                 state = state,
                 players = respondedPlayers,

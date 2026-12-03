@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.requireValidAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import kotlin.uuid.Uuid
 
 /**
@@ -29,6 +29,7 @@ class UpdatePlayerAutomaticControlsUseCase(
      * @param expectedRevision 提交草稿所依據的權威 revision。
      * @param enabledControlIds 欲啟用的完整控制 ID 集合。
      * @return 權威更新結果，包含接受、版本過期、拒絕或無法提供狀態的情況。
+     * @throws IllegalStateException 實際變更時 revision 已用完。對局不改變。
      */
     suspend operator fun invoke(
         gameId: Uuid,
@@ -83,7 +84,7 @@ class UpdatePlayerAutomaticControlsUseCase(
         }
         val updatedGame = game.copy(
             enabledAutomaticControlIdsByPlayerId = updatedByPlayerId,
-            automaticControlRevision = game.automaticControlRevision + 1L,
+            automaticControlRevision = game.nextAutomaticControlRevision(),
         )
         updatedGame to UpdatePlayerAutomaticControlsResult.Accepted(
             snapshot = updatedGame.toAutomaticControlSnapshot(playerId, module.id, supportedControlIds),

@@ -131,6 +131,7 @@ internal data class SqliteHistoryCursor(
  * @property matchId 對局 UUID。
  * @property tableId 保存 metadata 的牌桌 UUID。
  * @property state 完整或已確認中斷狀態。
+ * @property outcome 權威終端狀態。與 Replay 完整性分開保存。
  * @property startedAtEpochMillis 開始時間。無法證實時為 null。
  * @property endedAtEpochMillis 終局或中止確認時間。
  * @property ruleId 規則 ID。未知時為 null。
@@ -138,7 +139,6 @@ internal data class SqliteHistoryCursor(
  * @property participants 公開的參與者摘要。
  * @property ownFinalScore 查詢玩家的最終分數。未知時為 null。
  * @property ownFinalRank 查詢玩家的最終名次。未知時為 null。
- * @property outcome 權威終端狀態。與 Replay 完整性分開保存。
  * @property rounds 已知的局級摘要。
  */
 internal data class SqliteHistoryQueryEntry(
@@ -192,8 +192,8 @@ internal data class HistoryQueryRound(
  * @property entries 本頁安全摘要。
  * @property nextCursor 尚有下一頁時，本頁最後一列的位置。
  * @property previousCursor 尚有上一頁時，本頁第一列的位置。
- * @property firstEntryIndex 本頁第一筆在所有符合列中的位置，從 1 開始。空頁為 0。
  * @property totalCount 符合篩選條件的總列數，不受游標影響。
+ * @property firstEntryIndex 本頁第一筆在所有符合列中的位置，從 1 開始。空頁為 0。
  */
 internal data class SqliteHistoryQueryPage(
     val entries: List<SqliteHistoryQueryEntry>,

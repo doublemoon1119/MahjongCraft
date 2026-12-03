@@ -1,18 +1,22 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.TablePresentationBusyPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
@@ -23,6 +27,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
@@ -146,7 +151,7 @@ class MahjongTileEntity(
     var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     /** 最近一次捨牌或鳴牌落地後的短暫提示種類。 */
@@ -162,7 +167,7 @@ class MahjongTileEntity(
     val meldActionPopupTiles: List<MeldActionPopupTile>
         get() = entityData[MELD_ACTION_POPUP_TILES].split(";").mapNotNull { encoded ->
             val parts = encoded.split(",")
-            val tileId = parts.getOrNull(0)?.let { runCatching { Uuid.parse(it) }.getOrNull() } ?: return@mapNotNull null
+            val tileId = parts.getOrNull(0)?.let { parseCanonicalUuidOrNull(it) } ?: return@mapNotNull null
             MeldActionPopupTile(tileId, claimed = parts.getOrNull(1) == "1")
         }
 
@@ -357,7 +362,7 @@ class MahjongTileEntity(
         if (level().isClientSide) return
         if (!managedByGame || hasValidatedManagedState) return
         hasValidatedManagedState = true
-        if (ManagedEntityOwnership.isGameGone(managedTableId)) discard()
+        if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) discard()
     }
 
     /** 依 server policy 決定是否提供物理阻擋。展示交接後的隱形牌不得繼續形成看不見的牆。 */
@@ -435,8 +440,8 @@ class MahjongTileEntity(
 
         val playerId = player.uuid.toKotlinUuid()
         val tileId = uuid.toKotlinUuid()
-        val store = GlobalContext.get().get<AuthoritativeStateStore>()
-        val isOwnHandTile = store.state.value.games[tableId]
+        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services ?: return InteractionResult.PASS
+        val isOwnHandTile = services.authoritativeStore.state.value.games[tableId]
             ?.tableState
             ?.players
             ?.firstOrNull { it.id == playerId }
@@ -444,12 +449,11 @@ class MahjongTileEntity(
             ?.standingTiles
             ?.any { it.id == tileId } == true
         if (!isOwnHandTile) {
-            GlobalContext.get().get<MinecraftPlayerFeedbackPublisher>()
-                .publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
+            services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
             return InteractionResult.CONSUME
         }
 
-        GlobalContext.get().get<MahjongTableGameActionService>().interactWithHandTile(serverPlayer, tileId)
+        services.gameActionService.interactWithHandTile(serverPlayer, tileId)
         return InteractionResult.CONSUME
     }
 

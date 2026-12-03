@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileEmojiDefinition
+
 /**
  * [TileEmojiRegistry] 的預設記憶體實作。
  *

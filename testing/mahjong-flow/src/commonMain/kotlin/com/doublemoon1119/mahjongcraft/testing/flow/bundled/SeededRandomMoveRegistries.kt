@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.bundled
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRegistries
 import kotlin.random.Random
 
@@ -19,7 +19,7 @@ import kotlin.random.Random
  */
 fun seededRandomMoveHeadlessHistoryRegistries(seed: Int): HeadlessHistoryRegistries {
     val core = bundledCoreExtensionRegistries()
-    val strategy = RandomAiStrategy(core.gameActionAiRegistry, Random(seed))
+    val strategy = RandomAiStrategy(core.aiStrategyServices(), Random(seed))
     val strategies = object : MahjongAiStrategyRegistry by core.aiStrategyRegistry {
         override fun resolve(key: String?): MahjongAiStrategy = strategy
     }

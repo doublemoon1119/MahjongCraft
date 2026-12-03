@@ -2,7 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RoundInfoLineDisplayRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
 /**
  * 將規則模組的局況 provider 與各行翻譯資訊集中註冊，供呈現端組出實際文字。
  * 未註冊 provider 的規則不會顯示局況面板，但不影響遊戲流程。擴充只透過 [RoundInfoLineDisplayRegistrar] 登記。

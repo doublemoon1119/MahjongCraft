@@ -1,19 +1,20 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RankablePlayer
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.matchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -74,7 +75,7 @@ class AchievementBatchRankingTest {
         }
     }
 
-    /** 自訂規則排名與同分穩定排序使用規則提供的比較器。 */
+    /** 自訂規則排名與同分穩定排序決定提交的終局名次，成就依提交的名次授予。 */
     @Test
     fun `custom ranking comparator is used by event achievement projection`() {
         val registry = MahjongModuleRegistryImpl().apply {
@@ -105,7 +106,7 @@ class AchievementBatchRankingTest {
             humanIds[2] to setOf(AchievementStatisticIds.MATCHES_COMPLETED, AchievementStatisticIds.FIRST_PLACES),
             humanIds[3] to setOf(AchievementStatisticIds.MATCHES_COMPLETED),
         )
-        assertExpected("custom low score ranking", committed(game), expected, expectedStatistics, registry)
+        assertExpected("custom low score ranking", committed(game, registry), expected, expectedStatistics, registry)
     }
 
     /** 依固定的成果與統計預期驗證事件投影。 */
@@ -157,8 +158,14 @@ class AchievementBatchRankingTest {
         )
     }
 
-    /** 建立只包含終局完成事實的交易，刻意不加入 MatchStarted。 */
-    private fun committed(game: Game): CommittedGameFacts = CommittedGameFacts(
+    /**
+     * 建立只包含終局完成事實的交易，刻意不加入 MatchStarted。名次照正常終局，依規則的終局排名算出。
+     *
+     * @param game 終局對局。
+     * @param registry 提供終局排名比較器的規則登記表。
+     * @return 只含終局事實的已提交交易。
+     */
+    private fun committed(game: Game, registry: MahjongModuleRegistryImpl = modules): CommittedGameFacts = CommittedGameFacts(
         venueId = game.id,
         previousGame = game,
         game = game,
@@ -168,6 +175,7 @@ class AchievementBatchRankingTest {
                 fact = HistoryFact.MatchCompleted(
                     reasonId = "mahjongcraft:completed",
                     finalScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                    finalRanksByPlayerId = matchRanks(game.tableState, registry.getModule(game.tableState.config)),
                 ),
             ),
         ),

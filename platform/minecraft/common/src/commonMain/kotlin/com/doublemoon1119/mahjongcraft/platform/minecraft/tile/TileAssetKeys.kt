@@ -2,7 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.assetPrefix
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.standardAssetKey
 
 /**
  * 未知/佔位牌（正面朝下、無法辨識）在 Minecraft 資源裡使用的素材識別字串。
@@ -27,28 +29,6 @@ fun Tile.toAssetKey(registry: MinecraftTileAssetRegistry): String = when (this) 
 }
 
 /**
- * 數牌固定使用的素材 key，格式為 `{花色字母}{數值}`。不需要 registry，可在登記期間使用。
- *
- * @return 對應的 Minecraft 素材 key。
- */
-fun Tile.Numeric.standardAssetKey(): String = "${suit.assetPrefix}$value"
-
-/**
- * 字牌固定使用的素材 key，例如 `east`、`white_dragon`。不需要 registry，可在登記期間使用。
- *
- * @return 對應的 Minecraft 素材 key。
- */
-fun Tile.Honor.standardAssetKey(): String = when (this) {
-    Tile.Honor.East -> "east"
-    Tile.Honor.South -> "south"
-    Tile.Honor.West -> "west"
-    Tile.Honor.North -> "north"
-    Tile.Honor.Red -> "red_dragon"
-    Tile.Honor.Green -> "green_dragon"
-    Tile.Honor.White -> "white_dragon"
-}
-
-/**
  * 將已知牌面轉成素材 key：依序使用外觀樣式的素材、透明牌的透明版素材（[BuiltInMinecraftTileStyles]），
  * 都沒有登記時使用基本牌面的素材。
  *
@@ -59,18 +39,6 @@ fun TileFaceView.toAssetKey(registry: MinecraftTileAssetRegistry): String = appe
     ?.let { registry.findStyle(it, tile) }
     ?: views[BuiltInTileComponentViews.TRANSPARENT]?.let { registry.findStyle(BuiltInMinecraftTileStyles.TRANSPARENT_STYLE_ID, tile) }
     ?: tile.toAssetKey(registry)
-
-/**
- * 數牌花色對應的單字母素材前綴。
- *
- * @return 萬、餅、條分別對應的素材前綴。
- */
-private val Tile.Suit.assetPrefix: Char
-    get() = when (this) {
-        Tile.Suit.Character -> 'm'
-        Tile.Suit.Dot -> 'p'
-        Tile.Suit.Bamboo -> 's'
-    }
 
 /**
  * 34 種基本牌的素材識別字串，依萬子、餅子、條子的 1～9 與東南西北、中發白排列。不屬於任何規則。

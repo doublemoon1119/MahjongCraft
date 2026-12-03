@@ -11,6 +11,9 @@ object ExampleMinecraftMessageKeys {
     /** 摸切 AI 名稱。 */
     const val AI_NAME = "mahjongcraft_example.ai.tsumogiri.name"
 
+    /** 謹慎 AI 名稱。 */
+    const val AI_CAUTIOUS_NAME = "mahjongcraft_example.ai.cautious.name"
+
     /** 倒置一萬牌種名稱。 */
     const val TILE_INVERTED_ONE_MAN = "mahjongcraft_example.tile.inverted_one_man"
 

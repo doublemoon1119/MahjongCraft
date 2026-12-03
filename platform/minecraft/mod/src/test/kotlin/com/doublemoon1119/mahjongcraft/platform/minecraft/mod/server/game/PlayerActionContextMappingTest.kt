@@ -32,6 +32,7 @@ class PlayerActionContextMappingTest {
                 declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, tile.id, emptyList()),
                 robbedTile = tile,
                 eligiblePlayerIds = setOf(playerId),
+                id = Uuid.random(),
             ),
         )
         val discardContext = PlayerActionContext.DiscardReaction(
@@ -39,7 +40,7 @@ class PlayerActionContextMappingTest {
             pending = PendingReaction(Uuid.random(), tile.id, setOf(playerId), ronPlayerIds = setOf(playerId), id = Uuid.random()),
         )
 
-        assertEquals(GameCommand.RespondToRobbing(GameAction.Pass), commandMapper.toCommand(kanContext, GameAction.Pass))
+        assertEquals(GameCommand.RespondToRobbing(GameAction.Pass, kanContext.pending.id), commandMapper.toCommand(kanContext, GameAction.Pass))
         assertEquals(
             expected = GameCommand.RespondToDiscard(GameAction.Pass, discardContext.pending.id),
             actual = commandMapper.toCommand(discardContext, GameAction.Pass),
@@ -67,6 +68,7 @@ class PlayerActionContextMappingTest {
                 declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, tile.id, emptyList()),
                 robbedTile = tile,
                 eligiblePlayerIds = setOf(playerId),
+                id = Uuid.random(),
             ),
         )
         val discardContext = PlayerActionContext.DiscardReaction(

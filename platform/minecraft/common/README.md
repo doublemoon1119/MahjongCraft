@@ -25,12 +25,18 @@ locale. Name new keys as described in
 ## Selectable rules
 
 A rule appears in the room screen only when `MinecraftMahjongExtension.registerGameConfigPresentations`
-registers a `GameConfigPresentationDefinition` with `selectable = true`. Every tile on the table comes
-from the wall, so the rule module of a selectable rule must provide a wall layout and a wall opening
-policy, and each opening roll must use a dice count the table can place
-(`MahjongDiceTableLayout.supportedDiceCounts`, currently two or three). Startup fails when a selectable
-rule does not meet these requirements, and the server rejects room settings and game starts whose rule
-is not selectable or cannot be presented.
+registers a `GameConfigPresentationDefinition` with `selectable = true`. The rule module of a selectable
+rule must meet the table's requirements, checked by `RulePresentationRequirements`:
+
+- It supports only player counts from two to four.
+- For every supported player count it provides a wall layout, which sets the draw order, and a round
+  opening procedure.
+- Each opening roll uses a dice count the table can place (`MahjongDiceTableLayout.supportedDiceCounts`,
+  currently two or three).
+
+A physical wall layout is optional; without one, tiles appear when they reach their area on the table.
+Startup fails when a selectable rule does not meet these requirements, and the server rejects room
+settings and game starts whose rule is not selectable or cannot be presented.
 
 ## Player seats and wall placement
 
@@ -169,8 +175,8 @@ every furniture mod; a third-party integration must provide its own adapter and 
 
 The `api.table` package defines the cross-loader contract for a Mahjong table. A table is any block
 whose block entity implements `MahjongTableController`; there is no registration step. The
-controller exposes a `MahjongTableControllerState`, which the block entity creates once with its
-own `markDirty`, and a `MahjongTableFacing`.
+controller exposes a `MahjongTableControllerState`, which the block entity creates once with the
+function that marks it for saving, such as `setChanged`, and a `MahjongTableFacing`.
 
 MahjongCraft fixes the play space, not the block structure: the controller block is the layout
 origin, the tabletop is one block above it, and the 3×3 layer centred above the controller holds
@@ -205,9 +211,9 @@ match alongside the authoritative state. Switching a role for a later match does
 snapshot. Missing providers keep their original IDs. An unreadable character section disables role
 changes and is preserved verbatim, while valid match data can still be saved.
 
-The role description, storage and session/version contracts are available. World actors, room selection
-controls, native previews and history portraits are separate integration work; these contracts alone do
-not spawn a character or change the current room UI.
+These descriptions do not spawn anything themselves. World actors, room model previews and history
+portraits build on them in each Minecraft version's mod module; see
+[AI World Characters](../../../docs/contributing/minecraft-presentation.md#ai-world-characters).
 
 ## Boundaries
 
@@ -220,7 +226,10 @@ loader modules.
 It depends on [mahjong-logic](../../../mahjong-logic/README.md),
 [mahjong-ai](../../../mahjong-ai/README.md),
 [mahjong-flow-common](../../../mahjong-flow/common/README.md),
+[mahjong-flow-client](../../../mahjong-flow/client/README.md),
+[mahjong-flow-server](../../../mahjong-flow/server/README.md),
 [network DTOs](../../../mahjong-flow/network-dto/README.md),
+[persistence format](../../../mahjong-flow/persistence-format/README.md),
 coroutines, Koin, KToml, and Kotlin Serialization.
 
 ## Dependency injection
@@ -249,7 +258,6 @@ Run from the repository root with a Minecraft target selected:
 ```
 
 The module is currently configured with a JVM target.
-Its JVM tests also load recipe resources from the Minecraft 1.20.1 mod module.
 Use the [complete Minecraft target build](../README.md) to verify packaging and the loader integration;
 this focused check does not replace it.
 
@@ -275,4 +283,3 @@ and a common `TablePropKindDefinition` with the same dimensions and content vali
 
 See the [presentation conventions](../../../docs/contributing/minecraft-presentation.md#rule-owned-table-props)
 and the [Minecraft extension example](../../../example/platform/minecraft/README.md#bonus-tiles-and-table-props).
-These prop types are usable extension points; they do not add a new binary-compatibility guarantee.

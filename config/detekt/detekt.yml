@@ -121,12 +121,21 @@ mahjongcraft:
     active: true
   KDocTagSpacing:
     active: true
+  # @param and @property tags must name, order and cover every parameter of the declaration.
+  KDocParameterTags:
+    active: true
   # Arguments of calls that span several lines must be named.
   MultilineCallArgumentName:
     active: true
 
 style:
   active: true
+  # Tests use kotlin.test only; JUnit APIs tie a test to one JVM test framework.
+  ForbiddenImport:
+    active: true
+    forbiddenImports:
+      - value: 'org.junit.*'
+        reason: 'Use kotlin.test instead of JUnit APIs.'
   # Fully qualified names that an import and the simple name can replace.
   UnnecessaryFullyQualifiedName:
     active: true

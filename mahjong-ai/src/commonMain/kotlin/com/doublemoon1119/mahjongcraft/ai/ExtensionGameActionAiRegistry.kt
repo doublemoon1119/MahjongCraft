@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.ai
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiHandler
 import com.doublemoon1119.mahjongcraft.ai.api.registration.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import kotlin.reflect.KClass
-
 /**
  * 管理擴充動作型別與 AI handler 的可凍結註冊表。擴充只透過 [ExtensionGameActionAiRegistrar] 登記。
  *

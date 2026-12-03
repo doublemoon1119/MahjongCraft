@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
@@ -14,11 +16,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpd
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
@@ -26,11 +28,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticGameCommandResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAutoPlayDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
@@ -43,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -54,7 +58,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomatic
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
@@ -66,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundC
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -75,7 +79,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidatorImpl
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
@@ -88,10 +92,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlin.uuid.Uuid
 
 /**
- * 不依賴平台或測試 fixture 的單場真實 Flow 執行環境。
+ * 不依賴平台或測試 fixture 的單場 Flow 對局執行環境，用來以正式流程驗證歷史記錄與封存管線。
  *
- * 用來以真實流程驗證歷史記錄與封存管線。規則整合一律取自執行環境已完成登記的 [HeadlessHistoryRegistries]，
- * 與正式對局使用同一套登記。權威狀態、快照與事件則全部隔離，不影響正式玩家。
+ * 從已完成登記的 [HeadlessHistoryRegistries] 建立對局；使用呼叫端提供的權威儲存，另建快照儲存，不向平台送出通知。
  *
  * @property scenario 生成情境。
  * @property store 隔離權威狀態儲存。
@@ -191,7 +194,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             val winDetails = registries.winSettlementDetailResolverRegistry
             val commands = ExtensionGameCommandExecutor(
                 registry = registries.gameCommandRegistry,
-                context = ExtensionGameCommandContext(
+                context = DefaultExtensionGameCommandContext(
                     componentRegistry = registries.componentRegistry,
                     gameRepository = gameRepository,
                     moduleRegistry = moduleRegistry,
@@ -200,16 +203,6 @@ class HeadlessFlowHistoryRuntime private constructor(
                     postActionExhaustiveDrawResolverRegistry = postAction,
                     eventPublisher = gameEvents,
                     presentationPublisher = presentation,
-                    declareAndDiscardUseCase = DeclareAndDiscardUseCase(
-                        gameRepository = gameRepository,
-                        moduleRegistry = moduleRegistry,
-                        snapshotSynchronizer = synchronizer,
-                        handSortPreferenceStore = handSort,
-                        postActionExhaustiveDrawResolverRegistry = postAction,
-                        eventPublisher = gameEvents,
-                        presentationPublisher = presentation,
-                        componentRegistry = registries.componentRegistry,
-                    ),
                 ),
             )
             val clock = MonotonicClockImpl()
@@ -224,10 +217,14 @@ class HeadlessFlowHistoryRuntime private constructor(
                 availability = GameDecisionAvailabilityService(busy, timers, timerSync),
                 winHandoff = winHandoff,
                 effects = GameAbortEffects.NONE,
+                moduleRegistry = moduleRegistry,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             val ruleDecisions = registries.ruleDecisionResolverRegistry
             val ruleDecisionWins = RuleDecisionWinPresentationStager(winHandoff, winDetails)
             val beginRuleDecision = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisions, synchronizer, abort)
+            val scheduleRoundConclusionStep = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisions, synchronizer, abort)
             val router = GameActionRouter(
                 drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents, presentation, componentRegistry = registries.componentRegistry),
                 discardTileUseCase = DiscardTileUseCase(gameRepository, moduleRegistry, synchronizer, handSort, postAction, gameEvents, presentation, componentRegistry = registries.componentRegistry),
@@ -249,7 +246,6 @@ class HeadlessFlowHistoryRuntime private constructor(
             )
             val getLegal = GetLegalActionsUseCase(gameRepository, moduleRegistry)
             val ai = AiTurnDriver(
-                gameRepository = gameRepository,
                 getLegalActionsUseCase = getLegal,
                 aiStrategyRegistry = aiStrategies,
                 visibilityPolicy = aiPolicy,
@@ -262,22 +258,31 @@ class HeadlessFlowHistoryRuntime private constructor(
             val coordinator = GameFlowCoordinator(
                 gameActionRouter = router,
                 gameRepository = decisionRepository,
-                moduleRegistry = moduleRegistry,
-                winSettlementDetailResolverRegistry = winDetails,
-                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents),
-                resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
-                    gameRepository = gameRepository,
+                roundConclusionFollowUp = RoundConclusionFollowUp(
+                    gameRepository = decisionRepository,
                     moduleRegistry = moduleRegistry,
-                    resolverRegistry = registries.postReactionRoundOutcomeResolverRegistry,
-                    snapshotSynchronizer = synchronizer,
-                    winSettlementDetailResolverRegistry = winDetails,
-                ),
-                resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                    gameRepository = gameRepository,
-                    moduleRegistry = moduleRegistry,
-                    resolverRegistry = registries.winRoundContinuationResolverRegistry,
-                    snapshotSynchronizer = synchronizer,
-                    ruleDecisionResolverRegistry = ruleDecisions,
+                    declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents),
+                    resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+                        gameRepository = gameRepository,
+                        moduleRegistry = moduleRegistry,
+                        resolverRegistry = registries.postReactionRoundOutcomeResolverRegistry,
+                        snapshotSynchronizer = synchronizer,
+                        winSettlementDetailResolverRegistry = winDetails,
+                    ),
+                    resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
+                        gameRepository = gameRepository,
+                        moduleRegistry = moduleRegistry,
+                        resolution = registries.winRoundContinuationResolverRegistry,
+                        snapshotSynchronizer = synchronizer,
+                        ruleDecisionResolverRegistry = ruleDecisions,
+                    ),
+                    beginRuleDecisionUseCase = beginRuleDecision,
+                    scheduleRoundConclusionStepUseCase = scheduleRoundConclusionStep,
+                    exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation),
+                    winPresentationHandoff = winHandoff,
+                    presentationPublisher = presentation,
+                    diagnostics = GameFailureDiagnosticsReporter.NONE,
+                    failurePolicy = ExtensionFailurePolicy.Default,
                 ),
                 advanceRoundUseCase = AdvanceRoundUseCase(
                     gameRepository = gameRepository,
@@ -287,11 +292,13 @@ class HeadlessFlowHistoryRuntime private constructor(
                     eventPublisher = gameEvents,
                     presentationPublisher = presentation,
                     componentRegistry = registries.componentRegistry,
-                    beginRuleDecisionUseCase = beginRuleDecision,
+                    resolverRegistry = ruleDecisions,
+                    abortGameHandler = abort,
                     roundRandomnessSource = roundRandomnessSource,
                     absenceSettings = MatchAbsenceSettings.DISABLED,
+                    failurePolicy = ExtensionFailurePolicy.Default,
                 ),
-                returnToRoomUseCase = ReturnToRoomUseCase(store, rooms, roomEvents, presentation),
+                returnToRoomUseCase = ReturnToRoomUseCase(store, rooms, roomEvents, presentation, GameFailureDiagnosticsReporter.NONE, ExtensionFailurePolicy.Default),
                 aiTurnDriver = ai,
                 forcedAutoPlayDriver = ForcedAutoPlayDriver(
                     gameRepository = gameRepository,
@@ -299,13 +306,10 @@ class HeadlessFlowHistoryRuntime private constructor(
                 ),
                 automaticDecisionDriver = null,
                 decisionAvailabilityService = GameDecisionAvailabilityService(busy, timers, timerSync),
-                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation),
-                winPresentationHandoff = winHandoff,
-                presentationPublisher = presentation,
                 presentationBusyGate = busy,
                 abortGameUseCase = abort,
                 automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
-                ruleDecisionAiDriver = RuleDecisionAiDriver(gameRepository, moduleRegistry, ruleDecisions, aiStrategies, aiPolicy, decisionExecutor),
+                ruleDecisionAiDriver = RuleDecisionAiDriver(moduleRegistry, ruleDecisions, aiStrategies, aiPolicy, decisionExecutor),
                 advanceAutomaticRuleDecisionUseCase = AdvanceAutomaticRuleDecisionUseCase(
                     gameRepository = gameRepository,
                     moduleRegistry = moduleRegistry,
@@ -316,6 +320,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                     handSortPreferenceStore = handSort,
                 ),
                 beginRuleDecisionUseCase = beginRuleDecision,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             val start = StartGameUseCase(
                 authoritativeStateStore = store,
@@ -325,7 +330,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 eventPublisher = gameEvents,
                 presentationPublisher = presentation,
                 componentRegistry = registries.componentRegistry,
-                beginRuleDecisionUseCase = beginRuleDecision,
+                resolverRegistry = ruleDecisions,
                 roundRandomnessSource = roundRandomnessSource,
             )
             val venueId = Uuid.random()
@@ -337,7 +342,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             check(started is Outcome.Success) { "Headless history runtime failed to start game: $started" }
             val id = started.value
             val game = checkNotNull(store.getGame(id))
-            // 離線對局只經 step 逐步推進，不使用排程推進，因此作用域不會啟動任何協程。
+            // 無頭對局由 step 驅動，不使用自動推進排程。
             val advances = AutomatedAdvanceManager(
                 scope = CoroutineScope(SupervisorJob()),
                 dispatcher = Dispatchers.Unconfined,
@@ -375,6 +380,19 @@ private class MemoryRoomSnapshots : RoomSnapshotRepository {
         if (!isStillValid()) return false
         data.remove(roomId to observerId)
         return true
+    }
+
+    /** 條件成立時寫入成員與既有觀察者的房間快照。 */
+    override suspend fun setRoomSnapshotsIf(
+        roomId: Uuid,
+        recipientIds: Collection<Uuid>,
+        snapshotFor: (Uuid) -> RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Set<Uuid> {
+        if (!isStillValid()) return emptySet()
+        val recipients = recipientIds.toSet()
+        (recipients + getAllObservers(roomId)).forEach { observerId -> data[roomId to observerId] = snapshotFor(observerId) }
+        return recipients
     }
 
     /** 列出房間觀察者。 */
@@ -436,6 +454,15 @@ private class NoOpRoomEvents : RoomEventPublisher {
 
     /** 丟棄設定通知。 */
     override suspend fun publishConfigChanged(roomId: Uuid, targetPlayerId: Uuid, newConfig: MahjongRuleConfig) = Unit
+
+    /** 丟棄房間更新通知。 */
+    override suspend fun publishUpdated(room: Room, targetPlayerId: Uuid) = Unit
+
+    /** 丟棄離開者的最後房間內容。 */
+    override suspend fun publishDeparted(roomId: Uuid, departedPlayerId: Uuid, roomInstanceId: Uuid, reason: LeaveReason) = Unit
+
+    /** 丟棄解散通知。 */
+    override suspend fun publishDissolved(roomId: Uuid, targetPlayerId: Uuid) = Unit
 }
 
 /** 丟棄對局通知的無頭 adapter。 */

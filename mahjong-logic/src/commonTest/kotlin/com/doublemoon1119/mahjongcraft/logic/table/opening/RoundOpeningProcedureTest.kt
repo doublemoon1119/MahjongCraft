@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.logic.table.opening
 
+import com.doublemoon1119.mahjongcraft.logic.table.opening.internal.SingleRollOpeningProcedure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
-
 /** 驗證開局程序的單輪預設與不可變輸入契約。 */
 class RoundOpeningProcedureTest {
     /** 用於建立程序輸入的固定玩家清單。 */

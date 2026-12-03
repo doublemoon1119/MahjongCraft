@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.ShowcasePalette
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcasePalette
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 
 /** 所有日麻役滿展示定義。標題 key 與貼圖都放在日麻專屬的命名下，越前面的役滿優先序越高。 */
 internal fun riichiWinCelebrationShowcases(): List<WinCelebrationShowcaseDefinition> = YAKUMAN_SHOWCASES.mapIndexed { index, showcase ->

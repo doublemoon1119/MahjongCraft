@@ -3,20 +3,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchStartedEvent
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.MatchEndPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.RulePublicEventMarker
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RoundComplet
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RoundSettledListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RuleResultsResolvedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
@@ -184,7 +185,7 @@ class GameEventDeliveryTest {
         val session = delivery.startSession()
         val facts = startFacts().copy(
             previousGame = game,
-            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted("test:completed", game.tableState.players.associate { it.id to it.score }))),
+            facts = listOf(HistoryEventDraft(null, HistoryFact.MatchCompleted("test:completed", game.tableState.players.associate { it.id to it.score }, bundledMatchRanks(game.tableState)))),
         )
         delivery.onCommitted(session, 1, facts) { internalCalls++ }
         assertEquals(0, internalCalls)
@@ -259,7 +260,7 @@ class GameEventDeliveryTest {
             previousGame = game,
             facts = startFacts().facts + listOf(
                 HistoryEventDraft(null, HistoryFact.WinSettled(outcomeId = "test:win", winDetails = emptyList())),
-                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap())),
+                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = bundledMatchRanks(game.tableState))),
             ),
         )
         val session = delivery.startSession()
@@ -311,7 +312,7 @@ class GameEventDeliveryTest {
             previousGame = game,
             facts = startFacts().facts + listOf(
                 HistoryEventDraft(null, HistoryFact.WinSettled(outcomeId = "test:win", winDetails = emptyList())),
-                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap())),
+                HistoryEventDraft(null, HistoryFact.MatchCompleted(reasonId = "test:completed", finalScoresByPlayerId = emptyMap(), finalRanksByPlayerId = bundledMatchRanks(game.tableState))),
             ),
         )
         val session = delivery.startSession()
@@ -345,6 +346,29 @@ class GameEventDeliveryTest {
         assertSame(assertNotNull(publicBatch), internalBatch)
     }
 
+    /** 交易內的和牌詳情無法取得時，公開事件照常交付，但這筆交易不交給內建成果。 */
+    @Test
+    fun `unavailable win details suppress only built in processing for that batch`() {
+        val scheduler = ManualScheduler()
+        var delivered = false
+        var builtInCalled = false
+        val delivery = delivery(scheduler, endpoint { _, _ -> delivered = true })
+        val session = delivery.startSession()
+        val facts = startFacts()
+
+        delivery.onCommitted(
+            sessionId = session,
+            sequence = 1,
+            facts = facts.copy(facts = facts.facts.map { it.copy(extensionDataUnavailable = true) }),
+            onBatchDelivered = { builtInCalled = true },
+        )
+        delivery.onReleased(session, 1)
+        scheduler.runNext()
+
+        assertTrue(delivered)
+        assertFalse(builtInCalled)
+    }
+
     /** 可隔離的第三方監聽失敗，不會阻擋同筆交易的內建成果接收端。 */
     @Test
     fun `listener failure does not block the built in consumer`() {
@@ -365,6 +389,27 @@ class GameEventDeliveryTest {
         scheduler.runNext()
         assertEquals(1, reporter.listenerFailures)
         assertEquals(1, calls)
+    }
+
+    /** 回報監聽者失敗時回報器本身丟出取消例外，只略過這次回報，下一位監聽者照常收到事件。 */
+    @Test
+    fun `a reporter cancellation while reporting a listener failure does not stop later listeners`() {
+        val scheduler = ManualScheduler()
+        var laterListenerCalled = false
+        val endpoint = MahjongCraftEvent.create<MatchStartedListener>().also {
+            it.register(MatchStartedListener { _, _ -> error("extension listener failed") })
+            it.register(MatchStartedListener { _, _ -> laterListenerCalled = true })
+        }
+        val reporter = RecordingReporter(listenerFailureReportThrows = CancellationException("reporter cancelled"))
+        val delivery = delivery(scheduler, endpoint, reporter = reporter)
+        val session = delivery.startSession()
+
+        delivery.onCommitted(sessionId = session, sequence = 1, facts = startFacts(), onBatchDelivered = {})
+        delivery.onReleased(session, 1)
+        scheduler.runNext()
+
+        assertEquals(1, reporter.listenerFailures)
+        assertTrue(laterListenerCalled)
     }
 
     /** 內建處理丟出取消例外時只記錄失敗，公開批次監聽者與後續批次照常收到。 */
@@ -771,7 +816,11 @@ class GameEventDeliveryTest {
      * @param locations 提供桌子位置的測試來源。
      * @param reporter 收集交付診斷的測試回報器。
      * @param failurePolicy 判斷監聽者失敗能否隔離的規則。
+     * @param roundSettled 本局結算監聽端點。
+     * @param matchEnded 終局監聽端點。
+     * @param eventBatchCommitted 整批事件提交監聽端點。
      * @param ruleResultsResolved 規則結果監聽端點。
+     * @param projector 把已提交的對局事實轉成事件的投影器。
      * @return 配置完成的事件交付器。
      */
     private fun delivery(
@@ -880,7 +929,9 @@ class GameEventDeliveryTest {
     }
 
     /** 記錄交付過程發生的位置缺漏與 listener 失敗。 */
-    private class RecordingReporter : GameEventDeliveryReporter {
+    private class RecordingReporter(
+        private val listenerFailureReportThrows: Throwable? = null,
+    ) : GameEventDeliveryReporter {
         /** 找不到位置的事件。 */
         val missingLocations = mutableListOf<Pair<Uuid, Uuid>>()
 
@@ -917,6 +968,7 @@ class GameEventDeliveryTest {
         ) {
             listenerFailures++
             failedEvents += event
+            listenerFailureReportThrows?.let { throw it }
         }
 
         override fun batchListenerFailed(

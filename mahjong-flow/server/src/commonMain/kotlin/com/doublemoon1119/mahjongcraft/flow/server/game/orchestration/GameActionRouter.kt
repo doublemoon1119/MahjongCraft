@@ -71,7 +71,7 @@ class GameActionRouter(
             reactionId = command.reactionId,
             selectedTileIds = command.selectedTileIds,
         )
-        is GameCommand.RespondToRobbing -> respondToRobbingUseCase(gameId, playerId, command.action)
+        is GameCommand.RespondToRobbing -> respondToRobbingUseCase(gameId, playerId, command.action, command.reactionId)
         is GameCommand.DeclareExhaustiveDraw ->
             declareAbortiveDrawUseCase(gameId, playerId, command.reason)
     }

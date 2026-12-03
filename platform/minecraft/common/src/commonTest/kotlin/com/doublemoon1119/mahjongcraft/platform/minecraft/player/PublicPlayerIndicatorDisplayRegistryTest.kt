@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplayDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-
 /** 驗證公開 indicator 顯示 registry 的 namespaced ID 與凍結契約。 */
 class PublicPlayerIndicatorDisplayRegistryTest {
     /** 可查回已登記顯示，且 freeze 後禁止新登記。 */

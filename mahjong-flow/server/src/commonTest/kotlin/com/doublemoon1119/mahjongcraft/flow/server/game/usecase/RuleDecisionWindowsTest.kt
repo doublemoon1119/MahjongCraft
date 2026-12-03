@@ -1,23 +1,25 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -68,6 +70,67 @@ class RuleDecisionWindowsTest {
         assertEquals(outcome, advanced.ruleDecisionWin)
         assertNull(advanced.pendingRuleDecision)
         assertEquals(winner.score + SCORE, advanced.tableState.players.first { it.id == winner.id }.score)
+    }
+
+    /** 一般流局結算前的選擇直接成立和牌時，同一筆寫入移除排定的一般流局結算，由結束本局的流程接手。 */
+    @Test
+    fun `a win before the exhaustive draw settlement replaces the scheduled settlement`() {
+        val beforeDraw = PendingRuleDecision.open(step = decision.step, timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW)
+
+        val advanced = RuleDecisionWindows.advance(
+            game = game.copy(pendingRuleDecision = beforeDraw, pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
+            decision = beforeDraw,
+            resolution = winningResolution(nextStep = null),
+            module = module,
+            resolverRegistry = RuleDecisionResolverRegistry(),
+            sortsHand = { false },
+        )
+
+        assertNull(advanced.pendingTransition)
+        assertNull(advanced.pendingRuleDecision)
+        assertEquals(outcome, advanced.ruleDecisionWin)
+    }
+
+    /** 結算前的選擇沒有結束本局時，排定的一般流局結算保留到視窗關閉後接續。 */
+    @Test
+    fun `a choice that keeps the round keeps the scheduled settlement`() {
+        val beforeDraw = PendingRuleDecision.open(step = decision.step, timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW)
+
+        val advanced = RuleDecisionWindows.advance(
+            game = game.copy(pendingRuleDecision = beforeDraw, pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
+            decision = beforeDraw,
+            resolution = RuleDecisionResolution(game.tableState, nextStep = null),
+            module = module,
+            resolverRegistry = RuleDecisionResolverRegistry(),
+            sortsHand = { false },
+        )
+
+        assertEquals(PendingGameTransition.SettleExhaustiveDraw, advanced.pendingTransition)
+        assertNull(advanced.pendingRuleDecision)
+    }
+
+    /** 排定一般流局結算時，選擇已結束本局卻仍要求下一步，結束本局的流程無法接手，應以契約錯誤拒絕。 */
+    @Test
+    fun `a choice that ends the round before the draw settlement cannot ask for another step`() {
+        val beforeDraw = PendingRuleDecision.open(step = decision.step, timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW)
+        val nextStep = RuleDecisionStep(
+            stepId = "test:next",
+            stepIndex = 1,
+            inputSpecsByPlayerId = mapOf(winner.id to RuleDecisionInputSpec.Confirmation),
+            timeSource = RuleDecisionTimeSource.ACTION_TIME,
+        )
+        val endedRound = game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winner.id))))
+
+        assertFailsWith<RuleContractViolationException> {
+            RuleDecisionWindows.advance(
+                game = game.copy(pendingRuleDecision = beforeDraw, pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
+                decision = beforeDraw,
+                resolution = RuleDecisionResolution(endedRound, nextStep = nextStep),
+                module = module,
+                resolverRegistry = RuleDecisionResolverRegistry(),
+                sortsHand = { false },
+            )
+        }
     }
 
     /** 和牌成立後仍要求下一個選擇步驟時，結束本局的流程無法接手，應以契約錯誤拒絕。 */

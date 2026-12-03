@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
 import kotlin.uuid.Uuid
 
 /**

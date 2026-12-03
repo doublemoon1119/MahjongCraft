@@ -2,16 +2,22 @@ package com.doublemoon1119.mahjongcraft.buildlogic
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.file.FileCollection
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
+import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.dsl.KotlinBaseExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+import java.io.File
 
 /**
  * 為明確指定範圍的模組啟用 Kotlin 公開 API 的 ABI 檢查。
  *
- * 每個套用此 convention 的模組都必須在 `publicApiAbi` 列出要保證的型別。
- * 外掛不會把所有 `api` 套件自動視為穩定介面。
+ * - 每個套用此 convention 的模組都必須在 `publicApiAbi` 列出要保證的型別。外掛不會把所有 `api` 套件自動視為穩定介面。
+ * - 名稱在 `internal` 子套件中的型別一律不受保護，即使所在套件被整個納入。
+ * - `check` 另外執行 `verifyPublicApiReferences`：受保護的簽章只能引用受保護的型別。
  */
 class PublicApiAbiPlugin : Plugin<Project> {
     /**
@@ -24,12 +30,82 @@ class PublicApiAbiPlugin : Plugin<Project> {
 
         pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
             configurePublicApiAbi(publicApiAbi)
+            registerPublicApiReferenceCheck {
+                extensions.getByType<KotlinMultiplatformExtension>().targets.getByName("jvm").compilations.getByName("main").output.classesDirs
+            }
         }
         pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
             configurePublicApiAbi(publicApiAbi)
+            registerPublicApiReferenceCheck {
+                extensions.getByType<KotlinJvmProjectExtension>().target.compilations.getByName("main").output.classesDirs
+            }
         }
     }
 }
+
+/**
+ * 註冊公開 API 引用檢查並接到 `check`。
+ *
+ * @param mainClasses 取得主要程式 class 檔目錄；在任務設定時才呼叫，build script 宣告的 Kotlin target 已經建立。
+ */
+private fun Project.registerPublicApiReferenceCheck(mainClasses: () -> FileCollection) {
+    val verify = tasks.register("verifyPublicApiReferences", VerifyPublicApiReferencesTask::class.java) {
+        group = "verification"
+        description = "Verifies that protected public API signatures reference only protected types."
+        ownAbiDumps.from(fileTree(layout.projectDirectory.dir(ABI_DUMP_DIRECTORY)) { include("*.api") })
+        allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
+        classesDirectories.from(provider { mainClasses() })
+        referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
+    }
+    tasks.named("check").configure { dependsOn(verify) }
+}
+
+/**
+ * 範例模組註冊公開 API 使用檢查並接到 `check`；其他模組不做任何事。
+ *
+ * @param mainClasses 取得主要程式 class 檔目錄；在任務設定時才呼叫，build script 宣告的 Kotlin target 已經建立。
+ */
+internal fun Project.registerExamplePublicApiUsageCheck(mainClasses: () -> FileCollection) {
+    if (!projectDir.toPath().startsWith(rootProject.rootDir.toPath().resolve(EXAMPLE_DIRECTORY))) return
+    val verify = tasks.register("verifyPublicApiUsage", VerifyPublicApiUsageTask::class.java) {
+        group = "verification"
+        description = "Verifies that example code uses only MahjongCraft types protected as public API."
+        allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
+        classesDirectories.from(provider { mainClasses() })
+        referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
+        allowedPackagePrefixes.set(listOf(EXAMPLE_PACKAGE_PREFIX))
+    }
+    tasks.named("check").configure { dependsOn(verify) }
+}
+
+/**
+ * 可能有 ABI 基準的模組目錄：目前載入的所有 project，以及所有平台 target 與範例的模組，不受目前選擇的 target 影響。
+ *
+ * @return 模組目錄。
+ */
+internal fun Project.abiDumpModuleDirectories(): Set<File> {
+    val root = rootProject.rootDir
+    val targets = PlatformTargetCatalog.loadAll(root)
+    return buildSet {
+        rootProject.allprojects.mapTo(this) { it.projectDir }
+        targets.flatMap { it.modules + it.exampleModules }.mapTo(this) { root.resolve(it) }
+    }
+}
+
+/** 一律不承諾的 `internal` 子套件：MahjongCraft 模組之間共用、但不給擴充使用的公開型別放在這裡。 */
+private const val INTERNAL_PACKAGES = "**.internal.**"
+
+/** ABI 基準所在的資料夾，相對於模組目錄。 */
+private const val ABI_DUMP_DIRECTORY = "api"
+
+/** 範例模組所在的資料夾，相對於 root project。 */
+private const val EXAMPLE_DIRECTORY = "example"
+
+/** 範例自己的套件，以 `/` 分隔。 */
+private const val EXAMPLE_PACKAGE_PREFIX = "com/doublemoon1119/mahjongcraft/example/"
+
+/** 公開 API 引用檢查比對的型別名稱前綴。 */
+private const val PUBLIC_API_REFERENCE_PREFIX = "com/doublemoon1119/mahjongcraft/"
 
 /**
  * 將明確列出的公開型別範圍接到 Kotlin ABI 驗證。
@@ -51,6 +127,16 @@ private fun Project.configurePublicApiAbi(extension: PublicApiAbiExtension) {
                                 "publicApiAbi.includedNames must not contain blank ABI filters"
                             }
                             names.toSet()
+                        },
+                    )
+                }
+                exclude {
+                    byNames.set(
+                        extension.excludedNames.map { names ->
+                            require(names.none { it.isBlank() }) {
+                                "publicApiAbi.excludedNames must not contain blank ABI filters"
+                            }
+                            names.toSet() + INTERNAL_PACKAGES
                         },
                     )
                 }

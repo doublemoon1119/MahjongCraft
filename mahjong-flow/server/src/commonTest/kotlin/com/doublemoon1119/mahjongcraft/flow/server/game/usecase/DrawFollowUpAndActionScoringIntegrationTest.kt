@@ -3,10 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.event.ActionsPerformedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedActionKind
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStep
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
@@ -18,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWr
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
@@ -44,7 +47,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.ActionScoringPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
-import com.doublemoon1119.mahjongcraft.logic.module.NoOpActionScoringPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.internal.NoOpActionScoringPolicy
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -53,17 +57,19 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpDecision
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
-import com.doublemoon1119.mahjongcraft.logic.table.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
@@ -525,34 +531,46 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         assertEquals(table, fixture.repository.getTableState(fixture.gameId))
     }
 
-    /** 搶花依一炮多響設定判定流局、規則卻沒有提供流局原因時視為規則錯誤，不會照常移出並補牌。 */
+    /** 兩家都能搶花時都拿到選項，兩家都宣告後才依一炮多響設定流局，花沒有移出。 */
     @Test
-    fun `a multi ron abortive draw without a reason stops a set aside`() = runTest {
-        val behavior = TestBehavior(omitsMultiRonAbortiveDrawReason = true)
+    fun `a multi ron abortive draw on a set aside waits for the declarations`() = runTest {
+        val behavior = TestBehavior()
         val fixture = Fixture(behavior)
         behavior.robbingPlayerIds += setOf(fixture.southId, fixture.westId)
-        val table = fixture.table(wall = listOf(tile(FLOWER), tile(ORDINARY)), config = ABORTIVE_DRAW_CONFIG)
-        fixture.repository.setTableState(table)
+        val flower = tile(FLOWER)
+        fixture.repository.setTableState(fixture.table(wall = listOf(flower, tile(ORDINARY)), config = ABORTIVE_DRAW_CONFIG))
 
-        assertFailsWith<RuleContractViolationException> { fixture.draw(fixture.gameId, fixture.drawerId) }
+        assertIs<Outcome.Success<Unit>>(fixture.draw(fixture.gameId, fixture.drawerId))
+        assertEquals(setOf(fixture.southId, fixture.westId), assertNotNull(fixture.repository.getTableState(fixture.gameId)!!.pendingRobbingReaction).eligiblePlayerIds)
+        assertIs<Outcome.Success<Unit>>(fixture.respondToRobbing(fixture.gameId, fixture.southId, GameAction.Ron(flower.id)))
+        assertNotNull(fixture.repository.getTableState(fixture.gameId)!!.pendingRobbingReaction)
+        assertIs<Outcome.Success<Unit>>(fixture.respondToRobbing(fixture.gameId, fixture.westId, GameAction.Ron(flower.id)))
 
-        assertEquals(table, fixture.repository.getTableState(fixture.gameId))
+        val ended = assertNotNull(fixture.repository.getTableState(fixture.gameId))
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)), ended.turnPhase)
+        assertEquals(flower, ended.players.first { it.id == fixture.drawerId }.hand.lastDrawn)
+        assertEquals(List(ended.players.size) { INITIAL_SCORE }, ended.players.map { it.score })
     }
 
-    /** 搶槓依一炮多響設定判定流局、規則卻沒有提供流局原因時視為規則錯誤，不會照常開槓並補牌。 */
+    /** 兩家都能搶槓、設定為流局時，兩家都選擇不搶就照常開槓，不會流局。 */
     @Test
-    fun `a multi ron abortive draw without a reason stops a kan`() = runTest {
-        val behavior = TestBehavior(omitsMultiRonAbortiveDrawReason = true, robsKans = true)
+    fun `passing every robbing option completes a kan under an abortive multi ron policy`() = runTest {
+        val behavior = TestBehavior(robsKans = true)
         val fixture = Fixture(behavior)
         behavior.robbingPlayerIds += setOf(fixture.southId, fixture.westId)
         val hand = Hand(tiles = List(3) { tile(KAN_TILE) } + fillers(9), lastDrawn = tile(KAN_TILE))
-        val table = fixture.table(drawerHand = hand, wall = listOf(tile(ORDINARY), tile(ORDINARY)), config = ABORTIVE_DRAW_CONFIG)
-        fixture.repository.setTableState(table)
+        fixture.repository.setTableState(fixture.table(drawerHand = hand, wall = listOf(tile(ORDINARY), tile(ORDINARY)), config = ABORTIVE_DRAW_CONFIG))
         val kan = fixture.legalClosedKan()
 
-        assertFailsWith<RuleContractViolationException> { fixture.kan(fixture.gameId, fixture.drawerId, kan.type, kan.tileId) }
+        assertIs<Outcome.Success<Unit>>(fixture.kan(fixture.gameId, fixture.drawerId, kan.type, kan.tileId))
+        assertEquals(setOf(fixture.southId, fixture.westId), assertNotNull(fixture.repository.getTableState(fixture.gameId)!!.pendingRobbingReaction).eligiblePlayerIds)
+        assertIs<Outcome.Success<Unit>>(fixture.respondToRobbing(fixture.gameId, fixture.southId, GameAction.Pass))
+        assertIs<Outcome.Success<Unit>>(fixture.respondToRobbing(fixture.gameId, fixture.westId, GameAction.Pass))
 
-        assertEquals(table, fixture.repository.getTableState(fixture.gameId))
+        val state = assertNotNull(fixture.repository.getTableState(fixture.gameId))
+        assertNull(state.pendingRobbingReaction)
+        assertEquals(TurnPhase.AwaitingAction, state.turnPhase)
+        assertEquals(1, fixture.drawer().hand.melds.size)
     }
 
     /**
@@ -593,7 +611,6 @@ class DrawFollowUpAndActionScoringIntegrationTest {
      * @property replacementCount 每次補牌從牌山尾端補的張數。
      * @property robbableTileIds 可以被搶的花。空集合代表每張花都可以搶。
      * @property robsKans [robbingPlayerIds] 是否也可以搶槓。
-     * @property omitsMultiRonAbortiveDrawReason 一炮多響判定流局時是否違規不提供流局原因。
      * @property setsAsideOldestFlower 是否違規移出手上最早的花，而不是摸牌位上的花。
      * @property changesSetAsideFace 是否違規把要移出的牌換成另一種牌面。
      * @property askedSources 依詢問順序記錄的牌與來源。
@@ -610,7 +627,6 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val replacementCount: Int = 1,
         val robbableTileIds: MutableSet<Uuid> = mutableSetOf(),
         val robsKans: Boolean = false,
-        val omitsMultiRonAbortiveDrawReason: Boolean = false,
         val setsAsideOldestFlower: Boolean = false,
         val changesSetAsideFace: Boolean = false,
         val askedSources: MutableList<Pair<Uuid, DrawSource>> = mutableListOf(),
@@ -664,7 +680,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val declareSetAside = DeclareTileSetAsideUseCase(repository, modules, snapshots, events, presentation, componentRegistry = registries.componentRegistry)
 
         /** 正式搶和回應用例。 */
-        val respondToRobbing = RespondToRobbingUseCase(
+        private val respondToRobbingUseCase = RespondToRobbingUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
             snapshotSynchronizer = snapshots,
@@ -672,9 +688,23 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             presentationPublisher = presentation,
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply { freeze() },
-
+            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { freeze() },
             componentRegistry = registries.componentRegistry,
+        )
+
+        /**
+         * 以目前搶和視窗的識別碼提交回應。
+         *
+         * @param gameId 測試對局。
+         * @param playerId 提交回應的玩家。
+         * @param action 提交的回應。
+         * @return 用例的執行結果。
+         */
+        suspend fun respondToRobbing(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> = respondToRobbingUseCase(
+            gameId = gameId,
+            playerId = playerId,
+            action = action,
+            reactionId = repository.getTableState(gameId)?.pendingRobbingReaction?.id ?: Uuid.random(),
         )
 
         /** 正式捨牌反應用例。 */
@@ -687,9 +717,8 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             presentationPublisher = presentation,
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply { freeze() },
+            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { freeze() },
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
-
             componentRegistry = registries.componentRegistry,
         )
 
@@ -843,8 +872,6 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             }
             SupplementalDrawDecision.Completed(replacements, wall, candidate.reservedWallTiles, ComponentPatch())
         }
-
-        override fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason? = if (behavior.omitsMultiRonAbortiveDrawReason) null else delegate.resolveMultiRonAbortiveDraw()
 
         override fun createActionScoringPolicy(): ActionScoringPolicy = behavior.scoring?.let { scoring -> ActionScoringPolicy(scoring) } ?: NoOpActionScoringPolicy
 

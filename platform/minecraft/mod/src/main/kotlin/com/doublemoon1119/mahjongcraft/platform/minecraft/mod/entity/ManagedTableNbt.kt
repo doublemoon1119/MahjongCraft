@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import kotlin.uuid.Uuid
@@ -15,7 +16,7 @@ object ManagedTableNbt {
     fun read(nbt: CompoundTag): Uuid? {
         if (!nbt.contains(NBT_KEY_MANAGED_TABLE_ID, Tag.TAG_STRING.toInt())) return null
         return try {
-            Uuid.parse(nbt.getString(NBT_KEY_MANAGED_TABLE_ID))
+            parseCanonicalUuid(nbt.getString(NBT_KEY_MANAGED_TABLE_ID))
         } catch (_: IllegalArgumentException) {
             null
         }

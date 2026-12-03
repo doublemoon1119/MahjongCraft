@@ -1,15 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -407,6 +407,7 @@ class OrphanedTableCleanupServiceTest {
      *
      * @param policy 測試使用的缺失桌子清理政策。
      * @param recordHistory 是否啟用歷史記錄資格以驗證待寫事件與終止狀態。
+     * @param roomSnapshots 保存房間快照的 repository，供測試確認清理後快照已移除。
      */
     private class Fixture(
         policy: OrphanedTablePolicy,
@@ -493,6 +494,13 @@ class OrphanedTableCleanupServiceTest {
             isStillValid: () -> Boolean,
         ): Boolean = error("test snapshot removal failure")
 
+        override suspend fun setRoomSnapshotsIf(
+            roomId: Uuid,
+            recipientIds: Collection<Uuid>,
+            snapshotFor: (Uuid) -> RoomSnapshot,
+            isStillValid: () -> Boolean,
+        ): Set<Uuid> = delegate.setRoomSnapshotsIf(roomId, recipientIds, snapshotFor, isStillValid)
+
         override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = delegate.getAllObservers(roomId)
 
         override suspend fun clearAll() = delegate.clearAll()
@@ -520,6 +528,13 @@ class OrphanedTableCleanupServiceTest {
             delegate.removeSnapshot(roomId, observerId)
             return true
         }
+
+        override suspend fun setRoomSnapshotsIf(
+            roomId: Uuid,
+            recipientIds: Collection<Uuid>,
+            snapshotFor: (Uuid) -> RoomSnapshot,
+            isStillValid: () -> Boolean,
+        ): Set<Uuid> = delegate.setRoomSnapshotsIf(roomId, recipientIds, snapshotFor, isStillValid)
 
         override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = delegate.getAllObservers(roomId)
 

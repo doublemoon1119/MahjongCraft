@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -33,8 +33,8 @@ class DebugScriptedAiStrategy(
     override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand = when (context.phase) {
         AiDecisionPhase.RespondingToDiscard ->
             context.discardReactionCommands.firstOrNull { winsFirst && it.action is GameAction.Ron }
-                ?: GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.discardReactionId))
-        AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass)
+                ?: GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.reactionId))
+        AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(GameAction.Pass, checkNotNull(context.reactionId))
         AiDecisionPhase.OwnTurn -> decideOwnTurn(context)
     }
 

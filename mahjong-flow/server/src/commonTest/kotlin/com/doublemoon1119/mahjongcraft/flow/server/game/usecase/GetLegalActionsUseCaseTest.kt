@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
@@ -165,7 +165,7 @@ class GetLegalActionsUseCaseTest {
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(),
             currentPlayerIndex = 0,
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId), id = Uuid.random()),
         )
         fixtures.gameRepo.setTableState(table)
 
@@ -201,6 +201,7 @@ class GetLegalActionsUseCaseTest {
                 robbedTile = robbedWhiteTile,
                 eligiblePlayerIds = setOf(robberId),
                 responses = mapOf(robberId to GameAction.Pass),
+                id = Uuid.random(),
             ),
         )
         fixtures.gameRepo.setTableState(table)

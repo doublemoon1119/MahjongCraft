@@ -24,6 +24,7 @@ import kotlin.time.Duration.Companion.seconds
  * @property maxPolls 單次監看最多送出的狀態查詢次數。小於 1 時仍查詢一次。
  * @property responseTimeout 單次查詢等待上限。
  * @property now 判斷查詢冷卻的單調時間來源。
+ * @property requestGate 讓查詢遵守伺服器公布的最短間隔。null 時不等待。
  */
 internal class HistoryArchiveStatusController(
     private val transport: HistoryArchiveStatusTransport,

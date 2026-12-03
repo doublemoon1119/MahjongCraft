@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MatchSettlementPlayerSnapshot
@@ -10,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.cameraFaci
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BUILT_IN_MATCH_SETTLEMENT_TEMPLATE_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
@@ -32,10 +33,10 @@ import kotlin.uuid.Uuid
  * 與回合結算共用視覺語言，但以冠軍為主角的 client-only 終局頒獎面板。
  *
  * @param context Minecraft renderer factory 提供的 client context。
- * @param templates 提供內建與擴充頒獎面板模板。
- * @param portraitRenderer 繪製玩家頭像。
- * @param playerNames 依桌子及玩家 ID 解析顯示名稱。
- * @param configStore 提供終局頒獎面板的可見性設定。
+ * @property templates 提供內建與擴充頒獎面板模板。
+ * @property portraitRenderer 繪製玩家頭像。
+ * @property playerNames 依桌子及玩家 ID 解析顯示名稱。
+ * @property configStore 提供終局頒獎面板的可見性設定。
  */
 class MatchSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -291,7 +292,7 @@ class MatchSettlementPresentationEntityRenderer(
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) = portraitRenderer.render(
-        playerId = Uuid.parse(player.playerId),
+        playerId = parseCanonicalUuid(player.playerId),
         isAi = player.isAi,
         x = x,
         y = y,

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.mojang.blaze3d.systems.RenderSystem
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -88,4 +89,19 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
         /** 分隔線的高度。 */
         const val SEPARATOR_HEIGHT: Int = 2
     }
+
+    /**
+     * 視窗大小改變時重建畫面。重建前先以 [endPointerDrags] 結束依舊版面開始的拖曳，下一次按下滑鼠才開始新的拖曳。
+     *
+     * @param client 遊戲用戶端。
+     * @param width 新的畫面寬度。
+     * @param height 新的畫面高度。
+     */
+    override fun resize(client: Minecraft, width: Int, height: Int) {
+        endPointerDrags()
+        super.resize(client, width, height)
+    }
+
+    /** 結束進行中的拖曳，例如捲軸或場景的拖曳。預設沒有拖曳可結束，有拖曳狀態的畫面覆寫這個方法。 */
+    protected open fun endPointerDrags() = Unit
 }

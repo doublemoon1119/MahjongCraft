@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigFieldDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -87,6 +87,18 @@ class RoomSettingsDraftTest {
         draft.updateField(ruleDecisionSecondsField(), GameConfigPresentationValue.IntegerValue(30))
         assertFalse(draft.canApply(authoritative, FULL_ROOM))
         assertFalse(draft.canUndo(authoritative))
+    }
+
+    /** 欄位編輯器不接受的值即使 updater 照收，也標記為無效、草稿不變，與伺服器的檢查一致。 */
+    @Test
+    fun `marks the field invalid when the editor rejects a value the updater accepts`() {
+        val draft = RoomSettingsDraft()
+        draft.beginIfAbsent(AUTHORITATIVE)
+
+        draft.updateField(acceptingMultipleField(), GameConfigPresentationValue.IntegerValue(150))
+
+        assertTrue(draft.isFieldInvalid(MULTIPLE_FIELD_ID))
+        assertEquals(AUTHORITATIVE, draft.config)
     }
 
     /** updater 拋例外時欄位標記為無效、草稿不變，Apply 與 Done 停用。 */
@@ -376,6 +388,9 @@ class RoomSettingsDraftTest {
         /** 一定會被 updater 拒絕的欄位 ID。 */
         const val REJECTING_FIELD_ID = "mahjongcraft:rejecting"
 
+        /** 只接受 100 倍數的測試欄位識別碼。 */
+        const val MULTIPLE_FIELD_ID = "mahjongcraft:multiple"
+
         /**
          * 依規則選擇秒數建立權威設定。
          *
@@ -444,6 +459,22 @@ class RoomSettingsDraftTest {
             isEditable = true,
             read = { GameConfigPresentationValue.IntegerValue(0) },
             update = { _, _ -> error("always rejects") },
+        )
+
+        /**
+         * 建立編輯器只接受 100 倍數、updater 卻照收任何值的測試欄位。
+         *
+         * @return 用於驗證草稿依編輯器規格檢查的欄位定義。
+         */
+        fun acceptingMultipleField(): GameConfigFieldDefinition = GameConfigFieldDefinition(
+            id = MULTIPLE_FIELD_ID,
+            categoryId = "mahjongcraft:flow",
+            nameTranslationKey = "test.name",
+            descriptionTranslationKey = "test.description",
+            editor = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 1_000, multipleOf = 100),
+            isEditable = true,
+            read = { GameConfigPresentationValue.IntegerValue(0) },
+            update = { config, _ -> config.copy(flowConfig = config.flowConfig.copy(spectatingPolicy = SpectatingPolicy.DISABLED)) },
         )
     }
 }

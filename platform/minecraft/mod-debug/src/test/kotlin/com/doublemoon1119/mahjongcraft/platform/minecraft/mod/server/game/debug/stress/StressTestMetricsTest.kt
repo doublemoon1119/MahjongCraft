@@ -72,6 +72,20 @@ class StressTestMetricsTest {
         assertEquals(lines[0].split(",").size, lines[1].split(",").size)
     }
 
+    /** 關閉後再寫入不做事，重複關閉也不做事；已寫入的列保留在檔案中。 */
+    @Test
+    fun `time series file ignores writes after it is closed`() {
+        val path = createTempDirectory("mahjongcraft-stress-series-closed-").resolve("series.csv")
+        val file = StressTimeSeriesFile.create(path, "mahjongcraft:riichi/history_scenario/east", StressTestPace.REALTIME, StressHistoryMode.OFF)
+        file.append(sampleRow())
+
+        file.close()
+        file.append(sampleRow())
+        file.close()
+
+        assertEquals(listOf(STRESS_TIME_SERIES_HEADER, EXPECTED_ROW), path.readLines())
+    }
+
     /** 測試用的一列時間序列。 */
     private fun sampleRow() = StressTimeSeriesRow(
         elapsedSeconds = 61.5,

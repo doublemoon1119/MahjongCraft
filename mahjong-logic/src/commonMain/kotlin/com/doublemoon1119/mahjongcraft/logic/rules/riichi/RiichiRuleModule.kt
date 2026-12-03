@@ -303,10 +303,8 @@ class RiichiRuleModule(
         reason: ExhaustiveDrawReason,
     ): List<RevealedHandSettlement> = riichiAbortiveDrawRevealedHands(tableState, declarerId, reason)
 
-    /**
-     * 多家和判定為流局時，日本麻將對應的具體流局原因固定為三家和了。
-     */
-    override fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason = RiichiExhaustiveDrawReason.SanchaHou
+    /** 三家宣告時為三家和了，兩家宣告時為雙響流局。 */
+    override fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason = RiichiExhaustiveDrawReason.forMultiRonAbort(declaredPlayerCount)
 
     /**
      * 四風連打：日麻慣稱的途中流局——第一巡、四名玩家的第一張捨牌皆為同一種風牌、且無人鳴牌反應。

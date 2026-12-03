@@ -1,3 +1,38 @@
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter {
+	public abstract fun toDomain (Ljava/lang/Object;)Ljava/lang/Object;
+	public abstract fun toDto (Ljava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoDefinition {
+	public fun <init> (Lkotlin/reflect/KClass;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lkotlin/reflect/KClass;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public final fun component1 ()Lkotlin/reflect/KClass;
+	public final fun component2 ()Lkotlin/reflect/KClass;
+	public final fun component3 ()Lkotlinx/serialization/KSerializer;
+	public final fun component4 ()Lkotlin/jvm/functions/Function2;
+	public final fun component5 ()Lkotlin/jvm/functions/Function2;
+	public final fun copy (Lkotlin/reflect/KClass;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoDefinition;Lkotlin/reflect/KClass;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDomainClass ()Lkotlin/reflect/KClass;
+	public final fun getDtoClass ()Lkotlin/reflect/KClass;
+	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
+	public final fun getToDomain ()Lkotlin/jvm/functions/Function2;
+	public final fun getToDto ()Lkotlin/jvm/functions/Function2;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter {
+	public abstract fun getComponentViews ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/component/ComponentViewNetworkConverter;
+	public abstract fun getExhaustiveDrawReason ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter;
+	public abstract fun getExtensionGameAction ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter;
+	public abstract fun getExtensionGameCommand ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter;
+	public abstract fun getGameLength ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter;
+	public abstract fun getRuleConfig ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter;
+	public abstract fun getScoreConfig ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoConverter;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/ComponentViewNetworkRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/component/ComponentViewNetworkDefinition;)V
@@ -5,7 +40,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto
 
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/DtoRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
-	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/registry/DtoDefinition;)V
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/DtoDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/NetworkDtoRegistrars {
@@ -16,5 +51,123 @@ public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto
 	public abstract fun getGameLength ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/DtoRegistrar;
 	public abstract fun getRuleConfig ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/DtoRegistrar;
 	public abstract fun getScoreConfig ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/DtoRegistrar;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/component/BuiltInComponentViewNetworkKt {
+	public static final fun registerBuiltInComponentViewNetworkDtos (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/registration/ComponentViewNetworkRegistrar;)V
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/component/ComponentViewDto {
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/component/ComponentViewNetworkConverter {
+	public abstract fun decode (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
+	public abstract fun encode (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;)Ljava/util/List;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/component/ComponentViewNetworkDefinition {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun getDtoClass ()Lkotlin/reflect/KClass;
+	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
+	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
+	public final fun getToValue ()Lkotlin/jvm/functions/Function1;
+	public final fun getViewType ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExhaustiveDrawReasonDto {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExhaustiveDrawReasonMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExhaustiveDrawReasonDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExhaustiveDrawReasonDto;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameActionDto {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameActionMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameActionDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/logic/base/ExtensionGameAction;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/base/ExtensionGameAction;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameActionDto;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameCommandDto {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameCommandMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameCommandDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ExtensionGameCommand;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ExtensionGameCommand;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ExtensionGameCommandDto;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/GameLengthDto {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/GameLengthMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/GameLengthDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/logic/config/GameLength;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/config/GameLength;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/GameLengthDto;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/MahjongRuleConfigDto {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/MahjongRuleConfigMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MahjongRuleConfigDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MahjongRuleConfigDto;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto$Companion;
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDoubleRonResolution ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public final fun getTripleRonResolution ()Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;)Lcom/doublemoon1119/mahjongcraft/logic/config/MultiRonPolicy;
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;)Lcom/doublemoon1119/mahjongcraft/logic/config/RonResolution;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/config/MultiRonPolicy;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/MultiRonPolicyDto;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/config/RonResolution;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto : java/lang/Enum {
+	public static final field ABORTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public static final field ALL_WINNERS Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto$Companion;
+	public static final field NEAREST_WINNER Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/RonResolutionDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ScoreConfigDto {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/network/dto/rule/ScoreConfigMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ScoreConfigDto;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/logic/config/ScoreConfig;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/config/ScoreConfig;Lcom/doublemoon1119/mahjongcraft/flow/network/dto/api/extension/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/flow/network/dto/rule/ScoreConfigDto;
 }
 

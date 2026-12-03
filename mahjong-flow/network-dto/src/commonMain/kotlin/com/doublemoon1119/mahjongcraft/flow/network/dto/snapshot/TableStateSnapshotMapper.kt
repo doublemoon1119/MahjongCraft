@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
@@ -41,22 +42,22 @@ fun TableStateSnapshot.toDto(registries: NetworkDtoConverter): TableStateSnapsho
  * @return 轉換後的資料。
  */
 fun TableStateSnapshotDto.toDomain(registries: NetworkDtoConverter): TableStateSnapshot = TableStateSnapshot(
-    id = Uuid.parse(id),
+    id = parseCanonicalUuid(id),
     componentViews = registries.componentViews.decode(componentViews),
     players = players.map { it.toDomain(registries) },
     config = config.toDomain(registries),
     tileWall = tileWall.toDomain(registries),
-    dealerPlayerId = Uuid.parse(dealerPlayerId),
+    dealerPlayerId = parseCanonicalUuid(dealerPlayerId),
     prevalentWind = prevalentWind.toDomain(),
     roundNumber = roundNumber,
     roundPosition = roundPosition.toDomain(),
     comboCount = comboCount,
     currentPlayerIndex = currentPlayerIndex,
-    finishedPlayerIds = finishedPlayerIds.map(Uuid::parse).toSet(),
+    finishedPlayerIds = finishedPlayerIds.map(::parseCanonicalUuid).toSet(),
     physicalWallLayout = physicalWallLayout?.toDomain(),
     openingDiceRolls = openingDiceRolls.map { it.toDomain() },
-    publicTileIds = publicTileIds.map(Uuid::parse).toSet(),
-    publicEvidenceTileIds = publicEvidenceTileIds.map(Uuid::parse).toSet(),
+    publicTileIds = publicTileIds.map(::parseCanonicalUuid).toSet(),
+    publicEvidenceTileIds = publicEvidenceTileIds.map(::parseCanonicalUuid).toSet(),
     tilePoseStates = tilePoseStates.map { it.toDomain() },
-    latestDiscardTileId = latestDiscardTileId?.let(Uuid::parse),
+    latestDiscardTileId = latestDiscardTileId?.let(::parseCanonicalUuid),
 )

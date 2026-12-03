@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.registration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandHandlerDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
 
 /** 擴充登記擴充命令的處理方式時取得的登記介面。查詢、執行與凍結由 MahjongCraft 進行。 */
 interface ExtensionGameCommandExecutorRegistrar {

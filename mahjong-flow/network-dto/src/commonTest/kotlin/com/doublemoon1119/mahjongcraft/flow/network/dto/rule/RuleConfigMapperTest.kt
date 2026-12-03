@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.rule
 
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.toRiichiDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.toDomain
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
-
 /** 驗證規則設定的網路 DTO 帶著另一種規則的對局長度時，以參數錯誤拒絕，不讓型別轉換例外外洩。 */
 class RuleConfigMapperTest {
     private val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }

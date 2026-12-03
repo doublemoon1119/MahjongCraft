@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcaseVisualLayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.BOB_HEIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.BOB_SPEED
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.ELYTRA_APPEAR_TICK
@@ -30,8 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setLight
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setNormal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setUv
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.ShowcaseVisualLayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
@@ -66,9 +66,9 @@ import kotlin.math.sqrt
  * 繪製持久化役種 showcase：逐牌收束波紋、微幅抖動、鞘翅與懸浮煙火起飛、弧形展示翼及徽記光場。
  *
  * @param context Minecraft renderer factory 提供的 client context。
- * @param showcaseRegistry 解析各翼演出定義與標題資訊。
- * @param tileFaceRenderer 為展示牌面繪製共用標籤。
- * @param tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
+ * @property showcaseRegistry 解析各翼演出定義與標題資訊。
+ * @property tileFaceRenderer 為展示牌面繪製共用標籤。
+ * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  */
 class WinCelebrationShowcaseEntityRenderer(
     context: EntityRendererProvider.Context,

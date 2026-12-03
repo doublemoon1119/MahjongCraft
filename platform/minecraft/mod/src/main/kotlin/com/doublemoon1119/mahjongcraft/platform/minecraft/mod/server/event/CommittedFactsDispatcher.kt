@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjectionReporter
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventProjector
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjectionReporter
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -32,7 +33,7 @@ import kotlin.uuid.Uuid
  * @property locations 由記憶體位置索引提供事件產生當下的桌子位置。
  * @property reporter 回報事件交付失敗的診斷元件。
  * @property exclusions 由 debug 流程共用的場次排除名單。
- * @property failurePolicy 判斷第三方事件監聽者丟出的失敗能否隔離。
+ * @property failurePolicy 判斷第三方事件監聽者與事件投影丟出的失敗能否隔離。
  * @property markerResolvers 與 extension bootstrap 共用的規則公開標記 registry。
  */
 @OptIn(ExperimentalAtomicApi::class)
@@ -52,8 +53,14 @@ class CommittedFactsDispatcher(
     /** 目前有效 server session。舊 listener 即使稍後回呼也會被此身份檢查拒絕。 */
     private val activeSession = AtomicReference<Session?>(null)
 
+    /** 保護 session 的發布、停止與撤除狀態。 */
+    private val lifecycleLock = Any()
+
+    /** 所屬存檔是否已經撤除。撤除後不再發布 session。只在持有 [lifecycleLock] 時讀寫。 */
+    private var retired = false
+
     /**
-     * 啟動指定 Minecraft server 的遊戲事件分派。
+     * 為指定伺服器啟動遊戲事件分派，事件交付排到伺服器主執行緒。重新啟動時先停止原本的 session；所屬存檔已撤除時不發布新 session。
      *
      * @param server 要接收事件交付工作的 Minecraft server。
      */
@@ -112,7 +119,7 @@ class CommittedFactsDispatcher(
         val listener = object : CommittedFactsListener {
             override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
                 if (activeSession.load() !== session || exclusions.contains(facts.matchId)) return
-                runCatching {
+                try {
                     delivery.onCommitted(
                         sessionId = sessionId,
                         sequence = sequence,
@@ -121,7 +128,9 @@ class CommittedFactsDispatcher(
                             achievementService.consume(batch) { activeSession.load() === session }
                         },
                     )
-                }.onFailure { cause ->
+                } catch (cause: Throwable) {
+                    // 事件投影會呼叫規則擴充；不可隔離的失敗（例如嚴重錯誤）原樣往外傳。
+                    if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                     logger.warn(
                         "Dispatching game events failed for match {} at venue {}",
                         facts.matchId,
@@ -137,29 +146,47 @@ class CommittedFactsDispatcher(
             }
         }
         session = Session(sessionId, delivery)
-        activeSession.store(session)
-        serverProvider?.let { provider ->
-            GameEventContexts.install(provider) { context ->
-                activeSession.load() === session && delivery.belongsToSession(context, sessionId)
+        synchronized(lifecycleLock) {
+            if (retired) {
+                delivery.stopSession(sessionId)
+                return
             }
+            session.contextBinding = serverProvider?.let { provider ->
+                GameEventContexts.install(provider) { context ->
+                    activeSession.load() === session && delivery.belongsToSession(context, sessionId)
+                }
+            }
+            activeSession.store(session)
+            store.setCommittedFactsListener(listener)
         }
-        store.setCommittedFactsListener(listener)
     }
 
     /**
      * 停止目前 server session，解除 store 接收者並捨棄尚未交付的事件。
-     * 舊事件的情境與排程工作不會轉交給下一個 server。
+     *
+     * - 舊事件的情境與排程工作不會轉交給下一個 server；已排入但尚未交付的批次失效。
+     * - 只解除這個 session 自己安裝的事件情境綁定，之後別的 session 安裝的綁定不受影響。
+     * - 可從任何執行緒呼叫，可重複呼叫。
      */
-    fun stopSession() {
-        val session = activeSession.exchange(null) ?: return
+    fun stopSession() = synchronized(lifecycleLock) {
+        val session = activeSession.exchange(null) ?: return@synchronized
         store.setCommittedFactsListener(CommittedFactsListener.NONE)
         session.delivery.stopSession(session.sessionId)
-        GameEventContexts.clear()
+        session.contextBinding?.let(GameEventContexts::clear)
         exclusions.clear()
     }
 
     /**
-     * 一個不可變的 session 交付上下文。
+     * 所屬存檔撤除時呼叫：停止目前的 session，之後的啟動也不再發布 session。與發布互斥，撤除後不會留下或覆蓋程序層的事件情境綁定。
+     * 可從任何執行緒呼叫，可重複呼叫。
+     */
+    fun retire() {
+        synchronized(lifecycleLock) { retired = true }
+        stopSession()
+    }
+
+    /**
+     * 一個 session 的交付上下文。
      *
      * @property sessionId 此 session 的唯一識別碼。
      * @property delivery 此 session 的事件交付器。
@@ -167,5 +194,9 @@ class CommittedFactsDispatcher(
     private class Session(
         val sessionId: Uuid,
         val delivery: GameEventDelivery,
-    )
+    ) {
+        /** 這個 session 安裝的事件情境綁定。測試入口沒有提供伺服器時為 null。 */
+        @Volatile
+        var contextBinding: GameEventContexts.Binding? = null
+    }
 }

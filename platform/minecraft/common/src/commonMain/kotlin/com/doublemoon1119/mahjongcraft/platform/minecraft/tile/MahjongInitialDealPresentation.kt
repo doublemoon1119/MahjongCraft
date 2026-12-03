@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import kotlin.uuid.Uuid
 
@@ -28,8 +28,8 @@ import kotlin.uuid.Uuid
  * @property extraLeadDelayTicks 每張牌的動畫佇列最前面多等待的 tick 數，等牌牆掉落與擲骰動畫播完才發牌。
  *   - 折算進每一張牌自己的佇列（一個 `AnimationStep.WaitUntil` step），不在外層延遲呼叫。
  *   - 外層延遲撐不過伺服器重啟，掛在 entity 自己身上的佇列才可以，見 `AnimatedMahjongEntity` KDoc。
- * @property hasPhysicalWall 本局是否先建立實體牌牆。
  * @property tilePoseStates 規則要求的逐張手牌姿態，發牌落位時套用。
+ * @property hasPhysicalWall 本局是否先建立實體牌牆。
  */
 data class MahjongInitialDealPresentation(
     val tableId: Uuid,

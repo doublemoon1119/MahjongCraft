@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSourceDefinition
 
 /** 擴充登記房間成員外觀來源時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RoomMemberAppearanceSourceRegistrar {

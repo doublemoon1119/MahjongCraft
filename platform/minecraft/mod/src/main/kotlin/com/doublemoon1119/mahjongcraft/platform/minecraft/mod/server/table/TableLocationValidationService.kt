@@ -1,11 +1,15 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.DimensionChunkKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
@@ -30,6 +34,7 @@ import net.minecraft.server.level.ServerLevel
  * @property tileWallPresenter 清理牌牆呈現。
  * @property playerAreaPresenter 清理所有正式管理中的牌，包含手牌、副露與牌河。
  * @property tablePropPresenter 清理桌面規則物件。
+ * @property tablePropRefreshQueue 桌子載入後排入重新建立桌面規則物件的請求。
  */
 class TableLocationValidationService(
     private val locations: TableLocationRegistry,
@@ -43,6 +48,12 @@ class TableLocationValidationService(
 ) {
     /** 回報相同 UUID 移動與位置驗證結果。 */
     private val logger = mahjongCraftLogger(TableLocationValidationService::class)
+
+    /**
+     * 判斷世界中這個區塊目前是否載入。測試在登記事件與開始 session 之前替換它，以控制區塊狀態，不需要建立真的區塊；
+     * 正式執行不替換。
+     */
+    internal var isChunkLoaded: (ServerLevel, Int, Int) -> Boolean = { world, chunkX, chunkZ -> world.chunkSource.hasChunk(chunkX, chunkZ) }
 
     /** 目前允許處理延遲工作的 server session。 */
     private var activeServer: MinecraftServer? = null
@@ -62,10 +73,12 @@ class TableLocationValidationService(
      * @param events 登記事件用的伺服器事件來源。
      */
     fun registerEvents(events: ServerEvents) {
-        events.onBlockEntityLoad { blockEntity, world ->
+        // 載入事件只排入待驗證的佇列，在早期（權威資料載入前）也收；消費時再確認 session、區塊與桌子。
+        val collecting = events.withEntryKind(WorldEntryKind.COLLECT)
+        collecting.onBlockEntityLoad { blockEntity, world ->
             if (MahjongTableLookup.of(blockEntity) != null) nextTableLoads.add(PendingTableLoad(world, blockEntity.blockPos))
         }
-        events.onChunkLoad { world, chunk ->
+        collecting.onChunkLoad { world, chunk ->
             validationQueue.enqueueChunk(world, chunk.pos.x, chunk.pos.z)
         }
         events.onServerTickEnd(::onEndServerTick)
@@ -215,7 +228,7 @@ class TableLocationValidationService(
      * @return 世界仍屬於作用中的伺服器且 chunk 已載入時為 true。
      */
     private fun isUsable(world: ServerLevel, chunkX: Int, chunkZ: Int): Boolean = world.server === activeServer &&
-        world.chunkSource.hasChunk(chunkX, chunkZ)
+        isChunkLoaded(world, chunkX, chunkZ)
 
     /**
      * 定點確認位置上是 UUID 符合索引的麻將桌控制點。內建桌另外確認整個結構完整。

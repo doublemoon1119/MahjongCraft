@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.base.toPublicFaceView
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toPublicFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext

@@ -267,7 +267,7 @@ interface MinecraftMahjongExtension {
     fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) = Unit
 
     /**
-     * 登記第三方房間成員外觀來源。完整 entity factory 留待 SeatActorProvider 階段。
+     * 登記第三方房間成員外觀來源。來源只描述外觀，不生成實體；世界角色由各 Minecraft 版本的 `NativeMahjongExtension` 登記。
      *
      * @param registry 房間成員外觀來源 registry。
      */

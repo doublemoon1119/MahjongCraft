@@ -1,14 +1,18 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
@@ -31,13 +35,32 @@ class AutomaticControlSnapshotPacketSender(
     private val moduleRegistry: MahjongModuleRegistry,
     private val json: NetworkJson,
 ) : AutomaticControlSnapshotSender {
-    override suspend fun send(gameId: Uuid, playerId: Uuid) {
+    override suspend fun send(gameId: Uuid, playerId: Uuid) = send(gameId, playerId) { serverHolder.findPlayer(playerId) }
+
+    override suspend fun sendTo(reply: PlayerReplyTarget, gameId: Uuid) = send(gameId, reply.playerId, reply::currentPlayer)
+
+    override suspend fun clearFor(reply: PlayerReplyTarget) {
+        reply.send { player ->
+            // 送出當下以同一份權威快照確認這位玩家不在任何對局中才清除；等待期間開始或加入的對局不會被清掉。
+            val inGame = stateStore.state.value.games.values.any { game -> game.tableState.players.any { it.id == reply.playerId } }
+            if (!inGame) MahjongChannels.automaticControlSnapshot.sendTo(player, json, null)
+        }
+    }
+
+    /**
+     * 建立並送出玩家自己的快照。
+     *
+     * @param gameId 權威對局 UUID。
+     * @param playerId 接收快照的玩家 UUID。
+     * @param recipient 在主執行緒取得收件玩家；找不到時不送。
+     */
+    private suspend fun send(gameId: Uuid, playerId: Uuid, recipient: () -> ServerPlayer?) {
         val ticket = tableStateDelivery.capture(gameId) ?: return
         tableStateDelivery.prepareAndSend(
             ticket = ticket,
             prepare = {
                 if (memberships.getVenueId(playerId) != gameId) return@prepareAndSend null
-                val player = serverHolder.findPlayer(playerId) ?: return@prepareAndSend null
+                val player = recipient() ?: return@prepareAndSend null
                 val game = stateStore.state.value.games[gameId] ?: return@prepareAndSend null
                 if (game.tableState.players.none { it.id == playerId }) return@prepareAndSend null
                 val snapshot = if (game.isMatchOver) {

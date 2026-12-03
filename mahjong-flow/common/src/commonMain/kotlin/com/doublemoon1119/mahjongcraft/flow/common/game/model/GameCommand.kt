@@ -71,8 +71,9 @@ sealed interface GameCommand {
      * 回應搶和反應視窗的規則中立命令。
      *
      * @property action 對目前搶和反應視窗採取的動作。
+     * @property reactionId 此命令回應的搶和視窗識別碼。
      */
-    data class RespondToRobbing(val action: GameAction) : GameCommand
+    data class RespondToRobbing(val action: GameAction, val reactionId: Uuid) : GameCommand
 
     /**
      * 以具體原因宣告途中流局的命令。

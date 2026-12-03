@@ -1,13 +1,21 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** [TablePropPresentation] 的中央區域與內容驗證。 */
 class TablePropLayoutTest {
     /** 中央物件的配置可重現，完整邊界位於共用區域內。 */

@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.hasPendingReaction
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -61,6 +64,7 @@ class TurnWindowsTest {
             declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, drawn.id, emptyList()),
             robbedTile = drawn,
             eligiblePlayerIds = setOf(otherId),
+            id = Uuid.random(),
         )
         listOf(
             table().copy(turnPhase = TurnPhase.AwaitingDiscardReaction(pendingDiscard)),

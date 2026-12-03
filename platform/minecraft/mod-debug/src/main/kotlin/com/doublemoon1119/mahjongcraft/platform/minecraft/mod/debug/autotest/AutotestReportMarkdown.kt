@@ -36,6 +36,18 @@ internal fun autotestReportMarkdown(report: AutotestReport): String = buildStrin
             appendLine("Sounds:")
             step.sounds.forEach { appendLine("- ${it.atMillis} ms `${it.soundId}`") }
         }
+        if (step.timings.isNotEmpty()) {
+            appendLine()
+            appendLine("Timings:")
+            step.timings.forEach { timing ->
+                appendLine("- ${timing.name}: ${timing.values.entries.joinToString { (key, value) -> "$key $value" }}")
+            }
+        }
+        if (step.replays.isNotEmpty()) {
+            appendLine()
+            appendLine("Replays:")
+            step.replays.forEach { appendLine("- `${it.rule}` match ${it.matchIndex}: ${it.transactionCount} transactions, sha256 `${it.sha256}` ([${it.file}](${it.file}))") }
+        }
         step.error?.let {
             appendLine()
             appendLine("Error:")

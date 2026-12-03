@@ -87,8 +87,10 @@ Rules provide additional markers through `GameEventPublicMarkerResolver`, regist
 after states and an explicit winner or match-end context. It must be synchronous, read-only, reentrant
 and fast: projection runs inside the authoritative lock. Do not perform I/O, query repositories, send
 messages or grant achievements. Missing resolvers produce empty markers. An isolatable failure discards
-that call's markers and reports a diagnostic without discarding the core event. Cancellation and fatal
-failures are not converted to empty markers.
+that call's markers and reports a diagnostic without discarding the core event. The resolver is called
+synchronously, so a cancellation exception it throws is isolated the same way. Fatal failures are not
+converted to empty markers: they propagate out of the transaction notification, and the committed state
+is not rolled back.
 
 The resolver also supplies `resolvePrevalentWindId` when a rule uses a public prevalent wind. Without
 an explicit value, `roundContext.prevalentWindId` is `null`; a default wind in internal table state
@@ -135,7 +137,11 @@ markers, including riichi and ippatsu on natural yakuman wins.
 Generic and rule-specific outcomes are combined before granting. A rule-specific resolver failure
 suppresses all built-in achievements for that transaction while public delivery continues. A marker
 or public round-context projection failure also suppresses the transaction's built-in achievements,
-so missing data cannot silently produce partial awards. Core events still reach external listeners.
+so missing data cannot silently produce partial awards. The same applies when a rule's win detail
+resolver fails: the win still settles, and the failed winner's details are empty in the history, the
+settlement screen and events. Each winner is resolved separately, so in a multiple ron the other winners
+keep their details. Any failed winner means the transaction grants no built-in achievements. Core events
+still reach external listeners.
 An absent optional marker resolver is not a projection failure. There is no facts-based achievement
 bridge or separate private delivery for transactions without public events.
 

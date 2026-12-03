@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import kotlin.uuid.Uuid
@@ -14,6 +14,13 @@ class RoomRepositoryImpl(
     private val store: AuthoritativeStateStore,
 ) : RoomRepository {
     override suspend fun getRoom(id: Uuid): Room? = store.getRoom(id)
+
+    override fun getPublishedRoom(id: Uuid): Room? = store.state.value.rooms[id]
+
+    override fun getPublishedVenue(venueId: Uuid): PublishedVenue {
+        val state = store.state.value
+        return PublishedVenue(room = state.rooms[venueId], gameParticipantIds = state.games[venueId]?.roomPlayerIds)
+    }
 
     override suspend fun setRoom(room: Room) = store.update { state ->
         AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit)

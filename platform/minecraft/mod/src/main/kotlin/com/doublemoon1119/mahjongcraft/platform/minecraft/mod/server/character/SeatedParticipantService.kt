@@ -1,19 +1,20 @@
-@file:OptIn(ExperimentalAtomicApi::class)
+@file:OptIn(MahjongCraftInternalApi::class, ExperimentalAtomicApi::class)
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinExternalRoomParticipantUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
@@ -30,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPlayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.RoomStartSeating
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
@@ -103,6 +105,15 @@ internal class SeatedParticipantService(
     /** 每次只允許一份收斂工作。 */
     private val activeScan = AtomicReference<Any?>(null)
 
+    /** 保護空席查詢的安裝、解除與撤除狀態。 */
+    private val roomQueryLock = Any()
+
+    /** 這個服務安裝的空席查詢登記。沒有安裝時為 null。只在持有 [roomQueryLock] 時讀寫。 */
+    private var roomQuery: MahjongRooms.Registration? = null
+
+    /** 所屬存檔是否已經撤除。撤除後不再安裝查詢。只在持有 [roomQueryLock] 時讀寫。 */
+    private var retired = false
+
     /** 停止 session 時取消仍在等待權威交易的掃描。 */
     private var scanJob: Job? = null
 
@@ -143,7 +154,8 @@ internal class SeatedParticipantService(
     fun registerEvents(events: ServerEvents) {
         events.onStartTracking { entity, _ -> refreshTrackedPreview(entity) }
         events.onStopTracking { entity, _ -> refreshTrackedPreview(entity) }
-        events.onEntityUnload { entity, world ->
+        // 只把確認離開者記在記憶體，下一次掃描才結算；停止期間也收。
+        events.withEntryKind(WorldEntryKind.CLEANUP).onEntityUnload { entity, world ->
             if (server !== world.server || !ParticipantRemovalPolicy.isConfirmedDeparture(entity.removalReason)) return@onEntityUnload
             val state = persistence.characterSnapshot() ?: return@onEntityUnload
             val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())
@@ -191,12 +203,14 @@ internal class SeatedParticipantService(
     fun startSession(current: MinecraftServer) {
         stopSession()
         server = current
-        MahjongRooms.install(::findVacancies)
+        synchronized(roomQueryLock) {
+            if (!retired) roomQuery = MahjongRooms.install(::findVacancies)
+        }
     }
 
     /** 停止接收工作並清除前一世界的查詢與診斷，不移動實體。 */
     fun stopSession() {
-        MahjongRooms.install(null)
+        revokeRoomQuery()
         server = null
         scanJob?.cancel()
         scanJob = null
@@ -206,6 +220,21 @@ internal class SeatedParticipantService(
         queryBudget.reset()
         querying = false
         reported.clear()
+    }
+
+    /** 解除這個服務安裝的空席查詢，之後別的服務安裝的查詢不受影響。可從任何執行緒呼叫，可重複呼叫。 */
+    private fun revokeRoomQuery() = synchronized(roomQueryLock) {
+        roomQuery?.let(MahjongRooms::uninstall)
+        roomQuery = null
+    }
+
+    /**
+     * 所屬存檔撤除時呼叫：解除安裝的空席查詢，之後的 [startSession] 也不再安裝。與安裝互斥，撤除後不會留下或覆蓋程序層的查詢。
+     * 可從任何執行緒呼叫，可重複呼叫。
+     */
+    fun retire() = synchronized(roomQueryLock) {
+        retired = true
+        revokeRoomQuery()
     }
 
     /**

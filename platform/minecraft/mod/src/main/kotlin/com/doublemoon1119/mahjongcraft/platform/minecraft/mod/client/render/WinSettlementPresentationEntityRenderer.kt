@@ -2,7 +2,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAlignment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationAnimationEffect
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationContainerStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
@@ -14,13 +27,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.cameraFaci
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTemplateKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.EntryEmphasis
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExtensionPresentationField
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationAlignment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationAnimationEffect
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationContainerStyle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationFieldId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver.Companion.anchorOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver.Companion.arrange
@@ -29,16 +35,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.Presentatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver.Companion.unweighted
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationNodeSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTextMeasurer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTimelineAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ScoreRankingAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.StandardWinSettlementLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TILE_BACK_PREVIEW_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.backAppearance
 import com.mojang.blaze3d.vertex.PoseStack
@@ -58,14 +59,14 @@ import kotlin.uuid.Uuid
  * 逐位贏家詳情與最終共用排行的 client-only billboard renderer。
  *
  * @param context Minecraft renderer factory 提供的 client context。
- * @param templateRegistry 提供贏家詳情版面模板與欄位 provider。
- * @param portraitRenderer 繪製玩家頭像。
- * @param tileFaceRenderer 繪製版面中的牌張。
- * @param playerNames 依桌子與玩家 ID 解析顯示名稱。
- * @param configStore 提供胡牌結算面板可見性設定。
- * @param indicatorTextResolver 解析排名中的付款原因指示器文字與顏色。
- * @param tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
- * @param tileAssets 查詢牌面樣式指定的牌身與牌背外觀。
+ * @property templateRegistry 提供贏家詳情版面模板與欄位 provider。
+ * @property portraitRenderer 繪製玩家頭像。
+ * @property tileFaceRenderer 繪製版面中的牌張。
+ * @property playerNames 依桌子與玩家 ID 解析顯示名稱。
+ * @property configStore 提供胡牌結算面板可見性設定。
+ * @property indicatorTextResolver 解析排名中的付款原因指示器文字與顏色。
+ * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
+ * @property tileAssets 查詢牌面樣式指定的牌身與牌背外觀。
  */
 class WinSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -620,7 +621,7 @@ class WinSettlementPresentationEntityRenderer(
         consumers: MultiBufferSource,
         size: Float = PresentationLayoutSolver.FACE_SIZE,
     ) = portraitRenderer.render(
-        playerId = Uuid.parse(playerId),
+        playerId = parseCanonicalUuid(playerId),
         isAi = isAi,
         x = x,
         y = y,
@@ -862,7 +863,7 @@ class WinSettlementPresentationEntityRenderer(
      *
      * @return 含玩家、分數與名次變化的動畫資料。
      */
-    private fun WinSettlementRankingSnapshot.toRankingPlayer() = ScoreRankingPlayer(Uuid.parse(playerId), seatIndex, isAi, previousScore, currentScore, previousRank, currentRank)
+    private fun WinSettlementRankingSnapshot.toRankingPlayer() = ScoreRankingPlayer(parseCanonicalUuid(playerId), seatIndex, isAi, previousScore, currentScore, previousRank, currentRank)
 
     /**
      * 依目前結算所屬桌子解析玩家顯示名稱。
@@ -903,6 +904,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param alpha 牌面透明度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供牌面頂點緩衝。
+     * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun renderTile(
         asset: String,

@@ -37,7 +37,7 @@ mixin = "0.8.5"
 mixinextras = "0.5.4"
 
 # 開發執行時可選載入的相容測試模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得；
-# ModMenu 同時是 ModMenu 整合的編譯依賴，但不打包。
+# ModMenu 與 Iris 同時是編譯依賴（ModMenu 整合與光影陰影 pass 的檢查），但不打包。
 mod-menu = "11.0.5"
 # Iris 使用 1.8.8，而不是給 1.21.1 的較新版 1.8.14-beta.1。
 # 原因：1.8.14 有一個 mixin 只寫了目標方法的名稱，沒寫參數型別；開發執行時 Fabric Loader 處理這個 mixin 會當掉。

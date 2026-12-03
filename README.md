@@ -58,10 +58,7 @@ The Kotlin Multiplatform modules currently declare only the JVM target.
 ## 📄 License
 
 MahjongCraft is available under the [MIT License](LICENSE), except for files explicitly identified
-in an applicable notice file:
-
-- `NOTICE.txt`
-- `notice.txt` inside Minecraft resource folders, where file names must be lowercase
+in a `notice.txt` inside a Minecraft resource folder, where file names must be lowercase.
 
 ## 💬 Support
 

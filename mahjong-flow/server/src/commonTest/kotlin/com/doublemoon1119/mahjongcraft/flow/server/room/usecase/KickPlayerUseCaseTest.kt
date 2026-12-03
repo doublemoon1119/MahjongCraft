@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -64,10 +65,12 @@ class KickPlayerUseCaseTest {
 
         // Assert: 檢查通知服務
         assertEquals(
-            expected = LeaveReason.Kicked,
-            actual = service.getLeaveReason(roomId, targetId, targetId),
-            message = "The kicked player should receive Kicked reason via notification service.",
+            expected = listOf(FakeRoomEventPublisher.Departure(roomId, targetId, room.admission.instanceId, LeaveReason.Kicked)),
+            actual = service.departures,
+            message = "The kicked player should receive a final view with the Kicked reason.",
         )
+        assertEquals(LeaveReason.Kicked, service.getLeaveReason(roomId, hostId, targetId))
+        assertNull(service.getLeaveReason(roomId, targetId, targetId))
     }
 
     /**

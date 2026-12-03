@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -88,6 +89,23 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val saved = fixtures.gameRepository.getGame(game.id)
         assertEquals(5L, saved?.automaticControlRevision)
         assertEquals(enabledIds, saved?.enabledAutomaticControlIdsByPlayerId?.get(playerId))
+    }
+
+    /** revision 已用完時這次更新失敗，不繞回也不改動已保存的對局。 */
+    @Test
+    fun `an exhausted revision fails the change without mutation`() = runTest {
+        val fixtures = Fixtures()
+        val (game, playerId) = fixtures.createGame(automaticControlRevision = Long.MAX_VALUE)
+
+        assertFailsWith<IllegalStateException> {
+            fixtures.useCase(
+                gameId = game.id,
+                playerId = playerId,
+                expectedRevision = Long.MAX_VALUE,
+                enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN),
+            )
+        }
+        assertEquals(game, fixtures.gameRepository.getGame(game.id))
     }
 
     /** 等值提交應接受但不製造新的 revision。 */

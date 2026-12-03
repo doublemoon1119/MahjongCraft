@@ -3,14 +3,15 @@ package com.doublemoon1119.mahjongcraft.bundled
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutorRegistry
@@ -18,10 +19,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
@@ -29,7 +31,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -42,7 +44,7 @@ class BundledMahjongExtensionsTest {
     fun `bundled extensions register each rule under its own source`() {
         val registries = registries()
 
-        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries, builtIn = builtIn(registries), failurePolicy = ExtensionFailurePolicy.Default)
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries, builtIn = BuiltInMahjongExtension(), failurePolicy = ExtensionFailurePolicy.Default)
 
         assertEquals(listOf(null, BundledRiichiExtension.id, BundledTaiwanExtension.id), sources.map { it.extensionId })
         assertTrue(sources.first().ids("mahjongcraft:rule_module").isEmpty(), "Core registrations must not carry any bundled rule")
@@ -59,7 +61,7 @@ class BundledMahjongExtensionsTest {
     @Test
     fun `riichi integrations stay with riichi and taiwan registers only its own formats`() {
         val registries = registries()
-        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries, builtIn = builtIn(registries), failurePolicy = ExtensionFailurePolicy.Default)
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries, builtIn = BuiltInMahjongExtension(), failurePolicy = ExtensionFailurePolicy.Default)
         val riichi = sources[1]
         val taiwan = sources[2]
 
@@ -102,6 +104,8 @@ class BundledMahjongExtensionsTest {
     private fun registries(): CoreExtensionRegistries {
         val moduleRegistry = MahjongModuleRegistryImpl()
         val componentRegistry = ComponentRegistryImpl()
+        val gameActionAiRegistry = ExtensionGameActionAiRegistry(moduleRegistry)
+        val opponentModelRegistry = OpponentModelRegistry()
         return CoreExtensionRegistries(
             moduleRegistry = moduleRegistry,
             tileTypeRegistry = TileTypeRegistryImpl(),
@@ -109,29 +113,24 @@ class BundledMahjongExtensionsTest {
             networkRegistries = DefaultNetworkDtoRegistries(),
             persistenceRegistries = emptyPersistenceRegistries(),
             winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(),
-            gameActionAiRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
-            aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY),
-            opponentModelRegistry = OpponentModelRegistry(),
+            gameActionAiRegistry = gameActionAiRegistry,
+            aiStrategyRegistry = MahjongAiStrategyRegistryImpl(
+                defaultKey = RandomAiStrategy.KEY,
+                services = RegisteredAiStrategyServices(
+                    moduleRegistry = moduleRegistry,
+                    extensionActionRegistry = gameActionAiRegistry,
+                    opponentModelRegistry = opponentModelRegistry,
+                ),
+            ),
+            opponentModelRegistry = opponentModelRegistry,
             gameActionCommandFactoryRegistry = ExtensionGameActionCommandFactoryRegistry(),
             gameCommandRegistry = ExtensionGameCommandExecutorRegistry(),
             postReactionRoundOutcomeResolverRegistry = PostReactionRoundOutcomeResolverRegistry(),
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry(),
             ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
             winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
-            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(componentRegistry),
+            winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
             gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
         )
     }
-
-    /**
-     * 建立與正式啟動相同的規則中立整合。
-     *
-     * @param registries 本次測試共用的登記集合。
-     * @return 使用相同登記集合的內建整合。
-     */
-    private fun builtIn(registries: CoreExtensionRegistries): BuiltInMahjongExtension = BuiltInMahjongExtension(
-        moduleRegistry = registries.moduleRegistry,
-        extensionActionRegistry = registries.gameActionAiRegistry,
-        opponentModelRegistry = registries.opponentModelRegistry,
-    )
 }

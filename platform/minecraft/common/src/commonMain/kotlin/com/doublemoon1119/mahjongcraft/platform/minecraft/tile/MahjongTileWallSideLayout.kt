@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongTableSide
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 
 /**
  * 已解析的邏輯牌牆面與桌子局部側面的對應，不依玩家人數推算牌牆面數。
@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeat
  * 固定桌邊基準的 `0`、`1`、`2`、`3` 分別是局部南、東、北、西。莊家基準則由莊家實際桌邊起算。
  * 所有方向最後仍隨桌子朝向轉成世界方向，不是世界固定南北。
  *
- * @param sides 各邏輯面的桌邊。由建立入口複製與驗證。
+ * @property sides 各邏輯面的桌邊。由建立入口複製與驗證。
  */
 class MahjongTileWallSideLayout private constructor(private val sides: List<MahjongTableSide>) {
     /** 這份配置包含的牌牆面數。 */

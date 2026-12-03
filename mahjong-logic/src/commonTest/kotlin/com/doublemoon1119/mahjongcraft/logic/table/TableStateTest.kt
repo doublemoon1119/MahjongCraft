@@ -208,6 +208,48 @@ class TableStateTest {
         assertEquals(0, reset.comboCount)
     }
 
+    /** 本場數只能在 0 到上限之間；已達上限時無法再連莊或延續本場。 */
+    @Test
+    fun `test combo count stays within its limit`() {
+        assertFailsWith<IllegalArgumentException> { FakeTableStateFactory.create(players = fourPlayers, comboCount = -1) }
+        assertFailsWith<IllegalArgumentException> { FakeTableStateFactory.create(players = fourPlayers, comboCount = TableState.MAX_COMBO_COUNT + 1) }
+        val state = FakeTableStateFactory.create(players = fourPlayers, comboCount = TableState.MAX_COMBO_COUNT)
+
+        assertFailsWith<IllegalStateException> { state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
+        assertFailsWith<IllegalStateException> {
+            state.advanceRound(
+                transition = MatchRoundTransition.AdvanceTo(nextPosition = MatchRoundPosition(1, Wind.EAST, 2), continuesCombo = true),
+                directive = RoundTransitionDirective.PassToNextSeat,
+            )
+        }
+    }
+
+    /** 一場最多開上限數量的局：倒數第二局還能開下一局，最後一局就不能再開。 */
+    @Test
+    fun `test round serial stays within its limit`() {
+        val base = FakeTableStateFactory.create(players = fourPlayers)
+        assertFailsWith<IllegalArgumentException> { base.copy(roundSerial = TableState.MAX_ROUND_COUNT) }
+        val secondToLast = base.copy(roundSerial = TableState.MAX_ROUND_COUNT - 2)
+        val last = base.copy(roundSerial = TableState.MAX_ROUND_COUNT - 1)
+
+        assertEquals(
+            expected = TableState.MAX_ROUND_COUNT - 1,
+            actual = secondToLast.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer).roundSerial,
+        )
+        assertFailsWith<IllegalStateException> { last.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer) }
+    }
+
+    /** 賽程序號只能在 0 到上限之前，讓從一開始的絕對局數一定是正數，繞回的組合在建立時就被拒絕。 */
+    @Test
+    fun `test match round position sequence stays within the round limit`() {
+        assertFailsWith<IllegalArgumentException> { MatchRoundPosition(sequenceIndex = -1, prevalentWind = Wind.EAST, localRoundNumber = 1) }
+        assertFailsWith<IllegalArgumentException> { MatchRoundPosition(sequenceIndex = TableState.MAX_ROUND_COUNT, prevalentWind = Wind.EAST, localRoundNumber = 1) }
+        assertFailsWith<IllegalArgumentException> { MatchRoundPosition(sequenceIndex = Int.MAX_VALUE, prevalentWind = Wind.EAST, localRoundNumber = 1) }
+        val last = MatchRoundPosition(sequenceIndex = TableState.MAX_ROUND_COUNT - 1, prevalentWind = Wind.EAST, localRoundNumber = 1)
+
+        assertEquals(TableState.MAX_ROUND_COUNT, last.roundNumber)
+    }
+
     /** 每開一局，本場局序都加一。連莊、過莊都一樣。 */
     @Test
     fun `test round advancement counts every round including repeats`() {

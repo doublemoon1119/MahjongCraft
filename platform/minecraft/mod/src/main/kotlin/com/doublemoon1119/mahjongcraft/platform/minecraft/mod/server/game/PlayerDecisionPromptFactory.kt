@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -11,9 +11,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.vocabularyActionId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.vocabularyActionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
@@ -87,14 +88,7 @@ class PlayerDecisionPromptFactory(
                 playerId = playerId,
                 phase = phase,
                 ruleDecision = ruleDecision,
-                reference = when (phase) {
-                    PlayerDecisionPhase.OWN_TURN -> player.hand.lastDrawn?.id ?: player.actionHistory.lastOrNull()?.hashCode()
-                    PlayerDecisionPhase.DISCARD_REACTION -> state.pendingReaction?.tileId
-                    PlayerDecisionPhase.ROBBING_REACTION -> state.pendingRobbingReaction?.robbedTile?.id
-                    PlayerDecisionPhase.RULE_DECISION,
-                    PlayerDecisionPhase.RULE_ACTION,
-                    -> game.pendingRuleDecision?.id
-                },
+                reference = decisionReference(phase, state, player, game.pendingRuleDecision?.id),
                 actionIdentity = if (phase == PlayerDecisionPhase.OWN_TURN) actions.decisionIdentity() else null,
             ),
             actions = actions.map { candidate ->
@@ -149,6 +143,33 @@ class PlayerDecisionPromptFactory(
             discardAnalyses = analyses,
         )
     }
+}
+
+/**
+ * 區分同一階段前後兩次決策的參考狀態。
+ *
+ * - 自己回合：摸到的牌，沒有摸牌時為最後一個動作。
+ * - 捨牌反應與搶和反應：反應視窗的識別碼。同一張牌先後開啟的視窗也會不同。
+ * - 規則選擇：規則選擇視窗的識別碼。
+ *
+ * @param phase 目前決策階段。
+ * @param state 目前的權威桌況。
+ * @param player 接收決策的玩家。
+ * @param ruleDecisionId 目前規則選擇視窗的識別碼。沒有時為 null。
+ * @return 參考狀態。
+ */
+internal fun decisionReference(
+    phase: PlayerDecisionPhase,
+    state: TableState,
+    player: MahjongPlayer,
+    ruleDecisionId: Uuid?,
+): Any? = when (phase) {
+    PlayerDecisionPhase.OWN_TURN -> player.hand.lastDrawn?.id ?: player.actionHistory.lastOrNull()?.hashCode()
+    PlayerDecisionPhase.DISCARD_REACTION -> state.pendingReaction?.id
+    PlayerDecisionPhase.ROBBING_REACTION -> state.pendingRobbingReaction?.id
+    PlayerDecisionPhase.RULE_DECISION,
+    PlayerDecisionPhase.RULE_ACTION,
+    -> ruleDecisionId
 }
 
 /**

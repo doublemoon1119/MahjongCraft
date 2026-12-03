@@ -128,16 +128,22 @@ fun Project.autotestSystemProperties(): Map<String, String> {
 /**
  * 啟用自動測試的遊戲要收到的系統屬性。
  *
+ * - `mahjongcraftAutotestProfile` 只控制專用伺服器牌局步驟的量測：沒有指定或為 `true` 時量測，`false` 時關閉，用來估量測本身的開銷。
+ *   客戶端的分段計時不受影響。
+ *
  * @param selection 要執行的步驟，原樣傳給 debug 模組。
  * @return 系統屬性名稱與值。
- * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數時拋出。
+ * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數，或 `mahjongcraftAutotestProfile` 不是 true／false 時拋出。
  */
 private fun Project.autotestProperties(selection: String): Map<String, String> {
     val keep = providers.gradleProperty("mahjongcraftAutotestKeep").orNull?.let { value ->
         value.toIntOrNull()?.takeIf { it >= 1 } ?: throw GradleException("mahjongcraftAutotestKeep must be a positive integer: $value")
     }
+    val profile = providers.gradleProperty("mahjongcraftAutotestProfile").orNull?.let { value ->
+        value.toBooleanStrictOrNull()?.toString() ?: throw GradleException("mahjongcraftAutotestProfile must be true or false: $value")
+    }
     return mapOf("mahjongcraft.autotest" to selection, "mahjongcraft.autotest.target" to name) +
-        listOfNotNull(keep?.let { "mahjongcraft.autotest.keep" to it.toString() })
+        listOfNotNull(keep?.let { "mahjongcraft.autotest.keep" to it.toString() }, profile?.let { "mahjongcraft.autotest.profile" to it })
 }
 
 /**
@@ -245,15 +251,41 @@ const val AUTOTEST_SERVER_RUN_DIRECTORY: String = "run/autotest-server"
  * - 伺服器自動測試不需要 `mahjongcraftAutotest`，沒有設定時執行全部步驟。
  * - 設定了 `mahjongcraftAutotest` 時，它的值是要執行的步驟，與用戶端自動測試相同。
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
+ * - `mahjongcraftAutotestSprint` 為 `true` 時要求試驗：第一段的第一場對局以原版 `/tick sprint` 加速，用來估以刻計時的等待能省多少。
+ *   兩段都收到這個屬性，報告都註明有要求；沒有 sprint 的版本或無法開始時，第一場對局的檢查失敗。沒有指定時不加速。
+ * - `mahjongcraftAutotestAccelerate` 為 `true` 時，三個牌局步驟（第一場對局、重開後打完、無人操作結束）在等各桌回到房間期間提高刻速，
+ *   有牌局在推進時改回原速；以伺服器刻計的玩家決策倒數也一起加快。兩段都收到這個屬性。不能調整刻速的版本這些步驟的檢查失敗；與 `mahjongcraftAutotestSprint` 同時開啟時，
+ *   第一場對局的檢查失敗。沒有指定時不加速。
  *
  * @param phase 第幾段，[AUTOTEST_SERVER_START] 或 [AUTOTEST_SERVER_RESUME]。
  * @return 系統屬性名稱與值。
- * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數時拋出。
+ * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數，或 `mahjongcraftAutotestProfile`、`mahjongcraftAutotestSprint`、
+ *   `mahjongcraftAutotestAccelerate` 不是 true／false 時拋出。
  */
 fun Project.autotestServerSystemProperties(phase: String): Map<String, String> {
     val selection = providers.gradleProperty("mahjongcraftAutotest").orNull?.takeIf(::isAutotestEnabled) ?: "true"
-    return autotestProperties(selection) + ("mahjongcraft.autotest.serverPhase" to phase)
+    val sprint = providers.gradleProperty("mahjongcraftAutotestSprint").orNull?.let { value ->
+        value.toBooleanStrictOrNull() ?: throw GradleException("mahjongcraftAutotestSprint must be true or false: $value")
+    } == true
+    val accelerate = providers.gradleProperty("mahjongcraftAutotestAccelerate").orNull?.let { value ->
+        value.toBooleanStrictOrNull() ?: throw GradleException("mahjongcraftAutotestAccelerate must be true or false: $value")
+    } == true
+    return autotestProperties(selection) + ("mahjongcraft.autotest.serverPhase" to phase) +
+        listOfNotNull(
+            ("mahjongcraft.autotest.sprint" to "true").takeIf { sprint },
+            ("mahjongcraft.autotest.accelerate" to "true").takeIf { accelerate },
+        )
 }
+
+/** 啟動故障測試的執行目錄名稱，相對於模組資料夾。 */
+const val AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY: String = "run/autotest-startup-fault"
+
+/**
+ * 啟動故障測試要傳給伺服器的系統屬性：debug 模組在存檔執行環境發布之後讓啟動失敗，並寫出證據。
+ *
+ * @return 系統屬性名稱與值。
+ */
+fun autotestStartupFaultSystemProperties(): Map<String, String> = mapOf("mahjongcraft.autotest.startupFault" to "true")
 
 /** 伺服器自動測試的第一段：準備好的新世界上開局，打到一半關機。 */
 const val AUTOTEST_SERVER_START: String = "start"

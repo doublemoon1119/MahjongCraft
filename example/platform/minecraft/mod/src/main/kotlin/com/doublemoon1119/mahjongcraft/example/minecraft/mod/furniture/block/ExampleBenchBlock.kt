@@ -1,9 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActors
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchConnections
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchGeometry
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchPlacement
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleChairSeatEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleChairSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleBlock

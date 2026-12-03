@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -29,7 +32,8 @@ import kotlin.uuid.Uuid
 class EntityMahjongRoundInfoPresenter(
     private val serverHolder: ServerHolder,
     private val spawnGateway: EntitySpawnGateway,
-) : MahjongRoundInfoPresenter {
+) : MahjongRoundInfoPresenter,
+    TableWorldEntityClearer {
     override fun present(presentation: MahjongRoundInfoPresentation): MahjongRoundInfoPresentationResult {
         val world = resolveWorld(presentation.tableLocation) ?: return MahjongRoundInfoPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
@@ -59,9 +63,17 @@ class EntityMahjongRoundInfoPresenter(
         return MahjongRoundInfoPresentationResult.PRESENTED
     }
 
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
-        val controllerPos = tableLocation.toBlockPos()
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     *
+     * @param world 桌子所在的伺服器世界。
+     * @param tableId 桌子 UUID。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 移除的實體數量。
+     */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
         val display = findManagedDisplay(world, tableId, controllerPos) ?: return 0
         display.discard()
         return 1

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.presentation
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDimensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropKindDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
 
 /** 範例各版本 adapter 共用的規則物件定義。 */
 object ExampleTablePropDefinitions {

@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.registry
 
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoConverter
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.DtoRegistrar
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import kotlinx.serialization.KSerializer
 import kotlin.reflect.KClass
-
 /**
  * 領域層開放介面（例如 [MahjongRuleConfig]）與其對應
  * DTO 之間的通用註冊表，比照 [MahjongModuleRegistryImpl] 的既有精神：建構時是空

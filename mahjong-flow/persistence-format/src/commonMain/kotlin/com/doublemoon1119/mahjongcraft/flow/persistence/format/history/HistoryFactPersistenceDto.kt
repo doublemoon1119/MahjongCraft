@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.GameFlowConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.GameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.OpeningDiceRollPersistenceDto
@@ -205,12 +205,14 @@ sealed interface HistoryFactPersistenceDto {
      *
      * @property reasonId 對局結束原因的 namespaced key。
      * @property finalScoresByPlayerId 各玩家最終分數，鍵為玩家 UUID 字串。
+     * @property finalRanksByPlayerId 各玩家最終名次，鍵為玩家 UUID 字串。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.MATCH_COMPLETED)
     data class MatchCompleted(
         val reasonId: String,
         val finalScoresByPlayerId: Map<String, Int>,
+        val finalRanksByPlayerId: Map<String, Int>,
     ) : HistoryFactPersistenceDto
 
     /**

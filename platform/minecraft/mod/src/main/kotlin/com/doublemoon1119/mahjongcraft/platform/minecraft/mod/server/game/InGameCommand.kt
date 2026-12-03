@@ -1,9 +1,14 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
@@ -56,52 +61,12 @@ class InGameCommand(
     private val scope: AppCoroutineScope,
 ) {
     /**
-     * 將 `/mahjongcraft game hand|discard|action` 加入指令分派器。
-     *
-     * @param events 提供指令登記時機的伺服器事件來源。
-     */
-    fun register(events: ServerEvents) {
-        events.onRegisterCommands { dispatcher ->
-            dispatcher.register(
-                literal(MinecraftModMetadata.MOD_ID)
-                    .then(
-                        literal("game")
-                            .then(literal("hand").executes { context -> hand(context.source) })
-                            .then(
-                                literal("discard")
-                                    .then(
-                                        argument(TILE_ARGUMENT, StringArgumentType.string())
-                                            .suggests(::suggestHandTiles)
-                                            .executes { context -> discard(context) },
-                                    ),
-                            )
-                            .then(
-                                literal("action")
-                                    .then(
-                                        argument(ACTION_ARGUMENT, StringArgumentType.string())
-                                            .suggests(::suggestActions)
-                                            .executes { context -> act(context, emptyList()) }
-                                            .then(
-                                                argument(ACTION_TILES_ARGUMENT, StringArgumentType.greedyString())
-                                                    .suggests(::suggestActionTiles)
-                                                    .executes { context ->
-                                                        act(context, parseTileTokens(context, ACTION_TILES_ARGUMENT))
-                                                    },
-                                            ),
-                                    ),
-                            ),
-                    ),
-            )
-        }
-    }
-
-    /**
      * 顯示執行指令玩家目前的手牌與可執行動作。
      *
      * @param source 指令呼叫來源。
      * @return Brigadier 命令結果碼。
      */
-    private fun hand(source: CommandSourceStack): Int = withPlayer(source) { player ->
+    internal fun hand(source: CommandSourceStack): Int = withPlayer(source) { player ->
         gameActionService.showHand(player)
     }
 
@@ -111,7 +76,7 @@ class InGameCommand(
      * @param context 含有指令來源與手牌候選 token 的 Brigadier 情境。
      * @return Brigadier 命令結果碼。
      */
-    private fun discard(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
+    internal fun discard(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
         val token = StringArgumentType.getString(context, TILE_ARGUMENT)
         val playerId = player.uuid.toKotlinUuid()
         scope.launch {
@@ -131,7 +96,7 @@ class InGameCommand(
      * @param tileTokens 額外選取的手牌候選 token。
      * @return Brigadier 命令結果碼。
      */
-    private fun act(context: CommandContext<CommandSourceStack>, tileTokens: List<String>): Int = withPlayer(context.source) { player ->
+    internal fun act(context: CommandContext<CommandSourceStack>, tileTokens: List<String>): Int = withPlayer(context.source) { player ->
         val token = StringArgumentType.getString(context, ACTION_ARGUMENT)
         val playerId = player.uuid.toKotlinUuid()
         scope.launch {
@@ -171,26 +136,20 @@ class InGameCommand(
      * @param builder 收集候選與 tooltip 並建立建議結果。
      * @return 非同步建立的候選建議。
      */
-    private fun suggestHandTiles(
+    internal fun suggestHandTiles(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             candidateResolver.listHandTileCandidates(player.uuid.toKotlinUuid()).forEach { candidate ->
                 builder.suggest(
                     StringArgumentType.escapeIfRequired(candidate.token),
                     candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
                 )
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        return future
     }
 
     /**
@@ -200,17 +159,12 @@ class InGameCommand(
      * @param builder 收集候選與 tooltip 並建立建議結果。
      * @return 非同步建立的候選建議。
      */
-    private fun suggestActions(
+    internal fun suggestActions(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             val resolved = candidateResolver.resolveActionCandidates(player.uuid.toKotlinUuid())
             resolved?.actions.orEmpty().forEach { candidate ->
                 builder.suggest(
@@ -226,9 +180,8 @@ class InGameCommand(
                     ),
                 )
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        return future
     }
 
     /**
@@ -238,17 +191,12 @@ class InGameCommand(
      * @param builder 收集目前選牌 token 的候選。
      * @return 非同步建立的候選建議。
      */
-    private fun suggestActionTiles(
+    internal fun suggestActionTiles(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = context.source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             val completedTokens = builder.remaining
                 .trimStart()
                 .split(Regex("\\s+"))
@@ -265,9 +213,8 @@ class InGameCommand(
                 .orEmpty()
                 .filterNot { it.token in completedTokens }
                 .forEach { tile -> currentTokenBuilder.suggestTile(tile) }
-            future.complete(currentTokenBuilder.build())
+            currentTokenBuilder.build()
         }
-        return future
     }
 
     /**
@@ -282,33 +229,76 @@ class InGameCommand(
         )
     }
 
-    /**
-     * 將 greedy string 引數拆成不含空白的選牌 token。
-     *
-     * @param context 含有 greedy string 值的 Brigadier 情境。
-     * @param argumentName 要讀取的引數名稱。
-     * @return 依輸入順序排列的非空白 token。
-     */
-    private fun parseTileTokens(context: CommandContext<CommandSourceStack>, argumentName: String): List<String> = StringArgumentType.getString(context, argumentName).split(Regex("\\s+")).filter(String::isNotBlank)
-
-    private companion object {
+    /** 程序層的指令樹登記與指令常數。 */
+    companion object {
         /**
          * 手牌引數名稱（`discard` 使用）。值是 [GameActionCandidateResolver] 依玩家當下
-         * 手牌動態算出的 candidate token，對應一張實體牌。跟 `DebugCommand` 的 `tile`
-         * 引數（全域固定的素材 asset key，與任何玩家手牌無關）是兩個不同概念，不應合併實作。
+         * 手牌動態算出的 candidate token，對應一張實體牌。
          */
-        const val TILE_ARGUMENT: String = "tile"
+        private const val TILE_ARGUMENT: String = "tile"
 
         /** 候選動作引數名稱（`action` 使用）。 */
-        const val ACTION_ARGUMENT: String = "action"
+        private const val ACTION_ARGUMENT: String = "action"
 
         /** 動作額外選牌的 greedy string 引數名稱。 */
-        const val ACTION_TILES_ARGUMENT: String = "tiles"
+        private const val ACTION_TILES_ARGUMENT: String = "tiles"
 
         /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
+        private const val COMMAND_SUCCESS: Int = 1
 
         /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
+        private const val COMMAND_FAILURE: Int = 0
+
+        /**
+         * 將 greedy string 引數拆成不含空白的選牌 token。
+         *
+         * @param context 含有 greedy string 值的 Brigadier 情境。
+         * @param argumentName 要讀取的引數名稱。
+         * @return 依輸入順序排列的非空白 token。
+         */
+        private fun parseTileTokens(context: CommandContext<CommandSourceStack>, argumentName: String): List<String> = StringArgumentType.getString(context, argumentName).split(Regex("\\s+")).filter(String::isNotBlank)
+
+        /**
+         * 將 `/mahjongcraft game hand|discard|action` 加入每次建立的指令分派器。
+         *
+         * @param events 提供指令登記時機的伺服器事件來源。
+         * @param commands 以指令來源找出所屬存檔的查找。
+         */
+        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+            events.onRegisterCommands { dispatcher ->
+                dispatcher.register(
+                    literal(MinecraftModMetadata.MOD_ID)
+                        .then(
+                            literal("game")
+                                .then(literal("hand").executes { context -> commands.execute(context.source) { it.services.inGameCommand.hand(context.source) } })
+                                .then(
+                                    literal("discard")
+                                        .then(
+                                            argument(TILE_ARGUMENT, StringArgumentType.string())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.inGameCommand.suggestHandTiles(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.services.inGameCommand.discard(context) } },
+                                        ),
+                                )
+                                .then(
+                                    literal("action")
+                                        .then(
+                                            argument(ACTION_ARGUMENT, StringArgumentType.string())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.inGameCommand.suggestActions(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.services.inGameCommand.act(context, emptyList()) } }
+                                                .then(
+                                                    argument(ACTION_TILES_ARGUMENT, StringArgumentType.greedyString())
+                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.inGameCommand.suggestActionTiles(context, builder) } }
+                                                        .executes { context ->
+                                                            commands.execute(context.source) {
+                                                                it.services.inGameCommand.act(context, parseTileTokens(context, ACTION_TILES_ARGUMENT))
+                                                            }
+                                                        },
+                                                ),
+                                        ),
+                                ),
+                        ),
+                )
+            }
+        }
     }
 }

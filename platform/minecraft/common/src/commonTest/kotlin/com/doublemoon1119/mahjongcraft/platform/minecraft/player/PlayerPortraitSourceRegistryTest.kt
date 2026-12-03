@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSourceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSourceDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** 驗證 portrait provider 的穩定排序、驗證與凍結契約。 */
 class PlayerPortraitSourceRegistryTest {
     /** 固定玩家識別碼與非 AI 身分，供 provider resolve 測試共用。 */

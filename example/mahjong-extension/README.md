@@ -78,6 +78,15 @@ is no drawn tile, it chooses the first standing tile. Reaction decisions use
 the legal actions supplied by the decision context, and rule decisions use the
 public default submission. It is an integration example, not a competitive AI.
 
+## Cautious strategy
+
+The cautious strategy reuses the built-in expected-value strategy with its own information level
+and parameters: it starts from the advanced level, also counts the risk of later discards, assumes
+the safest tiles are discarded next and treats opponents as threats sooner. The strategy factory
+receives the `AiStrategyServices` the platform passes to every strategy, which give the match's rule
+module, the opponent models and the commands for rule-specific actions such as riichi, so the
+strategy works with any installed rule.
+
 ## Hand disclosure and pose
 
 The reveal action adds the optional `HAND_REVEALED` player component. A registered pure tile effect
@@ -95,7 +104,7 @@ The client receives cropped faces and pose values, not the raw component collect
 See
 [`ExamplePairingComponentRegistration.kt`](src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingComponentRegistration.kt)
 for the effect and round lifecycle, and
-[`TileComponentResolver.kt`](../../mahjong-logic/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/logic/tile/component/TileComponentResolver.kt)
+[`TileComponentResolver.kt`](../../mahjong-logic/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/logic/tile/component/internal/TileComponentResolver.kt)
 for shared validation.
 
 ## Public capability map
@@ -106,7 +115,7 @@ for shared validation.
 | Rule decision | Optional simultaneous two-tile exchange |
 | Extension action and command | Once-per-round hand reveal |
 | Typed components and tile effects | Saved bonus tiles, hand reveal and optional public tile faces |
-| AI strategy | Tsumogiri decision context |
+| AI strategy | Tsumogiri decision context and a tuned built-in expected-value strategy |
 | Network and persistence codecs | Example configuration, state, action and tile data |
 | Settlement and history presentation | Supplied by the Minecraft adapter |
 
@@ -129,9 +138,9 @@ presented: `mahjongcraft_example:pairing/reveal_hand`. The hand-reveal command i
 a separate ID because it is a different serialized type.
 
 The example is not a released compatibility surface. Changing its development
-IDs does not add aliases or migrations for old development data. The event and
-seating APIs have explicit public baselines; this rule and its AI remain outside
-that guarantee.
+IDs does not add aliases or migrations for old development data. MahjongCraft's
+public API has signature baselines; this example's own rule and AI are not part
+of that guarantee.
 
 See the [Minecraft example guide](../platform/minecraft/README.md) for build,
 run and isolation instructions.

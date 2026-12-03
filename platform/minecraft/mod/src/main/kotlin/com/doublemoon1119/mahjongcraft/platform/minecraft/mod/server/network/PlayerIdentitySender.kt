@@ -1,10 +1,14 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
 import kotlinx.coroutines.withContext
@@ -34,6 +38,20 @@ class PlayerIdentitySender(
     suspend fun send(targetId: Uuid, playerIds: Collection<Uuid>) = withContext(dispatchers.main) {
         val player = serverHolder.findPlayer(targetId) ?: return@withContext
         val entries = playerIds.distinct().mapNotNull { id -> names.resolveKnownName(id)?.let { PlayerIdentityEntry(id.toString(), it) } }
+        entries.chunked(PlayerIdentityPayload.MAX_ENTRIES).forEach { batch ->
+            MahjongChannels.playerIdentity.sendTo(player, json, PlayerIdentityPayload(batch))
+        }
+    }
+
+    /**
+     * 把請求結果涉及的玩家名稱只送給原請求的連線；連線已換、離線或存檔不再就緒時不送。
+     *
+     * @param reply 原請求的回覆對象。
+     * @param playerIds 要同步名稱的玩家。
+     */
+    suspend fun send(reply: PlayerReplyTarget, playerIds: Collection<Uuid>) = withContext(dispatchers.main) {
+        val entries = playerIds.distinct().mapNotNull { id -> names.resolveKnownName(id)?.let { PlayerIdentityEntry(id.toString(), it) } }
+        val player = reply.currentPlayer() ?: return@withContext
         entries.chunked(PlayerIdentityPayload.MAX_ENTRIES).forEach { batch ->
             MahjongChannels.playerIdentity.sendTo(player, json, PlayerIdentityPayload(batch))
         }

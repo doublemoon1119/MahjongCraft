@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingDefaultDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefinition
 
 /** 擴充登記共用文字的中立用語與規則說法時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface RuleWordingRegistrar {

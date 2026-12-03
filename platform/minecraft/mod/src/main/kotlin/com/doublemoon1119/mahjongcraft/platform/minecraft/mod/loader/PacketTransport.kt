@@ -4,6 +4,7 @@ import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 
 /**
  * 載入器提供的封包收送方式中，伺服器與用戶端都會用到的部分。
@@ -36,9 +37,10 @@ interface PacketTransport {
      *
      * - [receiver] 依載入器在網路執行緒或伺服器主執行緒上呼叫。
      * - 封包內容只在呼叫期間有效。
+     * - 連線處理器是收到這個封包的那條遊玩連線，由載入器在最早能取得的邊界給出；同一條連線上重生時不變，重新登入時是新的。
      *
      * @param channelId 頻道識別碼。
-     * @param receiver 收到伺服器、送出封包的玩家與封包內容。
+     * @param receiver 收到伺服器、收件的連線處理器與封包內容。
      */
-    fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit)
+    fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit)
 }

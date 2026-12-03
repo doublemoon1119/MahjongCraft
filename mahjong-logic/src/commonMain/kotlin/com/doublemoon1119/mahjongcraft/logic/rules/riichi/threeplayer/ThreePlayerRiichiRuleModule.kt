@@ -274,8 +274,8 @@ class ThreePlayerRiichiRuleModule(
         reason: ExhaustiveDrawReason,
     ): List<RevealedHandSettlement> = riichiAbortiveDrawRevealedHands(tableState, declarerId, reason)
 
-    /** 三人對局沒有三家和。多家和流局設定下沿用三家和了作為原因。 */
-    override fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason = RiichiExhaustiveDrawReason.SanchaHou
+    /** 三人對局最多兩家宣告，為雙響流局。 */
+    override fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason = RiichiExhaustiveDrawReason.forMultiRonAbort(declaredPlayerCount)
 
     /** 四槓散了。 */
     override fun resolveSuukanNagare(tableState: TableState): ExhaustiveDrawReason? = riichiSuukanNagare(tableState)

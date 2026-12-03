@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.RuleModuleDisplayNameDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
-
 /** 驗證規則名稱登記表的登記順序。 */
 class RuleModuleDisplayNameRegistryImplTest {
     /** 已登記的規則 ID 依登記順序列出，不依字母重新排序，供規則選單沿用。 */

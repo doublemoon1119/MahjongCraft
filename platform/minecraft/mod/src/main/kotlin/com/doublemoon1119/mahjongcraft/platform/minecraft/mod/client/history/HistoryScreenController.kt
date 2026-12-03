@@ -1,10 +1,13 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
@@ -267,6 +270,26 @@ class HistoryScreenController internal constructor(
         session.replayVisibility.roundInfo = shown
         players.forEach { player -> session.replayVisibility.setPlayerInfo(player.initialSeatIndex, shown) }
         return true
+    }
+
+    override fun automationReplayProgressPoint(step: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.progressPoint(step)
+
+    override fun automationReplayScene(): Triple<Double, Double, Float>? {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return null
+        val (x, y) = replay.sceneDragPoint() ?: return null
+        return Triple(x, y, replay.sceneYawOffset)
+    }
+
+    override fun automationExpandRoundStateWall(expanded: Boolean): Boolean {
+        val state = Minecraft.getInstance().screen as? HistoryRoundStateScreen ?: return false
+        state.setWallExpanded(expanded)
+        return true
+    }
+
+    override fun automationRoundStateScrollbar(): Triple<Double, Double, Double>? {
+        val state = Minecraft.getInstance().screen as? HistoryRoundStateScreen ?: return null
+        val (x, y) = state.scrollbarThumbPoint() ?: return null
+        return Triple(x, y, state.scrollOffset)
     }
 
     override fun automationClose() {

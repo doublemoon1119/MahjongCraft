@@ -47,3 +47,37 @@ Rules that apply to all of them:
 
 Platform storage details belong with the platform code that owns them, not here. Each platform decides how a
 class is stored; this policy only fixes which class a format belongs to and how it may evolve.
+
+## Values in Stored Data
+
+Stored data is treated as data MahjongCraft wrote itself. Data that was edited by hand or damaged must
+fail cleanly, but it does not have to stay playable, and loading does not have to catch every impossible
+combination of values.
+
+Only what can be checked from the stored data itself is rejected: a value outside its valid range, or
+values that contradict each other. An edit that leaves the data consistent, such as moving a match to a
+later round together with every value that depends on it, cannot be told apart from real play and is
+loaded as that state. Detecting such edits would need integrity protection, such as a signature, which
+stored data does not have.
+
+Failing cleanly means:
+
+- **On load**: the format's class strategy above applies, for example rejecting authoritative state with
+  a diagnostic that names the file, the cause and the recovery.
+- **At runtime**: a single request fails without changing state, or the match is aborted through the
+  existing error flow. The server does not hang, loop or stay busy, and other matches keep running.
+- **Before it is used**: a value must be rejected before it can be used as a valid result. A wrong value
+  must not be paid into a score, change a match progression decision or reuse randomness, because aborting
+  afterwards cannot undo that.
+
+Place each check where it fits:
+
+- A limit on a single value belongs in the type or constructor that holds it, for example the combo count
+  and round limits of a table state or the riichi pot limit. A stored value outside the limit then fails
+  to load.
+- A relation between several stored values belongs where the state is restored. Prefer deriving one value
+  from another over storing both.
+- Arithmetic on scores and payments is checked where the rule computes it, since a limit on each input
+  cannot cover every rule.
+- Counters that only matter once they pass a threshold may stop at their limit. Scores, revisions and
+  random sequence numbers keep their exact meaning and fail when they are exhausted.

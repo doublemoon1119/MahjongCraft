@@ -1,15 +1,21 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
+import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
@@ -25,11 +31,10 @@ import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapsh
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.uuid.Uuid
-
 /** 期望值計算測試共用的日麻桌況。 */
 internal object ExpectationFixtures {
     /** 反應視窗測試共用的穩定識別碼。 */
-    val discardReactionId: Uuid = Uuid.random()
+    val reactionId: Uuid = Uuid.random()
 
     /** 內建日麻規則模組。 */
     val module: RiichiRuleModule = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig())
@@ -51,6 +56,13 @@ internal object ExpectationFixtures {
         BundledRiichiExtension.registerOpponentModels(this)
         freeze()
     }
+
+    /** 使用上面三個登記表的策略執行期服務。 */
+    val services: AiStrategyServices = RegisteredAiStrategyServices(
+        moduleRegistry = moduleRegistry,
+        extensionActionRegistry = extensionRegistry,
+        opponentModelRegistry = opponentModelRegistry,
+    )
 
     /**
      * 內建日麻以 [level] 的讀牌深度建立的對手模型。
@@ -105,10 +117,10 @@ internal object ExpectationFixtures {
     /**
      * 一位日麻玩家。
      *
-     * @param discards 牌河，依打出順序。
-     * @param riichi 是否已宣告立直。
      * @param wind 玩家自風與起始座位。
      * @param hand 玩家的手牌，預設為空手牌。
+     * @param discards 牌河，依打出順序。
+     * @param riichi 是否已宣告立直。
      * @return 以日麻規則狀態與測試分數建立的玩家。
      */
     fun player(
@@ -126,8 +138,8 @@ internal object ExpectationFixtures {
     /**
      * 依座位順序排列的桌況，第一位為莊家。
      *
-     * @param liveTiles 牌山中扣除王牌後還能摸的張數。
      * @param players 依座位順序排列的玩家清單。第一位作為莊家。
+     * @param liveTiles 牌山中扣除王牌後還能摸的張數。
      * @return 以日麻設定與指定牌山建立的桌況。
      */
     fun table(players: List<MahjongPlayer>, liveTiles: Int = 56): TableState = FakeTableStateFactory.create(
@@ -157,7 +169,7 @@ internal object ExpectationFixtures {
         phase = phase,
         legalActions = legalActions,
         discardableTileIds = module.discardableTileIds(table, table.players.first { it.id == self.id }),
-        discardReactionId = discardReactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard },
+        reactionId = reactionId.takeIf { phase == AiDecisionPhase.RespondingToDiscard || phase == AiDecisionPhase.RespondingToRobbing },
     )
 
     /**
@@ -172,9 +184,7 @@ internal object ExpectationFixtures {
         parameters: ExpectationParameters = ExpectationParameters.DEFAULT,
     ): ExpectedValueAiStrategy = ExpectedValueAiStrategy(
         level = level,
-        moduleRegistry = moduleRegistry,
-        extensionActionRegistry = extensionRegistry,
-        opponentModels = opponentModelRegistry,
+        services = services,
         parameters = parameters,
     )
 }

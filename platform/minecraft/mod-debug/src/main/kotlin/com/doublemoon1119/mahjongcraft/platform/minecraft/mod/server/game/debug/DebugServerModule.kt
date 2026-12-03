@@ -1,5 +1,9 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
@@ -22,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.RegisteredHistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
@@ -32,35 +37,45 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.supp
 import org.koin.core.module.Module
 import org.koin.dsl.binds
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.scoped
 import org.koin.plugin.module.dsl.single
 
-/** debug 工具的伺服器服務。開發環境載入本體的 Koin，依賴本體 [modServerModule] 提供的服務。 */
+/**
+ * debug 工具的伺服器服務。開發環境載入本體的 Koin，依賴本體 [modServerModule] 提供的服務。
+ *
+ * - 根層只放指令樹、凍結的情境登錄、牌面補全支援與只依賴根層登記的無頭牌譜生成。
+ * - 其餘定義屬於每次開啟的存檔，寫在 [WorldScope] 區塊；開啟時由開發工具的世界掛鉤經 [DebugWorldServices] 一次建立。
+ * - [DebugWinRoundContinuationState] 由世界掛鉤的第一段建立並寫進 [WorldScopeSource]，scope 從那裡讀取同一個實例。
+ */
 val debugServerModule: Module = module {
-    single<DebugSeatedParticipantCommand>()
     single<DebugCommand>()
-    single<DebugAnimationCommand>()
-    single<DebugDecisionCommand>()
-    single<DebugHistoryCommand>()
     single<RegisteredHistoryGenerationRuntimeFactory>() binds arrayOf(HistoryGenerationRuntimeFactory::class, HistoryFixtureRuntimeFactory::class)
-    single<HistoryGenerationController>()
-    single<DebugWinRoundContinuationState>()
-    single<DebugWinShowcaseOverride>()
-    single<DebugPresentationCommand>()
-    single<DebugProgressionCommand>()
-    single<DebugRoundCommand>()
-    single<DebugRoomCommand>()
-    single<DebugGameScenarioLoader>()
-    single<DebugGameScenarioPresentationPublisher>()
-    single<DebugGameScenarioPresentationSynchronizer>()
     single<DebugGameScenarioRegistry>()
-    single<DebugGameScenarioValidator>()
-    single<DebugScenarioCommand>()
-    single<DebugStressCommand>()
-    single<StressTestController>()
-    single<StressTestEnvironmentFactory>()
-    single<DebugPlayerTableScope>()
-    single<DebugPreviewEntityLifecycle>()
     single<DebugTilePreviewSupport>()
-    single<DebugVirtualTableLayoutFactory>()
-    single<DebugTextCommand>()
+    scope<WorldScope> {
+        scoped<DebugWinRoundContinuationState> { checkNotNull(getSource<WorldScopeSource>()).prepared(DebugWinRoundContinuationState::class) }
+        scoped<DebugSeatedParticipantCommand>()
+        scoped<DebugAnimationCommand>()
+        scoped<DebugDecisionCommand>()
+        scoped<DebugHistoryCommand>()
+        scoped<HistoryGenerationController>()
+        scoped<DebugWorldServices>()
+        scoped<DebugWinShowcaseOverride>()
+        scoped<DebugPresentationCommand>()
+        scoped<DebugProgressionCommand>()
+        scoped<DebugRoundCommand>()
+        scoped<DebugRoomCommand>()
+        scoped<DebugGameScenarioLoader>()
+        scoped<DebugGameScenarioPresentationPublisher>()
+        scoped<DebugGameScenarioPresentationSynchronizer>()
+        scoped<DebugGameScenarioValidator>()
+        scoped<DebugScenarioCommand>()
+        scoped<DebugStressCommand>()
+        scoped<StressTestController>()
+        scoped<StressTestEnvironmentFactory>()
+        scoped<DebugPlayerTableScope>()
+        scoped<DebugPreviewEntityLifecycle>()
+        scoped<DebugVirtualTableLayoutFactory>()
+        scoped<DebugTextCommand>()
+    }
 }

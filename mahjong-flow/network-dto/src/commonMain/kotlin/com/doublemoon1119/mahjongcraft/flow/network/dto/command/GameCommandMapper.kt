@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.network.dto.command
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.registry.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.toDto
 import kotlin.uuid.Uuid
@@ -25,7 +26,7 @@ fun GameCommand.toDto(registries: NetworkDtoConverter): GameCommandDto = when (t
         reactionId = reactionId.toString(),
         selectedTileIds = selectedTileIds.map(Uuid::toString),
     )
-    is GameCommand.RespondToRobbing -> GameCommandDto.RespondToRobbing(action.toDto(registries))
+    is GameCommand.RespondToRobbing -> GameCommandDto.RespondToRobbing(action.toDto(registries), reactionId.toString())
     is GameCommand.DeclareExhaustiveDraw -> GameCommandDto.DeclareExhaustiveDraw(reason.toDto(registries))
 }
 
@@ -36,17 +37,17 @@ fun GameCommand.toDto(registries: NetworkDtoConverter): GameCommandDto = when (t
  * @return 轉換後的資料。
  */
 fun GameCommandDto.toDomain(registries: NetworkDtoConverter): GameCommand = when (this) {
-    is GameCommandDto.SubmitRuleDecision -> GameCommand.SubmitRuleDecision(Uuid.parse(windowId), submission.toDomain())
+    is GameCommandDto.SubmitRuleDecision -> GameCommand.SubmitRuleDecision(parseCanonicalUuid(windowId), submission.toDomain())
     is GameCommandDto.Extension -> GameCommand.Extension(value.toDomain(registries))
     GameCommandDto.Draw -> GameCommand.Draw
-    is GameCommandDto.Discard -> GameCommand.Discard(Uuid.parse(tileId))
+    is GameCommandDto.Discard -> GameCommand.Discard(parseCanonicalUuid(tileId))
     GameCommandDto.Tsumo -> GameCommand.Tsumo
-    is GameCommandDto.Kan -> GameCommand.Kan(kanType.toDomain(), Uuid.parse(tileId))
+    is GameCommandDto.Kan -> GameCommand.Kan(kanType.toDomain(), parseCanonicalUuid(tileId))
     is GameCommandDto.RespondToDiscard -> GameCommand.RespondToDiscard(
         action = action.toDomain(registries),
-        reactionId = Uuid.parse(reactionId),
-        selectedTileIds = selectedTileIds.map(Uuid::parse),
+        reactionId = parseCanonicalUuid(reactionId),
+        selectedTileIds = selectedTileIds.map(::parseCanonicalUuid),
     )
-    is GameCommandDto.RespondToRobbing -> GameCommand.RespondToRobbing(action.toDomain(registries))
+    is GameCommandDto.RespondToRobbing -> GameCommand.RespondToRobbing(action.toDomain(registries), parseCanonicalUuid(reactionId))
     is GameCommandDto.DeclareExhaustiveDraw -> GameCommand.DeclareExhaustiveDraw(reason.toDomain(registries))
 }

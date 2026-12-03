@@ -166,16 +166,17 @@ class RiichiRuleModuleTest {
         assertEquals(RIICHI_STICK_POINTS, effect.cost)
     }
 
-    /** 供託再加一根立直棒會超出整數範圍時拒絕宣告，不產生效果。 */
+    /** 供託再加一根立直棒會超出上限時拒絕宣告，不產生效果；超出上限的供託本身也無法放上桌況。 */
     @Test
-    fun `riichi declaration rejects a pot that would overflow`() {
+    fun `riichi declaration rejects a pot that would exceed its limit`() {
         val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val discardResult = Hand(lastDrawn = discardedTile).discardById(discardedTile.id)!!
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
         val table = FakeTableStateFactory.create(players = listOf(player), config = module.config, components = riichiTableComponents(potPoints = 0))
-            .let { it.copy(components = it.components.with(RiichiTableComponents.POT_POINTS, Int.MAX_VALUE / 1000 * 1000)) }
+            .let { it.copy(components = it.components.with(RiichiTableComponents.POT_POINTS, RIICHI_MAX_POT_POINTS)) }
 
         assertFailsWith<IllegalArgumentException> { riichiDeclarationEffect(table, player, discardResult) }
+        assertFailsWith<IllegalArgumentException> { table.components.with(RiichiTableComponents.POT_POINTS, RIICHI_MAX_POT_POINTS + RIICHI_STICK_POINTS) }
     }
 
     /**
@@ -1170,12 +1171,11 @@ class RiichiRuleModuleTest {
         assertEquals(expectedDeltas, result?.scoreDeltas)
     }
 
-    /**
-     * 驗證多家和判定為流局時，日本麻將對應的具體流局原因固定為三家和了。
-     */
+    /** 三家宣告而流局時為三家和了，兩家宣告時為雙響流局。 */
     @Test
-    fun `test resolveMultiRonAbortiveDraw returns SanchaHou`() {
-        assertEquals(RiichiExhaustiveDrawReason.SanchaHou, module.resolveMultiRonAbortiveDraw())
+    fun `multi ron abortive draw reason follows the declared count`() {
+        assertEquals(RiichiExhaustiveDrawReason.SanchaHou, module.resolveMultiRonAbortiveDraw(declaredPlayerCount = 3))
+        assertEquals(RiichiExhaustiveDrawReason.DoubleRonAbort, module.resolveMultiRonAbortiveDraw(declaredPlayerCount = 2))
     }
 
     /**

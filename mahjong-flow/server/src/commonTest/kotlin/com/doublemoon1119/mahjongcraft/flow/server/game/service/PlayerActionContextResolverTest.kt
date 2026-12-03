@@ -37,6 +37,7 @@ class PlayerActionContextResolverTest {
                 declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, robbedTile.id, emptyList()),
                 robbedTile = robbedTile,
                 eligiblePlayerIds = setOf(playerId),
+                id = Uuid.random(),
             ),
         )
 

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.room.repository
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
@@ -32,6 +32,19 @@ class RoomSnapshotRepositoryImpl : RoomSnapshotRepository {
         if (!isStillValid()) return@withLock false
         snapshots[roomId]?.remove(observerId)
         true
+    }
+
+    override suspend fun setRoomSnapshotsIf(
+        roomId: Uuid,
+        recipientIds: Collection<Uuid>,
+        snapshotFor: (Uuid) -> RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Set<Uuid> = mutex.withLock {
+        if (!isStillValid()) return@withLock emptySet()
+        val roomSnapshots = snapshots.getOrPut(roomId) { mutableMapOf() }
+        val recipients = recipientIds.toSet()
+        (recipients + roomSnapshots.keys).forEach { observerId -> roomSnapshots[observerId] = snapshotFor(observerId) }
+        recipients
     }
 
     override suspend fun getAllObservers(roomId: Uuid): Set<Uuid> = mutex.withLock { snapshots[roomId]?.keys.orEmpty().toSet() }

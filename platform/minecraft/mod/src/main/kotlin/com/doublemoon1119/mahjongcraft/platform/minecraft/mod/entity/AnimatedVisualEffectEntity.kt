@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -25,7 +26,7 @@ abstract class AnimatedVisualEffectEntity(
     TableOwnedPresentationEntity {
     /** 所屬麻將桌。 */
     override val managedTableId: Uuid?
-        get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+        get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
 
     /** 選擇具體視覺公式的穩定 key。 */
     val effectKey: String
@@ -35,7 +36,7 @@ abstract class AnimatedVisualEffectEntity(
     val targetEntityId: Uuid?
         get() = entityData[TARGET_ENTITY_ID]
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
 
     /** renderer 產生重載前後一致圖樣使用的隨機 seed。 */
     val animationSeed: Long

@@ -2,12 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.logic.module.requireValidAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
-
 /**
  * 進行中遊戲的 flow 層權威狀態。
  *
@@ -49,12 +48,21 @@ import kotlin.uuid.Uuid
  *   - 決策完成、階段改變或計時器重建後即清除，確保一次中斷只被接續一次。
  * @property matchId 整場對局的穩定識別碼。與場地本身的 [TableState.id] 分離，讓同一場地可承載多場對局歷史。
  * @property roomAdmission 開局前房間的加入限制，回房時原樣還原。
- * @property matchSeed 整場對局衍生座位、牌山與骰子的不公開種子。只存在伺服器，不得送給任何客戶端。
- * @property openedRoundCount 這場對局已經開過的局數，包含連莊與重新開局。下一次開局使用這個數值當局序，
- *   確保每一局都使用不同的亂數。
+ * @property matchSeed 整場對局衍生座位、牌山與骰子的不公開種子。只存在伺服器，不得送給任何客戶端。每一局以
+ *   [TableState.roundSerial] 為序號從種子衍生亂數，確保每一局都使用不同的亂數。
  * @property roundActivity 真人玩家在目前這一局怎麼完成決策，換局時清空。
- * @property inactiveRoundStreak 連續幾局所有真人都只有逾時代打、沒有主動操作。任何一局有人主動操作就歸零。
+ * @property inactiveRoundStreak 連續幾局所有真人都只有逾時代打、沒有主動操作，從 `0` 到 [TableState.MAX_ROUND_COUNT]。
+ *   任何一局有人主動操作就歸零。
  * @property offlinePauseElapsed 這場因所有真人都離線而暫停的累計時間。伺服器停止期間不計入。
+ * @property openingGeneration 同一場對局內的開局世代，新的一場從 `0` 起算。
+ *   - 換局（含連莊與流局重來）沿用原值，局由 [TableState.roundSerial] 區分。
+ *   - 同一場對局在原地換上另一個開局時加一，讓「哪一場、第幾局、第幾代」能識別一個開局。
+ * @property decisionRevision 同一場對局內決策依據的修訂，新的一場從 `0` 起算，只增不減。
+ *   - 由權威狀態的提交統一指定，寫入端帶來的值會被忽略。
+ *   - 桌況、規則選擇視窗、待完成流程、整場是否結束、強制自動操作名單、AI 策略、本局結算摘要、
+ *     規則選擇成立的和牌或 [openingGeneration] 改變時加一，一次提交最多加一。
+ *   - 桌況只有各座位立牌的排列不同時視為沒有改變；剛摸的牌與副露照常比較。
+ *   - 計時、離線暫停、本局活動、自動操作設定、房間准許、流程設定、房主與成員順序、終局原因的改變不影響。
  */
 data class Game(
     val tableState: TableState,
@@ -78,10 +86,11 @@ data class Game(
     val matchId: Uuid = Uuid.random(),
     val roomAdmission: RoomAdmissionState = RoomAdmissionState(),
     val matchSeed: MatchSeed = MatchSeed.generate(),
-    val openedRoundCount: Int = 1,
     val roundActivity: RoundPlayerActivity = RoundPlayerActivity(),
     val inactiveRoundStreak: Int = 0,
     val offlinePauseElapsed: Duration = Duration.ZERO,
+    val openingGeneration: Long = 0L,
+    val decisionRevision: Long = 0L,
 ) {
     init {
         val playerIds = tableState.players.mapTo(mutableSetOf()) { it.id }
@@ -99,14 +108,15 @@ data class Game(
         }
         enabledAutomaticControlIdsByPlayerId.values.forEach(::requireValidAutomaticControlIds)
         require(automaticControlRevision >= 0L) { "Automatic control revision must not be negative" }
-        require(openedRoundCount >= 1) { "A game always has at least its first round opened" }
         require(roundActivity.activePlayerIds.all { it in playerIds } && roundActivity.timedOutPlayerIds.all { it in playerIds }) {
             "Round activity must only contain game players"
         }
-        require(inactiveRoundStreak >= 0) { "Inactive round streak must not be negative" }
+        require(inactiveRoundStreak in 0..TableState.MAX_ROUND_COUNT) { "Inactive round streak must be between 0 and ${TableState.MAX_ROUND_COUNT}" }
         require(offlinePauseElapsed.isFinite() && !offlinePauseElapsed.isNegative()) {
             "Offline pause time must be finite and not negative"
         }
+        require(openingGeneration >= 0L) { "Opening generation must not be negative" }
+        require(decisionRevision >= 0L) { "Decision revision must not be negative" }
         require(pendingRuleDecision?.participantPlayerIds?.all { it in playerIds } != false) {
             "Rule decision participants must belong to the game"
         }
@@ -152,4 +162,15 @@ data class Game(
      * @return 此玩家由 AI 操控時為 `true`，否則為 `false`。
      */
     fun isAi(playerId: Uuid): Boolean = playerId in aiPlayerStrategyKeys
+
+    /**
+     * 下一個自動操作 revision。版號必須保持新舊順序，所以用完時不繞回也不停在最大值。
+     *
+     * @return 目前的 [automaticControlRevision] 加一。
+     * @throws IllegalStateException 版號已是 [Long] 的最大值時，例如存檔被改成這個值。呼叫端不改變狀態並讓這次操作失敗。
+     */
+    fun nextAutomaticControlRevision(): Long {
+        check(automaticControlRevision < Long.MAX_VALUE) { "Automatic control revision is exhausted" }
+        return automaticControlRevision + 1L
+    }
 }

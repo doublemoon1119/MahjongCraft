@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -59,10 +59,12 @@ class LeaveRoomUseCaseTest {
 
         // Assert: 檢查通知
         assertEquals(
-            expected = LeaveReason.Voluntary,
-            actual = service.getLeaveReason(roomId, guestId, guestId),
-            message = "The leaving guest should receive Voluntary reason.",
+            expected = listOf(FakeRoomEventPublisher.Departure(roomId, guestId, room.admission.instanceId, LeaveReason.Voluntary)),
+            actual = service.departures,
+            message = "The leaving guest should receive a final view with the Voluntary reason.",
         )
+        assertEquals(false, snapshotRepo.getSnapshot(roomId, guestId)?.isInRoom, "The leaving guest should keep a non-member view.")
+        assertEquals(LeaveReason.Voluntary, service.getLeaveReason(roomId, hostId, guestId))
 
         // Assert: 檢查快照更新（房主應看到玩家已離開）
         val hostSnapshot = snapshotRepo.getSnapshot(roomId, hostId)
@@ -71,7 +73,7 @@ class LeaveRoomUseCaseTest {
     }
 
     /**
-     * 測試房主離開時，驗證房間解散且所有觀察者收到 Dissolved 通知。
+     * 測試房主離開時，驗證房間解散且所有成員收到一次解散通知。
      */
     @Test
     fun `test all observers get dissolved reason when host leaves`() = runTest {
@@ -94,14 +96,9 @@ class LeaveRoomUseCaseTest {
 
         // Assert: 檢查解散通知
         assertEquals(
-            expected = LeaveReason.Dissolved,
-            actual = service.getLeaveReason(roomId, hostId, hostId),
-            message = "Host should be notified of dissolution.",
-        )
-        assertEquals(
-            expected = LeaveReason.Dissolved,
-            actual = service.getLeaveReason(roomId, guestId, guestId),
-            message = "Guest should be notified of dissolution.",
+            expected = listOf(roomId to hostId, roomId to guestId),
+            actual = service.dissolvedNotifications,
+            message = "Every member should be notified of dissolution once.",
         )
 
         // Assert: 檢查快照是否已移除

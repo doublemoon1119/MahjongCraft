@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 
 /** 擴充登記和牌演出提示解析器時取得的登記介面。解析與凍結由 MahjongCraft 進行。 */
 interface WinCelebrationCueResolverRegistrar {

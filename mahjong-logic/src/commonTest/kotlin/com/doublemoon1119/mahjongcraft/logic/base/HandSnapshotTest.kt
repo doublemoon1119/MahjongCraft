@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
+import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
 /**
  * 針對 [HandSnapshot] 與 [Hand.toSnapshot] 進行單元測試。
  *

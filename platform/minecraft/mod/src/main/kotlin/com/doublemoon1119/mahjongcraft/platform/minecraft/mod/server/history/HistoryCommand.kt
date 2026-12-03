@@ -1,10 +1,14 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyCleanupPreviewMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyCleanupReportMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStatusMessage
@@ -20,7 +24,9 @@ import net.minecraft.network.chat.Component
 import kotlin.uuid.Uuid
 
 /**
- * 註冊供 OP 查詢與恢復歷史資料庫連線的正式管理員指令。
+ * 供 OP 查詢與恢復歷史資料庫連線的正式管理員指令在一個存檔中的處理。
+ *
+ * 指令樹由 [register] 在程序層登記，執行時才以指令來源找出所屬存檔的這個物件。
  *
  * @property writer 目前存檔的歷史 writer 與 session 管理邊界。
  * @property scope 執行非同步管理工作的應用程式協程範圍。
@@ -32,39 +38,12 @@ class HistoryCommand(
     private val dispatchers: CoroutineDispatchers,
 ) {
     /**
-     * 將 `/mahjongcraft history` 管理指令樹加入指令分派器。
-     *
-     * @param events 提供指令登記時機的伺服器事件來源。
-     */
-    fun register(events: ServerEvents) {
-        events.onRegisterCommands { dispatcher ->
-            dispatcher.register(
-                literal(MinecraftModMetadata.MOD_ID)
-                    .then(
-                        literal(HISTORY_SUBCOMMAND)
-                            .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
-                            .then(literal(STATUS_SUBCOMMAND).executes { context -> status(context.source) })
-                            .then(literal(RETRY_SUBCOMMAND).executes { context -> retry(context.source) })
-                            .then(
-                                literal(STORAGE_SUBCOMMAND).executes { context -> storage(context.source) },
-                            )
-                            .then(
-                                literal(CLEANUP_SUBCOMMAND)
-                                    .then(literal(PREVIEW_SUBCOMMAND).executes { context -> cleanupPreview(context.source) })
-                                    .then(literal(RUN_SUBCOMMAND).executes { context -> cleanupRun(context.source) }),
-                            ),
-                    ),
-            )
-        }
-    }
-
-    /**
      * 非同步讀取 writer 狀態，避免在伺服器命令執行緒進行資料庫 I/O。
      *
      * @param source 已通過 OP 權限檢查的命令來源。
      * @return Brigadier 的成功接收值，不表示非同步工作已完成。
      */
-    private fun status(source: CommandSourceStack): Int {
+    internal fun status(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         launchSessionBound(session, { writer.status() }) { status ->
             source.sendSuccess({ historyStatusMessage(status).readableBy(source) }, false)
@@ -78,7 +57,7 @@ class HistoryCommand(
      * @param source 已通過 OP 權限檢查的命令來源。
      * @return Brigadier 的成功接收值。
      */
-    private fun retry(source: CommandSourceStack): Int {
+    internal fun retry(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         val server = source.server
         launchSessionBound(session, { writer.retry(server, session) }) { result ->
@@ -107,7 +86,7 @@ class HistoryCommand(
      * @param source 已通過 OP 權限檢查的命令來源。
      * @return Brigadier 的成功接收值。
      */
-    private fun storage(source: CommandSourceStack): Int {
+    internal fun storage(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         source.sendSuccess({ Component.translatable(MinecraftConfigCommandKeys.HISTORY_STORAGE_STARTED) }, false)
         launchSessionBound(session, { writer.storage(session) }) { result ->
@@ -129,7 +108,7 @@ class HistoryCommand(
      * @param source 已通過 OP 權限檢查的命令來源。
      * @return Brigadier 的成功接收值。
      */
-    private fun cleanupPreview(source: CommandSourceStack): Int {
+    internal fun cleanupPreview(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         source.sendSuccess({ Component.translatable(MinecraftConfigCommandKeys.HISTORY_PREVIEW_STARTED) }, false)
         launchSessionBound(session, { writer.previewCleanup(session) }) { result ->
@@ -151,7 +130,7 @@ class HistoryCommand(
      * @param source 已通過 OP 權限檢查的命令來源。
      * @return Brigadier 的成功接收值。
      */
-    private fun cleanupRun(source: CommandSourceStack): Int {
+    internal fun cleanupRun(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         source.sendSuccess({ Component.translatable(MinecraftConfigCommandKeys.HISTORY_CLEANUP_STARTED) }, false)
         launchSessionBound(session, { writer.runCleanup(session) }) { result ->
@@ -204,32 +183,79 @@ class HistoryCommand(
         }
     }
 
-    private companion object {
+    /** 程序層的指令樹登記與指令常數。 */
+    companion object {
         /** 歷史管理指令所需的 Minecraft 管理員等級。 */
-        const val REQUIRED_PERMISSION_LEVEL: Int = 2
+        private const val REQUIRED_PERMISSION_LEVEL: Int = 2
 
         /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
+        private const val COMMAND_SUCCESS: Int = 1
 
         /** 歷史指令名稱。 */
-        const val HISTORY_SUBCOMMAND: String = "history"
+        private const val HISTORY_SUBCOMMAND: String = "history"
 
         /** 歷史狀態子指令名稱。 */
-        const val STATUS_SUBCOMMAND: String = "status"
+        private const val STATUS_SUBCOMMAND: String = "status"
 
         /** 歷史重連子指令名稱。 */
-        const val RETRY_SUBCOMMAND: String = "retry"
+        private const val RETRY_SUBCOMMAND: String = "retry"
 
         /** 歷史用量子指令名稱。 */
-        const val STORAGE_SUBCOMMAND: String = "storage"
+        private const val STORAGE_SUBCOMMAND: String = "storage"
 
         /** 清理子指令名稱。 */
-        const val CLEANUP_SUBCOMMAND: String = "cleanup"
+        private const val CLEANUP_SUBCOMMAND: String = "cleanup"
 
         /** 清理預覽子指令名稱。 */
-        const val PREVIEW_SUBCOMMAND: String = "preview"
+        private const val PREVIEW_SUBCOMMAND: String = "preview"
 
         /** 清理執行子指令名稱。 */
-        const val RUN_SUBCOMMAND: String = "run"
+        private const val RUN_SUBCOMMAND: String = "run"
+
+        /**
+         * 將 `/mahjongcraft history` 管理指令樹加入每次建立的指令分派器。執行時以指令來源找出所屬存檔的 [HistoryCommand]。
+         *
+         * @param events 提供指令登記時機的伺服器事件來源。
+         * @param commands 以指令來源找出所屬存檔的查找。
+         */
+        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+            events.onRegisterCommands { dispatcher ->
+                dispatcher.register(
+                    literal(MinecraftModMetadata.MOD_ID)
+                        .then(
+                            literal(HISTORY_SUBCOMMAND)
+                                .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
+                                .then(
+                                    literal(STATUS_SUBCOMMAND).executes { context ->
+                                        commands.execute(context.source) { it.services.historyCommand.status(context.source) }
+                                    },
+                                )
+                                .then(
+                                    literal(RETRY_SUBCOMMAND).executes { context ->
+                                        commands.execute(context.source) { it.services.historyCommand.retry(context.source) }
+                                    },
+                                )
+                                .then(
+                                    literal(STORAGE_SUBCOMMAND).executes { context ->
+                                        commands.execute(context.source) { it.services.historyCommand.storage(context.source) }
+                                    },
+                                )
+                                .then(
+                                    literal(CLEANUP_SUBCOMMAND)
+                                        .then(
+                                            literal(PREVIEW_SUBCOMMAND).executes { context ->
+                                                commands.execute(context.source) { it.services.historyCommand.cleanupPreview(context.source) }
+                                            },
+                                        )
+                                        .then(
+                                            literal(RUN_SUBCOMMAND).executes { context ->
+                                                commands.execute(context.source) { it.services.historyCommand.cleanupRun(context.source) }
+                                            },
+                                        ),
+                                ),
+                        ),
+                )
+            }
+        }
     }
 }

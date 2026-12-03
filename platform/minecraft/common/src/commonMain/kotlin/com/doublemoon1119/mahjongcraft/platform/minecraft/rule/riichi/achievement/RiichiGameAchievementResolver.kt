@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
 import kotlin.uuid.Uuid
 
 /**

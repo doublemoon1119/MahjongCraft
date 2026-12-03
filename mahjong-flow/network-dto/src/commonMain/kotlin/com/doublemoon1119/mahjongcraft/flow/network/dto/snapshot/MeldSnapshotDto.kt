@@ -11,13 +11,13 @@ import kotlinx.serialization.Serializable
 /**
  * [MeldSnapshot] 的網路 DTO。
  *
- * @property componentViews 已裁切的副露組件輸出。
  * @property id 副露的穩定識別碼。
  * @property type 副露類型。
  * @property tiles 副露包含的牌張。
  * @property sourceTile 被鳴入的牌。沒有時為 `null`。
  * @property sourceDirection 牌張來源方向。
  * @property faceDownTileIds 需要在桌面上朝下呈現的牌張 ID。
+ * @property componentViews 已裁切的副露組件輸出。
  */
 @Serializable
 data class MeldSnapshotDto(

@@ -6,8 +6,11 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
 import org.gradle.language.base.plugins.LifecycleBasePlugin
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
 
 /** 套用 MahjongCraft KMP module 的核心 Java baseline 與格式設定。 */
@@ -17,6 +20,9 @@ class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
         pluginManager.apply("mahjongcraft.base")
         pluginManager.apply("org.jetbrains.kotlin.multiplatform")
         pluginManager.apply("org.jlleitschuh.gradle.ktlint")
+        registerExamplePublicApiUsageCheck {
+            extensions.getByType<KotlinMultiplatformExtension>().targets.getByName("jvm").compilations.getByName("main").output.classesDirs
+        }
         configureKtlint()
         configureDetekt()
         configureCoverage()
@@ -35,6 +41,9 @@ class MahjongCraftKotlinJvmPlugin : Plugin<Project> {
         pluginManager.apply("mahjongcraft.base")
         pluginManager.apply("org.jetbrains.kotlin.jvm")
         pluginManager.apply("org.jlleitschuh.gradle.ktlint")
+        registerExamplePublicApiUsageCheck {
+            extensions.getByType<KotlinJvmProjectExtension>().target.compilations.getByName("main").output.classesDirs
+        }
         configureKtlint()
         configureDetekt()
         configureCoverage()

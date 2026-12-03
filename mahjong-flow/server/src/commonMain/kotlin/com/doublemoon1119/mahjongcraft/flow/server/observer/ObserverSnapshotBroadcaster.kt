@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.observer
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
@@ -38,7 +38,7 @@ class ObserverSnapshotBroadcaster(
     private val handReadinessVisibilityPolicy: HandReadinessVisibilityPolicy,
     private val audienceSource: ObserverAudienceSource,
     private val sender: ObserverSnapshotSender,
-) {
+) : ObserverResendRequester {
     /**
      * 單一房間或對局的送出紀錄。
      *
@@ -82,6 +82,24 @@ class ObserverSnapshotBroadcaster(
 
     /** 尚未交付的非破壞性刷新。外部公開資料變更不需要假造房間變更。 */
     private val pendingRefreshes = AtomicReference<Set<Uuid>>(emptySet())
+
+    /** 下一次推送要重送完整內容的觀察者。 */
+    private val pendingResends = AtomicReference<Set<Uuid>>(emptySet())
+
+    /**
+     * 要求下一次推送時，對這位觀察者重送他目前看得到的每個房間或對局的完整內容，即使內容與上次相同。
+     *
+     * 觀察者的客戶端已清掉本地內容（例如重新連線）時使用：送出紀錄依觀察者識別碼去重，同一位觀察者快速重新連線、內容又沒變時，
+     * 不重送就收不到。
+     *
+     * @param observerId 要重送的觀察者。
+     */
+    override fun requestResend(observerId: Uuid) {
+        while (true) {
+            val before = pendingResends.load()
+            if (pendingResends.compareAndSet(before, before + observerId)) return
+        }
+    }
 
     /**
      * 要求同一授權交付流程重新同步此場地，重複要求合併，不清除畫面或名冊。
@@ -147,6 +165,12 @@ class ObserverSnapshotBroadcaster(
         do {
             refreshes = pendingRefreshes.load()
         } while (!pendingRefreshes.compareAndSet(refreshes, emptySet()))
+        var resends: Set<Uuid>
+        do {
+            resends = pendingResends.load()
+        } while (!pendingResends.compareAndSet(resends, emptySet()))
+        // 忘掉這些觀察者的送出紀錄；下面的推送因此對他們送出完整內容。
+        if (resends.isNotEmpty()) recordsById.values.forEach { record -> record.snapshots.keys.removeAll(resends) }
         val pendingIds = pending.keys
         observersById.forEach { (id, observerIds) ->
             if (id !in pendingIds) broadcastTo(id, observerIds, latestState, force = id in refreshes)
@@ -230,6 +254,7 @@ class ObserverSnapshotBroadcaster(
         if (game != null) {
             return ObserverSnapshot.OfGame(
                 game = visibilityPolicy.snapshotFor(game, observerId),
+                revision = state.gameRevisions.getValue(id),
                 ruleDecision = visibilityPolicy.ruleDecisionSnapshotFor(game, observerId),
                 handReadinessAnalysis = handReadinessVisibilityPolicy.snapshotFor(game, observerId),
                 aiPlayerIds = game.aiPlayerIds,
@@ -245,5 +270,6 @@ class ObserverSnapshotBroadcaster(
         recordObserversSnapshot.store(emptyMap())
         pendingInvalidations.store(emptyMap())
         pendingRefreshes.store(emptySet())
+        pendingResends.store(emptySet())
     }
 }

@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.sound
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameActionSoundPresentationRegistrar
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundPresentation
 /** 管理規則模組動作與 Minecraft 語音呈現的凍結式 registry。擴充只透過 [GameActionSoundPresentationRegistrar] 登記。 */
 interface GameActionSoundPresentationRegistry : GameActionSoundPresentationRegistrar {
     /** 由已登記內容推得的登記識別碼。 */

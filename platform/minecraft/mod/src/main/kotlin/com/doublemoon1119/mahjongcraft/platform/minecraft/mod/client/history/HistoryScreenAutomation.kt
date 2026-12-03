@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+
 /**
  * 供開發工具操作牌譜畫面的入口。
  *
@@ -7,6 +9,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
  * - 只在用戶端主執行緒呼叫。
  * - 沒有開啟牌譜瀏覽，或目前頁面不能這樣切換時，操作回傳 false。
  */
+@MahjongCraftInternalApi
 interface HistoryScreenAutomation {
     /**
      * 目前牌譜瀏覽的狀態。
@@ -97,6 +100,36 @@ interface HistoryScreenAutomation {
      * @return 正在回放而已切換時為 true。
      */
     fun automationShowReplayPanels(shown: Boolean): Boolean
+
+    /**
+     * 回放畫面目前版面中，進度條上代表指定步數的位置。
+     *
+     * @param step 步數。
+     * @return 位置的水平與垂直座標。不在回放畫面時為 null。
+     */
+    fun automationReplayProgressPoint(step: Int): Pair<Double, Double>?
+
+    /**
+     * 回放畫面可以按住轉動場景的位置與目前的轉動角度。
+     *
+     * @return 位置的水平、垂直座標與角度。不在回放畫面、不是自由視角或場景中央被蓋住時為 null。
+     */
+    fun automationReplayScene(): Triple<Double, Double, Float>?
+
+    /**
+     * 展開或收起單局桌況畫面的牌牆與保留牌。
+     *
+     * @param expanded 是否展開。
+     * @return 在單局桌況畫面而已切換時為 true。
+     */
+    fun automationExpandRoundStateWall(expanded: Boolean): Boolean
+
+    /**
+     * 單局桌況畫面捲軸滑塊的中心位置與目前的捲動量。
+     *
+     * @return 位置的水平、垂直座標與捲動量。不在單局桌況畫面或內容不需要捲動時為 null。
+     */
+    fun automationRoundStateScrollbar(): Triple<Double, Double, Double>?
 
     /** 結束牌譜瀏覽並關閉畫面。 */
     fun automationClose()

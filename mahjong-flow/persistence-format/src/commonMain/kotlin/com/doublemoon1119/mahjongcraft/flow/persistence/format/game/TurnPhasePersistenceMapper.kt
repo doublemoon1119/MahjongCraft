@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
@@ -66,10 +67,10 @@ fun TurnPhasePersistenceDto.toDomain(
     )
     is TurnPhasePersistenceDto.RoundOver -> TurnPhase.RoundOver(
         conclusion = when (val ending = conclusion) {
-            is RoundConclusionPersistenceDto.Win -> RoundConclusion.Win(ending.winnerPlayerIds.mapTo(mutableSetOf(), Uuid::parse))
+            is RoundConclusionPersistenceDto.Win -> RoundConclusion.Win(ending.winnerPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid))
             is RoundConclusionPersistenceDto.ExhaustiveDraw -> RoundConclusion.ExhaustiveDraw(
                 reason = exhaustiveDrawReasonRegistry.decode(ending.reason),
-                tenpaiPlayerIds = ending.tenpaiPlayerIds.mapTo(mutableSetOf(), Uuid::parse),
+                tenpaiPlayerIds = ending.tenpaiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
             )
             is RoundConclusionPersistenceDto.AbortiveDraw -> RoundConclusion.AbortiveDraw(exhaustiveDrawReasonRegistry.decode(ending.reason))
         },

@@ -160,6 +160,7 @@ class TableStatePersistenceTest {
                         robbedTile = robbedTile,
                         eligiblePlayerIds = setOf(responderId),
                         responses = mapOf(responderId to GameAction.Pass),
+                        id = Uuid.random(),
                     ),
                 ),
             ),

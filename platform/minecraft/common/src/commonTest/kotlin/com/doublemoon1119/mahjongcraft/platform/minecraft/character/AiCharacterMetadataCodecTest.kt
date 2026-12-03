@@ -31,5 +31,9 @@ class AiCharacterMetadataCodecTest {
         assertFailsWith<IllegalArgumentException> { codec.decode("""{"selections":[{"tableId":"$table","players":[$choice,$choice]}],"matches":[]}""") }
         assertFailsWith<IllegalArgumentException> { codec.decode("""{"selections":[]}""") }
         assertFailsWith<IllegalArgumentException> { codec.decode("""{"selections":[],"matches":[{"matchId":"$table","players":[{"playerId":"$player","characterId":"example:actor"}]}]}""") }
+        val aliasedPlayer = "0F8E9D7C-6B5A-4C3D-8E2F-1A0B9C8D7E6F"
+        assertFailsWith<IllegalArgumentException> {
+            codec.decode("""{"selections":[{"tableId":"$table","players":[{"playerId":"$aliasedPlayer","characterId":"example:actor"}]}],"matches":[]}""")
+        }
     }
 }

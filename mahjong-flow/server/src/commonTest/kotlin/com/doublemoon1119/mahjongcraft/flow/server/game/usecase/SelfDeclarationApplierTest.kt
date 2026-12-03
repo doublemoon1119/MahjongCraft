@@ -51,7 +51,6 @@ class SelfDeclarationApplierTest {
                 decision = decision,
                 action = GameAction.Kan(GameAction.KanType.CLOSED_KAN, drawnTile.id, emptyList()),
                 module = module,
-
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )
@@ -86,7 +85,6 @@ class SelfDeclarationApplierTest {
                 decision = invalidDecision,
                 action = GameAction.Kan(GameAction.KanType.CLOSED_KAN, reservedTile.id, emptyList()),
                 module = module,
-
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )
@@ -125,7 +123,6 @@ class SelfDeclarationApplierTest {
                 decision = decision,
                 action = action,
                 module = module,
-
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )

@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRegistries
@@ -39,19 +39,19 @@ class HistoryFixtureRuntime private constructor(
          *
          * @param fixture 測試牌譜。
          * @param registries 與正式對局相同的規則登記。AI 策略換成腳本 AI。
-         * @param extensionActions 把立直等規則擴充動作轉成命令。
+         * @param aiStrategyServices 照腳本做決定的 AI 把立直等規則擴充動作轉成命令時使用的服務。
          * @param failurePolicy 判斷 AI 策略丟出的失敗能否隔離。
          * @return 已開局、可逐步推進的對局。
          */
         suspend fun create(
             fixture: HistoryFixture,
             registries: HeadlessHistoryRegistries,
-            extensionActions: ExtensionGameActionAiRegistry,
+            aiStrategyServices: AiStrategyServices,
             failurePolicy: ExtensionFailurePolicy,
         ): HistoryFixtureRuntime {
             val script = HistoryFixtureScript(fixture)
-            val strategies = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY).apply {
-                register(MahjongAiStrategyDefinition(STRATEGY_KEY) { HistoryFixtureAiStrategy(script, extensionActions) })
+            val strategies = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY, services = aiStrategyServices).apply {
+                register(MahjongAiStrategyDefinition(STRATEGY_KEY) { services -> HistoryFixtureAiStrategy(script, services) })
                 freeze()
             }
             val runtime = HeadlessFlowHistoryRuntime.create(

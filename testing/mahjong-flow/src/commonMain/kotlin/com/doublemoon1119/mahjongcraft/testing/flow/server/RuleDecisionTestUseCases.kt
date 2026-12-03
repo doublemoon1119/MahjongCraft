@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.server
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
-import com.doublemoon1119.mahjongcraft.flow.common.error.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationH
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 
@@ -31,8 +32,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
  * @param winSettlementDetailResolverRegistry 胡牌詳情。
  * @param aiStrategyRegistry AI 策略。
  * @param visibilityPolicy AI 視角的快照政策。
- * @param resolverRegistry 規則選擇流程；預設為沒有任何規則選擇的已凍結 registry。
- * @param abortGameHandler 規則選擇違反契約時的中止處理；預設不中止。
+ * @property resolverRegistry 規則選擇流程；預設為沒有任何規則選擇的已凍結 registry。開局與換局的用例也用它開窗。
+ * @property abortGameHandler 規則選擇違反契約時的中止處理；預設不中止。換局的用例也用它。
  * @param decisionExecutor 呼叫 AI 策略的執行器。
  * @property begin 開啟規則選擇視窗。
  * @property submit 提交規則選擇。
@@ -49,13 +50,21 @@ class RuleDecisionTestUseCases(
     winSettlementDetailResolverRegistry: WinSettlementDetailResolverRegistry,
     aiStrategyRegistry: MahjongAiStrategyRegistry,
     visibilityPolicy: GameVisibilityPolicy,
-    resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
-    abortGameHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> false },
+    val resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+    val abortGameHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> false },
     decisionExecutor: AiDecisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
 ) {
     private val winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry)
 
     val begin: BeginRuleDecisionUseCase = BeginRuleDecisionUseCase(
+        gameRepository = gameRepository,
+        moduleRegistry = moduleRegistry,
+        resolverRegistry = resolverRegistry,
+        snapshotSynchronizer = snapshotSynchronizer,
+        abortGameHandler = abortGameHandler,
+    )
+
+    val scheduleRoundConclusionStep: ScheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
@@ -84,7 +93,6 @@ class RuleDecisionTestUseCases(
     )
 
     val aiDriver: RuleDecisionAiDriver = RuleDecisionAiDriver(
-        gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
         aiStrategyRegistry = aiStrategyRegistry,
@@ -99,23 +107,3 @@ class RuleDecisionTestUseCases(
  * @return 空的規則選擇 registry。
  */
 fun emptyRuleDecisionResolverRegistry(): RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply { freeze() }
-
-/**
- * 沒有任何規則選擇時的開窗用例：不會開窗，只照常寫入排定的流程。
- *
- * @param gameRepository 對局存取。
- * @param moduleRegistry 規則模組。
- * @param snapshotSynchronizer 快照同步。
- * @return 開窗用例。
- */
-fun noRuleDecisionBeginUseCase(
-    gameRepository: GameRepository,
-    moduleRegistry: MahjongModuleRegistry,
-    snapshotSynchronizer: GameSnapshotSynchronizer,
-): BeginRuleDecisionUseCase = BeginRuleDecisionUseCase(
-    gameRepository = gameRepository,
-    moduleRegistry = moduleRegistry,
-    resolverRegistry = emptyRuleDecisionResolverRegistry(),
-    snapshotSynchronizer = snapshotSynchronizer,
-    abortGameHandler = GameAbortHandler { _, _, _ -> false },
-)

@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
 import java.util.UUID
+import kotlin.uuid.toJavaUuid
 
 /**
  * 以伺服器存檔根目錄為範圍保存玩家 UUID 與最後已知普通名稱的可重建索引。
@@ -106,7 +108,7 @@ class MahjongPlayerIdentitySavedData private constructor(
                         val entry = entries.getCompound(index)
                         require(entry.contains(NBT_KEY_PLAYER_ID, Tag.TAG_STRING.toInt()))
                         require(entry.contains(NBT_KEY_NAME, Tag.TAG_STRING.toInt()))
-                        val playerId = UUID.fromString(entry.getString(NBT_KEY_PLAYER_ID))
+                        val playerId = parseCanonicalUuid(entry.getString(NBT_KEY_PLAYER_ID)).toJavaUuid()
                         val name = entry.getString(NBT_KEY_NAME).trim()
                         require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH)
                         put(playerId, name)

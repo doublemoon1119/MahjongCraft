@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryDiscardMarkerDisplayDefinition
 
 /** 擴充登記牌譜捨牌標記時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface HistoryDiscardMarkerDisplayRegistrar {

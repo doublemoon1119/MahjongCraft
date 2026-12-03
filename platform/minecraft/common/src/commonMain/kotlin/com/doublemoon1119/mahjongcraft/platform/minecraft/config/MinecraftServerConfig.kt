@@ -36,7 +36,8 @@ val OrphanedTablePolicy.configValue: String
  * @property disconnectedPlayerPolicy 玩家斷線時採用的座位保留政策。
  * @property tableBreakPolicy 麻將桌被破壞時採用的政策。
  * @property orphanedTablePolicy 已確認桌子缺失時採用的資料清理政策。
- * @property disconnectedPlayerTimeout `LEAVE_AFTER_TIMEOUT` 使用的離線寬限時間。
+ * @property disconnectedPlayerTimeout `LEAVE_AFTER_TIMEOUT` 使用的離線寬限時間。以伺服器刻計（每秒 20 刻）：伺服器刻停止時不前進，伺服器刻速低於每秒 20 刻時，
+ *   實際等待會拉長。
  * @property inactiveRoundLimit 連續幾局所有真人都只有逾時代打時正常結束這場。0 代表不因此結束。
  * @property offlinePauseTimeout 所有真人都離線而暫停的累計時間上限，到達時中止對局。[Duration.ZERO] 代表一直等待。
  * @property mahjongTilePhysicalCollisionEnabled 麻將牌是否阻擋玩家及其他非麻將牌 entity。

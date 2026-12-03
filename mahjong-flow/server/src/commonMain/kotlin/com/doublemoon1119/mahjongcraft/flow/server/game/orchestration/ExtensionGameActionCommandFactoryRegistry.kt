@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactory
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameActionCommandFactoryRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import kotlin.reflect.KClass
 import kotlin.uuid.Uuid
-
 /** 管理規則擴充動作命令 factory 的可凍結註冊表。擴充只透過 [ExtensionGameActionCommandFactoryRegistrar] 登記。 */
 class ExtensionGameActionCommandFactoryRegistry : ExtensionGameActionCommandFactoryRegistrar {
     /**

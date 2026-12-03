@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
@@ -14,12 +14,11 @@ import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
-import java.util.concurrent.CopyOnWriteArrayList
+import net.minecraft.server.network.ServerGamePacketListenerImpl
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.uuid.Uuid
-import kotlin.uuid.toKotlinUuid
 
-/** JSON 字串走 [net.minecraft.network.FriendlyByteBuf] 內建的 varint 長度前綴字串編碼，上限字元數。 */
+/** JSON 字串走 [FriendlyByteBuf] 內建的 varint 長度前綴字串編碼，上限字元數。 */
 private const val MAX_PAYLOAD_LENGTH = 1 shl 20
 
 /** FriendlyByteBuf 字串 varint 長度前綴的最大位元組數。 */
@@ -115,7 +114,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
     /** 收送封包使用的頻道識別碼。 */
     val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_CLIENT) }
 
-    /** 記錄丟棄過大回應的 logger。 */
+    /** 記錄丟棄過大或無法解碼的回應的 logger。 */
     private val logger = mahjongCraftLogger(S2CChannel::class)
 
     /** 這個頻道是否已以警告記錄過丟棄過大的回應。之後改用 debug，避免洗版。 */
@@ -142,23 +141,63 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
      * @param json 線路序列化設定。
      * @param handler 主執行緒上的接收處理。
      */
-    fun registerClientReceiver(json: NetworkJson, handler: (T) -> Unit) {
+    fun registerClientReceiver(json: NetworkJson, handler: (T) -> Unit) = registerClientReceiver(json = json, onRejected = null, handler = handler)
+
+    /**
+     * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，連線已切換時不套用舊回覆。
+     *
+     * 回覆過大、封包字串讀不出來或無法解碼時：
+     * - 有 [onRejected] 時記錄警告並在主執行緒上呼叫它，附上從原始 JSON 讀出的最上層欄位，讓等待那一筆回覆的畫面
+     *   立刻得知。讀不出欄位時（例如回覆大到沒有讀取、封包字串本身損壞，或內容不是 JSON 物件）傳入 null，由接收端決定
+     *   如何處理。
+     * - 沒有 [onRejected] 時，過大的回覆只記錄診斷，讀取與解碼失敗照常拋出。
+     *
+     * @param json 線路序列化設定。
+     * @param onRejected 回覆被丟棄時，在主執行緒上的處理。參數是回覆的最上層欄位，讀不出來時為 null。
+     * @param handler 主執行緒上的接收處理。
+     */
+    internal fun registerClientReceiver(json: NetworkJson, onRejected: ((reply: RejectedReply?) -> Unit)?, handler: (T) -> Unit) {
         ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
+            val client = Minecraft.getInstance()
+
+            /** 在主執行緒上通知丟棄。連線已切換時不通知。 */
+            fun reject(reply: RejectedReply?) {
+                if (onRejected != null) client.execute { if (client.connection === connection) onRejected(reply) }
+            }
             if (maxPayloadBytes != null && buf.readableBytes() > maxPayloadBytes + MAX_STRING_PREFIX_BYTES) {
                 reportOversized(buf.readableBytes(), maxPayloadBytes)
+                reject(null)
                 return@registerClientReceiver
             }
-            val raw = buf.readUtf(MAX_PAYLOAD_LENGTH)
+            val raw = try {
+                buf.readUtf(MAX_PAYLOAD_LENGTH)
+            } catch (error: RuntimeException) {
+                // 長度前綴與實際內容不符或編碼錯誤時，Netty 與 Minecraft 丟出的都是 RuntimeException。
+                if (onRejected == null) throw error
+                logger.warn("Dropped a message on {} whose string could not be read", channelId, error)
+                reject(null)
+                return@registerClientReceiver
+            }
             if (maxPayloadBytes != null) {
                 val rawBytes = raw.toByteArray(Charsets.UTF_8).size
                 if (rawBytes > maxPayloadBytes) {
                     reportOversized(rawBytes, maxPayloadBytes)
+                    reject(RejectedReply.parse(raw = raw, format = json))
                     return@registerClientReceiver
                 }
             }
-            val client = Minecraft.getInstance()
             client.execute {
-                if (client.connection === connection) handler(json.decodeFromString(serializer, raw))
+                if (client.connection !== connection) return@execute
+                val value = try {
+                    json.decodeFromString(serializer, raw)
+                } catch (error: IllegalArgumentException) {
+                    // kotlinx.serialization 的解碼失敗與 DTO 的建構檢查都是 IllegalArgumentException。
+                    if (onRejected == null) throw error
+                    logger.warn("Dropped a message on {} that could not be decoded", channelId, error)
+                    onRejected(RejectedReply.parse(raw = raw, format = json))
+                    return@execute
+                }
+                handler(value)
             }
         }
     }
@@ -184,13 +223,13 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
  * - [registerServerReceiver] 的接收回呼依載入器在網路執行緒或伺服器主執行緒執行。
  * - 封包緩衝區在回呼結束後可能被釋放，必須同步讀完。
  * - 解碼後的資料交由伺服器主執行緒上的處理函式接收。
- * - 玩家身分一律用回呼收到的 [ServerPlayer] 自己的 UUID，不信任封包內容宣稱的身分。
- * - 每個頻道都必須宣告 [rateLimit]，超過限制的要求在解碼前就被丟棄。
+ * - 玩家身分一律取自收件的連線處理器，不信任封包內容宣稱的身分。
+ * - 每個頻道都必須宣告 [rateLimit]，依收件連線計數，超過限制的要求在解碼前就被丟棄。
  *
  * @param T 傳送的線路 DTO 型別。
  * @param id 模組命名空間內的頻道名稱。
  * @property serializer 線路資料的序列化契約。
- * @param rateLimit 每位玩家要求的頻率限制。
+ * @param rateLimit 每條連線要求的頻率限制。
  * @property maxPayloadBytes 解碼前的 JSON UTF-8 位元組上限。null 時使用既有的字串字元上限，以及它最多三倍的 UTF-8 位元組限制。
  */
 class C2SChannel<T>(
@@ -206,9 +245,7 @@ class C2SChannel<T>(
     val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_SERVER) }
 
     /** 依 `rateLimit` 判斷要求是否接受。由接收端自行准入時為 null。 */
-    private val limiter: PlayerRequestRateLimiter? = (rateLimit as? C2SRateLimit.PerPlayer)
-        ?.let(::PlayerRequestRateLimiter)
-        ?.also(limiters::add)
+    private val limiter: ConnectionRequestRateLimiter? = (rateLimit as? C2SRateLimit.PerPlayer)?.let(::ConnectionRequestRateLimiter)
 
     /**
      * 從客戶端傳送一份符合頻道限制的要求。
@@ -225,39 +262,32 @@ class C2SChannel<T>(
     }
 
     /**
-     * 註冊伺服器接收器。所有要求都先驗證容量與完整內容，再排入主執行緒。
-     * 無效封包直接丟棄，不呼叫 handler、不回覆或主動斷線。取消例外與致命錯誤外傳。
+     * 註冊伺服器接收器。
+     *
+     * - 收到封包時先記下收件連線當下的玩家 UUID（同一條連線上重生時不變），再以 [admit] 決定是否收：不收時直接丟棄，
+     *   不計入頻率限制也不解碼。
+     * - 收的封包依收件連線計數頻率限制，再驗證容量與完整內容，最後把 [admit] 回傳的處理排入主執行緒。
+     * - 無效封包直接丟棄，不呼叫處理、不回覆或主動斷線。取消例外與致命錯誤外傳。
      *
      * @param json 線路序列化設定。
-     * @param handler 伺服器主執行緒上的接收處理。
+     * @param admit 收到封包時（依載入器在網路執行緒或主執行緒）呼叫，傳入伺服器、收件的連線處理器與收件時的玩家 UUID；回傳主執行緒上
+     *   處理解碼後資料的函式，不收時回傳 null。只能讀取可跨執行緒讀的狀態，不讀玩家表。
      */
-    fun registerServerReceiver(json: NetworkJson, handler: (MinecraftServer, ServerPlayer, T) -> Unit) {
-        ModPackets.transport.registerServerReceiver(channelId) { server, player, buf ->
-            val admission = limiter?.tryAcquire(player.uuid.toKotlinUuid())
-            if (admission is PlayerRequestRateLimiter.Result.Dropped) {
-                if (admission.shouldLog) logger.debug("Dropped requests over the rate limit on {} from {}", channelId, player.uuid)
+    fun registerServerReceiver(json: NetworkJson, admit: (MinecraftServer, ServerGamePacketListenerImpl, UUID) -> ((T) -> Unit)?) {
+        ModPackets.transport.registerServerReceiver(channelId) { server, listener, buf ->
+            val playerId = listener.player.uuid
+            val handle = admit(server, listener, playerId) ?: return@registerServerReceiver
+            val admission = limiter?.tryAcquire(listener)
+            if (admission is RequestQuotaResult.Dropped) {
+                if (admission.shouldLog) logger.debug("Dropped requests over the rate limit on {} from {}", channelId, playerId)
                 return@registerServerReceiver
             }
             val accepted = decodeAndDispatchC2S(buf, json, serializer, maxPayloadBytes) { decoded ->
-                server.execute { handler(server, player, decoded) }
+                server.execute { handle(decoded) }
             }
             if (!accepted) {
                 logger.debug("Rejected malformed request on {}", channelId)
             }
-        }
-    }
-
-    companion object {
-        /** 所有頻道的頻率限制器，玩家離線時一起清除。 */
-        private val limiters = CopyOnWriteArrayList<PlayerRequestRateLimiter>()
-
-        /**
-         * 清除玩家在所有頻道的頻率限制紀錄。玩家離線時呼叫。
-         *
-         * @param playerId 離線的玩家。
-         */
-        fun forgetPlayer(playerId: Uuid) {
-            limiters.forEach { it.forget(playerId) }
         }
     }
 }

@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.testing.logic.table
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileAreaEntry
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
 import kotlin.uuid.Uuid
 
 /**

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.ChatScreen
-import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -33,7 +33,7 @@ class AutomaticControlStatusHudRenderer(
         if (client.screen != null && client.screen !is ChatScreen) return
         val playerId = client.player?.uuid?.toKotlinUuid() ?: return
         val snapshot = coordinator.snapshot() ?: return
-        val gameId = runCatching { Uuid.parse(snapshot.gameId) }.getOrNull() ?: return
+        val gameId = parseCanonicalUuidOrNull(snapshot.gameId) ?: return
         if (stateStore.findTableWhereSeated(playerId) != gameId) return
         val game = stateStore.gameSnapshot(gameId) ?: return
         if (game.id != gameId || game.players.none { it.id == playerId }) return

@@ -32,6 +32,7 @@
   "mahjongcraft.debug.stress.clear_while_running": "Stop the stress test before deleting its database",
   "mahjongcraft.debug.stress.cleared": "The stress test database was deleted",
   "mahjongcraft.debug.stress.duplicate_option": "Stress test option %s is given more than once",
+  "mahjongcraft.debug.stress.files_kept": "Stress test database files were kept; see the server log",
   "mahjongcraft.debug.stress.integrated_server_hint": "This is a single-player integrated server; the client shares its resources, so treat the numbers as rough. Use a dedicated server to measure capacity.",
   "mahjongcraft.debug.stress.invalid_history_mode": "Invalid stress test history mode; use write, encode or off",
   "mahjongcraft.debug.stress.invalid_option_number": "Stress test option %s must be a whole number from %s to %s",

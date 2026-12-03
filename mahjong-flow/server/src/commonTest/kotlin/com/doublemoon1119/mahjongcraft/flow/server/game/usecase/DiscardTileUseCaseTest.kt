@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
@@ -19,8 +18,8 @@ import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
@@ -34,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
-import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.SidewaysMarkedDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
@@ -100,7 +98,6 @@ class DiscardTileUseCaseTest {
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
     }
@@ -133,6 +130,7 @@ class DiscardTileUseCaseTest {
                     declaredAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, handTile.id, emptyList()),
                     robbedTile = handTile,
                     eligiblePlayerIds = setOf(otherPlayerId),
+                    id = Uuid.random(),
                 ),
             ),
         )
@@ -579,12 +577,11 @@ class DiscardTileUseCaseTest {
     }
 
     /**
-     * 驗證雙響時規則設定為流局（[RonResolution.ABORTIVE_DRAW]）時，這張捨牌會讓本局直接結束
-     * （途中流局）：不開反應視窗（連原本可以碰的玩家也一併作廢）、全員 `actionHistory` 皆記錄
-     * `ExhaustiveDraw(SanchaHou)`、`currentPlayerIndex` 不變、不結算任何點數。
+     * 雙響設定為流局（[RonResolution.ABORTIVE_DRAW]）時，捨牌當下不流局：兩位能和的玩家都拿到榮和選項。
+     * 流局要等宣告後才判定。
      */
     @Test
-    fun `test discard tile triggers abortive draw when double ron resolves to ABORTIVE_DRAW`() = runTest {
+    fun `test discard tile opens the reaction window under an abortive double ron policy`() = runTest {
         val fixtures = Fixtures()
         val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
         val currentPlayer = FakeMahjongPlayerFactory.create(
@@ -594,7 +591,7 @@ class DiscardTileUseCaseTest {
         ).copy(score = 25000)
         val ronEligiblePlayerId1 = otherPlayerId
         val ronEligiblePlayerId2 = Uuid.random()
-        val ponEligiblePlayerId = Uuid.random()
+        val northPlayerId = Uuid.random()
         // 兩位玩家皆單騎聽中，同時可榮和捨出的紅中
         val ronPlayer1 = FakeMahjongPlayerFactory.create(
             id = ronEligiblePlayerId1,
@@ -606,9 +603,9 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.WEST,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         ).copy(score = 25000)
-        // 手牌中有兩張紅中，湊滿碰牌的條件，驗證流局判斷會讓這個碰牌資格一併作廢
-        val ponPlayer = FakeMahjongPlayerFactory.create(
-            id = ponEligiblePlayerId,
+        // 手牌中有兩張紅中，但這是河底牌，不能碰
+        val northPlayer = FakeMahjongPlayerFactory.create(
+            id = northPlayerId,
             initialSeat = Wind.NORTH,
             hand = Hand(
                 tiles = listOf(
@@ -619,7 +616,7 @@ class DiscardTileUseCaseTest {
         ).copy(score = 25000)
         val table = FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(currentPlayer, ronPlayer1, ronPlayer2, ponPlayer),
+            players = listOf(currentPlayer, ronPlayer1, ronPlayer2, northPlayer),
             config = RiichiRuleConfig(
                 multiRonPolicy = MultiRonPolicy(
                     doubleRonResolution = RonResolution.ABORTIVE_DRAW,
@@ -635,122 +632,10 @@ class DiscardTileUseCaseTest {
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
 
-        val newState = fixtures.gameRepo.getTableState(gameId)
-        assertNotNull(newState)
-        assertNull(
-            actual = newState.pendingReaction,
-            message = "The hand already ended via the abortive draw; no reaction window should open, not even for ponPlayer.",
-        )
-        assertEquals(0, newState.currentPlayerIndex, "Turn advancement is left to AdvanceRoundUseCase.")
-        assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SanchaHou)), newState.turnPhase)
-        val expectedAction = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.SanchaHou)
-        newState.players.forEach { player ->
-            assertEquals(
-                expected = expectedAction,
-                actual = player.actionHistory.last(),
-                message = "Every player should have ExhaustiveDraw recorded.",
-            )
-            assertEquals(25000, player.score, "An abortive draw should not exchange any points.")
-        }
-    }
-
-    /**
-     * 驗證三響（三家和了本義）時規則設定為流局時，同樣正確觸發途中流局。
-     */
-    @Test
-    fun `test discard tile triggers abortive draw when triple ron resolves to ABORTIVE_DRAW`() = runTest {
-        val fixtures = Fixtures()
-        val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
-        val currentPlayer = FakeMahjongPlayerFactory.create(
-            id = currentPlayerId,
-            initialSeat = Wind.EAST,
-            hand = Hand(lastDrawn = winningTile),
-        )
-        val ronPlayer1 = FakeMahjongPlayerFactory.create(
-            id = otherPlayerId,
-            initialSeat = Wind.SOUTH,
-            hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
-        )
-        val ronPlayer2 = FakeMahjongPlayerFactory.create(
-            id = Uuid.random(),
-            initialSeat = Wind.WEST,
-            hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
-        )
-        val ronPlayer3 = FakeMahjongPlayerFactory.create(
-            id = Uuid.random(),
-            initialSeat = Wind.NORTH,
-            hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
-        )
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(currentPlayer, ronPlayer1, ronPlayer2, ronPlayer3),
-            config = RiichiRuleConfig(
-                multiRonPolicy = MultiRonPolicy(
-                    doubleRonResolution = RonResolution.ALL_WINNERS,
-                    tripleRonResolution = RonResolution.ABORTIVE_DRAW,
-                ),
-            ),
-            tileWall = TileWall(emptyList()),
-            currentPlayerIndex = 0,
-        )
-        fixtures.gameRepo.setTableState(table)
-
-        val result = fixtures.useCase(gameId, currentPlayerId, winningTile.id)
-
-        assertTrue(result is Outcome.Success, "Expected Success but got $result")
-        val newState = fixtures.gameRepo.getTableState(gameId)
-        assertNotNull(newState)
-        assertNull(newState.pendingReaction)
-        val expectedAction = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.SanchaHou)
-        newState.players.forEach { player -> assertEquals(expectedAction, player.actionHistory.last()) }
-        val recordedDraws = fixtures.gameRepo.committedFacts.flatMap { it.facts }
-            .mapNotNull { (it.fact as? HistoryFact.ActionAccepted)?.action as? GameAction.ExhaustiveDraw }
-        assertEquals(listOf(expectedAction), recordedDraws)
-    }
-
-    /**
-     * 驗證流局觸發時，所有玩家皆先收到捨牌事件、再收到流局事件（依序廣播）。
-     */
-    @Test
-    fun `test discard tile broadcasts Discard then ExhaustiveDraw when abortive draw is triggered`() = runTest {
-        val fixtures = Fixtures()
-        val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
-        val currentPlayer = FakeMahjongPlayerFactory.create(
-            id = currentPlayerId,
-            initialSeat = Wind.EAST,
-            hand = Hand(lastDrawn = winningTile),
-        )
-        val ronPlayer1 = FakeMahjongPlayerFactory.create(
-            id = otherPlayerId,
-            initialSeat = Wind.SOUTH,
-            hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
-        )
-        val ronPlayer2 = FakeMahjongPlayerFactory.create(
-            id = Uuid.random(),
-            initialSeat = Wind.WEST,
-            hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
-        )
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(currentPlayer, ronPlayer1, ronPlayer2),
-            config = RiichiRuleConfig(
-                multiRonPolicy = MultiRonPolicy(
-                    doubleRonResolution = RonResolution.ABORTIVE_DRAW,
-                    tripleRonResolution = RonResolution.ABORTIVE_DRAW,
-                ),
-            ),
-            tileWall = TileWall(emptyList()),
-            currentPlayerIndex = 0,
-        )
-        fixtures.gameRepo.setTableState(table)
-
-        fixtures.useCase(gameId, currentPlayerId, winningTile.id)
-
-        val notifiedActions = fixtures.eventPublisher.getNotifiedActions(gameId, currentPlayerId, currentPlayerId)
-        assertEquals(
-            expected = listOf(GameAction.Discard(winningTile.id), GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.SanchaHou)),
-            actual = notifiedActions,
-        )
+        val pendingReaction = assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction)
+        assertEquals(setOf(ronEligiblePlayerId1, ronEligiblePlayerId2), pendingReaction.eligiblePlayerIds)
+        assertEquals(setOf(ronEligiblePlayerId1, ronEligiblePlayerId2), pendingReaction.ronPlayerIds)
+        assertEquals(listOf(GameAction.Discard(winningTile.id)), fixtures.eventPublisher.getNotifiedActions(gameId, currentPlayerId, currentPlayerId))
     }
 
     /**
@@ -799,11 +684,11 @@ class DiscardTileUseCaseTest {
     }
 
     /**
-     * 驗證雙響時規則設定為頭跳（[RonResolution.NEAREST_WINNER]，Taiwan 預設）時，
-     * 只有順位最接近放銃者下家的那一位玩家取得榮和資格。
+     * 雙響設定為頭跳（[RonResolution.NEAREST_WINNER]，台麻預設）時，兩位能和的玩家都拿到榮和選項。
+     * 頭跳等宣告後才在宣告者中取最近一家。
      */
     @Test
-    fun `test discard tile grants ron eligibility to nearest player only when double ron resolves to nearest winner`() = runTest {
+    fun `test discard tile grants ron eligibility to both players under a nearest winner policy`() = runTest {
         val fixtures = Fixtures()
         val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
         val currentPlayer = FakeMahjongPlayerFactory.create(
@@ -846,7 +731,7 @@ class DiscardTileUseCaseTest {
         assertNotNull(newState)
         val pendingReaction = newState.pendingReaction
         assertNotNull(pendingReaction)
-        assertEquals(setOf(nearestPlayerId), pendingReaction.eligiblePlayerIds)
+        assertEquals(setOf(nearestPlayerId, fartherPlayerId), pendingReaction.ronPlayerIds)
     }
 
     /**
@@ -899,11 +784,9 @@ class DiscardTileUseCaseTest {
         assertEquals(setOf(southId, westId, northId), pendingReaction.eligiblePlayerIds)
     }
 
-    /**
-     * 驗證三響時規則設定為頭跳時，只有順位最接近放銃者下家的那一位玩家取得榮和資格。
-     */
+    /** 三響設定為頭跳時，三位能和的玩家都拿到榮和選項。 */
     @Test
-    fun `test discard tile grants ron eligibility to nearest player only when triple ron resolves to nearest winner`() = runTest {
+    fun `test discard tile grants ron eligibility to all three players under a nearest winner policy`() = runTest {
         val fixtures = Fixtures()
         val winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
         val currentPlayer = FakeMahjongPlayerFactory.create(
@@ -951,11 +834,7 @@ class DiscardTileUseCaseTest {
         assertNotNull(newState)
         val pendingReaction = newState.pendingReaction
         assertNotNull(pendingReaction)
-        assertEquals(
-            expected = setOf(southId),
-            actual = pendingReaction.eligiblePlayerIds,
-            message = "South sits immediately after the discarder, so South should win under NEAREST_WINNER.",
-        )
+        assertEquals(setOf(southId, westId, northId), pendingReaction.ronPlayerIds)
     }
 
     /**

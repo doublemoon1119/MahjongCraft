@@ -1,20 +1,24 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResendRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -27,6 +31,8 @@ import kotlin.uuid.Uuid
  *
  * @property scope 執行斷線處理與快照重建工作的伺服器 coroutine scope。
  * @property timeoutScope 等待斷線逾時的背景作用域。關服時直接取消，不等待倒數結束。
+ * @property dispatchers 斷線倒數在 [CoroutineDispatchers.main] 上計時：伺服器的主執行緒派送器以伺服器刻計算延遲，
+ *   倒數因此與決策計時一樣隨伺服器刻前進，伺服器刻停止時（例如單人遊戲暫停）倒數也停止。
  * @property configState 提供斷線玩家處理政策的設定狀態。
  * @property membershipRepository 查詢玩家所屬麻將桌。
  * @property roomRepository 讀取等待室狀態。
@@ -36,10 +42,12 @@ import kotlin.uuid.Uuid
  * @property syncGame 重建對局快照。
  * @property automaticControlSnapshotSender 同步玩家自動操作設定。
  * @property playerIdentityStore 保存玩家最後已知普通名稱。
+ * @property observerResend 快照請求時要求觀察者推送對這位玩家重送完整內容。
  */
 class PlayerConnectionLifecycleService(
     private val scope: AppCoroutineScope,
     private val timeoutScope: SessionBackgroundScope,
+    private val dispatchers: CoroutineDispatchers,
     private val configState: MinecraftServerConfigState,
     private val membershipRepository: PlayerMembershipRepository,
     private val roomRepository: RoomRepository,
@@ -49,6 +57,7 @@ class PlayerConnectionLifecycleService(
     private val syncGame: SyncGameSnapshotUseCase,
     private val automaticControlSnapshotSender: AutomaticControlSnapshotSender,
     private val playerIdentityStore: ServerPlayerIdentityStore,
+    private val observerResend: ObserverResendRequester,
 ) {
     /** 記錄斷線政策、延遲工作與略過離開的原因。 */
     private val logger = mahjongCraftLogger(PlayerConnectionLifecycleService::class)
@@ -83,34 +92,40 @@ class PlayerConnectionLifecycleService(
     }
 
     /**
-     * 客戶端主動請求重建一份快照時呼叫（`mahjongcraft:request_snapshot` C2S 頻道）。
+     * 客戶端請求重建快照時呼叫（`mahjongcraft:request_snapshot` C2S 頻道），例如剛加入、還沒收到任何快照時。
      *
-     * - 客戶端重新登入後沒有任何既有快照。牌局管理的麻將牌 entity 在收到快照前顯示 [UNKNOWN_TILE_ASSET_KEY] 占位貼圖，
-     *   見 `MahjongTileEntity` KDoc。
-     * - 由客戶端在剛加入、還沒收到任何快照時主動送出請求，伺服器依當下查得到的狀態重建。
-     * - 不在玩家加入事件當下重建。那一刻 membership／對局查詢可能還沒就緒，手牌會停在 unknown，
-     *   直到下一次遊戲事件（例如右鍵桌子觸發 [MahjongTableRoomService.interact]）才補上。
-     * - 畫面資料由觀察者推送送達，這裡只確保倉庫內容是最新的。
+     * - 畫面資料由觀察者推送依權威狀態送達：要求推送器下一次推送時，對這位玩家重送他看得到的完整內容，即使內容與上次送出的相同
+     *   （推送器依觀察者 UUID 記錄送過的內容）。
+     * - 同時依玩家目前的房間歸屬更新讀取用的對局或房間快照倉庫。
+     * - 附帶的自動操作狀態只送回原請求的連線。
      *
-     * @param playerId 要重建快照的玩家 UUID。
+     * @param reply 原請求的回覆對象。
      */
-    fun onSnapshotRequested(playerId: Uuid) {
-        scope.launch { resyncSnapshot(playerId) }
+    fun onSnapshotRequested(reply: PlayerReplyTarget) {
+        observerResend.requestResend(reply.playerId)
+        scope.launch { resyncSnapshot(reply) }
     }
 
     /**
-     * 重新送出玩家目前的自動操作狀態。玩家不在對局中時送出清除，讓等待回覆的客戶端都能收到結果。
+     * 重新送出玩家目前的自動操作狀態。玩家不在對局中時送出清除，讓等待回覆的客戶端都能收到結果。只送回原請求的連線。
      *
-     * @param playerId 要求重新送出的玩家 UUID。
+     * @param reply 原請求的回覆對象。
      */
-    fun onAutomaticControlSnapshotRequested(playerId: Uuid) {
-        scope.launch {
-            val tableId = membershipRepository.getVenueId(playerId)
-            if (tableId != null && gameRepository.getTableState(tableId) != null) {
-                automaticControlSnapshotSender.send(tableId, playerId)
-            } else {
-                automaticControlSnapshotSender.clear(playerId)
-            }
+    fun onAutomaticControlSnapshotRequested(reply: PlayerReplyTarget) {
+        scope.launch { resendAutomaticControls(reply) }
+    }
+
+    /**
+     * 依玩家目前是否在對局中，把自動操作狀態或清除送回原請求的連線。
+     *
+     * @param reply 原請求的回覆對象。
+     */
+    private suspend fun resendAutomaticControls(reply: PlayerReplyTarget) {
+        val tableId = membershipRepository.getVenueId(reply.playerId)
+        if (tableId != null && gameRepository.getTableState(tableId) != null) {
+            automaticControlSnapshotSender.sendTo(reply, tableId)
+        } else {
+            automaticControlSnapshotSender.clearFor(reply)
         }
     }
 
@@ -119,9 +134,10 @@ class PlayerConnectionLifecycleService(
      *
      * 只寫入快照倉庫，讓重連後的事件仍帶得出正確內容。把資料送到客戶端是觀察者推送的職責。
      *
-     * @param playerId 要重建快照的玩家 UUID。
+     * @param reply 原請求的回覆對象。
      */
-    private suspend fun resyncSnapshot(playerId: Uuid) {
+    private suspend fun resyncSnapshot(reply: PlayerReplyTarget) {
+        val playerId = reply.playerId
         val tableId = membershipRepository.getVenueId(playerId)
         if (tableId == null) {
             logger.debug("Skipped reconnect snapshot resync for player {} because no membership exists", playerId)
@@ -129,13 +145,13 @@ class PlayerConnectionLifecycleService(
         }
         if (gameRepository.getTableState(tableId) != null) {
             syncGame(tableId, playerId)
-            automaticControlSnapshotSender.send(tableId, playerId)
+            automaticControlSnapshotSender.sendTo(reply, tableId)
             logger.debug("Resynced game snapshot for player {} in table {} after reconnect", playerId, tableId)
             return
         }
         if (roomRepository.getRoom(tableId) != null) {
             syncRoom(tableId, playerId)
-            automaticControlSnapshotSender.clear(playerId)
+            automaticControlSnapshotSender.clearFor(reply)
             logger.debug("Resynced room snapshot for player {} in table {} after reconnect", playerId, tableId)
         }
     }
@@ -160,14 +176,14 @@ class PlayerConnectionLifecycleService(
     }
 
     /**
-     * 依設定時間安排離開工作，完成或取消後移除工作索引。
+     * 依設定時間安排離開工作，完成或取消後移除工作索引。倒數以伺服器刻計時，見 [dispatchers]。
      *
      * @param playerId 逾時後要離開等待室的玩家 UUID。
      * @param timeout 延遲離開的時間。
      */
     private fun scheduleTimeout(playerId: Uuid, timeout: Duration) {
         logger.debug("Scheduled disconnected-player timeout of {} for player {}", timeout, playerId)
-        val job = timeoutScope.launch {
+        val job = timeoutScope.launch(dispatchers.main) {
             delay(timeout)
             logger.debug("Disconnected-player timeout expired for player {}", playerId)
             leaveWaitingRoom(playerId)

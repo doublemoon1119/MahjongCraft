@@ -2,7 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileStyleDisplayNameDefinition
 /**
  * [TileDisplayNameRegistry] 的預設記憶體實作。
  *

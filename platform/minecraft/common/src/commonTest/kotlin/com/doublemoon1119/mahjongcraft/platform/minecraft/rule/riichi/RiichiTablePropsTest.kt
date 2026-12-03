@@ -1,23 +1,24 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_MAX_POT_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropKinds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropBounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
@@ -157,6 +158,19 @@ class RiichiTablePropsTest {
         assertEquals(listOf("100", "100", "1000", "1000"), corner.map { (it.content as TablePropContent.CustomVariant).value })
     }
 
+    /** 角落最多擺固定根數：先擺本場棒，剩下的位置再擺供託；本場數與供託極大時寬度也只到一整排。 */
+    @Test
+    fun `the dealer corner shows at most a fixed number of sticks`() {
+        val step = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val manyCombos = state(comboCount = TableState.MAX_COMBO_COUNT, stickPotCount = 3)
+        val fewCombos = state(comboCount = 2, stickPotCount = RIICHI_MAX_POT_POINTS / RIICHI_STICK_POINTS)
+
+        assertEquals(List(RiichiTableProps.MAX_CORNER_STICKS) { "100" }, cornerVariants(manyCombos))
+        assertEquals(listOf("100", "100") + List(RiichiTableProps.MAX_CORNER_STICKS - 2) { "1000" }, cornerVariants(fewCombos))
+        assertEquals(RiichiTableProps.STICKS_PER_ROW * step, RiichiTableProps.cornerWidth(manyCombos, seatIndex = 0), EPSILON)
+        assertEquals(RiichiTableProps.STICKS_PER_ROW * step, RiichiTableProps.cornerWidth(fewCombos, seatIndex = 0), EPSILON)
+    }
+
     /** 沒有連莊、沒有供託、沒有人立直時，桌上沒有任何點棒。 */
     @Test
     fun `an empty table has no sticks`() {
@@ -243,6 +257,16 @@ class RiichiTablePropsTest {
             assertSamePlacement(placement, stick.place(MahjongTableFacing.NORTH), "stack=$stackIndex")
         }
     }
+
+    /**
+     * 莊家角落擺出的棒子面額，依擺放順序。
+     *
+     * @param tableState 桌況。
+     * @return 每根棒子的面額。
+     */
+    private fun cornerVariants(tableState: TableState): List<String> = RiichiTableProps.describe(tableState) { null }
+        .filter { (it.location as TablePropLocation.Seat).anchor == TableSeatAnchor.MELD_CORNER }
+        .map { (it.content as TablePropContent.CustomVariant).value }
 
     private companion object {
         /** 測試桌面 controller 的 X 座標。 */

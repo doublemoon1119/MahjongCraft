@@ -26,11 +26,12 @@ import kotlin.time.Duration
  * @property aiPlayerStrategyKeys 以玩家 UUID 字串索引的 AI 策略 key，見 [Game.aiPlayerStrategyKeys]。
  * @property roomAdmission 開局前房間的加入限制及生命週期。
  * @property matchSeed 對局種子的十六進位字串，見 [Game.matchSeed]。只存在伺服器存檔。
- * @property openedRoundCount 已開過的局數，見 [Game.openedRoundCount]。
  * @property activePlayerIds 這一局至少主動完成一次決策的玩家 UUID 字串，見 [Game.roundActivity]。
  * @property timedOutPlayerIds 這一局至少有一次逾時代打的玩家 UUID 字串，見 [Game.roundActivity]。
  * @property inactiveRoundStreak 連續無人主動操作的局數，見 [Game.inactiveRoundStreak]。
  * @property offlinePauseElapsed 所有真人離線而暫停的累計時間，見 [Game.offlinePauseElapsed]。
+ * @property openingGeneration 同一場對局內的開局世代，見 [Game.openingGeneration]。
+ * @property decisionRevision 同一場對局內決策依據的修訂，見 [Game.decisionRevision]。
  */
 @Serializable
 data class GameRuntimeStatePersistenceDto(
@@ -51,9 +52,10 @@ data class GameRuntimeStatePersistenceDto(
     val aiPlayerStrategyKeys: Map<String, String>,
     val roomAdmission: RoomAdmissionPersistenceDto,
     val matchSeed: String,
-    val openedRoundCount: Int,
     val activePlayerIds: Set<String>,
     val timedOutPlayerIds: Set<String>,
     val inactiveRoundStreak: Int,
     val offlinePauseElapsed: Duration,
+    val openingGeneration: Long,
+    val decisionRevision: Long,
 )

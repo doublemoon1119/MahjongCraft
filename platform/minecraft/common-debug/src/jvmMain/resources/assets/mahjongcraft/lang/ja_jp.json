@@ -32,6 +32,7 @@
   "mahjongcraft.debug.stress.clear_while_running": "負荷テストを停止してからデータベースを削除してください",
   "mahjongcraft.debug.stress.cleared": "負荷テスト用データベースを削除しました",
   "mahjongcraft.debug.stress.duplicate_option": "負荷テストのオプション %s が重複しています",
+  "mahjongcraft.debug.stress.files_kept": "負荷テスト用データベースのファイルを残しました。詳しくはサーバーログを確認してください",
   "mahjongcraft.debug.stress.integrated_server_hint": "シングルプレイの内蔵サーバーではクライアントがリソースを共有するため、数値は参考値です\nサーバーの上限を測るには専用サーバーを使ってください",
   "mahjongcraft.debug.stress.invalid_history_mode": "履歴の処理方法が存在しません（write、encode または off）",
   "mahjongcraft.debug.stress.invalid_option_number": "負荷テストのオプション %s は %s から %s までの整数で指定してください",

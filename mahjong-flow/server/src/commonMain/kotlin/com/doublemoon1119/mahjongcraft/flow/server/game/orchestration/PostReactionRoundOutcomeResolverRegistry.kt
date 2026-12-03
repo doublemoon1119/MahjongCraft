@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostReactionRoundOutcomeResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-
 /** 可於 bootstrap 登記、完成後凍結的 post-reaction outcome resolver registry。擴充只透過 [PostReactionRoundOutcomeResolverRegistrar] 登記。 */
 class PostReactionRoundOutcomeResolverRegistry : PostReactionRoundOutcomeResolverRegistrar {
     /** 尚未凍結的 resolver 集合。 */

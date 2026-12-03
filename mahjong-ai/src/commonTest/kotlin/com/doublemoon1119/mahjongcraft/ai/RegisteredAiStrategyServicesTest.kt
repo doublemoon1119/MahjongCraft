@@ -1,0 +1,28 @@
+package com.doublemoon1119.mahjongcraft.ai
+
+import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+
+/** 驗證登記表提供的 AI 策略服務遵守公開契約。 */
+class RegisteredAiStrategyServicesTest {
+    /** 對局設定對應的規則沒有登記時，取得規則模組丟出契約寫明的 [IllegalStateException]。 */
+    @Test
+    fun `a rule that is not registered fails with the documented exception`() {
+        val moduleRegistry = MahjongModuleRegistryImpl()
+        val services = RegisteredAiStrategyServices(
+            moduleRegistry = moduleRegistry,
+            extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
+            opponentModelRegistry = OpponentModelRegistry(),
+        )
+        val player = FakeMahjongPlayerFactory.create()
+        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig()).toSnapshot(visibleHandPlayerIds = setOf(player.id))
+
+        assertFailsWith<IllegalStateException> { services.ruleModule(snapshot) }
+    }
+}

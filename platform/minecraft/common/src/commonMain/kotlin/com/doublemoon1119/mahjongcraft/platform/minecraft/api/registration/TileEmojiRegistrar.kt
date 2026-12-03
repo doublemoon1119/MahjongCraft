@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileEmojiDefinition
 
 /** 擴充登記牌的表情符號時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface TileEmojiRegistrar {

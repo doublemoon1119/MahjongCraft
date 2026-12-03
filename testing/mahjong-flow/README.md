@@ -21,7 +21,7 @@ This module is test-only and does not define production behavior or authoritativ
 It depends on [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-flow-common](../../mahjong-flow/common/README.md),
 [mahjong-bundled-extensions](../../mahjong-bundled-extensions/README.md),
-coroutines, and coroutine test utilities.
+coroutines, coroutine test utilities, and Kotlin Serialization JSON.
 
 ## Testing
 

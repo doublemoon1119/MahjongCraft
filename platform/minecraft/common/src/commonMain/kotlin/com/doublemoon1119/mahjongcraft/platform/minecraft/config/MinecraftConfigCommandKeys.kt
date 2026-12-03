@@ -269,6 +269,9 @@ object MinecraftConfigCommandKeys {
     /** 磁碟回收是否因忙碌而延後。 */
     const val HISTORY_RECOVERY_BUSY: String = "mahjongcraft.history.command.recovery_busy"
 
+    /** 清理用完回收上限時，背景工作是否會接續回收。 */
+    const val HISTORY_RECOVERY_CONTINUING: String = "mahjongcraft.history.command.recovery_continuing"
+
     /** 是否支援 incremental vacuum。 */
     const val HISTORY_INCREMENTAL_SUPPORTED: String = "mahjongcraft.history.command.incremental_supported"
 

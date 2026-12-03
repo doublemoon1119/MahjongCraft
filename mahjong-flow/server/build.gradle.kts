@@ -5,7 +5,7 @@ plugins {
 
 publicApiAbi {
     includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.flow.server.api.registration.**",
+        "com.doublemoon1119.mahjongcraft.flow.server.api.**",
     )
 }
 

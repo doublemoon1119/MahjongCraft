@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigVariantDefinition
+
 /**
  * 一次解析後供 RoomScreen 與聊天 hover 共用的規則設定呈現。
  *

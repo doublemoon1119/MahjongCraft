@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.ai
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-
 /**
  * [MahjongAiStrategyRegistry] 的預設實作。建構時是空的對照表，不預先塞入任何策略。要新增策略，
  * 直接呼叫 [register] 即可，不需要修改這個類別——連內建的 [RandomAiStrategy] 也是透過
@@ -9,10 +11,14 @@ import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
  *
  * @property defaultKey 找不到對應策略時的退回 key。由呼叫端決定要退回哪個內建策略，這個類別本身
  *           不預設任何特定策略。
+ * @property services 建立策略時交給策略工廠的執行期服務。
  */
-class MahjongAiStrategyRegistryImpl(private val defaultKey: String) : MahjongAiStrategyRegistry {
+class MahjongAiStrategyRegistryImpl(
+    private val defaultKey: String,
+    private val services: AiStrategyServices,
+) : MahjongAiStrategyRegistry {
     /** 依註冊順序保存的策略建構方式。 */
-    private val factoriesByKey = linkedMapOf<String, () -> MahjongAiStrategy>()
+    private val factoriesByKey = linkedMapOf<String, (AiStrategyServices) -> MahjongAiStrategy>()
 
     /** 是否已禁止後續註冊。 */
     private var frozen = false
@@ -28,7 +34,7 @@ class MahjongAiStrategyRegistryImpl(private val defaultKey: String) : MahjongAiS
         frozen = true
     }
 
-    override fun resolve(key: String?): MahjongAiStrategy = (factoriesByKey[key] ?: factoriesByKey.getValue(defaultKey)).invoke()
+    override fun resolve(key: String?): MahjongAiStrategy = (factoriesByKey[key] ?: factoriesByKey.getValue(defaultKey)).invoke(services)
 
     override fun getAllStrategyKeys(): Set<String> = factoriesByKey.keys
 }

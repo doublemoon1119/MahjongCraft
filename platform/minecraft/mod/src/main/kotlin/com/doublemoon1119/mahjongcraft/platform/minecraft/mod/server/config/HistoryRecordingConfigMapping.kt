@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingPolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 
 /**

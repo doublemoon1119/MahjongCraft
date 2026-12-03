@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.IdentifiedTilePersistenceDto
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.serialization.Serializable
-
 /**
  * [TableState] 的完整權威 persistence DTO。
  *
- * @property components 規則組件的具型別保存資料。
  * @property id Game 與場地共用的穩定 UUID。
+ * @property components 規則組件的具型別保存資料。
  * @property players 所有玩家的完整權威狀態。
  * @property config 完整且帶穩定 type key 的規則配置。
  * @property tileWall 依原始順序保存的完整牌山。

@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
 import kotlin.uuid.Uuid
-
 /**
  * 管理玩家具有唯一身份標識的手牌集合。
  *

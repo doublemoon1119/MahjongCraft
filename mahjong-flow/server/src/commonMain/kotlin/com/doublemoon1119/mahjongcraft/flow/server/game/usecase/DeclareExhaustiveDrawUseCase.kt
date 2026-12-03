@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
@@ -21,9 +22,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import kotlin.uuid.Uuid
 
 /**
  * 宣告一般流局（牌山摸盡）的實例化用例。
@@ -31,14 +30,15 @@ import kotlin.uuid.Uuid
  * 處理牌山摸盡觸發的一般流局結算，例如聽牌／不聽罰符。途中流局（例如九種九牌、四風連打）共用同一套機制。
  *
  * - 由系統觸發，沒有 `playerId` 參數。一般流局不是玩家主動發起的操作，理由與 [AdvanceRoundUseCase] 相同。
- * - 由誰、在什麼時機呼叫由伺服器流程編排決定，例如 [DrawTileUseCase] 回傳 [GameError.WallExhausted] 後接著呼叫。
- *   呼叫前應確認牌山確實已經摸盡。
+ * - 只消費排定的 [PendingGameTransition.SettleExhaustiveDraw]。由誰、在什麼時機排定由伺服器流程編排決定，例如
+ *   [DrawTileUseCase] 回傳 [GameError.WallExhausted] 後排定。
  * - 聽牌判定與不聽罰符拆分等規則相關的計算交給 [MahjongRuleModule.declareExhaustiveDraw]。
  *   這裡不轉型成任何規則專屬的具體型別，理由與 [DeclareTsumoUseCase] 相同。
  * - 只把 [GameAction.ExhaustiveDraw] 記錄進聽牌玩家的 `actionHistory`，不聽的玩家不記錄。
  *   後續事件與呈現流程以此保留這次流局的玩家狀態。
  * - 連莊與否明確寫入局結束摘要的 [RoundTransitionDirective]，不從動作紀錄反向推定。
- * - 對局排定了 [PendingGameTransition.SettleExhaustiveDraw] 時，結算與清除這項排定在同一筆寫入完成。
+ * - 結算的同一筆寫入以 [PendingGameTransition.BeginRoundEndDecision] 取代排定的結算。
+ *   結算提交後中斷時，恢復流程能接著開啟本局結算後的規則選擇並換局，不會再結算一次。
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
@@ -54,10 +54,15 @@ class DeclareExhaustiveDrawUseCase(
     /**
      * 執行一般流局宣告邏輯。
      *
-     * @param gameId 對局 Uuid。
-     * @return 執行結果，成功時帶出第一次結算的權威桌況與規則結果，失敗時為 [GameError]。
+     * 只結算與 [round] 同一局、掛著 [PendingGameTransition.SettleExhaustiveDraw]、沒有開著選擇視窗且本局尚未結束的對局，
+     * 其餘情況不呼叫規則也不改變對局。不要求牌山已空，排定者可以提前結束本局。
+     *
+     * @param round 決定結算時讀到的對局，只用它的場地、場次、局序與開局世代辨認同一局。
+     * @return 執行結果，成功時帶出第一次結算後的對局與規則結果。對局不存在或已不是待結算的同一局時為
+     *   [GameError.GameNotFound]。
      */
-    suspend operator fun invoke(gameId: Uuid): Outcome<DeclaredExhaustiveDraw, GameError> {
+    suspend operator fun invoke(round: Game): Outcome<DeclaredExhaustiveDraw, GameError> {
+        val gameId = round.id
         // 1. 以原子方式讀取桌況、計算流局結算並寫回
         val outcome = gameRepository.updateGame(
             gameId = gameId,
@@ -77,8 +82,13 @@ class DeclareExhaustiveDrawUseCase(
             },
         ) { game ->
             val state = game?.tableState
+            val scheduled = game != null &&
+                game.isSameRoundAs(round) &&
+                game.pendingTransition == PendingGameTransition.SettleExhaustiveDraw &&
+                game.pendingRuleDecision == null &&
+                state?.turnPhase !is TurnPhase.RoundOver
             when {
-                game == null || state == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
+                game == null || state == null || !scheduled -> game to Outcome.Error(GameError.GameNotFound(gameId))
                 else -> {
                     val module = moduleRegistry.getModule(state.config)
 
@@ -98,15 +108,15 @@ class DeclareExhaustiveDrawUseCase(
                             candidatePlayerIds = state.playersInTurnOrderFrom(state.dealerPlayerId, collectorIds),
                         )
                     }
-                    val extraDeltas = extras?.scoreDeltas.orEmpty()
+                    val scores = ScoreChanges.apply(
+                        ruleId = module.id,
+                        players = state.players,
+                        settlement.scoreDeltas,
+                        extras?.scoreDeltas.orEmpty(),
+                    )
 
-                    val finalDeltas = (settlement.scoreDeltas.keys + extraDeltas.keys).associateWith { id ->
-                        (settlement.scoreDeltas[id] ?: 0) + (extraDeltas[id] ?: 0)
-                    }
-
-                    val updatedPlayers = state.players.map { player ->
-                        val withScore = player.copy(score = player.score + (finalDeltas[player.id] ?: 0))
-                        if (player.id in settlement.tenpaiPlayerIds) {
+                    val updatedPlayers = scores.players.map { withScore ->
+                        if (withScore.id in settlement.tenpaiPlayerIds) {
                             withScore.recordAction(GameAction.ExhaustiveDraw(settlement.reason))
                         } else {
                             withScore
@@ -129,10 +139,10 @@ class DeclareExhaustiveDrawUseCase(
                             exhaustiveDrawReason = settlement.reason,
                         ),
                     )
-                    game.copy(
+                    val settled = game.copy(
                         tableState = newState,
-                        // 排定的結算在同一筆寫入中消耗，重複接續也不會再結算一次。
-                        pendingTransition = game.pendingTransition.takeUnless { it == PendingGameTransition.SettleExhaustiveDraw },
+                        // 排定的結算在同一筆寫入中換成局末接續，重複接續也不會再結算一次。
+                        pendingTransition = PendingGameTransition.BeginRoundEndDecision,
                         roundCompletion = RoundCompletionSummary(
                             outcomeId = settlement.reason.id,
                             classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
@@ -140,14 +150,15 @@ class DeclareExhaustiveDrawUseCase(
                             transitionDirective = transitionDirective,
                             settledScoresByPlayerId = newState.players.associate { it.id to it.score },
                         ),
-                    ) to Outcome.Success(ExhaustiveDrawResult(newState, settlement))
+                    )
+                    settled to Outcome.Success(ExhaustiveDrawResult(settled, settlement))
                 }
             }
         }
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        val newState = result.tableState
+        val newState = result.game.tableState
 
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
@@ -163,21 +174,21 @@ class DeclareExhaustiveDrawUseCase(
 
         return Outcome.Success(
             value = DeclaredExhaustiveDraw(
-                tableState = result.tableState,
+                game = result.game,
                 settlement = result.settlement,
             ),
         )
     }
 
     /**
-     * `update` 區塊內部使用的中繼結果，讓第一次計算出的 [settlement] 能跟著 [tableState] 一起帶出
+     * `update` 區塊內部使用的中繼結果，讓第一次計算出的 [settlement] 能跟著 [game] 一起帶出
      * `gameRepository.update` 的作用域，供後續同步與呈現使用。不能在外層重新呼叫規則模組計算。
      *
-     * @property tableState 流局結算後的權威桌況。
+     * @property game 流局結算後寫入的對局。
      * @property settlement 實際成立的流局結算與公開手牌資訊。
      */
     private data class ExhaustiveDrawResult(
-        val tableState: TableState,
+        val game: Game,
         val settlement: ExhaustiveDrawSettlementResult,
     )
 }

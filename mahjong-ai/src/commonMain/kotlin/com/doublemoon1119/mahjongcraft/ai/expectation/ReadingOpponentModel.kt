@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 import kotlin.uuid.Uuid
-
 /**
  * 在規則自己的對手模型之上，套用所有規則共用的讀牌。
  *

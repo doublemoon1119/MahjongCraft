@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOffset
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOrientation
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
-import kotlin.uuid.Uuid
 
 /**
  * 將權威實體牌牆布局轉為 persistence DTO。
@@ -24,7 +24,7 @@ fun TileWallPhysicalLayout.toPersistenceDto(): TileWallPhysicalLayoutPersistence
  * @return 轉換後的結果。
  */
 fun TileWallPhysicalLayoutPersistenceDto.toDomain(): TileWallPhysicalLayout = TileWallPhysicalLayout(
-    placements = placements.mapKeys { (tileId, _) -> Uuid.parse(tileId) }.mapValues { (_, placement) ->
+    placements = placements.mapKeys { (tileId, _) -> parseCanonicalUuid(tileId) }.mapValues { (_, placement) ->
         placement.toDomain()
     },
 )

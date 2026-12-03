@@ -34,12 +34,12 @@ kind of change you are making; the rules in them apply even when this file does 
 - If it fails on ktlint violations, run `./gradlew ktlintFormat` to auto-fix them instead of fixing
   them by hand.
 - Run `./gradlew detektAll` before committing. It runs detekt with type resolution, limited to the rules
-  enabled in `config/detekt/detekt.yml` (KDoc layout, unnecessary fully qualified names, unused private
-  declarations, coroutine handling such as rethrowing a caught cancellation, exception handling such as
-  keeping the cause when wrapping an exception, and likely bugs such as unnecessary null checks or formatting
-  that depends on the system locale). `build` does not run detekt, and detekt does not auto-fix; fix the reported
-  code, or suppress an intentional exception at the declaration with `@Suppress("RuleName")` and a comment
-  stating the reason.
+  enabled in `config/detekt/detekt.yml` (KDoc layout, named arguments in calls that span several lines,
+  unnecessary fully qualified names, unused private declarations, coroutine handling such as rethrowing a
+  caught cancellation, exception handling such as keeping the cause when wrapping an exception, and likely
+  bugs such as unnecessary null checks or formatting that depends on the system locale). `build` does not
+  run detekt, and detekt does not auto-fix; fix the reported code, or suppress an intentional exception at
+  the declaration with `@Suppress("RuleName")` and a comment stating the reason.
 - `./gradlew build` also verifies the Minecraft language files (`platform/minecraft/common/.../lang/`)
   are sorted by translation key. If it fails, run `./gradlew sortMinecraftLangFiles` to auto-fix instead
   of reordering entries by hand. This check reads that fixed directory directly and always runs
@@ -57,8 +57,11 @@ kind of change you are making; the rules in them apply even when this file does 
   recheck their whole dependency graph, which catches a Koin registration another module changed without
   changing its public API. Without it, which is the default outside CI, those modules check the graph only
   when they recompile themselves, so ordinary builds do not recompile them every time.
-- CI reruns the same verification for every target on pushes and pull requests (see
-  [Build](docs/contributing/build.md#continuous-integration)); it does not replace this local check.
+- When the change touches `build-logic`, including its detekt rules, also run `./gradlew -p build-logic build`.
+  The root build compiles `build-logic` but does not run its tests.
+- CI reruns the same verification for every target on pushes and pull requests, and also builds and tests
+  `build-logic` (see [Build](docs/contributing/build.md#continuous-integration)); it does not replace this
+  local check.
 - Compiler warnings (e.g. redundant casts, deprecated calls) fail the build, in Kotlin and Java, locally
   and in CI. Fix the code. When the flagged code is intended, suppress that one warning at the declaration
   with `@Suppress("WARNING_NAME")` and state the reason in a comment or the KDoc; do not relax the warning for
@@ -69,18 +72,21 @@ kind of change you are making; the rules in them apply even when this file does 
 - **Language**: All commit messages **must be written in English**.
 - **Format**: Strictly follow **Conventional Commits**.
   - Format: `<type>(<scope>): <subject>`
-  - Common types:
+  - Use only these types:
     - `feat`: A new feature
     - `fix`: A bug fix
+    - `perf`: A performance improvement that keeps the behavior unchanged
     - `refactor`: Code change that neither fixes a bug nor adds a feature
     - `style`: Formatting, whitespace, semicolons, etc.
     - `docs`: Documentation only changes
     - `test`: Adding or modifying tests
     - `build`: Changes affecting the build system or external dependencies (e.g., Gradle)
     - `ci`: Changes to CI/CD configuration and scripts
+    - `revert`: Reverting an earlier commit; the body names the commit and explains why
+    - `chore`: Maintenance that fits none of the types above, such as repository settings
   - Example:
     ```
-    feat(application-server): implement AddAiPlayerUseCase
+    feat(flow-server): implement AddAiPlayerUseCase
 
     Add a new use case that allows the room host to add an AI player.
     The AI player receives a generated UUID and is automatically marked

@@ -341,7 +341,7 @@ class TaiwanRuleModule(
      *
      * @return 固定回傳 null。
      */
-    override fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason? = null
+    override fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason? = null
 
     /**
      * 判定第一巡四位玩家是否依序打出相同風牌，且期間沒有人鳴牌。

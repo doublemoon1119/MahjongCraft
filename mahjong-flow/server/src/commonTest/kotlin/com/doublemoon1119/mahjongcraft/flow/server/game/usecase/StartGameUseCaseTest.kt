@@ -1,21 +1,25 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
@@ -36,7 +40,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeG
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.server.noRuleDecisionBeginUseCase
+import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,10 +90,12 @@ class StartGameUseCaseTest {
      *
      * @property moduleRegistry 測試所使用的規則登記。
      * @param historyRecordingEnabled 是否記錄本次開局的歷史事實。
+     * @param resolverRegistry 規則提供的局前選擇流程。
      */
     private class Fixtures(
         val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
         historyRecordingEnabled: Boolean = false,
+        resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
     ) {
         /** 同時保存測試房間與對局的權威狀態。 */
         val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled)
@@ -124,7 +130,65 @@ class StartGameUseCaseTest {
             eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepo, moduleRegistry, snapshotSynchronizer),
+            resolverRegistry = resolverRegistry,
+        )
+    }
+
+    /**
+     * 局前選擇視窗與新局在同一筆交易提交：沒有任何時刻能讀到尚未開窗的新局。開局呈現的預備在提交前取得、開局發牌排入後才釋放。
+     */
+    @Test
+    fun `the round start window is committed with the new game`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(RoundStartAutoResolver))
+        fixtures.roomRepo.setRoom(readyRoom())
+        var commits = 0
+        fixtures.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
+                    commits++
+                }
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+        var commitsAtReservation: Int? = null
+        fixtures.presentationPublisher.onReserveOpening = { commitsAtReservation = commits }
+
+        assertTrue(fixtures.useCase(roomId, hostId) is Outcome.Success)
+
+        val decision = assertNotNull(fixtures.gameRepo.getGame(roomId)?.pendingRuleDecision)
+        assertEquals(RuleDecisionTiming.ROUND_START, decision.timing)
+        val events = fixtures.store.snapshot().historyRecordingState.pendingEvents
+        assertTrue(events.first().fact is HistoryFact.MatchStarted)
+        assertEquals(RoundStartAutoResolver.STEP_ID, (events.last().fact as HistoryFact.RuleDecisionStarted).stepId)
+        assertEquals(1, events.map { it.transactionFirstSequence }.distinct().size)
+        assertEquals(0, commitsAtReservation)
+        assertEquals(1, commits)
+        assertEquals(
+            expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED_AFTER_DEAL),
+            actual = fixtures.presentationPublisher.getOpeningReservationEvents(roomId),
+        )
+    }
+
+    /** 開窗時規則違反契約：沒有開局，房間保持原狀，沒有牌譜事實、快照、事件或呈現；開局呈現的預備仍會釋放。 */
+    @Test
+    fun `a rule contract violation at the round start leaves the room intact`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+
+        val result = fixtures.useCase(roomId, hostId)
+
+        assertIs<RoomError.StartRejectedByRule>((result as Outcome.Error).error)
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertTrue(fixtures.store.snapshot().historyRecordingState.pendingEvents.isEmpty())
+        assertNull(fixtures.snapshotRepo.getSnapshot(roomId, hostId))
+        assertTrue(fixtures.eventPublisher.getNotifiedActions(roomId, hostId, hostId).isEmpty())
+        assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+        assertEquals(
+            expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
+            actual = fixtures.presentationPublisher.getOpeningReservationEvents(roomId),
         )
     }
 
@@ -235,6 +299,7 @@ class StartGameUseCaseTest {
         assertNotNull(tableState, "A TableState should be created at the same id as the room.")
         assertEquals(roomId, tableState.id)
         assertEquals(setOf(hostId) + guestIds.toSet(), tableState.players.map { it.id }.toSet())
+        assertEquals(0L, fixtures.gameRepo.getGame(roomId)?.openingGeneration, "A new match starts at the first opening generation")
     }
 
     /** 同一個房間結束一場後再開新一場，規則資料從初值開始，不承接上一場的供託或玩家狀態。 */
@@ -251,6 +316,7 @@ class StartGameUseCaseTest {
         fixtures.useCase(roomId, hostId)
 
         val second = assertNotNull(fixtures.gameRepo.getTableState(roomId))
+        assertEquals(0L, fixtures.gameRepo.getGame(roomId)?.openingGeneration)
         assertEquals(0, second.riichiPotPoints())
         assertEquals(RiichiWallProgress(), second.riichiWallProgress())
         assertTrue(second.players.all { it.riichiDeclaration == null && it.components[RiichiPlayerComponents.PERMANENT_FURITEN] == null })
@@ -290,6 +356,32 @@ class StartGameUseCaseTest {
         val game = assertNotNull(fixtures.gameRepo.getGame(roomId))
         assertEquals(mapOf(aiId to "mahjongcraft:random"), game.aiPlayerStrategyKeys)
     }
+
+    /** 開局的提交通知丟出嚴重錯誤時，快照同步、開局事件與發牌呈現仍完成，錯誤在收尾後才往外丟。 */
+    @Test
+    fun `a fatal commit notification is rethrown after the opening finishes`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        fixtures.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw StartFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        assertFailsWith<StartFatalError> { fixtures.useCase(roomId, hostId) }
+
+        (listOf(hostId) + guestIds).forEach { playerId ->
+            assertNotNull(fixtures.snapshotRepo.getSnapshot(roomId, playerId), "Player $playerId should receive a game snapshot.")
+            assertTrue(GameAction.GameStarted in fixtures.eventPublisher.getNotifiedActions(roomId, playerId, hostId))
+        }
+        assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+        assertNotNull(fixtures.presentationPublisher.getPublishedGameStartedSeating(roomId))
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class StartFatalError : Error("start fatal error")
 
     /**
      * 驗證開局後每位玩家皆收到一份對局快照，且快照內容對應正確的對局 id。

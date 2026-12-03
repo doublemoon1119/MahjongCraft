@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
@@ -18,18 +17,21 @@ import kotlin.uuid.Uuid
  * 驗證房主權限後移除目標玩家，並明確標記移除原因為被剔除。
  *
  * @property roomRepository 權威房間數據倉庫。
- * @property membershipRepository 玩家唯一場地歸屬倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
+ * @param membershipRepository 玩家唯一場地歸屬倉庫。
+ * @param snapshotRepository 房間快照數據倉庫。
+ * @param eventPublisher 房間通知服務。
  * @property rosterPolicy 不讀取外部狀態的名冊位置限制。
  */
 class KickPlayerUseCase(
     private val roomRepository: RoomRepository,
-    private val membershipRepository: PlayerMembershipRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
+    membershipRepository: PlayerMembershipRepository,
+    snapshotRepository: RoomSnapshotRepository,
+    eventPublisher: RoomEventPublisher,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
+    /** 移出成員提交後的收尾。 */
+    private val departures = RoomDeparturePublication(roomRepository, membershipRepository, snapshotRepository, eventPublisher)
+
     /**
      * 執行剔除玩家邏輯。
      *
@@ -74,25 +76,7 @@ class KickPlayerUseCase(
         return when (outcome) {
             is Outcome.Error -> outcome
             is Outcome.Success -> {
-                val updatedRoom = outcome.value
-                membershipRepository.release(targetPlayerId, roomId)
-
-                // 2. 同步新狀態給所有觀察者
-                val observers = snapshotRepository.getAllObservers(roomId)
-                observers.forEach { observerId ->
-                    snapshotRepository.setSnapshot(observerId, updatedRoom.toSnapshot(observerId))
-                }
-
-                // 3. 通知**原房間**內的所有玩家（含被剔除者本人，故需補回 targetPlayerId）
-                (updatedRoom.playerIds + targetPlayerId).forEach { memberId ->
-                    eventPublisher.publishLeave(
-                        roomId = roomId,
-                        targetPlayerId = memberId,
-                        leftPlayerId = targetPlayerId,
-                        reason = LeaveReason.Kicked,
-                    )
-                }
-
+                departures.memberDeparted(outcome.value, targetPlayerId, LeaveReason.Kicked)
                 Outcome.Success(Unit)
             }
         }

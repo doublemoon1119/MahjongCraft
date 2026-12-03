@@ -1,15 +1,16 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.requireNoDuplicateJsonKeys
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.SkippedHistoryEventReporter
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.migration.buildBuiltInPersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
 
 /**
  * 權威狀態的 JSON 編解碼、版本遷移與 DTO 對應，不依賴平台 API。
@@ -55,11 +56,14 @@ class AuthoritativeStatePersistenceCodec(
     /**
      * 將 JSON 字串 migration 至目前 schema，驗證後還原完整 Room／Game 狀態。
      *
+     * 任何物件重複使用同一個鍵時拒絕載入，不讓同鍵的兩筆資料被合併成一筆。
+     *
      * @param encoded 權威狀態 JSON 字串。
      * @return 驗證並還原的 Room、Game 與歷史記錄狀態。
      */
     fun decode(encoded: String): DecodedAuthoritativeState {
         val envelope = persistenceJson.decodeFromString(PersistenceEnvelopeDto.serializer(), encoded)
+        requireNoDuplicateJsonKeys(encoded)
         val currentEnvelope = migrationRegistry.migrate(envelope)
         val state = currentEnvelope.decodeCurrentAuthoritativeState()
         return DecodedAuthoritativeState(

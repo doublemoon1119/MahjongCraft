@@ -1,17 +1,21 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.internal.isCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.config.GameFlowConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.GameRuntimeStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.room.RoomPersistenceDto
-import com.doublemoon1119.mahjongcraft.logic.module.requireValidAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.serialization.Serializable
 
 /**
  * 同批保存所有 [Room] 與 [TableState] 的伺服器權威狀態 DTO。
+ *
+ * 索引一律是標準寫法的 UUID 字串（小寫、帶連字號），只差大小寫或省略連字號的索引會被拒絕，
+ * 避免兩筆其實相同的場地在還原時互相覆蓋。
  *
  * @property rooms 以 Room UUID 字串索引的等待階段狀態。
  * @property games 以 Game UUID 字串索引的進行中狀態。
@@ -28,6 +32,7 @@ data class AuthoritativeStatePersistenceDto(
     val historyRecordingState: HistoryRecordingPersistenceDto,
 ) {
     init {
+        require(rooms.keys.all(::isCanonicalUuid) && games.keys.all(::isCanonicalUuid)) { "Venue IDs must use the canonical UUID form" }
         require(rooms.all { (id, room) -> id == room.id }) { "Room persistence index must match its DTO ID" }
         require(games.all { (id, game) -> id == game.id }) { "Game persistence index must match its DTO ID" }
         require(games.keys == gameFlowConfigs.keys) { "Every game must have exactly one flow config" }

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileStyleDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileStyleDisplayNameDefinition
 
 /** 擴充登記牌名時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface TileDisplayNameRegistrar {

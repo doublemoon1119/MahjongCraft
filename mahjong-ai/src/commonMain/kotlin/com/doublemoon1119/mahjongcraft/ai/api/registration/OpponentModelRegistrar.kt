@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.api.registration
 
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 
 /** 擴充登記對手模型時取得的登記介面。建立模型與凍結由 MahjongCraft 進行。 */
 interface OpponentModelRegistrar {

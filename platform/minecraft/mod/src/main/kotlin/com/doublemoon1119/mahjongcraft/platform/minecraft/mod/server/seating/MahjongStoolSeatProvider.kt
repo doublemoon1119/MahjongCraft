@@ -16,20 +16,21 @@ import net.minecraft.world.entity.Entity
 /**
  * 將固定席位上的內建麻將凳轉換成通用座位目標。
  *
- * 只檢查請求指定的方塊位置，不搜尋附近的其他凳子。實際入座由
- * [MahjongStoolSeatService] 執行。
+ * - 只檢查請求指定的方塊位置，不搜尋附近的其他凳子。
+ * - 實際入座由該世界所屬存檔的 [MahjongStoolSeatService] 執行；這個 provider 整個遊戲程序共用，每次解析時才查找服務。
+ * - 沒有開啟中的存檔時沒有目標。
  *
- * @property seatService 內建麻將凳的原生入座服務。
+ * @property seatLookup 以伺服器世界找出所屬存檔的入座服務。
  */
 class MahjongStoolSeatProvider(
-    private val seatService: MahjongStoolSeatService,
+    private val seatLookup: StoolSeatServiceLookup,
 ) : SeatProvider<ServerLevel, Entity> {
     /**
      * 解析固定席位上的內建麻將凳。
      *
      * @param world 要查詢的伺服器世界。
      * @param request 固定席位的請求與幾何資料。
-     * @return 位置已載入且確實為麻將凳時的單一目標，否則為空列表。
+     * @return 位置已載入且確實為麻將凳、也查得到乘坐服務時的單一目標；其他情況（例如維度不符、沒有開啟中的存檔）為空列表。
      */
     override fun resolve(world: ServerLevel, request: SeatRequest): List<SeatTarget<ServerLevel, Entity>> {
         if (request.dimensionId != world.dimension().location().toString()) return emptyList()
@@ -40,6 +41,7 @@ class MahjongStoolSeatProvider(
         )
         if (!world.chunkSource.hasChunk(stoolPos.x shr 4, stoolPos.z shr 4)) return emptyList()
         if (world.getBlockState(stoolPos).block !is MahjongStoolBlock) return emptyList()
+        val seatService = seatLookup.find(world) ?: return emptyList()
         return listOf(
             element = MahjongStoolSeatTarget(
                 world = world,
@@ -57,7 +59,7 @@ class MahjongStoolSeatProvider(
  * @property world 座位所在的伺服器世界。
  * @property stoolPos 座位凳子的方塊位置。
  * @property request 固定席位要求的幾何資料。
- * @property seatService 執行實際乘坐操作的服務。
+ * @property seatService 執行實際乘坐操作的服務。解析時取得，只在同一次座位操作中使用。
  */
 private class MahjongStoolSeatTarget(
     private val world: ServerLevel,

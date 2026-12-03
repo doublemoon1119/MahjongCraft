@@ -2,11 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
@@ -17,21 +19,24 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawContext
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionDecision
-import com.doublemoon1119.mahjongcraft.logic.table.layout.resolveTransitionValidated
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.resolveTransitionValidated
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
+import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,7 +115,7 @@ class DebugGameScenarioTest {
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
         val changed = result.copy(game = result.game.copy(matchId = Uuid.random()))
 
-        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, changed) }
+        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, changed.withNextOpeningGeneration(fixture.context.currentGame)) }
         assertEquals("Debug scenario must preserve the match ID", error.message)
     }
 
@@ -120,7 +125,7 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/wall_opening")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result)
+        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
         val state = result.game.tableState
         val presentation = assertIs<DebugGameScenarioPresentation.InitialRound>(result.presentation)
         val allTileIds = allTileIds(result)
@@ -189,8 +194,8 @@ class DebugGameScenarioTest {
         val first = scenario.build(fixture.context)
         val second = scenario.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, first)
-        fixture.validator.validate(fixture.context, second)
+        fixture.validator.validate(fixture.context, first.withNextOpeningGeneration(fixture.context.currentGame))
+        fixture.validator.validate(fixture.context, second.withNextOpeningGeneration(fixture.context.currentGame))
         assertEquals(first.game.tableState.players.map { it.id }, second.game.tableState.players.map { it.id })
         assertEquals(3, first.game.tableState.riichiWallProgress().completedSupplementalDrawCount)
         assertEquals(
@@ -211,7 +216,7 @@ class DebugGameScenarioTest {
         ANKAN_SCENARIO_IDS.forEachIndexed { index, id ->
             val number = index + 1
             val result = registry.get(id)!!.build(fixture.context)
-            fixture.validator.validate(fixture.context, result)
+            fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
             val state = result.game.tableState
             val module = fixture.moduleRegistry.getModule(state.config)
             val legalActions = module.createLegalActionValidator()
@@ -351,7 +356,7 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_minkan_1")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result)
+        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
         val state = result.game.tableState
         val pending = assertNotNull(state.pendingReaction)
         val claimant = state.players.single { it.id == fixture.context.invokingPlayerId }
@@ -384,7 +389,7 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_suucha_riichi")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result)
+        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
         val state = result.game.tableState
         val actor = state.currentPlayer
         val module = fixture.moduleRegistry.getModule(state.config)
@@ -417,12 +422,7 @@ class DebugGameScenarioTest {
         }
     }
 
-    /**
-     * 建立測試所需的正式日麻遊戲、module registry 與 validator。
-     *
-     * @param config 情境使用的日麻規則設定。
-     * @return 同時持有遊戲輸入、模組 registry 與驗證器的 fixture。
-     */
+    /** 不砌牌牆的開局與槓情境沒有牌牆布局，開局也不擲骰。 */
     @Test
     fun `washizu opening and kan scenarios have no wall layout`() {
         val fixture = createFixture(RiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0))
@@ -439,6 +439,12 @@ class DebugGameScenarioTest {
         assertEquals(DebugGameScenarioPresentation.StaticWall, kan.presentation)
     }
 
+    /**
+     * 建立測試所需的正式日麻遊戲、module registry 與 validator。
+     *
+     * @param config 情境使用的日麻規則設定。
+     * @return 同時持有遊戲輸入、模組 registry 與驗證器的 fixture。
+     */
     private fun createFixture(config: RiichiRuleConfig = RiichiRuleConfig()): Fixture {
         val playerIds = List(4) { Uuid.random() }
         val module = RiichiRuleModule("mahjongcraft:riichi", config)
@@ -494,7 +500,48 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result)
+        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
+    }
+
+    /** 未遞增開局世代的情境結果不能通過驗證。 */
+    @Test
+    fun `validator rejects a scenario that keeps the opening generation`() {
+        val fixture = createFixture()
+        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
+
+        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, result) }
+        assertEquals("Debug scenario must start the next opening generation", error.message)
+    }
+
+    /**
+     * 情境內容與目前對局完全相同時，換上情境仍開始新的開局世代，決策修訂也跟著加一。
+     *
+     * 整理結果的步驟把開局世代改掉時，最後交給驗證與提交的仍是目前世代加一。
+     */
+    @Test
+    fun `replacing with an identical scenario starts a new opening generation`() = runTest {
+        val fixture = createFixture()
+        val built = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
+        val current = built.game.copy(openingGeneration = 1L, decisionRevision = 4L)
+        val store = AuthoritativeStateStore().apply { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
+        val identical = object : DebugGameScenario {
+            override val id: String = "test:identical"
+
+            override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult = built.copy(game = context.currentGame)
+        }
+
+        componentValidatedGameRepository(store).updateGame(current.id) { game ->
+            identical.buildReplacement(
+                context = DebugGameScenarioContext(requireNotNull(game), fixture.context.invokingPlayerId, bundledCoreExtensionRegistries().componentRegistry),
+                validator = fixture.validator,
+                configure = { result -> result.copy(game = result.game.copy(openingGeneration = 0L)) },
+            ).game to Unit
+        }
+
+        val committed = assertNotNull(store.getGame(current.id))
+        assertEquals(2L, committed.openingGeneration)
+        assertEquals(5L, committed.decisionRevision)
+        assertEquals(current.copy(openingGeneration = 2L, decisionRevision = 5L, automaticControlRevision = committed.automaticControlRevision), committed)
     }
 
     /**

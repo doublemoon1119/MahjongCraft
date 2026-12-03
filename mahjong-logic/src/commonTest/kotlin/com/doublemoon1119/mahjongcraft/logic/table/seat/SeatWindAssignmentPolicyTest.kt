@@ -2,11 +2,13 @@ package com.doublemoon1119.mahjongcraft.logic.table.seat
 
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.DealerAnchoredSeatWindAssignmentPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.FourPlayerWallOpeningAnchoredSeatWindAssignmentPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.assignValidated
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.uuid.Uuid
-
 /** 驗證內建自風 policy 的可變人數分配、開門語意與輸出不變式。 */
 class SeatWindAssignmentPolicyTest {
     /** 莊家錨定 policy 在三人桌只分配東、南、西。 */

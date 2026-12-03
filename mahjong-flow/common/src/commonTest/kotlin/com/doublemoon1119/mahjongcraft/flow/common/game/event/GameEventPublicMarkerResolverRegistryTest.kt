@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
 /** 驗證公開事件標記 resolver registry 的註冊、查詢與凍結契約。 */
 class GameEventPublicMarkerResolverRegistryTest {
     private val resolver = object : GameEventPublicMarkerResolver {}

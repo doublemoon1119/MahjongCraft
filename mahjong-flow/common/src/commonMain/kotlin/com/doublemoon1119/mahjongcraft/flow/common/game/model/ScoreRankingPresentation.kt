@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 /**
- * 可供流局、胡牌及未來比賽結算重用的分數排行呈現資料。
+ * 流局與胡牌結算共用的分數排行呈現資料。
  *
  * @property players 依固定座位順序保存的玩家資料。
  */

@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 /**
  * 內建規則設定畫面共用的規則／分數分類與欄位建構函式。
  * 流程分類與欄位由 [SharedGameFlowConfigPresentation] 統一附加，不由各規則自行建立。
@@ -70,6 +73,7 @@ internal object BuiltInGameConfigFields {
      * @param minimum 可輸入的最小值。
      * @param maximum 可輸入的最大值。
      * @param step 一般輸入的步進值。
+     * @param multipleOf 值必須是這個數的倍數。預設為 1，不限制。
      * @param read 從遊戲設定讀取整數值的函式。
      * @param update 將新整數值寫回遊戲設定的函式。
      * @return 使用整數輸入編輯器的欄位定義。
@@ -82,6 +86,7 @@ internal object BuiltInGameConfigFields {
         minimum: Int,
         maximum: Int,
         step: Int = 1,
+        multipleOf: Int = 1,
         read: (GameConfig) -> Int,
         update: (GameConfig, Int) -> GameConfig,
     ): GameConfigFieldDefinition = GameConfigFieldDefinition(
@@ -89,7 +94,7 @@ internal object BuiltInGameConfigFields {
         categoryId = category,
         nameTranslationKey = nameKey,
         descriptionTranslationKey = descriptionKey,
-        editor = GameConfigEditorSpec.IntegerInput(minimum = minimum, maximum = maximum, step = step),
+        editor = GameConfigEditorSpec.IntegerInput(minimum = minimum, maximum = maximum, step = step, multipleOf = multipleOf),
         isEditable = true,
         read = { GameConfigPresentationValue.IntegerValue(read(it)) },
         update = { config, value -> update(config, requireNotNull((value as GameConfigPresentationValue.IntegerValue).number)) },

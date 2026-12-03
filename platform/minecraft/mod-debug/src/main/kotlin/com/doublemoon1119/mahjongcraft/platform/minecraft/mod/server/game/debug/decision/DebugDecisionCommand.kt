@@ -1,18 +1,18 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.DiscardReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.NetworkJson
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardReadiness
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerUpdatePayloadDto
@@ -39,8 +40,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -48,7 +51,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
-import kotlinx.coroutines.launch
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
@@ -72,7 +74,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * `rule decision`：
  *
- * - 直接寫入真實牌桌的 pending rule decision 狀態，再呼叫 [GameDecisionAvailabilityService.reconcile] 並同步結果。
+ * - 直接寫入真實牌桌的 pending rule decision 狀態，同步快照後呼叫 [GameDecisionAvailabilityService.reconcile] 校正決策狀態。
  *   計時器、逾時與強制 fallback 都走正式路徑，因此要求呼叫者已入座。
  * - 這是開發專用的權威狀態注入，只在 development build 註冊。
  *
@@ -80,7 +82,7 @@ import kotlin.uuid.toKotlinUuid
  * @property gameFlowCoordinator 送出 rule decision 的正式指令。
  * @property advanceManager 送出後請求推進，讓 AI 與逾時代打接著行動。
  * @property decisionAvailabilityService 重新計算 rule decision 的決策可用性與計時器。
- * @property snapshotSynchronizer 同步 reconcile 之後的快照。
+ * @property snapshotSynchronizer 同步寫入後的快照。
  * @property membershipRepository 供 tab 補全解析呼叫者目前入座的桌子。
  * @property scope 執行 tab 補全所需的非同步查詢。
  * @property playerTableScope 解析呼叫者目前入座的桌子。
@@ -102,19 +104,8 @@ class DebugDecisionCommand(
     /** 每位測試者最後一次 HUD 預覽的虛擬 game ID，供 clear 精確停止同一份 client state。 */
     private val debugDecisionGameIds = mutableMapOf<UUID, String>()
 
-    /**
-     * 建立涵蓋操作、立直、分析及 rule decision 的 HUD 預覽指令：各預覽依規則分組放在 [DecisionHudRuleGroup] 的 literal
-     * 底下，`clear` 不分規則。literal 節點同時提供完整 tab 補全。
-     */
-    fun buildDecisionHudCommand(): LiteralArgumentBuilder<CommandSourceStack> = DecisionHudRuleGroup.entries.fold(
-        initial = literal(DECISION_HUD_SUBCOMMAND).then(literal(CLEAR_ARGUMENT).executes { clearDecisionHud(it.source) }),
-    ) { node, group ->
-        node.then(
-            DecisionHudPreview.entries.filter { it.ruleGroup == group }.fold(literal(group.commandName)) { groupNode, preview ->
-                groupNode.then(literal(preview.commandName).executes { context -> previewDecisionHud(context.source, preview) })
-            },
-        )
-    }
+    /** 各牌桌最近一次開啟的規則選擇預覽視窗，取消時只在它仍開著時關閉。 */
+    private val previewWindows = RuleDecisionPreviewWindows()
 
     /**
      * `decision_hud` 預覽的規則分組。
@@ -192,63 +183,6 @@ class DebugDecisionCommand(
         return COMMAND_SUCCESS
     }
 
-    /** 建立 development-only rule decision 測試指令樹。 */
-    fun buildRuleDecisionCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(RULE_DECISION_SUBCOMMAND)
-        .then(
-            literal(START_ARGUMENT)
-                .then(literal(CONFIRM_ARGUMENT).executes { startRuleDecision(it.source, RuleDecisionPreview.CONFIRM) })
-                .then(literal(CHOICE_ARGUMENT).executes { startRuleDecision(it.source, RuleDecisionPreview.CHOICE) })
-                .then(
-                    literal(TILES_ARGUMENT).executes { startRuleDecision(it.source, RuleDecisionPreview.TILES) }
-                        .then(
-                            argument(MIN_COUNT_ARGUMENT, IntegerArgumentType.integer(1)).then(
-                                argument(MAX_COUNT_ARGUMENT, IntegerArgumentType.integer(1)).executes { context ->
-                                    startRuleDecision(
-                                        source = context.source,
-                                        preview = RuleDecisionPreview.TILES,
-                                        minCount = IntegerArgumentType.getInteger(context, MIN_COUNT_ARGUMENT),
-                                        maxCount = IntegerArgumentType.getInteger(context, MAX_COUNT_ARGUMENT),
-                                    )
-                                },
-                            ),
-                        ),
-                ),
-        )
-        .then(
-            literal(SUBMIT_ARGUMENT)
-                .then(literal(CONFIRM_ARGUMENT).executes { submitRuleDecision(it.source, RuleDecisionSubmission.Confirmed) })
-                .then(
-                    literal(CHOICE_ARGUMENT).then(
-                        argument(OPTION_ID_ARGUMENT, ResourceLocationArgument.id())
-                            .suggests(::suggestRuleDecisionOptions)
-                            .executes { context ->
-                                submitRuleDecision(
-                                    source = context.source,
-                                    submission = RuleDecisionSubmission.Choice(
-                                        optionId = ResourceLocationArgument.getId(context, OPTION_ID_ARGUMENT).toString(),
-                                    ),
-                                )
-                            },
-                    ),
-                )
-                .then(
-                    literal(TILES_ARGUMENT).then(
-                        argument(TILE_IDS_ARGUMENT, StringArgumentType.greedyString())
-                            .suggests(::suggestRuleDecisionTileIds)
-                            .executes { context ->
-                                val tileIds = StringArgumentType.getString(context, TILE_IDS_ARGUMENT)
-                                    .split(' ')
-                                    .filter(String::isNotBlank)
-                                    .map { Uuid.parse(it) }
-                                    .toSet()
-                                submitRuleDecision(context.source, RuleDecisionSubmission.Tiles(tileIds))
-                            },
-                    ),
-                ),
-        )
-        .then(literal(TIMEOUT_ARGUMENT).executes(::timeoutRuleDecision))
-        .then(literal(CANCEL_ARGUMENT).executes(::cancelRuleDecision))
-
     /**
      * 只補全執行者目前 rule decision 步驟允許選擇的完整 option ID。
      *
@@ -296,7 +230,8 @@ class DebugDecisionCommand(
     }
 
     /**
-     * 非同步解析執行者所在牌桌的私有 rule decision input，讓 Brigadier suggestions 不阻塞伺服器執行緒。
+     * 非同步查詢執行者尚未提交的規則選擇，只補全該玩家的候選，不阻塞伺服器執行緒。沒有玩家或待提交的選擇、查詢失敗或工作取消時，
+     * 結果不新增候選。
      *
      * @param source 提供目前玩家資訊的指令來源。
      * @param builder 補全結果建構器。
@@ -312,13 +247,8 @@ class DebugDecisionCommand(
             builder: SuggestionsBuilder,
         ) -> Unit,
     ): CompletableFuture<Suggestions> {
-        val future = CompletableFuture<Suggestions>()
-        val player = source.player
-        if (player == null) {
-            future.complete(builder.build())
-            return future
-        }
-        scope.launch {
+        val player = source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
             val playerId = player.uuid.toKotlinUuid()
             val tableId = membershipRepository.getVenueId(playerId)
             val pending = tableId?.let { gameRepository.getGame(it)?.pendingRuleDecision }
@@ -326,22 +256,14 @@ class DebugDecisionCommand(
             if (input != null && playerId !in pending.submissionsByPlayerId) {
                 appendSuggestions(input, pending, builder)
             }
-            future.complete(builder.build())
+            builder.build()
         }
-        return future
     }
 
     /**
-     * 建立指定形狀的測試 rule decision state。[minCount]／[maxCount] 只用在 [RuleDecisionPreview.TILES]，
-     * 預設維持既有的 3/3（省略引數時的既有行為不變），可調高 `maxCount` 端對端測試多選確認面板
-     * （選中發光→確認面板→送出）走真正的 `SubmitRuleDecision` 流程與呼叫者真實手牌，不需要真正的
-     * 地區麻將規則就先湊出一個 `maxCount > 1` 的情境。
-     *
-     * 寫入狀態後額外呼叫 [GameDecisionAvailabilityService.reconcile] 並同步結果，比照
-     * [GameFlowCoordinator] 內部 `dispatchAndReconcile` 的作法，讓這位玩家真的取得
-     * [PlayerDecisionPhase.RULE_DECISION]
-     * 計時器——直接寫入 repository 不會經過 coordinator 的指令派送流程，計時器不會自動產生，逾時、
-     * 強制 fallback 等行為在 debug 情境下就永遠測不到。
+     * 在呼叫者已入座的對局建立測試用的規則選擇。[RuleDecisionPreview.TILES] 以該玩家的手牌預覽，張數範圍由 [minCount]／[maxCount]
+     * 指定，預設須選三張。已有規則選擇開著或已排定收尾流程時不建立，見 [openRuleDecisionPreview]。建立後同步快照，再以
+     * [GameDecisionAvailabilityService.reconcile] 校正決策狀態與 [PlayerDecisionPhase.RULE_DECISION] 的計時器（呈現忙碌或離線暫停時計時暫停）。
      *
      * @param source 執行指令的玩家來源。
      * @param preview 要建立的 rule decision 輸入種類。
@@ -350,34 +272,31 @@ class DebugDecisionCommand(
      * @return Brigadier 指令結果碼。
      */
     private fun startRuleDecision(source: CommandSourceStack, preview: RuleDecisionPreview, minCount: Int = 3, maxCount: Int = 3): Int = playerTableScope.runSuspending(source) { tableId, playerId ->
-        val changed = gameRepository.updateGame(tableId) { game ->
-            if (game == null) return@updateGame null to false
-            val input = when (preview) {
-                RuleDecisionPreview.CONFIRM -> RuleDecisionInputSpec.Confirmation
-                RuleDecisionPreview.CHOICE -> RuleDecisionInputSpec.SingleChoice(DEBUG_OPTION_IDS)
-                RuleDecisionPreview.TILES -> RuleDecisionInputSpec.TileSelection(
-                    eligibleTileIds = game.tableState.players.first { it.id == playerId }.hand.allTiles
-                        .mapTo(linkedSetOf()) { it.id },
-                    minCount = minCount,
-                    maxCount = maxCount,
-                )
-            }
-            game.copy(
-                pendingRuleDecision = PendingRuleDecision.open(
-                    step = RuleDecisionStep(
-                        stepId = preview.stepId,
-                        stepIndex = 0,
-                        inputSpecsByPlayerId = mapOf(playerId to input),
-                    ),
-                    timing = RuleDecisionTiming.ROUND_START,
-                ),
-            ) to true
-        }
-        if (changed) {
+        val written = openRuleDecisionPreview(
+            tableId = tableId,
+            gameRepository = gameRepository,
+            playerId = playerId,
+            stepId = preview.stepId,
+            inputFor = { game ->
+                when (preview) {
+                    RuleDecisionPreview.CONFIRM -> RuleDecisionInputSpec.Confirmation
+                    RuleDecisionPreview.CHOICE -> RuleDecisionInputSpec.SingleChoice(DEBUG_OPTION_IDS)
+                    RuleDecisionPreview.TILES -> RuleDecisionInputSpec.TileSelection(
+                        eligibleTileIds = game.tableState.players.first { it.id == playerId }.hand.allTiles
+                            .mapTo(linkedSetOf()) { it.id },
+                        minCount = minCount,
+                        maxCount = maxCount,
+                    )
+                }
+            },
+            nextOpeningOrder = previewWindows::nextOpeningOrder,
+        )
+        if (written is RuleDecisionPreviewWrite.Opened) {
+            previewWindows.opened(tableId, written.windowId, written.order)
             snapshotSynchronizer.syncAll(tableId)
             decisionAvailabilityService.reconcile(tableId)
         }
-        "Rule decision ${preview.name.lowercase()} preview ${if (changed) "started" else "failed"}"
+        "Rule decision ${preview.name.lowercase()} preview ${written.reply}"
     }
 
     /**
@@ -409,20 +328,22 @@ class DebugDecisionCommand(
     }
 
     /**
-     * 清除 development-only 測試 rule decision state。連同呼叫 [GameDecisionAvailabilityService.reconcile]
-     * 立即結算 [startRuleDecision] 建立的計時器，理由同該函式 KDoc——不清掉的話，計時器要等到下一次
-     * 剛好觸發 reconcile 的操作才會被結算掉。
+     * 關閉這張牌桌記錄中的規則選擇預覽，只在它仍是開著的視窗時關閉，其他選擇維持開著，見 [closeRuleDecisionPreview]。預覽記錄只在記憶體，伺服器
+     * 重新載入後無法以這個指令關閉先前開啟的預覽。關閉後同步快照，再以
+     * [GameDecisionAvailabilityService.reconcile] 校正並同步目前的決策計時狀態。
      *
      * @param context Brigadier 指令內容。
      * @return Brigadier 指令結果碼。
      */
     private fun cancelRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runSuspending(context.source) { tableId, _ ->
-        gameRepository.updateGame(tableId) { game ->
-            game?.copy(pendingRuleDecision = null) to Unit
+        val previewWindowId = previewWindows.latest(tableId)
+        val written = closeRuleDecisionPreview(tableId = tableId, gameRepository = gameRepository, previewWindowId = previewWindowId)
+        if (written == RuleDecisionPreviewWrite.Closed) {
+            previewWindows.closed(tableId, checkNotNull(previewWindowId) { "Only a remembered preview window can be closed" })
+            snapshotSynchronizer.syncAll(tableId)
+            decisionAvailabilityService.reconcile(tableId)
         }
-        snapshotSynchronizer.syncAll(tableId)
-        decisionAvailabilityService.reconcile(tableId)
-        "Rule decision preview cancelled"
+        "Rule decision preview ${written.reply}"
     }
 
     /**
@@ -670,7 +591,109 @@ class DebugDecisionCommand(
         }
     }
 
-    private companion object {
+    /** 程序常駐的指令子樹與節點名稱。 */
+    internal companion object {
+        /**
+         * 建立涵蓋操作、立直、分析及 rule decision 的 HUD 預覽指令：各預覽依規則分組放在 [DecisionHudRuleGroup] 的 literal
+         * 底下，`clear` 不分規則。literal 節點同時提供完整 tab 補全。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return `decision_hud` 指令節點。
+         */
+        fun buildDecisionHudCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = DecisionHudRuleGroup.entries.fold(
+            initial = literal(DECISION_HUD_SUBCOMMAND).then(
+                literal(CLEAR_ARGUMENT).executes { context -> commands.execute(context.source) { it.decision.clearDecisionHud(context.source) } },
+            ),
+        ) { node, group ->
+            node.then(
+                DecisionHudPreview.entries.filter { it.ruleGroup == group }.fold(literal(group.commandName)) { groupNode, preview ->
+                    groupNode.then(
+                        literal(preview.commandName).executes { context -> commands.execute(context.source) { it.decision.previewDecisionHud(context.source, preview) } },
+                    )
+                },
+            )
+        }
+
+        /**
+         * 建立 development-only rule decision 測試指令樹。選項與牌的補全依這次存檔中執行者目前的 rule decision。
+         *
+         * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
+         * @return `rule_decision` 指令節點。
+         */
+        fun buildRuleDecisionCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(RULE_DECISION_SUBCOMMAND)
+            .then(
+                literal(START_ARGUMENT)
+                    .then(
+                        literal(CONFIRM_ARGUMENT)
+                            .executes { context -> commands.execute(context.source) { it.decision.startRuleDecision(context.source, RuleDecisionPreview.CONFIRM) } },
+                    )
+                    .then(
+                        literal(CHOICE_ARGUMENT)
+                            .executes { context -> commands.execute(context.source) { it.decision.startRuleDecision(context.source, RuleDecisionPreview.CHOICE) } },
+                    )
+                    .then(
+                        literal(TILES_ARGUMENT)
+                            .executes { context -> commands.execute(context.source) { it.decision.startRuleDecision(context.source, RuleDecisionPreview.TILES) } }
+                            .then(
+                                argument(MIN_COUNT_ARGUMENT, IntegerArgumentType.integer(1)).then(
+                                    argument(MAX_COUNT_ARGUMENT, IntegerArgumentType.integer(1)).executes { context ->
+                                        commands.execute(context.source) {
+                                            it.decision.startRuleDecision(
+                                                source = context.source,
+                                                preview = RuleDecisionPreview.TILES,
+                                                minCount = IntegerArgumentType.getInteger(context, MIN_COUNT_ARGUMENT),
+                                                maxCount = IntegerArgumentType.getInteger(context, MAX_COUNT_ARGUMENT),
+                                            )
+                                        }
+                                    },
+                                ),
+                            ),
+                    ),
+            )
+            .then(
+                literal(SUBMIT_ARGUMENT)
+                    .then(
+                        literal(CONFIRM_ARGUMENT)
+                            .executes { context -> commands.execute(context.source) { it.decision.submitRuleDecision(context.source, RuleDecisionSubmission.Confirmed) } },
+                    )
+                    .then(
+                        literal(CHOICE_ARGUMENT).then(
+                            argument(OPTION_ID_ARGUMENT, ResourceLocationArgument.id())
+                                .suggests { context, builder ->
+                                    commands.suggest(context.source, builder) { it.decision.suggestRuleDecisionOptions(context, builder) }
+                                }
+                                .executes { context ->
+                                    commands.execute(context.source) {
+                                        it.decision.submitRuleDecision(
+                                            source = context.source,
+                                            submission = RuleDecisionSubmission.Choice(
+                                                optionId = ResourceLocationArgument.getId(context, OPTION_ID_ARGUMENT).toString(),
+                                            ),
+                                        )
+                                    }
+                                },
+                        ),
+                    )
+                    .then(
+                        literal(TILES_ARGUMENT).then(
+                            argument(TILE_IDS_ARGUMENT, StringArgumentType.greedyString())
+                                .suggests { context, builder ->
+                                    commands.suggest(context.source, builder) { it.decision.suggestRuleDecisionTileIds(context, builder) }
+                                }
+                                .executes { context ->
+                                    val tileIds = StringArgumentType.getString(context, TILE_IDS_ARGUMENT)
+                                        .split(' ')
+                                        .filter(String::isNotBlank)
+                                        .map { Uuid.parse(it) }
+                                        .toSet()
+                                    commands.execute(context.source) { it.decision.submitRuleDecision(context.source, RuleDecisionSubmission.Tiles(tileIds)) }
+                                },
+                        ),
+                    ),
+            )
+            .then(literal(TIMEOUT_ARGUMENT).executes { context -> commands.execute(context.source) { it.decision.timeoutRuleDecision(context) } })
+            .then(literal(CANCEL_ARGUMENT).executes { context -> commands.execute(context.source) { it.decision.cancelRuleDecision(context) } })
+
         /** `rule decision` 子指令 literal。 */
         const val RULE_DECISION_SUBCOMMAND: String = "rule_decision"
 

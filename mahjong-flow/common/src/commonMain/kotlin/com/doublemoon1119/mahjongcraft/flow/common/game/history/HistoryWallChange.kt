@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 /**
  * 活牌牆兩端移除與留下牌張的組件變化。
  *
- * @property updatedTiles 留下牌張的新組件版本，不改變其身分、基本牌面或順序。
  * @property removedFront 從摸牌端移除的張數。
  * @property removedBack 從另一端移除的張數。
+ * @property updatedTiles 留下牌張的新組件版本，不改變其身分、基本牌面或順序。
  */
 data class HistoryWallChange(
     val removedFront: Int,

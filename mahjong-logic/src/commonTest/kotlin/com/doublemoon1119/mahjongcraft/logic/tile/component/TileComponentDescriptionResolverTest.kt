@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -22,7 +23,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
-
 /** 驗證逐張描述的共用契約，不依賴平台、Flow 或第二份判定實作。 */
 class TileComponentDescriptionResolverTest {
     /** 額外授權與姿態分開作用，沒有描述的牌沿用區域預設。 */

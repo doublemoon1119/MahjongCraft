@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.LegalActionTestContexts
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHandValueResult
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
@@ -520,6 +521,12 @@ class ThreePlayerRiichiRuleModuleTest {
             ),
             actual = eastModule.createMatchProgressionPolicy().decide(context),
         )
+    }
+
+    /** 三人對局最多兩家宣告，多家和流局顯示雙響流局，不是三家和了。 */
+    @Test
+    fun `a double ron abort is not named a triple ron`() {
+        assertEquals(RiichiExhaustiveDrawReason.DoubleRonAbort, module.resolveMultiRonAbortiveDraw(declaredPlayerCount = 2))
     }
 
     /**

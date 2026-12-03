@@ -26,3 +26,42 @@ fun performCommand(server: MinecraftServer, source: CommandSourceStack, command:
  * @return 資料夾路徑。
  */
 fun serverDirectory(server: MinecraftServer): Path = server.serverDirectory
+
+/**
+ * 伺服器是否正在以原版 `/tick sprint` 加速。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @return 正在加速時為 `true`。
+ */
+fun serverSprinting(server: MinecraftServer): Boolean? = server.tickRateManager().isSprinting
+
+/**
+ * 伺服器目前的刻速（每秒刻數）。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @return 每秒刻數。
+ */
+fun serverTickRate(server: MinecraftServer): Float? = server.tickRateManager().tickrate()
+
+/**
+ * 設定伺服器的刻速（每秒刻數），與原版 `/tick rate` 相同。需要在伺服器主執行緒上呼叫。
+ *
+ * - 刻內的處理不變；原版已排好的下一刻時間不重算，新刻速最遲在再下一刻生效。
+ * - 原版同時向玩家同步刻速，並依新刻速縮短自動存檔的倒數。
+ *
+ * @param server 目前伺服器。
+ * @param ticksPerSecond 每秒刻數。
+ * @return 一律為 `true`。
+ */
+fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean {
+    server.tickRateManager().setTickRate(ticksPerSecond)
+    return true
+}
+
+/**
+ * 伺服器是否以原版 `/tick freeze` 凍結。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @return 凍結時為 `true`。
+ */
+fun serverFrozen(server: MinecraftServer): Boolean? = server.tickRateManager().isFrozen

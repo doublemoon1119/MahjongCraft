@@ -8,8 +8,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * `mahjongcraft:room_update` S2C 頻道用的事件種類——把 [RoomEventPublisher]
- * 的四個方法收斂成同一條頻道能傳的一個 sealed 型別，純粹是網路用的封裝，不動既有的
- * `RoomEventPublisher` 介面本身。
+ * 會帶房間快照送出的事件收斂成同一條頻道能傳的一個 sealed 型別，純粹是網路用的封裝。
  */
 @Serializable
 sealed interface RoomUpdateEventDto {
@@ -47,4 +46,8 @@ sealed interface RoomUpdateEventDto {
      */
     @Serializable
     data class ConfigChanged(val newConfig: MahjongRuleConfigDto) : RoomUpdateEventDto
+
+    /** 房間內容已更新，例如 AI 策略或排除名單改變。內容以同一封包的快照為準。 */
+    @Serializable
+    data object Updated : RoomUpdateEventDto
 }

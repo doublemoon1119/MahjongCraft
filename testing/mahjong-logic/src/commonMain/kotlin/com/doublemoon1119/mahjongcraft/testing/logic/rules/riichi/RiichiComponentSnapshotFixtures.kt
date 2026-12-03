@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
 import kotlin.uuid.Uuid
 
 /**

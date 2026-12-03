@@ -6,7 +6,14 @@ plugins {
 
 publicApiAbi {
     includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.**",
+        "com.doublemoon1119.mahjongcraft.flow.network.dto.api.**",
+        "com.doublemoon1119.mahjongcraft.flow.network.dto.rule.**",
+        "com.doublemoon1119.mahjongcraft.flow.network.dto.component.**",
+    )
+    // 規則專屬的資料與牌譜查詢、重播不屬於擴充使用的牌局資料。
+    excludedNames.addAll(
+        "com.doublemoon1119.mahjongcraft.flow.network.dto.rule.riichi.**",
+        "com.doublemoon1119.mahjongcraft.flow.network.dto.rule.taiwan.**",
     )
 }
 

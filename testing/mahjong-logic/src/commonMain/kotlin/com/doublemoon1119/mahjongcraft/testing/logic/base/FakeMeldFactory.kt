@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
-import com.doublemoon1119.mahjongcraft.logic.base.containsClaimedTile
+import com.doublemoon1119.mahjongcraft.logic.base.internal.containsClaimedTile
 import kotlin.uuid.Uuid
 
 /**

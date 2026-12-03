@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.allowsTableBreak
@@ -190,14 +191,15 @@ class TableLifecycleService(
      * 對玩家破壞當下的位置索引項目執行清理。清理未過期時通知 [tableEndListeners]。
      *
      * @param entry 玩家破壞當下觀察到的位置索引項目。
-     * @return 清理結果。位置索引已不再是同一個項目時為 [OrphanedTableCleanupResult.STALE_REQUEST]。
+     * @return 清理結果。位置索引已不再是同一個項目時為 [OrphanedTableCleanupResult.STALE_REQUEST]。移除對局時提交通知丟出的
+     *   嚴重錯誤，在清理與牌桌結束通知完成後才丟出，見 [deferringCommitFailures]。
      */
-    internal suspend fun cleanupPlayerBroken(entry: TableLocationEntry): OrphanedTableCleanupResult {
+    internal suspend fun cleanupPlayerBroken(entry: TableLocationEntry): OrphanedTableCleanupResult = deferringCommitFailures {
         val result = cleanupService.cleanupPlayerBroken(entry)
         if (result != OrphanedTableCleanupResult.STALE_REQUEST) {
             tableEndListeners.notifyTableEnded(entry.tableId)
         }
         logger.debug("Handled player-broken Mahjong table {} with cleanup result {}", entry.tableId, result)
-        return result
+        result
     }
 }

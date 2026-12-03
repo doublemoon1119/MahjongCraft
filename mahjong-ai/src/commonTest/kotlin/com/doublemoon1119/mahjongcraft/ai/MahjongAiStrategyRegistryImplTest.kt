@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.ai
 
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
-
 /**
  * [MahjongAiStrategyRegistryImpl] 的單元測試類別。
  */
@@ -13,14 +15,21 @@ class MahjongAiStrategyRegistryImplTest {
     /** 不登記額外動作的明確測試 registry。 */
     private val extensionActionRegistry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl())
 
+    /** 策略工廠收到的執行期服務。 */
+    private val services = RegisteredAiStrategyServices(
+        moduleRegistry = MahjongModuleRegistryImpl(),
+        extensionActionRegistry = extensionActionRegistry,
+        opponentModelRegistry = OpponentModelRegistry(),
+    )
+
     /**
      * 驗證 [MahjongAiStrategyRegistryImpl.register] 後，[MahjongAiStrategyRegistryImpl.resolve]
      * 能拿到對應的策略實例。
      */
     @Test
     fun `test resolve returns strategy registered for key`() {
-        val strategy = RandomAiStrategy(extensionActionRegistry)
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default").apply {
+        val strategy = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
             register(MahjongAiStrategyDefinition("test:custom") { strategy })
         }
 
@@ -32,8 +41,8 @@ class MahjongAiStrategyRegistryImplTest {
      */
     @Test
     fun `test resolve with null key falls back to default`() {
-        val defaultStrategy = RandomAiStrategy(extensionActionRegistry)
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default").apply {
+        val defaultStrategy = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
             register(MahjongAiStrategyDefinition("test:default") { defaultStrategy })
         }
 
@@ -46,8 +55,8 @@ class MahjongAiStrategyRegistryImplTest {
      */
     @Test
     fun `test resolve with unknown key falls back to default`() {
-        val defaultStrategy = RandomAiStrategy(extensionActionRegistry)
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default").apply {
+        val defaultStrategy = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
             register(MahjongAiStrategyDefinition("test:default") { defaultStrategy })
         }
 
@@ -57,9 +66,9 @@ class MahjongAiStrategyRegistryImplTest {
     /** 驗證 [MahjongAiStrategyRegistryImpl.getAllStrategyKeys] 依註冊順序列出所有 key。 */
     @Test
     fun `test getAllStrategyKeys lists keys in registration order`() {
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:b").apply {
-            register(MahjongAiStrategyDefinition("test:b") { RandomAiStrategy(extensionActionRegistry) })
-            register(MahjongAiStrategyDefinition("test:a") { RandomAiStrategy(extensionActionRegistry) })
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:b", services = services).apply {
+            register(MahjongAiStrategyDefinition("test:b") { RandomAiStrategy(services) })
+            register(MahjongAiStrategyDefinition("test:a") { RandomAiStrategy(services) })
         }
 
         assertEquals(listOf("test:b", "test:a"), registry.getAllStrategyKeys().toList())
@@ -68,25 +77,38 @@ class MahjongAiStrategyRegistryImplTest {
     /** 驗證同一個 key 不能註冊兩次，原本註冊的策略仍可解析。 */
     @Test
     fun `test register rejects a duplicate key`() {
-        val original = RandomAiStrategy(extensionActionRegistry)
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default").apply {
+        val original = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
             register(MahjongAiStrategyDefinition("test:custom") { original })
         }
 
-        assertFailsWith<IllegalArgumentException> { registry.register(MahjongAiStrategyDefinition("test:custom") { RandomAiStrategy(extensionActionRegistry) }) }
+        assertFailsWith<IllegalArgumentException> { registry.register(MahjongAiStrategyDefinition("test:custom") { RandomAiStrategy(services) }) }
         assertSame(original, registry.resolve("test:custom"))
     }
 
     /** 驗證凍結後不能再註冊策略，已註冊的策略仍可解析。 */
     @Test
     fun `test register after freeze throws`() {
-        val strategy = RandomAiStrategy(extensionActionRegistry)
-        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default").apply {
+        val strategy = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
             register(MahjongAiStrategyDefinition("test:default") { strategy })
             freeze()
         }
 
         assertFailsWith<IllegalStateException> { registry.register(MahjongAiStrategyDefinition("test:late") { strategy }) }
         assertSame(strategy, registry.resolve("test:default"))
+    }
+
+    /** 解析策略時，工廠收到建立登記表時提供的執行期服務。 */
+    @Test
+    fun `test factories receive the services given to the registry`() {
+        val received = mutableListOf<AiStrategyServices>()
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+            register(MahjongAiStrategyDefinition("test:default") { given -> RandomAiStrategy(given).also { received += given } })
+        }
+
+        registry.resolve("test:default")
+
+        assertSame(services, received.single())
     }
 }

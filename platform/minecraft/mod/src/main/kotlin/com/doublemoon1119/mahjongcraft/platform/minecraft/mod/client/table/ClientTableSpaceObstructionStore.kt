@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto
@@ -27,7 +28,7 @@ class ClientTableSpaceObstructionStore {
      * @param payload 伺服器送來的標示。
      */
     fun apply(payload: TableSpaceObstructionPayloadDto) {
-        val tableId = runCatching { Uuid.parse(payload.tableId) }.getOrNull()
+        val tableId = parseCanonicalUuidOrNull(payload.tableId)
         if (tableId == null || payload.cells.size > MahjongTableSpace.playSpaceHorizontalOffsets.size) {
             if (!reportedIgnoredPayload) {
                 logger.debug("Ignored a table space marker from the server for table {} with {} cell(s)", payload.tableId, payload.cells.size)

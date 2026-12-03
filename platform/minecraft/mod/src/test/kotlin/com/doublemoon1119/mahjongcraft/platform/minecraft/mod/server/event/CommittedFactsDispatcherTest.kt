@@ -2,15 +2,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
@@ -28,11 +28,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEven
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -49,6 +51,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -63,6 +66,37 @@ class CommittedFactsDispatcherTest {
     @Test
     fun `independent bridges can register and deliver repeatedly in the same JVM`() {
         repeat(2) { verifyBridgeSession() }
+    }
+
+    /** 撤除後的啟動不再發布 session，也不覆蓋之後別的 session 安裝的事件情境綁定。 */
+    @Test
+    fun `a retired dispatcher never installs a context binding`() {
+        val store = AuthoritativeStateStore()
+        val dispatcher = CommittedFactsDispatcher(
+            store = store,
+            achievementService = achievementService(RecordingGateway()),
+            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            locations = SnapshotGameEventLocationSource(TableLocationRegistry()),
+            reporter = RecordingReporter(),
+            exclusions = GameEventExclusions(),
+            failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
+            markerResolvers = GameEventPublicMarkerResolverRegistry(),
+        )
+        val current = WorldRuntimeTestSupport.server()
+        val binding = GameEventContexts.install({ current }) { true }
+        val context = GameEventContext::class.java.declaredConstructors
+            .single { it.parameterCount == 2 }
+            .apply { isAccessible = true }
+            .newInstance(null, Uuid.random()) as GameEventContext
+        try {
+            dispatcher.retire()
+            dispatcher.startSession(scheduler = QueueScheduler(), serverProvider = { WorldRuntimeTestSupport.server() }, subscriptions = GameEventSubscriptions())
+
+            assertSame(current, GameEventContexts.server(context))
+        } finally {
+            dispatcher.stopSession()
+            GameEventContexts.clear(binding)
+        }
     }
 
     /** 建立獨立訂閱點並驗證完整橋接流程。離開時關閉 session 與背景執行器。 */
@@ -194,7 +228,7 @@ class CommittedFactsDispatcherTest {
                             ),
                             HistoryEventDraft(
                                 actorPlayerId = null,
-                                fact = HistoryFact.MatchCompleted("mahjongcraft:completed", emptyMap()),
+                                fact = HistoryFact.MatchCompleted("mahjongcraft:completed", emptyMap(), bundledMatchRanks(activeGame.tableState)),
                             ),
                         )
                     },
@@ -209,7 +243,7 @@ class CommittedFactsDispatcherTest {
             exclusions.clear()
 
             assertEquals(listOf("started", "settled", "ended"), received)
-            assertEquals(changedGame, observedGame)
+            assertEquals(changedGame.copy(decisionRevision = changedGame.decisionRevision + 1L), observedGame)
             assertEquals(ownerThread, callbackThread)
             val capturedContext = assertNotNull(observedContext)
             assertEquals(listOf(oldGame.matchId, oldGame.matchId), reporter.missingLocations.map { it.first })
@@ -391,6 +425,7 @@ class CommittedFactsDispatcherTest {
          * 記錄監聽者拋出的例外。
          *
          * @param event 發生失敗的事件。
+         * @param listener 拋出例外的監聽者。
          * @param cause 監聽者拋出的原因。
          */
         override fun listenerFailed(

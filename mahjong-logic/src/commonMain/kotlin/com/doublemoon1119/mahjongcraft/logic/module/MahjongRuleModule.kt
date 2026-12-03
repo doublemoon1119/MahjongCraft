@@ -17,36 +17,39 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
+import com.doublemoon1119.mahjongcraft.logic.module.internal.DefaultDiscardReactionPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.internal.NeutralPositionRules
+import com.doublemoon1119.mahjongcraft.logic.module.internal.NoOpActionScoringPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.internal.NoOpAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.FixedLengthMatchProgressionPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.NoOpDrawFollowUpPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.RankablePlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallFactory
-import com.doublemoon1119.mahjongcraft.logic.table.UnsupportedSupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.layout.ContinuousPhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpDrawFollowUpPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpWallRevealPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.internal.UnsupportedSupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
+import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.ContinuousPhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningProcedure
-import com.doublemoon1119.mahjongcraft.logic.table.opening.SingleRollOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpeningPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.seat.DealerAnchoredSeatWindAssignmentPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.opening.internal.SingleRollOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.seat.SeatWindAssignmentPolicy
-import com.doublemoon1119.mahjongcraft.logic.tile.IdentityTileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.DealerAnchoredSeatWindAssignmentPolicy
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileAreaEntry
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileComponentDescription
-import com.doublemoon1119.mahjongcraft.logic.tile.component.defaultTileRegionComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.defaultTileRegionComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.IdentityTileInterpretationPolicy
 import kotlin.uuid.Uuid
-
 /**
  * 麻將規則模組介面。
  *
@@ -509,7 +512,13 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      * - 牌山已摸盡、沒有其他規則結果可以接管，且一般流局已由權威流程確認成立時，規則必須回傳結算結果。
      * - 此時回傳 null 代表規則契約失效。呼叫端應中止對局並留下診斷，不得把它當成普通拒絕或無分流局。
      *
-     * @param tableState 目前的桌況（尚未套用本次流局結算，牌山應已摸盡）。
+     * 預檢：
+     *
+     * - 呼叫端可在牌山還有牌時呼叫本方法，只用來確認本局現在能否以一般流局結束，並捨棄回傳的結算。
+     * - 因此實作不得有副作用；同一份桌況不論呼叫幾次，是否回傳 null 都必須相同。
+     * - 預檢回傳結算後，呼叫端可能稍後以同一份桌況正式計算一次。
+     *
+     * @param tableState 目前的桌況（尚未套用本次流局結算；正式計算時牌山應已摸盡，預檢時可能還有牌）。
      * @return 本次一般流局的結算結果。規則不支援或流局前置條件尚未成立時為 null。
      */
     fun declareExhaustiveDraw(tableState: TableState): ExhaustiveDrawSettlementResult?
@@ -532,15 +541,16 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     ): List<RevealedHandSettlement> = emptyList()
 
     /**
-     * 多家和依 [MahjongRuleConfig.multiRonPolicy] 判定為流局（[RonResolution.ABORTIVE_DRAW]）時，
+     * 多家宣告榮和而依 [MahjongRuleConfig.multiRonPolicy] 判定為流局（[RonResolution.ABORTIVE_DRAW]）時，
      * 該規則對應的具體流局原因。
      *
      * 不支援此流局類型的規則可回傳 null，但其多家和政策不得選擇 [RonResolution.ABORTIVE_DRAW]。
      * 已選擇流局卻未提供原因時，Flow 會視為規則契約錯誤，不把和牌改成過牌或繼續打。
      *
+     * @param declaredPlayerCount 宣告榮和的人數，至少 2。
      * @return 該規則對應的流局原因，若此規則不支援則為 null。
      */
-    fun resolveMultiRonAbortiveDraw(): ExhaustiveDrawReason?
+    fun resolveMultiRonAbortiveDraw(declaredPlayerCount: Int): ExhaustiveDrawReason?
 
     /**
      * 判斷一張已知牌面目前是否為規則視為加值的牌，例如日麻的寶牌。

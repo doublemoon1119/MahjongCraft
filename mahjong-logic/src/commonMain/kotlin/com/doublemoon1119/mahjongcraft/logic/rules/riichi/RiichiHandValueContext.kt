@@ -79,8 +79,8 @@ data class RiichiHandValueContext(
          * @param seatWind 和牌者自風。
          * @param isDealer 和牌者是否為本局莊家。
          * @param doraIndicators 和牌者看得到的寶牌指示牌。
-         * @param paoLiability 玩家包牌組件的值。沒有時為 null。
          * @param nukiDoraTiles 玩家北牌區中的牌面。
+         * @param paoLiability 玩家包牌組件的值。沒有時為 null。
          * @return 依玩家規則狀態與目前牌況建立的手牌價值上下文。
          */
         fun forPlayer(

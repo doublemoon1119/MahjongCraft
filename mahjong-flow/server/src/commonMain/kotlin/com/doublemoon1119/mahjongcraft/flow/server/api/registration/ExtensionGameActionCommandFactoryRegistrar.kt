@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 
 /** 擴充登記擴充動作的命令工廠時取得的登記介面。查詢、建立命令與凍結由 MahjongCraft 進行。 */

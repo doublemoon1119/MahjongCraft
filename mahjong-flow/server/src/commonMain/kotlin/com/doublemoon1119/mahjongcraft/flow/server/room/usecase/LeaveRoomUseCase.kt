@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.LeaveReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
@@ -14,19 +13,22 @@ import kotlin.uuid.Uuid
 /**
  * 玩家離開房間的應用層用例。
  *
- * 負責處理玩家主動退出或斷線時的房間狀態更新。若房主離開，則執行房間解散邏輯。
+ * 負責處理玩家主動退出或斷線時的房間狀態更新。若房主離開，則執行房間解散邏輯。提交後的通知與清理見 [RoomDeparturePublication]。
  *
  * @property roomRepository 權威房間數據倉庫。
- * @property membershipRepository 玩家唯一場地歸屬倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
+ * @param membershipRepository 玩家唯一場地歸屬倉庫。
+ * @param snapshotRepository 房間快照數據倉庫。
+ * @param eventPublisher 房間通知服務。
  */
 class LeaveRoomUseCase(
     private val roomRepository: RoomRepository,
-    private val membershipRepository: PlayerMembershipRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
+    membershipRepository: PlayerMembershipRepository,
+    snapshotRepository: RoomSnapshotRepository,
+    eventPublisher: RoomEventPublisher,
 ) {
+    /** 離開與解散提交後的收尾。 */
+    private val departures = RoomDeparturePublication(roomRepository, membershipRepository, snapshotRepository, eventPublisher)
+
     /**
      * 執行離開房間邏輯。
      *
@@ -46,6 +48,7 @@ class LeaveRoomUseCase(
             when {
                 room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
                 expectedRoom != null && room != expectedRoom -> room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
+                playerId !in room.playerIds -> room to Outcome.Error(RoomError.PlayerNotInRoom(playerId, roomId))
                 playerId == room.hostId -> null to Outcome.Success(room)
                 else -> {
                     val updatedRoom = room.copy(
@@ -65,39 +68,13 @@ class LeaveRoomUseCase(
             is Outcome.Error -> outcome
             is Outcome.Success -> {
                 val resultRoom = outcome.value
-
                 if (playerId == resultRoom.hostId) {
-                    // 2a. 房主離開：房間已被移除，通知解散前的所有成員並清除其快照
-                    resultRoom.playerIds.forEach { memberId ->
-                        membershipRepository.release(memberId, roomId)
-                        eventPublisher.publishLeave(
-                            roomId = roomId,
-                            targetPlayerId = memberId,
-                            leftPlayerId = memberId,
-                            reason = LeaveReason.Dissolved,
-                        )
-                        snapshotRepository.removeSnapshot(roomId, memberId)
-                    }
+                    // 2a. 房主離開：房間已被移除，resultRoom 是解散前的房間
+                    departures.dissolved(resultRoom)
                 } else {
-                    membershipRepository.release(playerId, roomId)
-
-                    // 2b. 一般玩家離開：同步最新快照給所有觀察者
-                    val observers = snapshotRepository.getAllObservers(roomId)
-                    observers.forEach { observerId ->
-                        snapshotRepository.setSnapshot(observerId, resultRoom.toSnapshot(observerId))
-                    }
-
-                    // 通知**原房間**內的所有玩家（含離開者本人，故需補回 playerId）
-                    (resultRoom.playerIds + playerId).forEach { memberId ->
-                        eventPublisher.publishLeave(
-                            roomId = roomId,
-                            targetPlayerId = memberId,
-                            leftPlayerId = playerId,
-                            reason = LeaveReason.Voluntary,
-                        )
-                    }
+                    // 2b. 一般玩家離開：resultRoom 是移除該玩家後的房間
+                    departures.memberDeparted(resultRoom, playerId, LeaveReason.Voluntary)
                 }
-
                 Outcome.Success(Unit)
             }
         }

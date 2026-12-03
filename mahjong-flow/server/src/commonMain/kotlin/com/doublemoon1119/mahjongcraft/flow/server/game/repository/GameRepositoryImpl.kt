@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.uuid.Uuid
@@ -52,7 +52,9 @@ class GameRepositoryImpl(
     ): T = store.update { state ->
         val previous = state.games[gameId]
         expectedGameScopeFor(gameId)?.checkBeforeWrite(previous)
-        val (next, result) = block(previous)
+        val (proposed, result) = block(previous)
+        // 決策修訂由權威狀態指定，候選只差這個值時視為沒有改變。
+        val next = if (proposed != null && previous != null) proposed.copy(decisionRevision = previous.decisionRevision) else proposed
         if (next != previous && next != null) validateComponents(next.tableState)
         val games = when {
             next == null -> state.games - gameId
@@ -106,5 +108,5 @@ class GameRepositoryImpl(
         }
     }
 
-    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId, expectedGame, command)
+    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId = gameId, expectedGame = expectedGame, currentGame = { getGame(gameId) }, command = command)
 }

@@ -21,6 +21,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.event.level.BlockEvent
 import net.minecraftforge.event.level.ChunkEvent
+import net.minecraftforge.event.server.ServerAboutToStartEvent
 import net.minecraftforge.event.server.ServerStartedEvent
 import net.minecraftforge.event.server.ServerStoppedEvent
 import net.minecraftforge.event.server.ServerStoppingEvent
@@ -44,6 +45,11 @@ object ForgeServerEvents : ServerEvents {
 
     /** 玩家破壞方塊之後的監聽器。 */
     private val afterBreakListeners = CopyOnWriteArrayList<(ServerLevel, ServerPlayer, BlockPos, BlockState, BlockEntity?) -> Unit>()
+
+    /** Forge 的 [ServerAboutToStartEvent] 在 `initServer` 內、`loadLevel` 之前觸發，早於維度建立。 */
+    override fun onServerAboutToStart(listener: (MinecraftServer) -> Unit) {
+        listen<ServerAboutToStartEvent> { listener(it.server) }
+    }
 
     override fun onServerStarted(listener: (MinecraftServer) -> Unit) {
         listen<ServerStartedEvent> { listener(it.server) }

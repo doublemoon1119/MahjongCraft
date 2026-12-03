@@ -37,10 +37,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
  * 統一凍結邊界。
  *
  * @property tileAssetRegistry 牌種 Minecraft asset registry。
- * @property ruleCatalogueRegistry 規則說明目錄 registry。
  * @property tileDisplayNameRegistry 牌種顯示名稱 registry。
  * @property tileEmojiRegistry 牌面 emoji registry。
  * @property tileLabelRegistry 牌面輔助標籤 registry。
+ * @property ruleCatalogueRegistry 規則說明目錄 registry。
  * @property gameActionVocabularyRegistry 遊戲動作顯示名稱 registry。
  * @property automaticControlDisplayRegistry 自動操作顯示資料 registry。
  * @property decisionStatusDisplayNameRegistry 決策狀態顯示名稱 registry。

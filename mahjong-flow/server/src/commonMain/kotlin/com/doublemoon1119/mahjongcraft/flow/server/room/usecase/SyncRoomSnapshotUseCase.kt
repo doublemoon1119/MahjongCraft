@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import kotlin.uuid.Uuid
@@ -38,7 +38,7 @@ class SyncRoomSnapshotUseCase(
         // 生成針對該觀察者身分的快照（例如：區分房主與非房主視角）
         val snapshot = room.toSnapshot(observerId)
 
-        // 觸發快照倉庫的更新，進而通知客戶端
+        // 只寫入快照倉庫，送給客戶端由執行環境的快照同步負責
         snapshotRepository.setSnapshot(observerId, snapshot)
 
         return Outcome.Success(Unit)

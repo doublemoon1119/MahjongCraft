@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
@@ -35,7 +36,8 @@ import kotlin.uuid.Uuid
 /**
  * 驗證、一次替換並同步只在開發環境使用的權威對局情境。
  *
- * - 載入情境的場次不再產生進度、統計、事件掛勾與歷史紀錄。
+ * - 嘗試在牌桌上載入情境，原本的場次就不再產生進度、統計、事件掛勾與歷史紀錄，不論載入成功或失敗，和其他經過
+ *   `DebugPlayerTableScope` 的 debug 指令相同。換上的情境場次也一樣。
  * - 牌桌正在播演出，或對局在換局途中時，等到可以換上情境再載入，等待有上限。
  * - 以完整開局呈現的情境（[DebugGameScenarioPresentation.InitialRound]）與正式開局相同：發牌呈現後開啟局首的規則選擇，例如
  *   台灣麻將的補花。
@@ -107,7 +109,7 @@ class DebugGameScenarioLoader(
      * @param playerId 發起指令的玩家識別碼。
      * @param scenarioId 已登記的情境識別碼。
      * @param presentationCount 要重建的呈現次數。
-     * @return 載入成功或拒絕原因。對局排除標記與已提交狀態不因後續失敗回復。
+     * @return 載入成功或拒絕原因。嘗試載入就排除原本的場次，失敗時也不回復；已提交的狀態不因後續失敗回復。
      */
     private suspend fun loadAndRepeatPresentation(
         playerId: Uuid,
@@ -173,9 +175,11 @@ class DebugGameScenarioLoader(
                 require(!currentGame.isMatchOver) { "The game has already ended" }
                 if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
                 exclusions.exclude(currentGame.matchId)
-                val context = DebugGameScenarioContext(currentGame, playerId, componentRegistry)
-                val result = scenario.build(context).continueAutomaticControls(currentGame).withRuleFlowConfig()
-                validator.validate(context, result)
+                val result = scenario.buildReplacement(
+                    context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
+                    validator = validator,
+                    configure = { it.withRuleFlowConfig() },
+                )
                 result.game to result
             }
             if (loaded != null) return loaded
@@ -222,4 +226,41 @@ class DebugGameScenarioLoader(
         /** Busy 狀態的輪詢間隔。 */
         val PRESENTATION_POLL_INTERVAL: Duration = 50.milliseconds
     }
+}
+
+/**
+ * 情境換上的是同一場對局的另一個開局，開局世代取自換上前的權威對局再加一。
+ *
+ * @receiver 情境建立的結果。
+ * @param currentGame 換上前的權威對局。
+ * @return 開局世代已指定的結果。
+ * @throws IllegalStateException 開局世代已是 [Long] 的最大值時。
+ */
+internal fun DebugGameScenarioResult.withNextOpeningGeneration(currentGame: Game): DebugGameScenarioResult {
+    check(currentGame.openingGeneration < Long.MAX_VALUE) { "Opening generation is exhausted" }
+    return copy(game = game.copy(openingGeneration = currentGame.openingGeneration + 1L))
+}
+
+/**
+ * 建立要換上的情境結果並驗證。
+ *
+ * - 沿用目前對局的自動控制設定，再交給 [configure] 整理。
+ * - 開局世代取自 [DebugGameScenarioContext.currentGame] 再加一，見 [withNextOpeningGeneration]。
+ * - 以上都完成後才交給 [validator]。
+ *
+ * @receiver 要換上的情境。
+ * @param context 情境建構輸入。
+ * @param validator 檢查結果是否符合對局約束。
+ * @param configure 依載入後的規則整理結果，例如流程設定。
+ * @return 已驗證的情境結果。
+ * @throws IllegalArgumentException 結果未通過驗證時。
+ */
+internal fun DebugGameScenario.buildReplacement(
+    context: DebugGameScenarioContext,
+    validator: DebugGameScenarioValidator,
+    configure: (DebugGameScenarioResult) -> DebugGameScenarioResult,
+): DebugGameScenarioResult {
+    val result = configure(build(context).continueAutomaticControls(context.currentGame)).withNextOpeningGeneration(context.currentGame)
+    validator.validate(context, result)
+    return result
 }

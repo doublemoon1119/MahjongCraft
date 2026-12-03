@@ -1,8 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
+import net.minecraft.network.chat.TextColor
 import java.util.Optional
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -57,6 +60,47 @@ class HoverExpandedTextTest {
             expected = "Settings [Details]\n      Path: config/server.toml\n      Timeout: 60s",
             actual = message.withHoverTextExpanded().string,
         )
+    }
+
+    /** 放在翻譯參數中的標籤也展開，例如翻譯句子中的檔案位置標籤，而且不留下提示。 */
+    @Test
+    fun `expands a hover inside a translation argument`() {
+        val label = bracketedInteractiveLabel(label = Component.literal("File"), hoverText = Component.literal("config/server.toml"))
+        val message = Component.translatable("Current settings %s", label)
+        var interactive = false
+
+        val expanded = message.withHoverTextExpanded()
+        expanded.visit(
+            { style: Style, _: String ->
+                if (style.hoverEvent != null || style.clickEvent != null) interactive = true
+                Optional.empty<Unit>()
+            },
+            Style.EMPTY,
+        )
+
+        assertEquals("Current settings [File] config/server.toml", expanded.string)
+        assertTrue(!interactive, "Expanded text must not keep the hover of a translation argument")
+    }
+
+    /** 翻譯句子與它的參數帶著同一個提示時只展開一次，參數保留自己的顏色。 */
+    @Test
+    fun `expands a hover shared by a translation and its argument once`() {
+        val hover = HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("config/server.toml"))
+        val argument = Component.literal("File").withStyle(Style.EMPTY.withHoverEvent(hover).withColor(ChatFormatting.AQUA))
+        val message = Component.translatable("Current settings %s", argument).withStyle(Style.EMPTY.withHoverEvent(hover))
+
+        val expanded = message.withHoverTextExpanded()
+
+        assertEquals("Current settings File config/server.toml", expanded.string)
+        var aqua = false
+        expanded.visit(
+            { style: Style, text: String ->
+                if (text == "File" && style.color == TextColor.fromLegacyFormat(ChatFormatting.AQUA)) aqua = true
+                Optional.empty<Unit>()
+            },
+            Style.EMPTY,
+        )
+        assertTrue(aqua, "The argument must keep its own color")
     }
 
     /** 展開後不留下任何提示或點擊動作。 */

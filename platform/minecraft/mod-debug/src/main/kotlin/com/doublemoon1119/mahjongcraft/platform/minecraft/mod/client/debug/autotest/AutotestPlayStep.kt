@@ -1,6 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import org.koin.core.context.GlobalContext
@@ -59,7 +61,7 @@ internal object AutotestPlayStep : AutotestStep {
      */
     private suspend fun AutotestContext.isRoundOver(): Boolean {
         val tableId = AutotestTable.tableId ?: return true
-        val game = GlobalContext.get().get<GameRepository>().getGame(tableId) ?: return true
+        val game = AutotestWorldServices.services().gameRepository.getGame(tableId) ?: return true
         return game.isMatchOver || game.pendingTransition != null
     }
 

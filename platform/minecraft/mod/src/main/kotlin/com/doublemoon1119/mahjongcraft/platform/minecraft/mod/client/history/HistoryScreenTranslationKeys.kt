@@ -79,6 +79,7 @@ internal val HistoryBrowseFailure.translationKey: String
         HistoryBrowseFailure.CONTENT_TOO_LARGE -> MinecraftHistoryScreenKeys.FAILURE_CONTENT_TOO_LARGE
         HistoryBrowseFailure.SEND_FAILED -> MinecraftHistoryScreenKeys.FAILURE_SEND_FAILED
         HistoryBrowseFailure.CLIENT_TIMEOUT -> MinecraftHistoryScreenKeys.FAILURE_CLIENT_TIMEOUT
+        HistoryBrowseFailure.UNREADABLE_RESPONSE -> MinecraftHistoryScreenKeys.FAILURE_UNREADABLE_RESPONSE
     }
 
 /** 保存狀態提示的翻譯鍵。已保存不需要提示，為 null。 */

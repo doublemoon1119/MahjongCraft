@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.extension
 /**
  * 保存所有 Minecraft 呈現 registry 在單一時間點的註冊內容。
  *
- * @property categories 各 registry 類別及其註冊 key 的快照。
  * @param categories 建立快照時的 registry 分類。
+ * @property categories 各 registry 類別及其註冊 key 的快照。
  */
 class MinecraftPresentationRegistrationSnapshot(
     categories: List<MinecraftPresentationRegistrationSnapshotCategory>,

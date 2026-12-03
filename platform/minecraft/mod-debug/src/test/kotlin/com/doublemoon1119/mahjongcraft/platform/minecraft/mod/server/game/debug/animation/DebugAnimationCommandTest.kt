@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.testDebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.tree.CommandNode
@@ -14,17 +13,16 @@ import kotlin.test.assertTrue
 
 /** 驗證自由動畫子指令樹的 literal、參數結構與 tile 補全候選。 */
 class DebugAnimationCommandTest {
-    /** 使用記憶體資產登記表與預覽服務的受測指令。 */
-    private val command = DebugAnimationCommand(
-        tilePreviewSupport = DebugTilePreviewSupport(MinecraftTileAssetRegistryImpl()),
-        layoutFactory = DebugVirtualTableLayoutFactory(),
-        entityLifecycle = DebugPreviewEntityLifecycle(),
-    )
+    /** 使用記憶體資產登記表的牌面補全支援。 */
+    private val tilePreview = DebugTilePreviewSupport(MinecraftTileAssetRegistryImpl())
+
+    /** 沒有開啟存檔的指令查找；只檢查指令樹結構。 */
+    private val commands = testDebugWorldCommands()
 
     /** `dice` 保留預設執行路徑與兩個固定骰數子節點。 */
     @Test
     fun `dice keeps the default and fixed count literals`() {
-        val dice = command.buildDiceCommand().build()
+        val dice = DebugAnimationCommand.buildDiceCommand(commands).build()
 
         assertEquals(DebugAnimationCommand.DICE_SUBCOMMAND, dice.name)
         assertNotNull(dice.command, "runs without an explicit dice count")
@@ -35,9 +33,9 @@ class DebugAnimationCommandTest {
     @Test
     fun `single tile animations expose an optional tile argument`() {
         val nodes = mapOf(
-            DebugAnimationCommand.DEAL_SUBCOMMAND to command.buildDealCommand(),
-            DebugAnimationCommand.DRAW_SUBCOMMAND to command.buildDrawCommand(),
-            DebugAnimationCommand.DISCARD_SUBCOMMAND to command.buildDiscardCommand(),
+            DebugAnimationCommand.DEAL_SUBCOMMAND to DebugAnimationCommand.buildDealCommand(commands, tilePreview),
+            DebugAnimationCommand.DRAW_SUBCOMMAND to DebugAnimationCommand.buildDrawCommand(commands, tilePreview),
+            DebugAnimationCommand.DISCARD_SUBCOMMAND to DebugAnimationCommand.buildDiscardCommand(commands, tilePreview),
         )
 
         nodes.forEach { (name, builder) ->
@@ -48,7 +46,7 @@ class DebugAnimationCommandTest {
     /** `meld` 保留四種鳴牌 literal，且每個 literal 各自帶可選 tile 引數。 */
     @Test
     fun `meld keeps every claim literal with its own tile argument`() {
-        val meld = command.buildMeldCommand().build()
+        val meld = DebugAnimationCommand.buildMeldCommand(commands, tilePreview).build()
 
         assertEquals(DebugAnimationCommand.MELD_SUBCOMMAND, meld.name)
         assertEquals(
@@ -73,7 +71,7 @@ class DebugAnimationCommandTest {
     /** 動畫子指令不共用同一個 Brigadier 節點實例，避免掛載後互相污染。 */
     @Test
     fun `builds independent nodes on every call`() {
-        assertTrue(command.buildDealCommand() !== command.buildDealCommand())
+        assertTrue(DebugAnimationCommand.buildDealCommand(commands, tilePreview) !== DebugAnimationCommand.buildDealCommand(commands, tilePreview))
     }
 
     /**

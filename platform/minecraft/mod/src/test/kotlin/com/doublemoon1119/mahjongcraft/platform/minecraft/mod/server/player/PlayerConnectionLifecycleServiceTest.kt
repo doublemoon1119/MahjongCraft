@@ -1,7 +1,9 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
@@ -11,15 +13,19 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
@@ -33,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -90,6 +97,49 @@ class PlayerConnectionLifecycleServiceTest {
         assertNull(fixture.memberships.getVenueId(fixture.playerId))
     }
 
+    /**
+     * 斷線倒數以伺服器主執行緒派送器的時鐘計時，不看背景派送器：只推進主執行緒派送器的測試時鐘，到期限時仍會移出玩家。
+     */
+    @Test
+    fun `test timeout counts on the server thread clock`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds, backgroundScheduler = TestCoroutineScheduler())
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+
+        assertNull(fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 倒數到期的那一刻，重連先於到期的工作執行時，取消逾時離開，玩家留在等待室。 */
+    @Test
+    fun `test reconnect at the deadline before the expiry runs keeps the player`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds)
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        fixture.service.onConnected(fixture.playerId)
+        advanceUntilIdle()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 關服時取消背景作用域後，倒數不再移出玩家。 */
+    @Test
+    fun `test shutdown cancels the pending timeout`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds)
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        fixture.timeoutScope.cancel()
+        advanceTimeBy(10.seconds)
+        runCurrent()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
     /** 玩家在寬限時間內重連時應取消逾時離開。 */
     @Test
     fun `test reconnect cancels pending timeout leave`() = runTest {
@@ -114,11 +164,12 @@ class PlayerConnectionLifecycleServiceTest {
         val fixture = createFixture(DisconnectedPlayerPolicy.KEEP_SEAT)
         assertNull(fixture.roomSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
 
-        fixture.service.onSnapshotRequested(fixture.playerId)
+        fixture.service.onSnapshotRequested(fixture.reply)
         advanceUntilIdle()
 
         assertNotNull(fixture.roomSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
         assertEquals(listOf(fixture.playerId), fixture.automaticControlSnapshots.clearedPlayerIds)
+        assertEquals(listOf(fixture.playerId), fixture.resendRequests)
     }
 
     /** 對局已開始時，快照補送請求應改補送對局快照，而不是等待室快照。 */
@@ -131,7 +182,7 @@ class PlayerConnectionLifecycleServiceTest {
         )
         assertNull(fixture.gameSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
 
-        fixture.service.onSnapshotRequested(fixture.playerId)
+        fixture.service.onSnapshotRequested(fixture.reply)
         advanceUntilIdle()
 
         assertNotNull(fixture.gameSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
@@ -204,14 +255,16 @@ class PlayerConnectionLifecycleServiceTest {
      *
      * @param policy 本次測試套用的斷線政策。
      * @param timeout 逾時離開的寬限時間。
+     * @param backgroundScheduler 背景派送器使用的時鐘；省略時與其他派送器共用測試的時鐘。
      * @return 包含受測服務與測試 repository 的 fixture。
      */
     private suspend fun TestScope.createFixture(
         policy: DisconnectedPlayerPolicy,
         timeout: Duration = 300.seconds,
+        backgroundScheduler: TestCoroutineScheduler = testScheduler,
     ): Fixture {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val dispatchers = TestCoroutineDispatchers(dispatcher, dispatcher, dispatcher)
+        val dispatchers = TestCoroutineDispatchers(default = StandardTestDispatcher(backgroundScheduler), io = dispatcher, main = dispatcher)
         val scope = createTestAppCoroutineScope(dispatchers)
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
@@ -248,9 +301,12 @@ class PlayerConnectionLifecycleServiceTest {
             ),
         )
         val automaticControlSnapshots = RecordingAutomaticControlSnapshotSender()
+        val resendRequests = mutableListOf<Uuid>()
+        val timeoutScope = SessionBackgroundScope(dispatchers)
         val service = PlayerConnectionLifecycleService(
             scope = scope,
-            timeoutScope = SessionBackgroundScope(dispatchers),
+            timeoutScope = timeoutScope,
+            dispatchers = dispatchers,
             configState = configState,
             membershipRepository = memberships,
             roomRepository = roomRepository,
@@ -260,6 +316,7 @@ class PlayerConnectionLifecycleServiceTest {
             syncGame = SyncGameSnapshotUseCase(GameSnapshotSynchronizer(gameRepository, gameSnapshotRepository, GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))),
             automaticControlSnapshotSender = automaticControlSnapshots,
             playerIdentityStore = ServerPlayerIdentityStore(ServerHolder()),
+            observerResend = { observerId -> resendRequests += observerId },
         )
         return Fixture(
             service = service,
@@ -273,8 +330,23 @@ class PlayerConnectionLifecycleServiceTest {
             tableId = tableId,
             playerId = playerId,
             players = players,
+            reply = replyTarget(playerId),
+            resendRequests = resendRequests,
+            timeoutScope = timeoutScope,
         )
     }
+
+    /**
+     * 建立一個只帶玩家身分的回覆對象。測試的自動操作送出器只記錄身分，不實際送出。
+     *
+     * @param playerId 送出請求的玩家。
+     * @return 回覆對象。
+     */
+    private fun replyTarget(playerId: Uuid): PlayerReplyTarget = PlayerReplyTarget(
+        gate = WorldRuntimeTestSupport.allocate(WorldReplyGate::class.java),
+        server = WorldRuntimeTestSupport.server(),
+        listener = WorldRuntimeTestSupport.listener(WorldRuntimeTestSupport.player(playerId)),
+    )
 
     /**
      * 測試中共用的斷線服務與權威 repository。
@@ -290,6 +362,9 @@ class PlayerConnectionLifecycleServiceTest {
      * @property tableId 測試麻將桌 UUID。
      * @property playerId 測試玩家 UUID。
      * @property players 測試房主與測試玩家組成的固定玩家清單，供對局測試建立 [FakeTableStateFactory] 用。
+     * @property reply 測試玩家的回覆對象。
+     * @property resendRequests 已要求觀察者推送重送的觀察者。
+     * @property timeoutScope 斷線倒數所在的背景作用域，測試以取消它模擬關服。
      */
     private data class Fixture(
         val service: PlayerConnectionLifecycleService,
@@ -303,6 +378,9 @@ class PlayerConnectionLifecycleServiceTest {
         val tableId: Uuid,
         val playerId: Uuid,
         val players: List<MahjongPlayer>,
+        val reply: PlayerReplyTarget,
+        val resendRequests: List<Uuid>,
+        val timeoutScope: SessionBackgroundScope,
     )
 
     /** 記錄重連流程要求送出或清除的個人自動操作快照。 */
@@ -319,6 +397,14 @@ class PlayerConnectionLifecycleServiceTest {
 
         override fun clear(playerId: Uuid) {
             clearedPlayerIds += playerId
+        }
+
+        override suspend fun sendTo(reply: PlayerReplyTarget, gameId: Uuid) {
+            sentSnapshots += gameId to reply.playerId
+        }
+
+        override suspend fun clearFor(reply: PlayerReplyTarget) {
+            clearedPlayerIds += reply.playerId
         }
     }
 }

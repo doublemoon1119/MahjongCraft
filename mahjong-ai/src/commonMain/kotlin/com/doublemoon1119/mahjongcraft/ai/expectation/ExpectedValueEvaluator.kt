@@ -1,8 +1,13 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.AiDecisionPhase
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.DefenseScope
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.toOwnHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -15,8 +20,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
-import com.doublemoon1119.mahjongcraft.logic.base.toKnownTile
-import com.doublemoon1119.mahjongcraft.logic.base.toSnapshot
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toKnownTile
+import com.doublemoon1119.mahjongcraft.logic.base.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationEffect
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -26,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.DiscardEntrySnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
 import kotlin.math.min
 import kotlin.uuid.Uuid
-
 /**
  * 一次 AI 決策的期望值計算。
  *
@@ -43,6 +47,7 @@ import kotlin.uuid.Uuid
  * - 名次換算只用於和牌與放銃的點數。宣告成本在和牌時會以打點的一部分收回，因此以點數計算、不換算名次。
  * - 能和牌時一律和牌。可宣告途中流局時，最佳選項的和牌機率低於
  *   [ExpectationParameters.abortiveDrawWinProbability] 就宣告。
+ * - 期望值不是有限值的選項不參與比較；全部都不是有限值時選擇第一個可評估的選項。
  * - 期望值差距小於 [EXPECTED_VALUE_TIE_TOLERANCE] 時選擇候選清單中較前面的選項：過優先於鳴牌。
  *   捨牌依規則牌序排列，同一種牌優先打出剛摸到的那張。一般捨牌優先於附帶宣告的捨牌，再其次為槓。
  *
@@ -148,14 +153,15 @@ internal class ExpectedValueEvaluator(
     /**
      * 依 [AiDecisionContext.phase] 決定要送出的命令。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 依本次決策情境選出的命令。
      */
-    fun decide(extensionRegistry: ExtensionGameActionAiRegistry): GameCommand = when (context.phase) {
-        AiDecisionPhase.OwnTurn -> decideOwnTurn(extensionRegistry)
+    fun decide(services: AiStrategyServices): GameCommand = when (context.phase) {
+        AiDecisionPhase.OwnTurn -> decideOwnTurn(services)
         AiDecisionPhase.RespondingToDiscard -> decideDiscardResponse()
         AiDecisionPhase.RespondingToRobbing -> GameCommand.RespondToRobbing(
             action = context.legalActions.firstOrNull { it is GameAction.Ron } ?: GameAction.Pass,
+            reactionId = checkNotNull(context.reactionId),
         )
     }
 
@@ -182,16 +188,7 @@ internal class ExpectedValueEvaluator(
      * @param candidates 要比較的選項，依此順序處理相同期望值。
      * @return 期望值最高的選項與其評分。
      */
-    fun choose(candidates: List<DecisionCandidate>): CandidateScore {
-        var best: CandidateScore? = null
-        scoreAll(candidates).forEach { score ->
-            val current = best
-            if (current == null || score.expectedValue > current.expectedValue + EXPECTED_VALUE_TIE_TOLERANCE) {
-                best = score
-            }
-        }
-        return checkNotNull(best) { "No evaluable decision candidate" }
-    }
+    fun choose(candidates: List<DecisionCandidate>): CandidateScore = bestOrFirst(scoreAll(candidates)) { it.expectedValue }
 
     /**
      * 評估 [candidates] 中可比較的選項，依原本的順序回傳。兩向聽以上的打點套用同一次決策的上限。
@@ -253,16 +250,16 @@ internal class ExpectedValueEvaluator(
      *
      * 移出手牌的動作排在最前面：期望值與打出其他牌相同時優先移出，因為之後還會補一張牌。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 自摸命令、途中流局宣告，或最佳候選的命令。
      */
-    private fun decideOwnTurn(extensionRegistry: ExtensionGameActionAiRegistry): GameCommand {
+    private fun decideOwnTurn(services: AiStrategyServices): GameCommand {
         if (GameAction.Tsumo in context.legalActions) return GameCommand.Tsumo
         val best = choose(
             candidates = buildList {
-                addAll(setAsideCandidates(extensionRegistry))
+                addAll(setAsideCandidates(services))
                 addAll(discardCandidates())
-                addAll(declarationCandidates(extensionRegistry))
+                addAll(declarationCandidates(services))
                 addAll(selfKanCandidates())
             },
         )
@@ -276,9 +273,9 @@ internal class ExpectedValueEvaluator(
     /** 回應他家捨牌：能榮和就榮和，否則比較過與各種鳴牌。 */
     private fun decideDiscardResponse(): GameCommand {
         context.legalActions.firstOrNull { it is GameAction.Ron }?.let {
-            return GameCommand.RespondToDiscard(it, checkNotNull(context.discardReactionId))
+            return GameCommand.RespondToDiscard(it, checkNotNull(context.reactionId))
         }
-        val pass = DecisionCandidate.Pass(GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.discardReactionId)))
+        val pass = DecisionCandidate.Pass(GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(context.reactionId)))
         return choose(listOf(pass) + claimCandidates()).candidate.command
     }
 
@@ -298,12 +295,12 @@ internal class ExpectedValueEvaluator(
     /**
      * 規則擴充動作中說明了會打出哪張牌的候選。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 可用於宣告後捨牌比較的候選。
      */
-    private fun declarationCandidates(extensionRegistry: ExtensionGameActionAiRegistry): List<DecisionCandidate> = context.legalActions
+    private fun declarationCandidates(services: AiStrategyServices): List<DecisionCandidate> = context.legalActions
         .filterIsInstance<GameAction.Extension>()
-        .flatMap { extensionRegistry.createCandidates(it.value, context) }
+        .flatMap { services.extensionCommandCandidates(it.value, context) }
         .mapNotNull { candidate ->
             val tileId = candidate.discardTileId ?: return@mapNotNull null
             if (context.discardableTileIds?.contains(tileId) == false) return@mapNotNull null
@@ -314,12 +311,12 @@ internal class ExpectedValueEvaluator(
     /**
      * 規則擴充動作中說明了會移出手牌哪張牌的候選。
      *
-     * @param extensionRegistry 建立規則擴充動作候選的 handler 登記表。
+     * @param services 建立規則擴充動作候選的執行期服務。
      * @return 可用於移出手牌比較的候選。
      */
-    private fun setAsideCandidates(extensionRegistry: ExtensionGameActionAiRegistry): List<DecisionCandidate> = context.legalActions
+    private fun setAsideCandidates(services: AiStrategyServices): List<DecisionCandidate> = context.legalActions
         .filterIsInstance<GameAction.Extension>()
-        .flatMap { extensionRegistry.createCandidates(it.value, context) }
+        .flatMap { services.extensionCommandCandidates(it.value, context) }
         .mapNotNull { candidate -> candidate.setAsideTileId?.let { DecisionCandidate.SetAside(it, candidate.command) } }
 
     /** 自己回合的暗槓與加槓。 */
@@ -355,7 +352,7 @@ internal class ExpectedValueEvaluator(
             meldType = meldType,
             claimedTile = claimedTile.toKnownTile(interpretation) ?: return@mapNotNull null,
             handTileIds = withTiles,
-            command = GameCommand.RespondToDiscard(action, checkNotNull(context.discardReactionId), withTiles),
+            command = GameCommand.RespondToDiscard(action, checkNotNull(context.reactionId), withTiles),
         )
     }
 
@@ -434,7 +431,8 @@ internal class ExpectedValueEvaluator(
                     fixedLoss = risk.immediateLoss(assessor.canonical(discarded.tile)),
                 )
             }
-            .maxByOrNull { scoreOf(it, valueCap = null).expectedValue }
+            .takeIf { it.isNotEmpty() }
+            ?.let { options -> bestOrFirst(options) { scoreOf(it, valueCap = null).expectedValue } }
     }
 
     /**
@@ -490,7 +488,8 @@ internal class ExpectedValueEvaluator(
             val cycles = assessment.tenpaiProfile?.expectedCyclesInPlay(outlook.ownDraws, outlook) ?: outlook.ownDraws.toDouble()
             return laterDiscardRisk.averageLoss(unseen) * cycles * parameters.lockedFutureRiskFactor
         }
-        val turns = min(outlook.ownDraws, (assessment.shanten.coerceAtLeast(0) + 1) * parameters.attackTurnsPerShanten)
+        // 以 Long 相乘，攻擊回合數很大時也不溢位，結果不超過自己還能摸的張數。
+        val turns = min(outlook.ownDraws.toLong(), (assessment.shanten.coerceAtLeast(0) + 1L) * parameters.attackTurnsPerShanten).toInt()
         val tiles = hand.tiles.map { assessor.canonical(it.tile) }
         return when (parameters.futureRiskTiles) {
             FutureRiskTiles.AVERAGE -> laterDiscardRisk.averageLoss(tiles) * turns
@@ -610,9 +609,35 @@ internal class ExpectedValueEvaluator(
             }
     }
 
-    /** [ExpectedValueEvaluator] 的常數。 */
-    private companion object {
+    /** [ExpectedValueEvaluator] 的常數與比較方式。 */
+    internal companion object {
         /** 兩個期望值視為相同的差距上限。 */
         const val EXPECTED_VALUE_TIE_TOLERANCE: Double = 1e-9
+
+        /**
+         * 期望值最高的選項：
+         * - 期望值不是有限值的選項不參與比較。
+         * - 差距在 [EXPECTED_VALUE_TIE_TOLERANCE] 以內時取較前面的選項。
+         * - 全部都不是有限值時取第一個選項。
+         *
+         * @param options 依候選順序排列的選項，至少一個。
+         * @param expectedValue 選項的期望值。
+         * @return 依上述方式選出的選項。
+         * @throws IllegalStateException [options] 為空時。
+         */
+        fun <T> bestOrFirst(options: List<T>, expectedValue: (T) -> Double): T {
+            check(options.isNotEmpty()) { "No evaluable decision candidate" }
+            var bestIndex = 0
+            var bestValue: Double? = null
+            options.forEachIndexed { index, option ->
+                val value = expectedValue(option)
+                val current = bestValue
+                if (value.isFinite() && (current == null || value > current + EXPECTED_VALUE_TIE_TOLERANCE)) {
+                    bestIndex = index
+                    bestValue = value
+                }
+            }
+            return options[bestIndex]
+        }
     }
 }

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
+import com.doublemoon1119.mahjongcraft.logic.module.internal.NeutralPositionRules
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPositionRules
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
@@ -21,7 +22,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-
 /** 驗證沒有規則知識的規則查詢不回報任何規則事實，以及規則模組如何提供規則查詢。 */
 class NeutralPositionRulesTest {
     private val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)

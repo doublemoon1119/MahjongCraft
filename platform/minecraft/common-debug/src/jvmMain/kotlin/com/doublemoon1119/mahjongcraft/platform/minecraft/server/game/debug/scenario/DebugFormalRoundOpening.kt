@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.sce
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.component.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializationResult
-import com.doublemoon1119.mahjongcraft.logic.table.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundAdvancementResult
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializationResult
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import kotlin.uuid.Uuid
 
 /**
@@ -15,7 +15,8 @@ import kotlin.uuid.Uuid
  * - 與開新對局不同，不重新洗座位，因此玩家不必換座位。
  * - 擲骰開門、建牌牆與發牌照常進行。
  * - 分數設為 [module] 的初始分數，規則組件重新初始化，原本規則留下的玩家狀態全部清除。
- * - 亂數取自新產生的種子，不消耗對局本身的局序，因此之後正式換局使用的亂數不受影響。
+ * - 亂數取自新產生的種子，不使用對局本身的種子。這一局仍佔用一個局序號，之後正式換局依局序號取對局種子的亂數，
+ *   所以會跳過一個序號，但不會重複使用任何一局的亂數。
  *
  * @param context 目前對局與指令發起者。
  * @param module 情境載入後使用的規則模組。

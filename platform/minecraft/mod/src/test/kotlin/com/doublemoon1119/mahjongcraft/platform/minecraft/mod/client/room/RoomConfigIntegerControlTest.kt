@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -167,6 +167,79 @@ class RoomConfigIntegerControlTest {
         assertFalse(RoomConfigIntegerControl.canIncrease(current = 4, editor = editor))
         assertEquals(4, RoomConfigIntegerControl.decrement(current = 4, editor = editor, shiftHeld = false))
         assertEquals(4, RoomConfigIntegerControl.increment(current = 4, editor = editor, shiftHeld = false))
+    }
+
+    /** 必須是 100 倍數的欄位，加減以步長 1 調整時直接跳到上一個或下一個倍數，未對齊的值也一樣。 */
+    @Test
+    fun `adjustments land on the next accepted multiple`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 0, maximum = 1_000, multipleOf = 100)
+
+        assertEquals(200, RoomConfigIntegerControl.increment(current = 100, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.decrement(current = 200, editor = editor, shiftHeld = false))
+        assertEquals(200, RoomConfigIntegerControl.increment(current = 150, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.decrement(current = 150, editor = editor, shiftHeld = false))
+        assertEquals(1_000, RoomConfigIntegerControl.increment(current = 990, editor = editor, shiftHeld = true))
+    }
+
+    /** 範圍兩端不是倍數時，以範圍內最外側的倍數為界。 */
+    @Test
+    fun `unaligned bounds stop at the outermost accepted multiples`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 50, maximum = 950, multipleOf = 100, nullable = true)
+
+        assertEquals(100, RoomConfigIntegerControl.increment(current = null, editor = editor, shiftHeld = false))
+        assertEquals(900, RoomConfigIntegerControl.increment(current = 800, editor = editor, shiftHeld = true))
+        assertFalse(RoomConfigIntegerControl.canIncrease(current = 900, editor = editor))
+        assertNull(RoomConfigIntegerControl.decrement(current = 100, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.decrement(current = 200, editor = editor, shiftHeld = true))
+    }
+
+    /** 範圍內沒有任何倍數時兩個按鈕都不能用，按下也不改變數值。 */
+    @Test
+    fun `a range without any accepted multiple disables both controls`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 10, maximum = 90, multipleOf = 100, nullable = true)
+
+        assertFalse(RoomConfigIntegerControl.canIncrease(current = null, editor = editor))
+        assertFalse(RoomConfigIntegerControl.canDecrease(current = null, editor = editor))
+        assertNull(RoomConfigIntegerControl.increment(current = null, editor = editor, shiftHeld = false))
+    }
+
+    /** 規格改窄前留下、低於下限的舊值，加號回到最小的合法值，之後照常步進。 */
+    @Test
+    fun `increment from a value below the range returns to the lowest accepted value`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, multipleOf = 100)
+
+        assertTrue(RoomConfigIntegerControl.canIncrease(current = -500, editor = editor))
+        assertFalse(RoomConfigIntegerControl.canDecrease(current = -500, editor = editor))
+        assertEquals(100, RoomConfigIntegerControl.increment(current = -500, editor = editor, shiftHeld = false))
+        assertEquals(100, RoomConfigIntegerControl.increment(current = -500, editor = editor, shiftHeld = true))
+    }
+
+    /** 高於上限的舊值，減號回到最大的合法值。 */
+    @Test
+    fun `decrement from a value above the range returns to the highest accepted value`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, multipleOf = 100)
+
+        assertFalse(RoomConfigIntegerControl.canIncrease(current = 5000, editor = editor))
+        assertTrue(RoomConfigIntegerControl.canDecrease(current = 5000, editor = editor))
+        assertEquals(1000, RoomConfigIntegerControl.decrement(current = 5000, editor = editor, shiftHeld = false))
+    }
+
+    /** 剛超出範圍的舊值按住 Shift 時也只回到最近的端點，不跳到另一端。 */
+    @Test
+    fun `shift steps from just outside the range return to the nearest end`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, step = 100, multipleOf = 100)
+
+        assertEquals(100, RoomConfigIntegerControl.increment(current = 99, editor = editor, shiftHeld = true))
+        assertEquals(1000, RoomConfigIntegerControl.decrement(current = 1001, editor = editor, shiftHeld = true))
+    }
+
+    /** 可為 null 的欄位低於下限時，減號清成未設定。 */
+    @Test
+    fun `decrement from a value below a nullable range clears it`() {
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 100, maximum = 1000, multipleOf = 100, nullable = true)
+
+        assertTrue(RoomConfigIntegerControl.canDecrease(current = -500, editor = editor))
+        assertNull(RoomConfigIntegerControl.decrement(current = -500, editor = editor, shiftHeld = false))
     }
 
     /**

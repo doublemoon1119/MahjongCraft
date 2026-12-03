@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -63,14 +63,6 @@ internal object RonSettlementResolver {
                 )
         }
 
-        val scoreDeltas = mutableMapOf<Uuid, Int>()
-        settlements.forEach { (winnerId, settlement) ->
-            scoreDeltas[winnerId] = (scoreDeltas[winnerId] ?: 0) + settlement.totalGained
-            settlement.paymentsByPlayerId.forEach { (payerId, amount) ->
-                scoreDeltas[payerId] = (scoreDeltas[payerId] ?: 0) - amount
-            }
-        }
-
         val extras = SettlementExtrasResolver.resolve(
             state = state,
             module = module,
@@ -79,10 +71,15 @@ internal object RonSettlementResolver {
             discarderId = discarderId,
             resolutions = settlements,
         )
-        extras.scoreDeltas.forEach { (playerId, delta) -> scoreDeltas[playerId] = (scoreDeltas[playerId] ?: 0) + delta }
+        val scores = WinSettlementScores.resolve(
+            ruleId = module.id,
+            players = players,
+            settlements = settlements.mapValues { (_, resolution) -> resolution.settlement },
+            extraDeltas = extras.scoreDeltas,
+        )
 
         val updatedPlayers = players.map { p ->
-            val updated = p.copy(score = p.score + (scoreDeltas[p.id] ?: 0))
+            val updated = p.copy(score = scores[p.id] ?: p.score)
             if (p.id in winnerIds) updated.recordAction(GameAction.Ron(winningTile.id)) else updated
         }
 

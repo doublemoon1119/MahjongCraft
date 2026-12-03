@@ -1,15 +1,17 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -19,7 +21,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
+import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
@@ -92,13 +97,13 @@ class RespondToRobbingUseCaseTest {
         val winPresentationHandoff = WinPresentationHandoff()
 
         /** 和牌明細的解析器註冊中心。 */
-        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply {
+        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
 
         /** 受測搶槓反應用例。 */
-        val useCase = RespondToRobbingUseCase(
+        val respondToRobbing = RespondToRobbingUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
@@ -107,8 +112,22 @@ class RespondToRobbingUseCaseTest {
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        )
+
+        /**
+         * 以目前搶槓視窗的識別碼提交回應。沒有視窗的拒絕案例仍交由用例檢查。
+         *
+         * @param gameId 測試對局。
+         * @param playerId 提交回應的玩家。
+         * @param action 提交的回應。
+         * @return 用例的執行結果。
+         */
+        suspend fun useCase(gameId: Uuid, playerId: Uuid, action: GameAction): Outcome<Unit, GameError> = respondToRobbing(
+            gameId = gameId,
+            playerId = playerId,
+            action = action,
+            reactionId = gameRepo.getTableState(gameId)?.pendingRobbingReaction?.id ?: Uuid.random(),
         )
     }
 
@@ -187,7 +206,7 @@ class RespondToRobbingUseCaseTest {
             reservedWallTiles = reservedWallTiles,
             currentPlayerIndex = 0,
             components = riichiTableComponents(potPoints = 0),
-            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId)),
+            pendingRobbingReaction = PendingRobbingReaction(declarerId, kanAction, robbedWhiteTile, setOf(robberId), id = Uuid.random()),
         ).withFirstKanPhysicalWallLayout()
     }
 
@@ -240,6 +259,79 @@ class RespondToRobbingUseCaseTest {
         )
         assertEquals(robbedWhiteTile.id, staged.celebration.winningTileId)
         assertFalse(staged.celebration.isTsumo)
+    }
+
+    /** 回應舊視窗的過牌不影響目前的搶槓視窗：被拒絕，桌況與牌譜都不變。 */
+    @Test
+    fun `a response to an earlier robbing window does not touch the current one`() = runTest {
+        val fixtures = Fixtures()
+        val table = setUpTable()
+        fixtures.gameRepo.setTableState(table)
+
+        val result = fixtures.respondToRobbing(gameId, robberId, GameAction.Pass, reactionId = Uuid.random())
+
+        assertEquals(GameError.IllegalAction(robberId, gameId, GameAction.Pass), (result as Outcome.Error).error)
+        assertEquals(table, fixtures.gameRepo.getTableState(gameId))
+        assertTrue(fixtures.gameRepo.historyDrafts.isEmpty())
+    }
+
+    /** 頭跳只在宣告者中取最近一家：最近的南家不搶時，較遠的西家可以搶槓和牌。 */
+    @Test
+    fun `head bump lets a farther robber win when the nearest one passes`() = runTest {
+        val fixtures = Fixtures()
+        val westId = Uuid.random()
+        fixtures.gameRepo.setTableState(twoRobberTable(westId, RonResolution.NEAREST_WINNER))
+
+        assertTrue(fixtures.useCase(gameId, robberId, GameAction.Pass) is Outcome.Success)
+        val result = fixtures.useCase(gameId, westId, GameAction.Ron(robbedWhiteTile.id))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(westId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
+    }
+
+    /** 設定為流局時，兩家都宣告搶槓後才流局：槓沒有成立、不結算點數，並記錄與廣播流局。 */
+    @Test
+    fun `an abortive multi ron policy ends the round after both robbers declare`() = runTest {
+        val fixtures = Fixtures()
+        val westId = Uuid.random()
+        fixtures.gameRepo.setTableState(twoRobberTable(westId, RonResolution.ABORTIVE_DRAW))
+
+        assertTrue(fixtures.useCase(gameId, robberId, GameAction.Ron(robbedWhiteTile.id)) is Outcome.Success)
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)!!.pendingRobbingReaction)
+        val result = fixtures.useCase(gameId, westId, GameAction.Ron(robbedWhiteTile.id))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        val newState = fixtures.gameRepo.getTableState(gameId)!!
+        val abort = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)), newState.turnPhase)
+        assertEquals(listOf(0, 0, 0), newState.players.map { it.score })
+        assertEquals(MeldType.Pon, newState.players.first { it.id == declarerId }.hand.melds.single().type)
+        assertEquals(listOf(abort), fixtures.eventPublisher.getNotifiedActions(gameId, robberId, declarerId))
+        assertEquals(abort, fixtures.gameRepo.historyDrafts.mapNotNull { (it.fact as? HistoryFact.ActionAccepted)?.action }.last())
+        assertNull(fixtures.winPresentationHandoff.take(gameId, setOf(robberId, westId)))
+    }
+
+    /**
+     * 建立南家與西家都能搶槓的桌況。
+     *
+     * @param westId 西家的識別碼。
+     * @param resolution 雙響時的處理方式。
+     * @return 兩家都在搶槓視窗中的桌況。
+     */
+    private fun twoRobberTable(westId: Uuid, resolution: RonResolution): TableState {
+        val base = setUpTable()
+        return base.copy(
+            players = base.players + FakeMahjongPlayerFactory.create(
+                id = westId,
+                initialSeat = Wind.WEST,
+                hand = robberHand(),
+                components = riichiDeclarationComponents(),
+            ),
+            config = RiichiRuleConfig(multiRonPolicy = MultiRonPolicy(doubleRonResolution = resolution, tripleRonResolution = resolution)),
+            turnPhase = TurnPhase.AwaitingRobbingReaction(
+                reaction = requireNotNull(base.pendingRobbingReaction).copy(eligiblePlayerIds = setOf(robberId, westId)),
+            ),
+        )
     }
 
     /** 反應視窗尚未結束時，搶槓者的選擇不應透過對局事件通知其他玩家。 */
@@ -444,6 +536,7 @@ class RespondToRobbingUseCaseTest {
                 robbedTile = robbedWhiteTile,
                 eligiblePlayerIds = setOf(robberId, otherEligibleId),
                 responses = mapOf(robberId to GameAction.Pass),
+                id = Uuid.random(),
             ),
         )
         fixtures.gameRepo.setTableState(table)
@@ -485,25 +578,19 @@ class RespondToRobbingUseCaseTest {
         )
     }
 
-    /** 頭跳只詢問最近一家時，同樣可以搶槓卻沒被詢問的玩家在全員放過後也記入被搶的牌。 */
+    /** 兩家都能搶槓而都選擇不搶時，兩家都記入被搶的牌。 */
     @Test
-    fun `a player who can rob but was not asked also records the robbed tile`() = runTest {
+    fun `every robber who passes records the robbed tile`() = runTest {
         val fixtures = Fixtures()
-        val secondRobberId = Uuid.random()
-        val baseTable = setUpTable()
-        val secondRobber = FakeMahjongPlayerFactory.create(
-            id = secondRobberId,
-            initialSeat = Wind.WEST,
-            hand = robberHand(),
-            components = riichiDeclarationComponents(),
-        )
-        fixtures.gameRepo.setTableState(baseTable.copy(players = baseTable.players + secondRobber))
+        val westId = Uuid.random()
+        fixtures.gameRepo.setTableState(twoRobberTable(westId, RonResolution.ALL_WINNERS))
 
-        val result = fixtures.useCase(gameId, robberId, GameAction.Pass)
+        fixtures.useCase(gameId, robberId, GameAction.Pass)
+        val result = fixtures.useCase(gameId, westId, GameAction.Pass)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val players = fixtures.gameRepo.getTableState(gameId)!!.players.associateBy { it.id }
         assertEquals(setOf(Tile.Honor.White), players.getValue(robberId).passedTilesInRound)
-        assertEquals(setOf(Tile.Honor.White), players.getValue(secondRobberId).passedTilesInRound)
+        assertEquals(setOf(Tile.Honor.White), players.getValue(westId).passedTilesInRound)
     }
 }

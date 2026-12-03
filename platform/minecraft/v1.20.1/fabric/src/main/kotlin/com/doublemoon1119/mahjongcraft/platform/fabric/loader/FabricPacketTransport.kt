@@ -7,6 +7,7 @@ import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 
 /** 以 Fabric API 的網路功能實作 [PacketTransport]。 */
 object FabricPacketTransport : PacketTransport {
@@ -17,7 +18,8 @@ object FabricPacketTransport : PacketTransport {
         ServerPlayNetworking.send(player, channelId, buf)
     }
 
-    override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerPlayer, FriendlyByteBuf) -> Unit) {
-        ServerPlayNetworking.registerGlobalReceiver(channelId) { server, player, _, buf, _ -> receiver(server, player, buf) }
+    override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
+        // 網路執行緒上的回呼；第三個參數是收件的遊玩連線處理器。
+        ServerPlayNetworking.registerGlobalReceiver(channelId) { server, _, listener, buf, _ -> receiver(server, listener, buf) }
     }
 }

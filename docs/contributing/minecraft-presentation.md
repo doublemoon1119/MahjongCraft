@@ -659,14 +659,15 @@ The [shared compatibility policy](extensions-and-registries.md#public-api-compat
 check and maintain public APIs. This section lists the Minecraft contracts; each module's
 `publicApiAbi.includedNames` and committed `api/` signatures determine its exact protected surface.
 
-- Minecraft common protects `api.event`, `api.character`, `api.seating`, `api.table` and
-  `api.registration`, plus the exact `MinecraftMahjongExtension` entrypoint and
-  `MahjongCraftInternalApi` annotation.
-- Loader adapters protect their declared event, character, seating, table, table-prop and registration contracts. For
-  example, the Fabric 1.20.1 adapter protects `api.event`, `api.character`, `api.seating`, `api.table`, `api.tableprop` and
-  `api.registration`, plus the exact `NativeMahjongExtension` and `NativeMahjongClientExtension` entrypoints.
-- A new loader or version adapter declares its own protected scope and baseline. An existing adapter's
-  baseline does not establish binary compatibility with another Minecraft version or loader.
+- Minecraft common protects every `platform.minecraft.api` package, plus the exact
+  `MinecraftMahjongExtension` entrypoint. Settings an extension registers live in the `api` package for
+  their area, for example tile appearance in `api.tile`, settlement layouts in `api.settlement` and round
+  information in `api.table`.
+- Each Minecraft version's mod module, such as `v1.20.1/mod` and `v1.21.1/mod`, protects every
+  `platform.minecraft.mod.api` package, plus the exact `NativeMahjongExtension` and
+  `NativeMahjongClientExtension` entrypoints. Loader modules protect nothing of their own.
+- A new version module declares its own protected scope and baseline. An existing module's baseline does
+  not establish binary compatibility with another Minecraft version or loader.
 
 Third-party seat providers create public identity and geometry values. MahjongCraft creates seat
 requests through its internal factories. Preserve those constructor and factory boundaries when

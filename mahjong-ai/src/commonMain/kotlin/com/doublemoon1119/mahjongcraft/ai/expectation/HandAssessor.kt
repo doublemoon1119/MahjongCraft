@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -15,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.module.WinValue
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 import kotlin.uuid.Uuid
-
 /**
  * 一手等待摸牌的手牌的評估結果。
  *
@@ -133,8 +135,8 @@ internal class HandAssessor(
     /**
      * 評估 [hand] 的和牌前景。
      *
-     * @param view 評估時使用的假設視角。
      * @param hand 要評估的手牌。
+     * @param view 評估時使用的假設視角。
      * @param declarations 假設和牌前已經宣告的動作。
      * @return 該手牌的向聽數與和牌前景評估。
      */
@@ -151,9 +153,10 @@ internal class HandAssessor(
         }
 
         is ShantenResult.NotTenpai -> if (result.shanten == 1) {
+            // 只剩一次以下的摸牌時，摸到聽牌後已沒有和牌機會，不必列舉進張。
             HandAssessment(
                 shanten = 1,
-                outlook = oneShantenOutlook(tenpaiBranches(hand, view, declarations), outlook),
+                outlook = if (outlook.ownDraws <= 1) WinOutlook.NONE else oneShantenOutlook(tenpaiBranches(hand, view, declarations), outlook),
                 tenpaiProfile = null,
             )
         } else {
@@ -184,6 +187,7 @@ internal class HandAssessor(
     /**
      * 聽牌手牌的和牌率與點數。
      *
+     * 規則回傳的可和牌面先依規則正規化並去除重複，再依未見牌的完整牌值分別計算點數。
      * 同一種聽牌有不同的實際牌面時（例如日麻的赤五與普通五），依各自的未見張數分別計算點數。
      *
      * @param hand 聽牌時的手牌。
@@ -200,7 +204,7 @@ internal class HandAssessor(
         declarations: Set<GameAction.Extension>,
         counts: UnseenTileCounts,
     ): TenpaiProfile {
-        val waitValues = waits.map { canonical(it) }.distinct().flatMap { kind ->
+        val waitValues = waits.mapTo(LinkedHashSet()) { canonical(it) }.flatMap { kind ->
             counts.faces(kind).map { (face, count) ->
                 WaitValue(
                     count = count,
@@ -274,14 +278,16 @@ internal class HandAssessor(
      */
     private fun distantHandAssessment(hand: Hand, view: HypotheticalView, shanten: Int): HandAssessment {
         val value = detailedValue(opponentModel.baselineWinValue(view.view, selfId).toDouble())
-        if (unseen.total == 0) {
+        // 向聽數不少於剩餘摸牌次數時已無法和牌，不必試算進張。基準打點仍要取得，同一次決策的打點上限會用到。
+        if (unseen.total == 0 || shanten >= outlook.ownDraws) {
             return HandAssessment(shanten = shanten, outlook = WinOutlook.NONE, tenpaiProfile = null, estimatedValuePerWin = value)
         }
         val advancingCount = unseen.kinds
             .filter { kind -> unseen[kind] > 0 && advances(hand, kind, shanten) }
             .sumOf { unseen[it] }
         val firstAdvanceRate = advancingCount.toDouble() / unseen.total
-        val typicalRate = parameters.typicalWaitTiles.toDouble() / unseen.total
+        // 假設的聽牌張數不會多於還沒看到的牌，否則和牌機率會超過 1。
+        val typicalRate = minOf(parameters.typicalWaitTiles, unseen.total).toDouble() / unseen.total
         return HandAssessment(
             shanten = shanten,
             outlook = distantOutlook(

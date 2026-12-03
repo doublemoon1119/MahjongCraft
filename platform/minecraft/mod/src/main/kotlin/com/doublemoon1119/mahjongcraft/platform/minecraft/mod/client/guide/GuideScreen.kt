@@ -99,9 +99,10 @@ internal class GuideScreen(
     /** 上次建立畫面時的語言，用於偵測語言切換。 */
     private var language: Language = Language.getInstance()
 
-    /** 依目前尺寸、語言與世界配方重新建立控制項並排版，保留頁籤與捲動位置。 */
+    /** 依目前尺寸、語言與世界配方重新建立控制項並排版，保留頁籤與捲動位置。依舊版面開始的場景與捲軸拖曳一併結束。 */
     override fun init() {
         language = Language.getInstance()
+        draggingScene = null
         layout = GuideScreenLayout.of(width = width, height = height)
         minecraft?.let { recipes = GuideRecipes.find(it) }
         recipeIndex = recipeIndex.coerceIn(0, (recipes.size - 1).coerceAtLeast(0))
@@ -212,6 +213,22 @@ internal class GuideScreen(
         addWidget(button)
         contentButtons += ContentButton(widget = button, x = x, y = y)
         return button
+    }
+
+    /** 各場景被拖曳轉動的角度總和，讓自動測試確認場景拖曳的效果。 */
+    val totalSceneYaw: Float get() = yawOffsets.values.sum()
+
+    /**
+     * 把目前頁籤第一個可以轉動的場景捲進內容區，和玩家捲到那裡相同，讓自動測試以真實的滑鼠事件轉動它。
+     *
+     * @return 場景可見部分中央的水平與垂直座標。目前頁籤沒有可轉動的場景時為 null。
+     */
+    fun revealRotatableScene(): Pair<Double, Double>? {
+        val scene = content.elements.filterIsInstance<GuideElement.SceneView>().firstOrNull { it.scene.rotatable } ?: return null
+        scroll.scrollBy(amount = (scroll.offset - scene.y) / PixelScrollState.SCROLL_STEP, layout = layout, contentHeight = content.height)
+        val top = (layout.contentTop - scroll.offset + scene.y).coerceAtLeast(layout.contentTop.toDouble())
+        val bottom = (layout.contentTop - scroll.offset + scene.y + scene.height).coerceAtMost(layout.contentBottom.toDouble())
+        return layout.contentLeft + scene.x + scene.width / 2.0 to (top + bottom) / 2.0
     }
 
     /**

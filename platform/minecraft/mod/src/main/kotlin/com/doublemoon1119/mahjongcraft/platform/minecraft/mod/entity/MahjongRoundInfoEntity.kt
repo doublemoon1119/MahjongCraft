@@ -1,16 +1,22 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
@@ -64,7 +70,7 @@ class MahjongRoundInfoEntity(
     var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
-            ?.let { encoded -> runCatching { Uuid.parse(encoded) }.getOrNull() }
+            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
     init {
@@ -83,10 +89,11 @@ class MahjongRoundInfoEntity(
         if (level().isClientSide) return
         if (!ownershipChecked) {
             ownershipChecked = true
-            if (ManagedEntityOwnership.isGameGone(managedTableId)) return discard()
+            if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) return discard()
         }
         applyVisibility()
-        offlinePaused = managedTableId?.let(GlobalContext.get().get<OfflineMatchPause>()::isPaused) == true
+        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services
+        offlinePaused = managedTableId?.let { services?.offlineMatchPause?.isPaused(it) } == true
     }
 
     /** 純視覺物件，不提供物理阻擋、不參與推擠、不能被互動選取。 */
@@ -110,20 +117,17 @@ class MahjongRoundInfoEntity(
      * Minecraft 內建的 entity 回呼：某位玩家的用戶端剛開始收到這個 entity 的同步（通常是走近到追蹤
      * 距離內、或剛連上伺服器時本來就在範圍內）。
      *
-     * 這裡借用這個時機處理旁觀：如果這位玩家不是這桌的在場玩家（不在四個座位裡），代表他很可能是
-     * 路過或想旁觀的人——如果房間設定允許旁觀，就幫他補送一份依旁觀規則過濾過的對局快照（例如要不要
-     * 看得到手牌），讓他的用戶端能正確顯示牌面，而不是一直卡在「不知道是什麼牌」的預設外觀。
-     * 在場玩家已經有別的流程（右鍵桌子）負責同步，這裡看到在場玩家就直接跳過，不重複處理。
-     *
-     * 之後這位旁觀者會不會持續收到最新的牌局變化？會——不需要在這裡額外處理，伺服器每次牌局有變化
-     * 時，本來就會重新同步「目前所有已經同步過的人」，第一次同步過之後就會自動被納入。
+     * - 這位玩家不是這桌的在場玩家、而且房間設定允許旁觀時，補送一份依旁觀規則過濾過的對局快照（例如是否看得到手牌）。
+     * - 在場玩家略過：他們的快照由其他流程同步。
+     * - 收到這份快照之後，這位觀看者也會收到後續每次牌局變化的同步，不需要在這裡另外登記。
      *
      * @param player 開始追蹤此局況顯示的伺服器玩家。
      */
     override fun startSeenByPlayer(player: ServerPlayer) {
         super.startSeenByPlayer(player)
         val tableId = managedTableId ?: return
-        GlobalContext.get().get<SpectatorObservationService>().onStartedObserving(player.uuid.toKotlinUuid(), tableId)
+        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services?.spectatorObservation
+            ?.onStartedObserving(player.uuid.toKotlinUuid(), tableId)
     }
 
     /**
@@ -138,7 +142,8 @@ class MahjongRoundInfoEntity(
     override fun stopSeenByPlayer(player: ServerPlayer) {
         super.stopSeenByPlayer(player)
         val tableId = managedTableId ?: return
-        GlobalContext.get().get<SpectatorObservationService>().onStoppedObserving(player.uuid.toKotlinUuid(), tableId)
+        GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services?.spectatorObservation
+            ?.onStoppedObserving(player.uuid.toKotlinUuid(), tableId)
     }
 
     /**

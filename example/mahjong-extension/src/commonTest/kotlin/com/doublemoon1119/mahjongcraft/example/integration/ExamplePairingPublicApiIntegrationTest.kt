@@ -7,43 +7,48 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingBonusTiles
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponents
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclaredExhaustiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
@@ -54,7 +59,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.server.noRuleDecisionBeginUseCase
+import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -144,8 +149,17 @@ class ExamplePairingPublicApiIntegrationTest {
             assertTrue(currentDraw != null)
             assertIs<Outcome.Success<*>>(fixtures.discardTileUseCase(roomId, current.id, currentDraw.id))
         }
-        assertIs<Outcome.Success<*>>(fixtures.declareExhaustiveDrawUseCase(roomId))
-        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(roomId))
+        val exhausted = fixtures.gameRepository.getGame(roomId)!!
+        assertEquals(
+            expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
+            actual = fixtures.scheduleRoundConclusionStepUseCase(exhausted, ScheduleRoundConclusionStepUseCase.Step.EXHAUSTIVE_DRAW_SETTLEMENT),
+        )
+        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(exhausted)).value.game
+        assertEquals(
+            expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
+            actual = fixtures.scheduleRoundConclusionStepUseCase(settled, ScheduleRoundConclusionStepUseCase.Step.ROUND_CHANGE),
+        )
+        assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameRepository.getGame(roomId)!!))
         assertIs<Outcome.Success<*>>(fixtures.returnToRoomUseCase(roomId))
 
         val snapshot = fixtures.store.snapshot()
@@ -296,7 +310,7 @@ class ExamplePairingPublicApiIntegrationTest {
         /** 執行範例規則提供的擴充命令。 */
         val extensionExecutor = ExtensionGameCommandExecutor(
             registry = commandRegistry,
-            context = ExtensionGameCommandContext(
+            context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
@@ -304,18 +318,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
-                declareAndDiscardUseCase = DeclareAndDiscardUseCase(
-                    gameRepository = gameRepository,
-                    moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    handSortPreferenceStore = handSort,
-                    postActionExhaustiveDrawResolverRegistry = postActionResolvers,
-                    eventPublisher = gameEvents,
-                    presentationPublisher = presentations,
-
-                    componentRegistry = componentRegistry,
-                ),
-
                 componentRegistry = componentRegistry,
             ),
         )
@@ -337,6 +339,9 @@ class ExamplePairingPublicApiIntegrationTest {
 
         /** 宣告荒牌流局的 use case。 */
         val declareExhaustiveDrawUseCase: DeclareExhaustiveDrawUseCase
+
+        /** 排定流局結算與其後換局的 use case。 */
+        val scheduleRoundConclusionStepUseCase: ScheduleRoundConclusionStepUseCase
 
         /** 推進流局後回合的 use case。 */
         val advanceRoundUseCase: AdvanceRoundUseCase
@@ -396,7 +401,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
-                beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepository, moduleRegistry, snapshotSynchronizer),
+                resolverRegistry = emptyRuleDecisionResolverRegistry(),
             )
             drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents, presentations, componentRegistry = componentRegistry)
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry)
@@ -408,8 +413,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 presentationPublisher = presentations,
                 winPresentationHandoff = WinPresentationHandoff(),
                 winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl().apply { freeze() },
-                winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry).apply { freeze() },
-
+                winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { freeze() },
                 componentRegistry = componentRegistry,
             )
             discardTileUseCase = DiscardTileUseCase(
@@ -420,10 +424,16 @@ class ExamplePairingPublicApiIntegrationTest {
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
-
                 componentRegistry = componentRegistry,
             )
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents)
+            scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                resolverRegistry = emptyRuleDecisionResolverRegistry(),
+                snapshotSynchronizer = snapshotSynchronizer,
+                abortGameHandler = GameAbortHandler { _, _, _ -> false },
+            )
             advanceRoundUseCase = AdvanceRoundUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
@@ -432,14 +442,18 @@ class ExamplePairingPublicApiIntegrationTest {
                 eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
-                beginRuleDecisionUseCase = noRuleDecisionBeginUseCase(gameRepository, moduleRegistry, snapshotSynchronizer),
+                resolverRegistry = emptyRuleDecisionResolverRegistry(),
+                abortGameHandler = GameAbortHandler { _, _, _ -> false },
                 absenceSettings = MatchAbsenceSettings.DISABLED,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = store,
                 roomSnapshotRepository = FakeRoomSnapshotRepository(),
                 eventPublisher = FakeRoomEventPublisher(),
                 presentationPublisher = presentations,
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             val persistenceRegistries = emptyPersistenceRegistries()
             extension.registerPersistenceDtos(persistenceRegistries)
