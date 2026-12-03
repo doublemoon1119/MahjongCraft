@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAuto
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
@@ -147,6 +148,7 @@ val worldScopeModule: Module = module {
         scoped<GameActionRouter>()
         scoped<GameFlowCoordinator>()
         scoped<RuleDecisionAiDriver>()
+        scoped<RoundConclusionFollowUp>()
         scoped<GameVisibilityPolicyImpl>() bind GameVisibilityPolicy::class
         scoped<HandReadinessVisibilityPolicy>()
         scoped<GameRepositoryImpl>() bind GameRepository::class

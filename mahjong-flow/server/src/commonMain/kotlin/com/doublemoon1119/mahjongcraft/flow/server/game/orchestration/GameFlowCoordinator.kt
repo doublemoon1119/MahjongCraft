@@ -1,58 +1,42 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameWrittenTwiceException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundContinuationUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
-import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
-import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
-import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlin.uuid.Uuid
 
 /**
- * 在 [GameActionRouter] 之上，自動銜接系統觸發 use case（[DeclareExhaustiveDrawUseCase]、[AdvanceRoundUseCase]）的呼叫時機。
+ * 在 [GameActionRouter] 之上，自動銜接系統觸發 use case（一般流局結算、[AdvanceRoundUseCase] 等）的呼叫時機。
  * 呼叫端只需要送出玩家的 [GameCommand]，不需要自己判斷本局是否已經結束、該推進到下一局。
  *
  * 外部整合層應該呼叫這裡，不直接呼叫 [GameActionRouter]。後者只做單純分派，不含這裡的自動銜接邏輯。
  *
  * 銜接時機：
- * 1. **最終反應後 outcome／一般流局**：任一命令的結果為 [GameError.WallExhausted] 時，先呼叫
- *    [resolvePostReactionRoundOutcomeUseCase]。沒有 extension outcome 成立才呼叫 [declareExhaustiveDrawUseCase]。
- * 2. **連莊/過莊**：任何造成本局結束的操作完成後，先將 [PendingGameTransition.AdvanceRound]
- *    寫入權威狀態。待呈現結束後，再由 [resumePendingGameTransition] 呼叫 [advanceRoundUseCase]。
- *    任一命令成功後，統一從權威桌況的 `actionHistory` 判斷是否已留下胡牌或流局記錄，不依命令型別
- *    猜測規則結果，因此第三方 extension command 也能沿用相同收斂流程。
+ * 1. **最終反應後 outcome／一般流局**：任一命令的結果為 [GameError.WallExhausted] 時，交給
+ *    [RoundConclusionFollowUp.afterWallExhausted] 解析規則專屬結果或進行一般流局結算。
+ * 2. **連莊/過莊**：任一命令成功後，交給 [RoundConclusionFollowUp.afterCommandSucceeded]。沒有開啟摸牌後的規則選擇
+ *    視窗時，依權威桌況是否從其他階段進入「本局已結束」階段判斷，不依命令型別猜測規則結果，因此第三方 extension
+ *    command 也能沿用相同收斂流程。本局結束時，結算呈現發布後把 [PendingGameTransition.AdvanceRound] 寫入權威狀態；
+ *    待呈現結束後，再由 [resumePendingGameTransition] 呼叫 [advanceRoundUseCase]。
  *
  * 失敗處理：
  *
@@ -68,11 +52,7 @@ import kotlin.uuid.Uuid
  *
  * @property gameActionRouter 玩家發起命令的路由入口。
  * @property gameRepository 權威對局數據倉庫，用於判斷是否需要銜接。
- * @property moduleRegistry 麻將規則模組註冊中心。
- * @property declareExhaustiveDrawUseCase 一般流局結算用例。
- * @property resolvePostReactionRoundOutcomeUseCase 反應完成後解析規則專屬回合結果的用例。
- * @property resolveWinRoundContinuationUseCase 胡牌即時結算完成後，判定本局後續是否結束的用例。
- *   見 [ResolveWinRoundContinuationUseCase] KDoc。
+ * @property roundConclusionFollowUp 本局結束的後續處理。命令後、無須玩家輸入的規則選擇收斂後，以及恢復排定的一般流局結算時使用。
  * @property advanceRoundUseCase 連莊/過莊/開下一局用例。
  * @property returnToRoomUseCase 對局結束後把場地轉回房間用例。[advanceRoundUseCase] 判定對局結束時
  *   會先持久化 [PendingGameTransition.ReturnToRoom]，再於同一次待完成流程收斂中呼叫此用例。
@@ -80,9 +60,6 @@ import kotlin.uuid.Uuid
  * @property forcedAutoPlayDriver 找出下一個必須由伺服器固定操作的真人玩家與命令。
  * @property automaticDecisionDriver 找出下一個由真人玩家本局自動設定立即執行的命令。
  * @property decisionAvailabilityService 在呈現忙碌時暫停玩家決策，閒置時恢復或調整計時並立即同步。
- * @property exhaustiveDrawSettlementPresentationService 建立並發布流局結算呈現資料的服務。
- * @property winPresentationHandoff 胡牌 use case 建構好的呈現內容交接點，見 [WinPresentationHandoff]。
- * @property presentationPublisher 發布不依賴特定平台的呈現請求。
  * @property presentationBusyGate 查詢平台是否仍在呈現需要等待的內容。[driveAutomatedPlayers] 與
  *   [resumePendingGameTransition] 都會在推進權威流程前檢查，忙碌時直接返回並留待後續心跳重試。
  *   實作由平台層提供，理由見 [GamePresentationBusyGate] KDoc。
@@ -91,24 +68,18 @@ import kotlin.uuid.Uuid
  * @property failurePolicy 判斷流程中擴充失敗是否能隔離。取消與致命錯誤原樣外傳。
  * @property ruleDecisionAiDriver 選出下一位由伺服器代為提交規則選擇的參與者，並決定提交內容。
  * @property advanceAutomaticRuleDecisionUseCase 收斂無須玩家輸入的規則選擇步驟。
- * @property beginRuleDecisionUseCase 在一般流局結算前與本局結算後開啟規則選擇視窗。
+ * @property beginRuleDecisionUseCase 自動推進前開啟摸牌後的規則選擇視窗。
  */
 class GameFlowCoordinator(
     private val gameActionRouter: GameActionRouter,
     private val gameRepository: GameRepository,
-    private val moduleRegistry: MahjongModuleRegistry,
-    private val declareExhaustiveDrawUseCase: DeclareExhaustiveDrawUseCase,
-    private val resolvePostReactionRoundOutcomeUseCase: ResolvePostReactionRoundOutcomeUseCase,
-    private val resolveWinRoundContinuationUseCase: ResolveWinRoundContinuationUseCase,
+    private val roundConclusionFollowUp: RoundConclusionFollowUp,
     private val advanceRoundUseCase: AdvanceRoundUseCase,
     private val returnToRoomUseCase: ReturnToRoomUseCase,
     private val aiTurnDriver: AiTurnDriver,
     private val forcedAutoPlayDriver: ForcedAutoPlayDriver,
     private val automaticDecisionDriver: AutomaticDecisionDriver? = null,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
-    private val exhaustiveDrawSettlementPresentationService: ExhaustiveDrawSettlementPresentationService,
-    private val winPresentationHandoff: WinPresentationHandoff,
-    private val presentationPublisher: GamePresentationPublisher,
     private val presentationBusyGate: GamePresentationBusyGate,
     private val abortGameUseCase: GameAbortHandler,
     private val automaticCommandResolver: AutomaticGameCommandResolver,
@@ -282,7 +253,7 @@ class GameFlowCoordinator(
             return PreparedStep.Done(progressed = stepBefore != gameRepository.getGame(gameId))
         }
         if (advanceAutomaticRuleDecisionUseCase(gameId)) {
-            handleHandConclusionIfPresent(
+            roundConclusionFollowUp.followUpOnRoundConclusion(
                 gameId = gameId,
                 previousState = stepBefore.tableState,
             )
@@ -462,8 +433,8 @@ class GameFlowCoordinator(
      * 收斂權威狀態中尚待完成的遊戲流程。
      *
      * - [Game.pendingTransition] 會持久化，因此正常執行期間與 server 重啟後都可由平台心跳重複呼叫本方法。
-     * - 根據明確的 [PendingGameTransition] 補做 [advanceRoundUseCase] 或 [returnToRoomUseCase]，
-     *   不從桌況或呈現實作反推權威意圖。
+     * - 根據明確的 [PendingGameTransition] 補做一般流局結算（[RoundConclusionFollowUp.settleExhaustiveDraw]）、
+     *   [advanceRoundUseCase] 或 [returnToRoomUseCase]，不從桌況或呈現實作反推權威意圖。
      * - 只在呈現已經閒置時收斂，不會自行掛起等待，適合每次心跳輪詢。
      * - 回傳 `true` 代表偵測到待完成的流程：已執行收斂，或因契約矛盾而中止該場。
      *   呼叫端這一輪不再驅動自動操作，不對無法執行的同一步無限重試。
@@ -492,7 +463,7 @@ class GameFlowCoordinator(
             if (basis.pendingRuleDecision != null) return false
             guardProgress(basis) {
                 val result = when (transition) {
-                    PendingGameTransition.SettleExhaustiveDraw -> settleExhaustiveDraw(gameId, basis.tableState)
+                    PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(gameId, basis.tableState)
 
                     PendingGameTransition.AdvanceRound -> {
                         when (val result = advanceRoundUseCase(gameId)) {
@@ -755,218 +726,12 @@ class GameFlowCoordinator(
         val result = dispatchCommand() ?: return null
 
         if (result is Outcome.Error && result.error is GameError.WallExhausted) {
-            val specialOutcome = resolvePostReactionRoundOutcomeUseCase(gameId)
-            if (specialOutcome is Outcome.Error) {
-                throw RuleContractViolationException(
-                    reasonId = GameAbortReasonIds.MISSING_DRAW_SETTLEMENT,
-                    diagnostic = "Special outcome resolution failed after wall exhaustion: ${specialOutcome.error::class.simpleName}",
-                )
-            }
-            if (specialOutcome is Outcome.Success && specialOutcome.value != null) {
-                requireNotNull(specialOutcome.value).winSettlement?.let { settlement ->
-                    presentationPublisher.publishWinSettlement(gameId = gameId, request = settlement)
-                }
-                chainAdvanceRound(gameId)
-                return result
-            }
-            // 規則要在一般流局結算前請玩家選擇時先暫停；視窗關閉後由排定的流程結算。
-            val opened = beginRuleDecisionUseCase(gameId, RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW)
-            if ((opened as? Outcome.Success)?.value != true) settleExhaustiveDraw(gameId, previousState)
-            return result
-        }
-
-        if (result is Outcome.Success) {
-            val opened = beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP)
-            if ((opened as? Outcome.Success)?.value == true) return result
-            handleHandConclusionIfPresent(
-                gameId = gameId,
-                previousState = previousState,
-            )
+            roundConclusionFollowUp.afterWallExhausted(gameId, previousState)
+        } else if (result is Outcome.Success) {
+            roundConclusionFollowUp.afterCommandSucceeded(gameId, previousState)
         }
 
         return result
-    }
-
-    /**
-     * 持久化「待進入下一局」意圖後立即返回。真正的 [advanceRoundUseCase] 由平台心跳在呈現結束後
-     * 透過 [resumePendingGameTransition] 收斂。三個呼叫點（一般流局、四槓散了、一般結束本局判斷）
-     * 共用這個方法，正常遊玩與 server 重啟恢復走完全相同的路徑。
-     *
-     * @param gameId 欲排定下一局的對局識別碼。
-     */
-    private suspend fun chainAdvanceRound(gameId: Uuid) {
-        // 排定換局與開啟本局結算後的規則選擇在同一筆寫入，視窗關閉後才換局。
-        beginRuleDecisionUseCase(gameId, RuleDecisionTiming.ROUND_END, PendingGameTransition.AdvanceRound)
-    }
-
-    /**
-     * 進行一般流局結算、發布結算呈現，再排定換局。
-     *
-     * @param gameId 對局識別碼。
-     * @param previousState 結算前的桌況，用於呈現差異。
-     * @return 結算成功時為成功。規則無法結算時中止對局。
-     * @throws RuleContractViolationException 一般流局結算失敗時。
-     */
-    private suspend fun settleExhaustiveDraw(gameId: Uuid, previousState: TableState): Outcome<Unit, GameError> {
-        val exhaustiveDraw = declareExhaustiveDrawUseCase(gameId)
-        if (exhaustiveDraw is Outcome.Error) {
-            throw RuleContractViolationException(
-                reasonId = GameAbortReasonIds.MISSING_DRAW_SETTLEMENT,
-                diagnostic = "Exhaustive draw settlement failed: ${exhaustiveDraw.error::class.simpleName}",
-            )
-        }
-        exhaustiveDraw as Outcome.Success
-        val currentState = exhaustiveDraw.value.tableState
-        val module = moduleRegistry.getModule(previousState.config)
-        val settlement = exhaustiveDraw.value.settlement
-        exhaustiveDrawSettlementPresentationService.publish(
-            gameId = gameId,
-            previousState = previousState,
-            currentState = currentState,
-            module = module,
-            aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty(),
-            reason = settlement.reason,
-            tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
-            revealedHands = settlement.revealedHands,
-        )
-        chainAdvanceRound(gameId)
-        return Outcome.Success(Unit)
-    }
-
-    /**
-     * 為這次命令結束本局的流局建立統一回合結算呈現。
-     *
-     * @param gameId 對局識別碼。
-     * @param previousState 執行命令前的桌況。
-     * @param currentState 本局以流局結束的桌況。
-     * @param reason 流局原因，取自「本局已結束」階段。
-     */
-    private suspend fun publishConcludedDraw(
-        gameId: Uuid,
-        previousState: TableState,
-        currentState: TableState,
-        reason: ExhaustiveDrawReason,
-    ) {
-        val module = moduleRegistry.getModule(currentState.config)
-        exhaustiveDrawSettlementPresentationService.publish(
-            gameId = gameId,
-            previousState = previousState,
-            currentState = currentState,
-            module = module,
-            aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty(),
-            reason = reason,
-            tenpaiPlayerIds = null,
-            // 公開名單與等待牌都取自產生流局時保存的第一次 resolver 結果；呈現階段不能重算。
-            revealedHands = currentState.revealedHandSettlements,
-        )
-    }
-
-    /**
-     * 命令成功執行後，若這次命令讓本局進入「本局已結束」階段，依結束方式銜接後續流程。
-     *
-     * 只在階段從其他階段變成「本局已結束」時處理，因此同一次結束不會重複銜接。流局立即結束本局。胡牌才會詢問
-     * [resolveWinRoundContinuationUseCase]，只有取得 [WinRoundDirective.EndRound]（含未註冊 resolver 的規則）才銜接
-     * [chainAdvanceRound]——[WinRoundDirective.ContinueRound] 的桌況變化（含把階段設回回合中的階段）已經由該用例原子
-     * 套用完畢，這裡不需要再做任何事。
-     *
-     * @param gameId 對局識別碼。
-     * @param previousState 執行命令前的桌況。
-     */
-    private suspend fun handleHandConclusionIfPresent(
-        gameId: Uuid,
-        previousState: TableState,
-    ) {
-        if (previousState.turnPhase is TurnPhase.RoundOver) return
-        val currentState = gameRepository.getTableState(gameId) ?: return
-        val conclusion = (currentState.turnPhase as? TurnPhase.RoundOver)?.conclusion ?: return
-
-        val drawReason = when (conclusion) {
-            is RoundConclusion.ExhaustiveDraw -> conclusion.reason
-            is RoundConclusion.AbortiveDraw -> conclusion.reason
-            is RoundConclusion.Win -> null
-        }
-        if (drawReason != null) {
-            ensureRecordedDrawCompletion(gameId, currentState)
-            publishConcludedDraw(gameId, previousState, currentState, drawReason)
-            chainAdvanceRound(gameId)
-            return
-        }
-
-        val newWinnerPlayerIds = (conclusion as RoundConclusion.Win).winnerPlayerIds
-
-        // 無論後續判定成不成功都先取走交接內容，避免失敗時殘留到下一次胡牌；贏家不符的殘留值會被
-        // WinPresentationHandoff.take 自行丟棄並回傳 null。
-        val presentation = winPresentationHandoff.take(gameId, newWinnerPlayerIds)
-        val result = resolveWinRoundContinuationUseCase(gameId, previousState, newWinnerPlayerIds)
-        if (result is Outcome.Error) {
-            throw RuleContractViolationException(
-                reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
-                diagnostic = "Win continuation failed: ${result.error::class.simpleName}",
-            )
-        }
-        val directive = (result as? Outcome.Success)?.value
-
-        if (presentation != null) {
-            val continuing = directive as? WinRoundDirective.ContinueRound
-            // 「結算提供多少資訊」由 settlementDetail 決定；「是否暫停其他玩家」由 roundContinues 與平台
-            // 決定（見 WinPresentationRequest KDoc），兩者互不牽連。
-            val detail = continuing?.settlementDetail ?: ContinuingWinSettlementDetail.WINNER_DETAILS
-            presentationPublisher.publishWinPresentation(
-                gameId = gameId,
-                request = WinPresentationRequest(
-                    winnerPlayerIds = presentation.winnerPlayerIds,
-                    // 胡牌呈現在任何模式下都完整提供（見 ContinuingWinSettlementDetail KDoc）；模式
-                    // 只決定結算提供的資訊範圍。
-                    celebration = presentation.celebration,
-                    settlement = presentation.settlement.copy(
-                        includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS,
-                    ),
-                    roundContinues = continuing != null,
-                ),
-            )
-        }
-
-        if (directive == null || directive is WinRoundDirective.EndRound) {
-            chainAdvanceRound(gameId)
-        }
-    }
-
-    /**
-     * 為由反應 resolver 直接產生的途中流局補上權威摘要。正式流局 use case 已寫入摘要時不覆蓋。
-     *
-     * @param gameId 對局識別碼。
-     * @param state 以流局結束本局的桌況。
-     */
-    private suspend fun ensureRecordedDrawCompletion(
-        gameId: Uuid,
-        state: TableState,
-    ) {
-        gameRepository.updateGame(gameId) { game ->
-            if (game == null || game.roundCompletion != null) return@updateGame game to Unit
-            val outcome = state.concludedDrawOutcome()
-                ?: throw RuleContractViolationException(GameAbortReasonIds.INVALID_PROGRESSION, "The round did not conclude with a draw")
-            val module = moduleRegistry.getModule(state.config)
-            val directive = module.resolveRoundTransition(
-                context = RoundTransitionContext(
-                    tableState = state,
-                    outcomeId = outcome.outcomeId,
-                    classification = outcome.classification,
-                    beneficiaryPlayerIds = outcome.beneficiaryPlayerIds,
-                    responsiblePlayerIds = outcome.responsiblePlayerIds,
-                    exhaustiveDrawReason = outcome.reason,
-                ),
-            )
-            game.copy(
-                roundCompletion = RoundCompletionSummary(
-                    outcomeId = outcome.outcomeId,
-                    classification = outcome.classification,
-                    beneficiaryPlayerIds = outcome.beneficiaryPlayerIds,
-                    responsiblePlayerIds = outcome.responsiblePlayerIds,
-                    transitionDirective = directive,
-                    settledScoresByPlayerId = state.players.associate { it.id to it.score },
-                ),
-            ) to Unit
-        }
     }
 
     private companion object {

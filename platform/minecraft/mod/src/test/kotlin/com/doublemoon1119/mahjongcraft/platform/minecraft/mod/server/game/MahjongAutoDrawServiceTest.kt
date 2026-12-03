@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
@@ -233,21 +234,28 @@ class MahjongAutoDrawServiceTest {
         val coordinator = GameFlowCoordinator(
             gameActionRouter = router,
             gameRepository = gameRepo,
-            moduleRegistry = moduleRegistry,
-            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher),
-            resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+            roundConclusionFollowUp = RoundConclusionFollowUp(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
-                snapshotSynchronizer = snapshotSynchronizer,
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-            ),
-            resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-                snapshotSynchronizer = snapshotSynchronizer,
-                ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher),
+                resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
+                ),
+                resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                ),
+                beginRuleDecisionUseCase = ruleDecisions.begin,
+                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+                winPresentationHandoff = winPresentationHandoff,
+                presentationPublisher = presentationPublisher,
             ),
             advanceRoundUseCase = AdvanceRoundUseCase(
                 gameRepository = gameRepo,
@@ -274,9 +282,6 @@ class MahjongAutoDrawServiceTest {
             forcedAutoPlayDriver = ForcedAutoPlayDriver(gameRepo, AutomaticGameCommandResolver(moduleRegistry)),
             decisionAvailabilityService = decisionAvailabilityService,
             presentationBusyGate = presentationBusyGate,
-            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
-            winPresentationHandoff = winPresentationHandoff,
-            presentationPublisher = presentationPublisher,
             abortGameUseCase = AbortGameUseCase(
                 store = store,
                 gameSnapshots = snapshotRepo,

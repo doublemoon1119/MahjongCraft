@@ -304,21 +304,28 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val coordinator = GameFlowCoordinator(
             gameActionRouter = router,
             gameRepository = gameRepo,
-            moduleRegistry = moduleRegistry,
-            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher),
-            resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+            roundConclusionFollowUp = RoundConclusionFollowUp(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
-                snapshotSynchronizer = snapshotSynchronizer,
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-            ),
-            resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-                snapshotSynchronizer = snapshotSynchronizer,
-                ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher),
+                resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
+                ),
+                resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                ),
+                beginRuleDecisionUseCase = ruleDecisions.begin,
+                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+                winPresentationHandoff = winPresentationHandoff,
+                presentationPublisher = presentationPublisher,
             ),
             advanceRoundUseCase = advanceRoundUseCase,
             returnToRoomUseCase = ReturnToRoomUseCase(
@@ -333,9 +340,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
             forcedAutoPlayDriver = ForcedAutoPlayDriver(gameRepo, AutomaticGameCommandResolver(moduleRegistry)),
             decisionAvailabilityService = decisionAvailabilityService,
             presentationBusyGate = presentationBusyGate,
-            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
-            winPresentationHandoff = winPresentationHandoff,
-            presentationPublisher = presentationPublisher,
             abortGameUseCase = AbortGameUseCase(
                 store = store,
                 gameSnapshots = gameSnapshotRepo,

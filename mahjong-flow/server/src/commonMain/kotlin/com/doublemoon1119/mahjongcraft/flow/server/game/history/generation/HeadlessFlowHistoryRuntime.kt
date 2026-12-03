@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionG
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAutoPlayDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
@@ -255,21 +256,28 @@ class HeadlessFlowHistoryRuntime private constructor(
             val coordinator = GameFlowCoordinator(
                 gameActionRouter = router,
                 gameRepository = decisionRepository,
-                moduleRegistry = moduleRegistry,
-                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents),
-                resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
-                    gameRepository = gameRepository,
+                roundConclusionFollowUp = RoundConclusionFollowUp(
+                    gameRepository = decisionRepository,
                     moduleRegistry = moduleRegistry,
-                    resolverRegistry = registries.postReactionRoundOutcomeResolverRegistry,
-                    snapshotSynchronizer = synchronizer,
-                    winSettlementDetailResolverRegistry = winDetails,
-                ),
-                resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                    gameRepository = gameRepository,
-                    moduleRegistry = moduleRegistry,
-                    resolution = registries.winRoundContinuationResolverRegistry,
-                    snapshotSynchronizer = synchronizer,
-                    ruleDecisionResolverRegistry = ruleDecisions,
+                    declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, synchronizer, gameEvents),
+                    resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+                        gameRepository = gameRepository,
+                        moduleRegistry = moduleRegistry,
+                        resolverRegistry = registries.postReactionRoundOutcomeResolverRegistry,
+                        snapshotSynchronizer = synchronizer,
+                        winSettlementDetailResolverRegistry = winDetails,
+                    ),
+                    resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
+                        gameRepository = gameRepository,
+                        moduleRegistry = moduleRegistry,
+                        resolution = registries.winRoundContinuationResolverRegistry,
+                        snapshotSynchronizer = synchronizer,
+                        ruleDecisionResolverRegistry = ruleDecisions,
+                    ),
+                    beginRuleDecisionUseCase = beginRuleDecision,
+                    exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation),
+                    winPresentationHandoff = winHandoff,
+                    presentationPublisher = presentation,
                 ),
                 advanceRoundUseCase = AdvanceRoundUseCase(
                     gameRepository = gameRepository,
@@ -293,9 +301,6 @@ class HeadlessFlowHistoryRuntime private constructor(
                 ),
                 automaticDecisionDriver = null,
                 decisionAvailabilityService = GameDecisionAvailabilityService(busy, timers, timerSync),
-                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation),
-                winPresentationHandoff = winHandoff,
-                presentationPublisher = presentation,
                 presentationBusyGate = busy,
                 abortGameUseCase = abort,
                 automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),

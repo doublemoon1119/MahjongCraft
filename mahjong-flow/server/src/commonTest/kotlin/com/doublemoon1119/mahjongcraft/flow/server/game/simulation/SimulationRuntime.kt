@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
@@ -289,21 +290,28 @@ internal class SimulationRuntime(
     val coordinator = GameFlowCoordinator(
         gameActionRouter = router,
         gameRepository = gameRepository,
-        moduleRegistry = moduleRegistry,
-        declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher),
-        resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+        roundConclusionFollowUp = RoundConclusionFollowUp(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            resolverRegistry = postReactionRoundOutcomeResolverRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-        ),
-        resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-            gameRepository = gameRepository,
-            moduleRegistry = moduleRegistry,
-            resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-            snapshotSynchronizer = snapshotSynchronizer,
-            ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
+            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher),
+            resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                resolverRegistry = postReactionRoundOutcomeResolverRegistry,
+                snapshotSynchronizer = snapshotSynchronizer,
+                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
+            ),
+            resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
+                snapshotSynchronizer = snapshotSynchronizer,
+                ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
+            ),
+            beginRuleDecisionUseCase = beginRuleDecisionUseCase,
+            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+            winPresentationHandoff = winPresentationHandoff,
+            presentationPublisher = presentationPublisher,
         ),
         advanceRoundUseCase = AdvanceRoundUseCase(
             gameRepository = gameRepository,
@@ -344,9 +352,6 @@ internal class SimulationRuntime(
             synchronizationService = DecisionTimerSynchronizationService(decisionTimerManager, gameRepository, FakeDecisionTimerUpdatePublisher()),
         ),
         presentationBusyGate = presentationBusyGate,
-        exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
-        winPresentationHandoff = winPresentationHandoff,
-        presentationPublisher = presentationPublisher,
         abortGameUseCase = abortHandler,
         automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
         ruleDecisionAiDriver = RuleDecisionAiDriver(
