@@ -1017,7 +1017,7 @@ class HistoryOutboxWriterTest {
             awaitSynchronized(writer, store)
             insertStoredReplay(path = path, matchId = conflictingId, json = "{}")
             insertStoredReplay(path = path, matchId = unendedId, json = "{}")
-            withDatabase(path) { it.recordTerminals(listOf(saved)) }
+            insertStoredTerminal(path = path, terminal = saved)
 
             val unendedTerminalAfterSample = CompletableDeferred<HistoryRecordingTerminal>()
             afterSample.set {
@@ -1734,6 +1734,29 @@ class HistoryOutboxWriterTest {
             return block(database)
         } finally {
             database.close()
+        }
+    }
+
+    /**
+     * 以單一 INSERT 直接寫入一筆終局摘要，用於背景 writer 運作中預先放入資料庫的資料。
+     *
+     * 單一寫入語句會直接嘗試取得寫入權。遇到暫時的寫入競爭時依連線設定等待，
+     * 避免讀取交易升級成寫入時可能立即收到的 `SQLITE_BUSY`。
+     *
+     * @param path 歷史資料庫檔案位置。
+     * @param terminal 要寫入的終局摘要。
+     */
+    private fun insertStoredTerminal(path: Path, terminal: HistoryTerminalRecord) {
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement(
+                "INSERT INTO history_terminal(match_id, table_id, ended_at_epoch_millis, completed) VALUES (?, ?, ?, ?)",
+            ).use { statement ->
+                statement.setString(1, terminal.matchId)
+                statement.setString(2, terminal.tableId)
+                statement.setLong(3, terminal.endedAtEpochMillis)
+                statement.setBoolean(4, terminal.completed)
+                statement.executeUpdate()
+            }
         }
     }
 

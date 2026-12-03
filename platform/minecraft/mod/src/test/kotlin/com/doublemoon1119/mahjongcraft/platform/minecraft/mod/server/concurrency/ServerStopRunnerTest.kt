@@ -24,7 +24,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ExecutorService
@@ -147,7 +148,8 @@ class ServerStopRunnerTest {
 
             assertEquals(emptyList(), unfinished.get(5, TimeUnit.SECONDS))
         } finally {
-            background.cancel()
+            // 等背景工作完成解鎖及喚醒排程，再由測試收尾關閉模擬主執行緒。
+            runBlocking { background.coroutineContext.job.cancelAndJoin() }
         }
     }
 
