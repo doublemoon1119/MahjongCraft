@@ -129,7 +129,11 @@ class HistoryOutboxWriter(
     /** 正式 session 所屬 server。無平台實例的測試為 null。 */
     private var attachedServer: MinecraftServer? = null
 
-    /** 此 session 最後一份成功統計。失敗回覆須明示舊快照。 */
+    /**
+     * 此 session 最後一份成功統計。失敗回覆須明示舊快照。
+     *
+     * 和以下三項統計狀態一樣，只在發布鎖內、核對 session 後寫入；attach、detach 接管與撤銷在交接的同一個發布區段一起清除四項。
+     */
     @Volatile private var cachedStorageSnapshot: HistoryStorageSnapshot? = null
 
     /** 上一次清理用完回收批數上限時仍有空頁待回收。背景工作在下一輪接續清理，不等待維護間隔。 */
@@ -292,6 +296,18 @@ class HistoryOutboxWriter(
     internal var afterStatusSample: () -> Unit = {}
 
     /**
+     * 測試用的停點，正式環境不做任何事。統計讀完、發布到快取之前，在統計的執行緒上同步呼叫，帶入發出統計的 session。
+     * 呼叫時可能持有保留政策的鎖，不持有發布鎖。
+     */
+    internal var afterStatisticsRead: (Uuid) -> Unit = {}
+
+    /**
+     * 測試用的停點，正式環境不做任何事。清理完成、更新磁碟用量上限的暫停狀態之前，在清理的執行緒上同步呼叫，帶入發出清理的 session。
+     * 呼叫時可能持有保留政策的鎖，不持有發布鎖。
+     */
+    internal var beforeDiskLimitPublish: (Uuid) -> Unit = {}
+
+    /**
      * 記住已結束場次的參與者與固定記錄決策，供保存尚未建立 SQL 參與者列時授權狀態查詢。
      *
      * @param matchId 已結束場次識別碼。
@@ -389,7 +405,9 @@ class HistoryOutboxWriter(
      * @param expectedSessionId 原要求所屬 session。
      * @return 新快照或安全的管理狀態。
      */
-    internal suspend fun storage(expectedSessionId: Uuid? = currentSessionId): HistoryManagementResult<HistoryStorageSnapshot> = manage(expectedSessionId) { activeDatabase, policy -> refreshStorage(activeDatabase, policy) }
+    internal suspend fun storage(expectedSessionId: Uuid? = currentSessionId): HistoryManagementResult<HistoryStorageSnapshot> = manage(expectedSessionId) { activeDatabase, policy ->
+        refreshStorage(activeDatabase, policy, checkNotNull(expectedSessionId) { "A management operation runs only for a session" })
+    }
 
     /**
      * 唯讀預覽目前政策，容量階段只提供追加候選範圍，不保證回收量。
@@ -434,7 +452,7 @@ class HistoryOutboxWriter(
                 isCurrentSession = { currentSessionId == sessionId },
             )
             recoveryPending = result.recoveryIncomplete
-            logDiskLimitTransition(result, policy)
+            logDiskLimitTransition(result, policy, sessionId)
             replaceBaseline(activeDatabase)
             refreshStorageSafely(activeDatabase, policy, sessionId)
             val report = HistoryCleanupReport(
@@ -761,9 +779,20 @@ class HistoryOutboxWriter(
         expectedSessionId: Uuid?,
         operation: suspend (SqliteHistoryDatabase, HistoryRetentionPolicy) -> T,
     ): HistoryManagementResult<T> {
-        if (expectedSessionId == null && currentSessionId == null) return HistoryManagementResult.Disconnected(cachedStorageSnapshot)
-        if (!isCurrentSession(expectedSessionId)) return HistoryManagementResult.SessionChanged
-        if (!managementMutex.tryLock()) return HistoryManagementResult.Busy(cachedStorageSnapshot)
+        // 回覆種類與附帶的快取在同一個發布區段決定，換存檔前後的回覆不會帶到另一個 session 的統計。
+        val rejected = synchronized(publication) {
+            when {
+                expectedSessionId == null && currentSessionId == null -> HistoryManagementResult.Disconnected(cachedSnapshot = null)
+                !isCurrentSession(expectedSessionId) -> HistoryManagementResult.SessionChanged
+                else -> null
+            }
+        }
+        if (rejected != null) return rejected
+        if (!managementMutex.tryLock()) {
+            return synchronized(publication) {
+                if (isCurrentSession(expectedSessionId)) HistoryManagementResult.Busy(cachedStorageSnapshot) else HistoryManagementResult.SessionChanged
+            }
+        }
         try {
             return withContext(dispatchers.io) {
                 // 登記這項操作自己的工作，撤銷只取消這一次操作，不會取消呼叫端之後發起的其他操作。
@@ -773,9 +802,11 @@ class HistoryOutboxWriter(
                 if (!registered) return@withContext HistoryManagementResult.SessionChanged
                 try {
                     retentionCoordinator.withPolicy { policy ->
-                        if (!isCurrentSession(expectedSessionId)) return@withPolicy HistoryManagementResult.SessionChanged
-                        val activeDatabase = database.takeIf { connected } ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
-                        val session = expectedSessionId ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
+                        val session = expectedSessionId ?: return@withPolicy HistoryManagementResult.SessionChanged
+                        val activeDatabase = synchronized(publication) {
+                            if (!isCurrentSession(session)) return@withPolicy HistoryManagementResult.SessionChanged
+                            database.takeIf { connected } ?: return@withPolicy HistoryManagementResult.Disconnected(cachedStorageSnapshot)
+                        }
                         currentCoroutineContext().ensureActive()
                         val value = operation(activeDatabase, policy)
                         currentCoroutineContext().ensureActive()
@@ -789,9 +820,12 @@ class HistoryOutboxWriter(
             throw cancelled
         } catch (error: Exception) {
             val session = expectedSessionId ?: return HistoryManagementResult.SessionChanged
-            publishForSession(session) { lastError = error.message ?: error::class.simpleName } ?: return HistoryManagementResult.SessionChanged
+            val failed = publishForSession(session) {
+                lastError = error.message ?: error::class.simpleName
+                HistoryManagementResult.Failed((error as? HistoryManagementFailure)?.report, cachedStorageSnapshot)
+            } ?: return HistoryManagementResult.SessionChanged
             logger.error("History management operation failed", error)
-            return HistoryManagementResult.Failed((error as? HistoryManagementFailure)?.report, cachedStorageSnapshot)
+            return failed
         } finally {
             managementMutex.unlock()
         }
@@ -935,16 +969,13 @@ class HistoryOutboxWriter(
                     currentSessionId = sessionId
                     sessionStateResetPending = true
                     lastError = null
+                    clearStatistics()
                 }
             }
         }
         if (!started) return@withLock false
         synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
         attachedServer = server
-        cachedStorageSnapshot = null
-        attemptedStoragePolicy = null
-        startupStorageLogged = false
-        storageRefreshMark = TimeSource.Monotonic.markNow()
         store.applyHistoryStorageAvailability(true) { currentSessionId == sessionId }
         retentionCoordinator.apply(configState.current.history.retentionPolicy())
         open(path, sessionId)
@@ -1057,7 +1088,10 @@ class HistoryOutboxWriter(
                             lastPolicy = policy
                             maintenanceMark = TimeSource.Monotonic.markNow()
                         }
-                        if (attemptedStoragePolicy != policy || storageRefreshMark.elapsedNow() >= STORAGE_REFRESH_INTERVAL) {
+                        val refreshDue = publishForSession(sessionId) {
+                            attemptedStoragePolicy != policy || storageRefreshMark.elapsedNow() >= STORAGE_REFRESH_INTERVAL
+                        } ?: false
+                        if (refreshDue) {
                             measured(HistoryWriterStage.STORAGE_STATS) { refreshStorageSafely(opened, policy, sessionId) }
                         }
                         if (!store.isHistoryStorageAvailable) return@withPolicy false
@@ -1163,6 +1197,7 @@ class HistoryOutboxWriter(
                 val id = currentSessionId
                 detachingSessionId = id
                 currentSessionId = null
+                clearStatistics()
                 Triple(id, worker, managementJob)
             }
             synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
@@ -1178,8 +1213,6 @@ class HistoryOutboxWriter(
                     store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(detachingId, finalWrite = true) }
                 }
             }
-            cachedStorageSnapshot = null
-            attemptedStoragePolicy = null
             val activeDatabase = synchronized(publication) { database.takeIf { detachingSessionId == detachingId } } ?: return@withLock true
             val flushed = withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
                 withContext(dispatchers.io) {
@@ -1232,8 +1265,7 @@ class HistoryOutboxWriter(
             currentSessionId = null
             detachingSessionId = null
             attachedServer = null
-            cachedStorageSnapshot = null
-            attemptedStoragePolicy = null
+            clearStatistics()
             // 已結束場次的證據和 session 一起交接，之後接上的 session 記下的證據不會被晚到的撤銷清掉。
             synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
             Triple(worker, managementJob, database).also {
@@ -1264,7 +1296,7 @@ class HistoryOutboxWriter(
      * @param sessionId 發出工作的 session。停用儲存端與套用可用性只在它仍是目前 session 時生效。
      */
     private suspend fun maintain(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, sessionId: Uuid) {
-        attemptedStoragePolicy = null
+        publishForSession(sessionId) { attemptedStoragePolicy = null }
         // 清理可能改動資料庫；先作廢同步紀錄，清理中途失敗或取消時下一次寫入也會重新同步。
         synchronizedRecording = null
         val result = try {
@@ -1284,7 +1316,7 @@ class HistoryOutboxWriter(
                 result.diskAfter.totalBytes,
             )
         }
-        logDiskLimitTransition(result, policy)
+        logDiskLimitTransition(result, policy, sessionId)
         replaceBaseline(activeDatabase)
     }
 
@@ -1301,58 +1333,82 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 清理後歷史記錄因磁碟用量上限而暫停或恢復時，在目前存檔 session 內各記錄一次。
+     * 清理後歷史記錄因磁碟用量上限而暫停或恢復時記錄。[sessionId] 仍是目前 session 時，每次暫停或恢復的狀態變化各記錄一次。
+     *
+     * 暫停狀態只在 [sessionId] 仍是目前 session 時更新；發布時原 session 已失效就不改動也不記錄。認領之後才撤銷的 session，記錄仍屬於原 session。
      *
      * @param result 清理後的可用狀態與磁碟用量。
      * @param policy 這次清理使用的有效保留政策。
+     * @param sessionId 發出清理的 session。
      */
-    private fun logDiskLimitTransition(result: HistoryCleanupResult, policy: HistoryRetentionPolicy) {
-        val session = currentSessionId ?: return
-        when (diskLimitTracker.update(session, result.storageAvailable)) {
+    private fun logDiskLimitTransition(result: HistoryCleanupResult, policy: HistoryRetentionPolicy, sessionId: Uuid) {
+        beforeDiskLimitPublish(sessionId)
+        val transition = synchronized(publication) {
+            if (currentSessionId == sessionId) diskLimitTracker.update(sessionId, result.storageAvailable) else null
+        }
+        when (transition) {
             HistoryDiskLimitTransition.PAUSED -> logger.warn(
-                "History recording paused: disk usage {} bytes exceeds the limit of {} bytes after cleanup; active matches are marked incomplete",
+                "History recording paused: disk usage {} bytes exceeds the limit of {} bytes after cleanup; active matches are marked incomplete (session {})",
                 result.diskAfter.totalBytes,
                 policy.maxDiskBytes,
+                sessionId,
             )
             HistoryDiskLimitTransition.RESUMED -> logger.info(
-                "History recording resumed: disk usage {} bytes is within the limit of {} bytes",
+                "History recording resumed: disk usage {} bytes is within the limit of {} bytes (session {})",
                 result.diskAfter.totalBytes,
                 policy.maxDiskBytes,
+                sessionId,
             )
             null -> Unit
         }
     }
 
     /**
-     * 完整更新共用快照，成功後才輸出一次 session 摘要。
+     * 統計目前用量，[sessionId] 仍是目前 session 時發布到快取。這個 session 的第一份成功統計另外輸出一次啟動摘要。
+     *
+     * - 快取、統計政策、統計時刻與啟動摘要的認領在同一個發布區段內寫入；發布時原 session 已失效就都不寫，也不輸出摘要。
+     * - 認領之後才撤銷的 session，摘要仍屬於原 session。
      *
      * @param activeDatabase 同一 session 的已驗證資料庫。
      * @param policy 查詢時固定的有效政策。
-     * @return 新的用量快照。
+     * @param sessionId 發出統計的 session。
+     * @return 新的用量快照。統計與取消檢查都已完成、但發布時原 session 已失效時照樣回傳，不發布。
      */
-    private suspend fun refreshStorage(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy): HistoryStorageSnapshot {
+    private suspend fun refreshStorage(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, sessionId: Uuid): HistoryStorageSnapshot {
         val snapshot = storageQueryService.read(activeDatabase, policy)
         currentCoroutineContext().ensureActive()
-        cachedStorageSnapshot = snapshot
-        attemptedStoragePolicy = policy
-        storageRefreshMark = TimeSource.Monotonic.markNow()
-        if (!startupStorageLogged) {
+        afterStatisticsRead(sessionId)
+        val firstForSession = publishForSession(sessionId) {
+            cachedStorageSnapshot = snapshot
+            attemptedStoragePolicy = policy
+            storageRefreshMark = TimeSource.Monotonic.markNow()
+            (!startupStorageLogged).also { startupStorageLogged = true }
+        } ?: return snapshot
+        if (firstForSession) {
             if (snapshot.unknownMatchCount > 0) {
                 logger.info(
                     "The history database keeps {} match(es) whose recording cannot be confirmed as complete or ended; " +
-                        "/mahjongcraft history storage shows the details",
+                        "/mahjongcraft history storage shows the details (session {})",
                     snapshot.unknownMatchCount,
+                    sessionId,
                 )
             }
             logger.debug(
-                "History storage initialized: completedMatches={}, activeMatches={}, partialMatches={}, unknownMatches={}, pendingSqlEvents={}, pendingOutboxEvents={}, dbBytes={}, walBytes={}, shmBytes={}, maxDiskBytes={}, maxMatches={}, retentionDuration={}, includeInterrupted={}",
-                snapshot.completedMatchCount, snapshot.activeMatchCount, snapshot.partialMatchCount, snapshot.unknownMatchCount,
+                "History storage initialized: session={}, completedMatches={}, activeMatches={}, partialMatches={}, unknownMatches={}, pendingSqlEvents={}, pendingOutboxEvents={}, dbBytes={}, walBytes={}, shmBytes={}, maxDiskBytes={}, maxMatches={}, retentionDuration={}, includeInterrupted={}",
+                sessionId, snapshot.completedMatchCount, snapshot.activeMatchCount, snapshot.partialMatchCount, snapshot.unknownMatchCount,
                 snapshot.pendingSqlEventCount, snapshot.pendingOutboxEventCount, snapshot.disk.dbBytes, snapshot.disk.walBytes,
                 snapshot.disk.shmBytes, policy.maxDiskBytes, policy.maxMatches, policy.retentionDuration, policy.includeInterruptedMatches,
             )
-            startupStorageLogged = true
         }
         return snapshot
+    }
+
+    /** 清掉統計快取、統計政策、統計時刻與啟動摘要的認領。只在發布鎖內呼叫。 */
+    private fun clearStatistics() {
+        cachedStorageSnapshot = null
+        attemptedStoragePolicy = null
+        storageRefreshMark = TimeSource.Monotonic.markNow()
+        startupStorageLogged = false
     }
 
     /**
@@ -1364,7 +1420,7 @@ class HistoryOutboxWriter(
      */
     private suspend fun refreshStorageSafely(activeDatabase: SqliteHistoryDatabase, policy: HistoryRetentionPolicy, sessionId: Uuid) {
         try {
-            refreshStorage(activeDatabase, policy)
+            refreshStorage(activeDatabase, policy, sessionId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

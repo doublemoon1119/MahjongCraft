@@ -1264,6 +1264,239 @@ class HistoryOutboxWriterTest {
         }
     }
 
+    /**
+     * 管理指令的統計讀完時 session 已被撤銷、下一個 session 正在接上：
+     * - 舊 session 的要求回覆 session 已變更，新 session 的要求回覆忙碌，不帶任何統計快取。
+     * - 舊統計不寫進快取，也不認領啟動摘要，新 session 第一次統計時兩者都還是空的。
+     * - 舊工作離開後，新 session 照常發布自己的統計。
+     */
+    @Test
+    fun `management statistics of a released session stay out of the next session`() = runBlocking<Unit> {
+        val writer = writer(AuthoritativeStateStore())
+        val directory = createTempDirectory("history-management-statistics-")
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val nextSessionView = CompletableDeferred<List<Any?>>()
+        try {
+            assertTrue(writer.attach(directory.resolve("first.sqlite")))
+            val previous = checkNotNull(writer.currentSessionId)
+            assertNotNull(writerField("cachedStorageSnapshot").get(writer))
+            stopBackgroundWriter(writer)
+            writer.afterStatisticsRead = { sessionId ->
+                if (sessionId == previous) {
+                    reached.countDown()
+                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                } else {
+                    nextSessionView.complete(
+                        value = listOf("cachedStorageSnapshot", "startupStorageLogged", "attemptedStoragePolicy", "storageRefreshMark").map { writerField(it).get(writer) },
+                    )
+                }
+            }
+            val stale = async(Dispatchers.Default) { runCatching { writer.storage(previous) } }
+            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            writer.releaseSession()
+            val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
+            val next = awaitNextSession(writer, previous)
+            val handoverMark = writerField("storageRefreshMark").get(writer)
+            assertEquals(HistoryManagementResult.SessionChanged, writer.storage(previous))
+            assertEquals(HistoryManagementResult.Busy(cachedSnapshot = null), writer.storage(next))
+            release.countDown()
+
+            assertRejectedForReleasedSession(withTimeout(5.seconds) { stale.await() })
+            assertEquals(listOf(null, false, null, handoverMark), withTimeout(10.seconds) { nextSessionView.await() })
+            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertNotNull(writerField("cachedStorageSnapshot").get(writer))
+            assertEquals(true, writerField("startupStorageLogged").get(writer))
+            val refreshed = writer.storage(next)
+            assertTrue(refreshed is HistoryManagementResult.Success<*> && refreshed.sessionId == next)
+        } finally {
+            release.countDown()
+            writer.detach()
+        }
+    }
+
+    /** 背景 writer 的週期統計讀完時 session 已被撤銷、下一個 session 已發布：舊統計不寫進快取，也不認領新 session 的啟動摘要。 */
+    @Test
+    fun `background statistics of a released session stay out of the next session`() = runBlocking<Unit> {
+        val writer = writer(AuthoritativeStateStore())
+        val directory = createTempDirectory("history-background-statistics-")
+        val reads = AtomicInteger()
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val nextSessionView = CompletableDeferred<List<Any?>>()
+        val first = AtomicReference<Uuid?>(null)
+        // 第一個 session 的第一次統計是接上時的啟動統計，第二次是背景 writer 第一輪維護後的統計。
+        writer.afterStatisticsRead = { sessionId ->
+            first.compareAndSet(null, sessionId)
+            if (sessionId == first.get()) {
+                if (reads.incrementAndGet() == 2) {
+                    reached.countDown()
+                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                }
+            } else {
+                nextSessionView.complete(value = listOf("cachedStorageSnapshot", "startupStorageLogged").map { writerField(it).get(writer) })
+            }
+        }
+        try {
+            assertTrue(writer.attach(directory.resolve("first.sqlite")))
+            val previous = checkNotNull(writer.currentSessionId)
+            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            writer.releaseSession()
+            val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
+            awaitNextSession(writer, previous)
+            release.countDown()
+
+            assertEquals(listOf(null, false), withTimeout(10.seconds) { nextSessionView.await() })
+            assertTrue(withTimeout(10.seconds) { attaching.await() })
+        } finally {
+            release.countDown()
+            writer.detach()
+        }
+    }
+
+    /** 啟動對帳的統計讀完時 session 已被撤銷：接上失敗，統計快取與啟動摘要都不留下，下一個 session 照常認領自己的啟動摘要。 */
+    @Test
+    fun `startup statistics of a released session are not published`() = runBlocking<Unit> {
+        val writer = writer(AuthoritativeStateStore())
+        val directory = createTempDirectory("history-startup-statistics-")
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val armed = AtomicBoolean(true)
+        writer.afterStatisticsRead = {
+            if (armed.getAndSet(false)) {
+                reached.countDown()
+                assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            }
+        }
+        try {
+            val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("first.sqlite")) }
+            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            writer.releaseSession()
+            release.countDown()
+
+            assertFalse(withTimeout(10.seconds) { attaching.await() })
+            assertNull(writerField("cachedStorageSnapshot").get(writer))
+            assertEquals(false, writerField("startupStorageLogged").get(writer))
+            assertTrue(writer.attach(directory.resolve("second.sqlite")))
+            assertNotNull(writerField("cachedStorageSnapshot").get(writer))
+            assertEquals(true, writerField("startupStorageLogged").get(writer))
+        } finally {
+            release.countDown()
+            writer.detach()
+        }
+    }
+
+    /**
+     * 手動清理結果發布前 session 已被撤銷、下一個 session 已發布：舊結果超過磁碟上限也不改變磁碟上限的暫停狀態，
+     * 下一個 session 第一次更新時看到的仍是撤銷前的狀態。
+     */
+    @Test
+    fun `a cleanup result of a released session leaves the disk limit state alone`() = runBlocking<Unit> {
+        val coordinator = HistoryRetentionCoordinator()
+        val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
+        val directory = createTempDirectory("history-disk-limit-")
+        val tracker = writerField("diskLimitTracker").get(writer)
+        val trackerSession = HistoryDiskLimitTracker::class.java.getDeclaredField("sessionId").apply { isAccessible = true }
+        val trackerPaused = HistoryDiskLimitTracker::class.java.getDeclaredField("paused").apply { isAccessible = true }
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val nextSessionView = CompletableDeferred<Pair<Any?, Any?>>()
+        try {
+            assertTrue(writer.attach(directory.resolve("first.sqlite")))
+            val previous = checkNotNull(writer.currentSessionId)
+            stopBackgroundWriter(writer)
+            assertEquals(previous to false, trackerSession.get(tracker) to trackerPaused.get(tracker))
+            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy().copy(maxDiskBytes = 1))
+            writer.beforeDiskLimitPublish = { sessionId ->
+                if (sessionId == previous) {
+                    reached.countDown()
+                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                } else {
+                    nextSessionView.complete(trackerSession.get(tracker) to trackerPaused.get(tracker))
+                }
+            }
+            val stale = async(Dispatchers.Default) { runCatching { writer.runCleanup(previous) } }
+            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            writer.releaseSession()
+            val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
+            awaitNextSession(writer, previous)
+            release.countDown()
+
+            assertRejectedForReleasedSession(withTimeout(5.seconds) { stale.await() })
+            assertEquals(previous to false, withTimeout(10.seconds) { nextSessionView.await() })
+            assertTrue(withTimeout(10.seconds) { attaching.await() })
+        } finally {
+            release.countDown()
+            writer.detach()
+        }
+    }
+
+    /** detach 接管後、最後寫入還在等保留政策的鎖時，沒有 session 的管理要求回覆未連線，不帶已接管 session 的統計快取。 */
+    @Test
+    fun `management requests after detach takes over carry no statistics`() = runBlocking<Unit> {
+        val coordinator = HistoryRetentionCoordinator()
+        val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
+        assertTrue(writer.attach(createTempDirectory("history-detach-statistics-").resolve("history.sqlite")))
+        assertNotNull(writerField("cachedStorageSnapshot").get(writer))
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.Default) {
+            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                holding.complete(Unit)
+                release.await()
+                true
+            }
+        }
+        try {
+            withTimeout(5.seconds) { holding.await() }
+            val detaching = async(Dispatchers.Default) { writer.detach() }
+            withTimeout(5.seconds) { while (writer.currentSessionId != null) delay(10.milliseconds) }
+
+            assertEquals(HistoryManagementResult.Disconnected(cachedSnapshot = null), writer.storage())
+            assertNull(writerField("cachedStorageSnapshot").get(writer))
+            release.complete(Unit)
+            withTimeout(10.seconds) { detaching.await() }
+        } finally {
+            release.complete(Unit)
+            holder.join()
+            writer.detach()
+        }
+    }
+
+    /** 管理工作在 session 被撤銷後才失敗：回覆 session 已變更而不是失敗，錯誤也不留到下一個 session 的狀態。 */
+    @Test
+    fun `a management failure after a handover is not reported to the next session`() = runBlocking<Unit> {
+        val writer = writer(AuthoritativeStateStore())
+        val directory = createTempDirectory("history-management-failure-")
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        try {
+            assertTrue(writer.attach(directory.resolve("first.sqlite")))
+            val previous = checkNotNull(writer.currentSessionId)
+            stopBackgroundWriter(writer)
+            writer.afterStatisticsRead = { sessionId ->
+                if (sessionId == previous) {
+                    reached.countDown()
+                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    error(PREVIOUS_ARCHIVE_ERROR)
+                }
+            }
+            val stale = async(Dispatchers.Default) { writer.storage(previous) }
+            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            writer.releaseSession()
+            val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
+            awaitNextSession(writer, previous)
+            release.countDown()
+
+            assertEquals(HistoryManagementResult.SessionChanged, withTimeout(5.seconds) { stale.await() })
+            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertNull(writer.status().lastError)
+        } finally {
+            release.countDown()
+            writer.detach()
+        }
+    }
+
     /** 正常 detach 的最後寫入仍會確認：只有最後寫入看得到的事件寫進資料庫，並從權威待寫佇列移除。 */
     @Test
     fun `the last write while detaching acknowledges its batch`() = runBlocking<Unit> {
@@ -1441,6 +1674,47 @@ class HistoryOutboxWriterTest {
         assertEquals(before, synchronizations.get())
     }
 
+    /**
+     * 等下一個 session 發布身分。
+     *
+     * @param writer 受測的 writer。
+     * @param previous 已撤銷的 session。
+     * @return 下一個 session 的識別碼。
+     */
+    private suspend fun awaitNextSession(writer: HistoryOutboxWriter, previous: Uuid): Uuid = withTimeout(5.seconds) {
+        var current = writer.currentSessionId
+        while (current == null || current == previous) {
+            delay(10.milliseconds)
+            current = writer.currentSessionId
+        }
+        current
+    }
+
+    /**
+     * 停掉目前 session 的背景 writer，之後只有測試發起的管理操作會走到統計與磁碟上限的停點。
+     *
+     * @param writer 已接上 session 的 writer。
+     */
+    private suspend fun stopBackgroundWriter(writer: HistoryOutboxWriter) {
+        (writerField("worker").get(writer) as Job).cancelAndJoin()
+    }
+
+    /**
+     * 撤銷後才完成的管理操作只會回覆 session 已變更，或因撤銷而被取消。
+     *
+     * @param outcome 舊 session 的管理操作結果。
+     */
+    private fun assertRejectedForReleasedSession(outcome: Result<HistoryManagementResult<*>>) {
+        val failure = outcome.exceptionOrNull()
+        if (failure == null) {
+            assertEquals(HistoryManagementResult.SessionChanged, outcome.getOrNull())
+        } else {
+            assertTrue(failure is CancellationException, "Unexpected failure: $failure")
+        }
+    }
+
+    private fun writerField(name: String) = HistoryOutboxWriter::class.java.getDeclaredField(name).apply { isAccessible = true }
+
     private fun assertDisconnectedWithoutDiagnostics(status: HistoryWriterStatus) {
         assertFalse(status.databaseConnected)
         assertEquals(0, status.knownGapCount)
@@ -1525,6 +1799,7 @@ class HistoryOutboxWriterTest {
 
     private companion object {
         const val PREVIOUS_ARCHIVE_ERROR = "previous session archive error"
+        const val HOOK_TIMEOUT_SECONDS = 30L
         const val PARTIAL_CONFIG_DISABLED = "PARTIAL_CONFIG_DISABLED"
         const val PARTIAL_EXTERNALLY_MODIFIED = "PARTIAL_EXTERNALLY_MODIFIED"
     }
