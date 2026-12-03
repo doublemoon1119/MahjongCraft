@@ -65,7 +65,7 @@ class MatchSeedConfidentialityTest {
      * @param game 要保存的對局。
      * @return 存檔 JSON 文字。
      */
-    private fun runtimeStateJson(game: Game): String = persistenceJson.encodeToString(GameRuntimeStatePersistenceDto.serializer(), game.toRuntimeStatePersistenceDto())
+    private fun runtimeStateJson(game: Game): String = persistenceJson.encodeToString(GameRuntimeStatePersistenceDto.serializer(), game.toRuntimeStatePersistenceDto(bundledPersistenceRegistries()))
 
     /**
      * 列出種子可能出現的文字形式：十六進位大小寫、Base64 與逐位元組的數字列表。

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -245,6 +246,37 @@ class GameDecisionTimerManagerTest {
         assertEquals(0.milliseconds, updatedGame.remainingReserveByPlayerId.getValue(playerId))
         assertEquals(setOf(playerId), updatedGame.forcedAutoPlayPlayerIds)
         assertTrue(fixtures.manager.claimTimedOutDecisions().isEmpty())
+    }
+
+    /**
+     * 驗證等待續打的和牌呈現時，逾時不被認領，也不改變對局；校正會移除計時器。等待移除後的校正重新給完整時間，不沿用等待前的計時。
+     */
+    @Test
+    fun `a continuation wait neither times out nor carries the earlier timer`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.ruleDecisionGame(playerId)
+        val base = game.flowConfig.ruleDecision!!.base
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        val waiting = game.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 1L))
+        fixtures.repository.setGame(waiting)
+        fixtures.clock.now = base + 1_000.milliseconds
+
+        assertTrue(fixtures.manager.claimTimedOutDecisions().isEmpty())
+        assertEquals(waiting, fixtures.repository.getGame(game.id))
+        fixtures.manager.reconcile(game.id)
+        assertTrue(fixtures.manager.getStatuses(game.id).isEmpty())
+
+        fixtures.repository.setGame(game.copy(remainingReserveByPlayerId = fixtures.repository.getGame(game.id)!!.remainingReserveByPlayerId))
+        fixtures.manager.reconcile(game.id)
+        fixtures.clock.now += base - 1_000.milliseconds
+        assertTrue(fixtures.manager.claimTimedOutDecisions().isEmpty())
+        fixtures.clock.now += 2_000.milliseconds
+        assertEquals(
+            expected = listOf(TimedOutPlayerDecision(game.id, playerId, PlayerDecisionPhase.RULE_DECISION)),
+            actual = fixtures.manager.claimTimedOutDecisions(),
+        )
     }
 
     /**

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
@@ -74,7 +75,12 @@ class AuthoritativeStatePersistenceCodec(
                 exhaustiveDrawReasonRegistry = registries.exhaustiveDrawReasons,
                 extensionGameActionRegistry = registries.extensionGameActions,
                 componentRegistry = registries.components,
-            ).also { games -> games.values.forEach { componentValidator.validate(it.tableState) } },
+            ).also { games ->
+                games.values.forEach { game ->
+                    componentValidator.validate(game.tableState)
+                    (game.pendingTransition as? PendingGameTransition.ConcludeRound)?.let { componentValidator.validate(it.previousTableState) }
+                }
+            },
             historyRecordingState = state.toHistoryRecordingState(registries, skippedHistoryEventReporter),
         )
     }

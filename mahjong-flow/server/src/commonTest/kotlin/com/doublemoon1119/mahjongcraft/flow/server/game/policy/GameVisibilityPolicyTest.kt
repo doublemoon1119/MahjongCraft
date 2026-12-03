@@ -2,6 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
@@ -72,6 +77,24 @@ import kotlin.uuid.Uuid
 
 /** [GameVisibilityPolicyImpl] 的觀看權限與手牌可見範圍測試。 */
 class GameVisibilityPolicyTest {
+    /** 驗證等待續打的和牌呈現時，即使續打的規則選擇已開啟，參與者也還看不到可作答的選擇。 */
+    @Test
+    fun `a rule decision is hidden while a continuing win waits for its presentation`() {
+        val playerId = Uuid.random()
+        val window = PendingRuleDecision.open(
+            step = RuleDecisionStep(stepId = "test:continue", stepIndex = 0, inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation)),
+            timing = RuleDecisionTiming.WIN_CONTINUES,
+        )
+        val game = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId))),
+            flowConfig = GameFlowConfig(),
+            pendingRuleDecision = window,
+        )
+
+        assertNotNull(policy.ruleDecisionSnapshotFor(game, playerId))
+        assertNull(policy.ruleDecisionSnapshotFor(game.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 1L)), playerId))
+    }
+
     /** 使用內建規則建立快照的受測政策。 */
     private val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
 

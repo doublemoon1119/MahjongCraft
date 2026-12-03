@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -51,12 +50,10 @@ class AutomaticDecisionDriverTest {
     /** 啟用不吃碰槓且只剩鳴牌或放過時，立即經共用 mapper 提交放過。 */
     @Test
     fun `test decline calls maps automatic pass through reaction context`() = runTest {
-        val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val contextResolver = PlayerActionContextResolver()
         val evaluator = AutomaticDecisionEvaluator(moduleRegistry, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver)
         val driver = AutomaticDecisionDriver(
-            gameRepository = repository,
             evaluator = evaluator,
             commandMapper = GameActionCommandMapper(ExtensionGameActionCommandFactoryRegistry()),
             actionContextResolver = contextResolver,
@@ -75,17 +72,15 @@ class AutomaticDecisionDriverTest {
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, discarded.id, setOf(respondent.id), ronPlayerIds = setOf(respondent.id), id = Uuid.random()),
         )
-        repository.setGame(
-            game = Game(
-                tableState = state,
-                flowConfig = GameFlowConfig(),
-                enabledAutomaticControlIdsByPlayerId = mapOf(
-                    pair = respondent.id to setOf(BuiltInAutomaticControlIds.DECLINE_CALLS),
-                ),
+        val game = Game(
+            tableState = state,
+            flowConfig = GameFlowConfig(),
+            enabledAutomaticControlIdsByPlayerId = mapOf(
+                pair = respondent.id to setOf(BuiltInAutomaticControlIds.DECLINE_CALLS),
             ),
         )
 
-        val result = driver.resolveNextAction(state.id)
+        val result = driver.resolveNextAction(game)
 
         assertEquals(respondent.id to GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(state.pendingReaction).id), result)
     }
@@ -116,7 +111,7 @@ class AutomaticDecisionDriverTest {
 
         assertEquals(
             expected = winner.id to GameCommand.RespondToDiscard(GameAction.Ron(winningTile.id), checkNotNull(state.pendingReaction).id),
-            actual = driver.resolveNextAction(state.id),
+            actual = driver.resolveNextAction(),
         )
     }
 
@@ -140,7 +135,7 @@ class AutomaticDecisionDriverTest {
             enabledControlIds = mapOf(winner.id to setOf(BuiltInAutomaticControlIds.AUTO_WIN)),
         )
 
-        assertEquals(winner.id to GameCommand.Tsumo, driver.resolveNextAction(state.id))
+        assertEquals(winner.id to GameCommand.Tsumo, driver.resolveNextAction())
     }
 
     /** 啟用自動摸切且剛摸到的牌沒有任何特殊選項時，立即打出那一張。 */
@@ -159,7 +154,7 @@ class AutomaticDecisionDriverTest {
             enabledControlIds = mapOf(player.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
         )
 
-        assertEquals(player.id to GameCommand.Discard(drawn.id), driver.resolveNextAction(state.id))
+        assertEquals(player.id to GameCommand.Discard(drawn.id), driver.resolveNextAction())
     }
 
     /** 剛摸到的牌可以宣告暗槓時，自動摸切必須讓玩家自己決定。 */
@@ -179,7 +174,7 @@ class AutomaticDecisionDriverTest {
             enabledControlIds = mapOf(player.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
         )
 
-        assertNull(driver.resolveNextAction(state.id))
+        assertNull(driver.resolveNextAction())
     }
 
     /** 只啟用不吃碰槓時，同一張牌仍可榮和，因此不得自動放過。 */
@@ -206,7 +201,7 @@ class AutomaticDecisionDriverTest {
             enabledControlIds = mapOf(winner.id to setOf(BuiltInAutomaticControlIds.DECLINE_CALLS)),
         )
 
-        assertNull(driver.resolveNextAction(state.id))
+        assertNull(driver.resolveNextAction())
     }
 
     /** 單騎聽二條的門前手牌：中中中提供役牌役。 */
@@ -239,29 +234,38 @@ class AutomaticDecisionDriverTest {
     /**
      * 以指定桌況與啟用控制建立自動決策解析器。
      *
-     * @param state 欲保存於測試資料倉庫的桌況。
+     * @param state 對局的桌況。
      * @param enabledControlIds 各玩家啟用的自動操作識別碼。
-     * @return 使用正式規則與測試資料倉庫的解析器。
+     * @return 對這個對局使用正式規則的解析器。
      */
     private fun createDriver(
         state: TableState,
         enabledControlIds: Map<Uuid, Set<String>>,
-    ): AutomaticDecisionDriver {
-        val repository = FakeGameRepository()
+    ): DriverForGame {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val contextResolver = PlayerActionContextResolver()
-        repository.setGame(
+        return DriverForGame(
+            driver = AutomaticDecisionDriver(
+                evaluator = AutomaticDecisionEvaluator(moduleRegistry, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver),
+                commandMapper = GameActionCommandMapper(ExtensionGameActionCommandFactoryRegistry()),
+                actionContextResolver = contextResolver,
+            ),
             game = Game(
                 tableState = state,
                 flowConfig = GameFlowConfig(),
                 enabledAutomaticControlIdsByPlayerId = enabledControlIds,
             ),
         )
-        return AutomaticDecisionDriver(
-            gameRepository = repository,
-            evaluator = AutomaticDecisionEvaluator(moduleRegistry, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver),
-            commandMapper = GameActionCommandMapper(ExtensionGameActionCommandFactoryRegistry()),
-            actionContextResolver = contextResolver,
-        )
+    }
+
+    /**
+     * 對固定對局解析自動決策的解析器。
+     *
+     * @property driver 受測解析器。
+     * @property game 要解析的對局。
+     */
+    private class DriverForGame(private val driver: AutomaticDecisionDriver, private val game: Game) {
+        /** @return 這個對局下一個可立即執行的自動決策。 */
+        fun resolveNextAction(): Pair<Uuid, GameCommand>? = driver.resolveNextAction(game)
     }
 }

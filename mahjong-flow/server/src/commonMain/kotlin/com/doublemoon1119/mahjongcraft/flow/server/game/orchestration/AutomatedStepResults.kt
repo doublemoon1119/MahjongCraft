@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import kotlin.uuid.Uuid
 
 // GameFlowCoordinator 自動推進三段之間傳遞的結果型別。
 
@@ -33,6 +35,15 @@ internal sealed interface PreparedStep : PreparationResult {
      */
     data class Compute(val request: AutomatedDecisionRequest, val stepStart: Game, val stepBefore: Game) : PreparedStep
 }
+
+/**
+ * 伺服器替真人執行的一個命令。
+ *
+ * @property playerId 被代為操作的真人。
+ * @property command 要執行的命令。
+ * @property forced 真人已耗盡思考時間、由伺服器代打時為 true；依真人本局自動設定執行時為 false。
+ */
+internal data class HumanAction(val playerId: Uuid, val command: GameCommand, val forced: Boolean)
 
 /** 待計算的 AI 請求。 */
 internal sealed interface AutomatedDecisionRequest {

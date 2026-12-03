@@ -1,28 +1,34 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import kotlin.uuid.Uuid
 
 /**
  * 在一筆寫入中排定本局收尾的下一步，並開啟該時間點的規則選擇。規則不需要選擇時同樣排定。
  *
- * 只處理與讀到時同一局、仍掛著 [Step.expected] 且沒有開著選擇視窗的對局；[Step.requiresRoundInProgress] 的步驟另外要求
- * 本局尚未結束。其餘情況不改變對局。
+ * 只處理 [Step.isCurrent] 認可、仍掛著 [Step.expects] 接受的待完成流程且沒有開著選擇視窗的對局；[Step.requiresRoundInProgress] 的步驟
+ * 另外要求本局尚未結束。其餘情況不改變對局。
  *
  * @property gameRepository 讀取與更新權威遊戲。
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
  * @property snapshotSynchronizer 開啟規則選擇後更新觀看者快照。只排定時不同步，由之後執行排定步驟的寫入同步。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局為基準中止它。
+ * @property failurePolicy 判斷開窗時規則丟出的失敗能否當成違反契約處理。
  */
 class ScheduleRoundConclusionStepUseCase(
     private val gameRepository: GameRepository,
@@ -30,75 +36,107 @@ class ScheduleRoundConclusionStepUseCase(
     private val resolverRegistry: RuleDecisionResolverRegistry,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val abortGameHandler: GameAbortHandler,
+    private val failurePolicy: ExtensionFailurePolicy,
 ) {
     /**
      * 排定 [step] 並開啟對應的規則選擇。
      *
-     * 開窗時規則違反契約：不寫入，以交易讀到的對局中止這一場，只處理一次。
+     * 開窗時規則違反契約（包括丟出可隔離的失敗）：不寫入，以交易讀到的對局中止這一場，只處理一次。取消與不可隔離的錯誤原樣傳出。
      *
-     * @param round 決定進行這一步時讀到的對局，只用它的場地、場次、局序與開局世代辨認同一局。
-     * @param step 要排定的步驟。
+     * @param gameId 要排定的對局。
+     * @param step 要排定的步驟，也決定哪些對局仍是同一個局面。
      * @return 這次排定的結果。
      */
-    suspend operator fun invoke(round: Game, step: Step): Result {
+    suspend operator fun invoke(gameId: Uuid, step: Step): Result {
         var basis: Game? = null
         val result = try {
             gameRepository.updateGame(
-                gameId = round.id,
+                gameId = gameId,
                 history = { _, _, update -> update.historyDrafts },
             ) { game ->
                 val applicable = game != null &&
-                    game.isSameRoundAs(round) &&
-                    game.pendingTransition == step.expected &&
+                    step.isCurrent(game) &&
+                    step.expects(game.pendingTransition) &&
                     game.pendingRuleDecision == null &&
                     (!step.requiresRoundInProgress || game.tableState.turnPhase !is TurnPhase.RoundOver)
                 if (!applicable) return@updateGame game to Update(Result.NotApplicable, emptyList())
                 basis = game
                 val scheduled = game.copy(pendingTransition = step.scheduled)
-                val opened = RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
-                val outcome = if (opened.game.pendingRuleDecision != null) Result.Opened else Result.Scheduled
+                val opened = failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening the ${step.timing} rule decision failed" }) {
+                    RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
+                }
+                // 排定一定改變待完成流程，這筆寫入提交後的決策修訂是下一個。
+                val outcome = if (opened.game.pendingRuleDecision != null) Result.Opened else Result.Scheduled(opened.game.copy(decisionRevision = game.nextDecisionRevision()))
                 opened.game to Update(outcome, opened.historyDrafts)
             }
         } catch (violation: RuleContractViolationException) {
             val readGame = checkNotNull(basis) { "A rule decision is opened only after reading the game" }
             return if (abortGameHandler.abortAfterFailure(readGame, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.NotApplicable
         }
-        if (result.outcome == Result.Opened) snapshotSynchronizer.syncAll(round.id)
+        if (result.outcome == Result.Opened) snapshotSynchronizer.syncAll(gameId)
         return result.outcome
     }
 
     /**
      * 本局收尾中由這個用例排定的步驟。
      *
-     * @property expected 排定前必須掛著的待完成流程。沒有時為 null。
      * @property scheduled 排定的待完成流程。
      * @property timing 同一筆寫入中開啟規則選擇的時間點。
      * @property requiresRoundInProgress 本局必須尚未結束才能排定。
      */
-    enum class Step(
-        val expected: PendingGameTransition?,
-        val scheduled: PendingGameTransition,
-        val timing: RuleDecisionTiming,
-        val requiresRoundInProgress: Boolean,
-    ) {
+    sealed interface Step {
+        val scheduled: PendingGameTransition
+        val timing: RuleDecisionTiming
+        val requiresRoundInProgress: Boolean
+
+        /**
+         * 判斷 [game] 是否仍是決定進行這一步時的同一個局面。
+         *
+         * @param game 交易讀到的對局。
+         * @return 仍是同一個局面時為 true。
+         */
+        fun isCurrent(game: Game): Boolean
+
+        /**
+         * 判斷對局目前掛著的待完成流程是否就是這一步要接手的。
+         *
+         * @param pending 對局目前掛著的待完成流程。沒有時為 null。
+         * @return 可以排定這一步時為 true。
+         */
+        fun expects(pending: PendingGameTransition?): Boolean
+
         /**
          * 牌山摸盡、本局沒有以其他方式結束時排定一般流局結算，先開啟結算前的規則選擇。
-         * 沒有開啟選擇時呼叫端接著結算。
+         * 沒有開啟選擇時呼叫端接著結算。要求對局仍是 [basis] 的局面、目前沒有待完成流程，而且本局尚無結算摘要。
+         *
+         * @property basis 發現牌山摸盡的交易讀到的局與決策修訂。
          */
-        EXHAUSTIVE_DRAW_SETTLEMENT(
-            expected = null,
-            scheduled = PendingGameTransition.SettleExhaustiveDraw,
-            timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW,
-            requiresRoundInProgress = true,
-        ),
+        data class ExhaustiveDrawSettlement(val basis: RoundDecisionBasis) : Step {
+            override val scheduled: PendingGameTransition = PendingGameTransition.SettleExhaustiveDraw
+            override val timing: RuleDecisionTiming = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW
+            override val requiresRoundInProgress: Boolean = true
 
-        /** 本局已結算時排定換局，先開啟本局結算後的規則選擇。換局等呈現結束後才進行。 */
-        ROUND_CHANGE(
-            expected = PendingGameTransition.BeginRoundEndDecision,
-            scheduled = PendingGameTransition.AdvanceRound,
-            timing = RuleDecisionTiming.ROUND_END,
-            requiresRoundInProgress = false,
-        ),
+            override fun isCurrent(game: Game): Boolean = basis.matches(game) && game.roundCompletion == null
+
+            override fun expects(pending: PendingGameTransition?): Boolean = pending == null
+        }
+
+        /**
+         * 本局已結算時排定換局，先開啟本局結算後的規則選擇。換局等呈現結束後才進行。要求與 [round] 同一局，且目前掛著的
+         * 正是 [transition]。
+         *
+         * @property round 讀到 [transition] 時的對局，只用它的場地、場次、局序與開局世代辨認同一局。
+         * @property transition 這一步要接手的本局結算後待完成流程。
+         */
+        data class RoundChange(val round: Game, val transition: PendingGameTransition.BeginRoundEndDecision) : Step {
+            override val scheduled: PendingGameTransition = PendingGameTransition.AdvanceRound
+            override val timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_END
+            override val requiresRoundInProgress: Boolean = false
+
+            override fun isCurrent(game: Game): Boolean = game.isSameRoundAs(round)
+
+            override fun expects(pending: PendingGameTransition?): Boolean = pending == transition
+        }
     }
 
     /** 排定的結果。 */
@@ -106,13 +144,17 @@ class ScheduleRoundConclusionStepUseCase(
         /** 排定了步驟，並開啟了規則選擇。步驟在選擇關閉後才接續。 */
         data object Opened : Result
 
-        /** 規則不需要選擇，直接排定了步驟。 */
-        data object Scheduled : Result
+        /**
+         * 規則不需要選擇，直接排定了步驟。
+         *
+         * @property game 這筆寫入提交的對局，決策修訂是提交後的值。
+         */
+        data class Scheduled(val game: Game) : Result
 
         /**
          * 沒有改變對局，例如：
          *
-         * - 對局已不存在，或已換局、換場。
+         * - 對局已不存在，或已換局、換場，或已不是步驟認可的局面。
          * - 沒有掛著預期的待完成流程，或仍有選擇視窗開著。
          * - 步驟要求本局尚未結束，但本局已以其他方式結束。
          * - 開窗時規則違反契約，但這一場在讀到之後已改變或已結束，沒有中止。對局沒有寫入，之後的摸牌或接續

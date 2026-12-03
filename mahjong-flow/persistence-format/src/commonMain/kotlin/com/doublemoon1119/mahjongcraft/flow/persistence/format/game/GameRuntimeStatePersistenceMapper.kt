@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.room.toPersistenceDto
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -11,9 +12,10 @@ import kotlin.uuid.Uuid
 /**
  * 將 [Game] 的 runtime 狀態轉換成 persistence DTO。
  *
+ * @param registries 保存待完成流程所帶桌況時使用的持久化註冊表集合。
  * @return 轉換後的結果。
  */
-fun Game.toRuntimeStatePersistenceDto(): GameRuntimeStatePersistenceDto = GameRuntimeStatePersistenceDto(
+fun Game.toRuntimeStatePersistenceDto(registries: PersistenceRegistries): GameRuntimeStatePersistenceDto = GameRuntimeStatePersistenceDto(
     remainingReserveByPlayerId = remainingReserveByPlayerId.mapKeys { (playerId, _) -> playerId.toString() },
     forcedAutoPlayPlayerIds = forcedAutoPlayPlayerIds.mapTo(mutableSetOf(), Uuid::toString),
     enabledAutomaticControlIdsByPlayerId = enabledAutomaticControlIdsByPlayerId.mapKeys { (playerId, _) ->
@@ -21,7 +23,15 @@ fun Game.toRuntimeStatePersistenceDto(): GameRuntimeStatePersistenceDto = GameRu
     },
     automaticControlRevision = automaticControlRevision,
     isMatchOver = isMatchOver,
-    pendingTransition = pendingTransition?.toPersistenceDto(),
+    pendingTransition = pendingTransition?.toPersistenceDto { state ->
+        state.toPersistenceDto(
+            ruleConfigRegistry = registries.ruleConfigs,
+            discardPileRegistry = registries.discardPiles,
+            exhaustiveDrawReasonRegistry = registries.exhaustiveDrawReasons,
+            extensionGameActionRegistry = registries.extensionGameActions,
+            componentRegistry = registries.components,
+        )
+    },
     roundCompletion = roundCompletion?.toPersistenceDto(),
     matchEndReasonId = matchEndReasonId,
     pendingRuleDecision = pendingRuleDecision?.toPersistenceDto(),

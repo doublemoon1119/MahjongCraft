@@ -3,6 +3,9 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -33,7 +36,10 @@ interface GameRepository {
     suspend fun getTableState(gameId: Uuid): TableState?
 
     /**
-     * 設置或更新遊戲桌狀態。
+     * 直接設置或更新遊戲桌狀態，用於建立測試局面。
+     *
+     * - 不替本局收尾掛上待完成流程，也不檢查它們。
+     * - 局序改變時移除屬於舊局、帶實例的本局收尾待完成流程。
      *
      * @param state 要管理的狀態物件。
      */
@@ -59,12 +65,36 @@ interface GameRepository {
      * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除。回傳遊戲的
      *   [Game.decisionRevision] 不採用，由提交時指定，只差這個值的遊戲視為沒有改變。
      * @return [block] 計算出的結果。
+     * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，見 [updateGameConcluding]。
      */
     suspend fun <T> updateGame(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): T
+    ): T = updateGameConcluding(gameId = gameId, history = history, block = block).result
+
+    /**
+     * 同 [updateGame]，另外回傳這筆寫入新掛上的本局收尾待完成流程。
+     *
+     * 採用候選之前、建立事實之前，替結束本局的寫入掛上收尾待完成流程並檢查其合法性。寫入被採用且新掛上帶實例的待完成流程時：
+     *
+     * - 協程情境有這個場地的 [RoundConclusionClaimScope] 時，在交易內、通知其他接收者之前登記給它。
+     * - 回傳這次的憑據。
+     *
+     * @param T 呼叫端自訂的回傳型別。
+     * @param gameId 欲更新的遊戲唯一識別碼。
+     * @param history 同 [updateGame]。事實看到的是已掛上待完成流程的對局。
+     * @param source 這筆寫入的來源，決定登記時的摘要檢查。
+     * @param block 同 [updateGame]。
+     * @return [block] 的結果與憑據。
+     * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，整筆不寫入。
+     */
+    suspend fun <T> updateGameConcluding(
+        gameId: Uuid,
+        history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
+        block: suspend (Game?) -> Pair<Game?, T>,
+    ): ConcludingWrite<T>
 
     /**
      * 以原子方式讀取並更新指定遊戲的桌況，確保「讀取現況、驗證業務規則、寫回」整個流程不被其他並發呼叫插入。
@@ -79,12 +109,28 @@ interface GameRepository {
      * @param block 根據目前的桌況（不存在時為 null）計算「欲寫入的新狀態」與「回傳給呼叫端的結果」。
      *              回傳的桌況為 null 時代表該遊戲應被移除。若無需變更，回傳原本傳入的桌況即可（等同無操作）。
      * @return [block] 計算出的結果。
+     * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，見 [updateGameConcluding]。
      */
     suspend fun <T> update(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): T
+    ): T = updateConcluding(gameId, history, block).result
+
+    /**
+     * 同 [update]，另外回傳這筆寫入新掛上的本局收尾待完成流程，見 [updateGameConcluding]。
+     *
+     * @param T 呼叫端自訂的回傳型別。
+     * @param gameId 欲更新的遊戲唯一識別碼。
+     * @param history 同 [update]。
+     * @param block 同 [update]。
+     * @return [block] 的結果與憑據。
+     */
+    suspend fun <T> updateConcluding(
+        gameId: Uuid,
+        history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        block: suspend (TableState?) -> Pair<TableState?, T>,
+    ): ConcludingWrite<T>
 
     /**
      * 只在 [gameId] 的權威遊戲仍是 [expectedGame] 時讓 [command] 寫入這一局。

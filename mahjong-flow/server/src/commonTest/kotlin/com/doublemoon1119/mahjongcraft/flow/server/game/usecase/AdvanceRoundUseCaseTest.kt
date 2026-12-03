@@ -201,7 +201,7 @@ class AdvanceRoundUseCaseTest {
         val scheduled = checkNotNull(fixtures.gameRepo.peekGame(gameId))
         val cases = listOf(
             "no pending round change" to (scheduled.copy(pendingTransition = null) to scheduled.copy(pendingTransition = null)),
-            "round end still pending" to (scheduled.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision) to scheduled),
+            "round end still pending" to (scheduled.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 1L)) to scheduled),
             "next round" to (scheduled to scheduled.copy(tableState = table.copy(roundSerial = table.roundSerial + 1))),
             "next opening" to (scheduled to scheduled.copy(openingGeneration = scheduled.openingGeneration + 1L)),
             "another match" to (scheduled to scheduled.copy(matchId = Uuid.random())),

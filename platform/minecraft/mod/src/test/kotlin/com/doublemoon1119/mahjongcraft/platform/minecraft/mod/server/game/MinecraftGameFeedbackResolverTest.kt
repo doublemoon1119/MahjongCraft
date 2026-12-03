@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import kotlin.test.Test
@@ -12,9 +13,18 @@ class MinecraftGameFeedbackResolverTest {
     /** 牌摸完的回饋帶著這局的規則，讓提示能用規則自己的牌堆說法。 */
     @Test
     fun `wall exhausted feedback carries the rule of the match`() {
+        val gameId = Uuid.random()
+        val basis = RoundDecisionBasis(
+            gameId = gameId,
+            matchId = Uuid.random(),
+            roundSerial = 1,
+            openingGeneration = 1L,
+            decisionRevision = 1L,
+        )
+
         assertEquals(
             expected = MinecraftPlayerFeedback.WallExhausted(BuiltInRuleModuleIds.RIICHI),
-            actual = MinecraftGameFeedbackResolver.actionError(GameError.WallExhausted(Uuid.random()), BuiltInRuleModuleIds.RIICHI),
+            actual = MinecraftGameFeedbackResolver.actionError(GameError.WallExhausted(gameId, basis), BuiltInRuleModuleIds.RIICHI),
         )
     }
 }

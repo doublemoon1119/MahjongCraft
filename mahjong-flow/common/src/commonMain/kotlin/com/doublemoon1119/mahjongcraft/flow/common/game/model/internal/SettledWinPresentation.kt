@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model.internal
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import kotlin.uuid.Uuid
 /**
@@ -9,7 +8,7 @@ import kotlin.uuid.Uuid
  *
  * 1. `DeclareTsumoUseCase`／`RespondToDiscardUseCase`／`RespondToRobbingUseCase` 建構後交給
  *    `WinPresentationHandoff` 暫存，不直接發布。
- * 2. `ResolveWinRoundContinuationUseCase` 依本次的 [WinRoundDirective] 取走。
+ * 2. 接續本局收尾的流程詢問規則本局是否結束後取走，依結果以結束本局或續打的方式呈現。
  *
  * 為什麼用暫存交接點，而不讓 use case 直接回傳：
  *
@@ -19,7 +18,7 @@ import kotlin.uuid.Uuid
  *
  * 交接點刻意**不持久化**：
  *
- * - 它只在單次指令派發內存活：use case 寫入，同一次派發的收斂階段就取走。
+ * - 它只在單次指令派發內存活：use case 寫入，同一次派發接續本局收尾時就取走，派發結束時丟棄剩下的內容。
  * - 重啟後沒有任何路徑會消費殘留值，持久化不會帶來恢復能力。
  * - 跨重啟的呈現狀態由平台自行保存。
  *

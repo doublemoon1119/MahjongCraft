@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
@@ -150,14 +152,21 @@ class ExamplePairingPublicApiIntegrationTest {
             assertIs<Outcome.Success<*>>(fixtures.discardTileUseCase(roomId, current.id, currentDraw.id))
         }
         val exhausted = fixtures.gameRepository.getGame(roomId)!!
-        assertEquals(
-            expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
-            actual = fixtures.scheduleRoundConclusionStepUseCase(exhausted, ScheduleRoundConclusionStepUseCase.Step.EXHAUSTIVE_DRAW_SETTLEMENT),
+        val scheduled = assertIs<ScheduleRoundConclusionStepUseCase.Result.Scheduled>(
+            value = fixtures.scheduleRoundConclusionStepUseCase(
+                gameId = roomId,
+                step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(RoundDecisionBasis.of(exhausted)),
+            ),
         )
-        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(exhausted)).value.game
-        assertEquals(
-            expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
-            actual = fixtures.scheduleRoundConclusionStepUseCase(settled, ScheduleRoundConclusionStepUseCase.Step.ROUND_CHANGE),
+        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(scheduled.game)).value.game
+        assertIs<ScheduleRoundConclusionStepUseCase.Result.Scheduled>(
+            value = fixtures.scheduleRoundConclusionStepUseCase(
+                gameId = roomId,
+                step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(
+                    round = settled,
+                    transition = assertIs<PendingGameTransition.BeginRoundEndDecision>(settled.pendingTransition),
+                ),
+            ),
         )
         assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameRepository.getGame(roomId)!!))
         assertIs<Outcome.Success<*>>(fixtures.returnToRoomUseCase(roomId))
@@ -426,13 +435,21 @@ class ExamplePairingPublicApiIntegrationTest {
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
             )
-            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents)
+            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                snapshotSynchronizer = snapshotSynchronizer,
+                eventPublisher = gameEvents,
+                abortGameHandler = GameAbortHandler { _, _, _ -> false },
+                failurePolicy = ExtensionFailurePolicy.Default,
+            )
             scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
                 snapshotSynchronizer = snapshotSynchronizer,
                 abortGameHandler = GameAbortHandler { _, _, _ -> false },
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             advanceRoundUseCase = AdvanceRoundUseCase(
                 gameRepository = gameRepository,

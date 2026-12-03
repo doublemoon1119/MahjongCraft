@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindow
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -85,7 +86,7 @@ class DeclareKanUseCase(
         tileId: Uuid,
     ): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
-        val outcome = gameRepository.update(
+        val outcome = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -115,7 +116,7 @@ class DeclareKanUseCase(
                     emptyList<HistoryEventDraft>()
                 }
             },
-        ) { state ->
+        ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
                 state.players.none { it.id == playerId } ->
@@ -138,11 +139,11 @@ class DeclareKanUseCase(
                     val kanAction = legalActions.filterIsInstance<GameAction.Kan>().firstOrNull {
                         it.type == kanType && it.tileId == tileId
                     }
-                        ?: return@update state to Outcome.Error(
+                        ?: return@updateTableStateWithBasis state to Outcome.Error(
                             error = GameError.IllegalAction(playerId, gameId, GameAction.Kan(kanType, tileId, emptyList())),
                         )
                     val declaredTile = state.currentPlayer.hand.standingTiles.firstOrNull { it.id == kanAction.tileId }
-                        ?: return@update state to Outcome.Error(
+                        ?: return@updateTableStateWithBasis state to Outcome.Error(
                             error = GameError.IllegalAction(playerId, gameId, GameAction.Kan(kanType, tileId, emptyList())),
                         )
 
@@ -173,7 +174,7 @@ class DeclareKanUseCase(
                         )
                         // 先呈現槓完成的樣子（牌移入副露、尚未補牌），其他玩家看到後才決定要不要搶；權威桌況要等反應結束才套用。
                         val declaredState = SelfDeclarationApplier.declaredState(state, playerId, kanAction, declaredTile, module, componentRegistry)
-                        return@update newState to Outcome.Success(
+                        return@updateTableStateWithBasis newState to Outcome.Success(
                             value = KanResult(
                                 tableState = newState,
                                 kanAction = kanAction,
@@ -185,11 +186,11 @@ class DeclareKanUseCase(
                     val applied = SelfDeclarationApplier.apply(state, playerId, kanAction, declaredTile, module, componentRegistry = componentRegistry)
                     if (applied is SelfDeclarationApplier.Result.Rejected) {
                         val error = if (applied.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                            GameError.WallExhausted(gameId)
+                            GameError.WallExhausted(gameId, checkNotNull(basis))
                         } else {
                             GameError.UnsupportedAction(gameId, playerId, applied.reasonId)
                         }
-                        return@update state to Outcome.Error(error)
+                        return@updateTableStateWithBasis state to Outcome.Error(error)
                     }
                     applied as SelfDeclarationApplier.Result.Applied
                     val followUp = if (applied.drawnTiles.isNotEmpty()) {
@@ -211,7 +212,7 @@ class DeclareKanUseCase(
                     )
                 }
             }
-        }
+        }.result
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
@@ -236,8 +237,8 @@ class DeclareKanUseCase(
     }
 
     /**
-     * `update` 區塊內部使用的中繼結果，讓 [kanAction]/[applied] 能跟著 [tableState] 一起帶出
-     * `gameRepository.update` 的作用域，供廣播事件時使用。[applied] 為 false 代表這次宣告開啟了搶槓反應視窗，
+     * 寫入區塊內部使用的中繼結果，讓 [kanAction]/[applied] 能跟著 [tableState] 一起帶出
+     * 寫入的作用域，供廣播事件時使用。[applied] 為 false 代表這次宣告開啟了搶槓反應視窗，
      * 副露與嶺上摸牌皆尚未套用，不應廣播 [GameAction.Draw]。
      *
      * @property tableState 此次原子更新後的權威桌況。

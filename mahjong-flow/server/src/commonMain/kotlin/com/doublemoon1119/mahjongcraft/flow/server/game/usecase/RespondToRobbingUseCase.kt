@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHis
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWinningTileId
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -99,7 +100,7 @@ class RespondToRobbingUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val outcome = gameRepository.update(
+        val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -175,7 +176,7 @@ class RespondToRobbingUseCase(
                     emptyList()
                 }
             },
-        ) { state ->
+        ) { state, basis ->
             val pending = state?.pendingRobbingReaction
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
@@ -202,7 +203,7 @@ class RespondToRobbingUseCase(
                         ),
                     ).filter { it is GameAction.Ron || it == GameAction.Pass }
                     if (action !in legalActions) {
-                        return@update state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                        return@updateTableStateWithBasis state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
                     }
 
                     // 放過原本合法的搶槓：後果交給規則決定，見 MahjongRuleModule.onPlayerDeclinedWin。
@@ -220,7 +221,7 @@ class RespondToRobbingUseCase(
                     val newPending = pending.copy(responses = pending.responses + (playerId to action))
                     if (!newPending.isComplete) {
                         val newState = stateAfterResponse.copy(turnPhase = TurnPhase.AwaitingRobbingReaction(newPending))
-                        return@update newState to Outcome.Success(RobbingResult(newState))
+                        return@updateTableStateWithBasis newState to Outcome.Success(RobbingResult(newState))
                     }
 
                     val declaredRonPlayerIds = newPending.responses.filterValues { it is GameAction.Ron }.keys
@@ -230,7 +231,7 @@ class RespondToRobbingUseCase(
                     if (ronDecision is DeclaredRonResolver.Decision.AbortiveDraw) {
                         // 依一炮多響設定流局：這次宣告視為未成立，不套用副露、不補牌。
                         val newState = stateAfterResponse.recordAbortiveDraw(ronDecision.reason, declarerId = null, module = module)
-                        return@update newState to Outcome.Success(
+                        return@updateTableStateWithBasis newState to Outcome.Success(
                             value = RobbingResult(tableState = newState, abortiveDrawReason = ronDecision.reason, abortiveDrawActorId = pending.declarerId),
                         )
                     }
@@ -255,7 +256,7 @@ class RespondToRobbingUseCase(
                             componentRegistry = componentRegistry,
                         )
                         if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
-                            return@update state to Outcome.Error(
+                            return@updateTableStateWithBasis state to Outcome.Error(
                                 error = GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId),
                             )
                         }
@@ -313,11 +314,11 @@ class RespondToRobbingUseCase(
                         }
                         if (applied is SelfDeclarationApplier.Result.Rejected) {
                             val error = if (applied.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                                GameError.WallExhausted(gameId)
+                                GameError.WallExhausted(gameId, checkNotNull(basis))
                             } else {
                                 GameError.UnsupportedAction(gameId, pending.declarerId, applied.reasonId)
                             }
-                            return@update state to Outcome.Error(error)
+                            return@updateTableStateWithBasis state to Outcome.Error(error)
                         }
                         applied as SelfDeclarationApplier.Result.Applied
                         val appliedState = applied.tableState.copy(turnPhase = TurnPhase.AwaitingAction)
@@ -424,7 +425,7 @@ class RespondToRobbingUseCase(
                 ),
                 settlement = checkNotNull(result.settlement),
             )
-            winPresentationHandoff.stage(gameId, presentation)
+            credential?.let { winPresentationHandoff.stage(it, presentation) }
         }
 
         return Outcome.Success(Unit)
@@ -437,7 +438,7 @@ class RespondToRobbingUseCase(
     }
 
     /**
-     * `update` 區塊內部用的中繼結果。[declarerId]（槓的宣告者）只在「全員放過、槓真的成立」時才有值，這時才有
+     * 寫入區塊內部用的中繼結果。[declarerId]（槓的宣告者）只在「全員放過、槓真的成立」時才有值，這時才有
      * 嶺上摸牌與收付。[ronWinnerIds]／
      * [ronWinningTileId] 只在搶槓成功時非空，供呼叫端逐一觸發胡牌慶祝演出——跟 [declarerId] 是互斥的
      * 兩個視窗，同一次結算只會有其中一種非空。

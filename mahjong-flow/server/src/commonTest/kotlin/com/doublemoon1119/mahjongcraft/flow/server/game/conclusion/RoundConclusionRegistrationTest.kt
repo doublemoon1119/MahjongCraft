@@ -1,0 +1,349 @@
+package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ConcludedWinBasis
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.uuid.Uuid
+
+/** [RoundConclusionRegistration] 替結束本局的寫入掛上待完成流程、並拒絕不合法組合的測試。 */
+class RoundConclusionRegistrationTest {
+    /** 第一位玩家自摸前值摸入的牌：掛上帶和牌依據的本局收尾，實例是下一個決策修訂，前值桌況原樣保存。 */
+    @Test
+    fun `a tsumo end gets a conclude round with a tsumo basis`() {
+        val previous = inRound()
+        val winner = previous.tableState.players.first()
+        val candidate = previous.ended(RoundConclusion.Win(setOf(winner.id))) { if (it.id == winner.id) it.withAction(GameAction.Tsumo) else it }
+
+        val registered = RoundConclusionRegistration.register(previous, candidate)
+
+        val transition = PendingGameTransition.ConcludeRound(
+            instance = REVISION + 1,
+            previousTableState = previous.tableState,
+            winBasis = ConcludedWinBasis(
+                outcomeId = BuiltInRoundOutcomeIds.TSUMO,
+                winnerPlayerIds = setOf(winner.id),
+                winningTileId = drawnTile.id,
+                reactionSourcePlayerId = null,
+                responsiblePlayerIds = emptySet(),
+            ),
+        )
+        assertEquals(candidate.copy(pendingTransition = transition), registered.game)
+        assertEquals(RoundConclusionCredential.of(candidate.copy(pendingTransition = transition)), registered.credential)
+    }
+
+    /** 兩家榮和同一張捨牌：和牌依據的反應來源與責任人都是捨牌者。 */
+    @Test
+    fun `a ron end records the discarder as source and responsible`() {
+        val base = inRound()
+        val (discarder, first, second) = base.tableState.players
+        val reacted = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
+        val previous = base.copy(
+            tableState = base.tableState.copy(
+                turnPhase = TurnPhase.AwaitingDiscardReaction(
+                    reaction = PendingReaction(
+                        discarderId = discarder.id,
+                        tileId = reacted.id,
+                        eligiblePlayerIds = setOf(first.id, second.id),
+                        ronPlayerIds = setOf(first.id, second.id),
+                        id = Uuid.random(),
+                    ),
+                ),
+            ),
+        )
+        val winners = setOf(first.id, second.id)
+        val candidate = previous.ended(RoundConclusion.Win(winners)) { if (it.id in winners) it.withAction(GameAction.Ron(reacted.id)) else it }
+
+        val transition = RoundConclusionRegistration.register(previous, candidate).game?.pendingTransition
+
+        assertEquals(
+            expected = ConcludedWinBasis(
+                outcomeId = BuiltInRoundOutcomeIds.RON,
+                winnerPlayerIds = winners,
+                winningTileId = reacted.id,
+                reactionSourcePlayerId = discarder.id,
+                responsiblePlayerIds = setOf(discarder.id),
+            ),
+            actual = assertIs<PendingGameTransition.ConcludeRound>(transition).winBasis,
+        )
+    }
+
+    /** 沒有摘要的流局：掛上沒有和牌依據的本局收尾。 */
+    @Test
+    fun `a draw without a summary gets a conclude round without a basis`() {
+        val previous = inRound()
+
+        val registered = RoundConclusionRegistration.register(previous, previous.ended(abortive))
+
+        assertEquals(PendingGameTransition.ConcludeRound(REVISION + 1, previous.tableState, null), registered.game?.pendingTransition)
+    }
+
+    /** 同筆寫入結算摘要的流局：直接掛上本局結算後的待完成流程。 */
+    @Test
+    fun `a draw with a summary gets the round end decision`() {
+        val previous = inRound()
+        val ended = previous.ended(abortive)
+
+        val registered = RoundConclusionRegistration.register(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)))
+
+        assertEquals(PendingGameTransition.BeginRoundEndDecision(REVISION + 1), registered.game?.pendingTransition)
+        assertEquals(REVISION + 1, registered.credential?.instance)
+    }
+
+    /** 排定的一般流局結算換成本局結算後的待完成流程，只接受同筆寫入的摘要。 */
+    @Test
+    fun `the exhaustive draw settlement may schedule the round end decision itself`() {
+        val previous = inRound().copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        val ended = previous.ended(RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, emptySet()))
+            .copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+
+        val registered = RoundConclusionRegistration.register(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.EXHAUSTIVE_DRAW)))
+
+        assertEquals(PendingGameTransition.BeginRoundEndDecision(REVISION + 1), registered.credential?.transition)
+        assertViolation(previous, ended)
+    }
+
+    /**
+     * 反應後特殊結果直接結束本局時，同筆寫入摘要與本局結算後的待完成流程，照樣登記。
+     * 前值不是排定的一般流局結算的一般寫入，帶著同樣合法的摘要也拒絕。
+     */
+    @Test
+    fun `a special outcome may end the round with its own round end decision`() {
+        val previous = inRound()
+        val ended = previous.ended(abortive).copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+        val candidate = ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW))
+
+        val registered = RoundConclusionRegistration.register(previous, candidate, RoundConclusionWriteSource.SPECIAL_OUTCOME)
+
+        assertEquals(REVISION + 1, registered.credential?.instance)
+        assertViolation(previous, candidate)
+    }
+
+    /** 自摸的贏家把摸入的牌理進手牌後，仍算持有那張牌。 */
+    @Test
+    fun `a tsumo winner may hold the drawn tile among the hand tiles`() {
+        val previous = inRound()
+        val winner = previous.tableState.players.first()
+        val candidate = previous.ended(RoundConclusion.Win(setOf(winner.id))) {
+            if (it.id == winner.id) it.withAction(GameAction.Tsumo).copy(hand = Hand(tiles = listOf(drawnTile))) else it
+        }
+
+        val transition = RoundConclusionRegistration.register(previous, candidate).game?.pendingTransition
+
+        assertEquals(drawnTile.id, assertIs<PendingGameTransition.ConcludeRound>(transition).winBasis?.winningTileId)
+        assertViolation(previous, candidate.copy(tableState = candidate.tableState.copy(players = candidate.tableState.players.map { if (it.id == winner.id) it.copy(hand = Hand()) else it })))
+    }
+
+    /** 反應完成後的特殊結果：本局還沒結束時，同筆寫入摘要與下一個修訂的本局結算後待完成流程才登記。 */
+    @Test
+    fun `an in-round write may schedule the round end decision with its summary`() {
+        val previous = inRound()
+        val scheduled = previous.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+        val summary = scheduled.summary(classification = RoundCompletionClassification.ABORTIVE_DRAW)
+
+        val special = RoundConclusionWriteSource.SPECIAL_OUTCOME
+        assertEquals(REVISION + 1, RoundConclusionRegistration.register(previous, scheduled.copy(roundCompletion = summary), special).credential?.instance)
+        assertViolation(previous, scheduled.copy(roundCompletion = summary))
+        assertViolation(previous, scheduled, special)
+        assertViolation(previous.copy(roundCompletion = summary), scheduled.copy(roundCompletion = summary), special)
+        assertViolation(previous, previous.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION), roundCompletion = summary), special)
+        assertViolation(previous, previous.copy(pendingTransition = PendingGameTransition.ConcludeRound(REVISION + 1, previous.tableState, null)), special)
+    }
+
+    /**
+     * 接手和牌結束的本局收尾、判定本局繼續的寫入：回到局中並掛上下一個修訂的續打等待，可同時開著續打的規則選擇。
+     * 其他來源或形狀一律拒絕。
+     */
+    @Test
+    fun `a continuing win may wait for its presentation`() {
+        val previous = inRound()
+        val winner = previous.tableState.players.first()
+        val won = previous.ended(RoundConclusion.Win(setOf(winner.id))) { if (it.id == winner.id) it.withAction(GameAction.Tsumo) else it }
+        val concluded = checkNotNull(RoundConclusionRegistration.register(previous, won).game).copy(decisionRevision = REVISION + 1)
+        val wait = PendingGameTransition.AwaitContinuationPresentation(REVISION + 2)
+        val continued = concluded.copy(tableState = previous.tableState, pendingTransition = wait)
+        val window = PendingRuleDecision(
+            id = Uuid.random(),
+            timing = RuleDecisionTiming.WIN_CONTINUES,
+            step = RuleDecisionStep(stepId = "test:window", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
+        )
+
+        assertEquals(wait, RoundConclusionRegistration.register(concluded, continued).credential?.transition)
+        assertEquals(wait, RoundConclusionRegistration.register(concluded, continued.copy(pendingRuleDecision = window)).credential?.transition)
+        assertViolation(concluded, continued.copy(pendingRuleDecision = window.copy(timing = RuleDecisionTiming.ROUND_END)))
+        assertViolation(concluded, continued.copy(roundCompletion = continued.summary(RoundCompletionClassification.WIN)))
+        assertViolation(concluded, continued.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(REVISION + 1)))
+        assertViolation(concluded, concluded.copy(pendingTransition = wait))
+        assertViolation(concluded, continued.copy(tableState = continued.tableState.copy(roundSerial = continued.tableState.roundSerial + 1)))
+        assertViolation(previous, previous.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(REVISION + 1)))
+        val drawn = checkNotNull(RoundConclusionRegistration.register(previous, previous.ended(abortive)).game).copy(decisionRevision = REVISION + 1)
+        assertViolation(drawn, drawn.copy(tableState = previous.tableState, pendingTransition = wait))
+        assertViolation(concluded.copy(pendingRuleDecision = window), continued)
+    }
+
+    /** 已經掛著同一個待完成流程的寫入不再登記。 */
+    @Test
+    fun `an unchanged transition is not registered again`() {
+        val previous = inRound()
+        val concluded = assertNotNullGame(RoundConclusionRegistration.register(previous, previous.ended(abortive)).game)
+
+        val registered = RoundConclusionRegistration.register(concluded, concluded.copy(decisionRevision = REVISION + 1))
+
+        assertNull(registered.credential)
+    }
+
+    /** 不合法的結束寫入一律拒絕。 */
+    @Test
+    fun `illegal round ends are rejected`() {
+        val previous = inRound()
+        val window = PendingRuleDecision(
+            id = Uuid.random(),
+            timing = RuleDecisionTiming.entries.first(),
+            step = RuleDecisionStep(stepId = "test:window", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
+        )
+        val ended = previous.ended(abortive)
+        val winner = previous.tableState.players.first()
+
+        assertViolation(null, ended)
+        assertViolation(previous, ended.copy(pendingRuleDecision = window))
+        assertViolation(previous.copy(pendingTransition = PendingGameTransition.AdvanceRound), ended.copy(pendingTransition = PendingGameTransition.AdvanceRound))
+        assertViolation(previous, ended.copy(tableState = ended.tableState.copy(roundSerial = ended.tableState.roundSerial + 1)))
+        assertViolation(previous, ended.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1)))
+        assertViolation(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.EXHAUSTIVE_DRAW)))
+        val drawSummary = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)
+        assertViolation(previous, ended.copy(roundCompletion = drawSummary.copy(settledScoresByPlayerId = drawSummary.settledScoresByPlayerId.mapValues { it.value + 1 })))
+        assertViolation(previous, previous.ended(RoundConclusion.Win(setOf(winner.id))))
+        assertViolation(previous, previous.ended(RoundConclusion.Win(setOf(winner.id))) { if (it.id == winner.id) it.withAction(GameAction.Ron(drawnTile.id)) else it })
+    }
+
+    /** 直接取代桌況時，局序改變就移除舊局帶實例的待完成流程；同一局或其他待完成流程保留。 */
+    @Test
+    fun `replacing the table drops a stale round conclusion`() {
+        val previous = inRound()
+        val concluded = checkNotNull(RoundConclusionRegistration.register(previous, previous.ended(abortive)).game)
+        val nextRound = concluded.tableState.copy(roundSerial = concluded.tableState.roundSerial + 1, turnPhase = TurnPhase.AwaitingAction)
+
+        assertNull(RoundConclusionRegistration.replaceTableState(concluded, nextRound).pendingTransition)
+        assertEquals(concluded.pendingTransition, RoundConclusionRegistration.replaceTableState(concluded, concluded.tableState).pendingTransition)
+        val advancing = concluded.copy(pendingTransition = PendingGameTransition.AdvanceRound)
+        assertEquals(PendingGameTransition.AdvanceRound, RoundConclusionRegistration.replaceTableState(advancing, nextRound).pendingTransition)
+    }
+
+    /** 決策修訂用完時整筆寫入失敗，不登記也不回傳部分結果。 */
+    @Test
+    fun `an exhausted decision revision fails the write`() {
+        val previous = inRound().copy(decisionRevision = Long.MAX_VALUE)
+
+        assertFailsWith<IllegalStateException> { RoundConclusionRegistration.register(previous, previous.ended(abortive)) }
+    }
+
+    /**
+     * 確認登記拒絕 [candidate]。
+     *
+     * @param previous 寫入前的對局。
+     * @param candidate 候選對局。
+     * @param source 這筆寫入的來源。
+     */
+    private fun assertViolation(previous: Game?, candidate: Game, source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR) {
+        assertFailsWith<RuleContractViolationException> { RoundConclusionRegistration.register(previous, candidate, source) }
+    }
+
+    /**
+     * 確認登記後的對局存在。
+     *
+     * @param game 登記後的對局。
+     * @return 同一個對局。
+     */
+    private fun assertNotNullGame(game: Game?): Game = checkNotNull(game)
+
+    /**
+     * 本局進行中、第一位玩家剛摸入 [drawnTile] 的對局。
+     *
+     * @return 對局。
+     */
+    private fun inRound(): Game = Game(
+        tableState = FakeTableStateFactory.create(
+            players = Wind.entries.mapIndexed { index, wind ->
+                val player = FakeMahjongPlayerFactory.create(wind).copy(score = 25000 + index)
+                if (index == 0) player.copy(hand = Hand(lastDrawn = drawnTile)) else player
+            },
+            config = RiichiRuleConfig(),
+        ).copy(roundSerial = 3),
+        flowConfig = GameFlowConfig(),
+        openingGeneration = 2L,
+        decisionRevision = REVISION,
+    )
+
+    /**
+     * 以 [conclusion] 結束本局的候選。
+     *
+     * @receiver 本局進行中的對局。
+     * @param conclusion 結束方式。
+     * @param player 調整每位玩家。
+     * @return 候選對局。
+     */
+    private fun Game.ended(conclusion: RoundConclusion, player: (MahjongPlayer) -> MahjongPlayer = { it }): Game = copy(
+        tableState = tableState.copy(turnPhase = TurnPhase.RoundOver(conclusion), players = tableState.players.map(player)),
+    )
+
+    /**
+     * 在動作紀錄最後加上 [action]。
+     *
+     * @receiver 玩家。
+     * @param action 動作。
+     * @return 玩家。
+     */
+    private fun MahjongPlayer.withAction(action: GameAction): MahjongPlayer = copy(actionHistory = actionHistory + action)
+
+    /**
+     * 與候選分數一致的結算摘要。
+     *
+     * @receiver 候選對局。
+     * @param classification 分類。
+     * @return 摘要。
+     */
+    private fun Game.summary(classification: RoundCompletionClassification): RoundCompletionSummary = RoundCompletionSummary(
+        outcomeId = "test:outcome",
+        classification = classification,
+        beneficiaryPlayerIds = emptySet(),
+        transitionDirective = RoundTransitionDirective.PassToNextSeat,
+        settledScoresByPlayerId = tableState.players.associate { it.id to it.score },
+    )
+
+    private companion object {
+        /** 前值的決策修訂。 */
+        const val REVISION = 7L
+
+        /** 第一位玩家摸入的牌。 */
+        val drawnTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
+
+        /** 測試用的途中流局。 */
+        val abortive = RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)
+    }
+}

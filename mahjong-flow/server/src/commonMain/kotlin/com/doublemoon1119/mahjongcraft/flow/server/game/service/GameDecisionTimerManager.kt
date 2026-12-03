@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -149,6 +150,38 @@ class GameDecisionTimerManager(
     }
 
     /**
+     * 結算並淘汰 [gameId] 目前所有的決策計時，讓之後的決策重新計時，例如移除續打等待之前。
+     *
+     * - 只在交易讀到的對局符合 [condition] 時處理；否則不改變對局與計時器。
+     * - 寫回各計時器已用掉的保留思考時間（[PlayerDecisionPhase.RULE_DECISION] 除外，理由同 [reconcile]），
+     *   丟棄所有中斷時保存的基本思考時間，並移除這一局的計時器。
+     * - 之後的第一次 [reconcile] 給有決策權的玩家完整的基本思考時間。
+     *
+     * @param gameId 欲淘汰計時的遊戲識別碼。
+     * @param condition 交易讀到的對局須符合的條件。
+     * @return 已淘汰時為 true。對局不存在或不符合 [condition] 時為 false。
+     */
+    suspend fun retireAll(gameId: Uuid, condition: (Game) -> Boolean): Boolean = mutex.withLock {
+        val timers = activeTimers[gameId].orEmpty()
+        val settledAt = clock.now()
+        val retired = gameRepository.updateGame(gameId) { currentGame ->
+            if (currentGame == null || !condition(currentGame)) return@updateGame currentGame to false
+            val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
+            timers.forEach { (playerId, activeTimer) ->
+                if (activeTimer.phase != PlayerDecisionPhase.RULE_DECISION) {
+                    remainingReserveByPlayerId[playerId] = activeTimer.timer.statusAt(settledAt).reserveRemaining
+                }
+            }
+            currentGame.copy(
+                remainingReserveByPlayerId = remainingReserveByPlayerId,
+                interruptedBaseByPlayerId = emptyMap(),
+            ) to true
+        }
+        if (retired) activeTimers.remove(gameId)
+        retired
+    }
+
+    /**
      * 取得指定遊戲目前所有決策者的權威時間狀態。
      *
      * @param gameId 欲查詢的遊戲識別碼。
@@ -170,6 +203,9 @@ class GameDecisionTimerManager(
      * 玩家會在同一個 repository 交易中耗盡保留思考時間並進入強制自動操作。對應 runtime timer
      * 隨即移除，後續決策由自動操作 driver 直接處理，不再建立新的思考計時器。
      *
+     * 交易讀到的對局正在等待續打的和牌呈現時，不認領這一局的逾時，也不改變對局與計時器；等待期間沒有作答權，
+     * 計時器由之後的校正依當時的決策重建。
+     *
      * @return 本次取得處理權的完整逾時決策。
      */
     suspend fun claimTimedOutDecisions(): List<TimedOutPlayerDecision> = mutex.withLock {
@@ -179,8 +215,9 @@ class GameDecisionTimerManager(
             val timedOut = timers.filterValues { it.timer.statusAt(now).isTimedOut }
             if (timedOut.isEmpty()) return@forEach
 
-            gameRepository.updateGame(gameId) { currentGame ->
-                if (currentGame == null) return@updateGame null to Unit
+            val waiting = gameRepository.updateGame(gameId) { currentGame ->
+                if (currentGame == null) return@updateGame null to false
+                if (currentGame.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) return@updateGame currentGame to true
                 val timedOutPlayerIds = timedOut.keys.intersect(currentGame.remainingReserveByPlayerId.keys)
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
                 timedOutPlayerIds.forEach { playerId ->
@@ -193,8 +230,9 @@ class GameDecisionTimerManager(
                 currentGame.copy(
                     remainingReserveByPlayerId = remainingReserveByPlayerId,
                     forcedAutoPlayPlayerIds = currentGame.forcedAutoPlayPlayerIds + timedOutPlayerIds,
-                ) to Unit
+                ) to false
             }
+            if (waiting) return@forEach
 
             claimed += timedOut.map { (playerId, activeTimer) ->
                 TimedOutPlayerDecision(gameId, playerId, activeTimer.phase)
@@ -216,6 +254,9 @@ class GameDecisionTimerManager(
      * 3. 解除 persistence dirty listener。
      *
      * 照這個順序，最後使用的保留思考時間才會進入平台已快取的權威存檔快照。
+     *
+     * 對局正在等待續打的和牌呈現時只寫回保留思考時間：等待之前的決策已不再接續，不替這些計時器保存基本思考時間，到期也
+     * 不進入強制自動操作。之前已保存的基本思考時間留在存檔，移除等待時由 [retireAll] 一併清除。
      */
     suspend fun settleAll() = mutex.withLock {
         val settledAt = clock.now()
@@ -225,13 +266,16 @@ class GameDecisionTimerManager(
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
                 val interruptedBaseByPlayerId = currentGame.interruptedBaseByPlayerId.toMutableMap()
                 val exhaustedPlayerIds = mutableSetOf<Uuid>()
+                val waiting = currentGame.pendingTransition is PendingGameTransition.AwaitContinuationPresentation
                 timers.forEach { (playerId, activeTimer) ->
                     val status = activeTimer.timer.statusAt(settledAt)
                     // RULE_DECISION 從不動用共用保留思考時間池，理由同 reconcile。
                     if (activeTimer.phase != PlayerDecisionPhase.RULE_DECISION) {
                         remainingReserveByPlayerId[playerId] = status.reserveRemaining
                     }
-                    if (status.isTimedOut) {
+                    if (waiting) {
+                        interruptedBaseByPlayerId -= playerId
+                    } else if (status.isTimedOut) {
                         // 已耗盡全部思考時間卻還沒被 scheduler 取走的決策，直接比照 claimTimedOutDecisions
                         // 進入強制自動操作；不寫入中斷的基本思考時間，下一個 session 也不會再為它建計時器。
                         exhaustedPlayerIds += playerId

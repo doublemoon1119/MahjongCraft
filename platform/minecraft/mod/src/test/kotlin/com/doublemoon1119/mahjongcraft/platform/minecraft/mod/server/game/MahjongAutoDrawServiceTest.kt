@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
@@ -51,21 +52,24 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagn
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.EndContinuationPresentationWaitUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundContinuationUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
@@ -128,7 +132,10 @@ import kotlin.uuid.Uuid
  */
 class MahjongAutoDrawServiceTest {
 
-    private class Fixtures(resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry()) {
+    private class Fixtures(
+        resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+        playerPresence: PlayerPresence? = null,
+    ) {
         val store = AuthoritativeStateStore()
         val gameRepo = componentValidatedGameRepository(store)
         val roomSnapshotRepo = FakeRoomSnapshotRepository()
@@ -262,30 +269,44 @@ class MahjongAutoDrawServiceTest {
                 gameRepository = gameRepo,
                 publisher = FakeDecisionTimerUpdatePublisher(),
             ),
+            offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
         )
+        val roundConclusionClaims = RoundConclusionClaims()
         val coordinator = GameFlowCoordinator(
+            claims = roundConclusionClaims,
             gameActionRouter = router,
             gameRepository = gameRepo,
             roundConclusionFollowUp = RoundConclusionFollowUp(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher),
+                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    eventPublisher = eventPublisher,
+                    abortGameHandler = ruleDecisions.abortGameHandler,
+                    failurePolicy = ExtensionFailurePolicy.Default,
+                ),
                 resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
                     resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
                     snapshotSynchronizer = snapshotSynchronizer,
                     winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                ),
-                resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                    abortGameHandler = ruleDecisions.abortGameHandler,
+                    failurePolicy = ExtensionFailurePolicy.Default,
                 ),
                 beginRuleDecisionUseCase = ruleDecisions.begin,
                 scheduleRoundConclusionStepUseCase = ruleDecisions.scheduleRoundConclusionStep,
+                concludeRoundUseCase = ConcludeRoundUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
+                    ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    abortGameHandler = ruleDecisions.abortGameHandler,
+                ),
+                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, snapshotSynchronizer, decisionTimerManager),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
@@ -314,7 +335,7 @@ class MahjongAutoDrawServiceTest {
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
             aiTurnDriver = aiTurnDriver,
-            forcedAutoPlayDriver = ForcedAutoPlayDriver(gameRepo, AutomaticGameCommandResolver(moduleRegistry)),
+            forcedAutoPlayDriver = ForcedAutoPlayDriver(AutomaticGameCommandResolver(moduleRegistry)),
             decisionAvailabilityService = decisionAvailabilityService,
             presentationBusyGate = presentationBusyGate,
             abortGameUseCase = AbortGameUseCase(
@@ -703,6 +724,23 @@ class MahjongAutoDrawServiceTest {
         assertFalse(fixtures.autoDrawService.checkAndAutoDraw(gameId))
 
         assertNull(fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.hand.lastDrawn)
+    }
+
+    /** 所有真人都離線時，推進後的自動摸牌不替任何人摸牌；有人重新上線後，下一次推進重新選人並摸牌。 */
+    @Test
+    fun `test an automated advance draws for nobody while every human is offline`() = runTest {
+        var online = false
+        val fixtures = Fixtures(playerPresence = PlayerPresence { online })
+        val gameId = fixtures.createStartedGame()
+
+        fixtures.advance(this, gameId)
+
+        assertNull(fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.hand.lastDrawn)
+
+        online = true
+        fixtures.advance(this, gameId)
+
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.hand.lastDrawn)
     }
 
     /**

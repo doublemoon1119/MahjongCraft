@@ -375,10 +375,12 @@ class AuthoritativeStateStore(
      * 發布實際變更並通知持久化 adapter。
      *
      * @param nextState 完成交易的不可變快照。
+     * @param afterAdopted 狀態實際改變時，在通知之前執行，見 [AuthoritativeStateUpdate.afterAdopted]。
      */
-    private fun commit(nextState: AuthoritativeStateSnapshot) {
+    private fun commit(nextState: AuthoritativeStateSnapshot, afterAdopted: (() -> Unit)? = null) {
         if (nextState != currentState) {
             currentState = nextState
+            afterAdopted?.invoke()
             dirty = true
             dirtyListener(currentState)
         }
@@ -723,7 +725,7 @@ class AuthoritativeStateStore(
                     update.state
                 }
                 val previousGames = currentState.games
-                commit(nextState)
+                commit(nextState, update.afterAdopted)
                 val committedFacts = update.historyDraftsByVenueId.mapNotNull { (venueId, drafts) ->
                     val previousGame = previousGames[venueId]
                     val game = nextState.games[venueId]

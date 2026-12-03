@@ -131,7 +131,7 @@ class AbortGameUseCase(
                 diagnostic = diagnosticText,
             )
         }
-        steps.step("discard-win-handoff") { winHandoff.discard(gameId) }
+        steps.step("discard-win-handoff") { winHandoff.discard(gameId, expectedGame.matchId) }
         steps.step("reconcile-decisions") { availability.reconcile(gameId) }
         steps.step("abort-effects") {
             effects.apply(

@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.flow.server.state.assignGameIdentity
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -14,8 +17,8 @@ import kotlin.uuid.Uuid
 /**
  * 供測試使用的 [GameRepository] 簡易實作。
  *
- * 權威寫入與正式實作一樣遵守 [GameRepository.withExpectedGame] 的範圍，並與正式 store 一樣以 [assignGameIdentity]
- * 指定對局身分。[setGame] 是測試直接設定狀態用，不受範圍限制，也不指定身分。
+ * 權威寫入與正式實作一樣遵守 [GameRepository.withExpectedGame] 的範圍，以 [RoundConclusionRegistration] 登記本局收尾的待完成流程，
+ * 並與正式 store 一樣以 [assignGameIdentity] 指定對局身分。[setGame] 是測試直接設定狀態用，不受範圍限制，也不指定身分。
  * 此實作沒有鎖定或並行交易隔離，僅適用於由測試控制呼叫順序的情境。
  */
 class FakeGameRepository : GameRepository {
@@ -107,7 +110,7 @@ class FakeGameRepository : GameRepository {
         val previous = games[state.id]
         expectedGameScopeFor(state.id)?.checkBeforeWrite(previous)
         writeCount++
-        val written = previous?.copy(tableState = state) ?: Game(state, GameFlowConfig(), matchSeed = testMatchSeed(0))
+        val written = previous?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig(), matchSeed = testMatchSeed(0))
         val candidate = aiPlayerStrategyKeys?.let { written.copy(aiPlayerStrategyKeys = it) } ?: written
         games[state.id] = assignGameIdentity(previous, candidate)
     }
@@ -122,17 +125,27 @@ class FakeGameRepository : GameRepository {
         games.clear()
     }
 
-    override suspend fun <T> updateGame(
+    override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+        source: RoundConclusionWriteSource,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): T {
+    ): ConcludingWrite<T> {
         val previous = games[gameId]
         expectedGameScopeFor(gameId)?.checkBeforeWrite(previous)
+        commandWriteGuardFor(gameId)?.checkBeforeWrite(previous)
         writeCount++
         val (candidate, result) = block(previous)
-        val next = candidate?.let { assignGameIdentity(previous, it) }
+        val unregistered = if (candidate != null && previous != null && candidate.decisionRevision != previous.decisionRevision) {
+            candidate.copy(decisionRevision = previous.decisionRevision)
+        } else {
+            candidate
+        }
+        val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
+        val next = (registration?.game ?: unregistered)?.let { assignGameIdentity(previous, it) }
         if (next == null) games.remove(gameId) else games[gameId] = next
+        val credential = registration?.credential
+        credential?.let { currentRoundConclusionClaimScope(gameId)?.accept(it) }
         val drafts = history(previous, next, result)
         historyDrafts += drafts
         if (drafts.isNotEmpty() && (previous != null || next != null)) {
@@ -143,14 +156,14 @@ class FakeGameRepository : GameRepository {
             }
         }
         afterUpdateGame?.invoke()
-        return result
+        return ConcludingWrite(result, credential)
     }
 
-    override suspend fun <T> update(
+    override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): T = updateGame(gameId = gameId, history = { previous, next, result ->
+    ): ConcludingWrite<T> = updateGameConcluding(gameId = gameId, history = { previous, next, result ->
         history(previous?.tableState, next?.tableState, result)
     }) { current ->
         val (nextTableState, result) = block(current?.tableState)

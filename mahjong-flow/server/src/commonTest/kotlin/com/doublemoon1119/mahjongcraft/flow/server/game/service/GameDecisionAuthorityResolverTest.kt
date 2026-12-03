@@ -173,6 +173,23 @@ class GameDecisionAuthorityResolverTest {
         assertEquals(mapOf(waitingId to PlayerDecisionPhase.RULE_DECISION), resolver.resolve(game))
     }
 
+    /** 驗證等待續打的和牌呈現時，即使續打的規則選擇已開啟、輪到的玩家也還沒摸牌，都沒有任何決策權。 */
+    @Test
+    fun `a continuation wait grants no decision authority`() {
+        val playerId = Uuid.random()
+        val players = listOf(FakeMahjongPlayerFactory.create(id = playerId, hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.East))))
+        val window = PendingRuleDecision.open(
+            step = RuleDecisionStep(stepId = "test:continue", stepIndex = 0, inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation)),
+            timing = RuleDecisionTiming.WIN_CONTINUES,
+        )
+        val game = Game(tableState = FakeTableStateFactory.create(players = players), flowConfig = GameFlowConfig())
+        val wait = PendingGameTransition.AwaitContinuationPresentation(instance = 1L)
+
+        assertEquals(mapOf(playerId to PlayerDecisionPhase.RULE_DECISION), resolver.resolve(game.copy(pendingRuleDecision = window)))
+        assertEquals(emptyMap(), resolver.resolve(game.copy(pendingRuleDecision = window, pendingTransition = wait)))
+        assertEquals(emptyMap(), resolver.resolve(game.copy(pendingTransition = wait)))
+    }
+
     /** 比照一般遊戲動作計時的規則選擇使用獨立階段，讓計時器套用一般基本與保留時間。 */
     @Test
     fun `test action timed rule decision resolves rule action phase`() {

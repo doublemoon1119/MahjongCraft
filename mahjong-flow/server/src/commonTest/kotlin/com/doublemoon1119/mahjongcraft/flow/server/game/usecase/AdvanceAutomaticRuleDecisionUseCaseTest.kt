@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
@@ -96,7 +97,16 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
             handSortPreferenceStore = HandSortPreferenceStore(),
         )
         resolverRegistry.register(MultiStepResolver(replacementTile))
+        val open = checkNotNull(repository.getGame(table.id))
+        val waiting = open.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 1L))
+        repository.setGame(waiting)
 
+        // 交易讀到正在等待續打的和牌呈現時不收斂，對局與呈現都不變。
+        assertFalse(useCase(table.id))
+        assertEquals(waiting, repository.getGame(table.id))
+        assertTrue(presentationPublisher.getPublishedTableStepBatches(table.id).isEmpty())
+
+        repository.setGame(open)
         assertTrue(useCase(table.id))
 
         // 自動完成的多個選擇步驟在同一次呈現中依序送出，最後是提交的桌況。

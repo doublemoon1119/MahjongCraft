@@ -65,9 +65,12 @@ sealed interface GameError : ApplicationError {
     /**
      * 牌山已摸盡。實際的流局判定交由後續的流局 use case 處理，此處僅回報現況。
      *
+     * 回報的交易不寫入對局。後續的特殊結果與一般流局只在對局仍是 [basis] 的局面時進行。
+     *
      * @property gameId 對局 Uuid。
+     * @property basis 發現牌山摸盡的交易讀到的局與決策修訂。
      */
-    data class WallExhausted(val gameId: Uuid) : GameError
+    data class WallExhausted(val gameId: Uuid, val basis: RoundDecisionBasis) : GameError
 
     /**
      * 對局尚未結束，不能把場地從 Game 轉回 Room。

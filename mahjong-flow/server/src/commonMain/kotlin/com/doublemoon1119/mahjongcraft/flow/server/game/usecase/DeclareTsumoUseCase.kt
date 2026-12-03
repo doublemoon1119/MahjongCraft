@@ -80,7 +80,7 @@ class DeclareTsumoUseCase(
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val outcome = gameRepository.update(
+        val (outcome, credential) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -118,7 +118,7 @@ class DeclareTsumoUseCase(
                     state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
                 else -> {
                     val winningTile = state.currentPlayer.hand.lastDrawn
-                        ?: return@update state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
+                        ?: return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
 
                     val module = moduleRegistry.getModule(state.config)
 
@@ -126,7 +126,7 @@ class DeclareTsumoUseCase(
                         context = LegalActionContext.ownTurn(state, playerId),
                     )
                     if (legalActions.none { it is GameAction.Tsumo }) {
-                        return@update state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
+                        return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
                     }
 
                     val revealResult = WallRevealDecisionApplier.apply(
@@ -138,7 +138,7 @@ class DeclareTsumoUseCase(
                         componentRegistry = componentRegistry,
                     )
                     if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
-                        return@update state to Outcome.Error(
+                        return@updateConcluding state to Outcome.Error(
                             error = GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId),
                         )
                     }
@@ -216,8 +216,8 @@ class DeclareTsumoUseCase(
         )
 
         // 4. 建構胡牌演出內容並寫進交接槽——手牌不受這個 use case 影響（只改分數與 actionHistory），
-        // 贏家的 lastDrawn 此時仍是自摸那張牌。刻意不直接發布：本局是否就此結束，要等
-        // ResolveWinRoundContinuationUseCase 詢問過規則模組才知道，由它決定要立即呈現或排隊延後呈現。
+        // 贏家的 lastDrawn 此時仍是自摸那張牌。刻意不直接發布：本局是否就此結束，要等接續本局收尾的流程詢問過規則才知道。
+        // 只交給這筆寫入登記的那一次收尾；沒有登記範圍時（例如直接呼叫）不暫存。
         val winnerSeatIndex = newState.players.indexOfFirst { it.id == playerId }
         newState.players[winnerSeatIndex].hand.lastDrawn?.let { winningTile ->
             val presentation = SettledWinPresentation(
@@ -235,7 +235,7 @@ class DeclareTsumoUseCase(
                 ),
                 settlement = result.settlement,
             )
-            winPresentationHandoff.stage(gameId, presentation)
+            credential?.let { winPresentationHandoff.stage(it, presentation) }
         }
 
         return Outcome.Success(Unit)

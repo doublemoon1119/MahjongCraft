@@ -102,6 +102,8 @@ class RoundTransitionFlowTest {
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
             eventPublisher = eventPublisher,
+            abortGameHandler = GameAbortHandler { _, _, _ -> false },
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
         val abortiveDrawUseCase = DeclareAbortiveDrawUseCase(
             gameRepository = gameRepo,

@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.simulation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
@@ -78,17 +80,18 @@ internal class RoundRecordingGameRepository(
         observe(state.id)
     }
 
-    override suspend fun <T> updateGame(
+    override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+        source: RoundConclusionWriteSource,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): T = delegate.updateGame(gameId, history, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, block).also { observe(gameId) }
 
-    override suspend fun <T> update(
+    override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): T = delegate.update(gameId, history, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateConcluding(gameId, history, block).also { observe(gameId) }
 
     /**
      * 依最新的桌況更新目前這一局，或記錄新的一局。
