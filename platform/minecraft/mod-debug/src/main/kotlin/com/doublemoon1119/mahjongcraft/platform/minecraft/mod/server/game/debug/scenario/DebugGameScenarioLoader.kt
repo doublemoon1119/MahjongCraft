@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
@@ -174,9 +175,11 @@ class DebugGameScenarioLoader(
                 require(!currentGame.isMatchOver) { "The game has already ended" }
                 if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
                 exclusions.exclude(currentGame.matchId)
-                val context = DebugGameScenarioContext(currentGame, playerId, componentRegistry)
-                val result = scenario.build(context).continueAutomaticControls(currentGame).withRuleFlowConfig()
-                validator.validate(context, result)
+                val result = scenario.buildReplacement(
+                    context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
+                    validator = validator,
+                    configure = { it.withRuleFlowConfig() },
+                )
                 result.game to result
             }
             if (loaded != null) return loaded
@@ -223,4 +226,41 @@ class DebugGameScenarioLoader(
         /** Busy 狀態的輪詢間隔。 */
         val PRESENTATION_POLL_INTERVAL: Duration = 50.milliseconds
     }
+}
+
+/**
+ * 情境換上的是同一場對局的另一個開局，開局世代取自換上前的權威對局再加一。
+ *
+ * @receiver 情境建立的結果。
+ * @param currentGame 換上前的權威對局。
+ * @return 開局世代已指定的結果。
+ * @throws IllegalStateException 開局世代已是 [Long] 的最大值時。
+ */
+internal fun DebugGameScenarioResult.withNextOpeningGeneration(currentGame: Game): DebugGameScenarioResult {
+    check(currentGame.openingGeneration < Long.MAX_VALUE) { "Opening generation is exhausted" }
+    return copy(game = game.copy(openingGeneration = currentGame.openingGeneration + 1L))
+}
+
+/**
+ * 建立要換上的情境結果並驗證。
+ *
+ * - 沿用目前對局的自動控制設定，再交給 [configure] 整理。
+ * - 開局世代取自 [DebugGameScenarioContext.currentGame] 再加一，見 [withNextOpeningGeneration]。
+ * - 以上都完成後才交給 [validator]。
+ *
+ * @receiver 要換上的情境。
+ * @param context 情境建構輸入。
+ * @param validator 檢查結果是否符合對局約束。
+ * @param configure 依載入後的規則整理結果，例如流程設定。
+ * @return 已驗證的情境結果。
+ * @throws IllegalArgumentException 結果未通過驗證時。
+ */
+internal fun DebugGameScenario.buildReplacement(
+    context: DebugGameScenarioContext,
+    validator: DebugGameScenarioValidator,
+    configure: (DebugGameScenarioResult) -> DebugGameScenarioResult,
+): DebugGameScenarioResult {
+    val result = configure(build(context).continueAutomaticControls(context.currentGame)).withNextOpeningGeneration(context.currentGame)
+    validator.validate(context, result)
+    return result
 }

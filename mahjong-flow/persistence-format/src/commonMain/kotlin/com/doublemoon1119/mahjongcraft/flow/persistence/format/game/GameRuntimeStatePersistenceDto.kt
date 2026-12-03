@@ -30,6 +30,8 @@ import kotlin.time.Duration
  * @property timedOutPlayerIds 這一局至少有一次逾時代打的玩家 UUID 字串，見 [Game.roundActivity]。
  * @property inactiveRoundStreak 連續無人主動操作的局數，見 [Game.inactiveRoundStreak]。
  * @property offlinePauseElapsed 所有真人離線而暫停的累計時間，見 [Game.offlinePauseElapsed]。
+ * @property openingGeneration 同一場對局內的開局世代，見 [Game.openingGeneration]。
+ * @property decisionRevision 同一場對局內決策依據的修訂，見 [Game.decisionRevision]。
  */
 @Serializable
 data class GameRuntimeStatePersistenceDto(
@@ -54,4 +56,6 @@ data class GameRuntimeStatePersistenceDto(
     val timedOutPlayerIds: Set<String>,
     val inactiveRoundStreak: Int,
     val offlinePauseElapsed: Duration,
+    val openingGeneration: Long,
+    val decisionRevision: Long,
 )

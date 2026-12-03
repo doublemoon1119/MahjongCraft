@@ -42,7 +42,7 @@ class ThreePlayerRiichiDebugGameScenariosTest {
             RED_DORA_COUNTS.forEach { redDoraCount ->
                 val context = createThreePlayerRiichiScenarioContext(ThreePlayerRiichiRuleConfig(redDoraCount = redDoraCount))
                 val result = scenario.build(context)
-                scenarioValidator.validate(context, result)
+                scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
                 val state = result.game.tableState
 
                 assertEquals(context.invokingPlayerId, state.currentPlayer.id, scenario.id)
@@ -69,7 +69,7 @@ class ThreePlayerRiichiDebugGameScenariosTest {
         val context = createThreePlayerRiichiScenarioContext()
         val result = registry.get("mahjongcraft:riichi/debug/wall_opening")!!.build(context)
 
-        scenarioValidator.validate(context, result)
+        scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
         val state = result.game.tableState
         assertIs<DebugGameScenarioPresentation.InitialRound>(result.presentation)
         assertEquals(3, state.players.size)
@@ -100,7 +100,7 @@ class ThreePlayerRiichiDebugGameScenariosTest {
             config = ThreePlayerRiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0),
         )
         val result = requireNotNull(registry.get("mahjongcraft:riichi_three_player/debug/pull_north")).build(context)
-        scenarioValidator.validate(context, result)
+        scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
         val state = result.game.tableState
 
         assertEquals(null, state.physicalWallLayout)
@@ -295,7 +295,7 @@ class ThreePlayerRiichiDebugGameScenariosTest {
         val state = result.game.tableState
         val pulled = assertNotNull(state.module().applyTileSetAsideAction(state, state.currentPlayer.id, RIICHI_PULL_NORTH_GAME_ACTION))
 
-        scenarioValidator.validate(context, result.copy(game = result.game.copy(tableState = pulled)))
+        scenarioValidator.validate(context, result.copy(game = result.game.copy(tableState = pulled)).withNextOpeningGeneration(context.currentGame))
     }
 
     /**

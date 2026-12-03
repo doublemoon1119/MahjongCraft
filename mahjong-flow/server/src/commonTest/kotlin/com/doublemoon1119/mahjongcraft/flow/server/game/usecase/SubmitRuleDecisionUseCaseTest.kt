@@ -49,6 +49,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -150,7 +151,10 @@ class SubmitRuleDecisionUseCaseTest {
         assertIs<Outcome.Success<Unit>>(result)
         val after = checkNotNull(repository.getGame(table.id))
         assertSame(before.tableState, after.tableState)
-        assertEquals(before.copy(pendingRuleDecision = after.pendingRuleDecision), after.copy(remainingReserveByPlayerId = before.remainingReserveByPlayerId, roundActivity = before.roundActivity))
+        assertEquals(
+            expected = before.copy(pendingRuleDecision = after.pendingRuleDecision, decisionRevision = before.decisionRevision + 1L),
+            actual = after.copy(remainingReserveByPlayerId = before.remainingReserveByPlayerId, roundActivity = before.roundActivity),
+        )
         assertEquals(mapOf(playerId to RuleDecisionSubmission.Confirmed), after.pendingRuleDecision?.submissionsByPlayerId)
     }
 
@@ -198,6 +202,42 @@ class SubmitRuleDecisionUseCaseTest {
         assertNull(resolved.pendingRuleDecision)
         assertEquals(table.comboCount + 1, resolved.tableState.comboCount)
         assertTrue(store.state.value.gameRevisions.getValue(game.id) > initial, "The collected decision that changes the table advances the revision")
+    }
+
+    /** 唯一的回答送出後規則以相同步驟重新開窗，桌況不變，權威對局的決策修訂仍前進，視窗也是新的。 */
+    @Test
+    fun `reopening the same step after the last answer advances the decision revision`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val useCase = SubmitRuleDecisionUseCase(
+            gameRepository = repository,
+            moduleRegistry = moduleRegistry,
+            resolverRegistry = RuleDecisionResolverRegistry().apply { register(SameStepResolver) },
+            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
+            presentationPublisher = FakeGamePresentationPublisher(),
+            winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
+            handSortPreferenceStore = HandSortPreferenceStore(),
+        )
+        val table = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId)), config = RiichiRuleConfig())
+        val game = Game(
+            tableState = table,
+            flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
+            pendingRuleDecision = PendingRuleDecision.open(step = SameStepResolver.step(playerId), timing = RuleDecisionTiming.ROUND_START),
+        )
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+        val before = assertNotNull(store.getGame(game.id))
+        val windowId = assertNotNull(before.pendingRuleDecision).id
+
+        assertIs<Outcome.Success<Unit>>(useCase(game.id, playerId, windowId, RuleDecisionSubmission.Confirmed))
+
+        val after = assertNotNull(store.getGame(game.id))
+        val reopened = assertNotNull(after.pendingRuleDecision)
+        assertEquals(SameStepResolver.step(playerId).stepId, reopened.stepId)
+        assertTrue(reopened.submissionsByPlayerId.isEmpty())
+        assertNotEquals(windowId, reopened.id)
+        assertSame(before.tableState, after.tableState)
+        assertEquals(before.decisionRevision + 1L, after.decisionRevision)
     }
 
     /** 驗證兩位玩家完成換牌後才更新呈現，且只傳送交換後的牌張資料。 */
@@ -712,6 +752,33 @@ class SubmitRuleDecisionUseCaseTest {
             decision: PendingRuleDecision,
             ruleModule: MahjongRuleModule<*>,
         ): RuleDecisionResolution = RuleDecisionResolution(tableState.copy(comboCount = tableState.comboCount + 1), nextStep = null)
+    }
+
+    /** 測試用解析器：確認完成後以相同步驟重新開窗，不改變桌況。 */
+    private object SameStepResolver : RuleDecisionResolver {
+        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+
+        override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = null
+
+        override fun resolve(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            ruleModule: MahjongRuleModule<*>,
+        ): RuleDecisionResolution = RuleDecisionResolution(tableState, nextStep = step(decision.participantPlayerIds.single()))
+
+        /**
+         * 只需要 [playerId] 確認的步驟。
+         *
+         * @param playerId 參與的玩家。
+         * @return 每次都相同的步驟。
+         */
+        fun step(playerId: Uuid): RuleDecisionStep = RuleDecisionStep(
+            stepId = "test:again",
+            stepIndex = 0,
+            inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation),
+        )
     }
 
     /** 測試用解析器：不建立步驟，並在確認完成後結束選擇流程。 */

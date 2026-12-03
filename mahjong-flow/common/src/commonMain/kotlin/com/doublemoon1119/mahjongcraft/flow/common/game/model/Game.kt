@@ -54,6 +54,15 @@ import kotlin.uuid.Uuid
  * @property inactiveRoundStreak 連續幾局所有真人都只有逾時代打、沒有主動操作，從 `0` 到 [TableState.MAX_ROUND_COUNT]。
  *   任何一局有人主動操作就歸零。
  * @property offlinePauseElapsed 這場因所有真人都離線而暫停的累計時間。伺服器停止期間不計入。
+ * @property openingGeneration 同一場對局內的開局世代，新的一場從 `0` 起算。
+ *   - 換局（含連莊與流局重來）沿用原值，局由 [TableState.roundSerial] 區分。
+ *   - 同一場對局在原地換上另一個開局時加一，讓「哪一場、第幾局、第幾代」能識別一個開局。
+ * @property decisionRevision 同一場對局內決策依據的修訂，新的一場從 `0` 起算，只增不減。
+ *   - 由權威狀態的提交統一指定，寫入端帶來的值會被忽略。
+ *   - 桌況、規則選擇視窗、待完成流程、整場是否結束、強制自動操作名單、AI 策略、本局結算摘要、
+ *     規則選擇成立的和牌或 [openingGeneration] 改變時加一，一次提交最多加一。
+ *   - 桌況只有各座位立牌的排列不同時視為沒有改變；剛摸的牌與副露照常比較。
+ *   - 計時、離線暫停、本局活動、自動操作設定、房間准許、流程設定、房主與成員順序、終局原因的改變不影響。
  */
 data class Game(
     val tableState: TableState,
@@ -80,6 +89,8 @@ data class Game(
     val roundActivity: RoundPlayerActivity = RoundPlayerActivity(),
     val inactiveRoundStreak: Int = 0,
     val offlinePauseElapsed: Duration = Duration.ZERO,
+    val openingGeneration: Long = 0L,
+    val decisionRevision: Long = 0L,
 ) {
     init {
         val playerIds = tableState.players.mapTo(mutableSetOf()) { it.id }
@@ -104,6 +115,8 @@ data class Game(
         require(offlinePauseElapsed.isFinite() && !offlinePauseElapsed.isNegative()) {
             "Offline pause time must be finite and not negative"
         }
+        require(openingGeneration >= 0L) { "Opening generation must not be negative" }
+        require(decisionRevision >= 0L) { "Decision revision must not be negative" }
         require(pendingRuleDecision?.participantPlayerIds?.all { it in playerIds } != false) {
             "Rule decision participants must belong to the game"
         }

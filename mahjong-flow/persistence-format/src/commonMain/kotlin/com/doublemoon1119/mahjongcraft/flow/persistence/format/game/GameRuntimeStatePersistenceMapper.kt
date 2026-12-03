@@ -37,6 +37,8 @@ fun Game.toRuntimeStatePersistenceDto(): GameRuntimeStatePersistenceDto = GameRu
     timedOutPlayerIds = roundActivity.timedOutPlayerIds.mapTo(mutableSetOf(), Uuid::toString),
     inactiveRoundStreak = inactiveRoundStreak,
     offlinePauseElapsed = offlinePauseElapsed,
+    openingGeneration = openingGeneration,
+    decisionRevision = decisionRevision,
 )
 
 /**

@@ -818,6 +818,46 @@ class GameFlowCoordinatorTest {
         fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
     }
 
+    /** 牌山還有牌時登記的待流局結算，接續時只結算一次，之後照常換局。 */
+    @Test
+    fun `a draw settlement scheduled before the wall runs out settles once and advances`() = runTest {
+        var settlementCalls = 0
+        val fixtures = Fixtures(
+            ruleModuleDecorator = { delegate ->
+                object : MahjongRuleModule<RiichiRuleConfig> by delegate {
+                    /** 計算一次正式流局結算，記錄被呼叫的次數。 */
+                    override fun declareExhaustiveDraw(tableState: TableState) = delegate.declareExhaustiveDraw(tableState).also {
+                        settlementCalls++
+                    }
+                }
+            },
+        )
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST), FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+        )
+        assertTrue(table.tileWall.remainingCount > 0)
+        fixtures.gameRepo.setGame(
+            game = Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
+        )
+
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        val settled = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertNotNull(settled.roundCompletion)
+        assertEquals(PendingGameTransition.AdvanceRound, settled.pendingTransition)
+        assertEquals(1, settlementCalls)
+
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        val nextRound = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(table.roundSerial + 1, nextRound.tableState.roundSerial)
+        assertNull(nextRound.pendingTransition)
+        assertEquals(1, settlementCalls)
+        fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
+    }
+
     /** 驗證本局結算後的視窗關閉、尚未換局時，摸牌會被拒絕，不會重新開啟流局前的選擇或再結算一次。 */
     @Test
     fun `test a draw after the round end window closes is rejected until the next round`() = runTest {

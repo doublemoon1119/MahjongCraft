@@ -585,6 +585,8 @@ class AuthoritativeStateStore(
     /**
      * 以原子方式讀取並更新完整伺服器權威狀態。
      *
+     * - 提交前依同一場地已提交的對局指定每個對局的 [Game.decisionRevision]，見 [assignGameIdentity]。
+     *   [block] 帶來的決策修訂一律忽略，因此只改決策修訂的候選不會造成寫入。
      * - 只有 [AuthoritativeStateUpdate.state] 與目前狀態不同時才會標記 dirty。
      * - 有有效事實的交易才通知接收者。[CommittedFactsListener.onCommitted] 在交易鎖內依序呼叫，
      *   [CommittedFactsListener.onReleased] 在交易鎖釋放後呼叫。
@@ -599,6 +601,7 @@ class AuthoritativeStateStore(
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
      * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load] 時拋出。
+     * @throws IllegalStateException 任一對局的開局世代不符規則，或決策修訂需要加一卻已是 [Long] 的最大值時拋出，不寫入任何變更。
      */
     suspend fun <T> update(
         waitForLock: Boolean = true,
@@ -609,7 +612,9 @@ class AuthoritativeStateStore(
         return try {
             withWriteLock(waitForLock) {
                 if (!isAvailable) throw AuthoritativeStateUnavailableException()
-                val update = block(currentState)
+                // 對局身分在牌譜、發布與提交通知之前指定，三者看到同一份已指定的對局。
+                val proposed = block(currentState)
+                val update = proposed.copy(state = assignGameIdentities(previous = currentState, next = proposed.state))
                 var recording = restoreDecisions(update.state)
                 update.state.games.values.forEach { game ->
                     if (currentState.games[game.id]?.matchId != game.matchId) {

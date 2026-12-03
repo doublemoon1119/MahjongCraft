@@ -52,7 +52,9 @@ class GameRepositoryImpl(
     ): T = store.update { state ->
         val previous = state.games[gameId]
         expectedGameScopeFor(gameId)?.checkBeforeWrite(previous)
-        val (next, result) = block(previous)
+        val (proposed, result) = block(previous)
+        // 決策修訂由權威狀態指定，候選只差這個值時視為沒有改變。
+        val next = if (proposed != null && previous != null) proposed.copy(decisionRevision = previous.decisionRevision) else proposed
         if (next != previous && next != null) validateComponents(next.tableState)
         val games = when {
             next == null -> state.games - gameId

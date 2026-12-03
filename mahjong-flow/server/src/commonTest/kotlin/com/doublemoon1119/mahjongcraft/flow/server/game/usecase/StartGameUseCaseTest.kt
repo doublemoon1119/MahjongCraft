@@ -299,6 +299,7 @@ class StartGameUseCaseTest {
         assertNotNull(tableState, "A TableState should be created at the same id as the room.")
         assertEquals(roomId, tableState.id)
         assertEquals(setOf(hostId) + guestIds.toSet(), tableState.players.map { it.id }.toSet())
+        assertEquals(0L, fixtures.gameRepo.getGame(roomId)?.openingGeneration, "A new match starts at the first opening generation")
     }
 
     /** 同一個房間結束一場後再開新一場，規則資料從初值開始，不承接上一場的供託或玩家狀態。 */
@@ -315,6 +316,7 @@ class StartGameUseCaseTest {
         fixtures.useCase(roomId, hostId)
 
         val second = assertNotNull(fixtures.gameRepo.getTableState(roomId))
+        assertEquals(0L, fixtures.gameRepo.getGame(roomId)?.openingGeneration)
         assertEquals(0, second.riichiPotPoints())
         assertEquals(RiichiWallProgress(), second.riichiWallProgress())
         assertTrue(second.players.all { it.riichiDeclaration == null && it.components[RiichiPlayerComponents.PERMANENT_FURITEN] == null })

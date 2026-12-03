@@ -56,7 +56,8 @@ interface GameRepository {
      * @param gameId 欲更新的遊戲唯一識別碼。
      * @param history 根據交易前後的完整遊戲與 [block] 的結果建立本次交易的事實。未提供時不產生事實。
      *   僅在遊戲狀態實際改變時呼叫。是否寫入歷史由記錄政策決定。
-     * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除。
+     * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除。回傳遊戲的
+     *   [Game.decisionRevision] 不採用，由提交時指定，只差這個值的遊戲視為沒有改變。
      * @return [block] 計算出的結果。
      */
     suspend fun <T> updateGame(

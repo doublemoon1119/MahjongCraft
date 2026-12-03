@@ -243,7 +243,7 @@ class CommittedFactsDispatcherTest {
             exclusions.clear()
 
             assertEquals(listOf("started", "settled", "ended"), received)
-            assertEquals(changedGame, observedGame)
+            assertEquals(changedGame.copy(decisionRevision = changedGame.decisionRevision + 1L), observedGame)
             assertEquals(ownerThread, callbackThread)
             val capturedContext = assertNotNull(observedContext)
             assertEquals(listOf(oldGame.matchId, oldGame.matchId), reporter.missingLocations.map { it.first })

@@ -3,11 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
@@ -21,28 +19,27 @@ import kotlin.uuid.Uuid
 /**
  * 建立 `/mahjongcraft debug round`：直接操作呼叫者目前這一局的推進與本場數。
  *
- * - `next`：以 [DeclareExhaustiveDrawUseCase] 的流局結算提前結束本局，登記 [PendingGameTransition.AdvanceRound]，由自動推進接手換局。
- *   不播放流局結算演出。
+ * - `next`：登記 [PendingGameTransition.SettleExhaustiveDraw]，由自動推進以一般流局結算提前結束本局、播放流局結算演出、
+ *   開啟局末規則選擇，再換局。
  * - `combo <count>`：直接設定本場數，連帶決定莊家桌角的積棒支數。
  *
  * 兩者都是為了讓換局與積棒呈現可以被反覆驗收，不必真的打完一整局或連莊多次。
  *
- * @property gameRepository 讀取桌況、登記待進行的換局並寫入本場數。
- * @property declareExhaustiveDrawUseCase 正式的流局結算用例。
+ * @property gameRepository 讀取桌況、登記待進行的流局結算並寫入本場數。
+ * @property moduleRegistry 解析這一局的規則，判斷現在能否以一般流局結束本局。
  * @property snapshotSynchronizer 本場數變更後同步快照給觀察中的玩家。
  * @property presentationPublisher 重新發布積棒、供託與局況顯示。
  * @property playerTableScope 解析呼叫者目前入座的桌子。
  */
 class DebugRoundCommand(
     private val gameRepository: GameRepository,
-    private val declareExhaustiveDrawUseCase: DeclareExhaustiveDrawUseCase,
+    private val moduleRegistry: MahjongModuleRegistry,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val presentationPublisher: GamePresentationPublisher,
     private val playerTableScope: DebugPlayerTableScope,
 ) {
     /**
-     * 以流局結束本局，並登記換局讓正式流程接手開下一局。提交通知丟出的嚴重錯誤在換局登記完成後才丟出，
-     * 見 [deferringCommitFailures]。
+     * 登記待進行的流局結算，讓正式流程接手結束本局並開下一局。
      *
      * @param source 指令發起來源。
      * @return 指令執行狀態碼。
@@ -51,7 +48,7 @@ class DebugRoundCommand(
         endRoundForNextRound(
             tableId = tableId,
             gameRepository = gameRepository,
-            declareExhaustiveDraw = { id -> declareExhaustiveDrawUseCase(id) },
+            canEndAsExhaustiveDraw = moduleRegistry::canEndAsExhaustiveDraw,
         )
     }
 
@@ -126,26 +123,38 @@ class DebugRoundCommand(
 }
 
 /**
- * 以流局結束 [tableId] 的本局，並登記換局讓正式流程接手開下一局。
+ * 登記 [tableId] 待進行的一般流局結算，由正式流程接手結算本局並開下一局。
  *
- * 流局與換局登記在同一個提交後錯誤延後範圍內：提交通知丟出嚴重錯誤時，先登記換局再往外丟，見 [deferringCommitFailures]。
+ * - 對局已結束、本局已結算或已有待轉移時不登記，避免重複結算本局或在同一局重新登記已處理過的轉移。
+ * - 規則現在無法以一般流局結束本局時不登記，例如規則要求牌山先摸完。
+ * - 檢查與登記在同一次權威寫入內完成。
  *
  * @param tableId 牌桌識別碼。
- * @param gameRepository 讀取對局並寫入換局登記。
- * @param declareExhaustiveDraw 以流局結算本局。
+ * @param gameRepository 讀取對局並寫入登記。
+ * @param canEndAsExhaustiveDraw 規則現在能否以一般流局結束這個桌況。
  * @return 回覆給指令發起者的訊息。
  */
 internal suspend fun endRoundForNextRound(
     tableId: Uuid,
     gameRepository: GameRepository,
-    declareExhaustiveDraw: suspend (Uuid) -> Outcome<*, *>,
-): String = deferringCommitFailures {
-    if (gameRepository.getTableState(tableId) == null) return@deferringCommitFailures "Game not found"
-    if (declareExhaustiveDraw(tableId) !is Outcome.Success) {
-        return@deferringCommitFailures "This rule does not support an exhaustive draw settlement"
+    canEndAsExhaustiveDraw: (TableState) -> Boolean,
+): String = gameRepository.updateGame(tableId) { game ->
+    when {
+        game == null -> null to "Game not found"
+        game.isMatchOver -> game to "The match has already ended"
+        game.pendingTransition != null -> game to "A transition is already pending"
+        game.roundCompletion != null -> game to "This round has already been settled"
+        !canEndAsExhaustiveDraw(game.tableState) -> game to "This rule cannot end the round as an exhaustive draw now"
+        else -> game.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw) to
+            "The round ends as an exhaustive draw; the next round follows the settlement"
     }
-    gameRepository.updateGame(tableId) { game ->
-        game?.copy(pendingTransition = PendingGameTransition.AdvanceRound) to Unit
-    }
-    "Ended the round as an exhaustive draw; the next round starts on the next tick"
 }
+
+/**
+ * 判斷這個桌況的規則現在能否以一般流局結束本局。
+ *
+ * @receiver 解析桌況規則的模組登錄表。
+ * @param state 目前的桌況。
+ * @return 規則現在能算出一般流局結算時為 true。
+ */
+internal fun MahjongModuleRegistry.canEndAsExhaustiveDraw(state: TableState): Boolean = getModule(state.config).declareExhaustiveDraw(state) != null

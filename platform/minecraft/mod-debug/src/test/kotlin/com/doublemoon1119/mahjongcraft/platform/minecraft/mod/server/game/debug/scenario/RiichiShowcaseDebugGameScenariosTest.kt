@@ -28,7 +28,7 @@ class RiichiShowcaseDebugGameScenariosTest {
                 val context = createRiichiScenarioContext(config = RiichiRuleConfig(redDoraCount = redDoraCount))
                 val result = assertNotNull(registry.get(id), id).build(context)
 
-                scenarioValidator.validate(context, result)
+                scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
                 assertEquals(context.invokingPlayerId, result.game.tableState.currentPlayer.id, id)
             }
         }

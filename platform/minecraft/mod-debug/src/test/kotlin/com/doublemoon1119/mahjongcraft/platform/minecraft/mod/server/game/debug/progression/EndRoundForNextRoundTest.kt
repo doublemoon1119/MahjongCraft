@@ -1,53 +1,133 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
-/** 驗證開發指令的流局與換局登記共用提交後錯誤的延後範圍。 */
+/** 驗證開發用的換局指令只登記待進行的流局結算，結算與換局交給正式流程。 */
 class EndRoundForNextRoundTest {
-    /** 流局的提交通知丟出嚴重錯誤時，仍先登記換局，錯誤之後才往外丟。 */
+    /** 進行中的一局登記待流局結算，其餘狀態不變。 */
     @Test
-    fun `a fatal commit notification is rethrown after the round transition is registered`() = runTest {
+    fun `a running round is scheduled for an exhaustive draw settlement`() = runTest {
         val store = AuthoritativeStateStore()
         val repository = componentValidatedGameRepository(store)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
-        store.setCommittedFactsListener(
-            listener = object : CommittedFactsListener {
-                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw DrawFatalError()
+        val before = assertNotNull(store.getGame(tableState.id))
 
-                override fun onReleased(sequence: Long) = Unit
-            },
+        val reply = endRoundForNextRound(tableId = tableState.id, gameRepository = repository, canEndAsExhaustiveDraw = { true })
+
+        assertEquals("The round ends as an exhaustive draw; the next round follows the settlement", reply)
+        val after = assertNotNull(store.getGame(tableState.id))
+        assertEquals(
+            expected = before.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw, decisionRevision = before.decisionRevision + 1L),
+            actual = after,
         )
-
-        assertFailsWith<DrawFatalError> {
-            endRoundForNextRound(
-                tableId = tableState.id,
-                gameRepository = repository,
-                declareExhaustiveDraw = { id ->
-                    repository.updateGame(
-                        gameId = id,
-                        history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
-                    ) { current -> current!!.copy(tableState = current.tableState.copy(comboCount = current.tableState.comboCount + 1)) to Unit }
-                    Outcome.Success(Unit)
-                },
-            )
-        }
-
-        assertEquals(PendingGameTransition.AdvanceRound, store.getGame(tableState.id)?.pendingTransition)
     }
 
-    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
-    private class DrawFatalError : Error("draw fatal error")
+    /** 對局已結束、本局已結算或已有待轉移時不登記，對局維持原物件。 */
+    @Test
+    fun `a finished match, a settled round or a pending transition is left untouched`() = runTest {
+        val blocked = listOf(
+            "The match has already ended" to { game: Game -> game.copy(isMatchOver = true) },
+            "This round has already been settled" to { game: Game ->
+                game.copy(
+                    roundCompletion = RoundCompletionSummary(
+                        outcomeId = "test:exhaustive",
+                        classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                        beneficiaryPlayerIds = emptySet(),
+                        transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                        settledScoresByPlayerId = game.tableState.players.associate { player -> player.id to player.score },
+                    ),
+                )
+            },
+            "A transition is already pending" to { game: Game -> game.copy(pendingTransition = PendingGameTransition.AdvanceRound) },
+            "A transition is already pending" to { game: Game -> game.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw) },
+        )
+        blocked.forEach { (message, block) ->
+            val store = AuthoritativeStateStore()
+            val repository = componentValidatedGameRepository(store)
+            val tableState = FakeTableStateFactory.create()
+            repository.setTableState(tableState)
+            repository.updateGame(tableState.id) { current -> block(requireNotNull(current)) to Unit }
+            val before = assertNotNull(store.getGame(tableState.id))
+
+            val reply = endRoundForNextRound(tableId = tableState.id, gameRepository = repository, canEndAsExhaustiveDraw = { true })
+
+            assertEquals(message, reply)
+            assertSame(before, store.getGame(tableState.id))
+        }
+    }
+
+    /** 規則現在無法以一般流局結束本局時不登記，例如牌山還有牌的台灣麻將；能結束的日麻照常登記。 */
+    @Test
+    fun `a rule that cannot end the round as an exhaustive draw yet is refused`() = runTest {
+        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = listOf(
+            TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig()) to "This rule cannot end the round as an exhaustive draw now",
+            RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()) to "The round ends as an exhaustive draw; the next round follows the settlement",
+        )
+        modules.forEach { (module, expectedReply) ->
+            val store = AuthoritativeStateStore()
+            val initialized = GameInitializer.initialize(
+                id = Uuid.random(),
+                playerIds = List(4) { Uuid.random() },
+                module = module,
+                randomness = testRoundRandomness(),
+            )
+            val game = Game(tableState = initialized.tableState, flowConfig = GameFlowConfig())
+            store.load(AuthoritativeStateSnapshot(games = mapOf(game.id to game)))
+            assertTrue(game.tableState.tileWall.remainingCount > 0)
+
+            val reply = endRoundForNextRound(
+                tableId = game.id,
+                gameRepository = GameRepositoryImpl(store) {},
+                canEndAsExhaustiveDraw = moduleRegistry::canEndAsExhaustiveDraw,
+            )
+
+            assertEquals(expectedReply, reply)
+            val after = assertNotNull(store.getGame(game.id))
+            if (module is TaiwanRuleModule) {
+                assertSame(game, after)
+            } else {
+                assertEquals(PendingGameTransition.SettleExhaustiveDraw, after.pendingTransition)
+            }
+        }
+    }
+
+    /** 沒有進行中的對局時不建立任何對局。 */
+    @Test
+    fun `a missing game is reported`() = runTest {
+        val store = AuthoritativeStateStore()
+        val tableId = FakeTableStateFactory.create().id
+
+        val reply = endRoundForNextRound(tableId = tableId, gameRepository = componentValidatedGameRepository(store), canEndAsExhaustiveDraw = { true })
+
+        assertEquals("Game not found", reply)
+        assertEquals(null, store.getGame(tableId))
+    }
 }

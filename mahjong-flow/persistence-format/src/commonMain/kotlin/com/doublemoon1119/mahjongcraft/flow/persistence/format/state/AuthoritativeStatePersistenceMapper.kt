@@ -137,6 +137,8 @@ fun AuthoritativeStatePersistenceDto.toGames(
         roundActivity = runtimeState.toRoundActivity(),
         inactiveRoundStreak = runtimeState.inactiveRoundStreak,
         offlinePauseElapsed = runtimeState.offlinePauseElapsed,
+        openingGeneration = runtimeState.openingGeneration,
+        decisionRevision = runtimeState.decisionRevision,
     )
 }
 

@@ -208,8 +208,8 @@ class AbortGameUseCaseTest {
     fun `completed game is not aborted`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true)
         val game = fixtures.openGame()
-        val completed = game.copy(isMatchOver = true)
-        fixtures.gameRepo.updateGame(game.id) { completed to Unit }
+        fixtures.gameRepo.updateGame(game.id) { game.copy(isMatchOver = true) to Unit }
+        val completed = checkNotNull(fixtures.store.getGame(game.id))
 
         assertFalse(fixtures.useCase.abort(completed, "test:broken", "already completed"))
         assertEquals(completed, fixtures.store.getGame(game.id))

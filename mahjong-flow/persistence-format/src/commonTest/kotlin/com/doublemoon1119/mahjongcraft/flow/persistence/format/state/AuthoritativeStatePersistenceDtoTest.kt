@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
@@ -324,6 +325,65 @@ class AuthoritativeStatePersistenceDtoTest {
         assertEquals(3, restored.inactiveRoundStreak)
         assertEquals(4_250.milliseconds, restored.offlinePauseElapsed)
     }
+
+    /** 驗證開局世代與決策修訂隨權威遊戲保存及恢復，三種待完成流程都保留原樣。 */
+    @Test
+    fun `game identity round-trips with every pending transition`() {
+        listOf(null, PendingGameTransition.AdvanceRound, PendingGameTransition.SettleExhaustiveDraw, PendingGameTransition.ReturnToRoom).forEach { transition ->
+            val game = Game(
+                tableState = createGame(),
+                flowConfig = GameFlowConfig(),
+                pendingTransition = transition,
+                openingGeneration = 2L,
+                decisionRevision = 7L,
+            )
+
+            val restored = restore(game)
+
+            assertEquals(2L, restored.openingGeneration, "transition $transition")
+            assertEquals(7L, restored.decisionRevision, "transition $transition")
+            assertEquals(transition, restored.pendingTransition)
+        }
+    }
+
+    /** 驗證存檔中的負數決策修訂或開局世代無法還原成權威遊戲。 */
+    @Test
+    fun `negative persisted game identity is rejected`() {
+        val state = createState(emptyList(), listOf(createGame()))
+        val gameId = state.games.keys.single()
+        val runtimeState = state.gameRuntimeStates.getValue(gameId)
+        listOf(runtimeState.copy(decisionRevision = -1L), runtimeState.copy(openingGeneration = -1L)).forEach { invalid ->
+            assertFailsWith<IllegalArgumentException> {
+                state.copy(gameRuntimeStates = mapOf(gameId to invalid)).toGames(
+                    ruleConfigRegistry = ruleConfigRegistry,
+                    discardPileRegistry = discardPileRegistry,
+                    exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
+                    extensionGameActionRegistry = extensionGameActionRegistry,
+                    componentRegistry = bundledPersistenceRegistries().components,
+                )
+            }
+        }
+    }
+
+    /**
+     * 經過存檔格式保存後還原 [game]。
+     *
+     * @param game 要保存的遊戲。
+     * @return 還原後的遊戲。
+     */
+    private fun restore(game: Game): Game = createAuthoritativeStatePersistenceDto(
+        rooms = emptyList(),
+        games = listOf(game),
+        registries = bundledPersistenceRegistries(),
+        historyRecordingState = HistoryRecordingState(),
+        skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+    ).toGames(
+        ruleConfigRegistry = ruleConfigRegistry,
+        discardPileRegistry = discardPileRegistry,
+        exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
+        extensionGameActionRegistry = extensionGameActionRegistry,
+        componentRegistry = bundledPersistenceRegistries().components,
+    ).getValue(game.id)
 
     /** 驗證中斷時尚未使用的基本思考時間能完整保存及還原。 */
     @Test

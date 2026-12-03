@@ -206,6 +206,7 @@ class AdvanceRoundUseCaseTest {
             remainingReserveByPlayerId = remainingReserveByPlayerId,
             enabledAutomaticControlIdsByPlayerId = mapOf(dealerId to setOf("example:auto_action")),
         )
+        val completed = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
         val result = fixtures.useCase(gameId)
 
@@ -231,6 +232,10 @@ class AdvanceRoundUseCaseTest {
         )
         assertTrue(fixtures.gameRepo.getGame(gameId)?.enabledAutomaticControlIdsByPlayerId.isNullOrEmpty())
         assertEquals(1L, fixtures.gameRepo.getGame(gameId)?.automaticControlRevision)
+        val repeated = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(completed.tableState.roundSerial + 1, repeated.tableState.roundSerial)
+        assertEquals(completed.openingGeneration, repeated.openingGeneration, "A dealer repeat keeps the opening generation")
+        assertTrue(repeated.decisionRevision > completed.decisionRevision, "A new round is a new decision")
         assertEquals(
             expected = dealerId,
             actual = newState.dealerPlayerId,
