@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 /**
  * 在一筆寫入中排定本局收尾的下一步，並開啟該時間點的規則選擇。規則不需要選擇時同樣排定。
  *
- * 只處理與讀到時同一局、仍掛著 [Step.expected] 且沒有開著選擇視窗的對局；[Step.requiresRoundInProgress] 的步驟另外要求
+ * 只處理與讀到時同一局、仍掛著 [Step.expects] 接受的待完成流程且沒有開著選擇視窗的對局；[Step.requiresRoundInProgress] 的步驟另外要求
  * 本局尚未結束。其餘情況不改變對局。
  *
  * @property gameRepository 讀取與更新權威遊戲。
@@ -49,7 +49,7 @@ class ScheduleRoundConclusionStepUseCase(
             ) { game ->
                 val applicable = game != null &&
                     game.isSameRoundAs(round) &&
-                    game.pendingTransition == step.expected &&
+                    step.expects(game.pendingTransition) &&
                     game.pendingRuleDecision == null &&
                     (!step.requiresRoundInProgress || game.tableState.turnPhase !is TurnPhase.RoundOver)
                 if (!applicable) return@updateGame game to Update(Result.NotApplicable, emptyList())
@@ -70,35 +70,47 @@ class ScheduleRoundConclusionStepUseCase(
     /**
      * 本局收尾中由這個用例排定的步驟。
      *
-     * @property expected 排定前必須掛著的待完成流程。沒有時為 null。
      * @property scheduled 排定的待完成流程。
      * @property timing 同一筆寫入中開啟規則選擇的時間點。
      * @property requiresRoundInProgress 本局必須尚未結束才能排定。
      */
-    enum class Step(
-        val expected: PendingGameTransition?,
-        val scheduled: PendingGameTransition,
-        val timing: RuleDecisionTiming,
-        val requiresRoundInProgress: Boolean,
-    ) {
+    sealed interface Step {
+        val scheduled: PendingGameTransition
+        val timing: RuleDecisionTiming
+        val requiresRoundInProgress: Boolean
+
+        /**
+         * 判斷對局目前掛著的待完成流程是否就是這一步要接手的。
+         *
+         * @param pending 對局目前掛著的待完成流程。沒有時為 null。
+         * @return 可以排定這一步時為 true。
+         */
+        fun expects(pending: PendingGameTransition?): Boolean
+
         /**
          * 牌山摸盡、本局沒有以其他方式結束時排定一般流局結算，先開啟結算前的規則選擇。
-         * 沒有開啟選擇時呼叫端接著結算。
+         * 沒有開啟選擇時呼叫端接著結算。要求目前沒有待完成流程。
          */
-        EXHAUSTIVE_DRAW_SETTLEMENT(
-            expected = null,
-            scheduled = PendingGameTransition.SettleExhaustiveDraw,
-            timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW,
-            requiresRoundInProgress = true,
-        ),
+        data object ExhaustiveDrawSettlement : Step {
+            override val scheduled: PendingGameTransition = PendingGameTransition.SettleExhaustiveDraw
+            override val timing: RuleDecisionTiming = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW
+            override val requiresRoundInProgress: Boolean = true
 
-        /** 本局已結算時排定換局，先開啟本局結算後的規則選擇。換局等呈現結束後才進行。 */
-        ROUND_CHANGE(
-            expected = PendingGameTransition.BeginRoundEndDecision,
-            scheduled = PendingGameTransition.AdvanceRound,
-            timing = RuleDecisionTiming.ROUND_END,
-            requiresRoundInProgress = false,
-        ),
+            override fun expects(pending: PendingGameTransition?): Boolean = pending == null
+        }
+
+        /**
+         * 本局已結算時排定換局，先開啟本局結算後的規則選擇。換局等呈現結束後才進行。要求目前掛著的正是 [transition]。
+         *
+         * @property transition 這一步要接手的本局結算後待完成流程。
+         */
+        data class RoundChange(val transition: PendingGameTransition.BeginRoundEndDecision) : Step {
+            override val scheduled: PendingGameTransition = PendingGameTransition.AdvanceRound
+            override val timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_END
+            override val requiresRoundInProgress: Boolean = false
+
+            override fun expects(pending: PendingGameTransition?): Boolean = pending == transition
+        }
     }
 
     /** 排定的結果。 */

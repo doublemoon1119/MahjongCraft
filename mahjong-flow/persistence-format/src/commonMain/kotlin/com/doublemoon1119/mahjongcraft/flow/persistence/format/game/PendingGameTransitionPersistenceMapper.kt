@@ -1,29 +1,81 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.PendingGameTransitionPersistenceDto.Type
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 
 /**
  * 將領域層待完成流程轉換為 persistence DTO。
  *
+ * @param encodeTableState 以權威桌況 codec 保存 [PendingGameTransition.ConcludeRound.previousTableState]。
  * @return 轉換後的結果。
  */
-fun PendingGameTransition.toPersistenceDto(): PendingGameTransitionPersistenceDto = PendingGameTransitionPersistenceDto(
-    type = when (this) {
-        PendingGameTransition.AdvanceRound -> PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND
-        PendingGameTransition.SettleExhaustiveDraw -> PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW
-        PendingGameTransition.BeginRoundEndDecision -> PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION
-        PendingGameTransition.ReturnToRoom -> PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM
-    },
-)
+fun PendingGameTransition.toPersistenceDto(encodeTableState: (TableState) -> TableStatePersistenceDto): PendingGameTransitionPersistenceDto = when (this) {
+    PendingGameTransition.AdvanceRound -> simpleDto(Type.ADVANCE_ROUND)
+
+    PendingGameTransition.SettleExhaustiveDraw -> simpleDto(Type.SETTLE_EXHAUSTIVE_DRAW)
+
+    is PendingGameTransition.ConcludeRound -> PendingGameTransitionPersistenceDto(
+        type = Type.CONCLUDE_ROUND,
+        instance = instance,
+        previousTableState = encodeTableState(previousTableState),
+        winBasis = winBasis?.toPersistenceDto(),
+    )
+
+    is PendingGameTransition.BeginRoundEndDecision -> PendingGameTransitionPersistenceDto(
+        type = Type.BEGIN_ROUND_END_DECISION,
+        instance = instance,
+        previousTableState = null,
+        winBasis = null,
+    )
+
+    PendingGameTransition.ReturnToRoom -> simpleDto(Type.RETURN_TO_ROOM)
+}
 
 /**
  * 將 persistence DTO 還原為領域層待完成流程。
  *
+ * @param decodeTableState 以權威桌況 codec 還原 [PendingGameTransition.ConcludeRound.previousTableState]。
  * @return 轉換後的結果。
+ * @throws IllegalArgumentException 欄位與種類不符時，例如缺少必填的實例編號，或不帶參數的種類帶了欄位。
  */
-fun PendingGameTransitionPersistenceDto.toDomain(): PendingGameTransition = when (type) {
-    PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND -> PendingGameTransition.AdvanceRound
-    PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW -> PendingGameTransition.SettleExhaustiveDraw
-    PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION -> PendingGameTransition.BeginRoundEndDecision
-    PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM -> PendingGameTransition.ReturnToRoom
+fun PendingGameTransitionPersistenceDto.toDomain(decodeTableState: (TableStatePersistenceDto) -> TableState): PendingGameTransition = when (type) {
+    Type.ADVANCE_ROUND -> requireNoFields().let { PendingGameTransition.AdvanceRound }
+
+    Type.SETTLE_EXHAUSTIVE_DRAW -> requireNoFields().let { PendingGameTransition.SettleExhaustiveDraw }
+
+    Type.CONCLUDE_ROUND -> PendingGameTransition.ConcludeRound(
+        instance = requireNotNull(instance) { "Pending transition $type must have an instance" },
+        previousTableState = decodeTableState(requireNotNull(previousTableState) { "Pending transition $type must have a previous table state" }),
+        winBasis = winBasis?.toDomain(),
+    )
+
+    Type.BEGIN_ROUND_END_DECISION -> {
+        require(previousTableState == null && winBasis == null) { "Pending transition $type must only have an instance" }
+        PendingGameTransition.BeginRoundEndDecision(instance = requireNotNull(instance) { "Pending transition $type must have an instance" })
+    }
+
+    Type.RETURN_TO_ROOM -> requireNoFields().let { PendingGameTransition.ReturnToRoom }
+}
+
+/**
+ * 建立不帶參數的待完成流程 DTO。
+ *
+ * @param type 待完成流程類型。
+ * @return 其他欄位都是 null 的 DTO。
+ */
+private fun simpleDto(type: Type): PendingGameTransitionPersistenceDto = PendingGameTransitionPersistenceDto(
+    type = type,
+    instance = null,
+    previousTableState = null,
+    winBasis = null,
+)
+
+/**
+ * 確認不帶參數的種類沒有任何欄位。
+ *
+ * @throws IllegalArgumentException 有任何欄位時。
+ */
+private fun PendingGameTransitionPersistenceDto.requireNoFields() {
+    require(instance == null && previousTableState == null && winBasis == null) { "Pending transition $type must not have fields" }
 }

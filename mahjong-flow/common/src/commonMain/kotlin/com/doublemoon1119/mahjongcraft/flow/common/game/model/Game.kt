@@ -123,6 +123,9 @@ data class Game(
         require(ruleDecisionWin?.let { win -> win.winnerPlayerIds.all { it in playerIds } && win.responsiblePlayerIds.all { it in playerIds } } != false) {
             "Rule decision win players must belong to the game"
         }
+        require((pendingTransition as? PendingGameTransition.ConcludeRound)?.winBasis?.involvedPlayerIds?.all { it in playerIds } != false) {
+            "Concluded win basis must only refer to game players"
+        }
         require(playerIds.isEmpty() || hostId in playerIds) {
             "Host must belong to the game"
         }
@@ -172,5 +175,16 @@ data class Game(
     fun nextAutomaticControlRevision(): Long {
         check(automaticControlRevision < Long.MAX_VALUE) { "Automatic control revision is exhausted" }
         return automaticControlRevision + 1L
+    }
+
+    /**
+     * 下一筆改變決策依據的寫入會得到的 [decisionRevision]。修訂必須保持新舊順序，所以用完時不繞回也不停在最大值。
+     *
+     * @return 目前的 [decisionRevision] 加一。
+     * @throws IllegalStateException 修訂已是 [Long] 的最大值時。呼叫端不改變狀態並讓這次寫入失敗。
+     */
+    fun nextDecisionRevision(): Long {
+        check(decisionRevision < Long.MAX_VALUE) { "Decision revision is exhausted" }
+        return decisionRevision + 1L
     }
 }

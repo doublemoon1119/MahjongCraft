@@ -27,8 +27,7 @@ internal fun assignGameIdentity(previous: Game?, candidate: Game): Game {
         if (previous.hasSameDecisionBasis(candidate)) {
             previous.decisionRevision
         } else {
-            check(previous.decisionRevision < Long.MAX_VALUE) { "Decision revision is exhausted" }
-            previous.decisionRevision + 1L
+            previous.nextDecisionRevision()
         }
     }
     return if (candidate.decisionRevision == revision) candidate else candidate.copy(decisionRevision = revision)

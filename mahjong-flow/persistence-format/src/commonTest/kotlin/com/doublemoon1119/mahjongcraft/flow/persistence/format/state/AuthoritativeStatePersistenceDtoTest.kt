@@ -1,19 +1,30 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ConcludedWinBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.PendingGameTransitionPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -23,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
@@ -329,22 +341,186 @@ class AuthoritativeStatePersistenceDtoTest {
     /** 驗證開局世代與決策修訂隨權威遊戲保存及恢復，每一種待轉移（包括沒有待轉移）都保留原樣。 */
     @Test
     fun `game identity round-trips with every pending transition`() {
-        listOf(null, PendingGameTransition.AdvanceRound, PendingGameTransition.SettleExhaustiveDraw, PendingGameTransition.BeginRoundEndDecision, PendingGameTransition.ReturnToRoom).forEach { transition ->
-            val game = Game(
-                tableState = createGame(),
-                flowConfig = GameFlowConfig(),
-                pendingTransition = transition,
-                openingGeneration = 2L,
-                decisionRevision = 7L,
-            )
+        val table = createGame()
+        val simple = listOf(null, PendingGameTransition.AdvanceRound, PendingGameTransition.SettleExhaustiveDraw, PendingGameTransition.ReturnToRoom).map { transition ->
+            Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = transition, openingGeneration = 2L, decisionRevision = 7L)
+        }
+        val drawSettled = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi, emptySet())))
+        val roundEndAfterDraw = roundEndDecisionGame(drawSettled).let { game ->
+            game.copy(roundCompletion = game.roundCompletion?.copy(outcomeId = RiichiExhaustiveDrawReason.SuuchaRiichi.id, classification = RoundCompletionClassification.EXHAUSTIVE_DRAW, beneficiaryPlayerIds = emptySet()))
+        }
+        val olderInstance = roundEndDecisionGame(table).copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 3L))
+        val ruleDecisionWin = concludedWinGame(table).let { game ->
+            val basis = (game.pendingTransition as PendingGameTransition.ConcludeRound).winBasis!!
+            game.copy(ruleDecisionWin = RuleDecisionWinOutcome(basis.outcomeId, basis.winnerPlayerIds, basis.responsiblePlayerIds, basis.winningTileId, revealsWinnerHands = false))
+        }
+        val games = simple + listOf(roundEndDecisionGame(table), roundEndAfterDraw, olderInstance, concludedWinGame(table), concludedDrawGame(table), ruleDecisionWin)
+        games.forEach { game ->
+            val transition = game.pendingTransition
 
             val restored = restore(game)
 
             assertEquals(2L, restored.openingGeneration, "transition $transition")
             assertEquals(7L, restored.decisionRevision, "transition $transition")
             assertEquals(transition, restored.pendingTransition)
+            assertEquals(game, restored, "transition $transition")
         }
     }
+
+    /** 驗證帶實例編號的待完成流程，實例編號不能超過對局的決策修訂。 */
+    @Test
+    fun `a pending transition instance beyond the decision revision is rejected`() {
+        val table = createGame()
+        listOf(roundEndDecisionGame(table), concludedWinGame(table), concludedDrawGame(table)).forEach { game ->
+            val saved = createAuthoritativeStatePersistenceDto(
+                rooms = emptyList(),
+                games = listOf(game.copy(decisionRevision = 6L)),
+                registries = bundledPersistenceRegistries(),
+                historyRecordingState = HistoryRecordingState(),
+                skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+            )
+
+            assertFailsWith<IllegalArgumentException>("transition ${game.pendingTransition}") { saved.toGames() }
+        }
+    }
+
+    /** 驗證結束本局的待完成流程與對局其他狀態不一致時無法還原。 */
+    @Test
+    fun `an inconsistent concluded round is rejected`() {
+        val table = createGame()
+        val win = concludedWinGame(table)
+        val winTransition = win.pendingTransition as PendingGameTransition.ConcludeRound
+        val draw = concludedDrawGame(table)
+        val winBasis = winTransition.winBasis!!
+        val openWindow = PendingRuleDecision.open(RuleDecisionStep("test:open", 0, emptyMap()), RuleDecisionTiming.ROUND_END)
+        val cases = mapOf(
+            "previous table from another round" to win.copy(pendingTransition = winTransition.copy(previousTableState = table.copy(roundSerial = table.roundSerial + 1))),
+            "previous table from another venue" to win.copy(pendingTransition = winTransition.copy(previousTableState = table.copy(id = Uuid.random()))),
+            "previous table already over" to win.copy(pendingTransition = winTransition.copy(previousTableState = win.tableState)),
+            "round still in progress" to win.copy(tableState = table),
+            "round completion already written" to win.copy(roundCompletion = roundCompletion(table)),
+            "win basis for a draw" to draw.copy(pendingTransition = winTransition.copy(previousTableState = table)),
+            "draw without win basis for a win" to win.copy(pendingTransition = winTransition.copy(winBasis = null)),
+            "win basis with other winners" to win.copy(
+                tableState = win.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(Uuid.random())))),
+            ),
+            "round end decision without round completion" to roundEndDecisionGame(table).copy(roundCompletion = null),
+            "round end decision with an open window" to roundEndDecisionGame(table).copy(pendingRuleDecision = openWindow),
+            "concluded round with an open window" to win.copy(pendingRuleDecision = openWindow),
+            "rule decision win with another tile" to win.copy(
+                ruleDecisionWin = RuleDecisionWinOutcome("test:tsumo", winBasis.winnerPlayerIds, emptySet(), Uuid.random(), revealsWinnerHands = false),
+            ),
+            "rule decision win with another outcome" to win.copy(
+                ruleDecisionWin = RuleDecisionWinOutcome("test:other", winBasis.winnerPlayerIds, emptySet(), winBasis.winningTileId, revealsWinnerHands = false),
+            ),
+            "rule decision win on a draw" to draw.copy(
+                ruleDecisionWin = RuleDecisionWinOutcome("test:tsumo", winBasis.winnerPlayerIds, emptySet(), winBasis.winningTileId, revealsWinnerHands = false),
+            ),
+        )
+        cases.forEach { (label, game) ->
+            assertFailsWith<IllegalArgumentException>(label) { restore(game) }
+        }
+    }
+
+    /** 驗證存檔中待完成流程的欄位與種類不符時無法還原，例如缺少必填欄位，或不帶參數的種類帶了欄位。 */
+    @Test
+    fun `pending transition fields must match their type`() {
+        val table = createGame()
+        val concluded = createAuthoritativeStatePersistenceDto(
+            rooms = emptyList(),
+            games = listOf(concludedWinGame(table)),
+            registries = bundledPersistenceRegistries(),
+            historyRecordingState = HistoryRecordingState(),
+            skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+        )
+        val gameId = concluded.gameRuntimeStates.keys.single()
+        val runtimeState = concluded.gameRuntimeStates.getValue(gameId)
+        val concludedDto = assertNotNull(runtimeState.pendingTransition)
+        val invalid = mapOf(
+            "conclude round without instance" to concludedDto.copy(instance = null),
+            "conclude round without previous table" to concludedDto.copy(previousTableState = null),
+            "round end decision without instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION, instance = null, previousTableState = null, winBasis = null),
+            "round end decision with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION, winBasis = null),
+            "round end decision with win basis" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION, previousTableState = null),
+            "advance round with instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND, previousTableState = null, winBasis = null),
+            "settle draw with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW, instance = null, winBasis = null),
+            "return to room with win basis" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM, instance = null, previousTableState = null),
+        )
+        invalid.forEach { (label, dto) ->
+            val state = concluded.copy(gameRuntimeStates = mapOf(gameId to runtimeState.copy(pendingTransition = dto)))
+            assertFailsWith<IllegalArgumentException>(label) { state.toGames() }
+        }
+    }
+
+    /**
+     * 建立本局已結算、待開啟本局結算後規則選擇的對局。
+     *
+     * @param table 已結算的桌況。
+     * @return 掛著實例編號 7 的 [PendingGameTransition.BeginRoundEndDecision] 的對局。
+     */
+    private fun roundEndDecisionGame(table: TableState): Game = Game(
+        tableState = table,
+        flowConfig = GameFlowConfig(),
+        pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 7L),
+        roundCompletion = roundCompletion(table),
+        openingGeneration = 2L,
+        decisionRevision = 7L,
+    )
+
+    /**
+     * 建立以自摸結束、尚待補上結算摘要的對局。
+     *
+     * @param table 結束前的桌況。
+     * @return 掛著實例編號 7 的 [PendingGameTransition.ConcludeRound] 的對局。
+     */
+    private fun concludedWinGame(table: TableState): Game {
+        val winnerId = table.players.single().id
+        return Game(
+            tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winnerId)))),
+            flowConfig = GameFlowConfig(),
+            pendingTransition = PendingGameTransition.ConcludeRound(
+                instance = 7L,
+                previousTableState = table,
+                winBasis = ConcludedWinBasis(
+                    outcomeId = "test:tsumo",
+                    winnerPlayerIds = setOf(winnerId),
+                    winningTileId = Uuid.random(),
+                    reactionSourcePlayerId = null,
+                    responsiblePlayerIds = emptySet(),
+                ),
+            ),
+            openingGeneration = 2L,
+            decisionRevision = 7L,
+        )
+    }
+
+    /**
+     * 建立以途中流局結束、尚待補上結算摘要的對局。
+     *
+     * @param table 結束前的桌況。
+     * @return 掛著實例編號 7、沒有和牌依據的 [PendingGameTransition.ConcludeRound] 的對局。
+     */
+    private fun concludedDrawGame(table: TableState): Game = Game(
+        tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))),
+        flowConfig = GameFlowConfig(),
+        pendingTransition = PendingGameTransition.ConcludeRound(instance = 7L, previousTableState = table, winBasis = null),
+        openingGeneration = 2L,
+        decisionRevision = 7L,
+    )
+
+    /**
+     * 建立 [table] 的本局結算摘要。
+     *
+     * @param table 已結算的桌況。
+     * @return 由唯一玩家自摸的結算摘要。
+     */
+    private fun roundCompletion(table: TableState): RoundCompletionSummary = RoundCompletionSummary(
+        outcomeId = "test:tsumo",
+        classification = RoundCompletionClassification.WIN,
+        beneficiaryPlayerIds = setOf(table.players.single().id),
+        transitionDirective = RoundTransitionDirective.RepeatDealer,
+        settledScoresByPlayerId = table.players.associate { it.id to it.score },
+    )
 
     /** 驗證存檔中的負數決策修訂或開局世代無法還原成權威遊戲。 */
     @Test

@@ -1,0 +1,277 @@
+package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ConcludedWinBasis
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.applyTo
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+
+/**
+ * 在一筆寫入中接手 [PendingGameTransition.ConcludeRound]：補上本局的結算摘要，或判定和牌後本局繼續。
+ *
+ * 只處理與讀到時同一局、仍掛著同一個 [PendingGameTransition.ConcludeRound]、本局仍已結束且沒有開著選擇視窗的對局；
+ * 其餘情況不改變對局，回傳 [Result.Stale]。
+ *
+ * - 流局：依本局結束方式寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
+ * - 和牌：以保存的 [ConcludedWinBasis] 與結束前後的桌況詢問 [resolution]，同筆清除 [Game.ruleDecisionWin] 並記錄判定。
+ *   - [WinRoundDirective.EndRound]：寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
+ *   - [WinRoundDirective.ContinueRound]：套用後續桌況、移除待完成流程，並嘗試開啟
+ *     [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。交易成功後同步快照。
+ * - 新的 [PendingGameTransition.BeginRoundEndDecision] 實例編號取這筆寫入提交後的決策修訂。
+ * - 規則違反契約：不寫入，以交易讀到的對局中止這一場，只處理一次。
+ *
+ * @property gameRepository 讀取與更新權威遊戲。
+ * @property moduleRegistry 依桌況設定取得規則模組。
+ * @property resolution 和牌後本局要不要繼續的判定。
+ * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
+ * @property snapshotSynchronizer 本局繼續後更新觀看者快照。
+ * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局為基準中止它。
+ */
+class ConcludeRoundUseCase(
+    private val gameRepository: GameRepository,
+    private val moduleRegistry: MahjongModuleRegistry,
+    private val resolution: WinRoundContinuationResolution,
+    private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
+    private val snapshotSynchronizer: GameSnapshotSynchronizer,
+    private val abortGameHandler: GameAbortHandler,
+) {
+    /**
+     * 接手 [transition]。
+     *
+     * @param round 讀到 [transition] 時的對局，只用它的場地、場次、局序與開局世代辨認同一局。
+     * @param transition 要接手的待完成流程。
+     * @return 這次接手的結果。
+     */
+    suspend operator fun invoke(round: Game, transition: PendingGameTransition.ConcludeRound): Result {
+        var basis: Game? = null
+        val update = try {
+            gameRepository.updateGame(
+                gameId = round.id,
+                history = { _, _, update -> update.historyDrafts },
+            ) { game ->
+                val applicable = game != null &&
+                    game.isSameRoundAs(round) &&
+                    game.pendingTransition == transition &&
+                    game.pendingRuleDecision == null &&
+                    game.tableState.turnPhase is TurnPhase.RoundOver
+                if (!applicable) return@updateGame game to Update(Result.Stale, emptyList())
+                basis = game
+                conclude(game, transition)
+            }
+        } catch (violation: RuleContractViolationException) {
+            val readGame = basis ?: throw violation
+            return if (abortGameHandler.abortAfterFailure(readGame, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
+        }
+        if (update.outcome is Result.Continued) snapshotSynchronizer.syncAll(round.id)
+        return update.outcome
+    }
+
+    /**
+     * 依本局結束方式產生這筆寫入的對局與結果。
+     *
+     * @param game 交易讀到、仍掛著 [transition] 的對局。
+     * @param transition 要接手的待完成流程。
+     * @return 寫入後的對局與結果。
+     * @throws RuleContractViolationException 結束方式與保存的和牌依據不符、規則給的換局指示不成立、規則讓本局繼續的判定無法套用，
+     *   或開窗違反契約時。
+     */
+    private fun conclude(game: Game, transition: PendingGameTransition.ConcludeRound): Pair<Game, Update> {
+        val module = moduleRegistry.getModule(game.tableState.config)
+        val conclusion = (game.tableState.turnPhase as TurnPhase.RoundOver).conclusion
+        val winBasis = transition.winBasis
+        if (conclusion !is RoundConclusion.Win) {
+            if (winBasis != null) contractViolation("A drawn round must not carry a win basis")
+            val ended = game.copy(roundCompletion = drawCompletion(game, module), pendingTransition = roundEnd(game))
+            return ended to Update(Result.Ended(ended, ended.pendingTransition as PendingGameTransition.BeginRoundEndDecision), emptyList())
+        }
+        if (winBasis == null || winBasis.winnerPlayerIds != conclusion.winnerPlayerIds) {
+            contractViolation("A concluded win must carry a win basis with the same winners")
+        }
+        val directive = resolution.resolve(
+            context = WinRoundContinuationContext(
+                previousTableState = transition.previousTableState,
+                settledTableState = game.tableState,
+                winnerPlayerIds = winBasis.winnerPlayerIds,
+                ronDiscarderId = winBasis.reactionSourcePlayerId,
+                winningTileId = winBasis.winningTileId,
+            ),
+            ruleModule = module,
+        )
+        val resolved = HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.WinContinuationResolved(directive = directive))
+        return when (directive) {
+            WinRoundDirective.EndRound -> {
+                val ended = game.copy(
+                    roundCompletion = winCompletion(game, winBasis, module),
+                    pendingTransition = roundEnd(game),
+                    ruleDecisionWin = null,
+                )
+                ended to Update(Result.Ended(ended, ended.pendingTransition as PendingGameTransition.BeginRoundEndDecision), listOf(resolved))
+            }
+
+            is WinRoundDirective.ContinueRound -> {
+                val continuedState = try {
+                    directive.applyTo(game.tableState)
+                } catch (invalid: IllegalArgumentException) {
+                    throw RuleContractViolationException(GameAbortReasonIds.INVALID_PROGRESSION, "Invalid win continuation: ${invalid.message}", invalid)
+                }
+                val continued = game.copy(tableState = continuedState, pendingTransition = null, ruleDecisionWin = null)
+                val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry)
+                opened.game to Update(Result.Continued(opened.game, directive), listOf(resolved) + opened.historyDrafts)
+            }
+        }
+    }
+
+    /**
+     * 本局結算後的待完成流程，實例編號取這筆寫入提交後的決策修訂。
+     *
+     * @param game 交易讀到的對局。
+     * @return 新的待完成流程。
+     */
+    private fun roundEnd(game: Game): PendingGameTransition.BeginRoundEndDecision = PendingGameTransition.BeginRoundEndDecision(instance = game.nextDecisionRevision())
+
+    /**
+     * 依流局結束方式建立結算摘要。
+     *
+     * @param game 以流局結束本局的對局。
+     * @param module 對局採用的規則模組。
+     * @return 結算摘要。
+     */
+    private fun drawCompletion(game: Game, module: MahjongRuleModule<*>): RoundCompletionSummary {
+        val state = game.tableState
+        val outcome = state.concludedDrawOutcome() ?: contractViolation("The round did not conclude with a draw")
+        val directive = module.resolveRoundTransition(
+            context = RoundTransitionContext(
+                tableState = state,
+                outcomeId = outcome.outcomeId,
+                classification = outcome.classification,
+                beneficiaryPlayerIds = outcome.beneficiaryPlayerIds,
+                responsiblePlayerIds = outcome.responsiblePlayerIds,
+                exhaustiveDrawReason = outcome.reason,
+            ),
+        )
+        return summary {
+            RoundCompletionSummary(
+                outcomeId = outcome.outcomeId,
+                classification = outcome.classification,
+                beneficiaryPlayerIds = outcome.beneficiaryPlayerIds,
+                responsiblePlayerIds = outcome.responsiblePlayerIds,
+                transitionDirective = directive,
+                settledScoresByPlayerId = state.players.associate { it.id to it.score },
+            )
+        }
+    }
+
+    /**
+     * 依保存的和牌依據建立結算摘要。
+     *
+     * @param game 以和牌結束本局的對局。
+     * @param winBasis 結束本局時保存的和牌依據。
+     * @param module 對局採用的規則模組。
+     * @return 結算摘要。
+     */
+    private fun winCompletion(game: Game, winBasis: ConcludedWinBasis, module: MahjongRuleModule<*>): RoundCompletionSummary {
+        val state = game.tableState
+        val directive = module.resolveRoundTransition(
+            context = RoundTransitionContext(
+                tableState = state,
+                outcomeId = winBasis.outcomeId,
+                classification = RoundCompletionClassification.WIN,
+                beneficiaryPlayerIds = winBasis.winnerPlayerIds,
+                responsiblePlayerIds = winBasis.responsiblePlayerIds,
+            ),
+        )
+        return summary {
+            RoundCompletionSummary(
+                outcomeId = winBasis.outcomeId,
+                classification = RoundCompletionClassification.WIN,
+                beneficiaryPlayerIds = winBasis.winnerPlayerIds,
+                responsiblePlayerIds = winBasis.responsiblePlayerIds,
+                transitionDirective = directive,
+                settledScoresByPlayerId = state.players.associate { it.id to it.score },
+            )
+        }
+    }
+
+    /**
+     * 建立結算摘要。規則給的換局指示不成立時（例如下一任莊家不在本桌），摘要的驗證失敗視為規則違反契約。
+     *
+     * @param build 建立摘要。
+     * @return 結算摘要。
+     * @throws RuleContractViolationException 摘要驗證失敗時。
+     */
+    private inline fun summary(build: () -> RoundCompletionSummary): RoundCompletionSummary = try {
+        build()
+    } catch (invalid: IllegalArgumentException) {
+        throw RuleContractViolationException(GameAbortReasonIds.INVALID_PROGRESSION, "Invalid round completion: ${invalid.message}", invalid)
+    }
+
+    /**
+     * 回報本局結束資料與規則契約不符。
+     *
+     * @param diagnostic 診斷訊息。
+     * @throws RuleContractViolationException 一律丟出。
+     */
+    private fun contractViolation(diagnostic: String): Nothing = throw RuleContractViolationException(GameAbortReasonIds.INVALID_PROGRESSION, diagnostic)
+
+    /** 接手的結果。 */
+    sealed interface Result {
+        /**
+         * 寫入了本局的結算摘要，換成本局結算後的待完成流程。
+         *
+         * @property game 寫入的對局。決策修訂尚未指定，以 [roundEnd] 的實例編號為準。
+         * @property roundEnd 新掛上的待完成流程。
+         */
+        data class Ended(val game: Game, val roundEnd: PendingGameTransition.BeginRoundEndDecision) : Result
+
+        /**
+         * 和牌後本局繼續，已移除待完成流程。
+         *
+         * @property game 寫入的對局。決策修訂尚未指定。
+         * @property directive 規則的判定。
+         */
+        data class Continued(val game: Game, val directive: WinRoundDirective.ContinueRound) : Result
+
+        /**
+         * 沒有改變對局。包括：
+         *
+         * - 對局已不再掛著這一次的待完成流程，例如另一個接手的工作已完成同一步，或已換局、換場、移除。
+         * - 仍掛著同一個待完成流程，但已開著選擇視窗，或本局不是已結束的階段。
+         * - 規則違反契約，但交易讀到的對局已被取代，沒有中止。
+         */
+        data object Stale : Result
+
+        /**
+         * 規則違反契約，已中止這一場。
+         *
+         * @property reasonId 中止原因識別碼。
+         */
+        data class Aborted(val reasonId: String) : Result
+    }
+
+    /**
+     * 原子更新的結果與歷史事實。
+     *
+     * @property outcome 回傳給呼叫端的結果。
+     * @property historyDrafts 這筆寫入要記錄的事實。
+     */
+    private data class Update(val outcome: Result, val historyDrafts: List<HistoryEventDraft>)
+}

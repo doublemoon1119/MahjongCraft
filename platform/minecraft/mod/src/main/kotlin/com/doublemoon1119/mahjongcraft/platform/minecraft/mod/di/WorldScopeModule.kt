@@ -49,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
@@ -184,6 +185,7 @@ val worldScopeModule: Module = module {
         scoped<GetPlayerDecisionOptionsUseCase>()
         scoped<ResolvePostReactionRoundOutcomeUseCase>()
         scoped<ResolveWinRoundContinuationUseCase>()
+        scoped<ConcludeRoundUseCase>()
         scoped<RespondToDiscardUseCase>()
         scoped<RespondToRobbingUseCase>()
         scoped<ReturnToRoomUseCase>()

@@ -47,7 +47,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     /** 規則需要選擇時，每一步都在同一筆寫入開啟該時間點的視窗、排定步驟並記錄開啟事實，接著同步觀看者快照。 */
     @Test
     fun `each step opens its window together with the scheduled transition`() = runTest {
-        Step.entries.forEach { step ->
+        steps.forEach { step ->
             val repository = FakeGameRepository()
             val snapshots = FakeGameSnapshotRepository()
             val game = waitingGame(step)
@@ -76,7 +76,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     /** 規則不需要選擇時直接排定步驟，不開視窗、不記錄事實，也不同步觀看者快照。 */
     @Test
     fun `each step is scheduled directly when the rule needs no choice`() = runTest {
-        Step.entries.forEach { step ->
+        steps.forEach { step ->
             val repository = FakeGameRepository()
             val snapshots = FakeGameSnapshotRepository()
             val game = waitingGame(step)
@@ -97,7 +97,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     /** 對局已換成別的局、別的開局或別的場次，或掛著的不是預期的待完成流程時，不改變對局。 */
     @Test
     fun `a stale round or another transition is left unchanged`() = runTest {
-        Step.entries.forEach { step ->
+        steps.forEach { step ->
             val game = waitingGame(step)
             val staleRounds = mapOf(
                 "next round" to game.copy(tableState = game.tableState.copy(roundSerial = game.tableState.roundSerial + 1)),
@@ -117,11 +117,12 @@ class ScheduleRoundConclusionStepUseCaseTest {
             val otherTransitions = listOf(
                 null,
                 PendingGameTransition.SettleExhaustiveDraw,
-                PendingGameTransition.BeginRoundEndDecision,
+                roundEnd,
+                PendingGameTransition.BeginRoundEndDecision(instance = roundEnd.instance - 1L),
                 PendingGameTransition.AdvanceRound,
                 PendingGameTransition.ReturnToRoom,
             )
-            otherTransitions.filter { it != step.expected }.forEach { transition ->
+            otherTransitions.filter { it != step.expectedTransition }.forEach { transition ->
                 val repository = FakeGameRepository()
                 val other = game.copy(pendingTransition = transition)
                 repository.setGame(other)
@@ -137,7 +138,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     /** 本局已以其他方式結束時不排定一般流局結算，也不改變對局；換局本來就在本局結束後排定，不受影響。 */
     @Test
     fun `a draw settlement is not scheduled once the round has ended another way`() = runTest {
-        Step.entries.forEach { step ->
+        steps.forEach { step ->
             val repository = FakeGameRepository()
             val waiting = waitingGame(step)
             val game = waiting.copy(tableState = waiting.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(waiting.tableState.players.first().id)))))
@@ -157,12 +158,12 @@ class ScheduleRoundConclusionStepUseCaseTest {
     /** 選擇視窗仍開著時不再開一個，也不改變對局。 */
     @Test
     fun `an open window blocks the step`() = runTest {
-        Step.entries.forEach { step ->
+        steps.forEach { step ->
             val repository = FakeGameRepository()
             val game = waitingGame(step)
             repository.setGame(game)
             invoke(repository, RuleDecisionResolverRegistry().apply { register(AutoResolver) }, round = game, step = step)
-            val withWindow = assertNotNull(repository.getGame(testGameId)).copy(pendingTransition = step.expected)
+            val withWindow = assertNotNull(repository.getGame(testGameId)).copy(pendingTransition = step.expectedTransition)
             repository.setGame(withWindow)
             val draftsBefore = repository.historyDrafts.size
 
@@ -178,7 +179,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     @Test
     fun `a contract violation aborts the read game and reports it`() = runTest {
         val repository = FakeGameRepository()
-        val game = waitingGame(Step.ROUND_CHANGE)
+        val game = waitingGame(Step.RoundChange(roundEnd))
         repository.setGame(game)
         var abortedBasis: Game? = null
         val abortHandler = GameAbortHandler { expected, _, _ ->
@@ -187,7 +188,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
             true
         }
 
-        val result = invoke(repository, RuleDecisionResolverRegistry().apply { register(PlayerResolver) }, round = game, step = Step.ROUND_CHANGE, abortHandler = abortHandler)
+        val result = invoke(repository, RuleDecisionResolverRegistry().apply { register(PlayerResolver) }, round = game, step = Step.RoundChange(roundEnd), abortHandler = abortHandler)
 
         assertIs<Result.Aborted>(result)
         assertEquals(game, abortedBasis)
@@ -198,14 +199,14 @@ class ScheduleRoundConclusionStepUseCaseTest {
     @Test
     fun `a contract violation on a replaced game is not reported as an abort`() = runTest {
         val repository = FakeGameRepository()
-        val game = waitingGame(Step.ROUND_CHANGE)
+        val game = waitingGame(Step.RoundChange(roundEnd))
         repository.setGame(game)
 
         val result = invoke(
             repository = repository,
             resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) },
             round = game,
-            step = Step.ROUND_CHANGE,
+            step = Step.RoundChange(roundEnd),
             abortHandler = GameAbortHandler { _, _, _ -> false },
         )
 
@@ -273,11 +274,25 @@ class ScheduleRoundConclusionStepUseCaseTest {
     private fun waitingGame(step: Step): Game = Game(
         tableState = FakeTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()).copy(roundSerial = 2),
         flowConfig = GameFlowConfig(),
-        pendingTransition = step.expected,
+        pendingTransition = step.expectedTransition,
         openingGeneration = 1L,
+        decisionRevision = roundEnd.instance,
     )
 
+    /** 這一步要接手的待完成流程。 */
+    private val Step.expectedTransition: PendingGameTransition?
+        get() = when (this) {
+            Step.ExhaustiveDrawSettlement -> null
+            is Step.RoundChange -> transition
+        }
+
     private companion object {
+        /** 換局步驟要接手的本局結算後待完成流程。 */
+        val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L)
+
+        /** 所有步驟。 */
+        val steps: List<Step> = listOf(Step.ExhaustiveDrawSettlement, Step.RoundChange(roundEnd))
+
         /** 測試對局共用的桌面識別碼。 */
         val testGameId: Uuid = Uuid.random()
 

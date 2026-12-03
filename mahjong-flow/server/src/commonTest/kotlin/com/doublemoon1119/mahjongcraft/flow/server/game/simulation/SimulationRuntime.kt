@@ -46,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDet
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCase
@@ -312,6 +313,14 @@ internal class SimulationRuntime(
             ),
             beginRuleDecisionUseCase = beginRuleDecisionUseCase,
             scheduleRoundConclusionStepUseCase = scheduleRoundConclusionStepUseCase,
+            concludeRoundUseCase = ConcludeRoundUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
+                ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
+                snapshotSynchronizer = snapshotSynchronizer,
+                abortGameHandler = abortHandler,
+            ),
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,

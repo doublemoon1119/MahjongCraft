@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSe
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundContinuationUseCase
@@ -38,7 +39,8 @@ import kotlin.uuid.Uuid
  *
  * - 命令執行後：命令因牌山摸完而失敗（[afterWallExhausted]），或命令成功（[afterCommandSucceeded]）。
  * - 無須玩家輸入的規則選擇收斂後（[followUpOnRoundConclusion]）。
- * - 恢復已排定的一般流局結算時（[settleExhaustiveDraw]），或已結算、待開啟本局結算後選擇時（[beginRoundEndDecision]）。
+ * - 恢復已排定的一般流局結算時（[settleExhaustiveDraw]）、本局已結束而待補結算摘要時（[concludeRound]），或已結算、
+ *   待開啟本局結算後選擇時（[beginRoundEndDecision]）。
  *
  * 一般流局的每一步都只處理呼叫端讀到的同一局，對局已改變時不做任何事。
  *
@@ -60,6 +62,7 @@ import kotlin.uuid.Uuid
  *   見 [ResolveWinRoundContinuationUseCase] KDoc。
  * @property beginRuleDecisionUseCase 在摸牌後與其他結束方式的本局結算後開啟規則選擇視窗。
  * @property scheduleRoundConclusionStepUseCase 排定一般流局結算與其後的換局，並開啟對應的規則選擇。
+ * @property concludeRoundUseCase 接手本局已結束、待補結算摘要或判定續局的待完成流程。
  * @property exhaustiveDrawSettlementPresentationService 建立並發布流局結算呈現資料的服務。
  * @property winPresentationHandoff 胡牌 use case 建構好的呈現內容交接點，見 [WinPresentationHandoff]。
  * @property presentationPublisher 發布不依賴特定平台的呈現請求。
@@ -74,6 +77,7 @@ class RoundConclusionFollowUp(
     private val resolveWinRoundContinuationUseCase: ResolveWinRoundContinuationUseCase,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
     private val scheduleRoundConclusionStepUseCase: ScheduleRoundConclusionStepUseCase,
+    private val concludeRoundUseCase: ConcludeRoundUseCase,
     private val exhaustiveDrawSettlementPresentationService: ExhaustiveDrawSettlementPresentationService,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val presentationPublisher: GamePresentationPublisher,
@@ -113,7 +117,7 @@ class RoundConclusionFollowUp(
         // 規則要在一般流局結算前請玩家選擇時先暫停並釋放預備；視窗關閉後由恢復流程結算。
         val reservation = presentationPublisher.reserveRoundConclusion(gameId)
         try {
-            return when (val scheduled = scheduleRoundConclusionStepUseCase(round, ScheduleRoundConclusionStepUseCase.Step.EXHAUSTIVE_DRAW_SETTLEMENT)) {
+            return when (val scheduled = scheduleRoundConclusionStepUseCase(round, ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement)) {
                 ScheduleRoundConclusionStepUseCase.Result.Scheduled -> settleReservedExhaustiveDraw(round, previousState) as? Outcome.Error
                 ScheduleRoundConclusionStepUseCase.Result.Opened, ScheduleRoundConclusionStepUseCase.Result.NotApplicable -> null
                 is ScheduleRoundConclusionStepUseCase.Result.Aborted -> Outcome.Error(GameError.MatchAborted(gameId, scheduled.reasonId))
@@ -272,16 +276,43 @@ class RoundConclusionFollowUp(
             )
         }
         steps.finish()
-        return beginRoundEndDecision(settled)
+        val roundEnd = checkNotNull(settled.pendingTransition as? PendingGameTransition.BeginRoundEndDecision) {
+            "Exhaustive draw settlement must schedule the round end decision"
+        }
+        return beginRoundEndDecision(settled, roundEnd)
+    }
+
+    /**
+     * 恢復本局已結束、待補結算摘要的待完成流程：補上摘要或判定和牌後續局，不發布結算或和牌呈現。
+     *
+     * - 補上摘要時，接著以同一次結果帶回的實例開啟本局結算後的規則選擇並排定換局。
+     * - 和牌後本局繼續時，續打的規則選擇已在同一筆寫入開啟，不再排定換局。
+     * - 另一個接手的工作已完成同一步，或對局已改變時，不做任何事。
+     *
+     * @param round 讀到 [transition] 時的對局，用來辨認同一局。
+     * @param transition 要接手的待完成流程。
+     * @return 成功。對局已改變時不做任何事，同樣回傳成功。規則違反契約而中止這一場時為 [GameError.MatchAborted]。
+     */
+    internal suspend fun concludeRound(
+        round: Game,
+        transition: PendingGameTransition.ConcludeRound,
+    ): Outcome<Unit, GameError> = when (val concluded = concludeRoundUseCase(round, transition)) {
+        is ConcludeRoundUseCase.Result.Ended -> beginRoundEndDecision(concluded.game, concluded.roundEnd)
+        is ConcludeRoundUseCase.Result.Continued, ConcludeRoundUseCase.Result.Stale -> Outcome.Success(Unit)
+        is ConcludeRoundUseCase.Result.Aborted -> Outcome.Error(GameError.MatchAborted(round.id, concluded.reasonId))
     }
 
     /**
      * 接續已結算的本局：開啟本局結算後的規則選擇並排定換局，不重新發布結算呈現。
      *
-     * @param round 讀到 [PendingGameTransition.BeginRoundEndDecision] 時的對局，用來辨認同一局。
+     * @param round 讀到 [transition] 時的對局，用來辨認同一局。
+     * @param transition 要接手的本局結算後待完成流程。對局已不再掛著這一次登記時不做任何事。
      * @return 成功。對局已改變時不做任何事，同樣回傳成功。規則選擇違反契約而中止這一場時為 [GameError.MatchAborted]。
      */
-    internal suspend fun beginRoundEndDecision(round: Game): Outcome<Unit, GameError> = when (val scheduled = scheduleRoundConclusionStepUseCase(round, ScheduleRoundConclusionStepUseCase.Step.ROUND_CHANGE)) {
+    internal suspend fun beginRoundEndDecision(
+        round: Game,
+        transition: PendingGameTransition.BeginRoundEndDecision,
+    ): Outcome<Unit, GameError> = when (val scheduled = scheduleRoundConclusionStepUseCase(round, ScheduleRoundConclusionStepUseCase.Step.RoundChange(transition))) {
         is ScheduleRoundConclusionStepUseCase.Result.Aborted -> Outcome.Error(GameError.MatchAborted(round.id, scheduled.reasonId))
         else -> Outcome.Success(Unit)
     }

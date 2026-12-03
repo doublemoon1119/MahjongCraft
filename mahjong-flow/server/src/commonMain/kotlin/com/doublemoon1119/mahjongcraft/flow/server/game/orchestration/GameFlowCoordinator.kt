@@ -434,6 +434,7 @@ class GameFlowCoordinator(
      *
      * - [Game.pendingTransition] 會持久化，因此正常執行期間與 server 重啟後都可由平台心跳重複呼叫本方法。
      * - 根據明確的 [PendingGameTransition] 補做一般流局結算（[RoundConclusionFollowUp.settleExhaustiveDraw]）、
+     *   補上已結束本局的結算摘要或判定續局（[RoundConclusionFollowUp.concludeRound]）、
      *   開啟本局結算後的規則選擇（[RoundConclusionFollowUp.beginRoundEndDecision]）、[advanceRoundUseCase] 或
      *   [returnToRoomUseCase]，不從桌況或呈現實作反推權威意圖。
      * - 只在呈現已經閒置時收斂，不會自行掛起等待，適合每次心跳輪詢。
@@ -468,7 +469,9 @@ class GameFlowCoordinator(
                 val result = when (transition) {
                     PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, basis.tableState)
 
-                    PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis)
+                    is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition)
+
+                    is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition)
 
                     PendingGameTransition.AdvanceRound -> {
                         when (val result = advanceRoundUseCase(basis)) {
@@ -484,11 +487,11 @@ class GameFlowCoordinator(
                         }
                     }
                 }
-                // 換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
+                // 結算、補摘要、開窗或換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
                 if (result is Outcome.Error && result.error !is GameError.GameNotFound && result.error !is GameError.MatchAborted) {
                     throw RuleContractViolationException(
                         reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
-                        diagnostic = "Pending transition $transition was rejected: ${result.error::class.simpleName}",
+                        diagnostic = "Pending transition ${transition::class.simpleName} was rejected: ${result.error::class.simpleName}",
                     )
                 }
                 result

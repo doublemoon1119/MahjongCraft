@@ -96,7 +96,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         assertIs<Outcome.Success<*>>(fixtures.useCase(assertNotNull(fixtures.gameRepo.getGame(gameId))))
 
         val game = assertNotNull(fixtures.gameRepo.getGame(gameId))
-        assertEquals(PendingGameTransition.BeginRoundEndDecision, game.pendingTransition)
+        assertEquals(PendingGameTransition.BeginRoundEndDecision(game.decisionRevision), game.pendingTransition)
         assertNotNull(game.roundCompletion)
     }
 
@@ -111,7 +111,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val scheduled = Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw, openingGeneration = 1L)
         val cases = listOf(
             "no pending settlement" to (scheduled.copy(pendingTransition = null) to scheduled.copy(pendingTransition = null)),
-            "round end already pending" to (scheduled.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision) to scheduled),
+            "round end already pending" to (scheduled.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 1L)) to scheduled),
             "next round" to (scheduled to scheduled.copy(tableState = table.copy(roundSerial = 3))),
             "next opening" to (scheduled to scheduled.copy(openingGeneration = 2L)),
             "another match" to (scheduled to scheduled.copy(matchId = Uuid.random())),

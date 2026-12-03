@@ -37,7 +37,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * - 只把 [GameAction.ExhaustiveDraw] 記錄進聽牌玩家的 `actionHistory`，不聽的玩家不記錄。
  *   後續事件與呈現流程以此保留這次流局的玩家狀態。
  * - 連莊與否明確寫入局結束摘要的 [RoundTransitionDirective]，不從動作紀錄反向推定。
- * - 結算的同一筆寫入以 [PendingGameTransition.BeginRoundEndDecision] 取代排定的結算。
+ * - 結算的同一筆寫入以 [PendingGameTransition.BeginRoundEndDecision] 取代排定的結算，實例編號取這筆寫入提交後的決策修訂。
  *   結算提交後中斷時，恢復流程能接著開啟本局結算後的規則選擇並換局，不會再結算一次。
  *
  * @property gameRepository 權威對局數據倉庫。
@@ -142,7 +142,7 @@ class DeclareExhaustiveDrawUseCase(
                     val settled = game.copy(
                         tableState = newState,
                         // 排定的結算在同一筆寫入中換成局末接續，重複接續也不會再結算一次。
-                        pendingTransition = PendingGameTransition.BeginRoundEndDecision,
+                        pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = game.nextDecisionRevision()),
                         roundCompletion = RoundCompletionSummary(
                             outcomeId = settlement.reason.id,
                             classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ConcludedWinBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -28,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -35,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -321,6 +324,63 @@ class AuthoritativeStatePersistenceCodecTest {
 
         assertTrue(failure.message.orEmpty().contains("Missing required component"))
         assertEquals(saved, codec.encode(emptyList(), codec.decode(saved).games.values))
+    }
+
+    /** 待補結算摘要的本局連同結束前的桌況與和牌依據完整保存及還原。 */
+    @Test
+    fun `a concluded round round-trips with its previous table state through codec`() {
+        val game = concludedRiichiGame()
+
+        val restored = codec.decode(codec.encode(emptyList(), listOf(game))).games.getValue(game.id)
+
+        assertEquals(game, restored)
+    }
+
+    /** 結束前的桌況同樣要檢查必要組件，不能在恢復時把缺少的組件當成新局初始化。 */
+    @Test
+    fun `a concluded round whose previous table state lacks required components is rejected`() {
+        val game = concludedRiichiGame()
+        val saved = codec.encode(emptyList(), listOf(game))
+        val envelope = json.decodeFromString(PersistenceEnvelopeDto.serializer(), saved)
+        val runtimeStates = envelope.state.getValue("gameRuntimeStates").jsonObject
+        val runtimeState = runtimeStates.getValue(game.id.toString()).jsonObject
+        val transition = runtimeState.getValue("pendingTransition").jsonObject
+        val previous = transition.getValue("previousTableState").jsonObject
+        val strippedTransition = JsonObject(transition + ("previousTableState" to JsonObject(previous + ("components" to JsonArray(emptyList())))))
+        val strippedRuntimeState = JsonObject(runtimeState + ("pendingTransition" to strippedTransition))
+        val strippedState = JsonObject(envelope.state + ("gameRuntimeStates" to JsonObject(runtimeStates + (game.id.toString() to strippedRuntimeState))))
+        val invalid = json.encodeToString(PersistenceEnvelopeDto.serializer(), envelope.copy(state = strippedState))
+
+        val failure = assertFailsWith<IllegalArgumentException> { codec.decode(invalid) }
+
+        assertTrue(failure.message.orEmpty().contains("Missing required component"))
+    }
+
+    /**
+     * 建立以榮和結束、尚待補上結算摘要的立直麻將對局。反應來源與責任人是不同玩家，確認兩個欄位分別保存。
+     *
+     * @return 掛著 [PendingGameTransition.ConcludeRound] 的對局。
+     */
+    private fun concludedRiichiGame(): Game {
+        val players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST).map { FakeMahjongPlayerFactory.create(it).copy(discardPile = RiichiDiscardPile()) }
+        val previous = FakeTableStateFactory.create(players = players, config = RiichiRuleConfig())
+        val (winner, discarder, responsible) = previous.players
+        return Game(
+            tableState = previous.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winner.id)))),
+            flowConfig = GameFlowConfig(),
+            pendingTransition = PendingGameTransition.ConcludeRound(
+                instance = 3L,
+                previousTableState = previous,
+                winBasis = ConcludedWinBasis(
+                    outcomeId = "test:ron",
+                    winnerPlayerIds = setOf(winner.id),
+                    winningTileId = Uuid.random(),
+                    reactionSourcePlayerId = discarder.id,
+                    responsiblePlayerIds = setOf(responsible.id),
+                ),
+            ),
+            decisionRevision = 3L,
+        )
     }
 
     /** 直接保存不完整的權威對局也要拒絕，避免把缺失寫入檔案。 */

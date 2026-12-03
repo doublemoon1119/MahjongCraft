@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
@@ -152,12 +153,15 @@ class ExamplePairingPublicApiIntegrationTest {
         val exhausted = fixtures.gameRepository.getGame(roomId)!!
         assertEquals(
             expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
-            actual = fixtures.scheduleRoundConclusionStepUseCase(exhausted, ScheduleRoundConclusionStepUseCase.Step.EXHAUSTIVE_DRAW_SETTLEMENT),
+            actual = fixtures.scheduleRoundConclusionStepUseCase(exhausted, ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement),
         )
         val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(exhausted)).value.game
         assertEquals(
             expected = ScheduleRoundConclusionStepUseCase.Result.Scheduled,
-            actual = fixtures.scheduleRoundConclusionStepUseCase(settled, ScheduleRoundConclusionStepUseCase.Step.ROUND_CHANGE),
+            actual = fixtures.scheduleRoundConclusionStepUseCase(
+                round = settled,
+                step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(assertIs<PendingGameTransition.BeginRoundEndDecision>(settled.pendingTransition)),
+            ),
         )
         assertIs<Outcome.Success<*>>(fixtures.advanceRoundUseCase(fixtures.gameRepository.getGame(roomId)!!))
         assertIs<Outcome.Success<*>>(fixtures.returnToRoomUseCase(roomId))

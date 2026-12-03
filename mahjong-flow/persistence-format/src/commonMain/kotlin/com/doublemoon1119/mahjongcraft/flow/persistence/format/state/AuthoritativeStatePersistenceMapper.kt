@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
@@ -30,6 +31,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlinx.serialization.json.jsonObject
 import kotlin.uuid.Uuid
 
@@ -64,7 +67,7 @@ fun createAuthoritativeStatePersistenceDto(
             )
         },
         gameFlowConfigs = games.associate { game -> game.id.toString() to game.flowConfig.toPersistenceDto() },
-        gameRuntimeStates = games.associate { game -> game.id.toString() to game.toRuntimeStatePersistenceDto() },
+        gameRuntimeStates = games.associate { game -> game.id.toString() to game.toRuntimeStatePersistenceDto(registries) },
         historyRecordingState = HistoryRecordingPersistenceMapper(registries).encode(historyRecordingState, skippedHistoryEventReporter),
     )
 }
@@ -123,7 +126,15 @@ fun AuthoritativeStatePersistenceDto.toGames(
         enabledAutomaticControlIdsByPlayerId = runtimeState.toEnabledAutomaticControlIdsByPlayerId(),
         automaticControlRevision = runtimeState.automaticControlRevision,
         isMatchOver = runtimeState.isMatchOver,
-        pendingTransition = runtimeState.pendingTransition?.toDomain(),
+        pendingTransition = runtimeState.pendingTransition?.toDomain { state ->
+            state.toDomain(
+                ruleConfigRegistry = ruleConfigRegistry,
+                discardPileRegistry = discardPileRegistry,
+                exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
+                extensionGameActionRegistry = extensionGameActionRegistry,
+                componentRegistry = componentRegistry,
+            )
+        },
         roundCompletion = runtimeState.roundCompletion?.toDomain(),
         matchEndReasonId = runtimeState.matchEndReasonId,
         pendingRuleDecision = runtimeState.pendingRuleDecision?.toDomain(),
@@ -139,7 +150,64 @@ fun AuthoritativeStatePersistenceDto.toGames(
         offlinePauseElapsed = runtimeState.offlinePauseElapsed,
         openingGeneration = runtimeState.openingGeneration,
         decisionRevision = runtimeState.decisionRevision,
-    )
+    ).also { it.requireRestorablePendingTransition() }
+}
+
+/**
+ * 確認還原的待完成流程與對局其他狀態一致，見 [PendingGameTransition] 各種類的成立前提。
+ *
+ * - 帶實例編號的種類：實例編號不大於對局的 [Game.decisionRevision]。
+ * - [PendingGameTransition.ConcludeRound]：前桌況與目前桌況同桌同局且本局尚未結束；目前本局已結束、沒有結算摘要也沒有
+ *   開著的規則選擇；以和牌結束時才有和牌依據，且贏家與本局結束方式相同；同時保存規則選擇成立的和牌時，兩者的結果 ID、
+ *   贏家、責任人與和牌張相同。
+ * - [PendingGameTransition.BeginRoundEndDecision]：已有本局的結算摘要，沒有開著的規則選擇。
+ *
+ * @throws IllegalArgumentException 不一致時。
+ */
+private fun Game.requireRestorablePendingTransition() {
+    when (val transition = pendingTransition) {
+        is PendingGameTransition.ConcludeRound -> {
+            require(transition.instance <= decisionRevision) { "Pending transition instance must not exceed the decision revision" }
+            val previous = transition.previousTableState
+            require(previous.id == tableState.id && previous.roundSerial == tableState.roundSerial) {
+                "Concluded round previous table state must belong to the same round"
+            }
+            require(previous.turnPhase !is TurnPhase.RoundOver) { "Concluded round previous table state must still be in progress" }
+            val conclusion = (tableState.turnPhase as? TurnPhase.RoundOver)?.conclusion
+            require(conclusion != null) { "Concluded round must be over" }
+            require(roundCompletion == null && pendingRuleDecision == null) {
+                "Concluded round must not have a round completion or an open rule decision"
+            }
+            val winBasis = transition.winBasis
+            require(
+                if (conclusion is RoundConclusion.Win) winBasis?.winnerPlayerIds == conclusion.winnerPlayerIds else winBasis == null,
+            ) { "Concluded round win basis must match the round conclusion" }
+            val ruleDecisionWin = ruleDecisionWin
+            require(
+                ruleDecisionWin == null ||
+                    (
+                        winBasis != null &&
+                            winBasis.outcomeId == ruleDecisionWin.outcomeId &&
+                            winBasis.winnerPlayerIds == ruleDecisionWin.winnerPlayerIds &&
+                            winBasis.responsiblePlayerIds == ruleDecisionWin.responsiblePlayerIds &&
+                            winBasis.winningTileId == ruleDecisionWin.winningTileId
+                        ),
+            ) { "Concluded round win basis must match the rule decision win" }
+        }
+
+        is PendingGameTransition.BeginRoundEndDecision -> {
+            require(transition.instance <= decisionRevision) { "Pending transition instance must not exceed the decision revision" }
+            require(roundCompletion != null && pendingRuleDecision == null) {
+                "Round end decision must have a round completion and no open rule decision"
+            }
+        }
+
+        PendingGameTransition.AdvanceRound,
+        PendingGameTransition.SettleExhaustiveDraw,
+        PendingGameTransition.ReturnToRoom,
+        null,
+        -> Unit
+    }
 }
 
 /**
