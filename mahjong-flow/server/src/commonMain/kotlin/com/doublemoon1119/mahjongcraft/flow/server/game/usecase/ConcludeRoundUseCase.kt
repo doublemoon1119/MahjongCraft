@@ -34,9 +34,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * - 流局：依本局結束方式寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
  * - 和牌：以保存的 [ConcludedWinBasis] 與結束前後的桌況詢問 [resolution]，同筆清除 [Game.ruleDecisionWin] 並記錄判定。
  *   - [WinRoundDirective.EndRound]：寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
- *   - [WinRoundDirective.ContinueRound]：套用後續桌況、移除待完成流程，並嘗試開啟
- *     [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。交易成功後同步快照。
- * - 新的 [PendingGameTransition.BeginRoundEndDecision] 實例編號取這筆寫入提交後的決策修訂。
+ *   - [WinRoundDirective.ContinueRound]：套用後續桌況、換成 [PendingGameTransition.AwaitContinuationPresentation]，並嘗試
+ *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。交易成功後同步快照。等待由接續的工作在和牌呈現排入後移除。
+ * - 新的待完成流程實例編號取這筆寫入提交後的決策修訂。目前協程情境有登記範圍時，由範圍登記這筆寫入掛上的待完成流程。
  * - 規則違反契約：不寫入，以交易讀到的對局中止這一場，只處理一次。
  *
  * @property gameRepository 讀取與更新權威遊戲。
@@ -64,7 +64,7 @@ class ConcludeRoundUseCase(
     suspend operator fun invoke(round: Game, transition: PendingGameTransition.ConcludeRound): Result {
         var basis: Game? = null
         val update = try {
-            gameRepository.updateGame(
+            gameRepository.updateGameConcluding(
                 gameId = round.id,
                 history = { _, _, update -> update.historyDrafts },
             ) { game ->
@@ -73,10 +73,10 @@ class ConcludeRoundUseCase(
                     game.pendingTransition == transition &&
                     game.pendingRuleDecision == null &&
                     game.tableState.turnPhase is TurnPhase.RoundOver
-                if (!applicable) return@updateGame game to Update(Result.Stale, emptyList())
+                if (!applicable) return@updateGameConcluding game to Update(Result.Stale, emptyList())
                 basis = game
                 conclude(game, transition)
-            }
+            }.result
         } catch (violation: RuleContractViolationException) {
             val readGame = basis ?: throw violation
             return if (abortGameHandler.abortAfterFailure(readGame, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
@@ -100,8 +100,9 @@ class ConcludeRoundUseCase(
         val winBasis = transition.winBasis
         if (conclusion !is RoundConclusion.Win) {
             if (winBasis != null) contractViolation("A drawn round must not carry a win basis")
-            val ended = game.copy(roundCompletion = drawCompletion(game, module), pendingTransition = roundEnd(game))
-            return ended to Update(Result.Ended(ended, ended.pendingTransition as PendingGameTransition.BeginRoundEndDecision), emptyList())
+            val roundEnd = roundEnd(game)
+            val ended = game.copy(roundCompletion = drawCompletion(game, module), pendingTransition = roundEnd)
+            return ended to Update(Result.Ended(ended, roundEnd), emptyList())
         }
         if (winBasis == null || winBasis.winnerPlayerIds != conclusion.winnerPlayerIds) {
             contractViolation("A concluded win must carry a win basis with the same winners")
@@ -119,12 +120,13 @@ class ConcludeRoundUseCase(
         val resolved = HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.WinContinuationResolved(directive = directive))
         return when (directive) {
             WinRoundDirective.EndRound -> {
+                val roundEnd = roundEnd(game)
                 val ended = game.copy(
                     roundCompletion = winCompletion(game, winBasis, module),
-                    pendingTransition = roundEnd(game),
+                    pendingTransition = roundEnd,
                     ruleDecisionWin = null,
                 )
-                ended to Update(Result.Ended(ended, ended.pendingTransition as PendingGameTransition.BeginRoundEndDecision), listOf(resolved))
+                ended to Update(Result.Ended(ended, roundEnd), listOf(resolved))
             }
 
             is WinRoundDirective.ContinueRound -> {
@@ -135,7 +137,9 @@ class ConcludeRoundUseCase(
                 }
                 val continued = game.copy(tableState = continuedState, pendingTransition = null, ruleDecisionWin = null)
                 val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry)
-                opened.game to Update(Result.Continued(opened.game, directive), listOf(resolved) + opened.historyDrafts)
+                val wait = PendingGameTransition.AwaitContinuationPresentation(instance = game.nextDecisionRevision())
+                val waiting = opened.game.copy(pendingTransition = wait)
+                waiting to Update(Result.Continued(waiting, directive, wait), listOf(resolved) + opened.historyDrafts)
             }
         }
     }
@@ -243,12 +247,17 @@ class ConcludeRoundUseCase(
         data class Ended(val game: Game, val roundEnd: PendingGameTransition.BeginRoundEndDecision) : Result
 
         /**
-         * 和牌後本局繼續，已移除待完成流程。
+         * 和牌後本局繼續，換成等待續打的和牌呈現。
          *
          * @property game 寫入的對局。決策修訂尚未指定。
          * @property directive 規則的判定。
+         * @property wait 新掛上的待完成流程。
          */
-        data class Continued(val game: Game, val directive: WinRoundDirective.ContinueRound) : Result
+        data class Continued(
+            val game: Game,
+            val directive: WinRoundDirective.ContinueRound,
+            val wait: PendingGameTransition.AwaitContinuationPresentation,
+        ) : Result
 
         /**
          * 沒有改變對局。包括：

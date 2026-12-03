@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
@@ -161,6 +162,7 @@ fun AuthoritativeStatePersistenceDto.toGames(
  *   開著的規則選擇；以和牌結束時才有和牌依據，且贏家與本局結束方式相同；同時保存規則選擇成立的和牌時，兩者的結果 ID、
  *   贏家、責任人與和牌張相同。
  * - [PendingGameTransition.BeginRoundEndDecision]：已有本局的結算摘要，沒有開著的規則選擇。
+ * - [PendingGameTransition.AwaitContinuationPresentation]：本局進行中、沒有本局的結算摘要，開著的規則選擇只能是和牌後續打的時機。
  *
  * @throws IllegalArgumentException 不一致時。
  */
@@ -199,6 +201,16 @@ private fun Game.requireRestorablePendingTransition() {
             require(transition.instance <= decisionRevision) { "Pending transition instance must not exceed the decision revision" }
             require(roundCompletion != null && pendingRuleDecision == null) {
                 "Round end decision must have a round completion and no open rule decision"
+            }
+        }
+
+        is PendingGameTransition.AwaitContinuationPresentation -> {
+            require(transition.instance <= decisionRevision) { "Pending transition instance must not exceed the decision revision" }
+            require(tableState.turnPhase !is TurnPhase.RoundOver && roundCompletion == null) {
+                "Continuation presentation wait must belong to a round in progress without a round completion"
+            }
+            require(pendingRuleDecision.let { it == null || it.timing == RuleDecisionTiming.WIN_CONTINUES }) {
+                "Continuation presentation wait may only keep the win continuation decision open"
             }
         }
 

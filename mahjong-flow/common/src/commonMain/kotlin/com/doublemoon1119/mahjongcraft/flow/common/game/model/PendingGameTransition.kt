@@ -22,7 +22,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *   流局結算的同一筆寫入中換成 [BeginRoundEndDecision]。結算前的選擇讓本局以其他方式結束時，在關閉選擇的同一筆寫入中
  *   移除。之後本局繼續（例如和牌後其他玩家續打）並再次摸完時可再次掛上。移除前選擇一直開著，沒有工作會接手前一次登記。
  * - [ConcludeRound] 在本局由某一筆寫入結束、尚未寫入結算摘要時掛上。補上摘要時換成 [BeginRoundEndDecision]；判定和牌後
- *   本局繼續時移除。
+ *   本局繼續時換成 [AwaitContinuationPresentation]。
+ * - [AwaitContinuationPresentation] 在續打的和牌呈現排入後移除；沒有工作接續時由恢復流程直接移除。
  * - [BeginRoundEndDecision] 在開啟本局結算後的規則選擇時換成 [AdvanceRound]，規則不需要選擇時也一樣。
  * - [AdvanceRound] 完成即進入下一局，或改掛 [ReturnToRoom]。
  * - [ReturnToRoom] 完成即移除對局。
@@ -31,6 +32,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * 須同時讓它帶上實例編號。
  */
 sealed interface PendingGameTransition {
+    /**
+     * 同一局內可能多次掛上、帶實例編號的種類。
+     *
+     * @property instance 實例編號，見 [PendingGameTransition]。必須大於 `0`。
+     */
+    sealed interface Instanced : PendingGameTransition {
+        val instance: Long
+    }
+
     /** 本局已結算，待呈現結束後進入下一局或判定終局。 */
     data object AdvanceRound : PendingGameTransition
 
@@ -48,10 +58,10 @@ sealed interface PendingGameTransition {
      * @property winBasis 本局以和牌結束時的和牌依據。以流局結束時為 null。
      */
     data class ConcludeRound(
-        val instance: Long,
+        override val instance: Long,
         val previousTableState: TableState,
         val winBasis: ConcludedWinBasis?,
-    ) : PendingGameTransition {
+    ) : Instanced {
         init {
             require(instance > 0L) { "Pending transition instance must be positive" }
         }
@@ -64,7 +74,22 @@ sealed interface PendingGameTransition {
      *
      * @property instance 實例編號，見 [PendingGameTransition]。必須大於 `0`。
      */
-    data class BeginRoundEndDecision(val instance: Long) : PendingGameTransition {
+    data class BeginRoundEndDecision(override val instance: Long) : Instanced {
+        init {
+            require(instance > 0L) { "Pending transition instance must be positive" }
+        }
+    }
+
+    /**
+     * 和牌後本局繼續，待前一次和牌的呈現排入後才讓續打開始。
+     *
+     * 等待期間不接受任何玩家命令，也不收斂或代為提交續打的規則選擇；決策沒有作答權，也不計時。
+     *
+     * 成立時本局進行中、沒有本局的結算摘要，開著的規則選擇只能是 [RuleDecisionTiming.WIN_CONTINUES]。
+     *
+     * @property instance 實例編號，見 [PendingGameTransition]。必須大於 `0`。
+     */
+    data class AwaitContinuationPresentation(override val instance: Long) : Instanced {
         init {
             require(instance > 0L) { "Pending transition instance must be positive" }
         }

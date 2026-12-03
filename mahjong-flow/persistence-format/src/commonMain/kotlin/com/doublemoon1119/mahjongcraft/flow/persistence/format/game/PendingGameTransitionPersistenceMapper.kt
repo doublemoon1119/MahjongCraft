@@ -22,12 +22,9 @@ fun PendingGameTransition.toPersistenceDto(encodeTableState: (TableState) -> Tab
         winBasis = winBasis?.toPersistenceDto(),
     )
 
-    is PendingGameTransition.BeginRoundEndDecision -> PendingGameTransitionPersistenceDto(
-        type = Type.BEGIN_ROUND_END_DECISION,
-        instance = instance,
-        previousTableState = null,
-        winBasis = null,
-    )
+    is PendingGameTransition.BeginRoundEndDecision -> instanceDto(Type.BEGIN_ROUND_END_DECISION, instance)
+
+    is PendingGameTransition.AwaitContinuationPresentation -> instanceDto(Type.AWAIT_CONTINUATION_PRESENTATION, instance)
 
     PendingGameTransition.ReturnToRoom -> simpleDto(Type.RETURN_TO_ROOM)
 }
@@ -50,10 +47,9 @@ fun PendingGameTransitionPersistenceDto.toDomain(decodeTableState: (TableStatePe
         winBasis = winBasis?.toDomain(),
     )
 
-    Type.BEGIN_ROUND_END_DECISION -> {
-        require(previousTableState == null && winBasis == null) { "Pending transition $type must only have an instance" }
-        PendingGameTransition.BeginRoundEndDecision(instance = requireNotNull(instance) { "Pending transition $type must have an instance" })
-    }
+    Type.BEGIN_ROUND_END_DECISION -> PendingGameTransition.BeginRoundEndDecision(instance = requireOnlyInstance())
+
+    Type.AWAIT_CONTINUATION_PRESENTATION -> PendingGameTransition.AwaitContinuationPresentation(instance = requireOnlyInstance())
 
     Type.RETURN_TO_ROOM -> requireNoFields().let { PendingGameTransition.ReturnToRoom }
 }
@@ -70,6 +66,31 @@ private fun simpleDto(type: Type): PendingGameTransitionPersistenceDto = Pending
     previousTableState = null,
     winBasis = null,
 )
+
+/**
+ * 建立只帶實例編號的待完成流程 DTO。
+ *
+ * @param type 待完成流程類型。
+ * @param instance 實例編號。
+ * @return 其他欄位都是 null 的 DTO。
+ */
+private fun instanceDto(type: Type, instance: Long): PendingGameTransitionPersistenceDto = PendingGameTransitionPersistenceDto(
+    type = type,
+    instance = instance,
+    previousTableState = null,
+    winBasis = null,
+)
+
+/**
+ * 確認只帶實例編號的種類沒有其他欄位。
+ *
+ * @return 實例編號。
+ * @throws IllegalArgumentException 缺少實例編號或帶了其他欄位時。
+ */
+private fun PendingGameTransitionPersistenceDto.requireOnlyInstance(): Long {
+    require(previousTableState == null && winBasis == null) { "Pending transition $type must only have an instance" }
+    return requireNotNull(instance) { "Pending transition $type must have an instance" }
+}
 
 /**
  * 確認不帶參數的種類沒有任何欄位。

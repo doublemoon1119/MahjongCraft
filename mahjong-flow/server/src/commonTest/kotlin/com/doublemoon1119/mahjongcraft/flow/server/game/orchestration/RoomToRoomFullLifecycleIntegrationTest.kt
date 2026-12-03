@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
@@ -45,9 +46,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.EndContinuationPresentationWaitUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundContinuationUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
@@ -302,26 +303,30 @@ class RoomToRoomFullLifecycleIntegrationTest {
             absenceSettings = MatchAbsenceSettings.DISABLED,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
+        val roundConclusionClaims = RoundConclusionClaims()
         val coordinator = GameFlowCoordinator(
+            claims = roundConclusionClaims,
             gameActionRouter = router,
             gameRepository = gameRepo,
             roundConclusionFollowUp = RoundConclusionFollowUp(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher),
+                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
+                    gameRepository = gameRepo,
+                    moduleRegistry = moduleRegistry,
+                    snapshotSynchronizer = snapshotSynchronizer,
+                    eventPublisher = gameEventPublisher,
+                    abortGameHandler = ruleDecisions.abortGameHandler,
+                    failurePolicy = ExtensionFailurePolicy.Default,
+                ),
                 resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
                     resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
                     snapshotSynchronizer = snapshotSynchronizer,
                     winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                ),
-                resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                    abortGameHandler = ruleDecisions.abortGameHandler,
+                    failurePolicy = ExtensionFailurePolicy.Default,
                 ),
                 beginRuleDecisionUseCase = ruleDecisions.begin,
                 scheduleRoundConclusionStepUseCase = ruleDecisions.scheduleRoundConclusionStep,
@@ -333,6 +338,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     snapshotSynchronizer = snapshotSynchronizer,
                     abortGameHandler = ruleDecisions.abortGameHandler,
                 ),
+                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, snapshotSynchronizer, decisionTimerManager),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
@@ -349,7 +355,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
             aiTurnDriver = aiTurnDriver,
-            forcedAutoPlayDriver = ForcedAutoPlayDriver(gameRepo, AutomaticGameCommandResolver(moduleRegistry)),
+            forcedAutoPlayDriver = ForcedAutoPlayDriver(AutomaticGameCommandResolver(moduleRegistry)),
             decisionAvailabilityService = decisionAvailabilityService,
             presentationBusyGate = presentationBusyGate,
             abortGameUseCase = AbortGameUseCase(

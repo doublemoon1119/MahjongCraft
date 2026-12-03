@@ -3,12 +3,15 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 import com.doublemoon1119.mahjongcraft.bundled.BundledTaiwanExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanSpecialFlowerWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -22,12 +25,14 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleM
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.uuid.Uuid
 
 /** [RuleDecisionWinPresentationStager] 的特殊花胡交接測試。 */
 class RuleDecisionWinPresentationStagerTest {
@@ -36,7 +41,7 @@ class RuleDecisionWinPresentationStagerTest {
      * 被搶的那張。歷史紀錄與自摸、榮和相同寫成胡牌結算。不攤牌時不記手牌，攤牌時記下立牌與和牌張。
      */
     @Test
-    fun `stage presents special win identity and responsibility`() {
+    fun `stage presents special win identity and responsibility`() = runTest {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val ownFlowers = flowers.dropLast(1)
         val robbedFlower = flowers.last()
@@ -94,9 +99,18 @@ class RuleDecisionWinPresentationStagerTest {
         val hidden = win(revealsWinnerHands = false)
         val hiddenSettlement = settlement(hidden)
 
-        stager.stage(gameId = previous.id, currentState = current, win = hidden, settlement = hiddenSettlement)
-
-        val staged = assertNotNull(handoff.take(previous.id, setOf(winner.id)))
+        val credential = RoundConclusionCredential(
+            venueId = previous.id,
+            matchId = Uuid.random(),
+            roundSerial = current.roundSerial,
+            openingGeneration = 1L,
+            transition = PendingGameTransition.BeginRoundEndDecision(1L),
+        )
+        val staged = RoundConclusionClaims().withScope(previous.id) { scope ->
+            scope.accept(credential)
+            stager.stage(credential = credential, currentState = current, win = hidden, settlement = hiddenSettlement)
+            assertNotNull(handoff.take(credential))
+        }
         assertEquals(winningFlowerId, staged.celebration.winningTileId)
         assertEquals(TaiwanRoundOutcomeIds.SEVEN_FLOWERS, staged.settlement.outcomeId)
         assertFalse(staged.celebration.isTsumo)

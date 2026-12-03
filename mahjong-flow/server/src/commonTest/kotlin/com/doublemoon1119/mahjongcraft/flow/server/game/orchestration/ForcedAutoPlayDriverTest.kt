@@ -3,11 +3,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -33,15 +33,13 @@ class ForcedAutoPlayDriverTest {
     private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
     /** 建立與正式代操作共用合法命令解析器的驅動器。 */
-    private fun driver(repository: FakeGameRepository): ForcedAutoPlayDriver = ForcedAutoPlayDriver(
-        gameRepository = repository,
+    private val driver = ForcedAutoPlayDriver(
         commandResolver = AutomaticGameCommandResolver(moduleRegistry),
     )
 
     /** 驗證捨牌反應視窗中的強制自動操作玩家固定選擇跳過。 */
     @Test
     fun `test forced discard reaction passes`() = runTest {
-        val repository = FakeGameRepository()
         val playerId = Uuid.random()
         val discarderId = Uuid.random()
         val discardedTile = IdentifiedTile(Uuid.random(), Tile.Honor.Red)
@@ -72,18 +70,16 @@ class ForcedAutoPlayDriverTest {
             flowConfig = GameFlowConfig(),
             forcedAutoPlayPlayerIds = setOf(playerId),
         )
-        repository.setGame(game)
 
         assertEquals(
             expected = playerId to GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(game.tableState.pendingReaction).id),
-            actual = driver(repository).resolveNextAction(game.id),
+            actual = driver.resolveNextAction(game),
         )
     }
 
     /** 驗證自己回合固定捨出剛摸入的牌。 */
     @Test
     fun `test forced own turn discards last drawn tile`() = runTest {
-        val repository = FakeGameRepository()
         val playerId = Uuid.random()
         val lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.Red)
         val game = Game(
@@ -100,18 +96,37 @@ class ForcedAutoPlayDriverTest {
             flowConfig = GameFlowConfig(),
             forcedAutoPlayPlayerIds = setOf(playerId),
         )
-        repository.setGame(game)
 
         assertEquals(
             expected = playerId to GameCommand.Discard(lastDrawn.id),
-            actual = driver(repository).resolveNextAction(game.id),
+            actual = driver.resolveNextAction(game),
         )
+    }
+
+    /** 驗證對局掛著待完成流程（例如等待續打的和牌呈現）時不代打。 */
+    @Test
+    fun `a pending transition suppresses forced action`() = runTest {
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                config = RiichiRuleConfig(),
+                players = listOf(
+                    element = FakeMahjongPlayerFactory.create(id = playerId, hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.Red))),
+                ),
+            ),
+            flowConfig = GameFlowConfig(),
+            forcedAutoPlayPlayerIds = setOf(playerId),
+            pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 1L),
+            decisionRevision = 1L,
+        )
+
+        assertEquals(null, driver.resolveNextAction(game))
+        assertEquals(playerId to GameCommand.Discard(game.tableState.players.single().hand.lastDrawn!!.id), driver.resolveNextAction(game.copy(pendingTransition = null)))
     }
 
     /** 驗證規則選擇尚未完成時，不會把逾時玩家誤判成一般摸打代操作。 */
     @Test
     fun `test pending rule decision suppresses forced action`() = runTest {
-        val repository = FakeGameRepository()
         val playerId = Uuid.random()
         val game = Game(
             tableState = FakeTableStateFactory.create(
@@ -131,9 +146,8 @@ class ForcedAutoPlayDriverTest {
                 timing = RuleDecisionTiming.ROUND_START,
             ),
         )
-        repository.setGame(game)
 
-        assertEquals(null, driver(repository).resolveNextAction(game.id))
+        assertEquals(null, driver.resolveNextAction(game))
     }
 
     /** 驗證共用代操作解析器對自己回合、反應視窗與旁觀玩家的結果。 */
@@ -180,11 +194,9 @@ class ForcedAutoPlayDriverTest {
         )
         listOf(ownTurn, reaction).forEach { state ->
             players.forEach { player ->
-                val repository = FakeGameRepository()
                 val game = Game(tableState = state, flowConfig = GameFlowConfig(), forcedAutoPlayPlayerIds = setOf(player.id))
-                repository.setGame(game)
 
-                val forced = driver(repository).resolveNextAction(game.id)
+                val forced = driver.resolveNextAction(game)
 
                 assertEquals(forced?.second, AutomaticGameCommandResolver(moduleRegistry).resolve(state, player.id))
             }

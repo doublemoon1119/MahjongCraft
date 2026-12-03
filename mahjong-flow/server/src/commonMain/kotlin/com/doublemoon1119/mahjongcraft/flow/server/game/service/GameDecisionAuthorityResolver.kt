@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
@@ -27,11 +28,11 @@ class GameDecisionAuthorityResolver(
      *   改由 `ForcedAutoPlayDriver` 的固定邏輯接管，而不是它自己的 AI 策略。
      *
      * @param game 目前的權威遊戲狀態。
-     * @return 以玩家識別碼索引的決策階段，只包含真人玩家。對局已結束時一律回傳空 map。規則選擇視窗
+     * @return 以玩家識別碼索引的決策階段，只包含真人玩家。對局已結束，或正在等待續打的和牌呈現時一律回傳空 map。規則選擇視窗
      *   開著時只回傳尚未提交的參與者，即使本局已排定結算交接也一樣。沒有視窗而已進入結算交接時回傳空 map。
      */
     fun resolve(game: Game): Map<Uuid, PlayerDecisionPhase> {
-        if (game.isMatchOver) return emptyMap()
+        if (game.isMatchOver || game.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) return emptyMap()
         val state = game.tableState
         val humanPlayerIds = state.players.filterNot { game.isAi(it.id) }.mapTo(mutableSetOf()) { it.id }
         game.pendingRuleDecision?.let { decision ->

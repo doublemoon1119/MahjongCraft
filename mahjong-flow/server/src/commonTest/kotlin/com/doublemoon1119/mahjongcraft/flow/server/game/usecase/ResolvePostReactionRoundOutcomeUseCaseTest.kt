@@ -2,42 +2,58 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
-import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.table.RankablePlayer
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -56,17 +72,81 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         )
         fixture.repository.setTableState(fixture.table)
 
-        val result = assertNotNull((fixture.useCase(fixture.gameId) as Outcome.Success).value)
+        val result = assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Applied>(fixture.resolve())
 
         assertEquals(1, calls)
         val settlement = assertNotNull(result.winSettlement)
         assertEquals(listOf(DETAIL_FIELD), settlement.winners.single().detailFields)
         assertFalse(settlement.detailsUnavailable)
-        val draft = fixture.repository.historyDrafts.single { it.fact is HistoryFact.RuleEffectResolved }
+        val draft = fixture.historyDrafts.single { it.fact is HistoryFact.RuleEffectResolved }
         val fact = draft.fact as HistoryFact.RuleEffectResolved
         assertEquals(settlement.winners.map { it.playerId to it.detailFields }, fact.winDetails.map { it.playerId to it.detailFields })
         assertFalse(draft.extensionDataUnavailable)
     }
+
+    /**
+     * 特殊結果直接結束本局時保留規則給的結束方式，同筆寫入摘要與本局結算後的待完成流程。正式與測試 repository 結果相同。
+     * 分類與結束方式矛盾或和牌的贏家不是受益人時拒絕。
+     */
+    @Test
+    fun `an outcome may end the round itself`() = runTest {
+        val abortive = RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)
+        val exhaustive = RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, emptySet())
+        val accepted = listOf(
+            RoundOutcomePresentationClassification.EXHAUSTIVE_DRAW_EQUIVALENT to { _: Uuid -> abortive },
+            RoundOutcomePresentationClassification.EXHAUSTIVE_DRAW_EQUIVALENT to { _: Uuid -> exhaustive },
+            RoundOutcomePresentationClassification.WIN_EQUIVALENT to { _: Uuid -> abortive },
+            RoundOutcomePresentationClassification.WIN_EQUIVALENT to { _: Uuid -> exhaustive },
+            RoundOutcomePresentationClassification.WIN_EQUIVALENT to { winnerId: Uuid -> RoundConclusion.Win(setOf(winnerId)) },
+        )
+        val rejected = listOf(
+            RoundOutcomePresentationClassification.EXHAUSTIVE_DRAW_EQUIVALENT to { winnerId: Uuid -> RoundConclusion.Win(setOf(winnerId)) },
+            RoundOutcomePresentationClassification.WIN_EQUIVALENT to { _: Uuid -> RoundConclusion.Win(setOf(Uuid.random())) },
+        )
+        repositories().forEach { repository ->
+            accepted.forEach { (classification, conclusion) ->
+                var ended: RoundConclusion? = null
+                val fixture = Fixture(
+                    details = { emptyList() },
+                    settle = { table, winnerId ->
+                        ended = conclusion(winnerId)
+                        table.copy(turnPhase = TurnPhase.RoundOver(conclusion(winnerId))) to table.players.associate { it.id to 0 }
+                    },
+                    classification = classification,
+                    repository = repository(),
+                )
+                fixture.repository.setTableState(fixture.table)
+
+                assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Applied>(fixture.resolve(), "$classification")
+                val game = assertNotNull(fixture.repository.getGame(fixture.gameId))
+                assertEquals(TurnPhase.RoundOver(checkNotNull(ended)), game.tableState.turnPhase)
+                assertIs<PendingGameTransition.BeginRoundEndDecision>(game.pendingTransition)
+            }
+            rejected.forEach { (classification, conclusion) ->
+                val fixture = Fixture(
+                    details = { emptyList() },
+                    settle = { table, winnerId -> table.copy(turnPhase = TurnPhase.RoundOver(conclusion(winnerId))) to table.players.associate { it.id to 0 } },
+                    classification = classification,
+                    repository = repository(),
+                )
+                fixture.repository.setTableState(fixture.table)
+                val seeded = fixture.repository.getGame(fixture.gameId)
+
+                assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Aborted>(fixture.resolve(), "$classification")
+                assertEquals(seeded, fixture.repository.getGame(fixture.gameId))
+            }
+        }
+    }
+
+    /**
+     * 受測的 repository：測試用與使用真實權威儲存區的正式實作。
+     *
+     * @return 建立 repository 的函式。
+     */
+    private fun repositories(): List<() -> GameRepository> = listOf(
+        { FakeGameRepository() },
+        { componentValidatedGameRepository(AuthoritativeStateStore()) },
+    )
 
     /** 詳情解析失敗時特殊結果照常成立，牌譜與畫面都是空詳情並標記無法取得。 */
     @Test
@@ -74,12 +154,12 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         val fixture = Fixture(details = { error("test detail failure") })
         fixture.repository.setTableState(fixture.table)
 
-        val result = assertNotNull((fixture.useCase(fixture.gameId) as Outcome.Success).value)
+        val result = assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Applied>(fixture.resolve())
 
         val settlement = assertNotNull(result.winSettlement)
         assertTrue(settlement.detailsUnavailable)
         assertEquals(fixture.winnerId, settlement.winners.single().playerId)
-        val draft = fixture.repository.historyDrafts.single { it.fact is HistoryFact.RuleEffectResolved }
+        val draft = fixture.historyDrafts.single { it.fact is HistoryFact.RuleEffectResolved }
         assertTrue(draft.extensionDataUnavailable)
         assertTrue((draft.fact as HistoryFact.RuleEffectResolved).winDetails.single().detailFields.isEmpty())
     }
@@ -99,7 +179,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
             state = fixture.table.copy(players = fixture.table.players.map { if (it.id == fixture.winnerId) it.copy(score = Int.MAX_VALUE - 1_000) else it }),
         )
 
-        assertFailsWith<RuleContractViolationException> { fixture.useCase(fixture.gameId) }
+        assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Aborted>(fixture.resolve())
         assertEquals(Int.MAX_VALUE - 1_000, fixture.repository.getGame(fixture.gameId)?.tableState?.players?.first { it.id == fixture.winnerId }?.score)
     }
 
@@ -112,7 +192,102 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         )
         fixture.repository.setTableState(fixture.table)
 
-        assertFailsWith<RuleContractViolationException> { fixture.useCase(fixture.gameId) }
+        assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Aborted>(fixture.resolve())
+    }
+
+    /** 依據已不是目前局面，或對局已有接手的工作時，不詢問規則也不寫入。 */
+    @Test
+    fun `a stale basis or a game with follow-up work is not resolved`() = runTest {
+        val repository = FakeGameRepository()
+        val fixture = Fixture(details = { emptyList() }, repository = repository)
+        repository.setTableState(fixture.table)
+        val current = checkNotNull(repository.peekGame(fixture.gameId))
+        val basis = RoundDecisionBasis.of(current)
+        val changed = listOf(
+            current.copy(decisionRevision = current.decisionRevision + 1),
+            current.copy(openingGeneration = current.openingGeneration + 1),
+            current.copy(matchId = Uuid.random()),
+            current.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
+            current.copy(
+                pendingRuleDecision = PendingRuleDecision.open(
+                    step = RuleDecisionStep(stepId = "test:window", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
+                    timing = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW,
+                ),
+            ),
+            current.copy(tableState = current.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, emptySet())))),
+        )
+        changed.forEach { game ->
+            repository.setGame(game)
+
+            assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Stale, fixture.useCase(basis), "$game")
+            assertEquals(game, repository.peekGame(fixture.gameId))
+        }
+        assertEquals(0, fixture.resolverCalls)
+        assertTrue(fixture.aborts.isEmpty())
+        assertTrue(fixture.historyDrafts.isEmpty())
+    }
+
+    /** 規則丟出可隔離的失敗時，以交易讀到的對局中止這一場；中止未被採用時視為過期。 */
+    @Test
+    fun `a resolver failure aborts with the game the transaction read`() = runTest {
+        listOf(true, false).forEach { adopted ->
+            val fixture = Fixture(details = { emptyList() }, settle = { _, _ -> error("test resolver failure") }, abortAdopted = adopted)
+            fixture.repository.setTableState(fixture.table)
+            val seeded = checkNotNull(fixture.repository.getGame(fixture.gameId))
+
+            val result = fixture.resolve()
+
+            val expected = if (adopted) {
+                ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED)
+            } else {
+                ResolvePostReactionRoundOutcomeUseCase.Result.Stale
+            }
+            assertEquals(expected, result)
+            assertEquals(listOf(seeded to GameAbortReasonIds.RULE_EXECUTION_FAILED), fixture.aborts)
+            assertEquals(seeded, fixture.repository.getGame(fixture.gameId))
+        }
+    }
+
+    /** 規則換了局序、換了場地，或無法建立結果（例如漏報玩家的分數變化）時，以規則錯誤中止且不寫入。 */
+    @Test
+    fun `an outcome that leaves the round or omits a player is aborted`() = runTest {
+        val settles = listOf<(TableState, Uuid) -> Pair<TableState, Map<Uuid, Int>>>(
+            { table, _ -> table.copy(roundSerial = table.roundSerial + 1) to table.players.associate { it.id to 0 } },
+            { table, _ -> table.copy(id = Uuid.random()) to table.players.associate { it.id to 0 } },
+            { table, winnerId -> table to table.players.filter { it.id != winnerId }.associate { it.id to 0 } },
+        )
+        settles.forEach { settle ->
+            val fixture = Fixture(details = { emptyList() }, settle = settle)
+            fixture.repository.setTableState(fixture.table)
+            val seeded = checkNotNull(fixture.repository.getGame(fixture.gameId))
+
+            assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), fixture.resolve())
+            assertEquals(seeded, fixture.repository.getGame(fixture.gameId))
+        }
+    }
+
+    /** 和牌等價特殊結果的呈現由規則排名，排名失敗同樣以交易讀到的對局中止且不寫入。 */
+    @Test
+    fun `a failing presentation ranking aborts with the game the transaction read`() = runTest {
+        val fixture = Fixture(
+            details = { emptyList() },
+            moduleRegistry = MahjongModuleRegistryImpl().apply {
+                register(
+                    definition = MahjongModuleDefinition(RiichiRuleConfig::class, BuiltInRuleModuleIds.RIICHI) { config, id ->
+                        FailingRankingRuleModule(RiichiRuleModule(id, config))
+                    },
+                )
+            },
+        )
+        fixture.repository.setTableState(fixture.table)
+        val seeded = checkNotNull(fixture.repository.getGame(fixture.gameId))
+
+        val result = fixture.resolve()
+
+        assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result)
+        assertEquals(1, fixture.resolverCalls)
+        assertEquals(listOf(seeded to GameAbortReasonIds.RULE_EXECUTION_FAILED), fixture.aborts)
+        assertEquals(seeded, fixture.repository.getGame(fixture.gameId))
     }
 
     /**
@@ -120,16 +295,27 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
      *
      * @param details 特殊結果的詳情解析。
      * @param settle 由套用前桌況與贏家算出套用後桌況與宣告的分數變化。預設分數不變。
+     * @param classification 特殊結果的呈現分類。
+     * @param abortAdopted 中止是否被採用。
+     * @param moduleRegistry 提供規則模組的註冊中心。預設登記內建規則。
+     * @property repository 保存對局的倉庫。預設是保存牌譜草稿的測試倉庫。
      */
     private class Fixture(
         details: () -> List<WinSettlementDetailField>,
         settle: (TableState, Uuid) -> Pair<TableState, Map<Uuid, Int>> = { table, _ -> table to table.players.associate { it.id to 0 } },
+        classification: RoundOutcomePresentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
+        abortAdopted: Boolean = true,
+        moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        val repository: GameRepository = FakeGameRepository(),
     ) {
-        /** 保存對局與牌譜草稿的測試倉庫。 */
-        val repository = FakeGameRepository()
+        /** 規則被詢問的次數。 */
+        var resolverCalls = 0
 
-        /** 已登記內建規則的模組註冊中心。 */
-        private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        /** 要求中止時指定的對局與原因。 */
+        val aborts = mutableListOf<Pair<Game, String>>()
+
+        /** 牌譜草稿。只適用於測試倉庫。 */
+        val historyDrafts get() = (repository as FakeGameRepository).historyDrafts
 
         /** 四人測試桌況。 */
         val table = FakeTableStateFactory.create(
@@ -155,6 +341,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
                         override val priority: Int = 0
 
                         override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome {
+                            resolverCalls++
                             val (settledTableState, scoreDeltas) = settle(tableState, winnerId)
                             return ResolvedRoundOutcome(
                                 id = "test:special_win",
@@ -162,7 +349,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
                                 beneficiaryPlayerIds = setOf(winnerId),
                                 scoreDeltas = scoreDeltas,
                                 transitionDirective = RoundTransitionDirective.PassToNextSeat,
-                                presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
+                                presentationClassification = classification,
                             )
                         }
                     },
@@ -201,10 +388,31 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
                 )
                 freeze()
             },
+            abortGameHandler = GameAbortHandler { expectedGame, reasonId, _ ->
+                aborts += expectedGame to reasonId
+                abortAdopted
+            },
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
+
+        /**
+         * 以倉庫目前的對局為依據判定特殊結果。
+         *
+         * @return 判定結果。
+         */
+        suspend fun resolve(): ResolvePostReactionRoundOutcomeUseCase.Result = useCase(RoundDecisionBasis.of(checkNotNull(repository.getGame(gameId))))
     }
 
     private companion object {
+        /**
+         * 比較排名時一律失敗、其餘照日麻規則的模組。
+         *
+         * @property delegate 提供其餘日麻行為的規則模組。
+         */
+        class FailingRankingRuleModule(private val delegate: RiichiRuleModule) : MahjongRuleModule<RiichiRuleConfig> by delegate {
+            override fun compareForRoundRanking(): Comparator<RankablePlayer> = Comparator { _, _ -> error("test ranking failure") }
+        }
+
         /** 測試用的詳情欄位。 */
         val DETAIL_FIELD = WinSettlementDetailField("test:field", WinSettlementDetailValue.Entries(listOf(WinSettlementDetailEntry("test:entry"))))
     }

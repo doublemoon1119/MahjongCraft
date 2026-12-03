@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinn
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHistoryDetails
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -29,22 +30,22 @@ class RuleDecisionWinPresentationStager(
     private val detailResolverRegistry: WinSettlementDetailResolverRegistry,
 ) {
     /**
-     * 建立共用結算與胡牌演出，供同一次命令的本局結束流程取用。
+     * 建立共用結算與胡牌演出，交給結束本局那筆寫入登記的收尾流程取用，見 [WinPresentationHandoff.stage]。
      *
-     * @param gameId 對局識別碼。
+     * @param credential 結束本局那筆寫入的憑據。
      * @param currentState 結算後的權威桌況。
      * @param win 規則選擇步驟直接成立的和牌。
      * @param settlement 交易內以 [settlement] 建立的結算呈現。
      */
-    fun stage(
-        gameId: Uuid,
+    suspend fun stage(
+        credential: RoundConclusionCredential,
         currentState: TableState,
         win: RuleDecisionWin,
         settlement: WinSettlementPresentationRequest,
     ) {
         val outcome = win.outcome
         handoff.stage(
-            gameId = gameId,
+            credential = credential,
             presentation = SettledWinPresentation(
                 winnerPlayerIds = outcome.winnerPlayerIds,
                 celebration = WinCelebrationRequest(

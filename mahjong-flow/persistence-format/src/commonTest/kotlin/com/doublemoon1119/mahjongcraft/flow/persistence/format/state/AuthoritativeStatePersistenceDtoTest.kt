@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -351,10 +352,13 @@ class AuthoritativeStatePersistenceDtoTest {
         }
         val olderInstance = roundEndDecisionGame(table).copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 3L))
         val ruleDecisionWin = concludedWinGame(table).let { game ->
-            val basis = (game.pendingTransition as PendingGameTransition.ConcludeRound).winBasis!!
+            val basis = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition).winBasis!!
             game.copy(ruleDecisionWin = RuleDecisionWinOutcome(basis.outcomeId, basis.winnerPlayerIds, basis.responsiblePlayerIds, basis.winningTileId, revealsWinnerHands = false))
         }
-        val games = simple + listOf(roundEndDecisionGame(table), roundEndAfterDraw, olderInstance, concludedWinGame(table), concludedDrawGame(table), ruleDecisionWin)
+        val continuationWindow = PendingRuleDecision.open(RuleDecisionStep("test:continue", 0, emptyMap()), RuleDecisionTiming.WIN_CONTINUES)
+        val continuationWaits = listOf(continuationWaitGame(table), continuationWaitGame(table).copy(pendingRuleDecision = continuationWindow))
+        val games = simple + listOf(roundEndDecisionGame(table), roundEndAfterDraw, olderInstance, concludedWinGame(table), concludedDrawGame(table), ruleDecisionWin) +
+            continuationWaits
         games.forEach { game ->
             val transition = game.pendingTransition
 
@@ -371,7 +375,7 @@ class AuthoritativeStatePersistenceDtoTest {
     @Test
     fun `a pending transition instance beyond the decision revision is rejected`() {
         val table = createGame()
-        listOf(roundEndDecisionGame(table), concludedWinGame(table), concludedDrawGame(table)).forEach { game ->
+        listOf(roundEndDecisionGame(table), concludedWinGame(table), concludedDrawGame(table), continuationWaitGame(table)).forEach { game ->
             val saved = createAuthoritativeStatePersistenceDto(
                 rooms = emptyList(),
                 games = listOf(game.copy(decisionRevision = 6L)),
@@ -389,7 +393,7 @@ class AuthoritativeStatePersistenceDtoTest {
     fun `an inconsistent concluded round is rejected`() {
         val table = createGame()
         val win = concludedWinGame(table)
-        val winTransition = win.pendingTransition as PendingGameTransition.ConcludeRound
+        val winTransition = assertIs<PendingGameTransition.ConcludeRound>(win.pendingTransition)
         val draw = concludedDrawGame(table)
         val winBasis = winTransition.winBasis!!
         val openWindow = PendingRuleDecision.open(RuleDecisionStep("test:open", 0, emptyMap()), RuleDecisionTiming.ROUND_END)
@@ -407,6 +411,9 @@ class AuthoritativeStatePersistenceDtoTest {
             "round end decision without round completion" to roundEndDecisionGame(table).copy(roundCompletion = null),
             "round end decision with an open window" to roundEndDecisionGame(table).copy(pendingRuleDecision = openWindow),
             "concluded round with an open window" to win.copy(pendingRuleDecision = openWindow),
+            "continuation wait in a concluded round" to continuationWaitGame(win.tableState),
+            "continuation wait with a round completion" to continuationWaitGame(table).copy(roundCompletion = roundCompletion(table)),
+            "continuation wait with a round end window" to continuationWaitGame(table).copy(pendingRuleDecision = openWindow),
             "rule decision win with another tile" to win.copy(
                 ruleDecisionWin = RuleDecisionWinOutcome("test:tsumo", winBasis.winnerPlayerIds, emptySet(), Uuid.random(), revealsWinnerHands = false),
             ),
@@ -442,6 +449,8 @@ class AuthoritativeStatePersistenceDtoTest {
             "round end decision without instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION, instance = null, previousTableState = null, winBasis = null),
             "round end decision with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION, winBasis = null),
             "round end decision with win basis" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.BEGIN_ROUND_END_DECISION, previousTableState = null),
+            "continuation wait without instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.AWAIT_CONTINUATION_PRESENTATION, instance = null, previousTableState = null, winBasis = null),
+            "continuation wait with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.AWAIT_CONTINUATION_PRESENTATION, winBasis = null),
             "advance round with instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND, previousTableState = null, winBasis = null),
             "settle draw with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW, instance = null, winBasis = null),
             "return to room with win basis" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM, instance = null, previousTableState = null),
@@ -451,6 +460,20 @@ class AuthoritativeStatePersistenceDtoTest {
             assertFailsWith<IllegalArgumentException>(label) { state.toGames() }
         }
     }
+
+    /**
+     * 建立和牌後本局繼續、等待和牌呈現的對局。
+     *
+     * @param table 本局的桌況。
+     * @return 掛著實例編號 7 的 [PendingGameTransition.AwaitContinuationPresentation] 的對局。
+     */
+    private fun continuationWaitGame(table: TableState): Game = Game(
+        tableState = table,
+        flowConfig = GameFlowConfig(),
+        pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 7L),
+        openingGeneration = 2L,
+        decisionRevision = 7L,
+    )
 
     /**
      * 建立本局已結算、待開啟本局結算後規則選擇的對局。

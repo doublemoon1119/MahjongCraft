@@ -125,7 +125,7 @@ class ConcludeRoundUseCaseTest {
     fun `an ending win is summarised from the stored win basis`() = runTest {
         val repository = FakeGameRepository()
         val game = concludedWinGame().withRuleDecisionWin()
-        val basis = (game.pendingTransition as PendingGameTransition.ConcludeRound).winBasis!!
+        val basis = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition).winBasis!!
         repository.setGame(game)
 
         assertIs<Result.Ended>(invoke(repository, game))
@@ -146,7 +146,7 @@ class ConcludeRoundUseCaseTest {
     fun `the continuation context comes from the stored transition`() = runTest {
         val repository = FakeGameRepository()
         val game = concludedWinGame()
-        val transition = game.pendingTransition as PendingGameTransition.ConcludeRound
+        val transition = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition)
         repository.setGame(game)
         var observed: WinRoundContinuationContext? = null
 
@@ -178,12 +178,13 @@ class ConcludeRoundUseCaseTest {
         )
 
         val result = assertIs<Result.Continued>(
-            invoke(repository, game, resolution = resolvers(directive), windows = RuleDecisionResolverRegistry().apply { register(AutoResolver) }, snapshots = snapshots),
+            value = invoke(repository, game, resolution = resolvers(directive), windows = RuleDecisionResolverRegistry().apply { register(AutoResolver) }, snapshots = snapshots),
         )
 
         assertEquals(directive, result.directive)
         val continued = repository.peekGame(testGameId)!!
-        assertNull(continued.pendingTransition)
+        assertEquals(PendingGameTransition.AwaitContinuationPresentation(instance = game.nextDecisionRevision()), result.wait)
+        assertEquals(result.wait, continued.pendingTransition)
         assertNull(continued.roundCompletion)
         assertNull(continued.ruleDecisionWin)
         assertNotEquals(snapshotBefore, snapshots.getSnapshot(testGameId, winner.id), "The observer snapshot must follow the continued round.")
@@ -192,8 +193,8 @@ class ConcludeRoundUseCaseTest {
         assertEquals(RuleDecisionTiming.WIN_CONTINUES, continued.pendingRuleDecision?.timing)
         assertEquals(1, repository.writeCount)
         assertEquals(
-            listOf(HistoryFact.WinContinuationResolved::class, HistoryFact.RuleDecisionStarted::class),
-            repository.historyDrafts.map { it.fact::class },
+            expected = listOf(HistoryFact.WinContinuationResolved::class, HistoryFact.RuleDecisionStarted::class),
+            actual = repository.historyDrafts.map { it.fact::class },
         )
     }
 
@@ -201,7 +202,7 @@ class ConcludeRoundUseCaseTest {
     @Test
     fun `a stale transition leaves the game unchanged`() = runTest {
         val game = concludedWinGame()
-        val transition = game.pendingTransition as PendingGameTransition.ConcludeRound
+        val transition = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition)
         val cases = mapOf(
             "another instance" to game.copy(pendingTransition = transition.copy(instance = transition.instance - 1L)),
             "already concluded" to game.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(transition.instance)),
@@ -231,7 +232,7 @@ class ConcludeRoundUseCaseTest {
     @Test
     fun `a contract violation aborts the read game once`() = runTest {
         val win = concludedWinGame()
-        val winTransition = win.pendingTransition as PendingGameTransition.ConcludeRound
+        val winTransition = assertIs<PendingGameTransition.ConcludeRound>(win.pendingTransition)
         val (winner, next) = win.tableState.players
         val invalidContinuation = object : WinRoundContinuationResolver {
             override val id: String = "test:invalid_continuation"
@@ -359,7 +360,7 @@ class ConcludeRoundUseCaseTest {
     fun `a contract violation on a replaced game is reported as stale`() = runTest {
         val repository = FakeGameRepository()
         val win = concludedWinGame()
-        val game = win.copy(pendingTransition = (win.pendingTransition as PendingGameTransition.ConcludeRound).copy(winBasis = null))
+        val game = win.copy(pendingTransition = assertIs<PendingGameTransition.ConcludeRound>(win.pendingTransition).copy(winBasis = null))
         repository.setGame(game)
 
         val result = invoke(repository, game, abortHandler = GameAbortHandler { _, _, _ -> false })
@@ -376,6 +377,8 @@ class ConcludeRoundUseCaseTest {
      * @param resolution 和牌後續局判定。
      * @param windows 規則選擇流程。
      * @param abortHandler 契約違反時接收中止請求的處理器。
+     * @param modules 提供規則模組的註冊中心。
+     * @param snapshots 保存同步後觀看者快照的 repository。
      * @return 接手的結果。
      */
     private suspend fun invoke(
@@ -393,7 +396,7 @@ class ConcludeRoundUseCaseTest {
         ruleDecisionResolverRegistry = windows,
         snapshotSynchronizer = synchronizer(repository, snapshots),
         abortGameHandler = abortHandler,
-    )(round, round.pendingTransition as PendingGameTransition.ConcludeRound)
+    )(round, assertIs<PendingGameTransition.ConcludeRound>(round.pendingTransition))
 
     /**
      * 建立寫入 [snapshots] 的快照同步。
@@ -428,7 +431,7 @@ class ConcludeRoundUseCaseTest {
      * @return 帶規則選擇和牌的對局。
      */
     private fun Game.withRuleDecisionWin(): Game {
-        val basis = (pendingTransition as PendingGameTransition.ConcludeRound).winBasis!!
+        val basis = assertIs<PendingGameTransition.ConcludeRound>(pendingTransition).winBasis!!
         return copy(
             ruleDecisionWin = RuleDecisionWinOutcome(
                 outcomeId = basis.outcomeId,

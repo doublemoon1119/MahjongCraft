@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.capturing
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -704,7 +706,7 @@ class RespondToDiscardUseCaseTest {
         val result = fixtures.useCase(gameId, responderId, kanAction)
 
         assertTrue(result is Outcome.Error, "Expected Error but got $result")
-        assertEquals(GameError.WallExhausted(gameId), result.error)
+        assertEquals(GameError.WallExhausted(gameId, RoundDecisionBasis.of(checkNotNull(fixtures.gameRepo.getGame(gameId)))), result.error)
         val newState = fixtures.gameRepo.getTableState(gameId)!!
         val winner = newState.players.first { it.id == responderId }
         assertTrue(winner.hand.melds.isEmpty(), "The meld must not be applied when its supplemental draw fails.")
@@ -979,7 +981,9 @@ class RespondToDiscardUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.useCase(gameId, responderId, GameAction.Ron(discardedTile.id))
+        val (result, captured) = fixtures.winPresentationHandoff.capturing(gameId) {
+            fixtures.useCase(gameId, responderId, GameAction.Ron(discardedTile.id))
+        }
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -1010,7 +1014,7 @@ class RespondToDiscardUseCaseTest {
 
         // 演出寫進交接槽而非直接發布，理由見 DeclareTsumoUseCaseTest 對應案例的 KDoc。
         assertTrue(fixtures.presentationPublisher.getPublishedWinCelebrations(gameId).isEmpty())
-        val staged = assertNotNull(fixtures.winPresentationHandoff.take(gameId, setOf(responderId)))
+        val staged = assertNotNull(captured)
         assertEquals(setOf(responderId), staged.winnerPlayerIds)
         assertEquals(
             expected = listOf(newState.players.indexOfFirst { it.id == responderId }),
@@ -1192,7 +1196,9 @@ class RespondToDiscardUseCaseTest {
         val stateAfterFirstRon = fixtures.gameRepo.getTableState(gameId)!!
         assertNotNull(stateAfterFirstRon.pendingReaction, "Should still wait for the other winner to respond.")
 
-        val secondResult = fixtures.useCase(gameId, responderId, GameAction.Ron(discardedTile.id))
+        val (secondResult, captured) = fixtures.winPresentationHandoff.capturing(gameId) {
+            fixtures.useCase(gameId, responderId, GameAction.Ron(discardedTile.id))
+        }
         assertTrue(secondResult is Outcome.Success, "Expected Success but got $secondResult")
 
         val finalState = fixtures.gameRepo.getTableState(gameId)!!
@@ -1214,7 +1220,7 @@ class RespondToDiscardUseCaseTest {
 
         // 演出寫進交接槽而非直接發布，理由見 DeclareTsumoUseCaseTest 對應案例的 KDoc。
         val staged = assertNotNull(
-            actual = fixtures.winPresentationHandoff.take(gameId, setOf(dealerWinnerId, responderId)),
+            actual = captured,
             message = "Multi-ron winners should share one authoritative staged presentation.",
         )
         assertEquals(setOf(dealerWinnerId, responderId), staged.winnerPlayerIds)
@@ -1874,7 +1880,9 @@ class RespondToDiscardUseCaseTest {
 
         fixtures.useCase(gameId, table.southId, GameAction.Ron(table.discardedTile.id))
         assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction)
-        val result = fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+        val (result, staged) = fixtures.winPresentationHandoff.capturing(gameId) {
+            fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
+        }
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -1883,7 +1891,7 @@ class RespondToDiscardUseCaseTest {
         assertEquals(scoresBefore, newState.players.map { it.score })
         assertEquals(listOf(abort), fixtures.eventPublisher.getNotifiedActions(gameId, table.southId, discarderId))
         assertEquals(abort, fixtures.gameRepo.historyDrafts.mapNotNull { (it.fact as? HistoryFact.ActionAccepted)?.action }.last())
-        assertNull(fixtures.winPresentationHandoff.take(gameId, setOf(table.southId, table.westId)))
+        assertNull(staged)
     }
 
     /** 雙響設定為流局時，只要一家選擇不和，另一家就照常榮和。 */

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -12,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindow
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -62,7 +64,7 @@ class DeclareTileSetAsideUseCase(
         playerId: Uuid,
         action: GameAction.Extension,
     ): Outcome<Unit, GameError> {
-        val outcome = gameRepository.update(
+        val outcome = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -79,15 +81,15 @@ class DeclareTileSetAsideUseCase(
                     emptyList<HistoryEventDraft>()
                 }
             },
-        ) { state ->
+        ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
                 state.players.none { it.id == playerId } -> state to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
                 state.currentPlayer.id != playerId -> state to Outcome.Error(GameError.NotPlayersTurn(playerId, gameId))
                 !state.isOwnTurnWindowOpenFor(playerId) -> state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
-                else -> declare(state, gameId, playerId, action)
+                else -> declare(state, checkNotNull(basis), gameId, playerId, action)
             }
-        }
+        }.result
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
@@ -114,6 +116,7 @@ class DeclareTileSetAsideUseCase(
     /** 驗證合法性並交給 [TileSetAsideResolver] 決定去向。套用並補牌後接著執行摸牌後的自動處理。 */
     private fun declare(
         state: TableState,
+        basis: RoundDecisionBasis,
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
@@ -142,7 +145,7 @@ class DeclareTileSetAsideUseCase(
 
             is TileSetAsideResolver.Resolution.Rejected -> {
                 val error = if (resolution.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                    GameError.WallExhausted(gameId)
+                    GameError.WallExhausted(gameId, basis)
                 } else {
                     GameError.UnsupportedAction(gameId, playerId, resolution.reasonId)
                 }
@@ -173,7 +176,7 @@ class DeclareTileSetAsideUseCase(
     }
 
     /**
-     * `update` 區塊內部使用的中繼結果。
+     * 寫入區塊內部使用的中繼結果。
      *
      * @property tableState 本次交易提交的權威桌況。
      * @property setAsideTile 這次要移出手牌的牌。

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -83,13 +84,15 @@ class RuleOutcomeAchievementIntegrationTest {
             resolverRegistry = outcomeResolvers,
             snapshotSynchronizer = snapshotSynchronizer,
             winSettlementDetailResolverRegistry = detailResolvers,
+            abortGameHandler = GameAbortHandler { _, reasonId, diagnostic -> error("Unexpected match abort $reasonId: $diagnostic") },
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
         val game = nagashiGame()
         val submitted = captureCommittedFacts(store)
         repository.updateGame(game.id, history = { _, _, _ -> emptyList() }) { game to Unit }
 
-        val result = useCase(game.id)
-        assertTrue(result is Outcome.Success && result.value?.outcome?.id == RiichiRoundOutcomeIds.NAGASHI_MANGAN)
+        val result = useCase(RoundDecisionBasis.of(checkNotNull(repository.getGame(game.id))))
+        assertTrue(result is ResolvePostReactionRoundOutcomeUseCase.Result.Applied && result.outcome.id == RiichiRoundOutcomeIds.NAGASHI_MANGAN)
         val facts = assertNotNull(submitted.lastOrNull())
         val winnerId = game.tableState.players.first().id
         assertAchievements(

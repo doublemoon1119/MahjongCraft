@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSync
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.capturing
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -234,7 +235,9 @@ class DeclareTileSetAsideUseCaseTest {
         fixtures.gameRepo.setTableState(table(waiter = northWaiter()))
         fixtures.useCase(gameId, pullerId, RIICHI_PULL_NORTH_GAME_ACTION)
 
-        val result = fixtures.respondToRobbing(gameId, waiterId, GameAction.Ron(north.id))
+        val (result, staged) = fixtures.winPresentationHandoff.capturing(gameId) {
+            fixtures.respondToRobbing(gameId, waiterId, GameAction.Ron(north.id))
+        }
 
         assertIs<Outcome.Success<Unit>>(result)
         val state = assertNotNull(fixtures.gameRepo.getTableState(gameId))
@@ -245,7 +248,7 @@ class DeclareTileSetAsideUseCaseTest {
         assertTrue(puller.tileAreas[RiichiPlayerTileAreaIds.NORTH]?.tiles.orEmpty().isEmpty())
         assertEquals(north, puller.hand.lastDrawn, "The robbed north stays with the puller because the pull never happened.")
         assertEquals(setOf(north.id), state.publicTileEvidenceIds, "The robbed north stays public after the win.")
-        val presentation = assertNotNull(fixtures.winPresentationHandoff.take(gameId, setOf(waiterId)))
+        val presentation = assertNotNull(staged)
         val winner = presentation.settlement.winners.single()
         assertEquals(pullerId, winner.responsiblePlayerId)
         assertEquals(north.id, winner.winningTileId)

@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DiscardReactionOptionsResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -104,7 +105,7 @@ class RespondToDiscardUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val outcome = gameRepository.update(
+        val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -180,7 +181,7 @@ class RespondToDiscardUseCase(
                     emptyList()
                 }
             },
-        ) { state ->
+        ) { state, basis ->
             val pendingReaction = state?.pendingReaction
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
@@ -205,7 +206,7 @@ class RespondToDiscardUseCase(
                     val discardedTile = discarder.discardPile.entries.lastOrNull()
                         ?.takeIf { it.tile.id == pendingReaction.tileId && !it.isTaken }
                         ?.tile
-                        ?: return@update state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                        ?: return@updateTableStateWithBasis state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
 
                     val module = moduleRegistry.getModule(state.config)
                     val candidates = DiscardReactionOptionsResolver.resolveCandidates(
@@ -225,7 +226,7 @@ class RespondToDiscardUseCase(
                         selectedTileIds = selectedTileIds,
                     )
                     if (accepted == null) {
-                        return@update state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                        return@updateTableStateWithBasis state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
                     }
 
                     // 放過原本合法的榮和：後果交給規則決定，見 MahjongRuleModule.onPlayerDeclinedWin。
@@ -274,11 +275,11 @@ class RespondToDiscardUseCase(
 
                     settledResult.rejectionReasonId?.let { reasonId ->
                         val error = if (reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                            GameError.WallExhausted(gameId)
+                            GameError.WallExhausted(gameId, checkNotNull(basis))
                         } else {
                             GameError.UnsupportedAction(gameId, playerId, reasonId)
                         }
-                        return@update state to Outcome.Error(error)
+                        return@updateTableStateWithBasis state to Outcome.Error(error)
                     }
 
                     settledResult.tableState to Outcome.Success(settledResult)
@@ -367,7 +368,7 @@ class RespondToDiscardUseCase(
                 ),
                 settlement = checkNotNull(result.settlement),
             )
-            winPresentationHandoff.stage(gameId, presentation)
+            credential?.let { winPresentationHandoff.stage(it, presentation) }
         }
 
         return Outcome.Success(Unit)
@@ -383,7 +384,7 @@ class RespondToDiscardUseCase(
     }
 
     /**
-     * `update` 區塊內部使用的中繼結果，把這些值跟著 [tableState] 一起帶出 `gameRepository.update` 的作用域，
+     * 寫入區塊內部使用的中繼結果，把這些值跟著 [tableState] 一起帶出 寫入的作用域，
      * 供廣播事件與觸發呈現使用。
      *
      * - [followUp] 不為 null 代表明槓得標後規則成功補牌，需要額外廣播 [GameAction.Draw] 與後續的自動處理。

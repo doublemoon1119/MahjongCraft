@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticGameCommandResolver
@@ -53,9 +54,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.EndContinuationPresentationWaitUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolveWinRoundContinuationUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
@@ -276,7 +277,7 @@ internal class SimulationRuntime(
 
     /** 在指定時間點開啟規則選擇視窗。 */
     val beginRuleDecisionUseCase = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler)
-    val scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler)
+    val scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler, ExtensionFailurePolicy.Default)
 
     /** 決策計時使用的時鐘。 */
     private val clock = MonotonicClockImpl()
@@ -289,27 +290,40 @@ internal class SimulationRuntime(
         clock = clock,
     )
 
+    /** 依呈現狀態暫停或恢復決策計時。 */
+    private val decisionAvailabilityService = GameDecisionAvailabilityService(
+        busyGate = presentationBusyGate,
+        timerManager = decisionTimerManager,
+        synchronizationService = DecisionTimerSynchronizationService(decisionTimerManager, gameRepository, FakeDecisionTimerUpdatePublisher()),
+    )
+
+    /** 一般流程登記的本局收尾。 */
+    val roundConclusionClaims = RoundConclusionClaims()
+
     /** 驅動 AI 與系統銜接的遊戲流程協調器。 */
     val coordinator = GameFlowCoordinator(
+        claims = roundConclusionClaims,
         gameActionRouter = router,
         gameRepository = gameRepository,
         roundConclusionFollowUp = RoundConclusionFollowUp(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher),
+            declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
+                gameRepository = gameRepository,
+                moduleRegistry = moduleRegistry,
+                snapshotSynchronizer = snapshotSynchronizer,
+                eventPublisher = eventPublisher,
+                abortGameHandler = abortHandler,
+                failurePolicy = ExtensionFailurePolicy.Default,
+            ),
             resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = postReactionRoundOutcomeResolverRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-            ),
-            resolveWinRoundContinuationUseCase = ResolveWinRoundContinuationUseCase(
-                gameRepository = gameRepository,
-                moduleRegistry = moduleRegistry,
-                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-                snapshotSynchronizer = snapshotSynchronizer,
-                ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
+                abortGameHandler = abortHandler,
+                failurePolicy = ExtensionFailurePolicy.Default,
             ),
             beginRuleDecisionUseCase = beginRuleDecisionUseCase,
             scheduleRoundConclusionStepUseCase = scheduleRoundConclusionStepUseCase,
@@ -321,6 +335,7 @@ internal class SimulationRuntime(
                 snapshotSynchronizer = snapshotSynchronizer,
                 abortGameHandler = abortHandler,
             ),
+            endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, snapshotSynchronizer, decisionTimerManager),
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
@@ -357,14 +372,9 @@ internal class SimulationRuntime(
             commandResolver = AutomaticGameCommandResolver(moduleRegistry),
         ),
         forcedAutoPlayDriver = ForcedAutoPlayDriver(
-            gameRepository = gameRepository,
             commandResolver = AutomaticGameCommandResolver(moduleRegistry),
         ),
-        decisionAvailabilityService = GameDecisionAvailabilityService(
-            busyGate = presentationBusyGate,
-            timerManager = decisionTimerManager,
-            synchronizationService = DecisionTimerSynchronizationService(decisionTimerManager, gameRepository, FakeDecisionTimerUpdatePublisher()),
-        ),
+        decisionAvailabilityService = decisionAvailabilityService,
         presentationBusyGate = presentationBusyGate,
         abortGameUseCase = abortHandler,
         automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),

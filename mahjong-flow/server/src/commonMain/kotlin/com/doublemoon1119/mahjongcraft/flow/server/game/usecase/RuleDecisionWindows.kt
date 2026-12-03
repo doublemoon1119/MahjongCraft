@@ -67,7 +67,10 @@ internal object RuleDecisionWindows {
      * - 視窗關閉後的接續已由開窗前的流程排定（例如 [RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW] 開窗時已掛上一般流局結算），
      *   或直接回到一般摸打。
      * - 處理結果讓本局以其他方式結束時，同一筆寫入移除排定的一般流局結算，由結束本局的流程接手。
+     * - 處理結果讓本局結束時不能再要求下一步，本局結束與新的視窗不在同一筆寫入。
      * - [RuleDecisionTiming.ROUND_END] 時本局已結算，規則的處理結果不能改變任何玩家的分數。
+     * - [RuleDecisionTiming.ROUND_END]，或本局已掛上收尾、換局或回房的待完成流程時，處理結果必須保留同一局與本局的階段：
+     *   已結束的本局保持同一個結束方式，尚未進入「本局已結束」的本局不會因此結束。
      * - 處理結果直接成立和牌時，和牌結果寫入 [Game.ruleDecisionWin]，由結束本局的流程取用。
      * - 處理過程中有玩家整理手牌（[TableStepEvent.HandsSorted]）時，啟用自動理牌的玩家依規則牌序整理權威手牌。
      *
@@ -78,9 +81,8 @@ internal object RuleDecisionWindows {
      * @param resolverRegistry 規則提供的選擇流程。
      * @param sortsHand 玩家是否啟用自動理牌。
      * @return 推進或關閉視窗後的對局。
-     * @throws RuleContractViolationException 下一步需要玩家選擇卻沒有時間設定時、本局結算後的選擇改變了分數時、
-     * 排定一般流局結算時處理結果結束了本局卻仍要求下一步時，
-     * 或直接成立的和牌不符合 [RuleDecisionResolution.win] 的條件時。
+     * @throws RuleContractViolationException 下一步需要玩家選擇卻沒有時間設定時、本局結算後的選擇改變了分數或本局的階段時、
+     * 處理結果結束了本局卻仍要求下一步時，或直接成立的和牌不符合 [RuleDecisionResolution.win] 的條件時。
      */
     fun advance(
         game: Game,
@@ -97,14 +99,18 @@ internal object RuleDecisionWindows {
             )
         }
         resolution.win?.let { win -> requireValidWin(game, decision, resolution, win) }
-        val replacesDrawSettlement = game.pendingTransition == PendingGameTransition.SettleExhaustiveDraw &&
-            resolution.tableState.turnPhase is TurnPhase.RoundOver
-        if (replacesDrawSettlement && resolution.nextStep != null) {
+        val endsRound = game.tableState.turnPhase !is TurnPhase.RoundOver && resolution.tableState.turnPhase is TurnPhase.RoundOver
+        if (endsRound && resolution.nextStep != null) {
             throw RuleContractViolationException(
                 reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
-                diagnostic = "A rule decision that ends the round before the exhaustive draw settlement cannot ask for another step",
+                diagnostic = "A rule decision that ends the round cannot ask for another step",
             )
         }
+        val pending = game.pendingTransition
+        if (decision.timing == RuleDecisionTiming.ROUND_END || (pending != null && pending != PendingGameTransition.SettleExhaustiveDraw)) {
+            requireRoundKept(game.tableState, resolution.tableState)
+        }
+        val replacesDrawSettlement = pending == PendingGameTransition.SettleExhaustiveDraw && endsRound
         val next = resolution.nextStep?.let { step ->
             requireTimeConfiguration(game, step, module, resolverRegistry)
             PendingRuleDecision.open(step, decision.timing)
@@ -160,6 +166,26 @@ internal object RuleDecisionWindows {
             throw RuleContractViolationException(
                 reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
                 diagnostic = "Rule decision win must close the decision before round end, match its score changes, record the winners' win action and conclude the round with that win",
+            )
+        }
+    }
+
+    /**
+     * 本局已結算或已掛上收尾流程時，處理結果必須保留同一局與本局的階段。
+     *
+     * @param previous 處理前的桌況。
+     * @param resolved 規則處理後的桌況。
+     * @throws RuleContractViolationException 換了局、改變了已結束本局的結束方式，或讓尚未結束的本局結束時。
+     */
+    private fun requireRoundKept(previous: TableState, resolved: TableState) {
+        val previousPhase = previous.turnPhase
+        val kept = resolved.id == previous.id &&
+            resolved.roundSerial == previous.roundSerial &&
+            if (previousPhase is TurnPhase.RoundOver) resolved.turnPhase == previousPhase else resolved.turnPhase !is TurnPhase.RoundOver
+        if (!kept) {
+            throw RuleContractViolationException(
+                reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
+                diagnostic = "Rule decisions after the round is settled must keep the round and how it concluded",
             )
         }
     }

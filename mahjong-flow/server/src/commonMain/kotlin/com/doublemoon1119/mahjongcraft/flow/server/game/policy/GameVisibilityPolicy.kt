@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -50,9 +51,10 @@ interface GameVisibilityPolicy {
      *
      * @param game 含有目前待處理選擇步驟的權威遊戲。
      * @param observerId 欲取得快照的讀取者識別碼。
-     * @return 含該讀取者輸入規格與提交的快照。沒有選擇步驟時為 null。
+     * @return 含該讀取者輸入規格與提交的快照。沒有選擇步驟，或正在等待續打的和牌呈現而還不能作答時為 null。
      */
     fun ruleDecisionSnapshotFor(game: Game, observerId: Uuid): RuleDecisionSnapshot? {
+        if (game.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) return null
         val ruleDecision = game.pendingRuleDecision ?: return null
         return RuleDecisionSnapshot(
             stepId = ruleDecision.stepId,

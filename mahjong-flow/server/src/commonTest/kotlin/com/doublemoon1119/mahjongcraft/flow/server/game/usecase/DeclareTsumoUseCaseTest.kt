@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSync
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.capturing
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
@@ -226,7 +227,7 @@ class DeclareTsumoUseCaseTest {
             ),
         )
 
-        val result = fixtures.useCase(gameId, winnerId)
+        val (result, staged) = fixtures.winPresentationHandoff.capturing(gameId) { fixtures.useCase(gameId, winnerId) }
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val newState = fixtures.gameRepo.getTableState(gameId)!!
@@ -235,7 +236,7 @@ class DeclareTsumoUseCaseTest {
         val settledDraft = fixtures.gameRepo.historyDrafts.single { it.fact is HistoryFact.WinSettled }
         assertTrue(settledDraft.extensionDataUnavailable)
         assertTrue((settledDraft.fact as HistoryFact.WinSettled).winDetails.single().detailFields.isEmpty())
-        assertTrue(assertNotNull(fixtures.winPresentationHandoff.take(gameId, setOf(winnerId))).settlement.detailsUnavailable)
+        assertTrue(assertNotNull(staged).settlement.detailsUnavailable)
     }
 
     /**
@@ -446,8 +447,8 @@ class DeclareTsumoUseCaseTest {
      * 驗證自摸成功後把胡牌演出寫進 `WinPresentationHandoff` 交接點（而不是直接發布），帶上正確的
      * 贏家座位、胡牌張 Uuid，且 `isTsumo` 為 `true`。
      *
-     * 刻意不直接發布：本局是否就此結束要等 `ResolveWinRoundContinuationUseCase` 詢問過規則模組才知道，
-     * 由它決定要立即播放或排隊延後播放——「最終有沒有真的發布出去」由 `GameFlowCoordinatorTest` 驗證。
+     * 刻意不直接發布：本局是否就此結束要等接續本局收尾的流程詢問過規則模組才知道，
+     * 由它決定以結束本局或續打的方式呈現——「最終有沒有真的發布出去」由 `GameFlowCoordinatorTest` 驗證。
      */
     @Test
     fun `test declare tsumo stages win presentation with winner seat and winning tile`() = runTest {
@@ -468,14 +469,14 @@ class DeclareTsumoUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.useCase(gameId, winnerId)
+        val (result, captured) = fixtures.winPresentationHandoff.capturing(gameId) { fixtures.useCase(gameId, winnerId) }
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertTrue(
             actual = fixtures.presentationPublisher.getPublishedWinCelebrations(gameId).isEmpty(),
             message = "The use case must stage the presentation, not publish it directly.",
         )
-        val staged = assertNotNull(fixtures.winPresentationHandoff.take(gameId, setOf(winnerId)))
+        val staged = assertNotNull(captured)
         assertEquals(setOf(winnerId), staged.winnerPlayerIds)
         assertEquals(listOf(1), staged.celebration.winners.map { it.seatIndex })
         assertEquals(winningTile.id, staged.celebration.winningTileId)
@@ -508,10 +509,10 @@ class DeclareTsumoUseCaseTest {
             ),
         )
 
-        val result = fixtures.useCase(gameId, winnerId)
+        val (result, captured) = fixtures.winPresentationHandoff.capturing(gameId) { fixtures.useCase(gameId, winnerId) }
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
-        val staged = assertNotNull(fixtures.winPresentationHandoff.take(gameId, setOf(winnerId)))
+        val staged = assertNotNull(captured)
         assertEquals(expectedCues, staged.celebration.winners.single().cueIds)
     }
 

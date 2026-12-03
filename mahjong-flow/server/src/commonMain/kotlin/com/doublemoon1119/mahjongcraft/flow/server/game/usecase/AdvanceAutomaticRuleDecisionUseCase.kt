@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
@@ -36,26 +37,29 @@ class AdvanceAutomaticRuleDecisionUseCase(
     private val handSortPreferenceStore: HandSortPreferenceStore,
 ) {
     /**
-     * 收斂目前連續的自動步驟。
+     * 收斂目前連續的自動步驟。交易讀到的對局正在等待續打的和牌呈現（[PendingGameTransition.AwaitContinuationPresentation]）時不收斂。
      *
      * @param gameId 對局 Uuid。
      * @return 權威 rule decision 或桌況是否實際改變。
      */
     suspend operator fun invoke(gameId: Uuid): Boolean {
-        val update = gameRepository.updateGame(
+        val (update, credential) = gameRepository.updateGameConcluding(
             gameId = gameId,
             history = { _, _, result -> result.historyDrafts },
         ) { game ->
             val currentGame = game
-                ?: return@updateGame null to AutomaticRuleDecisionUpdate(emptyList())
+                ?: return@updateGameConcluding null to AutomaticRuleDecisionUpdate(emptyList())
+            if (currentGame.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) {
+                return@updateGameConcluding currentGame to AutomaticRuleDecisionUpdate(emptyList())
+            }
             val ruleDecision = currentGame.pendingRuleDecision
-                ?: return@updateGame currentGame to AutomaticRuleDecisionUpdate(emptyList())
+                ?: return@updateGameConcluding currentGame to AutomaticRuleDecisionUpdate(emptyList())
             if (ruleDecision.participantPlayerIds.isNotEmpty()) {
-                return@updateGame currentGame to AutomaticRuleDecisionUpdate(emptyList())
+                return@updateGameConcluding currentGame to AutomaticRuleDecisionUpdate(emptyList())
             }
             val module = moduleRegistry.getModule(currentGame.tableState.config)
             val resolver = resolverRegistry.find(module.id)
-                ?: return@updateGame currentGame to AutomaticRuleDecisionUpdate(emptyList())
+                ?: return@updateGameConcluding currentGame to AutomaticRuleDecisionUpdate(emptyList())
             var updated = currentGame
             val presentationSteps = mutableListOf<TableStep>()
             val wins = mutableListOf<Pair<RuleDecisionWin, WinSettlementPresentationRequest>>()
@@ -103,7 +107,9 @@ class AdvanceAutomaticRuleDecisionUseCase(
         if (update.changed) {
             update.presentationUpdate?.let { presentation ->
                 presentation.publish(presentationPublisher)
-                update.win?.let { (win, settlement) -> winPresentationStager.stage(gameId, presentation.current, win, settlement) }
+                update.win?.let { (win, settlement) ->
+                    credential?.let { winPresentationStager.stage(it, presentation.current, win, settlement) }
+                }
             }
             snapshotSynchronizer.syncAll(gameId)
         }

@@ -70,6 +70,7 @@ class RuleDecisionTestUseCases(
         resolverRegistry = resolverRegistry,
         snapshotSynchronizer = snapshotSynchronizer,
         abortGameHandler = abortGameHandler,
+        failurePolicy = ExtensionFailurePolicy.Default,
     )
 
     val submit: SubmitRuleDecisionUseCase = SubmitRuleDecisionUseCase(

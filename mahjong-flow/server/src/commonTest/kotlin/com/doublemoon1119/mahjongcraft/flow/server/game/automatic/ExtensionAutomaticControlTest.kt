@@ -67,12 +67,9 @@ class ExtensionAutomaticControlTest {
     /** 規則政策針對自訂控制產生的動作，經由正式 mapper 成為可執行命令。 */
     @Test
     fun `an extension control drives an immediate command through the shared mapper`() = runTest {
-        val repository = FakeGameRepository()
         val (game, playerId) = createGame(enabledControlIds = setOf(EXTENSION_CONTROL_ID))
-        repository.setGame(game)
         val contextResolver = PlayerActionContextResolver()
         val driver = AutomaticDecisionDriver(
-            gameRepository = repository,
             evaluator = AutomaticDecisionEvaluator(extensionModuleRegistry(), GameVisibilityPolicyImpl(extensionModuleRegistry(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver),
             commandMapper = GameActionCommandMapper(ExtensionGameActionCommandFactoryRegistry()),
             actionContextResolver = contextResolver,
@@ -80,7 +77,7 @@ class ExtensionAutomaticControlTest {
 
         assertEquals(
             expected = playerId to GameCommand.RespondToDiscard(GameAction.Pass, checkNotNull(game.tableState.pendingReaction).id),
-            actual = driver.resolveNextAction(game.id),
+            actual = driver.resolveNextAction(game),
         )
     }
 

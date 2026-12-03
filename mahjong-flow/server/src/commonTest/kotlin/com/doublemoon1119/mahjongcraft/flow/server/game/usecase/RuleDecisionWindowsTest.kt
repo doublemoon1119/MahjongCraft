@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -242,6 +243,64 @@ class RuleDecisionWindowsTest {
         assertEquals(unordered, hands.getValue(payer.id))
     }
 
+    /** 沒有排定流程時，選擇結束本局卻仍要求下一步同樣拒絕：本局結束與新的視窗不在同一筆寫入。 */
+    @Test
+    fun `a choice that ends the round cannot ask for another step`() {
+        val endedRound = game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winner.id))))
+
+        assertFailsWith<RuleContractViolationException> {
+            RuleDecisionWindows.advance(
+                game = game.copy(pendingRuleDecision = decision),
+                decision = decision,
+                resolution = RuleDecisionResolution(endedRound, nextStep = nextStep),
+                module = module,
+                resolverRegistry = RuleDecisionResolverRegistry(),
+                sortsHand = { false },
+            )
+        }
+    }
+
+    /** 本局結算後的選擇必須保留同一局與同一個結束方式；保留時照常關閉。 */
+    @Test
+    fun `a round end choice keeps the round and how it concluded`() {
+        val roundEnd = PendingRuleDecision.open(step = decision.step, timing = RuleDecisionTiming.ROUND_END)
+        val over = game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winner.id))))
+        val waiting = game.copy(tableState = over, pendingRuleDecision = roundEnd, pendingTransition = PendingGameTransition.AdvanceRound)
+        val advance = { resolved: TableState ->
+            RuleDecisionWindows.advance(
+                game = waiting,
+                decision = roundEnd,
+                resolution = RuleDecisionResolution(resolved, nextStep = null),
+                module = module,
+                resolverRegistry = RuleDecisionResolverRegistry(),
+                sortsHand = { false },
+            )
+        }
+
+        assertNull(advance(over).pendingRuleDecision)
+        assertFailsWith<RuleContractViolationException> { advance(over.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(payer.id))))) }
+        assertFailsWith<RuleContractViolationException> { advance(over.copy(roundSerial = over.roundSerial + 1)) }
+        assertFailsWith<RuleContractViolationException> { advance(over.copy(turnPhase = TurnPhase.AwaitingAction)) }
+    }
+
+    /** 已排定收尾、換局或回房的流程時，選擇不能讓尚未結束的本局結束。 */
+    @Test
+    fun `a choice under a scheduled transition cannot end the round`() {
+        val pending = game.copy(pendingRuleDecision = decision, pendingTransition = PendingGameTransition.BeginRoundEndDecision(1L))
+        val endedRound = game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winner.id))))
+
+        assertFailsWith<RuleContractViolationException> {
+            RuleDecisionWindows.advance(
+                game = pending,
+                decision = decision,
+                resolution = RuleDecisionResolution(endedRound, nextStep = null),
+                module = module,
+                resolverRegistry = RuleDecisionResolverRegistry(),
+                sortsHand = { false },
+            )
+        }
+    }
+
     /**
      * 建立贏家收 [SCORE]、責任玩家付 [SCORE] 並記錄贏家自摸的規則結果。
      *
@@ -265,6 +324,14 @@ class RuleDecisionWindowsTest {
             scoreDeltas = mapOf(winner.id to SCORE, payer.id to -SCORE),
             extensionDetail = null,
         ),
+    )
+
+    /** 需要贏家確認的下一個選擇步驟。 */
+    private val nextStep = RuleDecisionStep(
+        stepId = "test:next",
+        stepIndex = 1,
+        inputSpecsByPlayerId = mapOf(winner.id to RuleDecisionInputSpec.Confirmation),
+        timeSource = RuleDecisionTimeSource.ACTION_TIME,
     )
 
     /** 測試常數。 */

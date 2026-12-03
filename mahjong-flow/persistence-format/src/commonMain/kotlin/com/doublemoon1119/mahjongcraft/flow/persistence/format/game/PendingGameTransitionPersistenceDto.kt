@@ -39,6 +39,9 @@ data class PendingGameTransitionPersistenceDto(
         /** 開啟本局結算後的規則選擇並排定換局。 */
         BEGIN_ROUND_END_DECISION,
 
+        /** 等待和牌呈現排入後讓續打開始。 */
+        AWAIT_CONTINUATION_PRESENTATION,
+
         /** 返回房間。 */
         RETURN_TO_ROOM,
     }

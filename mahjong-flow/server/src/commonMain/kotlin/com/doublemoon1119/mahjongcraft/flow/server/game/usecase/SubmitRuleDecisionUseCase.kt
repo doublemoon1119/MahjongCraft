@@ -58,35 +58,35 @@ class SubmitRuleDecisionUseCase(
         windowId: Uuid,
         submission: RuleDecisionSubmission,
     ): Outcome<Unit, GameError> {
-        val result = gameRepository.updateGame(
+        val (result, credential) = gameRepository.updateGameConcluding(
             gameId = gameId,
             history = { _, _, update -> update.historyDrafts },
         ) { game ->
             if (game == null) {
-                return@updateGame null to RuleDecisionSubmissionUpdate(
+                return@updateGameConcluding null to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.GameNotFound(gameId)),
                     historyDrafts = emptyList(),
                 )
             }
             val ruleDecision = game.pendingRuleDecision?.takeIf { it.id == windowId }
-                ?: return@updateGame game to RuleDecisionSubmissionUpdate(
+                ?: return@updateGameConcluding game to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.RuleDecisionUnavailable(gameId, playerId)),
                     historyDrafts = emptyList(),
                 )
             val input = ruleDecision.inputSpecsByPlayerId[playerId]
-                ?: return@updateGame game to RuleDecisionSubmissionUpdate(
+                ?: return@updateGameConcluding game to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.RuleDecisionUnavailable(gameId, playerId)),
                     historyDrafts = emptyList(),
                 )
             if (playerId in ruleDecision.completedPlayerIds || !input.accepts(submission)) {
-                return@updateGame game to RuleDecisionSubmissionUpdate(
+                return@updateGameConcluding game to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.InvalidRuleDecisionSubmission(gameId, playerId)),
                     historyDrafts = emptyList(),
                 )
             }
             val module = moduleRegistry.getModule(game.tableState.config)
             val resolver = resolverRegistry.find(module.id)
-                ?: return@updateGame game to RuleDecisionSubmissionUpdate(
+                ?: return@updateGameConcluding game to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.InvalidRuleDecisionSubmission(gameId, playerId)),
                     historyDrafts = emptyList(),
                 )
@@ -101,7 +101,7 @@ class SubmitRuleDecisionUseCase(
                 )
             }
             if (!resolver.accepts(game.tableState, ruleDecision, playerId, submission, module)) {
-                return@updateGame game to RuleDecisionSubmissionUpdate(
+                return@updateGameConcluding game to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.InvalidRuleDecisionSubmission(gameId, playerId)),
                     historyDrafts = emptyList(),
                 )
@@ -153,7 +153,9 @@ class SubmitRuleDecisionUseCase(
         if (outcome is Outcome.Success) {
             result.presentationUpdate?.let { update ->
                 update.publish(presentationPublisher)
-                result.win?.let { win -> winPresentationStager.stage(gameId, update.current, win, checkNotNull(result.winSettlement)) }
+                result.win?.let { win ->
+                    credential?.let { winPresentationStager.stage(it, update.current, win, checkNotNull(result.winSettlement)) }
+                }
             }
             snapshotSynchronizer.syncAll(gameId)
         }

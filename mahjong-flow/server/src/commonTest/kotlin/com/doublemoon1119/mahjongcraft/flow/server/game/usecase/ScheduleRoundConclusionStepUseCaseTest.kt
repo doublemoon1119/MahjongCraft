@@ -1,13 +1,16 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
@@ -21,7 +24,10 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -29,9 +35,11 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
@@ -64,11 +72,11 @@ class ScheduleRoundConclusionStepUseCaseTest {
 
             assertEquals(Result.Opened, result, "step $step")
             val opened = assertNotNull(repository.getGame(testGameId))
-            assertEquals(step.timing, assertNotNull(opened.pendingRuleDecision).timing, "step $step")
-            assertEquals(step.scheduled, opened.pendingTransition, "step $step")
+            assertEquals(step.sample.timing, assertNotNull(opened.pendingRuleDecision).timing, "step $step")
+            assertEquals(step.sample.scheduled, opened.pendingTransition, "step $step")
             assertEquals(1, repository.writeCount, "step $step")
             val started = assertIs<HistoryFact.RuleDecisionStarted>(repository.historyDrafts.single().fact)
-            assertEquals(step.timing, started.timing, "step $step")
+            assertEquals(step.sample.timing, started.timing, "step $step")
             assertNotSame(seeded, snapshots.getSnapshot(testGameId, observerId), "step $step")
         }
     }
@@ -85,10 +93,10 @@ class ScheduleRoundConclusionStepUseCaseTest {
 
             val result = invoke(repository = repository, resolvers = RuleDecisionResolverRegistry(), round = game, step = step, snapshotRepository = snapshots)
 
-            assertEquals(Result.Scheduled, result, "step $step")
             val scheduled = assertNotNull(repository.getGame(testGameId))
+            assertEquals(Result.Scheduled(scheduled), result, "step $step")
             assertNull(scheduled.pendingRuleDecision, "step $step")
-            assertEquals(game.copy(pendingTransition = step.scheduled, decisionRevision = scheduled.decisionRevision), scheduled, "step $step")
+            assertEquals(game.copy(pendingTransition = step.sample.scheduled, decisionRevision = scheduled.decisionRevision), scheduled, "step $step")
             assertTrue(repository.historyDrafts.isEmpty(), "step $step")
             assertSame(seeded, snapshots.getSnapshot(testGameId, observerId), "step $step")
         }
@@ -135,6 +143,40 @@ class ScheduleRoundConclusionStepUseCaseTest {
         }
     }
 
+    /** 一般流局結算只接受回報時的同一個決策修訂，而且本局還沒有結算摘要；換局不比較決策修訂。 */
+    @Test
+    fun `a draw settlement needs the same decision revision and no summary`() = runTest {
+        val waiting = waitingGame(StepKind.EXHAUSTIVE_DRAW_SETTLEMENT)
+        val summary = RoundCompletionSummary(
+            outcomeId = "test:summary",
+            classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+            beneficiaryPlayerIds = emptySet(),
+            transitionDirective = RoundTransitionDirective.PassToNextSeat,
+            settledScoresByPlayerId = waiting.tableState.players.associate { it.id to it.score },
+        )
+        val cases = mapOf(
+            "next revision" to (waiting to waiting.copy(decisionRevision = waiting.decisionRevision + 1)),
+            "summary written" to (waiting.copy(roundCompletion = summary) to waiting.copy(roundCompletion = summary)),
+        )
+        cases.forEach { (label, games) ->
+            val (stored, round) = games
+            val repository = FakeGameRepository()
+            repository.setGame(stored)
+
+            val result = invoke(repository, RuleDecisionResolverRegistry(), round = round, step = StepKind.EXHAUSTIVE_DRAW_SETTLEMENT)
+
+            assertEquals(Result.NotApplicable, result, label)
+            assertEquals(stored, repository.getGame(testGameId), label)
+        }
+        val roundChange = waitingGame(StepKind.ROUND_CHANGE)
+        val repository = FakeGameRepository()
+        repository.setGame(roundChange)
+
+        val result = invoke(repository, RuleDecisionResolverRegistry(), round = roundChange.copy(decisionRevision = roundChange.decisionRevision - 1), step = StepKind.ROUND_CHANGE)
+
+        assertIs<Result.Scheduled>(result)
+    }
+
     /** 本局已以其他方式結束時不排定一般流局結算，也不改變對局；換局本來就在本局結束後排定，不受影響。 */
     @Test
     fun `a draw settlement is not scheduled once the round has ended another way`() = runTest {
@@ -146,11 +188,11 @@ class ScheduleRoundConclusionStepUseCaseTest {
 
             val result = invoke(repository, RuleDecisionResolverRegistry(), round = game, step = step)
 
-            if (step.requiresRoundInProgress) {
+            if (step.sample.requiresRoundInProgress) {
                 assertEquals(Result.NotApplicable, result, "step $step")
                 assertEquals(game, repository.getGame(testGameId), "step $step")
             } else {
-                assertEquals(Result.Scheduled, result, "step $step")
+                assertEquals(Result.Scheduled(assertNotNull(repository.getGame(testGameId))), result, "step $step")
             }
         }
     }
@@ -179,7 +221,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     @Test
     fun `a contract violation aborts the read game and reports it`() = runTest {
         val repository = FakeGameRepository()
-        val game = waitingGame(Step.RoundChange(roundEnd))
+        val game = waitingGame(StepKind.ROUND_CHANGE)
         repository.setGame(game)
         var abortedBasis: Game? = null
         val abortHandler = GameAbortHandler { expected, _, _ ->
@@ -188,7 +230,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
             true
         }
 
-        val result = invoke(repository, RuleDecisionResolverRegistry().apply { register(PlayerResolver) }, round = game, step = Step.RoundChange(roundEnd), abortHandler = abortHandler)
+        val result = invoke(repository, RuleDecisionResolverRegistry().apply { register(PlayerResolver) }, round = game, step = StepKind.ROUND_CHANGE, abortHandler = abortHandler)
 
         assertIs<Result.Aborted>(result)
         assertEquals(game, abortedBasis)
@@ -199,19 +241,89 @@ class ScheduleRoundConclusionStepUseCaseTest {
     @Test
     fun `a contract violation on a replaced game is not reported as an abort`() = runTest {
         val repository = FakeGameRepository()
-        val game = waitingGame(Step.RoundChange(roundEnd))
+        val game = waitingGame(StepKind.ROUND_CHANGE)
         repository.setGame(game)
 
         val result = invoke(
             repository = repository,
             resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) },
             round = game,
-            step = Step.RoundChange(roundEnd),
+            step = StepKind.ROUND_CHANGE,
             abortHandler = GameAbortHandler { _, _, _ -> false },
         )
 
         assertEquals(Result.NotApplicable, result)
         assertEquals(game, repository.getGame(testGameId))
+    }
+
+    /** 開窗時規則丟出可隔離的失敗，視為違反契約：每一步都以交易讀到的對局中止，未被採用時不改變對局。 */
+    @Test
+    fun `a failing window rule aborts the read game`() = runTest {
+        for (step in steps) {
+            for (adopted in listOf(true, false)) {
+                val repository = FakeGameRepository()
+                val game = waitingGame(step)
+                repository.setGame(game)
+                val aborts = mutableListOf<Pair<Game, String>>()
+                val abortHandler = GameAbortHandler { expected, reasonId, _ ->
+                    aborts += expected to reasonId
+                    if (adopted) repository.removeTableState(expected.id)
+                    adopted
+                }
+
+                val result = invoke(
+                    repository = repository,
+                    resolvers = RuleDecisionResolverRegistry().apply { register(ThrowingResolver(IllegalStateException("broken window"))) },
+                    round = game,
+                    step = step,
+                    abortHandler = abortHandler,
+                )
+
+                assertEquals(listOf(game to GameAbortReasonIds.RULE_EXECUTION_FAILED), aborts, "$step adopted=$adopted")
+                if (adopted) {
+                    assertEquals(Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result, "$step")
+                    assertNull(repository.getGame(testGameId), "$step")
+                } else {
+                    assertEquals(Result.NotApplicable, result, "$step")
+                    assertEquals(game, repository.getGame(testGameId), "$step")
+                }
+            }
+        }
+    }
+
+    /** 開窗時規則丟出取消或不可隔離的錯誤時原樣傳出，不中止也不寫入；取消即使失敗政策視為可隔離也一樣。 */
+    @Test
+    fun `cancellation and severe errors from the window rule propagate`() = runTest {
+        val failures = listOf(
+            CancellationException("cancelled window") to ExtensionFailurePolicy { true },
+            AssertionError("severe window failure") to ExtensionFailurePolicy.Default,
+        )
+        for (step in steps) {
+            for ((failure, policy) in failures) {
+                val repository = FakeGameRepository()
+                val game = waitingGame(step)
+                repository.setGame(game)
+                var abortCount = 0
+
+                val thrown = assertFails {
+                    invoke(
+                        repository = repository,
+                        resolvers = RuleDecisionResolverRegistry().apply { register(ThrowingResolver(failure)) },
+                        round = game,
+                        step = step,
+                        abortHandler = GameAbortHandler { _, _, _ ->
+                            abortCount++
+                            true
+                        },
+                        failurePolicy = policy,
+                    )
+                }
+
+                assertSame(failure, thrown, "$step ${failure::class.simpleName}")
+                assertEquals(0, abortCount, "$step")
+                assertEquals(game, repository.getGame(testGameId), "$step")
+            }
+        }
     }
 
     /**
@@ -220,25 +332,28 @@ class ScheduleRoundConclusionStepUseCaseTest {
      * @param repository 保存測試對局的 repository。
      * @param resolvers 提供測試規則選擇流程的 registry。
      * @param round 決定進行這一步時讀到的對局。
-     * @param step 要排定的步驟。
+     * @param step 要排定的步驟種類，依 [round] 建立步驟。
      * @param abortHandler 契約違反時接收中止請求的處理器。
      * @param snapshotRepository 保存同步後觀看者快照的 repository。
+     * @param failurePolicy 判斷開窗時規則丟出的失敗能否隔離。
      * @return 排定的結果。
      */
     private suspend fun invoke(
         repository: FakeGameRepository,
         resolvers: RuleDecisionResolverRegistry,
         round: Game,
-        step: Step,
+        step: StepKind,
         abortHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> true },
         snapshotRepository: FakeGameSnapshotRepository = FakeGameSnapshotRepository(),
+        failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
     ): Result = ScheduleRoundConclusionStepUseCase(
         gameRepository = repository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolvers,
         snapshotSynchronizer = synchronizer(repository, snapshotRepository),
         abortGameHandler = abortHandler,
-    )(round, step)
+        failurePolicy = failurePolicy,
+    )(round.id, step.at(round))
 
     /**
      * 為第一位玩家登記一份目前對局的觀看者快照。
@@ -271,7 +386,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
      * @param step 要排定的步驟。
      * @return 測試用對局。
      */
-    private fun waitingGame(step: Step): Game = Game(
+    private fun waitingGame(step: StepKind): Game = Game(
         tableState = FakeTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()).copy(roundSerial = 2),
         flowConfig = GameFlowConfig(),
         pendingTransition = step.expectedTransition,
@@ -280,18 +395,42 @@ class ScheduleRoundConclusionStepUseCaseTest {
     )
 
     /** 這一步要接手的待完成流程。 */
-    private val Step.expectedTransition: PendingGameTransition?
+    private val StepKind.expectedTransition: PendingGameTransition?
         get() = when (this) {
-            Step.ExhaustiveDrawSettlement -> null
-            is Step.RoundChange -> transition
+            StepKind.EXHAUSTIVE_DRAW_SETTLEMENT -> null
+            StepKind.ROUND_CHANGE -> roundEnd
         }
+
+    /** 以這種步驟的等待中對局建立的步驟，用來讀取步驟的固定屬性。 */
+    private val StepKind.sample: Step
+        get() = at(waitingGame(this))
+
+    /**
+     * 依決定進行這一步時讀到的對局建立步驟。
+     *
+     * @param round 決定進行這一步時讀到的對局。
+     * @return 要排定的步驟。
+     */
+    private fun StepKind.at(round: Game): Step = when (this) {
+        StepKind.EXHAUSTIVE_DRAW_SETTLEMENT -> Step.ExhaustiveDrawSettlement(RoundDecisionBasis.of(round))
+        StepKind.ROUND_CHANGE -> Step.RoundChange(round, roundEnd)
+    }
+
+    /** 受測的步驟種類。 */
+    private enum class StepKind {
+        /** 一般流局結算。 */
+        EXHAUSTIVE_DRAW_SETTLEMENT,
+
+        /** 換局。 */
+        ROUND_CHANGE,
+    }
 
     private companion object {
         /** 換局步驟要接手的本局結算後待完成流程。 */
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L)
 
         /** 所有步驟。 */
-        val steps: List<Step> = listOf(Step.ExhaustiveDrawSettlement, Step.RoundChange(roundEnd))
+        val steps: List<StepKind> = StepKind.entries
 
         /** 測試對局共用的桌面識別碼。 */
         val testGameId: Uuid = Uuid.random()
@@ -308,6 +447,19 @@ class ScheduleRoundConclusionStepUseCaseTest {
                 stepIndex = 0,
                 inputSpecsByPlayerId = emptyMap(),
             )
+
+            override fun resolve(tableState: TableState, decision: PendingRuleDecision, ruleModule: MahjongRuleModule<*>) = RuleDecisionResolution(tableState, null)
+        }
+
+        /**
+         * 開窗時丟出 [failure] 的測試解析器。
+         *
+         * @property failure 開窗時丟出的失敗。
+         */
+        class ThrowingResolver(private val failure: Throwable) : RuleDecisionResolver {
+            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+
+            override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep = throw failure
 
             override fun resolve(tableState: TableState, decision: PendingRuleDecision, ruleModule: MahjongRuleModule<*>) = RuleDecisionResolution(tableState, null)
         }

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -7,9 +8,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -59,6 +62,8 @@ class DeclareExhaustiveDrawUseCaseTest {
      * @property snapshotRepo 保存玩家可見快照的替身。
      * @property snapshotSynchronizer 更新快照的元件。
      * @property eventPublisher 記錄動作通知的替身。
+     * @property aborts 要求中止時指定的對局與原因。
+     * @property abortAdopted 中止是否被採用。
      * @property useCase 受測流局用例。
      */
     private class Fixtures {
@@ -67,7 +72,19 @@ class DeclareExhaustiveDrawUseCaseTest {
         val snapshotRepo = FakeGameSnapshotRepository()
         val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val eventPublisher = FakeGameEventPublisher()
-        val useCase = DeclareExhaustiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher)
+        val aborts = mutableListOf<Pair<Game, String>>()
+        var abortAdopted = true
+        val useCase = DeclareExhaustiveDrawUseCase(
+            gameRepository = gameRepo,
+            moduleRegistry = moduleRegistry,
+            snapshotSynchronizer = snapshotSynchronizer,
+            eventPublisher = eventPublisher,
+            abortGameHandler = GameAbortHandler { expectedGame, reasonId, _ ->
+                aborts += expectedGame to reasonId
+                abortAdopted
+            },
+            failurePolicy = ExtensionFailurePolicy.Default,
+        )
 
         /**
          * 為倉庫目前的對局排定一般流局結算，再以它作為讀到的對局執行結算。
@@ -98,6 +115,49 @@ class DeclareExhaustiveDrawUseCaseTest {
         val game = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(PendingGameTransition.BeginRoundEndDecision(game.decisionRevision), game.pendingTransition)
         assertNotNull(game.roundCompletion)
+    }
+
+    /** 驗證結算回報的結算前桌況是結算交易讀到的桌況，而不是決定結算時讀到的舊桌況。 */
+    @Test
+    fun `test the settlement reports the state its own transaction read`() = runTest {
+        val fixtures = Fixtures()
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand())) + List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
+            config = RiichiRuleConfig(),
+        )
+        val read = Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        val stored = read.copy(tableState = table.copy(players = table.players.map { it.copy(score = it.score + 100) }), decisionRevision = read.decisionRevision + 1)
+        fixtures.gameRepo.setGame(stored)
+
+        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.useCase(read)).value
+
+        assertEquals(stored.tableState, settled.previousState)
+    }
+
+    /** 驗證規則違反契約時以結算交易讀到的對局中止；中止未被採用時視為找不到待結算的對局，且都不寫入。 */
+    @Test
+    fun `test a settlement contract violation aborts with the game the transaction read`() = runTest {
+        listOf(true, false).forEach { adopted ->
+            val fixtures = Fixtures().apply { abortAdopted = adopted }
+            val table = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand()).copy(score = Int.MAX_VALUE)) +
+                    List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
+                config = RiichiRuleConfig(),
+            )
+            val scheduled = Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+            fixtures.gameRepo.setGame(scheduled)
+            val stored = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+
+            val result = fixtures.useCase(scheduled)
+
+            val expected = if (adopted) GameError.MatchAborted(gameId, GameAbortReasonIds.RULE_EXECUTION_FAILED) else GameError.GameNotFound(gameId)
+            assertEquals(Outcome.Error(expected), result)
+            assertEquals(listOf(stored to GameAbortReasonIds.RULE_EXECUTION_FAILED), fixtures.aborts)
+            assertEquals(stored, fixtures.gameRepo.peekGame(gameId))
+            assertTrue(fixtures.gameRepo.historyDrafts.isEmpty())
+        }
     }
 
     /** 驗證不是待結算的同一局時不呼叫規則、不改變對局，回報找不到待結算的對局。 */
