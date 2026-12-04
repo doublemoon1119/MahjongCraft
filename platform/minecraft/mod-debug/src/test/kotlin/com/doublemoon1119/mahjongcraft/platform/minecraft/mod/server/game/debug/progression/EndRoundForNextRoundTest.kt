@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -90,7 +91,11 @@ class EndRoundForNextRoundTest {
             val repository = componentValidatedGameRepository(store)
             val tableState = FakeTableStateFactory.create()
             repository.setTableState(tableState)
-            repository.updateGame(tableState.id) { current -> block(requireNotNull(current)) to Unit }
+            // 直接寫入權威狀態：這些是指令要擋下的狀態，不經本局收尾的登記。
+            store.update { state ->
+                val current = requireNotNull(state.games[tableState.id])
+                AuthoritativeStateUpdate(state.copy(games = state.games + (tableState.id to block(current))), Unit)
+            }
             val before = assertNotNull(store.getGame(tableState.id))
 
             val reply = endRoundForNextRound(tableId = tableState.id, gameRepository = repository, canEndAsExhaustiveDraw = { true })
