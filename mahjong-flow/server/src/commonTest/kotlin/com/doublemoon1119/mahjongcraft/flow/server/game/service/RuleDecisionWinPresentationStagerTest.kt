@@ -107,7 +107,7 @@ class RuleDecisionWinPresentationStagerTest {
             transition = PendingGameTransition.BeginRoundEndDecision(1L),
         )
         val staged = RoundConclusionClaims().withScope(previous.id) { scope ->
-            scope.accept(credential)
+            scope.accept(credential, previous)
             stager.stage(credential = credential, currentState = current, win = hidden, settlement = hiddenSettlement)
             assertNotNull(handoff.take(credential))
         }

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
@@ -39,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlin.uuid.Uuid
@@ -445,7 +445,7 @@ class GameFlowCoordinator(
     private suspend fun prepareAutomatedStepUnchecked(gameId: Uuid, stepStart: Game): PreparationResult {
         val matchId = stepStart.matchId
         if (!decisionAvailabilityService.reconcile(gameId)) return PreparedStep.Done(stopped = true)
-        val stepBefore = gameRepository.getGame(gameId)?.takeIf { it.matchId == matchId } ?: return PreparedStep.Done(stopped = true)
+        if (gameRepository.getGame(gameId)?.matchId != matchId) return PreparedStep.Done(stopped = true)
 
         when (resumePending(gameId, matchId)) {
             ResumeResult.NONE -> Unit
@@ -460,7 +460,7 @@ class GameFlowCoordinator(
         var convergedFollowUp: RoundFollowUpResult = RoundFollowUpResult.Handled
         val converged = claims.withScope(gameId) {
             advanceAutomaticRuleDecisionUseCase(gameId).also { converged ->
-                if (converged) convergedFollowUp = roundConclusionFollowUp.afterRuleDecisionConverged(gameId, stepBefore.tableState)
+                if (converged) convergedFollowUp = roundConclusionFollowUp.afterRuleDecisionConverged(gameId)
             }
         }
         if (converged) return PreparedStep.Done(stopped = convergedFollowUp != RoundFollowUpResult.Handled)
@@ -1169,7 +1169,8 @@ class GameFlowCoordinator(
      * - 命令回報契約矛盾（[GameError.InvalidMatchProgression]）：不銜接，直接交給呼叫端的中止守門。
      * - 牌山摸完：命令已生效時，先接續這次命令登記的本局收尾（不開摸牌後的規則選擇視窗）；再依回報的局面處理牌山摸完。
      * - 命令沒有生效（包括沒有改變對局的合法成功）：不銜接。
-     * - 命令已生效：接續這次命令登記的本局收尾；命令也成功時，先開摸牌後的規則選擇視窗，見 [RoundConclusionFollowUp.afterCommandApplied]。
+     * - 命令已生效：接續這次命令登記的本局收尾；命令也成功時，先依命令最後一筆生效寫入之後的局面開摸牌後的規則選擇視窗，
+     *   決策基準已不符或命令最後移除了對局時不開，銜接停止，見 [RoundConclusionFollowUp.afterCommandApplied]。
      *
      * @param gameId 對局識別碼。
      * @param playerId 發出命令的玩家識別碼。
@@ -1211,10 +1212,17 @@ class GameFlowCoordinator(
             }
             return@withScope Chained.Completed(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), applied = false)
         }
-        val previousState = game.tableState
         // 自動命令的寫入也要在呈現閒置時發生：最後一次檢查之後才開始的呈現，在交易內擋下。
         val isBusy = if (expectedGame != null) ({ presentationBusyGate.isBusy(gameId) }) else null
-        val guarded = collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) adoption.markApplied() }) {
+        var commandAfter: Game? = null
+        val guarded = collectingCommitReceipts(
+            onReceipt = { receipt ->
+                if (receipt.venueId == gameId) {
+                    adoption.markApplied()
+                    commandAfter = receipt.after
+                }
+            },
+        ) {
             runGuardedCommand(
                 gameId = gameId,
                 ruleSubmission = ruleSubmission,
@@ -1257,7 +1265,7 @@ class GameFlowCoordinator(
                 }
             },
         ) {
-            chainFollowUp(gameId, previousState, result, applied)
+            chainFollowUp(gameId, result, applied, commandBasis = commandAfter?.let(RoundDecisionBasis::of))
         }
     }
 
@@ -1265,18 +1273,23 @@ class GameFlowCoordinator(
      * [dispatchAndChain] 在命令執行之後的系統銜接。
      *
      * @param gameId 對局識別碼。
-     * @param previousState 命令前的桌況。
      * @param result 命令的結果。
      * @param applied 命令是否有改變對局的寫入已生效。
+     * @param commandBasis 命令最後一筆生效寫入之後的局面，見 [RoundConclusionFollowUp.afterCommandApplied]。沒有生效寫入或命令最後移除了對局時為 null。
      * @return 銜接後的結果。
      */
-    private suspend fun chainFollowUp(gameId: Uuid, previousState: TableState, result: Outcome<Unit, GameError>, applied: Boolean): Chained {
+    private suspend fun chainFollowUp(
+        gameId: Uuid,
+        result: Outcome<Unit, GameError>,
+        applied: Boolean,
+        commandBasis: RoundDecisionBasis?,
+    ): Chained {
         val error = (result as? Outcome.Error)?.error
         return when {
             error is GameError.WallExhausted -> {
                 // 命令已生效的寫入登記的本局收尾先依自己的實例接續；牌山摸完的處理仍依回報的局面。
                 if (applied) {
-                    val claimed = roundConclusionFollowUp.afterCommandApplied(gameId, previousState, completed = false)
+                    val claimed = roundConclusionFollowUp.afterCommandApplied(gameId, completed = false, commandBasis = commandBasis)
                     if (claimed is RoundFollowUpResult.Aborted) return Chained.Completed(result, applied, claimed.toCommandFollowUp())
                 }
                 // 回報必須屬於這個場地；不符時不依它解析、排程或呈現任何東西。
@@ -1293,7 +1306,11 @@ class GameFlowCoordinator(
             else -> Chained.Completed(
                 result = result,
                 applied = true,
-                followUp = roundConclusionFollowUp.afterCommandApplied(gameId, previousState, completed = result is Outcome.Success).toCommandFollowUp(),
+                followUp = roundConclusionFollowUp.afterCommandApplied(
+                    gameId = gameId,
+                    completed = result is Outcome.Success,
+                    commandBasis = commandBasis,
+                ).toCommandFollowUp(),
             )
         }
     }

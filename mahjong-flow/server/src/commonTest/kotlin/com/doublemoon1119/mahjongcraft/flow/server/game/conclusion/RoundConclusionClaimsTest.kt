@@ -25,20 +25,42 @@ class RoundConclusionClaimsTest {
         val credential = RoundConclusionCredential.of(game)
 
         claims.withScope(game.id) { scope ->
-            scope.accept(credential)
+            scope.accept(credential, game.tableState)
             assertTrue(claims.isClaimed(game))
             assertTrue(scope.holds(credential))
             assertEquals(listOf(credential), scope.credentials)
+            assertEquals(listOf(ClaimedRoundConclusion(credential, game.tableState)), scope.conclusions)
         }
         assertFalse(claims.isClaimed(game))
 
         assertFailsWith<IllegalStateException> {
             claims.withScope(game.id) { scope ->
-                scope.accept(credential)
+                scope.accept(credential, game.tableState)
                 error("boom")
             }
         }
         assertFalse(claims.isClaimed(game))
+    }
+
+    /** 同一層的本局收尾依提交順序列出，各自帶著登記它的寫入讀到的桌況。 */
+    @Test
+    fun `a scope lists its conclusions in commit order`() = runTest {
+        val claims = RoundConclusionClaims()
+        val first = pendingGame(instance = 3L)
+        val second = first.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(4L))
+        val secondTable = first.tableState.copy(comboCount = first.tableState.comboCount + 1)
+
+        val conclusions = claims.withScope(first.id) { scope ->
+            scope.accept(RoundConclusionCredential.of(first), first.tableState)
+            scope.accept(RoundConclusionCredential.of(second), secondTable)
+            scope.conclusions
+        }
+
+        val expected = listOf(
+            ClaimedRoundConclusion(RoundConclusionCredential.of(first), first.tableState),
+            ClaimedRoundConclusion(RoundConclusionCredential.of(second), secondTable),
+        )
+        assertEquals(expected, conclusions)
     }
 
     /** 登記只對應同一份待完成流程：同實例但換了局或流程的對局不算登記中。 */
@@ -48,14 +70,14 @@ class RoundConclusionClaimsTest {
         val game = pendingGame(instance = 3L)
 
         claims.withScope(game.id) { scope ->
-            scope.accept(RoundConclusionCredential.of(game))
+            scope.accept(RoundConclusionCredential.of(game), game.tableState)
             assertFalse(claims.isClaimed(game.copy(openingGeneration = game.openingGeneration + 1)))
             assertFalse(claims.isClaimed(game.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(3L))))
             assertFalse(claims.isClaimed(game.copy(pendingTransition = PendingGameTransition.AdvanceRound)))
         }
     }
 
-    /** 巢狀範圍共用生命週期：每層只看到自己的憑據，內層結束不移除登記，最外層結束時一併移除。 */
+    /** 巢狀範圍共用生命週期：每層只看到自己的憑據與前像，內層結束不移除登記，最外層結束時一併移除。 */
     @Test
     fun `nested scopes share the outermost lifetime`() = runTest {
         val claims = RoundConclusionClaims()
@@ -63,15 +85,16 @@ class RoundConclusionClaimsTest {
         val innerGame = outerGame.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(4L))
         val outerCredential = RoundConclusionCredential.of(outerGame)
         val innerCredential = RoundConclusionCredential.of(innerGame)
+        val innerTable = innerGame.tableState.copy(comboCount = innerGame.tableState.comboCount + 1)
 
         claims.withScope(outerGame.id) { outer ->
-            outer.accept(outerCredential)
+            outer.accept(outerCredential, outerGame.tableState)
             claims.withScope(outerGame.id) { inner ->
-                inner.accept(innerCredential)
-                assertEquals(listOf(innerCredential), inner.credentials)
+                inner.accept(innerCredential, innerTable)
+                assertEquals(listOf(ClaimedRoundConclusion(innerCredential, innerTable)), inner.conclusions)
                 assertTrue(inner.holds(outerCredential))
             }
-            assertEquals(listOf(outerCredential), outer.credentials)
+            assertEquals(listOf(ClaimedRoundConclusion(outerCredential, outerGame.tableState)), outer.conclusions)
             assertTrue(claims.isClaimed(innerGame))
             assertTrue(outer.holds(innerCredential))
         }
@@ -88,7 +111,7 @@ class RoundConclusionClaimsTest {
 
         claims.withScope(game.id) {
             claims.withScope(other) { scope ->
-                scope.accept(RoundConclusionCredential.of(game))
+                scope.accept(RoundConclusionCredential.of(game), game.tableState)
                 assertTrue(scope.credentials.isEmpty())
             }
             assertTrue(currentRoundConclusionClaimScope(game.id) != null)
@@ -104,7 +127,7 @@ class RoundConclusionClaimsTest {
         val newer = old.copy(openingGeneration = old.openingGeneration + 1)
 
         claims.withScope(old.id) { oldScope ->
-            oldScope.accept(RoundConclusionCredential.of(old))
+            oldScope.accept(RoundConclusionCredential.of(old), old.tableState)
             claims.add(RoundConclusionCredential.of(newer))
         }
 
@@ -121,7 +144,7 @@ class RoundConclusionClaimsTest {
 
         claims.withScope(game.id) { escaped = it }
         val scope = checkNotNull(escaped)
-        scope.accept(RoundConclusionCredential.of(game))
+        scope.accept(RoundConclusionCredential.of(game), game.tableState)
 
         assertFalse(claims.isClaimed(game))
         assertFalse(scope.holds(RoundConclusionCredential.of(game)))
@@ -134,7 +157,7 @@ class RoundConclusionClaimsTest {
         val waiting = pendingGame(instance = 2L).copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 2L))
 
         claims.withScope(waiting.id) { scope ->
-            scope.accept(RoundConclusionCredential.of(waiting))
+            scope.accept(RoundConclusionCredential.of(waiting), waiting.tableState)
             assertTrue(claims.isClaimed(waiting))
             assertFalse(claims.isClaimed(waiting.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 3L))))
         }

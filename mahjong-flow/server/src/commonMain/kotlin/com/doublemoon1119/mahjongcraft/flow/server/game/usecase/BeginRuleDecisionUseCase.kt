@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
@@ -32,12 +33,15 @@ class BeginRuleDecisionUseCase(
     /**
      * 在 [timing] 開啟規則選擇視窗。規則不需要選擇時不改變對局。
      *
+     * - 帶 [expectedBasis] 時，交易讀到的對局已不是這個局面（見 [RoundDecisionBasis.matches]）就不開窗、不改變對局，也不詢問規則。
      * - 已經有視窗開著時不再開新的。
      * - 對局已掛著待完成流程時不開窗、不改變對局：本局正在收尾，例如已排定一般流局結算，或本局已結束，不能再插入其他選擇。
      *
      * @param gameId 對局識別碼。
      * @param timing 目前的時間點。
+     * @param expectedBasis 開窗所依據的局面。null 時依交易讀到的局面判斷。
      * @return 是否開啟了視窗。
+     *   - 對局已不是 [expectedBasis] 的局面時為 [GameError.Superseded]。
      *   - 對局不存在，或開窗違反契約而中止依據已過期時為 [GameError.GameNotFound]。
      *   - 開窗時規則違反契約（例如規則需要玩家選擇但沒有時間設定）時不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，
      *     結果為 [GameError.MatchAborted]。
@@ -45,6 +49,7 @@ class BeginRuleDecisionUseCase(
     suspend operator fun invoke(
         gameId: Uuid,
         timing: RuleDecisionTiming,
+        expectedBasis: RoundDecisionBasis? = null,
     ): Outcome<Boolean, GameError> {
         val ruleFailures = RuleFailureLedger.open()
         val result = try {
@@ -55,6 +60,9 @@ class BeginRuleDecisionUseCase(
                 ) { game ->
                     if (game == null) {
                         return@updateGame null to BeginUpdate(Outcome.Error(GameError.GameNotFound(gameId)), emptyList())
+                    }
+                    if (expectedBasis != null && !expectedBasis.matches(game)) {
+                        return@updateGame game to BeginUpdate(Outcome.Error(GameError.Superseded(gameId)), emptyList())
                     }
                     if (game.pendingTransition != null || game.pendingRuleDecision != null) {
                         return@updateGame game to BeginUpdate(Outcome.Success(false), emptyList())

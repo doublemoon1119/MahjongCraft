@@ -54,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
@@ -1209,7 +1210,7 @@ class GameFlowCoordinatorTest {
         fixtures.gameRepo.setGame(concluded)
 
         fixtures.roundConclusionClaims.withScope(gameId) { scope ->
-            scope.accept(RoundConclusionCredential.of(concluded))
+            scope.accept(RoundConclusionCredential.of(concluded), table)
             assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
             assertEquals(concluded, fixtures.gameRepo.getGame(gameId))
         }
@@ -2449,12 +2450,53 @@ class GameFlowCoordinatorTest {
     }
 
     /**
-     * 驗證九種九牌宣告成功一定結束本局，`AdvanceRoundUseCase` 會被銜接。流局呈現把宣告者的手牌當作攤牌證明。
+     * 命令同筆寫入流局摘要時，流局呈現以那筆寫入的交易讀到的桌況作為結束前的分數：
+     *
+     * - 命令讀到對局之後、寫入之前的變更算在內，不用命令開始時讀到的桌況。
+     * - 寫入之後、接續之前的變更不算在內，不用接續時讀到的桌況。
      */
     @Test
-    fun `test kyuushu kyuuhai command chains advance round`() = runTest {
+    fun `a concluding command presents the draw from the state its write read`() = runTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
+        fixtures.gameRepo.setTableState(kyuushuTable(playerId))
+        val addScore = { amount: Int ->
+            val current = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+            val players = current.tableState.players.map { if (it.id == playerId) it.copy(score = it.score + amount) else it }
+            fixtures.gameRepo.setGame(current.copy(tableState = current.tableState.copy(players = players)))
+            players.first { it.id == playerId }.score
+        }
+        var scoreBeforeWrite: Int? = null
+        fixtures.gameRepo.beforeWrite = {
+            if (currentCoroutineContext()[CommandWriteGuard] != null) {
+                fixtures.gameRepo.beforeWrite = null
+                scoreBeforeWrite = addScore(100)
+            }
+        }
+        fixtures.gameRepo.afterUpdateGame = {
+            if (fixtures.gameRepo.peekGame(gameId)?.pendingTransition is PendingGameTransition.BeginRoundEndDecision) {
+                fixtures.gameRepo.afterUpdateGame = null
+                addScore(200)
+            }
+        }
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai))
+
+        assertEquals(Outcome.Success(Unit), result.outcome)
+        val published = assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+        val ranking = published.players.single { it.ranking.playerId == playerId }.ranking
+        val written = checkNotNull(scoreBeforeWrite)
+        assertEquals(written, ranking.previousScore)
+        assertEquals(written + 200, ranking.currentScore)
+    }
+
+    /**
+     * 建立 [playerId] 是莊家、手上有九種么九牌且剛摸牌的桌況。
+     *
+     * @param playerId 宣告九種九牌的玩家。
+     * @return 桌況。
+     */
+    private fun kyuushuTable(playerId: Uuid): TableState {
         // 9 種以上么九牌：1m/9m/1p/9p/1s/9s/東/南/西
         val kyuushuTiles = listOf(
             Tile.Numeric(Tile.Suit.Character, 1), Tile.Numeric(Tile.Suit.Character, 9),
@@ -2464,20 +2506,27 @@ class GameFlowCoordinatorTest {
             Tile.Numeric(Tile.Suit.Character, 2), Tile.Numeric(Tile.Suit.Character, 3),
             Tile.Numeric(Tile.Suit.Character, 4), Tile.Numeric(Tile.Suit.Character, 5),
         )
-        val drawn = FakeIdentifiedTileFactory.create(Tile.Honor.North)
         val player = FakeMahjongPlayerFactory.create(
             id = playerId,
             initialSeat = Wind.EAST,
-            hand = Hand(tiles = kyuushuTiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = drawn),
+            hand = Hand(tiles = kyuushuTiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.North)),
         )
-        val otherPlayer = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        return FakeTableStateFactory.create(
             id = gameId,
-            players = listOf(player, otherPlayer),
+            players = listOf(player, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
             currentPlayerIndex = 0,
         )
-        fixtures.gameRepo.setTableState(table)
+    }
+
+    /**
+     * 驗證九種九牌宣告成功一定結束本局，`AdvanceRoundUseCase` 會被銜接。流局呈現把宣告者的手牌當作攤牌證明。
+     */
+    @Test
+    fun `test kyuushu kyuuhai command chains advance round`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setTableState(kyuushuTable(playerId))
 
         val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai))
 
@@ -4728,6 +4777,135 @@ class GameFlowCoordinatorTest {
         val decision = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
         assertEquals(RuleDecisionTiming.DRAW_FOLLOW_UP, decision.timing)
         assertEquals("test:confirm_draw_follow_up", decision.stepId)
+    }
+
+    /**
+     * 玩家摸牌之後依命令最後一筆寫入的局面開摸牌後的規則選擇視窗：
+     *
+     * - 摸牌與開窗之間沒有其他寫入，或其他寫入沒有推進決策修訂時照常開窗。
+     * - 其他寫入已推進決策修訂時不開窗，命令的銜接停止；之後的自動推進依當下局面開窗。
+     */
+    @Test
+    fun `the draw follow-up window opens only on the drawn game`() = runTest {
+        listOf<((Game) -> Game)?>(null, { it.copy(automaticControlRevision = it.automaticControlRevision + 1) }, { it.copy(decisionRevision = it.decisionRevision + 1) })
+            .forEachIndexed { index, change ->
+                val resolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.DRAW_FOLLOW_UP))) }
+                val fixtures = Fixtures(ruleDecisionResolvers = resolvers)
+                val playerId = Uuid.random()
+                fixtures.gameRepo.setGame(
+                    game = forcedDraw(playerId).copy(forcedAutoPlayPlayerIds = emptySet(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds))),
+                )
+                if (change != null) {
+                    fixtures.gameRepo.beforeWrite = {
+                        val current = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+                        if (current.tableState.players.first { it.id == playerId }.hand.lastDrawn != null) {
+                            fixtures.gameRepo.beforeWrite = null
+                            fixtures.gameRepo.setGame(change(current))
+                        }
+                    }
+                }
+                val stale = index == 2
+
+                val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+
+                assertTrue(result.completed, "case: $index")
+                assertEquals(if (stale) CommandFollowUp.Stopped else CommandFollowUp.Completed, result.followUp, "case: $index")
+                val window = fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision
+                assertEquals(if (stale) null else RuleDecisionTiming.DRAW_FOLLOW_UP, window?.timing, "case: $index")
+                if (stale) {
+                    assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+                    assertEquals(RuleDecisionTiming.DRAW_FOLLOW_UP, fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision?.timing)
+                }
+            }
+    }
+
+    /** 命令有兩筆寫入時，摸牌後的規則選擇視窗依最後一筆寫入之後的局面開啟。 */
+    @Test
+    fun `the draw follow-up window follows the command's last write`() = runTest {
+        val resolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.DRAW_FOLLOW_UP))) }
+        val fixtures = Fixtures(
+            ruleDecisionResolvers = resolvers,
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO)
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO)
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds))))
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertTrue(result.completed && result.followUp == CommandFollowUp.Completed, "result: $result")
+        assertEquals(RuleDecisionTiming.DRAW_FOLLOW_UP, fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision?.timing)
+    }
+
+    /** 命令成功、最後一筆寫入移除了對局時，沒有可開摸牌後規則選擇視窗的局面：命令照常成功、已生效，銜接停止。 */
+    @Test
+    fun `a command whose last write removes the game stops its follow-up`() = runTest {
+        lateinit var repository: FakeGameRepository
+        val resolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.DRAW_FOLLOW_UP))) }
+        val fixtures = Fixtures(
+            ruleDecisionResolvers = resolvers,
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        assertEquals(Outcome.Success(Unit), context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO))
+                        assertNotNull(repository.peekGame(gameId))
+                        repository.removeTableState(gameId)
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+        )
+        repository = fixtures.gameRepo
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds))))
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertEquals(GameCommandResult(Outcome.Success(Unit), applied = true, followUp = CommandFollowUp.Stopped), result)
+        assertNull(fixtures.gameRepo.peekGame(gameId))
+    }
+
+    /**
+     * 命令結束本局、開摸牌後規則選擇視窗之前決策修訂已被推進時，不開窗，但這次命令登記的本局收尾仍依自己的實例接續並排定換局。
+     * 命令照常成功、已生效，銜接停止。
+     */
+    @Test
+    fun `a stale draw follow-up basis still follows the command's round conclusion`() = runTest {
+        val resolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.DRAW_FOLLOW_UP))) }
+        val fixtures = Fixtures(
+            ruleDecisionResolvers = resolvers,
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game ->
+                            Outcome.Success(game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))))
+                        }
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
+        fixtures.gameRepo.beforeWrite = {
+            val current = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+            if (current.pendingTransition is PendingGameTransition.ConcludeRound) {
+                fixtures.gameRepo.beforeWrite = null
+                fixtures.gameRepo.setGame(current.copy(decisionRevision = current.decisionRevision + 1))
+            }
+        }
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertEquals(GameCommandResult(Outcome.Success(Unit), applied = true, followUp = CommandFollowUp.Stopped), result)
+        val after = assertNotNull(fixtures.gameRepo.peekGame(gameId))
+        assertEquals(PendingGameTransition.AdvanceRound, after.pendingTransition)
+        assertNull(after.pendingRuleDecision)
     }
 
     /** 驗證 AI 先完成規則選擇、真人尚未提交時，協調器會等待而不會誤送摸牌並中止對局。 */

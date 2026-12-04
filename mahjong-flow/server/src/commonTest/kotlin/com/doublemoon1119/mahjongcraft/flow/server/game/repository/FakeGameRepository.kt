@@ -272,7 +272,7 @@ internal class FakeGameRepository :
         put(gameId, next)
         if (next != previous) completed.onAdopted?.invoke()
         val credential = registration?.credential
-        credential?.let { currentRoundConclusionClaimScope(gameId)?.accept(it) }
+        if (credential != null && previous != null) currentRoundConclusionClaimScope(gameId)?.accept(credential, previous.tableState)
         val drafts = history(previous, next, result)
         historyDrafts += drafts
         if (drafts.isNotEmpty() && (previous != null || next != null)) {

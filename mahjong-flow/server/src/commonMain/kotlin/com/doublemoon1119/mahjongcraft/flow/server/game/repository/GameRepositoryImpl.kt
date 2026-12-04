@@ -98,10 +98,10 @@ class GameRepositoryImpl(
     ): ConcludingWrite<T> {
         val claimScope = currentRoundConclusionClaimScope(gameId)
         var credential: RoundConclusionCredential? = null
-        val result = updateRegistered(gameId, history, source, block) { registered ->
+        val result = updateRegistered(gameId, history, source, block) { registered, previousTableState ->
             {
                 credential = registered
-                claimScope?.accept(registered)
+                claimScope?.accept(registered, previousTableState)
             }
         }
         return ConcludingWrite(result, credential)
@@ -115,7 +115,7 @@ class GameRepositoryImpl(
      * @param history 建立事實。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
      * @param block 計算候選。
-     * @param onAdopted 寫入新掛上帶實例的待完成流程時，取得採用後在交易鎖內執行的動作。
+     * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
      */
     private suspend fun <T> updateRegistered(
@@ -123,7 +123,7 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential) -> () -> Unit,
+        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
     ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, block, onAdopted) }
 
     /**
@@ -142,7 +142,7 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential) -> () -> Unit,
+        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
     ): T {
         val expectedMatch = expectedMatchScopeFor(gameId)
         return store.updateVersioned { state, versions ->
@@ -170,6 +170,8 @@ class GameRepositoryImpl(
             }
             val (next, result) = computed
             val (registration, completionAdopted) = adoption
+            // 只有寫入前已有對局時才會登記憑據。
+            val registrationAdopted = registration?.credential?.let { credential -> previous?.let { onAdopted(credential, it.tableState) } }
             val games = when {
                 next == null -> state.games - gameId
                 else -> state.games + (gameId to next)
@@ -185,7 +187,7 @@ class GameRepositoryImpl(
                 result = result,
                 historyDraftsByVenueId = if (drafts.isEmpty()) emptyMap() else mapOf(gameId to drafts),
                 historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
-                afterAdopted = afterAdoptedOf(completionAdopted, registration?.credential?.let(onAdopted)),
+                afterAdopted = afterAdoptedOf(completionAdopted, registrationAdopted),
             )
         }
     }

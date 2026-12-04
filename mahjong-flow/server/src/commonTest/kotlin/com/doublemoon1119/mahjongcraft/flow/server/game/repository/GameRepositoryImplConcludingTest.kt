@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ClaimedRoundConclusion
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
@@ -57,6 +58,22 @@ class GameRepositoryImplConcludingTest {
         assertTrue(credential!!.matches(stored))
         assertEquals(true, claimedWhenNotified)
         assertFalse(claims.isClaimed(stored))
+    }
+
+    /** 正式與測試倉庫都把結束本局那筆寫入的交易讀到的桌況，連同憑據交給登記範圍。 */
+    @Test
+    fun `both repositories claim a conclusion with the state its write read`() = runTest {
+        val game = inRound()
+        val fake = FakeGameRepository().apply { setGame(game) }
+        load(game)
+
+        listOf<GameRepository>(fake, repository).forEach { target ->
+            val (credential, conclusions) = claims.withScope(game.id) { scope ->
+                val write = target.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
+                write.credential to scope.conclusions
+            }
+            assertEquals(listOf(ClaimedRoundConclusion(checkNotNull(credential), game.tableState)), conclusions, "repository: $target")
+        }
     }
 
     /** 沒有登記範圍時照樣掛上待完成流程並回傳憑據，但不登記，交給恢復流程接手。 */

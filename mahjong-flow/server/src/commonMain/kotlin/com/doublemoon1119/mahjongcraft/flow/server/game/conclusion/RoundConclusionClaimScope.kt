@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurrentMutableMap
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -10,7 +11,7 @@ import kotlin.uuid.Uuid
 /**
  * 一般流程在一個場地上的登記範圍，由 [RoundConclusionClaims.withScope] 建立，放在協程情境中。
  *
- * 範圍內被採用的寫入掛上本局收尾待完成流程時，權威狀態在交易鎖內呼叫 [accept]，把憑據登記到 [claims] 並交給這一層。
+ * 範圍內被採用的寫入掛上本局收尾待完成流程時，權威狀態在交易鎖內呼叫 [accept]，把憑據登記到 [claims]，連同這筆寫入的交易讀到的桌況交給這一層。
  *
  * @property venueId 場地。
  * @property claims 共用的登記表。
@@ -24,16 +25,20 @@ class RoundConclusionClaimScope internal constructor(
     /** 在協程情境中找出範圍的鍵。 */
     companion object Key : CoroutineContext.Key<RoundConclusionClaimScope>
 
-    /** 這一層期間提交的憑據，依提交順序。 */
-    private val accepted = concurrentMutableMap<RoundConclusionCredential, Long>()
+    /** 這一層期間提交的本局收尾與提交順序。 */
+    private val accepted = concurrentMutableMap<RoundConclusionCredential, Pair<Long, ClaimedRoundConclusion>>()
 
     /** 下一個提交順序。 */
     @Volatile
     private var nextOrder = 0L
 
+    /** 這一層期間提交的本局收尾，依提交順序。 */
+    val conclusions: List<ClaimedRoundConclusion>
+        get() = accepted.values.sortedBy { it.first }.map { it.second }
+
     /** 這一層期間提交的憑據，依提交順序。 */
     val credentials: List<RoundConclusionCredential>
-        get() = accepted.entries.sortedBy { it.value }.map { it.key }
+        get() = conclusions.map(ClaimedRoundConclusion::credential)
 
     /**
      * 這個範圍（含共用生命週期的各層）是否登記了 [credential]，而且還沒有結束。
@@ -49,11 +54,12 @@ class RoundConclusionClaimScope internal constructor(
      * 生命週期已結束時不留下登記。
      *
      * @param credential 被採用的寫入掛上的待完成流程。
+     * @param previousTableState 這筆寫入的交易讀到的桌況。
      */
-    internal fun accept(credential: RoundConclusionCredential) {
+    internal fun accept(credential: RoundConclusionCredential, previousTableState: TableState) {
         if (credential.venueId != venueId) return
         claims.add(credential)
-        accepted[credential] = nextOrder++
+        accepted[credential] = nextOrder++ to ClaimedRoundConclusion(credential, previousTableState)
         lifetime.add(credential, claims)
     }
 

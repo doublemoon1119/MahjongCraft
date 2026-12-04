@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
@@ -131,6 +132,20 @@ class BeginRuleDecisionUseCaseTest {
         assertEquals(Outcome.Success(true), withExpectedMatch(game.id, game.matchId) { invoke(repository, resolvers) })
     }
 
+    /** 帶開窗依據時，對局已推進決策修訂就不開窗，結果為局面已改變，對局維持原物件；仍是同一局面時照常開窗。 */
+    @Test
+    fun `a window for a changed decision basis is not opened`() = runTest {
+        val repository = FakeGameRepository()
+        val game = game(flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))
+        val changed = game.copy(decisionRevision = game.decisionRevision + 1)
+        repository.setGame(changed)
+        val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
+
+        assertEquals(Outcome.Error(GameError.Superseded(game.id)), invoke(repository, resolvers, expectedBasis = RoundDecisionBasis.of(game)))
+        assertSame(changed, repository.getGame(game.tableState.id))
+        assertEquals(Outcome.Success(true), invoke(repository, resolvers, expectedBasis = RoundDecisionBasis.of(changed)))
+    }
+
     /** 已排定一般流局結算時，即使規則會請玩家選擇也不開窗，對局維持原物件。 */
     @Test
     fun `a scheduled transition keeps other rule decisions closed`() = runTest {
@@ -195,6 +210,7 @@ class BeginRuleDecisionUseCaseTest {
      * @param resolvers 提供測試規則選擇流程的 registry。
      * @param abortHandler 契約違反時接收中止請求的處理器。
      * @param timing 開啟選擇的時間點。
+     * @param expectedBasis 開窗所依據的局面。
      * @return 開窗結果。
      */
     private suspend fun invoke(
@@ -202,6 +218,7 @@ class BeginRuleDecisionUseCaseTest {
         resolvers: RuleDecisionResolverRegistry,
         abortHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> true },
         timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_START,
+        expectedBasis: RoundDecisionBasis? = null,
     ): Outcome<Boolean, GameError> {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         return BeginRuleDecisionUseCase(
@@ -214,7 +231,7 @@ class BeginRuleDecisionUseCaseTest {
                 visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             ),
             abortGameHandler = abortHandler,
-        )(repository.getGame(testGameId)!!.tableState.id, timing)
+        )(repository.getGame(testGameId)!!.tableState.id, timing, expectedBasis)
     }
 
     /**

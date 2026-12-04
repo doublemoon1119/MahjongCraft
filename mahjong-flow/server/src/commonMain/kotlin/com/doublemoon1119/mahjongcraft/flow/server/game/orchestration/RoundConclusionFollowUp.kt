@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ClaimedRoundConclusion
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
@@ -150,72 +151,74 @@ class RoundConclusionFollowUp(
     /**
      * 命令有寫入生效後的處理：
      *
-     * - 命令完成了玩家的決策（[completed]）時，先開啟摸牌後的規則選擇視窗；開啟時本局收尾等視窗關閉後由恢復流程接續。
+     * - 命令完成了玩家的決策（[completed]）時，先依 [commandBasis] 開啟摸牌後的規則選擇視窗；開啟時本局收尾等視窗關閉後由恢復流程接續。
+     *   開窗交易讀到的對局決策基準已不符 [commandBasis] 時不開窗。
      * - 接續這次命令在目前登記範圍內提交的本局收尾。命令之後被拒絕（只有部分寫入生效）時也接續，各項依自己的實例比對。
-     * - 開窗中止這一場時不再接續。開窗回報其他錯誤（對局已不存在，或中止依據已過期）時仍接續本局收尾，結果為過期。
+     * - 開窗中止這一場時不再接續。開窗回報其他錯誤（決策基準已不符、對局已不存在，或中止依據已過期），或命令最後移除了對局而不開窗時，
+     *   仍接續本局收尾；接續中止時結果為中止，否則為過期。
      *
      * @param gameId 對局識別碼。
-     * @param previousState 執行命令前的桌況，用於呈現差異。
      * @param completed 命令是否完成了玩家的決策：已有寫入生效，而且命令成功。
-     * @return 中止時為 [RoundFollowUpResult.Aborted]。對局已不存在、中止依據已過期，或接續的本局收尾已不適用時為 [RoundFollowUpResult.Stale]。
-     *   其餘為 [RoundFollowUpResult.Handled]。
+     * @param commandBasis 命令最後一筆生效寫入之後的局面。命令最後移除了對局時為 null。
+     * @return 開窗或接續中止時為 [RoundFollowUpResult.Aborted]。
+     *   - 命令完成了決策但開窗未成立（決策基準已不符、對局已不存在、命令最後移除了對局，或中止依據已過期）時為 [RoundFollowUpResult.Stale]。
+     *   - 接續的本局收尾已不適用時為 [RoundFollowUpResult.Stale]。
+     *   - 其餘為 [RoundFollowUpResult.Handled]。
      * @throws RuleContractViolationException 後續流程出現契約矛盾時。
      */
-    internal suspend fun afterCommandApplied(gameId: Uuid, previousState: TableState, completed: Boolean): RoundFollowUpResult {
+    internal suspend fun afterCommandApplied(gameId: Uuid, completed: Boolean, commandBasis: RoundDecisionBasis?): RoundFollowUpResult {
         if (completed) {
-            when (val opened = beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP)) {
-                is Outcome.Error -> {
-                    if (opened.error is GameError.MatchAborted) return RoundFollowUpResult.Aborted(opened)
-                    val claimed = followUpClaimed(gameId, previousState)
-                    return if (claimed is RoundFollowUpResult.Aborted) claimed else RoundFollowUpResult.Stale
-                }
-
-                is Outcome.Success -> if (opened.value) return RoundFollowUpResult.Handled
+            // 命令最後移除了對局時沒有可開窗的局面，接續後結果為過期。
+            val opened = commandBasis?.let { beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP, expectedBasis = it) }
+            if (opened is Outcome.Success && opened.value) return RoundFollowUpResult.Handled
+            if (opened is Outcome.Error && opened.error is GameError.MatchAborted) return RoundFollowUpResult.Aborted(opened)
+            if (opened !is Outcome.Success) {
+                val claimed = followUpClaimed(gameId)
+                return if (claimed is RoundFollowUpResult.Aborted) claimed else RoundFollowUpResult.Stale
             }
         }
-        return followUpClaimed(gameId, previousState)
+        return followUpClaimed(gameId)
     }
 
     /**
      * 無須玩家輸入的規則選擇收斂後，接續收斂在目前登記範圍內提交的本局收尾。
      *
      * @param gameId 對局識別碼。
-     * @param previousState 收斂前的桌況，用於呈現差異。
      * @return 接續的結果，見 [afterCommandApplied]。
      * @throws RuleContractViolationException 後續流程出現契約矛盾時。
      */
-    internal suspend fun afterRuleDecisionConverged(gameId: Uuid, previousState: TableState): RoundFollowUpResult = followUpClaimed(gameId, previousState)
+    internal suspend fun afterRuleDecisionConverged(gameId: Uuid): RoundFollowUpResult = followUpClaimed(gameId)
 
     /**
      * 依提交順序接續目前登記範圍這一層提交的本局收尾。沒有範圍時不做任何事。一項過期或中止時不再接續後面的項目。
      *
      * @param gameId 對局識別碼。
-     * @param previousState 提交前的桌況，用於呈現差異。
      * @return 第一個不是 [RoundFollowUpResult.Handled] 的結果。全部處理完時為 [RoundFollowUpResult.Handled]。
      */
-    private suspend fun followUpClaimed(gameId: Uuid, previousState: TableState): RoundFollowUpResult {
+    private suspend fun followUpClaimed(gameId: Uuid): RoundFollowUpResult {
         val scope = currentRoundConclusionClaimScope(gameId) ?: return RoundFollowUpResult.Handled
-        scope.credentials.forEach { credential ->
-            val result = followUp(credential, previousState)
+        scope.conclusions.forEach { claimed ->
+            val result = followUp(claimed)
             if (result != RoundFollowUpResult.Handled) return result
         }
         return RoundFollowUpResult.Handled
     }
 
     /**
-     * 接續 [credential] 代表的本局收尾。對局已不再掛著這一次的待完成流程時不做任何事。
+     * 接續 [claimed] 代表的本局收尾。對局已不再掛著這一次的待完成流程時不做任何事。
      *
      * - [PendingGameTransition.ConcludeRound]：取得結算呈現預備，補上摘要或判定續局，發布胡牌或流局呈現；
      *   本局結束時接著開啟本局結算後的規則選擇並排定換局，本局繼續時接著讓續打開始。
-     * - [PendingGameTransition.BeginRoundEndDecision]（命令同筆寫入了流局摘要）：發布流局呈現，再開啟本局結算後的規則選擇並排定換局。
+     * - [PendingGameTransition.BeginRoundEndDecision]（掛上它的寫入同筆寫入了流局摘要）：以那筆寫入的交易讀到的桌況為起點發布流局呈現，
+     *   再開啟本局結算後的規則選擇並排定換局。
      *
-     * @param credential 這次登記的本局收尾。
-     * @param previousState 提交前的桌況。
+     * @param claimed 這次登記的本局收尾與登記它的寫入讀到的桌況。
      * @return 接續的結果。
      *   - 同一場的對局已不再掛著這一次的待完成流程時為 [RoundFollowUpResult.Handled]：同一範圍後面提交的寫入可能已取代它。
      *   - 場地已沒有對局，或已換成另一場時為 [RoundFollowUpResult.Stale]。
      */
-    private suspend fun followUp(credential: RoundConclusionCredential, previousState: TableState): RoundFollowUpResult {
+    private suspend fun followUp(claimed: ClaimedRoundConclusion): RoundFollowUpResult {
+        val credential = claimed.credential
         val gameId = credential.venueId
         val read = gameRepository.getGame(gameId)
         val current = read?.takeIf(credential::matches)
@@ -229,7 +232,7 @@ class RoundConclusionFollowUp(
             is PendingGameTransition.BeginRoundEndDecision -> {
                 val reservation = presentationPublisher.reserveRoundConclusion(gameId)
                 try {
-                    drawReason(current.tableState)?.let { reason -> publishConcludedDraw(gameId, previousState, current.tableState, reason) }
+                    drawReason(current.tableState)?.let { reason -> publishConcludedDraw(gameId, claimed.previousTableState, current.tableState, reason) }
                     followUpOf(current, scheduleRoundChange(current, transition))
                 } finally {
                     reservation.release()
