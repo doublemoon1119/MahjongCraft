@@ -42,7 +42,7 @@ import kotlin.uuid.Uuid
  *
  * 由 [GameFlowCoordinator] 在以下時機呼叫：
  *
- * - 命令執行後：命令因牌山摸完而失敗（[afterWallExhausted]），或命令成功（[afterCommandSucceeded]）。
+ * - 命令執行後：命令因牌山摸完而失敗（[afterWallExhausted]），或命令成功（[afterCommandApplied]）。
  * - 無須玩家輸入的規則選擇收斂後（[afterRuleDecisionConverged]）。
  * - 恢復已排定的一般流局結算時（[settleExhaustiveDraw]）、本局已結束而待補結算摘要時（[concludeRound]）、已結算、
  *   待開啟本局結算後選擇時（[beginRoundEndDecision]），或沒有工作接續的續打等待時（[endContinuationPresentationWait]）。
@@ -148,20 +148,30 @@ class RoundConclusionFollowUp(
     }
 
     /**
-     * 命令成功後的處理：開啟摸牌後的規則選擇視窗；沒有開啟時，接續這次命令在目前登記範圍內提交的本局收尾。
+     * 命令有寫入生效後的處理：
      *
-     * 開窗回報錯誤（對局已不存在、開窗違反契約而中止，或中止依據已過期）時不接續本局收尾，留給恢復流程。
+     * - 命令完成了玩家的決策（[completed]）時，先開啟摸牌後的規則選擇視窗；開啟時本局收尾等視窗關閉後由恢復流程接續。
+     * - 接續這次命令在目前登記範圍內提交的本局收尾。命令之後被拒絕（只有部分寫入生效）時也接續，各項依自己的實例比對。
+     * - 開窗中止這一場時不再接續。開窗回報其他錯誤（對局已不存在，或中止依據已過期）時仍接續本局收尾，結果為過期。
      *
      * @param gameId 對局識別碼。
      * @param previousState 執行命令前的桌況，用於呈現差異。
-     * @return 中止時為 [RoundFollowUpResult.Aborted]，呼叫端以它取代命令結果。對局已不存在、中止依據已過期，或接續的本局收尾已不適用時為
-     *   [RoundFollowUpResult.Stale]。其餘為 [RoundFollowUpResult.Handled]。
+     * @param completed 命令是否完成了玩家的決策：已有寫入生效，而且命令成功。
+     * @return 中止時為 [RoundFollowUpResult.Aborted]。對局已不存在、中止依據已過期，或接續的本局收尾已不適用時為 [RoundFollowUpResult.Stale]。
+     *   其餘為 [RoundFollowUpResult.Handled]。
      * @throws RuleContractViolationException 後續流程出現契約矛盾時。
      */
-    internal suspend fun afterCommandSucceeded(gameId: Uuid, previousState: TableState): RoundFollowUpResult {
-        when (val opened = beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP)) {
-            is Outcome.Error -> return if (opened.error is GameError.MatchAborted) RoundFollowUpResult.Aborted(opened) else RoundFollowUpResult.Stale
-            is Outcome.Success -> if (opened.value) return RoundFollowUpResult.Handled
+    internal suspend fun afterCommandApplied(gameId: Uuid, previousState: TableState, completed: Boolean): RoundFollowUpResult {
+        if (completed) {
+            when (val opened = beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP)) {
+                is Outcome.Error -> {
+                    if (opened.error is GameError.MatchAborted) return RoundFollowUpResult.Aborted(opened)
+                    val claimed = followUpClaimed(gameId, previousState)
+                    return if (claimed is RoundFollowUpResult.Aborted) claimed else RoundFollowUpResult.Stale
+                }
+
+                is Outcome.Success -> if (opened.value) return RoundFollowUpResult.Handled
+            }
         }
         return followUpClaimed(gameId, previousState)
     }
@@ -171,7 +181,7 @@ class RoundConclusionFollowUp(
      *
      * @param gameId 對局識別碼。
      * @param previousState 收斂前的桌況，用於呈現差異。
-     * @return 接續的結果，見 [afterCommandSucceeded]。
+     * @return 接續的結果，見 [afterCommandApplied]。
      * @throws RuleContractViolationException 後續流程出現契約矛盾時。
      */
     internal suspend fun afterRuleDecisionConverged(gameId: Uuid, previousState: TableState): RoundFollowUpResult = followUpClaimed(gameId, previousState)

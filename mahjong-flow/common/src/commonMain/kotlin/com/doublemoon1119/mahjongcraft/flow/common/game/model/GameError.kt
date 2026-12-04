@@ -30,6 +30,13 @@ sealed interface GameError : ApplicationError {
     data class GameNotFound(val gameId: Uuid) : GameError
 
     /**
+     * 命令送出時讀到的那一場，在命令寫入之前已被取代或移除，命令沒有生效。
+     *
+     * @property gameId 場地 Uuid。
+     */
+    data class Superseded(val gameId: Uuid) : GameError
+
+    /**
      * 目標玩家不在指定的對局內。
      *
      * @property playerId 目標玩家 Uuid。

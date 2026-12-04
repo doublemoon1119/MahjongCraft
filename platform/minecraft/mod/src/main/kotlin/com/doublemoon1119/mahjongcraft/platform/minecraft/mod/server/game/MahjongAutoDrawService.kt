@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
-import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -53,6 +52,6 @@ class MahjongAutoDrawService(
         if (game.isAi(current.id) || current.id in game.forcedAutoPlayPlayerIds) return false
         if (!state.isDrawWindowOpenFor(current.id)) return false
 
-        return gameFlowCoordinator.dispatchOnBehalf(gameId, current.id, GameCommand.Draw, expectedGame = game) is Outcome.Success
+        return gameFlowCoordinator.dispatchOnBehalf(gameId, current.id, GameCommand.Draw, expectedGame = game)?.applied == true
     }
 }

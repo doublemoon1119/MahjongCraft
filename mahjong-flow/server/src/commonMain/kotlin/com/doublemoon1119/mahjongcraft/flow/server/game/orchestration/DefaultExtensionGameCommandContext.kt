@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -18,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 /**
@@ -73,33 +76,20 @@ class DefaultExtensionGameCommandContext(
 
     override suspend fun declareTileSetAside(gameId: Uuid, playerId: Uuid, action: GameAction.Extension): Outcome<Unit, GameError> = declareTileSetAsideUseCase(gameId = gameId, playerId = playerId, action = action)
 
+    /**
+     * 動作的寫入表明它採用了 [playerId] 的決策，見 [ExplicitDecisionAdoption]：
+     *
+     * - 牌桌確實改變時才有採用的寫入；[transform] 回傳相同的牌桌時照常回傳成功並發出通知，但不算採用。
+     * - 是否記錄活動另依命令的完成標記判斷，見 [CommandWriteGuard.complete]。
+     * - 通知不在這個範圍內。
+     */
     override suspend fun applyAction(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
         transform: (Game) -> Outcome<TableState, GameError>,
     ): Outcome<Unit, GameError> {
-        val outcome = gameRepository.updateGame<Outcome<TableState, GameError>>(
-            gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    listOf(acceptedActionHistoryDraft(playerId, action, before.tableState, after.tableState))
-                } else {
-                    emptyList()
-                }
-            },
-        ) { game ->
-            when {
-                game == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
-                game.tableState.players.none { it.id == playerId } -> game to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
-                game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null ->
-                    game to Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
-                else -> when (val result = transform(game)) {
-                    is Outcome.Success -> game.copy(tableState = result.value) to result
-                    is Outcome.Error -> game to result
-                }
-            }
-        }
+        val outcome = withContext(ExplicitDecisionAdoption(playerId)) { applyActionWrite(gameId, playerId, action, transform) }
         val tableState = when (outcome) {
             is Outcome.Error -> return outcome
             is Outcome.Success -> outcome.value
@@ -116,5 +106,41 @@ class DefaultExtensionGameCommandContext(
             steps = listOf(TableStep(tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))),
         )
         return Outcome.Success(Unit)
+    }
+
+    /**
+     * [applyAction] 的權威寫入。
+     *
+     * @param gameId 對局識別碼。
+     * @param playerId 執行動作的玩家。
+     * @param action 執行的動作。
+     * @param transform 算出套用後的牌桌狀態。
+     * @return 套用後的牌桌狀態，或拒絕的原因。
+     */
+    private suspend fun applyActionWrite(
+        gameId: Uuid,
+        playerId: Uuid,
+        action: GameAction.Extension,
+        transform: (Game) -> Outcome<TableState, GameError>,
+    ): Outcome<TableState, GameError> = gameRepository.updateGame<Outcome<TableState, GameError>>(
+        gameId = gameId,
+        history = { before, after, result ->
+            if (result is Outcome.Success && before != null && after != null) {
+                listOf(acceptedActionHistoryDraft(playerId, action, before.tableState, after.tableState))
+            } else {
+                emptyList()
+            }
+        },
+    ) { game ->
+        when {
+            game == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
+            game.tableState.players.none { it.id == playerId } -> game to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
+            game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null ->
+                game to Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
+            else -> when (val result = transform(game)) {
+                is Outcome.Success -> game.copy(tableState = result.value) to result
+                is Outcome.Error -> game to result
+            }
+        }
     }
 }

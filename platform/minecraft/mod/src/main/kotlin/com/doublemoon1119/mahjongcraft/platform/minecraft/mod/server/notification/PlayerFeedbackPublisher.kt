@@ -197,6 +197,8 @@ class PlayerFeedbackPublisher(
                     player.displayClientMessage(Component.translatable(MinecraftMessageKeys.UNSUPPORTED_GAME_ACTION), true)
                 MinecraftPlayerFeedback.TableAnimationBusy ->
                     player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_ANIMATION_BUSY), true)
+                MinecraftPlayerFeedback.TableChanged ->
+                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_CHANGED), true)
                 is MinecraftPlayerFeedback.MatchAborted ->
                     player.sendSystemMessage(matchAbortedMessage(feedback.reasonId))
                 is MinecraftPlayerFeedback.ShowHand ->

@@ -25,7 +25,9 @@ interface ExtensionGameCommandHandler<C : ExtensionGameCommand> {
      * @param gameId 欲執行命令的對局識別碼。
      * @param playerId 送出命令的玩家識別碼。
      * @param command 要執行的強型別擴充命令。
-     * @return 命令執行成功或失敗的結果。
+     * @return 命令執行的結果：
+     *   - 成功代表已替這位玩家完成了這次決策。
+     *   - 只做了附帶寫入（例如計時或設定）而沒有完成決策時，必須回傳錯誤；已生效的寫入仍保留，對局視為已接受這個命令。
      */
     suspend fun execute(gameId: Uuid, playerId: Uuid, command: C): Outcome<Unit, GameError>
 }

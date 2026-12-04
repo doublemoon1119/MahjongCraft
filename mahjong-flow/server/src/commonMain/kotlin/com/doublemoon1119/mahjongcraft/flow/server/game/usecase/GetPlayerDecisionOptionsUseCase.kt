@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.model.PlayerDecisionOptions
@@ -27,6 +28,18 @@ class GetPlayerDecisionOptionsUseCase(
     suspend operator fun invoke(gameId: Uuid, playerId: Uuid): Outcome<PlayerDecisionOptions, GameError> {
         val game = gameRepository.getGame(gameId)
             ?: return Outcome.Error(GameError.GameNotFound(gameId))
+        return forGame(game, playerId)
+    }
+
+    /**
+     * 依已讀到的對局查詢合法動作、選牌需求、捨牌分析與決策觸發牌，不再讀取權威狀態。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId 欲查詢的玩家 Uuid。
+     * @return 該玩家的完整決策選項。玩家不在對局中時回傳 [GameError]。
+     */
+    fun forGame(game: Game, playerId: Uuid): Outcome<PlayerDecisionOptions, GameError> {
+        val gameId = game.id
         val player = game.tableState.players.firstOrNull { it.id == playerId }
             ?: return Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
         return Outcome.Success(

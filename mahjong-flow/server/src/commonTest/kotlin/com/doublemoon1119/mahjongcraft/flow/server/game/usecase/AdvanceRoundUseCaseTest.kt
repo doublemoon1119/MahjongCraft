@@ -18,7 +18,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandCompletionMark
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -50,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableCom
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -752,6 +756,36 @@ class AdvanceRoundUseCaseTest {
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
         assertEquals(0, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak)
+    }
+
+    /**
+     * 玩家的命令採用決策的那一筆寫入已提交、命令還沒返回時，另一個工作接著換局：換局讀到這一筆寫入一併記下的活動。
+     *
+     * - 主動操作讓連續無人操作的局數歸零，對局繼續。
+     * - 補上最後一位真人的逾時紀錄時，這一局算無人操作，到達設定局數而結束對局。
+     */
+    @Test
+    fun `a round change right after an adopted decision reads its activity`() = runTest {
+        listOf(false to false, true to true).forEach { (timedOut, matchOver) ->
+            val fixtures = Fixtures(absenceSettings(inactiveRoundLimit = 2))
+            val table = continuingTable()
+            val actorId = table.players.first().id
+            fixtures.setCompletedState(table, roundActivity = RoundPlayerActivity(timedOutPlayerIds = table.players.mapTo(mutableSetOf()) { it.id } - actorId), inactiveRoundStreak = 1)
+            val completion = CommandCompletionMark(playerId = actorId, timedOut = timedOut, releasesForcedAutoPlay = timedOut, awaits = { true })
+            var result: Outcome<AdvanceRoundUseCase.AdvanceRoundResult, GameError>? = null
+
+            runGuardedCommand(gameId, ruleSubmission = true, completion = completion) {
+                withContext(ExplicitDecisionAdoption(actorId)) {
+                    fixtures.gameRepo.updateGame(gameId) { it!!.copy(automaticControlRevision = it.automaticControlRevision + 1) to Unit }
+                }
+                result = fixtures.advance(gameId)
+            }
+
+            val advanced = result
+            assertTrue(advanced is Outcome.Success, "Expected Success but got $advanced")
+            assertEquals(matchOver, advanced.value.isMatchOver, "timed out: $timedOut")
+            assertEquals(if (matchOver) 2 else 0, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak, "timed out: $timedOut")
+        }
     }
 
     /** 驗證只要有一位真人這一局沒有逾時過，就不算無人操作。 */

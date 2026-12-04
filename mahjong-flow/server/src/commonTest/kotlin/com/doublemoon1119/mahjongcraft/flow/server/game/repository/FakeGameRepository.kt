@@ -26,6 +26,7 @@ import kotlin.uuid.Uuid
  * 並與正式 store 一樣以 [assignGameIdentity] 指定對局身分。[setGame] 是測試直接設定狀態用，不受範圍限制，也不指定身分。
  * 對局版本與交易回執比照正式 store：對局實際改變時換新版本，權威寫入把回執交給協程情境的 [CommitReceiptSink]，[setGame] 只換版本。
  * 修改區塊、收尾登記與桌況替換和正式實作一樣附上規則失敗的依據。
+ * 命令的完成標記也和正式實作一樣，在決策修訂還原之後、收尾登記之前套用，提交後才算已套用，見 [CommandWriteGuard.complete]。
  * 此實作沒有鎖定或並行交易隔離，僅適用於由測試控制呼叫順序的情境。
  */
 internal class FakeGameRepository :
@@ -181,12 +182,17 @@ internal class FakeGameRepository :
         expectedMatchScopeFor(state.id)?.checkBeforeWrite(previous)
         val scope = expectedGameScopeFor(state.id)
         scope?.checkBeforeWrite(versionedNow(state.id))
+        val guard = commandWriteGuardFor(state.id)
+        guard?.checkBeforeWrite(previous)
         writeCount++
-        val written = ruleStep(versionedNow(state.id)) {
-            previous?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig(), matchSeed = testMatchSeed(0))
+        val completed = ruleStep(versionedNow(state.id)) {
+            val written = previous?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig(), matchSeed = testMatchSeed(0))
+            val candidate = aiPlayerStrategyKeys?.let { written.copy(aiPlayerStrategyKeys = it) } ?: written
+            guard?.complete(previous, candidate) ?: CompletedCandidate(candidate, onAdopted = null)
         }
-        val candidate = aiPlayerStrategyKeys?.let { written.copy(aiPlayerStrategyKeys = it) } ?: written
-        put(state.id, assignGameIdentity(previous, candidate))
+        val next = assignGameIdentity(previous, checkNotNull(completed.game))
+        put(state.id, next)
+        if (next != previous) completed.onAdopted?.invoke()
         scope?.onWriteCompleted()
     }
     override suspend fun removeTableState(gameId: Uuid) {
@@ -194,6 +200,7 @@ internal class FakeGameRepository :
         expectedMatchScopeFor(gameId)?.checkBeforeWrite(games[gameId])
         val scope = expectedGameScopeFor(gameId)
         scope?.checkBeforeWrite(versionedNow(gameId))
+        commandWriteGuardFor(gameId)?.checkBeforeWrite(games[gameId])
         writeCount++
         put(gameId, null)
         scope?.onWriteCompleted()
@@ -203,6 +210,7 @@ internal class FakeGameRepository :
         currentCoroutineContext()[ExpectedMatchScope]?.let { it.checkBeforeWrite(games[it.gameId]) }
         val scope = currentCoroutineContext()[ExpectedGameScope]
         scope?.checkBeforeWrite(versionedNow(scope.gameId))
+        currentCoroutineContext()[CommandWriteGuard]?.let { it.checkBeforeWrite(games[it.gameId]) }
         writeCount++
         games.keys.toList().forEach { put(it, null) }
         scope?.onWriteCompleted()
@@ -246,19 +254,23 @@ internal class FakeGameRepository :
         expectedMatchScopeFor(gameId)?.checkBeforeWrite(previous)
         val scope = expectedGameScopeFor(gameId)
         scope?.checkBeforeWrite(versionedNow(gameId))
-        commandWriteGuardFor(gameId)?.checkBeforeWrite(previous)
+        val guard = commandWriteGuardFor(gameId)
+        guard?.checkBeforeWrite(previous)
         writeCount++
-        val (unregistered, result, registration) = ruleStep(versionedNow(gameId)) {
+        val (completed, result, registration) = ruleStep(versionedNow(gameId)) {
             val (candidate, result) = block(previous)
-            val unregistered = if (candidate != null && previous != null && candidate.decisionRevision != previous.decisionRevision) {
+            val normalized = if (candidate != null && previous != null && candidate.decisionRevision != previous.decisionRevision) {
                 candidate.copy(decisionRevision = previous.decisionRevision)
             } else {
                 candidate
             }
-            Triple(unregistered, result, if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null)
+            val completed = guard?.complete(previous, normalized) ?: CompletedCandidate(normalized, onAdopted = null)
+            val unregistered = completed.game
+            Triple(completed, result, if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null)
         }
-        val next = (registration?.game ?: unregistered)?.let { assignGameIdentity(previous, it) }
+        val next = (registration?.game ?: completed.game)?.let { assignGameIdentity(previous, it) }
         put(gameId, next)
+        if (next != previous) completed.onAdopted?.invoke()
         val credential = registration?.credential
         credential?.let { currentRoundConclusionClaimScope(gameId)?.accept(it) }
         val drafts = history(previous, next, result)

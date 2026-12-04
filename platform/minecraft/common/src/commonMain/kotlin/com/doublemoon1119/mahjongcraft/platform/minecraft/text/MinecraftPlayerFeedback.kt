@@ -233,6 +233,9 @@ sealed interface MinecraftPlayerFeedback {
     /** 桌面正在播放呈現動畫（例如擲骰），暫時無法送出操作，請稍候再試。 */
     data object TableAnimationBusy : MinecraftPlayerFeedback
 
+    /** 送出操作時看到的局面已被換掉，操作沒有生效，請重新操作。 */
+    data object TableChanged : MinecraftPlayerFeedback
+
     /**
      * 對局因無法安全繼續而提前終止。
      *

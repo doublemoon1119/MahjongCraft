@@ -42,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDec
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
@@ -69,12 +70,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
@@ -155,7 +158,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -851,7 +856,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, settlementCalls, "The draw must not be settled while the window is open.")
 
         assertIs<Outcome.Success<Unit>>(
-            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(drawWindow.id, RuleDecisionSubmission.Confirmed)),
+            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(drawWindow.id, RuleDecisionSubmission.Confirmed)).outcome,
         )
         assertEquals(PendingGameTransition.SettleExhaustiveDraw, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
@@ -867,7 +872,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, fixtures.gameRepo.getTableState(gameId)!!.tileWall.remainingCount)
 
         assertIs<Outcome.Success<Unit>>(
-            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(roundEndWindow.id, RuleDecisionSubmission.Confirmed)),
+            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(roundEndWindow.id, RuleDecisionSubmission.Confirmed)).outcome,
         )
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
 
@@ -955,7 +960,7 @@ class GameFlowCoordinatorTest {
         assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId), "The round must not advance while the window is open.")
 
         assertIs<Outcome.Success<Unit>>(
-            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(assertNotNull(waiting.pendingRuleDecision).id, RuleDecisionSubmission.Confirmed)),
+            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(assertNotNull(waiting.pendingRuleDecision).id, RuleDecisionSubmission.Confirmed)).outcome,
         )
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
 
@@ -1136,7 +1141,7 @@ class GameFlowCoordinatorTest {
         assertEquals(PendingGameTransition.SettleExhaustiveDraw, scheduled.pendingTransition)
         assertNull(scheduled.roundCompletion)
         assertEquals(listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED), fixtures.presentationPublisher.getRoundConclusionReservationEvents(gameId))
-        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw))
+        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome)
 
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
         assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
@@ -1355,7 +1360,7 @@ class GameFlowCoordinatorTest {
             if (scheduled && competingResumes.isEmpty()) competingResumes += fixtures.coordinator.resumePendingGameTransition(gameId)
         }
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
 
         assertEquals(listOf(false), competingResumes)
         assertEquals(1, settlementCalls)
@@ -1376,7 +1381,7 @@ class GameFlowCoordinatorTest {
         fixtures.presentationPublisher.onPublishExhaustiveDrawSettlement = { drawPresentations++ }
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
         val window = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
         val competingResumes = mutableListOf<Boolean>()
         fixtures.gameRepo.afterUpdateGame = {
@@ -1385,7 +1390,7 @@ class GameFlowCoordinatorTest {
             if (settlementWaits && competingResumes.isEmpty()) competingResumes += fixtures.coordinator.resumePendingGameTransition(gameId)
         }
 
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome)
 
         assertEquals(listOf(true), competingResumes)
         assertEquals(1, settlementCalls)
@@ -1401,9 +1406,9 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
         val window = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome)
 
         val settled = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(RoundCompletionClassification.WIN, settled.roundCompletion?.classification)
@@ -1422,9 +1427,9 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
         val window = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome)
 
         val continued = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertNull(continued.pendingTransition)
@@ -1451,9 +1456,9 @@ class GameFlowCoordinatorTest {
         val start = Game(tableState = table, flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0))
         fixtures.gameRepo.setGame(start)
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
         val window = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome)
         val continued = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertNull(continued.pendingTransition)
         assertTrue(continued.isSameRoundAs(start))
@@ -1469,32 +1474,34 @@ class GameFlowCoordinatorTest {
         assertEquals(1, settlementCalls)
     }
 
-    /** 驗證摸牌結算流局後，本局結算後的選擇違反規則契約時只中止一次，摸牌回報中止。 */
+    /** 驗證摸牌結算流局後，本局結算後的選擇違反規則契約時只中止一次，摸牌保留牌山摸完的回報，銜接回報中止。 */
     @Test
     fun `a round end contract violation after a draw settles the round is reported to the draw`() = runTest {
         val fixtures = Fixtures(ruleDecisionResolvers = singleResolverRegistry(UntimedConfirmationResolver(RuleDecisionTiming.ROUND_END)))
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
 
-        val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.Draw)
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
 
-        assertIs<GameError.MatchAborted>(assertIs<Outcome.Error<GameError>>(result).error)
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(result.outcome).error)
+        assertIs<CommandFollowUp.Aborted>(result.followUp)
         assertEquals(1, fixtures.abortCount)
         val aborted = assertNotNull(fixtures.abortedGame)
         assertEquals(PendingGameTransition.BeginRoundEndDecision(aborted.decisionRevision), aborted.pendingTransition)
         assertNull(fixtures.gameRepo.getGame(gameId))
     }
 
-    /** 驗證一般流局結算前的選擇違反規則契約時，只中止一次，摸牌回報中止。 */
+    /** 驗證一般流局結算前的選擇違反規則契約時，只中止一次，摸牌保留牌山摸完的回報，銜接回報中止。 */
     @Test
     fun `a contract violation before the draw settlement aborts the match once`() = runTest {
         val fixtures = Fixtures(ruleDecisionResolvers = singleResolverRegistry(UntimedConfirmationResolver(RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW)))
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
 
-        val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.Draw)
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
 
-        assertIs<GameError.MatchAborted>(assertIs<Outcome.Error<GameError>>(result).error)
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(result.outcome).error)
+        assertIs<CommandFollowUp.Aborted>(result.followUp)
         assertEquals(1, fixtures.abortCount)
         assertNull(fixtures.abortedGame?.pendingTransition)
         assertNull(fixtures.gameRepo.getGame(gameId))
@@ -1572,14 +1579,14 @@ class GameFlowCoordinatorTest {
         )
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
-        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome
         val drawWindow = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
-        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(drawWindow.id, RuleDecisionSubmission.Confirmed))
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(drawWindow.id, RuleDecisionSubmission.Confirmed)).outcome
         fixtures.coordinator.resumePendingGameTransition(gameId)
         val roundEndWindow = assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
-        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(roundEndWindow.id, RuleDecisionSubmission.Confirmed))
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(roundEndWindow.id, RuleDecisionSubmission.Confirmed)).outcome
 
-        val draw = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+        val draw = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome
 
         assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), draw)
         val waiting = assertNotNull(fixtures.gameRepo.getGame(gameId))
@@ -1598,7 +1605,7 @@ class GameFlowCoordinatorTest {
         )
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
-        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
         fixtures.coordinator.driveAutomatedPlayers(gameId)
         fixtures.clock.now += 31_000.milliseconds
@@ -1609,7 +1616,7 @@ class GameFlowCoordinatorTest {
         assertEquals(PendingGameTransition.SettleExhaustiveDraw, submitted.pendingTransition)
         assertTrue(playerId !in submitted.forcedAutoPlayPlayerIds)
 
-        val draw = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+        val draw = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome
 
         assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), draw)
         assertNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
@@ -1625,7 +1632,7 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
 
-        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome
         fixtures.coordinator.resumePendingGameTransition(gameId)
 
         assertEquals(1, fixtures.abortCount)
@@ -1704,12 +1711,10 @@ class GameFlowCoordinatorTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.Draw)
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
 
-        assertEquals(
-            expected = Outcome.Error(GameError.MatchAborted(gameId, GameAbortReasonIds.MISSING_DRAW_SETTLEMENT)),
-            actual = result,
-        )
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(result.outcome).error)
+        assertEquals(CommandFollowUp.Aborted(GameAbortReasonIds.MISSING_DRAW_SETTLEMENT), result.followUp)
         assertEquals(GameAbortReasonIds.MISSING_DRAW_SETTLEMENT, fixtures.abortReason)
         assertNull(fixtures.gameRepo.getGame(gameId))
     }
@@ -1729,9 +1734,10 @@ class GameFlowCoordinatorTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.Draw)
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
 
-        assertEquals(Outcome.Error(GameError.MatchAborted(gameId, GameAbortReasonIds.RULE_EXECUTION_FAILED)), result)
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(result.outcome).error)
+        assertEquals(CommandFollowUp.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result.followUp)
         val diagnostic = assertNotNull(fixtures.abortDiagnostic)
         assertTrue(THROWING_RULE_MESSAGE in diagnostic, diagnostic)
         assertTrue("${ThrowingExhaustiveDrawRuleModule::class.simpleName}.declareExhaustiveDraw" in diagnostic, diagnostic)
@@ -2042,7 +2048,7 @@ class GameFlowCoordinatorTest {
             } else {
                 GameCommand.RespondToDiscard(GameAction.Ron(winningTile.id), checkNotNull(table.pendingReaction).id)
             },
-        )
+        ).outcome
 
         assertEquals(Outcome.Error(GameError.MatchAborted(gameId, reasonId)), result)
         assertEquals(null, fixtures.gameRepo.getGame(gameId))
@@ -2125,7 +2131,7 @@ class GameFlowCoordinatorTest {
         fixtures.gameRepo.setTableState(table)
         fixtures.gameRepo.committedFactsFailure = PostCommitFatalError()
 
-        assertFailsWith<PostCommitFatalError> { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo) }
+        assertFailsWith<PostCommitFatalError> { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo).outcome }
 
         assertEquals(1, fixtures.presentationPublisher.getPublishedWinPresentations(gameId).size)
         assertFalse(fixtures.winPresentationHandoff.hasStaged(gameId), "The handoff must be consumed.")
@@ -2216,7 +2222,7 @@ class GameFlowCoordinatorTest {
         assertNull(game.pendingTransition)
         assertEquals(
             expected = Outcome.Error(GameError.UnsupportedAction(gameId, otherId)),
-            actual = fixtures.coordinator.dispatch(gameId, otherId, GameCommand.Draw),
+            actual = fixtures.coordinator.dispatch(gameId, otherId, GameCommand.Draw).outcome,
             message = "Play must wait for the window to close.",
         )
     }
@@ -2877,11 +2883,11 @@ class GameFlowCoordinatorTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw, initiatedByPlayer = false) is Outcome.Success)
+        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw, initiatedByPlayer = false).outcome is Outcome.Success)
         assertEquals(RoundPlayerActivity(), fixtures.gameRepo.getGame(gameId)?.roundActivity)
 
         fixtures.gameRepo.setTableState(table)
-        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) is Outcome.Success)
+        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome is Outcome.Success)
         assertEquals(RoundPlayerActivity(activePlayerIds = setOf(playerId)), fixtures.gameRepo.getGame(gameId)?.roundActivity)
     }
 
@@ -2912,7 +2918,7 @@ class GameFlowCoordinatorTest {
             }
         }
 
-        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) is Outcome.Success)
+        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome is Outcome.Success)
 
         assertNotNull(checkNotNull(drawnInSentMatch).tableState.players.single().hand.lastDrawn)
         val after = checkNotNull(fixtures.gameRepo.getGame(gameId))
@@ -2951,6 +2957,89 @@ class GameFlowCoordinatorTest {
         val newState = fixtures.gameRepo.getTableState(gameId)!!
         assertEquals(0, newState.comboCount)
         assertEquals(MeldType.ClosedKan, newState.players.first { it.id == playerId }.hand.melds.single().type)
+    }
+
+    /**
+     * 經過正式的權威寫入，自己回合的決策身分只在局面真的改變時改變：
+     *
+     * - 暗槓之後補到嶺上牌，仍是自己回合，但已是另一個決策。
+     * - 只重新排列立牌，或只改變計時，仍是同一個決策。
+     */
+    @Test
+    fun `a closed kan changes the own turn decision but reordering or timing does not`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val easts = List(4) { FakeIdentifiedTileFactory.create(Tile.Honor.East) }
+        val others = listOf(FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 9)), FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 9)))
+        val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = easts.take(3) + others, lastDrawn = easts[3]))
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(player),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            reservedWallTiles = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 1)) },
+            currentPlayerIndex = 0,
+            components = riichiTableComponents(potPoints = 0),
+        )
+        fixtures.gameRepo.setTableState(table)
+        val before = assertNotNull(fixtures.decisionOf(playerId))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, before.phase)
+
+        fixtures.gameRepo.updateGame(gameId) { game ->
+            val reordered = game!!.tableState.players.map { it.copy(hand = it.hand.copy(tiles = it.hand.tiles.reversed())) }
+            game.copy(tableState = game.tableState.copy(players = reordered)) to Unit
+        }
+        assertEquals(before, fixtures.decisionOf(playerId), "reordering the hand")
+        fixtures.gameRepo.updateGame(gameId) { game -> game!!.copy(remainingReserveByPlayerId = game.remainingReserveByPlayerId.mapValues { it.value + 3.seconds }) to Unit }
+        assertEquals(before, fixtures.decisionOf(playerId), "adding reserve time")
+
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Kan(GameAction.KanType.CLOSED_KAN, easts[3].id)).outcome)
+
+        val after = assertNotNull(fixtures.decisionOf(playerId))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, after.phase)
+        assertNotEquals(illegal = before, actual = after)
+    }
+
+    /**
+     * 加槓開啟搶槓的回應機會，所有人放過之後回到加槓者的自己回合：
+     *
+     * - 等待搶槓時，加槓者沒有決策，可以搶槓的玩家以這一次回應機會為決策。
+     * - 回到自己回合之後，加槓者的決策與加槓之前不同；放過的玩家不再有決策。
+     */
+    @Test
+    fun `an added kan returning after everyone passes is a new own turn decision`() = runTest {
+        val fixtures = Fixtures()
+        val declarerId = Uuid.random()
+        val robberId = Uuid.random()
+        val whites = List(4) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
+        val pon = Meld(MeldType.Pon, whites.take(3), sourceTile = whites[2], sourceDirection = RelativeDirection.Left, publiclyRevealedTileIds = whites.take(3).map { it.id }.toSet(), faceDownTileIds = emptySet())
+        val declarer = FakeMahjongPlayerFactory.create(id = declarerId, initialSeat = Wind.EAST, hand = Hand(melds = listOf(pon), lastDrawn = whites[3])).copy(score = 25000)
+        val robber = FakeMahjongPlayerFactory.create(id = robberId, initialSeat = Wind.SOUTH, hand = ronReadyHand(), components = riichiDeclarationComponents())
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(declarer, robber),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            reservedWallTiles = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 1)) },
+            currentPlayerIndex = 0,
+            components = riichiTableComponents(potPoints = 0),
+        )
+        fixtures.gameRepo.setTableState(table)
+        val before = assertNotNull(fixtures.decisionOf(declarerId))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, before.phase)
+
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, declarerId, GameCommand.Kan(GameAction.KanType.ADDED_KAN, whites[3].id)).outcome)
+
+        val robbing = assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingRobbingReaction)
+        assertNull(fixtures.decisionOf(declarerId))
+        val robberDecision = assertNotNull(fixtures.decisionOf(robberId))
+        assertEquals(PlayerDecisionPhase.ROBBING_REACTION, robberDecision.phase)
+        assertEquals(robbing.id, robberDecision.occasionId)
+
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, robberId, GameCommand.RespondToRobbing(GameAction.Pass, robbing.id)).outcome)
+
+        val after = assertNotNull(fixtures.decisionOf(declarerId))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, after.phase)
+        assertNotEquals(illegal = before, actual = after)
+        assertNull(fixtures.decisionOf(robberId))
     }
 
     // ---- 錯誤原樣傳遞 ----
@@ -3299,7 +3388,7 @@ class GameFlowCoordinatorTest {
     }
 
     /**
-     * 真人命令的任何一筆權威寫入之前，同一場地換上新的一場時，新的一場完全不被寫入。換場在命令寫入之前時回傳找不到對局；
+     * 真人命令的任何一筆權威寫入之前，同一場地換上新的一場時，新的一場完全不被寫入。換場在命令寫入之前時回報局面已被取代；
      * 命令已套用之後才換場時，命令照常成功，之後的銜接、計時校正與活動記錄不寫入新的一場。
      */
     @Test
@@ -3309,7 +3398,7 @@ class GameFlowCoordinatorTest {
         val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
         val clean = Fixtures()
         clean.gameRepo.setGame(seeded)
-        assertEquals(Outcome.Success(Unit), clean.coordinator.dispatch(gameId, playerId, discard))
+        assertEquals(Outcome.Success(Unit), clean.coordinator.dispatch(gameId, playerId, discard).outcome)
         val writes = clean.gameRepo.writeCount
 
         val results = (1..writes).map { writeIndex ->
@@ -3318,15 +3407,15 @@ class GameFlowCoordinatorTest {
             val replacement = seeded.copy(matchId = Uuid.random(), interruptedBaseByPlayerId = mapOf(playerId to 3.seconds))
             fixtures.replaceBeforeWrite(writeIndex, replacement)
 
-            val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+            val result = fixtures.coordinator.dispatch(gameId, playerId, discard).outcome
 
             assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "write: $writeIndex")
             assertEquals(0, fixtures.abortCount, "write: $writeIndex")
             result
         }
-        assertTrue(Outcome.Error(GameError.GameNotFound(gameId)) in results, "results: $results")
+        assertTrue(Outcome.Error(GameError.Superseded(gameId)) in results, "results: $results")
         assertTrue(Outcome.Success(Unit) in results, "results: $results")
-        assertEquals(setOf(Outcome.Error(GameError.GameNotFound(gameId)), Outcome.Success(Unit)), results.toSet())
+        assertEquals(setOf(Outcome.Error(GameError.Superseded(gameId)), Outcome.Success(Unit)), results.toSet())
     }
 
     /**
@@ -3368,7 +3457,7 @@ class GameFlowCoordinatorTest {
 
     /**
      * 真人命令的任何一次讀取之後，同一場地換上不接受命令（已排定換局）的新一場時，新的一場完全不被寫入，命令也不依新的一場拒絕：
-     * 換場在命令寫入之前時回傳找不到對局，之後才換場時命令照常成功。
+     * 換場在命令寫入之前時回報局面已被取代，之後才換場時命令照常成功。
      */
     @Test
     fun `a match replaced after any read of a player command is never written`() = runTest {
@@ -3378,7 +3467,7 @@ class GameFlowCoordinatorTest {
         val clean = Fixtures()
         clean.gameRepo.setGame(seeded)
         val readsBefore = clean.gameRepo.getGameCallCount
-        assertEquals(Outcome.Success(Unit), clean.coordinator.dispatch(gameId, playerId, discard))
+        assertEquals(Outcome.Success(Unit), clean.coordinator.dispatch(gameId, playerId, discard).outcome)
         val reads = clean.gameRepo.getGameCallCount - readsBefore
         assertTrue(reads >= 3, "reads: $reads")
 
@@ -3394,13 +3483,811 @@ class GameFlowCoordinatorTest {
                 }
             }
 
-            val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+            val result = fixtures.coordinator.dispatch(gameId, playerId, discard).outcome
 
             assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "read: $readIndex")
             assertEquals(0, fixtures.abortCount, "read: $readIndex")
             result
         }
-        assertEquals(setOf(Outcome.Error(GameError.GameNotFound(gameId)), Outcome.Success(Unit)), results.toSet())
+        assertEquals(setOf(Outcome.Error(GameError.Superseded(gameId)), Outcome.Success(Unit)), results.toSet())
+    }
+
+    /**
+     * 命令先有一筆寫入生效、之後才被拒絕時，對局已接受這個命令，但沒有完成玩家的決策：
+     *
+     * - 結果保留拒絕，記為已生效、已接受、未完成；接受紀錄同樣看得到已生效。
+     * - 生效的寫入讓對局進入下一局，不把主動操作記到新的一局。
+     */
+    @Test
+    fun `a partially applied player command is accepted without completing the decision`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_ROUND_SERIAL)
+                        Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+        val adoption = CommandAdoption()
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = adoption)
+
+        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), result.outcome)
+        assertTrue(result.applied && result.accepted && !result.completed, "result: $result")
+        assertTrue(adoption.applied && adoption.accepted && !adoption.succeeded)
+        val updated = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(seeded.tableState.roundSerial + 1, updated.tableState.roundSerial)
+        assertEquals(RoundPlayerActivity(), updated.roundActivity)
+    }
+
+    /** 命令在同一局接受了玩家的決策、之後才被拒絕時，結果保留拒絕，接受決策的那一筆寫入仍記下玩家主動操作過。 */
+    @Test
+    fun `a decision adopted before a later rejection still counts as the player acting`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO)
+                        Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+        val writes = fixtures.recordWrites()
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), result.outcome)
+        val adopted = writes.first { it.tableState.comboCount != seeded.tableState.comboCount }
+        assertEquals(RoundPlayerActivity(activePlayerIds = setOf(playerId)), adopted.roundActivity)
+    }
+
+    /** 擴充動作只改變立牌排列、決策修訂不變時，動作本身表明接受了玩家的決策，仍記下主動操作。 */
+    @Test
+    fun `an extension action that keeps the decision still counts as the player acting`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game ->
+                            Outcome.Success(game.tableState.copy(players = game.tableState.players.map { it.copy(hand = it.hand.copy(tiles = it.hand.tiles.reversed())) }))
+                        }
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        val turn = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val hand = Hand(tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East), FakeIdentifiedTileFactory.create(Tile.Honor.South)), lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.West))
+        val seeded = turn.copy(tableState = turn.tableState.copy(players = turn.tableState.players.map { if (it.id == playerId) it.copy(hand = hand) else it }))
+        fixtures.gameRepo.setGame(seeded)
+
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand)).outcome)
+
+        val updated = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(seeded.decisionRevision, updated.decisionRevision)
+        assertEquals(RoundPlayerActivity(activePlayerIds = setOf(playerId)), updated.roundActivity)
+    }
+
+    /** 擴充動作回報成功、但牌桌沒有改變時，沒有接受決策的寫入，不記玩家主動操作過。 */
+    @Test
+    fun `an extension action that changes nothing does not count as the player acting`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Success(game.tableState) }
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand)).outcome)
+        assertEquals(RoundPlayerActivity(), fixtures.gameRepo.getGame(gameId)?.roundActivity)
+    }
+
+    /** 代打的捨牌、逾時紀錄與解除強制自動操作在同一筆寫入出現；之前的寫入都沒有。 */
+    @Test
+    fun `the forced discard writes the timeout and the release with it`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId))
+        val writes = fixtures.recordWrites()
+
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        val discarded = writes.indexOfFirst { game -> game.tableState.players.first { it.id == playerId }.discardPile.entries.isNotEmpty() }
+        assertEquals(RoundPlayerActivity(timedOutPlayerIds = setOf(playerId)), writes[discarded].roundActivity)
+        assertTrue(playerId !in writes[discarded].forcedAutoPlayPlayerIds)
+        assertTrue(writes.take(discarded).all { it.roundActivity == RoundPlayerActivity() && playerId in it.forcedAutoPlayPlayerIds })
+    }
+
+    /** 代打的捨牌提交之後、命令的銜接結束之前，同一位玩家再次被列入強制自動操作名單：這個新標記保留。 */
+    @Test
+    fun `a forced auto play claimed again after the forced discard stays`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId))
+        fixtures.gameRepo.afterUpdateGame = {
+            val current = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+            if (current.tableState.players.first { it.id == playerId }.discardPile.entries.isNotEmpty()) {
+                fixtures.gameRepo.afterUpdateGame = null
+                fixtures.gameRepo.setGame(current.copy(forcedAutoPlayPlayerIds = setOf(playerId)))
+            }
+        }
+
+        fixtures.coordinator.advanceAutomatedPlayerStep(gameId)
+
+        assertEquals(setOf(playerId), fixtures.gameRepo.getGame(gameId)?.forcedAutoPlayPlayerIds)
+    }
+
+    /**
+     * 輪到逾時的玩家摸牌時，伺服器代摸的那一筆寫入同時記下逾時並解除強制自動操作，之後的捨牌交還玩家自己決定。
+     * 代摸後的計時只建立一次：命令校正計時後第一次讀到的自己回合計時一路接續，之後經過的時間照常從基本思考時間扣除。
+     */
+    @Test
+    fun `the forced draw releases the player before the discard`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedDraw(playerId))
+        val writes = fixtures.recordWrites()
+        var firstOwnTurn: Pair<Duration, Duration>? = null
+        fixtures.gameRepo.afterGetGame = {
+            if (fixtures.gameRepo.peekGame(gameId)?.tableState?.players?.first { it.id == playerId }?.hand?.lastDrawn != null) {
+                val status = fixtures.decisionTimerManager.getStatuses(gameId)[playerId]
+                if (firstOwnTurn == null && status?.phase == PlayerDecisionPhase.OWN_TURN) firstOwnTurn = status.time.baseRemaining to fixtures.clock.now
+                fixtures.clock.now += 1.seconds
+            }
+        }
+
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        fixtures.gameRepo.afterGetGame = null
+
+        val drawn = writes.first { game -> game.tableState.players.first { it.id == playerId }.hand.lastDrawn != null }
+        assertEquals(RoundPlayerActivity(timedOutPlayerIds = setOf(playerId)), drawn.roundActivity)
+        assertTrue(playerId !in drawn.forcedAutoPlayPlayerIds)
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertTrue(assertNotNull(fixtures.gameRepo.getGame(gameId)).tableState.players.first { it.id == playerId }.discardPile.entries.isEmpty())
+        val status = fixtures.decisionTimerManager.getStatuses(gameId).getValue(playerId)
+        assertEquals(PlayerDecisionPhase.OWN_TURN, status.phase)
+        val (baseAtFirstRead, firstReadAt) = assertNotNull(firstOwnTurn)
+        assertEquals(baseAtFirstRead - (fixtures.clock.now - firstReadAt), status.time.baseRemaining)
+    }
+
+    /** 玩家自己摸牌時，摸牌的那一筆寫入同時記下主動操作。 */
+    @Test
+    fun `the player's own draw records the activity with the draw`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedDraw(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+        val writes = fixtures.recordWrites()
+
+        assertTrue(fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).completed)
+
+        val drawn = writes.first { game -> game.tableState.players.first { it.id == playerId }.hand.lastDrawn != null }
+        assertEquals(RoundPlayerActivity(activePlayerIds = setOf(playerId)), drawn.roundActivity)
+    }
+
+    /** 逾時真人的規則選擇提交、逾時紀錄與解除強制自動操作在同一筆寫入出現。 */
+    @Test
+    fun `the forced rule decision writes the timeout and the release with it`() = runTest {
+        val fixtures = Fixtures(ruleDecisionResolvers = confirmationResolvers())
+        val humanId = Uuid.random()
+        fixtures.seedRuleDecision(players = listOf(humanId, Uuid.random()), participants = listOf(humanId), strategyKeys = emptyMap(), forced = setOf(humanId))
+        val writes = fixtures.recordWrites()
+
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        val submitted = writes.first { game -> game.pendingRuleDecision?.completedPlayerIds?.contains(humanId) != false }
+        assertEquals(RoundPlayerActivity(timedOutPlayerIds = setOf(humanId)), submitted.roundActivity)
+        assertTrue(humanId !in submitted.forcedAutoPlayPlayerIds)
+    }
+
+    /** 命令合法成功、沒有任何寫入（例如重送相同的選擇）時，對局已接受這個命令，但沒有完成決策，也不記玩家主動操作過。 */
+    @Test
+    fun `a successful command without writes is accepted without completing the decision`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry -> registry.register(definition = scriptedHandler { _, _, _ -> Outcome.Success(Unit) }) },
+        )
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+        val adoption = CommandAdoption()
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = adoption)
+
+        assertEquals(Outcome.Success(Unit), result.outcome)
+        assertTrue(!result.applied && result.accepted && !result.completed, "result: $result")
+        assertTrue(!adoption.applied && adoption.succeeded && adoption.accepted)
+        assertEquals(RoundPlayerActivity(), fixtures.gameRepo.getGame(gameId)?.roundActivity)
+    }
+
+    /**
+     * 命令的第一筆寫入生效之後才丟出無法隔離的錯誤或被取消時，呼叫端仍能從接受紀錄看到已生效，包括包在另一個工作裡被取消時。
+     * 沒有寫入就失敗時看不到。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an adoption stays visible when the command fails after its first write`() = runTest {
+        var afterWrite: suspend () -> Unit = { throw FatalTestError() }
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_ROUND_SERIAL)
+                        afterWrite()
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+
+        val failed = CommandAdoption()
+        assertFailsWith<FatalTestError> { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = failed) }
+        assertTrue(failed.applied && failed.accepted && !failed.succeeded)
+
+        afterWrite = { awaitCancellation() }
+        val cancelled = CommandAdoption()
+        val job = launch { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = cancelled) }
+        runCurrent()
+        job.cancelAndJoin()
+        assertTrue(cancelled.applied && cancelled.accepted)
+
+        val rejectedFirst = Fixtures(
+            extraCommandHandlers = { registry -> registry.register(definition = scriptedHandler { _, _, _ -> throw FatalTestError() }) },
+        )
+        rejectedFirst.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+        val untouched = CommandAdoption()
+        assertFailsWith<FatalTestError> { rejectedFirst.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = untouched) }
+        assertFalse(untouched.accepted)
+    }
+
+    /**
+     * 命令本身回報契約矛盾時，結果換成以命令開始前讀到的對局為依據的中止，銜接沒有進行：
+     *
+     * - 沒有寫入生效時中止這一場。
+     * - 已有寫入生效時依據已過期，不中止，結果是中止未被採用（找不到對局）；對局已接受這個命令。
+     */
+    @Test
+    fun `a progression contradiction reported by the command becomes its result`() = runTest {
+        suspend fun contradiction(writeFirst: Boolean): Pair<Fixtures, GameCommandResult> {
+            val fixtures = Fixtures(
+                extraCommandHandlers = { registry ->
+                    registry.register(
+                        definition = scriptedHandler { context, gameId, playerId ->
+                            if (writeFirst) context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_ROUND_SERIAL)
+                            Outcome.Error(GameError.InvalidMatchProgression(gameId, "test contradiction"))
+                        },
+                    )
+                },
+            )
+            val playerId = Uuid.random()
+            fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+            return fixtures to fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+        }
+
+        val (untouched, rejected) = contradiction(writeFirst = false)
+        assertEquals(
+            expected = GameCommandResult(Outcome.Error(GameError.MatchAborted(gameId, GameAbortReasonIds.INVALID_PROGRESSION)), applied = false, followUp = CommandFollowUp.Stopped),
+            actual = rejected,
+        )
+        assertEquals(GameAbortReasonIds.INVALID_PROGRESSION, untouched.abortReason)
+
+        val (written, partial) = contradiction(writeFirst = true)
+        assertEquals(GameCommandResult(Outcome.Error(GameError.GameNotFound(gameId)), applied = true, followUp = CommandFollowUp.Stopped), partial)
+        assertTrue(partial.accepted)
+        assertNull(written.abortReason)
+        assertNotNull(written.gameRepo.getGame(gameId))
+    }
+
+    /** 同一份接受紀錄只能用於一次呼叫：第二次呼叫在任何寫入之前就丟出。 */
+    @Test
+    fun `an adoption record is used for one call only`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+        val adoption = CommandAdoption()
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        fixtures.coordinator.dispatch(gameId, playerId, discard, adoption = adoption)
+        val writes = fixtures.gameRepo.writeCount
+
+        assertFailsWith<IllegalStateException> { fixtures.coordinator.dispatch(gameId, playerId, discard, adoption = adoption) }
+        assertFailsWith<IllegalStateException> {
+            fixtures.coordinator.dispatchOnBehalf(gameId, playerId, discard, expectedGame = seeded, adoption = adoption)
+        }
+        assertEquals(writes, fixtures.gameRepo.writeCount)
+    }
+
+    /**
+     * 真人命令讀到對局之後、第一筆寫入之前，同一場把送出者列入強制自動操作時，命令在交易內被拒絕，不寫入，回報強制自動操作中，
+     * 不回報局面已被取代。
+     */
+    @Test
+    fun `forced auto play claimed after the entry read rejects the first write`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+        fixtures.gameRepo.afterGetGame = {
+            fixtures.gameRepo.afterGetGame = null
+            fixtures.gameRepo.updateGame(gameId) { game -> game!!.copy(forcedAutoPlayPlayerIds = setOf(playerId)) to Unit }
+        }
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+
+        assertEquals(Outcome.Error(GameError.ForcedAutoPlayActive(playerId, gameId)), result.outcome)
+        assertFalse(result.accepted)
+        val current = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(seeded.tableState, current.tableState)
+        assertEquals(setOf(playerId), current.forcedAutoPlayPlayerIds)
+    }
+
+    /**
+     * 玩家看到的決策在命令寫入之前已改變（例如同一場的局面已往下走、改為排定換局）時，命令不執行：
+     *
+     * - 送出前、命令之前的每一次讀取之後、第一筆寫入的交易內改變，都回報沒有生效的局面已被取代，不回報新局面不接受命令，銜接停止。
+     * - 對局維持改變後的樣子，命令沒有寫入。
+     * - 送出時場地已沒有對局，同樣回報局面已被取代。
+     */
+    @Test
+    fun `a player command for a decision that has changed is never applied`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val expected = assertNotNull(seeded.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+        val changed = seeded.copy(decisionRevision = seeded.decisionRevision + 1, pendingTransition = PendingGameTransition.AdvanceRound)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        val (commandWrite, readsBeforeWrite) = clean.locateCommandWrite { clean.coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected) }
+        assertTrue(readsBeforeWrite >= 2, "reads before write: $readsBeforeWrite")
+        val stale = GameCommandResult(outcome = Outcome.Error(GameError.Superseded(gameId)), applied = false, followUp = CommandFollowUp.Stopped)
+
+        for (readIndex in 0..readsBeforeWrite) {
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(if (readIndex == 0) changed else seeded)
+            var seen = 0
+            fixtures.gameRepo.afterGetGame = {
+                if (++seen == readIndex) {
+                    fixtures.gameRepo.afterGetGame = null
+                    fixtures.gameRepo.setGame(changed)
+                }
+            }
+
+            assertEquals(stale, fixtures.coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected), "read: $readIndex")
+
+            assertEquals(changed, fixtures.gameRepo.peekGame(gameId), "read: $readIndex")
+        }
+        val inTransaction = Fixtures()
+        inTransaction.gameRepo.setGame(seeded)
+        inTransaction.replaceBeforeWrite(commandWrite, changed)
+
+        assertEquals(stale, inTransaction.coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected))
+
+        assertEquals(changed, inTransaction.gameRepo.peekGame(gameId))
+        assertEquals(stale, Fixtures().coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected))
+    }
+
+    /** 命令寫入之前只有計時改變時，玩家看到的決策沒變，命令照常執行。 */
+    @Test
+    fun `a timer change before the write keeps the player's decision`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val expected = assertNotNull(seeded.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        val (commandWrite, _) = clean.locateCommandWrite { clean.coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected) }
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setGame(seeded)
+        fixtures.replaceBeforeWrite(commandWrite, seeded.copy(remainingReserveByPlayerId = seeded.remainingReserveByPlayerId.mapValues { it.value + 3.seconds }))
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected)
+
+        assertEquals(Outcome.Success(Unit), result.outcome)
+        assertTrue(result.completed)
+    }
+
+    /**
+     * 命令之前的拒絕（呈現忙碌、送出者在強制自動操作名單內）確定時，玩家看到的決策已改變，就回報局面已被取代，不回報原本的拒絕；
+     * 決策沒變時照常回報原本的拒絕。
+     */
+    @Test
+    fun `a rejection before the command reports a changed decision as stale`() = runTest {
+        val playerId = Uuid.random()
+        val ready = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(ready.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val cases = listOf(
+            Triple(ready, true, GameError.UnsupportedAction(gameId, playerId, "mahjongcraft:presentation_busy")),
+            Triple(forcedTurn(playerId), false, GameError.ForcedAutoPlayActive(playerId, gameId)),
+        )
+
+        cases.forEach { (seeded, busy, rejection) ->
+            val expected = assertNotNull(seeded.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+            listOf(false, true).forEach { changes ->
+                val fixtures = Fixtures()
+                fixtures.gameRepo.setGame(seeded)
+                fixtures.presentationBusyGate.setBusy(gameId, busy)
+                val changed = seeded.copy(decisionRevision = seeded.decisionRevision + 1)
+                if (changes) {
+                    fixtures.gameRepo.afterGetGame = {
+                        fixtures.gameRepo.afterGetGame = null
+                        fixtures.gameRepo.setGame(changed)
+                    }
+                }
+
+                val result = fixtures.coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected)
+
+                val reported = if (changes) GameError.Superseded(gameId) else rejection
+                assertEquals(Outcome.Error(reported), result.outcome, "rejection: $rejection, changes: $changes")
+                assertFalse(result.accepted)
+                assertEquals(if (changes) changed.tableState else seeded.tableState, fixtures.gameRepo.peekGame(gameId)?.tableState)
+            }
+        }
+    }
+
+    /**
+     * 命令沒有改變對局就回傳、這期間玩家看到的決策已改變時：
+     *
+     * - 合法成功或一般拒絕都改為沒有生效的局面已被取代。
+     * - 中止對局的回報照原樣回傳；契約矛盾與牌山摸完的回報照原本的方式處理，不改為局面已被取代。
+     * - 不帶決策時照原樣回傳。
+     */
+    @Test
+    fun `a command returning without a write rechecks the player's decision`() = runTest {
+        var changeGame: () -> Unit = {}
+        var outcome: Outcome<Unit, GameError> = Outcome.Success(Unit)
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { _, _, _ ->
+                        changeGame()
+                        outcome
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val expected = assertNotNull(seeded.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+        val changed = seeded.copy(decisionRevision = seeded.decisionRevision + 1)
+        changeGame = { fixtures.gameRepo.setGame(changed) }
+        val command = GameCommand.Extension(ScriptedCommand)
+        val aborted = GameError.MatchAborted(gameId, "test")
+        val cases = listOf(
+            Outcome.Success(Unit) to Outcome.Error(GameError.Superseded(gameId)),
+            Outcome.Error(GameError.UnsupportedAction(gameId, playerId)) to Outcome.Error(GameError.Superseded(gameId)),
+            Outcome.Error(aborted) to Outcome.Error(aborted),
+        )
+
+        cases.forEach { (returned, reported) ->
+            outcome = returned
+            fixtures.gameRepo.setGame(seeded)
+            val checked = fixtures.coordinator.dispatch(gameId, playerId, command, expectedDecision = expected)
+            fixtures.gameRepo.setGame(seeded)
+            val unchecked = fixtures.coordinator.dispatch(gameId, playerId, command)
+
+            assertEquals(reported, checked.outcome, "returned: $returned")
+            assertFalse(checked.accepted, "returned: $returned")
+            assertEquals(returned, unchecked.outcome, "returned: $returned")
+        }
+        val progress = listOf(
+            GameError.InvalidMatchProgression(gameId, "test contradiction"),
+            GameError.WallExhausted(gameId, RoundDecisionBasis.of(changed)),
+        )
+        progress.forEach { error ->
+            outcome = Outcome.Error(error)
+            fixtures.gameRepo.setGame(seeded)
+
+            val checked = fixtures.coordinator.dispatch(gameId, playerId, command, expectedDecision = expected)
+
+            assertNotEquals(illegal = Outcome.Error(GameError.Superseded(gameId)), actual = checked.outcome, message = "error: $error")
+        }
+    }
+
+    /** AI 命令先有一筆寫入生效、之後被規則拒絕時，不改送後備命令，也不當成契約矛盾中止，這一步以生效的寫入算作進展。 */
+    @Test
+    fun `a partially applied ai command does not fall back`() = runTest {
+        val strategy = FixedCommandStrategy(GameCommand.Extension(ScriptedCommand))
+        val fixtures = Fixtures(
+            extraStrategies = mapOf(FIXED_STRATEGY_KEY to strategy),
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_ROUND_SERIAL)
+                        Outcome.Error(GameError.NotPlayersTurn(playerId, gameId))
+                    },
+                )
+            },
+        )
+        val aiId = Uuid.random()
+        val seeded = fixtures.seedAiTurn(aiId = aiId, strategyKey = FIXED_STRATEGY_KEY)
+
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId), "the applied write is progress")
+
+        assertEquals(1, strategy.calls)
+        assertEquals(0, fixtures.abortCount)
+        val updated = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(seeded.tableState.roundSerial + 1, updated.tableState.roundSerial)
+        assertTrue(updated.tableState.players.first { it.id == aiId }.discardPile.entries.isEmpty(), "a fallback discard was sent")
+    }
+
+    /**
+     * 入口讀到對局之後、命令第一筆寫入之前，場地的對局被移除時，命令沒有生效，結果是局面已被取代，不是找不到對局。
+     * 對每一次寫入前的讀取各驗一次。
+     */
+    @Test
+    fun `a match removed before the command writes is superseded`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        // 命令的寫入生效之前的讀取次數：讀到時手上還有剛摸的牌。
+        var readsBeforeWrite = 0
+        clean.gameRepo.afterGetGame = {
+            val hand = clean.gameRepo.peekGame(gameId)?.tableState?.players?.first { it.id == playerId }?.hand
+            if (hand?.lastDrawn != null) readsBeforeWrite = clean.gameRepo.getGameCallCount
+        }
+        assertTrue(clean.coordinator.dispatch(gameId, playerId, discard).completed)
+        assertTrue(readsBeforeWrite >= 2, "reads before the write: $readsBeforeWrite")
+
+        for (removeAfterRead in 1..readsBeforeWrite) {
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(seeded)
+            fixtures.gameRepo.afterGetGame = {
+                if (fixtures.gameRepo.getGameCallCount == removeAfterRead) fixtures.gameRepo.removeGame(gameId)
+            }
+
+            val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+
+            assertEquals(
+                expected = GameCommandResult(Outcome.Error(GameError.Superseded(gameId)), applied = false, followUp = CommandFollowUp.Stopped),
+                actual = result,
+                message = "removed after read $removeAfterRead",
+            )
+            assertNull(fixtures.gameRepo.peekGame(gameId), "removed after read $removeAfterRead")
+        }
+    }
+
+    /**
+     * 命令之前就被拒絕（決策暫停、送出者在強制自動操作名單內）時，入口讀取之後的任何一次讀取、或命令前的計時校正寫入之後，
+     * 場地的對局被移除，結果都是局面已被取代，不是一般的拒絕。
+     */
+    @Test
+    fun `a match removed before an early rejection is superseded`() = runTest {
+        val playerId = Uuid.random()
+        val turn = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(turn.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val entries = listOf(
+            Triple("busy", turn, GameError.UnsupportedAction::class),
+            Triple("forced", turn.copy(forcedAutoPlayPlayerIds = setOf(playerId)), GameError.ForcedAutoPlayActive::class),
+        )
+
+        for ((name, seeded, rejection) in entries) {
+            fun fixturesFor(): Fixtures = Fixtures().also { fixtures ->
+                fixtures.gameRepo.setGame(seeded)
+                if (name == "busy") fixtures.presentationBusyGate.setBusy(gameId, true)
+            }
+            val clean = fixturesFor()
+            assertEquals(rejection, assertIs<Outcome.Error<GameError>>(clean.coordinator.dispatch(gameId, playerId, discard).outcome).error::class, name)
+            val reads = clean.gameRepo.getGameCallCount
+            assertTrue(reads >= 2, "$name reads: $reads")
+
+            for (removeAfterRead in 1 until reads) {
+                val fixtures = fixturesFor()
+                fixtures.gameRepo.afterGetGame = {
+                    if (fixtures.gameRepo.getGameCallCount == removeAfterRead) fixtures.gameRepo.removeGame(gameId)
+                }
+
+                val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+
+                assertEquals(
+                    expected = GameCommandResult(Outcome.Error(GameError.Superseded(gameId)), applied = false, followUp = CommandFollowUp.Stopped),
+                    actual = result,
+                    message = "$name removed after read $removeAfterRead",
+                )
+            }
+
+            // 命令前的計時校正寫入之後才移除。
+            val afterTimerWrite = fixturesFor()
+            var removed = false
+            afterTimerWrite.gameRepo.afterUpdateGame = {
+                afterTimerWrite.gameRepo.afterUpdateGame = null
+                afterTimerWrite.gameRepo.removeGame(gameId)
+                removed = true
+            }
+            val result = afterTimerWrite.coordinator.dispatch(gameId, playerId, discard)
+            // 決策暫停而沒有計時中的決策時，校正只讀不寫。
+            if (name == "forced") assertTrue(removed, "the timer reconcile should write")
+            if (removed) {
+                assertEquals(Outcome.Error(GameError.Superseded(gameId)), result.outcome, "$name removed after the timer write")
+            }
+        }
+    }
+
+    /**
+     * 沒有寫入的命令執行期間場地換上新的一場時，命令讀到的是原來那一場，回傳之後結果照常回報（已接受、沒有生效），
+     * 新的一場不被寫入。
+     */
+    @Test
+    fun `a match replaced while a command without writes runs keeps its result`() = runTest {
+        lateinit var fixtures: Fixtures
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val replacement = seeded.copy(matchId = Uuid.random())
+        var writesAtReplacement = -1
+        fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { _, _, _ ->
+                        fixtures.gameRepo.setGame(replacement)
+                        writesAtReplacement = fixtures.gameRepo.writeCount
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+        )
+        fixtures.gameRepo.setGame(seeded)
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertEquals(Outcome.Success(Unit), result.outcome)
+        assertTrue(result.accepted && !result.applied, "result: $result")
+        assertEquals(replacement, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(writesAtReplacement, fixtures.gameRepo.writeCount)
+    }
+
+    /**
+     * 建立先寫入一筆結束本局的桌況、再回報 [error] 的處理器。[error] 收到寫入前的對局。
+     *
+     * @param error 由寫入前的對局算出要回報的錯誤。
+     * @return 處理器定義。
+     */
+    private fun concludingHandler(error: (Game) -> GameError) = scriptedHandler { context, gameId, playerId ->
+        var before: Game? = null
+        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game ->
+            before = game
+            Outcome.Success(game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))))
+        }
+        Outcome.Error(error(checkNotNull(before)))
+    }
+
+    /**
+     * 命令先寫入結束本局、再以寫入前的局面回報牌山摸完時，牌山摸完的依據已過期，但這次寫入登記的本局收尾照常接續，排定換局。
+     * 結果保留牌山摸完，已生效，銜接停止；平台代真人送出時同樣保留這個結果，不當成過期。
+     */
+    @Test
+    fun `a wall exhaustion after a concluding write still follows the conclusion`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0))
+        val wallExhausted = { game: Game -> GameError.WallExhausted(game.id, RoundDecisionBasis.of(game)) }
+
+        for (onBehalf in listOf(false, true)) {
+            val fixtures = Fixtures(extraCommandHandlers = { registry -> registry.register(definition = concludingHandler(wallExhausted)) })
+            fixtures.gameRepo.setGame(seeded)
+            val command = GameCommand.Extension(ScriptedCommand)
+
+            val result = if (onBehalf) {
+                fixtures.coordinator.dispatchOnBehalf(gameId, playerId, command, expectedGame = seeded)
+            } else {
+                fixtures.coordinator.dispatch(gameId, playerId, command)
+            }
+
+            assertEquals(
+                expected = GameCommandResult(Outcome.Error(wallExhausted(seeded)), applied = true, followUp = CommandFollowUp.Stopped),
+                actual = result,
+                message = "on behalf: $onBehalf",
+            )
+            assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.peekGame(gameId)?.pendingTransition, "on behalf: $onBehalf")
+            assertEquals(0, fixtures.abortCount)
+        }
+    }
+
+    /** 命令先寫入結束本局、再回報契約矛盾時，不接續這次寫入登記的本局收尾；中止依據已過期，對局保留待完成的收尾。 */
+    @Test
+    fun `a progression contradiction after a concluding write is not followed`() = runTest {
+        val playerId = Uuid.random()
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(definition = concludingHandler { game -> GameError.InvalidMatchProgression(game.id, "test contradiction") })
+            },
+        )
+        fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertEquals(GameCommandResult(Outcome.Error(GameError.GameNotFound(gameId)), applied = true, followUp = CommandFollowUp.Stopped), result)
+        assertIs<PendingGameTransition.ConcludeRound>(fixtures.gameRepo.peekGame(gameId)?.pendingTransition)
+        assertNull(fixtures.abortReason)
+    }
+
+    /**
+     * AI 命令合法成功、沒有任何寫入時，這一步停止、不算進展，即使命令之後的計時校正寫入了對局（例如暫停計時時保存剩餘時間）。
+     */
+    @Test
+    fun `an ai command without writes stops the step`() = runTest {
+        lateinit var fixtures: Fixtures
+        var returned = false
+        val strategy = FixedCommandStrategy(GameCommand.Extension(ScriptedCommand))
+        fixtures = Fixtures(
+            extraStrategies = mapOf(FIXED_STRATEGY_KEY to strategy),
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { _, _, _ ->
+                        returned = true
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+        )
+        val aiId = Uuid.random()
+        fixtures.seedAiTurn(aiId = aiId, strategyKey = FIXED_STRATEGY_KEY)
+        // 命令回傳之後的第二次讀取在命令後的計時校正內。
+        var readsAfterReturn = 0
+        var timerWritten = false
+        fixtures.gameRepo.afterGetGame = {
+            if (returned && ++readsAfterReturn == 2) {
+                fixtures.gameRepo.afterGetGame = null
+                fixtures.gameRepo.updateGame(gameId) { game ->
+                    game!!.copy(remainingReserveByPlayerId = game.remainingReserveByPlayerId + (aiId to 1.seconds)) to Unit
+                }
+                timerWritten = true
+            }
+        }
+
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        assertTrue(timerWritten)
+        assertEquals(1, strategy.calls)
+        assertEquals(0, fixtures.abortCount)
+    }
+
+    /** 沒有寫入的合法成功回傳之後、命令後的收尾期間被取消時，呼叫端仍能從接受紀錄看到命令已成功。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a command without writes cancelled after it returns stays accepted`() = runTest {
+        var returned = false
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { _, _, _ ->
+                        returned = true
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+        var suspended = false
+        fixtures.gameRepo.afterGetGame = {
+            if (returned) {
+                suspended = true
+                awaitCancellation()
+            }
+        }
+        val adoption = CommandAdoption()
+
+        val job = launch { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = adoption) }
+        runCurrent()
+        assertTrue(suspended, "the command never reached a read after returning")
+        job.cancelAndJoin()
+
+        assertTrue(adoption.succeeded && adoption.accepted && !adoption.applied)
     }
 
     /**
@@ -3643,6 +4530,39 @@ class GameFlowCoordinatorTest {
     }
 
     /**
+     * 建立輪到 [playerId] 摸牌、在代打名單內的對局，另一位玩家是真人。
+     *
+     * @param playerId 代打的玩家。
+     * @return 對局。
+     */
+    private fun forcedDraw(playerId: Uuid): Game = Game(
+        tableState = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(
+                FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
+                FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH),
+            ),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            tileWall = TileWall(listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East), FakeIdentifiedTileFactory.create(Tile.Honor.South))),
+            currentPlayerIndex = 0,
+        ),
+        flowConfig = GameFlowConfig(),
+        forcedAutoPlayPlayerIds = setOf(playerId),
+        matchSeed = testMatchSeed(0),
+    )
+
+    /**
+     * 記下之後每一筆經 [FakeGameRepository.updateGameConcluding] 的寫入完成後的對局。
+     *
+     * @return 依序記下的對局。
+     */
+    private fun Fixtures.recordWrites(): List<Game> {
+        val writes = mutableListOf<Game>()
+        gameRepo.afterUpdateGame = { gameRepo.peekGame(gameId)?.let(writes::add) }
+        return writes
+    }
+
+    /**
      * 建立輪到 [playerId] 打牌、在代打名單內的對局，另一位玩家是真人。
      *
      * @param playerId 代打的玩家。
@@ -3859,7 +4779,7 @@ class GameFlowCoordinatorTest {
             gameId = gameId,
             playerId = humanId,
             command = GameCommand.SubmitRuleDecision(assertNotNull(waitingGame.pendingRuleDecision).id, RuleDecisionSubmission.Confirmed),
-        )
+        ).outcome
         assertTrue(humanResult is Outcome.Success)
         fixtures.coordinator.driveAutomatedPlayers(gameId)
 
@@ -4139,7 +5059,7 @@ class GameFlowCoordinatorTest {
         val step = async { fixtures.coordinator.advanceAutomatedPlayerStep(gameId) }
         runCurrent()
         assertTrue(strategy.entered.isCompleted)
-        val human = fixtures.coordinator.dispatch(gameId, humanId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed))
+        val human = fixtures.coordinator.dispatch(gameId, humanId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome
         val otherTable = fixtures.coordinator.advanceAutomatedPlayerStep(otherGameId)
         strategy.release.complete(Unit)
 
@@ -4311,7 +5231,7 @@ class GameFlowCoordinatorTest {
         val waiting = fixtures.awaitContinuation(seeded.copy(pendingRuleDecision = window), claimed = false)
         val submit = GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)
 
-        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, humanId)), fixtures.coordinator.dispatch(gameId, humanId, submit))
+        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, humanId)), fixtures.coordinator.dispatch(gameId, humanId, submit).outcome)
         assertEquals(waiting, fixtures.gameRepo.getGame(gameId))
 
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
@@ -4319,7 +5239,7 @@ class GameFlowCoordinatorTest {
         assertNull(ended.pendingTransition)
         assertEquals(window, ended.pendingRuleDecision)
         assertEquals(waiting.tableState, ended.tableState)
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, humanId, submit))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, humanId, submit).outcome)
         assertEquals(0, fixtures.abortCount)
     }
 
@@ -4354,17 +5274,17 @@ class GameFlowCoordinatorTest {
                     resume.await()
                 }
             }
-            val tsumo = async { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo) }
+            val tsumo = async { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo).outcome }
             val waiting = paused.await()
             val window = waiting.pendingRuleDecision
 
             assertTrue(fixtures.presentationPublisher.getPublishedWinPresentations(gameId).isEmpty())
             if (window != null) {
                 val submit = GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)
-                assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, winnerId)), fixtures.coordinator.dispatch(gameId, winnerId, submit))
+                assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, winnerId)), fixtures.coordinator.dispatch(gameId, winnerId, submit).outcome)
             } else {
-                assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, otherId)), fixtures.coordinator.dispatch(gameId, otherId, GameCommand.Draw))
-                assertNull(fixtures.coordinator.dispatchOnBehalf(gameId, otherId, GameCommand.Draw, expectedGame = waiting))
+                assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, otherId)), fixtures.coordinator.dispatch(gameId, otherId, GameCommand.Draw).outcome)
+                assertNull(fixtures.coordinator.dispatchOnBehalf(gameId, otherId, GameCommand.Draw, expectedGame = waiting)?.outcome)
             }
             assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
             assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
@@ -4378,9 +5298,9 @@ class GameFlowCoordinatorTest {
             assertEquals(1, fixtures.presentationPublisher.getPublishedWinPresentations(gameId).size)
             if (window != null) {
                 val submit = GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)
-                assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, winnerId, submit))
+                assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, winnerId, submit).outcome)
             } else {
-                assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, otherId, GameCommand.Draw, expectedGame = continued))
+                assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, otherId, GameCommand.Draw, expectedGame = continued)?.outcome)
             }
         }
     }
@@ -4402,10 +5322,10 @@ class GameFlowCoordinatorTest {
         val changed = decidedOn.copy(automaticControlRevision = decidedOn.automaticControlRevision + 1)
         fixtures.gameRepo.setGame(changed)
 
-        assertNull(fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = decidedOn))
+        assertNull(fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = decidedOn)?.outcome)
         assertEquals(changed, fixtures.gameRepo.getGame(gameId))
 
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = changed))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = changed)?.outcome)
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
         assertEquals(RoundPlayerActivity(), fixtures.gameRepo.getGame(gameId)?.roundActivity)
     }
@@ -4427,12 +5347,12 @@ class GameFlowCoordinatorTest {
         )
         val decidedOn = assertNotNull(fixtures.gameRepo.getGame(gameId))
 
-        assertNull(fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = decidedOn))
+        assertNull(fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = decidedOn)?.outcome)
         assertNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
 
         online = true
         val reread = assertNotNull(fixtures.gameRepo.getGame(gameId))
-        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = reread))
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expectedGame = reread)?.outcome)
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
     }
 
@@ -4573,7 +5493,7 @@ class GameFlowCoordinatorTest {
             var atWrite: Int? = null
             fixtures.gameRepo.afterGetGame = { reads++ }
             fixtures.gameRepo.afterUpdateGame = { if (atWrite == null && fixtures.gameRepo.peekGame(gameId)?.tableState != seeded.tableState) atWrite = reads }
-            assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw))
+            assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome)
             checkNotNull(atWrite)
         }
         for (readsBeforeChange in 1..readsBeforeWrite) {
@@ -4587,7 +5507,7 @@ class GameFlowCoordinatorTest {
 
             assertEquals(
                 expected = Outcome.Error(GameError.UnsupportedAction(gameId, playerId)),
-                actual = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw),
+                actual = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome,
                 message = "reads before change: $readsBeforeChange",
             )
             assertEquals(waiting, fixtures.gameRepo.getGame(gameId), "reads before change: $readsBeforeChange")
@@ -4677,7 +5597,7 @@ class GameFlowCoordinatorTest {
         reports.forEach { error ->
             report = { error }
 
-            assertEquals(Outcome.Error(error), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ReportingCommand)), "$error")
+            assertEquals(Outcome.Error(error), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ReportingCommand)).outcome, "$error")
 
             assertEquals(ownGame, fixtures.gameRepo.getGame(gameId), "$error")
             assertEquals(otherGame, fixtures.gameRepo.getGame(otherGame.id), "$error")
@@ -4724,7 +5644,7 @@ class GameFlowCoordinatorTest {
             }
         }
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
 
         val published = assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
         assertEquals(checkNotNull(changedScore), published.players.single { it.ranking.playerId == playerId }.ranking.previousScore)
@@ -4748,7 +5668,7 @@ class GameFlowCoordinatorTest {
             }
         }
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
 
         assertEquals(checkNotNull(changed), fixtures.gameRepo.getGame(gameId))
         assertEquals(0, settlementCalls)
@@ -4790,7 +5710,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, fixtures.abortCount)
     }
 
-    /** 驗證反應完成後的規則專屬結果解析失敗時，以回報時的局面中止這一場，命令收到中止的錯誤。 */
+    /** 驗證反應完成後的規則專屬結果解析失敗時，以回報時的局面中止這一場，命令保留牌山摸完的回報，銜接回報中止。 */
     @Test
     fun `a failing special outcome resolver aborts the match`() = runTest {
         val resolvers = PostReactionRoundOutcomeResolverRegistry().apply {
@@ -4811,7 +5731,8 @@ class GameFlowCoordinatorTest {
 
         val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
 
-        assertEquals(Outcome.Error(GameError.MatchAborted(gameId, GameAbortReasonIds.RULE_EXECUTION_FAILED)), result)
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(result.outcome).error)
+        assertEquals(CommandFollowUp.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result.followUp)
         assertEquals(GameAbortReasonIds.RULE_EXECUTION_FAILED, fixtures.abortReason)
     }
 
@@ -4828,7 +5749,7 @@ class GameFlowCoordinatorTest {
         fixtures.gameRepo.setGame(game)
         val stale = RoundDecisionBasis.of(game).copy(decisionRevision = 3L)
 
-        assertEquals(Outcome.Error(GameError.WallExhausted(gameId, stale)), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ReportingCommand)))
+        assertEquals(Outcome.Error(GameError.WallExhausted(gameId, stale)), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ReportingCommand)).outcome)
 
         assertEquals(game, fixtures.gameRepo.getGame(gameId))
         assertEquals(0, fixtures.abortCount)
@@ -4873,13 +5794,48 @@ class GameFlowCoordinatorTest {
             }
         }
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
 
         assertEquals(checkNotNull(changed.value), fixtures.gameRepo.getGame(gameId))
         assertEquals(0, settlementCalls)
         assertEquals(0, fixtures.abortCount)
         assertFalse(fixtures.presentationPublisher.isRoundConclusionReserved(gameId))
         assertEquals(checksAtChange, gate.busyChecks, "No timer reconcile should follow.")
+    }
+
+    /**
+     * 驗證命令回報牌山摸完之後，銜接中止這一場時，命令保留牌山摸完的回報，中止記在銜接：
+     *
+     * - 排定一般流局結算的寫入違反規則契約。
+     * - 本局結算後的規則選擇開窗時規則程式失敗。
+     */
+    @Test
+    fun `a follow up abort keeps the command result`() = runTest {
+        val thrown = Fixtures()
+        val playerId = Uuid.random()
+        thrown.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
+        thrown.gameRepo.afterUpdateGame = {
+            if (thrown.gameRepo.peekGame(gameId)?.pendingTransition == PendingGameTransition.SettleExhaustiveDraw) {
+                thrown.gameRepo.afterUpdateGame = null
+                throw RuleContractViolationException(reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED, diagnostic = "test follow up violation")
+                    .also { it.attributeToRule(thrown.gameRepo.getGameVersioned(gameId)) }
+            }
+        }
+
+        val aborted = thrown.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(aborted.outcome).error)
+        assertEquals(CommandFollowUp.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), aborted.followUp)
+        assertEquals(1, thrown.abortCount)
+
+        val fixtures = Fixtures(ruleDecisionResolvers = failingRoundEndWindow {})
+        fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+
+        assertIs<GameError.WallExhausted>(assertIs<Outcome.Error<GameError>>(result.outcome).error)
+        assertEquals(CommandFollowUp.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result.followUp)
+        assertEquals(GameAbortReasonIds.RULE_EXECUTION_FAILED, fixtures.abortReason)
     }
 
     /**
@@ -4901,7 +5857,7 @@ class GameFlowCoordinatorTest {
             checksAtChange = gate.busyChecks
         }
 
-        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
 
         assertEquals(checkNotNull(changed), fixtures.gameRepo.getGame(gameId))
         assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
@@ -5328,6 +6284,37 @@ class GameFlowCoordinatorTest {
     }
 
     /**
+     * 場地目前的對局正在等 [playerId] 做的決策。
+     *
+     * @param playerId 玩家。
+     * @return 決策。沒有對局或沒有在等他時為 null。
+     */
+    private suspend fun Fixtures.decisionOf(playerId: Uuid): PlayerDecisionIdentity? = gameRepo.getGame(gameId)?.playerDecisionIdentity(playerId, PlayerActionContextResolver())
+
+    /**
+     * 執行 [dispatch]，找出第一筆讓桌況改變的權威寫入，也就是命令本身的寫入。之前的寫入（例如計時校正）不改變桌況。
+     *
+     * @param dispatch 送出命令，必須成功。
+     * @return 這筆寫入從 1 起算的序號，以及它開始之前讀取對局的次數。
+     */
+    private suspend fun Fixtures.locateCommandWrite(dispatch: suspend () -> GameCommandResult): Pair<Int, Int> {
+        val seededTable = checkNotNull(gameRepo.peekGame(gameId)).tableState
+        val readsAtStart = gameRepo.getGameCallCount
+        val readsAtWrites = mutableListOf<Int>()
+        val tablesBeforeWrites = mutableListOf<TableState?>()
+        gameRepo.beforeWrite = {
+            readsAtWrites += gameRepo.getGameCallCount - readsAtStart
+            tablesBeforeWrites += gameRepo.peekGame(gameId)?.tableState
+        }
+        assertEquals(Outcome.Success(Unit), dispatch().outcome)
+        gameRepo.beforeWrite = null
+        val tablesAfterWrites = tablesBeforeWrites.drop(1) + gameRepo.peekGame(gameId)?.tableState
+        val index = tablesAfterWrites.indexOfFirst { it != seededTable }
+        check(index >= 0) { "The command never changed the table." }
+        return (index + 1) to readsAtWrites[index]
+    }
+
+    /**
      * 在第 [writeIndex] 筆權威寫入開始、讀取對局之前，把場地換成 [replacement]。
      *
      * @param writeIndex 從 1 起算的寫入序號。
@@ -5632,6 +6619,27 @@ class GameFlowCoordinatorTest {
         }
     }
 
+    /** 由測試指定執行內容的擴充命令。 */
+    private data object ScriptedCommand : ExtensionGameCommand
+
+    /**
+     * 建立 [ScriptedCommand] 的處理器。
+     *
+     * @param run 以擴充命令的流程服務、對局與玩家執行命令。
+     * @return 處理器定義。
+     */
+    private fun scriptedHandler(
+        run: suspend (context: ExtensionGameCommandContext, gameId: Uuid, playerId: Uuid) -> Outcome<Unit, GameError>,
+    ) = ExtensionGameCommandHandlerDefinition(ScriptedCommand::class) { context ->
+        object : ExtensionGameCommandHandler<ScriptedCommand> {
+            override suspend fun execute(
+                gameId: Uuid,
+                playerId: Uuid,
+                command: ScriptedCommand,
+            ): Outcome<Unit, GameError> = run(context, gameId, playerId)
+        }
+    }
+
     /** 不寫入、只回報指定錯誤的測試用擴充命令。 */
     private data object ReportingCommand : ExtensionGameCommand
 
@@ -5912,6 +6920,12 @@ class GameFlowCoordinatorTest {
 
         /** [FixedCommandStrategy] 的策略 key。 */
         const val FIXED_STRATEGY_KEY = "test:fixed_command"
+
+        /** 把連莊數加一的寫入，同一局內一筆會生效的寫入。 */
+        val NEXT_COMBO: (Game) -> Outcome<TableState, GameError> = { game -> Outcome.Success(game.tableState.copy(comboCount = game.tableState.comboCount + 1)) }
+
+        /** 把局序加一的寫入，測試用的一筆會生效的寫入。 */
+        val NEXT_ROUND_SERIAL: (Game) -> Outcome<TableState, GameError> = { game -> Outcome.Success(game.tableState.copy(roundSerial = game.tableState.roundSerial + 1)) }
 
         /** [CancellingStrategy] 的策略識別碼。 */
         const val CANCELLING_STRATEGY_KEY = "test:cancelling"

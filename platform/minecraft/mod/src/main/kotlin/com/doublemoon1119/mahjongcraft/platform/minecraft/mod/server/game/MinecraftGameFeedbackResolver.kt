@@ -15,6 +15,7 @@ internal object MinecraftGameFeedbackResolver {
     fun actionError(error: GameError, ruleModuleId: String?): MinecraftPlayerFeedback = when (error) {
         is GameError.MatchAborted -> MinecraftPlayerFeedback.MatchAborted(error.reasonId)
         is GameError.GameNotFound, is GameError.PlayerNotInGame -> MinecraftPlayerFeedback.PlayerNotInGame
+        is GameError.Superseded -> MinecraftPlayerFeedback.TableChanged
         is GameError.ForcedAutoPlayActive -> MinecraftPlayerFeedback.ForcedAutoPlayActive
         is GameError.NotPlayersTurn -> MinecraftPlayerFeedback.NotYourTurn
         is GameError.IllegalAction -> MinecraftPlayerFeedback.IllegalGameAction

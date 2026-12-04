@@ -1,9 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -11,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.vocabularyActionId
@@ -46,6 +49,9 @@ class PlayerDecisionPromptFactory(
     private val aiDisplayNames: ServerAiPlayerDisplayNameResolver,
     private val visibilityPolicy: GameVisibilityPolicy,
 ) {
+    /** 依桌況解析操作權，用來取得玩家目前的決策。 */
+    private val actionContexts = PlayerActionContextResolver()
+
     /**
      * 建立目前決策的私人 prompt。遊戲或玩家已失效時回傳 null。
      *
@@ -56,11 +62,25 @@ class PlayerDecisionPromptFactory(
      */
     suspend fun create(gameId: Uuid, playerId: Uuid, phase: PlayerDecisionPhase): PlayerDecisionPromptDto? {
         val game = gameRepository.getGame(gameId) ?: return null
+        return resolve(game, playerId)?.takeIf { it.decision.phase == phase }?.prompt
+    }
+
+    /**
+     * 只依 [game] 建立目前決策的私人 prompt，並附上它所屬的決策與合法動作，不再讀取權威狀態。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId prompt 接收玩家識別碼。
+     * @return prompt 與它所屬的決策。對局沒有在等這位玩家做決策時為 null。
+     */
+    internal fun resolve(game: Game, playerId: Uuid): ResolvedDecisionPrompt? {
+        val gameId = game.id
+        val identity = game.playerDecisionIdentity(playerId, actionContexts) ?: return null
+        val phase = identity.phase
         val state = game.tableState
         val player = state.players.firstOrNull { it.id == playerId } ?: return null
         val module = moduleRegistry.getModule(state.config)
         val tileOrder = module.tileOrder
-        val resolvedCandidates = candidateResolver.resolveActionCandidates(gameId, playerId) ?: return null
+        val resolvedCandidates = candidateResolver.resolveActionCandidates(game, playerId) ?: return null
         val actions = resolvedCandidates.actions
         val reactedTile = state.reactedTile()
         val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id } + listOfNotNull(reactedTile?.id))
@@ -81,14 +101,13 @@ class PlayerDecisionPromptFactory(
             emptyList()
         }
         val trigger = state.triggerContext(playerId)
-        return PlayerDecisionPromptDto(
+        val prompt = PlayerDecisionPromptDto(
             ruleModuleId = resolvedCandidates.ruleModuleId,
             decisionKey = buildPlayerDecisionKey(
                 gameId = gameId,
                 playerId = playerId,
-                phase = phase,
+                decision = identity,
                 ruleDecision = ruleDecision,
-                reference = decisionReference(phase, state, player, game.pendingRuleDecision?.id),
                 actionIdentity = if (phase == PlayerDecisionPhase.OWN_TURN) actions.decisionIdentity() else null,
             ),
             actions = actions.map { candidate ->
@@ -101,7 +120,7 @@ class PlayerDecisionPromptFactory(
                 )
                 val requirement = candidate.tileSelectionRequirement
                 val selectionTiles = requirement?.let {
-                    candidateResolver.listTileSelectionCandidates(playerId, candidate)
+                    candidateResolver.listTileSelectionCandidates(game, playerId, candidate)
                 }.orEmpty()
                 val actionAnalyses = if (phase == PlayerDecisionPhase.OWN_TURN && requirement != null) {
                     candidate.discardAnalyses.map(analysisDtoMapper::toDto)
@@ -142,56 +161,51 @@ class PlayerDecisionPromptFactory(
             ruleDecision = ruleDecision,
             discardAnalyses = analyses,
         )
+        return ResolvedDecisionPrompt(prompt = prompt, decision = identity, actions = actions)
     }
 }
 
 /**
- * 區分同一階段前後兩次決策的參考狀態。
+ * 依同一次讀到的對局建立的 prompt。
  *
- * - 自己回合：摸到的牌，沒有摸牌時為最後一個動作。
- * - 捨牌反應與搶和反應：反應視窗的識別碼。同一張牌先後開啟的視窗也會不同。
- * - 規則選擇：規則選擇視窗的識別碼。
- *
- * @param phase 目前決策階段。
- * @param state 目前的權威桌況。
- * @param player 接收決策的玩家。
- * @param ruleDecisionId 目前規則選擇視窗的識別碼。沒有時為 null。
- * @return 參考狀態。
+ * @property prompt 送給玩家的 prompt。
+ * @property decision prompt 所屬的決策，也編進 [PlayerDecisionPromptDto.decisionKey]。
+ * @property actions prompt 列出的合法動作。
  */
-internal fun decisionReference(
-    phase: PlayerDecisionPhase,
-    state: TableState,
-    player: MahjongPlayer,
-    ruleDecisionId: Uuid?,
-): Any? = when (phase) {
-    PlayerDecisionPhase.OWN_TURN -> player.hand.lastDrawn?.id ?: player.actionHistory.lastOrNull()?.hashCode()
-    PlayerDecisionPhase.DISCARD_REACTION -> state.pendingReaction?.id
-    PlayerDecisionPhase.ROBBING_REACTION -> state.pendingRobbingReaction?.id
-    PlayerDecisionPhase.RULE_DECISION,
-    PlayerDecisionPhase.RULE_ACTION,
-    -> ruleDecisionId
-}
+internal data class ResolvedDecisionPrompt(
+    val prompt: PlayerDecisionPromptDto,
+    val decision: PlayerDecisionIdentity,
+    val actions: List<GameActionCandidate>,
+)
 
 /**
- * 組合不依同步時間變化的決策識別碼。
+ * 組合不依同步時間變化的決策識別碼。決策（場次、局序、開局世代、種類與回應機會或自己回合的修訂）不同時一定不同。
  *
- * @param gameId 對局識別碼。
+ * @param gameId 場地識別碼。
  * @param playerId prompt 接收玩家識別碼。
- * @param phase 決策階段。
+ * @param decision prompt 所屬的決策。
  * @param ruleDecision 目前受控的規則選擇輸入 prompt。
- * @param reference 用來區分目前決策的參考狀態。
  * @param actionIdentity 目前合法動作候選的穩定識別片段。非自己回合時為 null。
  * @return 由上述狀態組成的穩定識別字串。
  */
 internal fun buildPlayerDecisionKey(
     gameId: Uuid,
     playerId: Uuid,
-    phase: PlayerDecisionPhase,
+    decision: PlayerDecisionIdentity,
     ruleDecision: RuleDecisionPromptDto?,
-    reference: Any?,
     actionIdentity: String?,
 ): String {
-    val base = listOf(gameId, playerId, phase, reference, ruleDecision?.hashCode())
+    val base = listOf(
+        gameId,
+        playerId,
+        decision.matchId,
+        decision.roundSerial,
+        decision.openingGeneration,
+        decision.phase,
+        decision.occasionId,
+        decision.ownTurnRevision,
+        ruleDecision?.hashCode(),
+    )
     return (base + listOfNotNull(actionIdentity?.let(::decisionIdentityFingerprint))).joinToString(":")
 }
 

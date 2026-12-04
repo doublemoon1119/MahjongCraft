@@ -34,9 +34,8 @@ internal sealed interface PreparedStep : PreparationResult {
      *
      * @property request 擷取的請求。
      * @property input 擷取時讀到的對局與版本，計算失敗時的中止依據。
-     * @property stepBefore 初次校正計時後的遊戲，用來辨認提交後要記錄的同一局。
      */
-    data class Compute(val request: AutomatedDecisionRequest, val input: VersionedGame, val stepBefore: Game) : PreparedStep
+    data class Compute(val request: AutomatedDecisionRequest, val input: VersionedGame) : PreparedStep
 }
 
 /**
@@ -131,6 +130,10 @@ internal data class AutomatedStepOutcome(val lastReceipt: VenueCommitReceipt?, v
  * 送出一筆自動決策的結果。
  *
  * @property result 命令或一次合法後備的結果，計時已依它調整。
- * @property stopped 這一步要停止：命令或後備的結果要求停止，或命令已套用但接續的本局收尾已過期。
+ * @property applied 命令或後備是否有改變對局的寫入已生效。
+ * @property stopped 這一步要停止：命令或後備的結果要求停止，或命令之後的系統銜接沒有完成（過期或中止）。
  */
-internal data class SubmittedDecision(val result: Outcome<Unit, GameError>, val stopped: Boolean)
+internal data class SubmittedDecision(val result: Outcome<Unit, GameError>, val applied: Boolean, val stopped: Boolean) {
+    /** 是否完成了玩家的這次決策：已有生效的寫入，而且結果成功。 */
+    val completed: Boolean get() = applied && result is Outcome.Success
+}

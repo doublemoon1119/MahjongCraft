@@ -904,6 +904,7 @@
   "mahjongcraft.message.start_blocked_offline_players": "Cannot start: offline: %s",
   "mahjongcraft.message.start_blocked_table_space": "Blocks above the table are in the way of the tiles; clear the highlighted spaces before starting",
   "mahjongcraft.message.table_animation_busy": "The table is playing an animation, please wait a moment",
+  "mahjongcraft.message.table_changed": "The table has changed, please try again",
   "mahjongcraft.message.table_not_reachable": "That table does not exist or is out of reach",
   "mahjongcraft.message.table_rule_props_unavailable": "Rule markers on the table (such as bonus tiles, tokens or scoring sticks) could not be displayed. The match can continue. See the server log for details.",
   "mahjongcraft.message.target_not_ai": "That player is not an AI player, cannot change its strategy",

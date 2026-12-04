@@ -5,20 +5,21 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CommandAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -133,28 +134,42 @@ class MahjongTableGameActionService(
                 }
                 return@launch
             }
-            val result = resolveFinalDecisionSubmission(
-                failurePolicy = failurePolicy,
-                onFailure = { throwable ->
-                    logger.error("Failed to process decision submission for player {}", playerId, throwable)
-                },
+            val adoption = CommandAdoption()
+            replyingAcceptedOnFailure(
+                isAccepted = { adoption.accepted },
+                replyAccepted = { replyToFinalSubmission(reply, selection, PlayerDecisionSubmissionResultKindDto.ACCEPTED) },
             ) {
-                processFinalSelection(playerId, selection)
+                val result = resolveFinalDecisionSubmission(
+                    failurePolicy = failurePolicy,
+                    isAccepted = { adoption.accepted },
+                    onFailure = { throwable ->
+                        logger.error("Failed to process decision submission for player {}", playerId, throwable)
+                    },
+                ) {
+                    processFinalSelection(playerId, selection, adoption)
+                }
+                replyToFinalSubmission(reply, selection, result)
             }
-            replyToFinalSubmission(reply, selection, result)
         }
     }
 
     /**
      * 完整驗證並執行一筆 final selection，所有正常拒絕路徑只回傳結果，不自行傳送 ACK。
      *
+     * 送到驗證時那份 prompt 所屬的場地，並附上它所屬的決策；對局已不在等這個決策時不執行，回覆過期，見 [GameFlowCoordinator.dispatch]。
+     *
+     * - ACTION：動作取自那份 prompt 列出的合法動作，命令依送出前再讀到、仍在等同一個決策的對局建立。
+     * - 規則選擇的三種提交：直接沿用那份 prompt 的規則視窗。
+     *
      * @param playerId 提交選擇的玩家識別碼。
      * @param selection HUD 傳來的最終決策選擇。
+     * @param adoption 這次提交的命令採用紀錄。
      * @return 可回覆給 client 的提交結果種類。
      */
     private suspend fun processFinalSelection(
         playerId: Uuid,
         selection: PlayerDecisionSelectionDto,
+        adoption: CommandAdoption,
     ): PlayerDecisionSubmissionResultKindDto {
         val resolved = resolveSelectionPrompt(playerId, selection)
             ?: return PlayerDecisionSubmissionResultKindDto.STALE
@@ -162,19 +177,24 @@ class MahjongTableGameActionService(
         // 規則選擇只提交到這份提示所屬的視窗；視窗已換掉時回報過期。
         suspend fun submitRuleDecision(submission: RuleDecisionSubmission): PlayerDecisionSubmissionResultKindDto {
             val windowId = resolved.ruleDecisionWindowId ?: return PlayerDecisionSubmissionResultKindDto.STALE
-            return execute(resolved.gameId, playerId, GameCommand.SubmitRuleDecision(windowId, submission))
+            return execute(resolved.gameId, playerId, GameCommand.SubmitRuleDecision(windowId, submission), adoption, resolved.decision)
         }
         return when (selection.kind) {
             PlayerDecisionSelectionKindDto.ACTION -> {
-                val candidate = candidateResolver.listActionCandidates(playerId)
-                    .firstOrNull { it.token == selection.token }
+                val candidate = resolved.actions.firstOrNull { it.token == selection.token }
                 val tileIds = selection.tileIds.map { serializedId ->
                     parseCanonicalUuidOrNull(serializedId)
                 }
                 if (candidate == null || tileIds.any { it == null }) {
                     PlayerDecisionSubmissionResultKindDto.REJECTED
                 } else {
-                    val actionResult = submitAction(playerId, candidate, tileIds.filterNotNull())
+                    val actionResult = submitAction(
+                        playerId = playerId,
+                        candidate = candidate,
+                        selectedTileIds = tileIds.filterNotNull(),
+                        adoption = adoption,
+                        decision = ActionDecision(resolved.gameId, resolved.decision),
+                    )
                     if (actionResult == PlayerDecisionSubmissionResultKindDto.ACCEPTED) {
                         presentationPublisher.publishTileSelectionEnded(resolved.gameId, playerId)
                     }
@@ -218,18 +238,17 @@ class MahjongTableGameActionService(
     ): ResolvedSelectionPrompt? {
         val gameId = parseCanonicalUuidOrNull(selection.gameId) ?: return null
         val game = gameRepository.getGame(gameId) ?: return null
-        val ruleDecision = game.pendingRuleDecision
-        val phase = game.decisionPhaseFor(playerId, actionContextResolver) ?: return null
-        val prompt = promptFactory.create(gameId, playerId, phase) ?: return null
-        return if (prompt.decisionKey == selection.decisionKey) {
-            ResolvedSelectionPrompt(
-                gameId = gameId,
-                prompt = prompt,
-                ruleDecisionWindowId = ruleDecision?.id.takeIf { phase == PlayerDecisionPhase.RULE_DECISION || phase == PlayerDecisionPhase.RULE_ACTION },
-            )
-        } else {
-            null
-        }
+        val resolved = promptFactory.resolve(game, playerId) ?: return null
+        if (resolved.prompt.decisionKey != selection.decisionKey) return null
+        val phase = resolved.decision.phase
+        val ruleDecision = phase == PlayerDecisionPhase.RULE_DECISION || phase == PlayerDecisionPhase.RULE_ACTION
+        return ResolvedSelectionPrompt(
+            gameId = gameId,
+            prompt = resolved.prompt,
+            decision = resolved.decision,
+            actions = resolved.actions,
+            ruleDecisionWindowId = resolved.decision.occasionId.takeIf { ruleDecision },
+        )
     }
 
     /**
@@ -237,11 +256,15 @@ class MahjongTableGameActionService(
      *
      * @property gameId prompt 所屬對局識別碼。
      * @property prompt 目前權威 prompt。
+     * @property decision prompt 所屬的決策。
+     * @property actions prompt 列出的合法動作。
      * @property ruleDecisionWindowId prompt 屬於規則選擇時，它對應的視窗。其他決策為 null。
      */
     private data class ResolvedSelectionPrompt(
         val gameId: Uuid,
         val prompt: PlayerDecisionPromptDto,
+        val decision: PlayerDecisionIdentity,
+        val actions: List<GameActionCandidate>,
         val ruleDecisionWindowId: Uuid?,
     )
 
@@ -270,7 +293,8 @@ class MahjongTableGameActionService(
     /**
      * 每一筆最終提交都回傳處理結果。空 ID 也會原樣回覆，讓無效 client 封包得到確定結果。
      *
-     * 只送回原提交的連線：送出前在主執行緒重驗，連線已換、離線或存檔不再就緒時不送。
+     * - 只送回原提交的連線：送出前在主執行緒重驗，連線已換、離線或存檔不再就緒時不送。
+     * - 每個請求最多開始一次回覆，見 [PlayerReplyTarget.sendOnce]。
      *
      * @param reply 原提交的回覆對象。
      * @param selection 原始提交資料，回覆沿用其中的識別欄位。
@@ -283,7 +307,7 @@ class MahjongTableGameActionService(
     ) {
         if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) return
         val value = PlayerDecisionSubmissionResultDto(selection.gameId, selection.decisionKey, selection.submissionId, result)
-        reply.send { player -> MahjongChannels.decisionSubmissionResult.sendTo(player = player, json = json, value = value) }
+        reply.sendOnce { player -> MahjongChannels.decisionSubmissionResult.sendTo(player = player, json = json, value = value) }
     }
 
     /**
@@ -302,43 +326,52 @@ class MahjongTableGameActionService(
     }
 
     /**
-     * 執行玩家從 [GameActionCandidateResolver.listActionCandidates] 選出的候選動作。
+     * 執行玩家從某個決策的合法動作中選出的候選動作。
      *
      * @param player 執行動作的玩家。
      * @param candidate 玩家選取的候選動作。
      * @param selectedTileIds 契約要求額外選取的手牌識別碼。
+     * @param decision 候選動作所屬的場地與決策。
      */
-    fun act(
+    internal fun act(
         player: ServerPlayer,
         candidate: GameActionCandidate,
-        selectedTileIds: List<Uuid> = emptyList(),
+        selectedTileIds: List<Uuid>,
+        decision: ActionDecision,
     ) {
         if (dataStatus.rejectIfUnavailable(player)) return
         val playerId = player.uuid.toKotlinUuid()
         scope.launch {
-            submitAction(playerId, candidate, selectedTileIds)
+            submitAction(playerId, candidate, selectedTileIds, decision = decision)
         }
     }
 
     /**
      * 重新驗證選牌契約，將候選動作轉成命令並執行。
      *
+     * 對局已不在等 [decision] 時不建命令，回覆過期並告訴玩家局面已改變；命令只依確認時讀到的對局建立。
+     *
      * @param playerId 執行動作的玩家識別碼。
      * @param candidate 已選取的動作候選。
      * @param selectedTileIds 額外選取的手牌識別碼。
+     * @param adoption 這次提交的命令採用紀錄。
+     * @param decision 候選動作所屬的場地與決策。
      * @return 可回覆給 client 的提交結果種類。
      */
     private suspend fun submitAction(
         playerId: Uuid,
         candidate: GameActionCandidate,
         selectedTileIds: List<Uuid>,
+        adoption: CommandAdoption = CommandAdoption(),
+        decision: ActionDecision,
     ): PlayerDecisionSubmissionResultKindDto {
-        val gameId = resolveGameId(playerId) ?: return PlayerDecisionSubmissionResultKindDto.REJECTED
-        val state = gameRepository.getTableState(gameId)
-        if (state == null) {
-            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
-            return PlayerDecisionSubmissionResultKindDto.REJECTED
+        val gameId = decision.gameId
+        val game = gameRepository.getGame(gameId)
+        if (game?.playerDecisionIdentity(playerId, actionContextResolver) != decision.identity) {
+            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
+            return PlayerDecisionSubmissionResultKindDto.STALE
         }
+        val state = game.tableState
         val requirement = candidate.tileSelectionRequirement
         val selectionIsValid = if (requirement == null) {
             selectedTileIds.isEmpty()
@@ -357,7 +390,7 @@ class MahjongTableGameActionService(
             feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
             return PlayerDecisionSubmissionResultKindDto.REJECTED
         }
-        return execute(gameId, playerId, command)
+        return execute(gameId, playerId, command, adoption, decision.identity)
     }
 
     /**
@@ -400,47 +433,56 @@ class MahjongTableGameActionService(
     /**
      * 分派動作並驅動後續流程。實體捨牌本身已提供明確回饋，因此不再額外傳送成功聊天訊息。
      *
+     * - 動畫進行中時拒絕；帶 [expectedDecision] 而決策已改變時回覆過期。
+     * - 取得命令結果之後的回饋與推進見 [completeCommandSubmission]；它們的可以隔離的失敗不改變依命令結果回覆的提交結果。
+     * - 分派本身發生可以隔離的失敗、沒有取得命令結果時，依 [adoption] 回覆；對局已接受命令時請求一次推進。
+     *
      * @param gameId 對局識別碼。
      * @param playerId 發出命令的玩家識別碼。
      * @param command 要提交給對局流程的命令。
+     * @param adoption 這次命令的採用紀錄。
+     * @param expectedDecision 玩家送出時看到的決策，見 [GameFlowCoordinator.dispatch]。null 時依送出當下的局面執行。
      * @return 可回覆給 client 的提交結果種類。
      */
     private suspend fun execute(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
+        adoption: CommandAdoption = CommandAdoption(),
+        expectedDecision: PlayerDecisionIdentity? = null,
     ): PlayerDecisionSubmissionResultKindDto {
         if (busyTracker.isBusy(gameId)) {
+            // 決策已改變時以過期為準。
+            if (expectedDecision != null && gameRepository.getGame(gameId)?.playerDecisionIdentity(playerId, actionContextResolver) != expectedDecision) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
+                return PlayerDecisionSubmissionResultKindDto.STALE
+            }
             feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableAnimationBusy)
             return PlayerDecisionSubmissionResultKindDto.REJECTED
         }
-        try {
-            val result = gameFlowCoordinator.dispatch(gameId, playerId, command)
-            when (result) {
-                is Outcome.Success -> Unit
-                // 中止已通知全部參與者與觀察者，送出命令的人不再收到重複訊息。
-                is Outcome.Error -> if (result.error !is GameError.MatchAborted) {
-                    val ruleModuleId = gameRepository.getGame(gameId)?.let { game -> moduleRegistry.getModule(game.tableState.config).id }
-                    feedbackPublisher.publish(playerId, MinecraftGameFeedbackResolver.actionError(result.error, ruleModuleId))
-                }
-            }
-            // 強制自動操作中的玩家送出的命令被拒絕，視為完全沒發生過，不請求推進。其餘成功／失敗結果都要請求，
-            // 即使這位玩家的命令失敗，其他 AI／強制自動操作玩家仍然可能有動作要做；推進的最後會補做真人自動摸牌。
-            if (result !is Outcome.Error || (result.error !is GameError.ForcedAutoPlayActive && result.error !is GameError.MatchAborted)) {
-                advanceManager.request(gameId)
-            }
-            return if (result is Outcome.Success) {
-                PlayerDecisionSubmissionResultKindDto.ACCEPTED
-            } else {
-                PlayerDecisionSubmissionResultKindDto.REJECTED
-            }
+        val result = try {
+            gameFlowCoordinator.dispatch(gameId, playerId, command, adoption = adoption, expectedDecision = expectedDecision)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (throwable: Throwable) {
             if (!failurePolicy.isIsolatable(throwable)) throw throwable
             logger.error("Failed to execute game command {} for player {} in game {}", command, playerId, gameId, throwable)
-            return PlayerDecisionSubmissionResultKindDto.REJECTED
+            if (adoption.accepted) advanceManager.request(gameId)
+            return isolatedFailureResult(accepted = adoption.accepted)
         }
+        return completeCommandSubmission(
+            result = result,
+            failurePolicy = failurePolicy,
+            onFailure = { throwable ->
+                logger.error("Failed to finish game command {} for player {} in game {}", command, playerId, gameId, throwable)
+            },
+            publishRejection = { error ->
+                val ruleModuleId = gameRepository.getGame(gameId)?.let { game -> moduleRegistry.getModule(game.tableState.config).id }
+                feedbackPublisher.publish(playerId, MinecraftGameFeedbackResolver.actionError(error, ruleModuleId))
+            },
+            // 推進的最後會補做真人自動摸牌。
+            requestAdvance = { advanceManager.request(gameId) },
+        )
     }
 
     /**
@@ -469,3 +511,11 @@ internal fun PlayerActionContext?.toTurnStatus(): GameTurnStatus = when (this) {
     is PlayerActionContext.OwnTurn -> GameTurnStatus.OWN_TURN
     null -> GameTurnStatus.WAITING
 }
+
+/**
+ * 候選動作所屬的場地與決策。
+ *
+ * @property gameId 場地識別碼。
+ * @property identity 列出候選動作時對局正在等玩家做的決策。
+ */
+internal data class ActionDecision(val gameId: Uuid, val identity: PlayerDecisionIdentity)
