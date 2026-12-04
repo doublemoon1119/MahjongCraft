@@ -85,7 +85,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         assertEquals(before, store.getGameVersioned(game.id))
     }
 
-    /** 對局移除時回執的後像為 null；之後同一個場地再出現對局，得到另一個新版本。 */
+    /** 對局移除時回執的後像為 null；之後同一個場地開下一場，得到另一個新版本。 */
     @Test
     fun `removal and reappearance each get a new version`() = runTest {
         val store = AuthoritativeStateStore()
@@ -95,13 +95,13 @@ class AuthoritativeStateStoreCommitReceiptTest {
 
         withContext(sink) { store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) } }
         val removed = store.getGameVersioned(game.id)
-        withContext(sink) { store.putGame(game) }
+        val next = withContext(sink) { store.putGame(game.copy(matchId = Uuid.random())) }
         val reappeared = store.getGameVersioned(game.id)
 
         assertNull(removed.game)
         assertEquals(3, setOf(present.version, removed.version, reappeared.version).size)
         assertEquals(VenueCommitReceipt(game.id, game, null, present.version, removed.version), sink.receipts.first())
-        assertEquals(VenueCommitReceipt(game.id, null, game, removed.version, reappeared.version), sink.receipts.last())
+        assertEquals(VenueCommitReceipt(game.id, null, next, removed.version, reappeared.version), sink.receipts.last())
     }
 
     /** 重新載入後，之前讀到的版本都不再相等，即使載入的內容相同，或場地一直沒有對局。 */

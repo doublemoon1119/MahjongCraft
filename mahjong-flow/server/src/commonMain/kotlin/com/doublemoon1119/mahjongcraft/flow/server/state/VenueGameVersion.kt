@@ -22,7 +22,15 @@ internal data class VenueGameVersion(
     private val epoch: Long,
     val venueId: Uuid,
     private val value: Long,
-)
+) {
+    /**
+     * 判斷兩個版本是否出自同一個 store 的同一次載入、同一個場地，不比較版本序號。
+     *
+     * @param other 另一個版本。
+     * @return 相同時為 true。
+     */
+    fun isSameGenerationOf(other: VenueGameVersion): Boolean = store == other.store && epoch == other.epoch && venueId == other.venueId
+}
 
 /**
  * 同一刻讀到的場地對局與它的版本。

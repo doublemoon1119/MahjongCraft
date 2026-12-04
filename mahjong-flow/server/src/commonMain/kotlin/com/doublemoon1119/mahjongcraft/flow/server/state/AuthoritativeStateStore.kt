@@ -106,6 +106,9 @@ class AuthoritativeStateStore(
     /** 這一代中對局改變過的場地與目前的版本序號。從未改變過的場地為 0。只在鎖內讀寫。 */
     private val venueVersions = mutableMapOf<Uuid, Long>()
 
+    /** 這一代已離開權威狀態的場次，見 [checkMatchArrivals]。只在採用新狀態時登記，[load] 清空。只在鎖內讀寫。 */
+    private val retiredMatchIds = mutableSetOf<Uuid>()
+
     /**
      * 目前狀態的內部存取捷徑。寫入時：
      * - 依對局共同內容的來源是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。
@@ -444,6 +447,7 @@ class AuthoritativeStateStore(
         val changed = changedVenues(previous, nextState)
         val beforeVersions = changed.associateWith(::versionOf)
         currentState = nextState
+        retiredMatchIds += departedMatchIds(previous, nextState)
         if (receiptSink != null) {
             changed.forEach { venueId ->
                 val receipt = VenueCommitReceipt(
@@ -525,17 +529,22 @@ class AuthoritativeStateStore(
      * 載入已保存的完整狀態。隔離來源不會重啟，未完成轉移固定為中止。
      *
      * 一般載入維持乾淨。轉移恢復產生的新終點標記為待保存，但不呼叫前一 session 的 callback。載入後狀態恢復可用，
-     * 解除 [markUnavailable]。載入前配發的 [VenueGameVersion] 全部失效，即使載入的對局與原本相同。
+     * 解除 [markUnavailable]。載入前配發的 [VenueGameVersion] 全部失效，即使載入的對局與原本相同。載入後開始新的一代，
+     * 之前離開權威狀態的場次可以再出現。
      *
-     * 執行中的決策計時器不在權威狀態內，載入不會清除它們。呼叫端須先停止舊 session 的計時工作、清除所有執行中的計時器，最後才載入，
-     * 避免舊計時器被套用到載入後的同一場、同一個決策。
+     * 執行期狀態（決策計時器、計時同步、離線暫停標記等）不在權威狀態內，載入不會清除它們，而且它們以場次識別，跨載入時無法分辨。
+     * 呼叫端須依序：
+     * - 停止舊 session 會寫入權威狀態或執行期狀態的工作（計時、自動推進、平台代摸與檢查）。
+     * - 清除執行期狀態。
+     * - 最後才載入。
+     *
+     * 否則舊工作可能把舊場的狀態套用到載入後的同一場、同一個決策。
+     *
+     * 準備載入內容失敗時（例如恢復未完成轉移時拋錯）不改任何東西：原狀態、可用性、已配發的版本與已離開的場次都維持。
      *
      * @param state 經 schema migration 與 DTO 驗證後的狀態。
      */
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {
-        isAvailable = true
-        versionEpoch++
-        venueVersions.clear()
         var recording = state.historyRecordingState
         recording.transfersByMatchId.forEach { (id, transfer) ->
             recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED).copy(
@@ -543,6 +552,10 @@ class AuthoritativeStateStore(
             )
         }
         val loaded = state.copy(historyRecordingState = recording.copy(transfersByMatchId = emptyMap()))
+        isAvailable = true
+        versionEpoch++
+        venueVersions.clear()
+        retiredMatchIds.clear()
         currentState = loaded
         dirty = loaded != state
     }
@@ -704,6 +717,7 @@ class AuthoritativeStateStore(
      *
      * - 提交前依同一場地已提交的對局指定每個對局的 [Game.decisionRevision]，見 [assignGameIdentity]。
      *   [block] 帶來的決策修訂一律忽略，因此只改決策修訂的候選不會造成寫入。
+     * - 同一次載入期間，場次不重用：已離開權威狀態的場次不能再出現，也不能移到另一個場地，見 [checkMatchArrivals]。
      * - 只有 [AuthoritativeStateUpdate.state] 與目前狀態不同時才會標記 dirty。
      * - 有有效事實的交易才通知接收者。[CommittedFactsListener.onCommitted] 在交易鎖內依序呼叫，
      *   [CommittedFactsListener.onReleased] 在交易鎖釋放後呼叫。
@@ -722,7 +736,8 @@ class AuthoritativeStateStore(
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
      * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load] 時拋出。
-     * @throws IllegalStateException 任一對局的開局世代不符規則，或決策修訂需要加一卻已是 [Long] 的最大值時拋出，不寫入任何變更。
+     * @throws IllegalStateException 任一對局的開局世代不符規則、決策修訂需要加一卻已是 [Long] 的最大值，或重用了這一代用過的場次時拋出，
+     *   不寫入任何變更。
      */
     suspend fun <T> update(
         waitForLock: Boolean = true,
@@ -749,6 +764,7 @@ class AuthoritativeStateStore(
                 // 對局身分在牌譜、發布與提交通知之前指定，三者看到同一份已指定的對局。
                 val proposed = block(currentState, TransactionVersions(::versionOf))
                 val update = proposed.copy(state = assignGameIdentities(previous = currentState, next = proposed.state))
+                checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
                 var recording = restoreDecisions(update.state)
                 update.state.games.values.forEach { game ->
                     if (currentState.games[game.id]?.matchId != game.matchId) {

@@ -70,7 +70,6 @@ class MahjongAutoDrawServiceTest {
         playerPresence: PlayerPresence? = null,
     ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence) {
         val autoDrawService = MahjongAutoDrawService(
-            gameRepository = gameRepo,
             gameFlowCoordinator = coordinator,
             busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry()),
         )

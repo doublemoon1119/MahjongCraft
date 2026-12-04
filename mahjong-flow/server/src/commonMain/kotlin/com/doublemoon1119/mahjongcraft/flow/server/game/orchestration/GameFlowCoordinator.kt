@@ -18,14 +18,19 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteG
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteRejection
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameWrittenTwiceException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameExpectation
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GuardedCommandResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.acceptsPlayerCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingOnMatchReplaced
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
@@ -246,21 +251,50 @@ class GameFlowCoordinator(
     private fun notApplied(error: GameError): GameCommandResult = GameCommandResult(Outcome.Error(error), applied = false, followUp = CommandFollowUp.Completed)
 
     /**
-     * 平台依 [expectedGame] 替真人送出機械動作（例如伺服器替真人自動摸牌），只在權威遊戲仍是 [expectedGame] 時套用。
+     * 同一刻讀取場地的權威對局，作為平台之後代送命令或中止的讀取點，見 [dispatchOnBehalf] 與 [GameAbortHandler.abortIfCurrent]。
      *
-     * - 與 [dispatch] 一樣做系統銜接並調整計時，不接著驅動自動連鎖，也不算玩家這一局主動操作過。
-     * - 只屬於 [expectedGame] 這一場，見 [withExpectedMatch]；場地已沒有這一場時視為過期。
-     * - 先校正決策計時（見 [GameDecisionAvailabilityService]）。決策暫停（呈現忙碌或所有真人離線）、權威遊戲已不是
-     *   [expectedGame]，或對局不接受這個命令（例如正在等待續打的和牌呈現）時視為過期，回傳 null，由呼叫端下一輪重新判斷。
+     * @param gameId 場地。
+     * @return 讀取點。場地沒有對局時為 null。
+     */
+    suspend fun readGame(gameId: Uuid): GameReading? = gameRepository.readGame(gameId)
+
+    /**
+     * 逐場讀取所有場地的權威對局，見 [readGame]。
+     *
+     * 每個讀取點各自是同一刻讀到的對局與版本，不同場地之間不保證是同一刻：列出場地之後才移除的場地會被略過，之後才開的新場可能下一次才讀到。
+     *
+     * @return 讀取點。
+     */
+    suspend fun readGames(): List<GameReading> = gameRepository.getAllGameIds().mapNotNull { gameRepository.readGame(it) }
+
+    /**
+     * 平台依 [expected] 替真人送出機械動作（例如伺服器替真人自動摸牌），只在權威對局仍在等 [expected] 讀到的那一個決策時套用。
+     *
+     * 決策是否相同見 [GameExpectation.SameDecision]：同一次載入、同一場、決策修訂相同。只重排立牌、計時寫回或活動紀錄不影響；
+     * 決策依據改變後又改回同樣內容，或權威狀態重新載入，都視為過期。
+     *
+     * 這個條件只保證決策依據沒有變（輪次、摸牌窗口、AI 與強制自動操作名單、終局、規則選擇視窗、待完成流程，以及立牌排列以外的桌況）。
+     * [command] 只應依這些內容決定；依其他內容（例如保留時間或離線暫停）決定的命令，要由處理它的用例在交易內自己重新確認。
+     *
+     * 依序：
+     * - 只屬於 [expected] 這一場，見 [withExpectedMatch]；場地已沒有這一場時視為過期。
+     * - 讀到的對局已不符合 [expected] 時視為過期，不校正計時、不同步、不提交。
+     * - [playerId] 在讀到的對局中已進入強制自動操作時回傳 [GameError.ForcedAutoPlayActive]，即使決策暫停中。
+     * - 校正決策計時（見 [GameDecisionAvailabilityService]）。決策暫停（呈現忙碌或所有真人離線）時視為過期。
+     *   校正可能寫回計時，不影響決策依據，已提交的校正不會撤銷。
+     * - 校正後再讀一次，作為規則失敗中止的依據。分派命令前再比對 [expected]，已不符合時視為過期。
+     * - 與 [dispatch] 一樣做系統銜接並調整計時，不接著驅動自動連鎖，也不算玩家這一局主動操作過。命令的權威寫入在交易內比對同一個條件。
+     * - 分派前的資格檢查：對局正在等待續打的和牌呈現時視為過期；其他原因不接受這個命令、而條件仍符合時，結果是 [GameError.UnsupportedAction]。
+     * - 命令還沒有寫入生效就被交易內的守門拒絕（例如分派後才開始的呈現）時視為過期。
      * - 命令被拒絕時不改送其他命令。
      *
      * @param gameId 對局 Uuid。
      * @param playerId 被代為操作的真人玩家。
      * @param command 欲執行的操作。
-     * @param expectedGame 平台決定送出命令時讀到的權威遊戲。
+     * @param expected 平台決定送出命令時的讀取點，見 [readGame]。
      * @param adoption 記錄命令是否已被對局接受，見 [dispatch]。
      * @return 命令結果。
-     *   - 過期時為 null，包括讀到之後才被列入強制自動操作：權威遊戲已不是 [expectedGame]。
+     *   - 過期時為 null，包括讀到之後才被列入強制自動操作。
      *   - 讀到時已進入強制自動操作為 [GameError.ForcedAutoPlayActive]。
      *   - 主命令已回傳之後才換場時保留它的結果。
      * @throws IllegalStateException [adoption] 已用於另一次呼叫。
@@ -270,19 +304,22 @@ class GameFlowCoordinator(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
-        expectedGame: Game,
+        expected: GameReading,
         adoption: CommandAdoption = CommandAdoption(),
     ): GameCommandResult? {
         adoption.claim()
+        val expectation = GameExpectation.SameDecision(expected)
         return deferringCommitFailures {
-            withExpectedMatch(gameId, expectedGame.matchId) {
+            withExpectedMatch(gameId, expected.game.matchId) {
                 stoppingOnMatchReplaced(onReplaced = { if (adoption.mainOutcome != null) replacedDuring(gameId, adoption) else null }) {
+                    val first = gameRepository.getGameVersioned(gameId)
+                    expectedMatchScopeFor(gameId)?.checkBeforeWrite(first.game)
+                    if (!expectation.matches(first)) return@withExpectedMatch null
+                    if (playerId in expected.game.forcedAutoPlayPlayerIds) return@withExpectedMatch notApplied(GameError.ForcedAutoPlayActive(playerId, gameId))
                     if (!decisionAvailabilityService.reconcile(gameId)) return@withExpectedMatch null
                     val input = gameRepository.getGameVersioned(gameId)
-                    if (input.game != expectedGame) return@withExpectedMatch null
-                    if (playerId in expectedGame.forcedAutoPlayPlayerIds) return@withExpectedMatch notApplied(GameError.ForcedAutoPlayActive(playerId, gameId))
                     val chained = runCommand(input, adoption) {
-                        dispatchExpectedCommand(gameId, playerId, command, expectedGame, adoption, onBehalfOfPlayer = true, completion = null) ?: Chained.Stale
+                        dispatchExpectedCommand(gameId, playerId, command, expectation, adoption, onBehalfOfPlayer = true, completion = null) ?: Chained.Stale
                     }
                     val result = (chained as? Chained.Completed)?.toCommandResult() ?: return@withExpectedMatch null
                     reconcileAfter(gameId)
@@ -799,7 +836,7 @@ class GameFlowCoordinator(
                 gameId = gameId,
                 playerId = playerId,
                 command = command,
-                expectedGame = null,
+                expectation = null,
                 adoption = adoption,
                 onBehalfOfPlayer = true,
                 sameDecision = sameDecision,
@@ -892,7 +929,7 @@ class GameFlowCoordinator(
         val primary = CommandAdoption().also { it.claim() }
         var fallbackAdoption: CommandAdoption? = null
         val guarded = guardProgress(input) {
-            val dispatched = dispatchExpectedCommand(gameId, playerId, command, expectedGame, primary, onBehalfOfPlayer = false, completion = completion)
+            val dispatched = dispatchExpectedCommand(gameId, playerId, command, GameExpectation.SameGame(expectedGame), primary, onBehalfOfPlayer = false, completion = completion)
                 ?: return@guardProgress null
             val first = dispatched.result
             // 已有寫入生效時不改送後備：命令已經部分套用。
@@ -909,7 +946,7 @@ class GameFlowCoordinator(
             }
             val secondary = CommandAdoption().also { it.claim() }
             fallbackAdoption = secondary
-            val redispatched = dispatchExpectedCommand(gameId, playerId, fallback, expectedGame, secondary, onBehalfOfPlayer = false, completion = completion)
+            val redispatched = dispatchExpectedCommand(gameId, playerId, fallback, GameExpectation.SameGame(expectedGame), secondary, onBehalfOfPlayer = false, completion = completion)
                 ?: return@guardProgress null
             val retried = redispatched.result
             if (!redispatched.applied && retried is Outcome.Error && retried.error.allowsFallback()) {
@@ -959,7 +996,7 @@ class GameFlowCoordinator(
      * @param gameId 場地識別碼。
      * @param playerId 行動者。
      * @param command 要提交的命令。
-     * @param expectedGame 決策依據。
+     * @param expectation 決策依據必須符合的條件。
      * @param adoption 這次命令的接受紀錄。
      * @param onBehalfOfPlayer 平台代真人送出時為 true，見 [dispatchAndChain]。
      * @param completion 見 [dispatchAndChain]。
@@ -969,13 +1006,13 @@ class GameFlowCoordinator(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
-        expectedGame: Game,
+        expectation: GameExpectation,
         adoption: CommandAdoption,
         onBehalfOfPlayer: Boolean,
         completion: DecisionCompletion?,
     ): Chained.Completed? = when (
-        val chained = dispatchAndChain(gameId, playerId, command, expectedGame, adoption, onBehalfOfPlayer, completion = completion) {
-            dispatchExpectedCommandWrite(gameId, playerId, command, expectedGame)
+        val chained = dispatchAndChain(gameId, playerId, command, expectation, adoption, onBehalfOfPlayer, completion = completion) {
+            dispatchExpectedCommandWrite(gameId, playerId, command, expectation)
         }
     ) {
         is Chained.Completed -> chained
@@ -986,12 +1023,13 @@ class GameFlowCoordinator(
     }
 
     /**
-     * 在交易內比對 [expectedGame] 後執行命令的權威寫入。
+     * 在交易內比對 [expectation] 後執行命令的權威寫入。值比對經 [GameRepository.withExpectedGame]，決策比對經
+     * [VersionedGameReader.withExpectedDecision]。
      *
      * @param gameId 場地識別碼。
      * @param playerId 行動者。
      * @param command 要提交的命令。
-     * @param expectedGame 決策依據。
+     * @param expectation 決策依據必須符合的條件。
      * @return 套用結果。比對不符時為 null。
      * @throws RuleContractViolationException 命令嘗試第二次權威寫入時，附上第一次寫入留下的依據，見
      *   [ExpectedGameWrittenTwiceException.basis]。
@@ -1001,10 +1039,13 @@ class GameFlowCoordinator(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
-        expectedGame: Game,
+        expectation: GameExpectation,
     ): Outcome<Unit, GameError>? {
         val conditional = try {
-            gameRepository.withExpectedGame(gameId, expectedGame) { gameActionRouter(gameId, playerId, command) }
+            when (expectation) {
+                is GameExpectation.SameGame -> gameRepository.withExpectedGame(gameId, expectation.game) { gameActionRouter(gameId, playerId, command) }
+                is GameExpectation.SameDecision -> gameRepository.withExpectedDecision(expectation.reading) { gameActionRouter(gameId, playerId, command) }
+            }
         } catch (violation: ExpectedGameWrittenTwiceException) {
             // 第一次寫入沒有正常完成時沒有中止依據，原樣往外丟，不以送出前的對局中止。
             val basis = violation.basis ?: throw violation
@@ -1141,11 +1182,11 @@ class GameFlowCoordinator(
      * [Game.pendingTransition] 時，除了 [GameCommand.SubmitRuleDecision] 以外一律拒絕。讀到時先判斷一次，命令本身的寫入再由
      * [CommandWriteGuard] 在交易內判斷，系統銜接不受守門。命令與其後的銜接在本局收尾的登記範圍內執行，見 [RoundConclusionClaims]。
      *
-     * 帶 [expectedGame] 時：
+     * 帶 [expectation] 時：
      *
-     * - 讀到的權威遊戲不是 [expectedGame] 就不分派，回傳 [Chained.Stale]。
+     * - 讀到的權威遊戲不符合 [expectation] 就不分派，回傳 [Chained.Stale]。
      * - 上述拒絕判斷與結算前桌況都取自這次讀到的遊戲。
-     * - 回傳拒絕前再讀一次權威遊戲，已不是 [expectedGame] 時改回傳 [Chained.Stale]。
+     * - 回傳拒絕前再讀一次權威遊戲，已不符合 [expectation] 時改回傳 [Chained.Stale]。
      * - 因等待續打的和牌呈現而拒絕時，一律回傳 [Chained.Stale]，不視為命令失敗。
      * - 命令的寫入改變對局之前，交易內也確認呈現閒置；呈現已開始忙碌時不寫入，回傳 [Chained.Stale]。
      *
@@ -1164,7 +1205,7 @@ class GameFlowCoordinator(
      * @param gameId 對局識別碼。
      * @param playerId 發出命令的玩家識別碼。
      * @param command 欲分派的命令。
-     * @param expectedGame 自動決策所依據的遊戲。真人命令為 null。
+     * @param expectation 自動決策或平台代送時，決策依據必須符合的條件。真人命令為 null。
      * @param adoption 這次命令的接受紀錄。
      * @param onBehalfOfPlayer 命令由玩家自己或平台代他送出時為 true：他在強制自動操作名單內時，改變對局之前的寫入在交易內拒絕。伺服器自動決策為 false。
      * @param sameDecision 真人命令時，對局是否仍在等送出者看到的決策，見 [dispatchCommand]。不符時回傳沒有生效的 [GameError.Superseded]：
@@ -1180,29 +1221,30 @@ class GameFlowCoordinator(
         gameId: Uuid,
         playerId: Uuid,
         command: GameCommand,
-        expectedGame: Game?,
+        expectation: GameExpectation?,
         adoption: CommandAdoption,
         onBehalfOfPlayer: Boolean,
         sameDecision: ((Game) -> Boolean)? = null,
         completion: DecisionCompletion? = null,
         dispatchCommand: suspend () -> Outcome<Unit, GameError>?,
     ): Chained = claims.withScope(gameId) {
-        val current = gameRepository.getGame(gameId)
+        val read = expectation?.let { gameRepository.getGameVersioned(gameId) }
+        val current = if (read != null) read.game else gameRepository.getGame(gameId)
         // 讀到的已是另一場時，不依它的資格拒絕或分派。
         expectedMatchScopeFor(gameId)?.checkBeforeWrite(current)
-        if (expectedGame != null && current != expectedGame) return@withScope Chained.Stale
+        if (read != null && !expectation.matches(read)) return@withScope Chained.Stale
         val game = current ?: return@withScope Chained.Completed(Outcome.Error(GameError.GameNotFound(gameId)), applied = false)
         if (sameDecision?.invoke(game) == false) return@withScope decisionChanged(gameId).toChained()
         val ruleSubmission = command is GameCommand.SubmitRuleDecision
         if (!acceptsPlayerCommand(game, ruleSubmission)) {
-            if (expectedGame != null) {
+            if (expectation != null) {
                 if (game.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) return@withScope Chained.Stale
-                if (gameRepository.getGame(gameId) != expectedGame) return@withScope Chained.Stale
+                if (!expectation.matches(gameRepository.getGameVersioned(gameId))) return@withScope Chained.Stale
             }
             return@withScope Chained.Completed(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), applied = false)
         }
         // 自動命令的寫入也要在呈現閒置時發生：最後一次檢查之後才開始的呈現，在交易內擋下。
-        val isBusy = if (expectedGame != null) ({ presentationBusyGate.isBusy(gameId) }) else null
+        val isBusy = if (expectation != null) ({ presentationBusyGate.isBusy(gameId) }) else null
         var commandAfter: Game? = null
         val guarded = collectingCommitReceipts(
             onReceipt = { receipt ->
@@ -1232,7 +1274,7 @@ class GameFlowCoordinator(
                 CommandWriteRejection.FORCED_AUTO_PLAY -> Outcome.Error(GameError.ForcedAutoPlayActive(playerId, gameId))
                 // 自動命令沒有任何寫入生效時視為過期，由下一輪重新判斷；已部分套用時保留拒絕。
                 CommandWriteRejection.NOT_ACCEPTED, CommandWriteRejection.PRESENTATION_BUSY ->
-                    if (expectedGame != null && !adoption.applied) return@withScope Chained.Stale else Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
+                    if (expectation != null && !adoption.applied) return@withScope Chained.Stale else Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
             }
         }
         // 沒有改變對局就回傳的命令可能沒有經過交易內的檢查：回傳前確認仍是送出者看到的決策。中止與局末的回報照原樣處理。

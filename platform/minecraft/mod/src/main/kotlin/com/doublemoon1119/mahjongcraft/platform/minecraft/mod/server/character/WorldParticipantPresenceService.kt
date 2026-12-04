@@ -4,12 +4,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.WorldParticipantPresenceMonitor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
 import kotlinx.coroutines.CoroutineStart
@@ -24,7 +24,7 @@ import kotlin.uuid.toJavaUuid
 /**
  * 定期檢查參與遊戲的 AI 玩家是否仍在桌子附近，找不到時套用伺服器設定。
  *
- * @property persistence 讀取目前對局與 AI 玩家對應的實體身分。
+ * @property gameFlowCoordinator 逐場讀取權威對局。
  * @property sessions 取得已載入桌子的所在世界與位置。
  * @property configState 找不到 AI 玩家時要中止還是繼續的設定。
  * @property abortHandler 確認對局狀態後中止對局，讓玩家返回房間。
@@ -32,7 +32,7 @@ import kotlin.uuid.toJavaUuid
  * @property dispatchers 伺服器主執行緒調度器。
  */
 internal class WorldParticipantPresenceService(
-    private val persistence: AuthoritativeStatePersistence,
+    private val gameFlowCoordinator: GameFlowCoordinator,
     private val sessions: SeatingSessionFactory,
     private val configState: MinecraftServerConfigState,
     private val abortHandler: GameAbortHandler,
@@ -85,7 +85,7 @@ internal class WorldParticipantPresenceService(
                         },
                         abortHandler = abortHandler,
                     )
-                    monitor.reconcile(persistence.characterSnapshot()?.authoritative?.games?.values?.toList().orEmpty())
+                    monitor.reconcile(gameFlowCoordinator.readGames())
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {

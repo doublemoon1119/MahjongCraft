@@ -23,7 +23,8 @@ import kotlin.uuid.Uuid
  * 供測試使用的 [GameRepository] 簡易實作。
  *
  * 權威寫入與正式實作一樣遵守 [GameRepository.withExpectedGame] 的範圍，以 [RoundConclusionRegistration] 登記本局收尾的待完成流程，
- * 並與正式 store 一樣以 [assignGameIdentity] 指定對局身分。[setGame] 是測試直接設定狀態用，不受範圍限制，也不指定身分。
+ * 並與正式 store 一樣以 [assignGameIdentity] 指定對局身分、拒絕重用已離開的場次。[setGame] 與 [removeGame] 是測試直接設定狀態用，
+ * 不受範圍限制，不指定身分，也不檢查或登記場次。
  * 對局版本與交易回執比照正式 store：對局實際改變時換新版本，權威寫入把回執交給協程情境的 [CommitReceiptSink]，[setGame] 只換版本。
  * 修改區塊、收尾登記與桌況替換和正式實作一樣附上規則失敗的依據。
  * 命令的完成標記也和正式實作一樣，在決策修訂還原之後、收尾登記之前套用，提交後才算已套用，見 [CommandWriteGuard.complete]。
@@ -37,6 +38,9 @@ internal class FakeGameRepository :
 
     /** 依場地保存的版本序號。 */
     private val versions = mutableMapOf<Uuid, Long>()
+
+    /** 權威寫入讓它離開的場次，比照正式 store 不得再出現。[setGame] 與 [removeGame] 不檢查也不登記。 */
+    private val retiredMatchIds = mutableSetOf<Uuid>()
 
     /** 權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]）的累計次數。[setGame] 不計入。 */
     var writeCount: Int = 0
@@ -94,7 +98,19 @@ internal class FakeGameRepository :
      * @param gameId 場地。
      * @return 版本。
      */
-    private fun versionOf(gameId: Uuid): VenueGameVersion = VenueGameVersion(store = this, epoch = 0, venueId = gameId, value = versions[gameId] ?: 0)
+    private fun versionOf(gameId: Uuid): VenueGameVersion = VenueGameVersion(store = this, epoch = epoch, venueId = gameId, value = versions[gameId] ?: 0)
+
+    /** 比照正式 store 的載入代數，[reload] 時加一。 */
+    private var epoch = 0L
+
+    /**
+     * 比照正式 store 以同樣內容重新載入：對局不變，之前配發的版本全部失效，已離開的場次可以再出現。
+     */
+    fun reload() {
+        epoch++
+        versions.clear()
+        retiredMatchIds.clear()
+    }
 
     /**
      * 寫入或移除場地的對局。對局實際改變時換新版本，[receipt] 為 true 時把回執交給協程情境的 [CommitReceiptSink]。
@@ -105,7 +121,11 @@ internal class FakeGameRepository :
      */
     private suspend fun put(gameId: Uuid, next: Game?, receipt: Boolean = true) {
         val previous = games[gameId]
+        if (next != null && previous?.matchId != next.matchId) {
+            check(next.matchId !in retiredMatchIds && games.none { (id, game) -> id != gameId && game.matchId == next.matchId }) { "Match ${next.matchId} was already used" }
+        }
         if (next == null) games.remove(gameId) else games[gameId] = next
+        if (previous != null && previous.matchId != next?.matchId) retiredMatchIds += previous.matchId
         if (previous == next) return
         val before = versionOf(gameId)
         versions[gameId] = (versions[gameId] ?: 0) + 1
@@ -301,5 +321,17 @@ internal class FakeGameRepository :
         nextGame to result
     }
 
-    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId = gameId, expectedGame = expectedGame, currentGame = { getGame(gameId) }, command = command)
+    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
+        gameId = gameId,
+        expectation = GameExpectation.SameGame(expectedGame),
+        stillMatches = { getGame(gameId) == expectedGame },
+        command = command,
+    )
+
+    override suspend fun <T> withExpectedDecision(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
+        gameId = reading.game.id,
+        expectation = GameExpectation.SameDecision(reading),
+        stillMatches = { GameExpectation.SameDecision(reading).matches(versionedNow(reading.game.id)) },
+        command = command,
+    )
 }

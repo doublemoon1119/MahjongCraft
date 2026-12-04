@@ -38,6 +38,14 @@ class GameRepositoryImpl(
      */
     internal suspend fun readVersioned(gameId: Uuid): VersionedGame = store.getGameVersioned(gameId)
 
+    /**
+     * 同一刻讀取場地的權威對局，作為之後條件式操作的讀取點，見 [GameReading]。
+     *
+     * @param gameId 場地。
+     * @return 讀取點。場地沒有對局時為 null。
+     */
+    suspend fun readGame(gameId: Uuid): GameReading? = readVersioned(gameId).let { read -> read.game?.let { GameReading(it, read.version) } }
+
     override suspend fun getAllGameIds(): Set<Uuid> = store.snapshot().games.keys
 
     override suspend fun getTableState(gameId: Uuid): TableState? = store.getGame(gameId)?.tableState
@@ -226,7 +234,27 @@ class GameRepositoryImpl(
         }
     }
 
-    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId = gameId, expectedGame = expectedGame, currentGame = { getGame(gameId) }, command = command)
+    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
+        gameId = gameId,
+        expectation = GameExpectation.SameGame(expectedGame),
+        stillMatches = { getGame(gameId) == expectedGame },
+        command = command,
+    )
+
+    /**
+     * 同 [VersionedGameReader.withExpectedDecision]。
+     *
+     * @param T [command] 的回傳型別。
+     * @param reading 決策時的讀取點。
+     * @param command 至多寫入這一局一次的命令。
+     * @return [command] 的結果，或過期。
+     */
+    internal suspend fun <T> withExpectedDecisionOf(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
+        gameId = reading.game.id,
+        expectation = GameExpectation.SameDecision(reading),
+        stillMatches = { GameExpectation.SameDecision(reading).matches(readVersioned(reading.game.id)) },
+        command = command,
+    )
 }
 
 /**

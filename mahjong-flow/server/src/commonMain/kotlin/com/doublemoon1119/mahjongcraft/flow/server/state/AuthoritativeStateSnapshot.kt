@@ -8,6 +8,9 @@ import kotlin.uuid.Uuid
 /**
  * 伺服器目前持有的完整 Room 與 Game 狀態快照。
  *
+ * - 每個場地的索引必須等於它狀態的 ID，同一個 ID 不能同時是房間與對局。
+ * - 同一份快照內，不同場地的對局不能屬於同一個場次。
+ *
  * @property rooms 以場地 UUID 索引的等待階段狀態。
  * @property games 以場地 UUID 索引的進行中狀態。
  * @property historyRecordingState 與 Game 生命週期分離的待寫歷史事件。
@@ -28,5 +31,6 @@ data class AuthoritativeStateSnapshot(
         require(rooms.keys.intersect(games.keys).isEmpty()) {
             "The same venue ID must not exist as both a room and a game"
         }
+        require(games.values.distinctBy { it.matchId }.size == games.size) { "Two venues must not host the same match" }
     }
 }

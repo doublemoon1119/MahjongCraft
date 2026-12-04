@@ -36,7 +36,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /** 驗證對局身分（開局世代與決策修訂）的指定規則，以及權威狀態提交如何套用。 */
@@ -287,6 +290,96 @@ class GameIdentityAssignmentTest {
         assertSame(game, store.getGame(game.id))
     }
 
+    /** 同一次載入期間，離開權威狀態的場次不能再出現：移除後插回、換成另一場再換回都被拒絕，狀態不變。 */
+    @Test
+    fun `a departed match cannot return in the same load generation`() = runTest {
+        val store = AuthoritativeStateStore()
+        val game = baseGame()
+        store.put(game)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) }
+
+        assertFailsWith<IllegalStateException> { store.put(game) }
+        assertEquals(null, store.getGame(game.id))
+
+        val next = baseGame().let { it.copy(tableState = it.tableState.copy(id = game.id)) }
+        store.put(next)
+        assertFailsWith<IllegalStateException> { store.put(game) }
+        assertSame(next, store.getGame(game.id))
+    }
+
+    /** 場次不能移到另一個場地，即使同一筆交易移除了原本的場地；被拒後原本的場次照常提交。 */
+    @Test
+    fun `a match cannot move to another venue`() = runTest {
+        val store = AuthoritativeStateStore()
+        val game = baseGame()
+        store.put(game)
+        val moved = baseGame().copy(matchId = game.matchId)
+
+        assertFailsWith<IllegalStateException> {
+            store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id + (moved.id to moved)), Unit) }
+        }
+        assertSame(game, store.getGame(game.id))
+        assertEquals(null, store.getGame(moved.id))
+
+        val over = game.copy(isMatchOver = true)
+        store.put(over)
+        assertEquals(over.copy(decisionRevision = 1L), store.getGame(game.id))
+    }
+
+    /** 同一份狀態內兩個場地不能是同一場，包括同一筆交易同時開出同一個新場次，以及要載入的存檔。 */
+    @Test
+    fun `two venues cannot host the same match`() = runTest {
+        val store = AuthoritativeStateStore()
+        val first = baseGame()
+        val second = baseGame().copy(matchId = first.matchId)
+
+        assertFailsWith<IllegalArgumentException> {
+            store.update { state -> AuthoritativeStateUpdate(state.copy(games = mapOf(first.id to first, second.id to second)), Unit) }
+        }
+        assertEquals(AuthoritativeStateSnapshot(), store.snapshot())
+        assertFailsWith<IllegalArgumentException> { AuthoritativeStateSnapshot(games = mapOf(first.id to first, second.id to second)) }
+    }
+
+    /** 載入開始新的一代：之前離開的場次可以再出現。 */
+    @Test
+    fun `loading starts a generation where a departed match may return`() = runTest {
+        val store = AuthoritativeStateStore()
+        val game = baseGame()
+        store.put(game)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) }
+
+        store.load(AuthoritativeStateSnapshot())
+        store.put(game)
+
+        assertSame(game, store.getGame(game.id))
+    }
+
+    /** 載入內容準備失敗時什麼都不改：仍在的場次版本不變，已離開的場次仍不能回來。 */
+    @Test
+    fun `a failed load keeps the generation and its departed matches`() = runTest {
+        var clockFails = false
+        val clock = object : Clock {
+            override fun now(): Instant = if (clockFails) error("Clock failed") else Clock.System.now()
+        }
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true, historyClock = clock)
+        val departed = baseGame()
+        val live = baseGame()
+        store.put(departed)
+        store.put(live)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - departed.id), Unit) }
+        val before = store.getGameVersioned(live.id)
+        val source = AuthoritativeStateStore(historyRecordingEnabled = true)
+        assertTrue(source.beginHistoryTransfer(baseGame()))
+        val interrupted = source.snapshot()
+        clockFails = true
+
+        assertFailsWith<IllegalStateException> { store.load(interrupted) }
+
+        assertEquals(before, store.getGameVersioned(live.id))
+        val reuse = assertFailsWith<IllegalStateException> { store.put(departed) }
+        assertTrue(reuse.message.orEmpty().contains("already used"), reuse.message)
+    }
+
     /**
      * 列出每一項決策依據的單獨改變。
      *
@@ -368,4 +461,13 @@ class GameIdentityAssignmentTest {
         stepIndex = 0,
         inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation),
     )
+
+    /**
+     * 以一般提交把 [game] 放進它的場地。
+     *
+     * @param game 要放入的對局。
+     */
+    private suspend fun AuthoritativeStateStore.put(game: Game) {
+        update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+    }
 }

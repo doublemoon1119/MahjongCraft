@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import kotlin.uuid.Uuid
 
@@ -16,12 +15,10 @@ import kotlin.uuid.Uuid
  * - 伺服器替真人摸牌是 Minecraft 平台的互動設計，不寫進 `mahjong-flow` 共用的 `AiTurnDriver`／`GameFlowCoordinator`，
  *   其他平台可以採用不同的互動方式。
  *
- * @property gameRepository 權威對局數據倉庫。
  * @property gameFlowCoordinator 對局命令的分派與自動銜接入口。
  * @property busyTracker 呈現動畫播放期間查詢是否要暫時擋下自動摸牌，避免開局擲骰動畫還沒播完，莊家就先自動摸牌。
  */
 class MahjongAutoDrawService(
-    private val gameRepository: GameRepository,
     private val gameFlowCoordinator: GameFlowCoordinator,
     private val busyTracker: TablePresentationBusyTracker,
 ) {
@@ -37,7 +34,7 @@ class MahjongAutoDrawService(
      * - 只分派摸牌，不接著驅動自動連鎖。它在每次自動推進的最後執行，摸牌成功時由推進再跑一輪接續後續流程。
      * - 這次摸牌由伺服器代送，不算玩家這一局主動操作過，整桌真人都沒在操作時仍會被判定為無人操作。
      * - 只處理 [matchId] 這一場：讀到的已是另一場時不摸、不校正計時，留給那一場自己的推進。
-     * - 只在權威對局仍是判斷時讀到的那一份時摸牌；已改變時不摸，留給下一輪重新判斷。
+     * - 只在權威對局仍在等判斷時讀到的那一個決策時摸牌（見 [GameFlowCoordinator.dispatchOnBehalf]）；已改變時不摸，留給下一輪重新判斷。
      *
      * @param gameId 欲檢查的對局 Uuid。
      * @param matchId 呼叫端這一輪推進的場次。
@@ -45,13 +42,14 @@ class MahjongAutoDrawService(
      */
     suspend fun checkAndAutoDraw(gameId: Uuid, matchId: Uuid): Boolean {
         if (busyTracker.isBusy(gameId)) return false
-        val game = gameRepository.getGame(gameId)?.takeIf { it.matchId == matchId } ?: return false
+        val reading = gameFlowCoordinator.readGame(gameId)?.takeIf { it.game.matchId == matchId } ?: return false
+        val game = reading.game
         if (game.isMatchOver) return false
         val state = game.tableState
         val current = state.currentPlayer
         if (game.isAi(current.id) || current.id in game.forcedAutoPlayPlayerIds) return false
         if (!state.isDrawWindowOpenFor(current.id)) return false
 
-        return gameFlowCoordinator.dispatchOnBehalf(gameId, current.id, GameCommand.Draw, expectedGame = game)?.applied == true
+        return gameFlowCoordinator.dispatchOnBehalf(gameId, current.id, GameCommand.Draw, expected = reading)?.applied == true
     }
 }

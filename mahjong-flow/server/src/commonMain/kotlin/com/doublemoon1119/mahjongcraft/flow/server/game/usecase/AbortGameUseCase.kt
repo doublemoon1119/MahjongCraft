@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotR
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.abortDiagnostic
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.fallbackAbortDiagnostic
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
@@ -105,6 +106,16 @@ class AbortGameUseCase(
             isBasis = { current, _ -> current == expectedGame },
         )
     }
+
+    /**
+     * 只在場地的對局版本仍是 [reading] 讀到的版本時中止，見 [abortIfCurrent]。
+     *
+     * @param reading 判斷要中止時的讀取點。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 僅提供給管理診斷的說明。
+     * @return 同 [abort]。
+     */
+    override suspend fun abortIfCurrent(reading: GameReading, reasonId: String, diagnostic: String): Boolean = abortIfCurrent(basis = reading.versioned, reasonId = reasonId, diagnostic = diagnostic)
 
     /**
      * 只在場地的對局版本仍是 [basis] 的版本時中止。

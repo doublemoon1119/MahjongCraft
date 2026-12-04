@@ -13,9 +13,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
@@ -493,6 +496,34 @@ class AbortGameUseCaseTest {
         assertTrue("rule broke" in notAdopted.diagnostic)
     }
 
+    /**
+     * 公開的讀取點中止比對讀取時的版本：版本未變時採用一次；之後改成別的內容再改回來，或以同樣內容重新載入時都不採用。
+     */
+    @Test
+    fun `a reading conditional abort follows the version of the reading`() = runTest {
+        val changedBack = Fixtures()
+        val game = changedBack.openGame()
+        val reading = assertNotNull(changedBack.gameRepo.readGame(game.id))
+        changedBack.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+        changedBack.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = game.automaticControlRevision) to Unit }
+
+        assertFalse(changedBack.useCase.abortIfCurrent(reading, "test:missing", "changed back"))
+        assertEquals(game, changedBack.store.getGame(game.id))
+
+        val reloaded = Fixtures()
+        val reloadedGame = reloaded.openGame()
+        val beforeReload = assertNotNull(reloaded.gameRepo.readGame(reloadedGame.id))
+        reloaded.store.load(reloaded.store.snapshot())
+
+        assertFalse(reloaded.useCase.abortIfCurrent(beforeReload, "test:missing", "reloaded"))
+        assertEquals(reloadedGame, reloaded.store.getGame(reloadedGame.id))
+
+        val current = assertNotNull(reloaded.gameRepo.readGame(reloadedGame.id))
+        assertTrue(reloaded.useCase.abortIfCurrent(current, "test:missing", "current"))
+        assertNull(reloaded.store.getGame(reloadedGame.id))
+        assertEquals("test:missing", reloaded.diagnostics.abortedMatches.single().reasonId)
+    }
+
     /** 依據之後對局被移除，或依據裡本來就沒有對局，都以 REMOVED 回報。 */
     @Test
     fun `a removed game reports removed`() = runTest {
@@ -775,6 +806,8 @@ private class WritingAfterReadRepository(
 ) : GameRepository by delegate,
     VersionedGameReader {
     override suspend fun getGameVersioned(gameId: Uuid): VersionedGame = delegate.getGameVersioned(gameId).also { afterRead(gameId) }
+
+    override suspend fun <T> withExpectedDecision(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedDecision(reading, command)
 }
 
 /**
