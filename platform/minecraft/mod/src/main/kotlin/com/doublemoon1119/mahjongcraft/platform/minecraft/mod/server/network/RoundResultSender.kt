@@ -1,12 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
@@ -19,29 +18,26 @@ import kotlin.uuid.Uuid
  *
  * 數值取自結算呈現請求的 [ScoreRankingPresentation]，由伺服器依結算前後的權威狀態決定。client 不需要比對自己保存的快照。
  *
+ * 呼叫端在伺服器主執行緒確認結算仍屬於場地目前那一場後才呼叫，並傳入確認時讀到的對局。
+ *
  * @property serverHolder 查找目前有效的收件玩家。
- * @property stateStore 查詢對局目前的規則設定。
  * @property moduleRegistry 由規則設定取得規則模組 ID。
  * @property json 線路序列化設定。
  */
 class RoundResultSender(
     private val serverHolder: ServerHolder,
-    private val stateStore: AuthoritativeStateStore,
     private val moduleRegistry: MahjongModuleRegistry,
     private val json: NetworkJson,
 ) {
-    /** 記錄找不到對局而沒有送出的結算。 */
-    private val logger = mahjongCraftLogger(RoundResultSender::class)
-
     /**
      * 送出一次和牌結算。
      *
-     * @param gameId 對局。
+     * @param game 結算所屬的對局，取它的場地與規則。
      * @param request 和牌結算呈現請求。
      * @param roundContinues 本局是否在這次和牌之後仍然繼續。
      */
-    fun sendWin(gameId: Uuid, request: WinSettlementPresentationRequest, roundContinues: Boolean) = send(
-        gameId = gameId,
+    fun sendWin(game: Game, request: WinSettlementPresentationRequest, roundContinues: Boolean) = send(
+        game = game,
         outcomeId = request.outcomeId,
         kind = RoundResultKindDto.WIN,
         roundContinues = roundContinues,
@@ -51,11 +47,11 @@ class RoundResultSender(
     /**
      * 送出一次流局結算，包含途中流局。
      *
-     * @param gameId 對局。
+     * @param game 結算所屬的對局，取它的場地與規則。
      * @param request 流局結算呈現請求。
      */
-    fun sendDraw(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = send(
-        gameId = gameId,
+    fun sendDraw(game: Game, request: ExhaustiveDrawSettlementPresentationRequest) = send(
+        game = game,
         outcomeId = request.reasonId,
         kind = RoundResultKindDto.DRAW,
         roundContinues = false,
@@ -63,28 +59,23 @@ class RoundResultSender(
     )
 
     /**
-     * 組成結算結果並送給 [ranking] 中的真人玩家。對局已不存在時不送出。
+     * 組成結算結果並送給 [ranking] 中的真人玩家。
      *
-     * @param gameId 對局 UUID。
+     * @param game 結算所屬的對局。
      * @param outcomeId 和牌結果或流局原因 ID。
      * @param kind 和牌或流局類型。
      * @param roundContinues 結算後本局是否繼續。
      * @param ranking 結算前後的分數與名次。
      */
     private fun send(
-        gameId: Uuid,
+        game: Game,
         outcomeId: String,
         kind: RoundResultKindDto,
         roundContinues: Boolean,
         ranking: ScoreRankingPresentation,
     ) {
-        val game = stateStore.state.value.games[gameId]
-        if (game == null) {
-            logger.debug("Round result for gameId={} not sent: the game no longer exists", gameId)
-            return
-        }
         val payload = roundResultPayload(
-            gameId = gameId,
+            gameId = game.id,
             ruleModuleId = moduleRegistry.getModule(game.tableState.config).id,
             outcomeId = outcomeId,
             kind = kind,

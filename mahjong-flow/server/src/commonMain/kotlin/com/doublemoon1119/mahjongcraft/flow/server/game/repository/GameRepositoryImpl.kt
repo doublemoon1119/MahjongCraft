@@ -106,13 +106,17 @@ class GameRepositoryImpl(
     ): ConcludingWrite<T> {
         val claimScope = currentRoundConclusionClaimScope(gameId)
         var credential: RoundConclusionCredential? = null
-        val result = updateRegistered(gameId, history, source, block) { registered, previousTableState ->
+        var matchId: Uuid? = null
+        val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
+            block(current).also { (next, _) -> matchId = next?.matchId ?: current?.matchId }
+        }
+        val result = updateRegistered(gameId, history, source, matchRecordingBlock) { registered, previousTableState ->
             {
                 credential = registered
                 claimScope?.accept(registered, previousTableState)
             }
         }
-        return ConcludingWrite(result, credential)
+        return ConcludingWrite(result, credential, matchId)
     }
 
     /**

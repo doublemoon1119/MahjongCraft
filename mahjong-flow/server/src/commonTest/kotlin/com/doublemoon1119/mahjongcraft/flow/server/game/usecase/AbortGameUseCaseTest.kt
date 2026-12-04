@@ -86,7 +86,7 @@ class AbortGameUseCaseTest {
         assertEquals(game.flowConfig, room.gameConfig.flowConfig)
         assertEquals(game.tableState.config, room.gameConfig.ruleConfig)
         assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
-        assertTrue(fixtures.presentation.werePlayerTilesCleared(game.id))
+        assertSame(room, fixtures.presentation.getRoomClears(game.id).single())
         assertEquals(1, fixtures.abortedFacts(game).size)
         val events = GameEventProjector(fixtures.moduleRegistry).project(fixtures.abortedFacts(game).single())
         assertEquals(1, events.count { it is MatchEndedEvent })
@@ -114,9 +114,8 @@ class AbortGameUseCaseTest {
         assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
 
         assertNull(fixtures.store.getGame(game.id))
-        assertNotNull(fixtures.store.getRoom(game.id))
+        assertSame(fixtures.store.getRoom(game.id), fixtures.presentation.getRoomClears(game.id).single())
         assertNull(fixtures.gameSnapshots.getSnapshot(game.id, game.roomPlayerIds.first()))
-        assertTrue(fixtures.presentation.werePlayerTilesCleared(game.id))
         assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
     }
 

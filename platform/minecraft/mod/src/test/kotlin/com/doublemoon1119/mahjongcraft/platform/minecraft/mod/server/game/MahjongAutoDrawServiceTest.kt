@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
@@ -71,7 +72,7 @@ class MahjongAutoDrawServiceTest {
     ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence) {
         val autoDrawService = MahjongAutoDrawService(
             gameFlowCoordinator = coordinator,
-            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry()),
+            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
         )
 
         /**

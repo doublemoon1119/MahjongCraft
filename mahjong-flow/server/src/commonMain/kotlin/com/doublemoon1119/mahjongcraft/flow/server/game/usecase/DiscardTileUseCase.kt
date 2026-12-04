@@ -65,7 +65,7 @@ class DiscardTileUseCase(
      */
     suspend operator fun invoke(gameId: Uuid, playerId: Uuid, tileId: Uuid): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
-        val outcome = gameRepository.update(
+        val (outcome, _, matchId) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -101,7 +101,7 @@ class DiscardTileUseCase(
                         // 規則可以限定這次可以打出哪些牌。
                         val discardable = module.discardableTileIds(state, state.currentPlayer)
                         if (discardable != null && tileId !in discardable) {
-                            return@update state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
+                            return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
                         }
 
                         val discardedTile = discardResult.tile
@@ -156,7 +156,7 @@ class DiscardTileUseCase(
 
                         val resolved = DiscardReactionResolver.resolve(stateAfterDiscard, module, playerId, discardedTile)
                         if (resolved.pendingReaction != null) {
-                            return@update resolved to Outcome.Success(DiscardResult(resolved, abortiveDrawReason = null))
+                            return@updateConcluding resolved to Outcome.Success(DiscardResult(resolved, abortiveDrawReason = null))
                         }
 
                         // 沒有人可反應：公開牌牆，再檢查是否構成主動觸發的途中流局。
@@ -169,7 +169,7 @@ class DiscardTileUseCase(
                             componentRegistry = componentRegistry,
                         )
                         if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
-                            return@update state to Outcome.Error(
+                            return@updateConcluding state to Outcome.Error(
                                 error = GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId),
                             )
                         }
@@ -206,7 +206,7 @@ class DiscardTileUseCase(
         }
 
         // 4. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
-        presentationPublisher.publishTableSteps(gameId, listOf(TableStep(newState, emptyList())))
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), listOf(TableStep(newState, emptyList())))
 
         return Outcome.Success(Unit)
     }

@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 規則選擇結果的呈現：依序送出中間步驟，最後是提交的桌況。 */
 class RuleDecisionPresentationUpdateTest {
@@ -21,20 +22,21 @@ class RuleDecisionPresentationUpdateTest {
         val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(table, table).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, table, table).publish(publisher)
 
         assertTrue(publisher.getPublishedTableStepBatches(table.id).isEmpty())
     }
 
-    /** 沒有中間步驟時，只送出提交的桌況這一步。 */
+    /** 沒有中間步驟時，只送出提交的桌況這一步，並標明這次交易的場次。 */
     @Test
     fun `changed table without intermediate steps publishes the committed state`() {
         val (previous, current) = exchange()
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(previous, current).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, previous, current).publish(publisher)
 
         assertEquals(listOf(listOf(TableStep(current, emptyList()))), publisher.getPublishedTableStepBatches(current.id))
+        assertEquals(listOf(MATCH_ID), publisher.getPresentedMatches(current.id).map { it.matchId })
     }
 
     /** 中間步驟依序送出，最後接上提交的桌況。 */
@@ -44,7 +46,7 @@ class RuleDecisionPresentationUpdateTest {
         val intermediate = TableStep(previous.copy(tileWall = TileWall(emptyList())), emptyList())
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(previous, current, listOf(intermediate)).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, previous, current, listOf(intermediate)).publish(publisher)
 
         assertEquals(listOf(listOf(intermediate, TableStep(current, emptyList()))), publisher.getPublishedTableStepBatches(current.id))
     }
@@ -56,7 +58,7 @@ class RuleDecisionPresentationUpdateTest {
         val last = TableStep(current, emptyList())
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(previous, current, listOf(last)).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, previous, current, listOf(last)).publish(publisher)
 
         assertEquals(listOf(listOf(last)), publisher.getPublishedTableStepBatches(current.id))
     }
@@ -81,3 +83,6 @@ class RuleDecisionPresentationUpdateTest {
         previous to current
     }
 }
+
+/** 測試用的場次。 */
+private val MATCH_ID = Uuid.random()

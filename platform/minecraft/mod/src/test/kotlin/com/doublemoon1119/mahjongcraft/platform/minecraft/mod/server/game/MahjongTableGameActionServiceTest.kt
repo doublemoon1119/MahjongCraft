@@ -43,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -135,13 +136,14 @@ class MahjongTableGameActionServiceTest {
         val gameId = fixture.createOwnTurnGame()
         val selection = fixture.riichiSelection(gameId)
         val dealerId = fixture.dealerId(gameId)
+        val matchId = fixture.gameRepo.getGame(gameId)!!.matchId
         fixture.changeAfterPlatformReads(ACTION_READS) {}
 
         val reply = fixture.submit(gameId, selection)
 
         assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.ACCEPTED), reply, "feedback: ${fixture.feedback}")
         assertNull(fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id == dealerId }.hand.lastDrawn)
-        assertEquals(listOf(gameId to dealerId), fixture.tileSelectionEnded)
+        assertEquals(listOf(Triple(gameId, matchId, dealerId)), fixture.tileSelectionEnded)
         assertEquals(listOf(gameId), fixture.advanced)
     }
 
@@ -158,6 +160,7 @@ class MahjongTableGameActionServiceTest {
                 val context = "$submission replaced=$replaced"
                 val fixture = Fixture(resolverRegistry = RuleDecisionResolverRegistry().apply { register(ClosingResolver) })
                 val gameId = fixture.createStartedGame()
+                val matchId = fixture.gameRepo.getGame(gameId)!!.matchId
                 val window = fixture.openWindow(gameId, submission)
                 val selection = fixture.ruleSelection(gameId, submission, window)
                 var changed: Game? = null
@@ -177,7 +180,7 @@ class MahjongTableGameActionServiceTest {
                 } else {
                     assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.ACCEPTED), reply, "$context feedback: ${fixture.feedback}")
                     assertNull(fixture.gameRepo.getGame(gameId)!!.pendingRuleDecision, context)
-                    val expectedEnded = if (submission == RuleSubmission.TILES) listOf(gameId to fixture.dealerId(gameId)) else emptyList()
+                    val expectedEnded = if (submission == RuleSubmission.TILES) listOf(Triple(gameId, matchId, fixture.dealerId(gameId))) else emptyList()
                     assertEquals(expectedEnded, fixture.tileSelectionEnded, context)
                 }
             }
@@ -215,8 +218,8 @@ class MahjongTableGameActionServiceTest {
         /** 改變對局之後，命令第一次送進協調器時服務已讀過對局的次數。還沒送進時為 null。 */
         private var platformReadsAtCoordinator: Int? = null
 
-        /** 依發布順序記錄的選牌結束。 */
-        val tileSelectionEnded = mutableListOf<Pair<Uuid, Uuid>>()
+        /** 依發布順序記錄的選牌結束：場地、場次與玩家。 */
+        val tileSelectionEnded = mutableListOf<Triple<Uuid, Uuid, Uuid>>()
 
         /** 依請求順序記錄的推進。 */
         val advanced = mutableListOf<Uuid>()
@@ -247,7 +250,6 @@ class MahjongTableGameActionServiceTest {
 
         /** 產生玩家看到的提示。 */
         val promptFactory = PlayerDecisionPromptFactory(
-            gameRepository = gameRepo,
             candidateResolver = candidateResolver,
             moduleRegistry = moduleRegistry,
             tileAssetRegistry = MinecraftTileAssetRegistryImpl(),
@@ -283,11 +285,11 @@ class MahjongTableGameActionServiceTest {
                     this@Fixture.feedback += feedback
                 }
             },
-            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry()),
+            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
             promptFactory = promptFactory,
             presentationPublisher = object : GamePresentationPublisher by FakeGamePresentationPublisher() {
-                override fun publishTileSelectionEnded(gameId: Uuid, playerId: Uuid) {
-                    tileSelectionEnded += gameId to playerId
+                override fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) {
+                    tileSelectionEnded += Triple(gameId, matchId, playerId)
                 }
             },
             actionContextResolver = PlayerActionContextResolver(),

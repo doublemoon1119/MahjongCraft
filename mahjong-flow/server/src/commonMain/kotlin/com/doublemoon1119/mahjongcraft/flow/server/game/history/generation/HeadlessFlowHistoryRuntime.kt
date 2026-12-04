@@ -508,37 +508,40 @@ private class NoOpGameEvents : GameEventPublisher {
 /** 完成呈現握手但不產生平台副作用的無頭 adapter。 */
 private class NoOpPresentation : GamePresentationPublisher {
     /** 丟棄流局結算呈現。 */
-    override fun publishExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
+    override fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
 
     /** 丟棄終局結算呈現。 */
-    override fun publishMatchSettlement(gameId: Uuid, request: MatchSettlementPresentationRequest) = Unit
+    override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = Unit
 
     /** 丟棄骰子呈現。 */
-    override fun publishOpeningRolls(gameId: Uuid, rolls: List<OpeningDiceRoll>) = Unit
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, rolls: List<OpeningDiceRoll>) = Unit
 
     /** 丟棄牌牆呈現。 */
-    override fun publishWallStructure(gameId: Uuid, assemblyStructure: Map<Uuid, TileWallPosition>, layout: TileWallPhysicalLayout, dealerSeatIndex: Int, reservedWallTileIds: Set<Uuid>, openingDiceCounts: List<Int>, isNewOpening: Boolean, revealedTileIds: Set<Uuid>) = Unit
+    override fun publishWallStructure(gameId: Uuid, matchId: Uuid, assemblyStructure: Map<Uuid, TileWallPosition>, layout: TileWallPhysicalLayout, dealerSeatIndex: Int, reservedWallTileIds: Set<Uuid>, openingDiceCounts: List<Int>, isNewOpening: Boolean, revealedTileIds: Set<Uuid>) = Unit
 
     /** 丟棄桌況步驟。 */
-    override fun publishTableSteps(gameId: Uuid, steps: List<TableStep>) = Unit
+    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>) = Unit
 
     /** 丟棄初始發牌通知。 */
-    override fun publishInitialDeal(gameId: Uuid, tableState: TableState, handTileIdsBySeatIndex: Map<Int, List<Uuid>>, dealBatchSizes: List<Int>, openingDiceCounts: List<Int>) = Unit
+    override fun publishInitialDeal(gameId: Uuid, matchId: Uuid, tableState: TableState, handTileIdsBySeatIndex: Map<Int, List<Uuid>>, dealBatchSizes: List<Int>, openingDiceCounts: List<Int>) = Unit
 
     /** 丟棄清除玩家區域呈現的要求。 */
-    override fun clearPlayerTiles(gameId: Uuid) = Unit
+    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid) = Unit
+
+    /** 丟棄回房清桌的要求。 */
+    override fun clearForRoom(roomId: Uuid, room: Room) = Unit
 
     /** 丟棄開局通知。 */
-    override fun publishGameStarted(gameId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄局間換位通知。 */
-    override fun publishSeatOrderChanged(gameId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄胡牌慶祝通知。 */
-    override fun publishWinCelebration(gameId: Uuid, request: WinCelebrationRequest) = Unit
+    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) = Unit
 
     /** 丟棄胡牌結算通知。 */
-    override fun publishWinSettlement(gameId: Uuid, request: WinSettlementPresentationRequest) = Unit
+    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) = Unit
 }
 
 /** 表示沒有需要等待的呈現的無頭 gate。 */

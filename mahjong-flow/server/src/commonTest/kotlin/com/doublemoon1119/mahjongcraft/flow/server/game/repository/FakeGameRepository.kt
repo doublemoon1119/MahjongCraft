@@ -302,7 +302,7 @@ internal class FakeGameRepository :
                 currentCoroutineContext()[CommitFailureDeferral]?.record(failure) ?: throw failure
             }
         }
-        return scope to ConcludingWrite(result, credential)
+        return scope to ConcludingWrite(result, credential, matchId = next?.matchId ?: previous?.matchId)
     }
 
     override suspend fun <T> updateConcluding(

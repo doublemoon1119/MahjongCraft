@@ -49,7 +49,7 @@ class DrawTileUseCase(
      */
     suspend operator fun invoke(gameId: Uuid, playerId: Uuid): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
-        val outcome = gameRepository.updateTableStateWithBasis(
+        val (outcome, _, matchId) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -88,7 +88,7 @@ class DrawTileUseCase(
                     }
                 }
             }
-        }.result
+        }
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
@@ -104,7 +104,7 @@ class DrawTileUseCase(
         }
 
         // 4. 依序呈現摸牌與摸牌後的自動處理
-        presentationPublisher.publishTableSteps(gameId, result.followUp.tableSteps(playerId, result.drawnState))
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), result.followUp.tableSteps(playerId, result.drawnState))
 
         return Outcome.Success(Unit)
     }

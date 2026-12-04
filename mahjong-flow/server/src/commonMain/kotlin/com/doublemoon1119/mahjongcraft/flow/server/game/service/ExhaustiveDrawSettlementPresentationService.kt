@@ -19,6 +19,7 @@ class ExhaustiveDrawSettlementPresentationService(
      * 建立並發布一次統一流局結算呈現。[aiPlayerIds] 為由 AI 操控的玩家。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 結算所屬的場次。
      * @param previousState 結算前的權威桌況。
      * @param currentState 結算後的權威桌況。
      * @param module 本局使用的規則模組。
@@ -29,6 +30,7 @@ class ExhaustiveDrawSettlementPresentationService(
      */
     fun publish(
         gameId: Uuid,
+        matchId: Uuid,
         previousState: TableState,
         currentState: TableState,
         module: MahjongRuleModule<*>,
@@ -39,6 +41,7 @@ class ExhaustiveDrawSettlementPresentationService(
     ) {
         presentationPublisher.publishExhaustiveDrawSettlement(
             gameId = gameId,
+            matchId = matchId,
             request = ExhaustiveDrawSettlementPresentationRequestFactory.create(
                 previousState = previousState,
                 currentState = currentState,

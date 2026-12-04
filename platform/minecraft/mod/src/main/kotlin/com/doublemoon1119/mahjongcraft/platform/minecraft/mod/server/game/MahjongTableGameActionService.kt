@@ -124,7 +124,7 @@ class MahjongTableGameActionService(
             if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) {
                 try {
                     resolveSelectionPrompt(playerId, selection)?.let { resolved ->
-                        handleBeginTileSelection(resolved.gameId, playerId, resolved.prompt, selection)
+                        handleBeginTileSelection(resolved.gameId, resolved.matchId, playerId, resolved.prompt, selection)
                     }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
@@ -196,7 +196,7 @@ class MahjongTableGameActionService(
                         decision = ActionDecision(resolved.gameId, resolved.decision),
                     )
                     if (actionResult == PlayerDecisionSubmissionResultKindDto.ACCEPTED) {
-                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, playerId)
+                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, resolved.matchId, playerId)
                     }
                     actionResult
                 }
@@ -215,7 +215,7 @@ class MahjongTableGameActionService(
                 } else {
                     val commandResult = submitRuleDecision(RuleDecisionSubmission.Tiles(parsedIds.filterNotNull().toSet()))
                     if (commandResult == PlayerDecisionSubmissionResultKindDto.ACCEPTED) {
-                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, playerId)
+                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, resolved.matchId, playerId)
                     }
                     commandResult
                 }
@@ -244,6 +244,7 @@ class MahjongTableGameActionService(
         val ruleDecision = phase == PlayerDecisionPhase.RULE_DECISION || phase == PlayerDecisionPhase.RULE_ACTION
         return ResolvedSelectionPrompt(
             gameId = gameId,
+            matchId = game.matchId,
             prompt = resolved.prompt,
             decision = resolved.decision,
             actions = resolved.actions,
@@ -255,6 +256,7 @@ class MahjongTableGameActionService(
      * 已驗證且仍有效的 prompt 與所屬對局。
      *
      * @property gameId prompt 所屬對局識別碼。
+     * @property matchId prompt 所屬的場次，選牌呈現的開始與結束都歸屬這一場。
      * @property prompt 目前權威 prompt。
      * @property decision prompt 所屬的決策。
      * @property actions prompt 列出的合法動作。
@@ -262,6 +264,7 @@ class MahjongTableGameActionService(
      */
     private data class ResolvedSelectionPrompt(
         val gameId: Uuid,
+        val matchId: Uuid,
         val prompt: PlayerDecisionPromptDto,
         val decision: PlayerDecisionIdentity,
         val actions: List<GameActionCandidate>,
@@ -272,12 +275,14 @@ class MahjongTableGameActionService(
      * 驗證開始多選的呈現意圖。此訊號不屬於最終提交，因此不回傳 submission ACK。
      *
      * @param gameId 對局識別碼。
+     * @param matchId prompt 所屬的場次。
      * @param playerId 玩家識別碼。
      * @param prompt 已驗證的目前 prompt。
      * @param selection 開始多選的請求。
      */
     private fun handleBeginTileSelection(
         gameId: Uuid,
+        matchId: Uuid,
         playerId: Uuid,
         prompt: PlayerDecisionPromptDto,
         selection: PlayerDecisionSelectionDto,
@@ -287,7 +292,7 @@ class MahjongTableGameActionService(
         } else {
             prompt.actions.firstOrNull { it.token == selection.token }?.tileSelection?.maxCount
         }
-        if (maxCount != null && maxCount > 1) presentationPublisher.publishTileSelectionStarted(gameId, playerId)
+        if (maxCount != null && maxCount > 1) presentationPublisher.publishTileSelectionStarted(gameId, matchId, playerId)
     }
 
     /**

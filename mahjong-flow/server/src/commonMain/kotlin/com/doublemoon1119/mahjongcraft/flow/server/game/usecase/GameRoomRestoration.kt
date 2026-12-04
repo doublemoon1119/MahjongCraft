@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotR
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 
 /** 正常終局與提前中止共用的房間還原資料與呈現，不決定何時結束對局。 */
 internal object GameRoomRestoration {
@@ -45,7 +44,7 @@ internal object GameRoomRestoration {
     /**
      * 在權威轉移後清除舊呈現並同步房間。中止使用自己的加入原因，不冒充正常打完。
      *
-     * - 每項清除、每位玩家的快照與通知各為一個步驟，一步失敗不影響其他步驟。
+     * - 清桌、每位玩家的快照與通知各為一個步驟，一步失敗不影響其他步驟。清桌交給呈現出口在消費時以同一個房間重驗。
      * - 每個步驟開始前以 [isCurrent] 確認提交的房間仍是場地目前的狀態。已開新場，或房間之後又有修改（例如有人離開）時略過，
      *   不清掉新場的呈現，也不以舊房間覆蓋新的快照或通知；之後的修改各自發布自己的快照與通知。
      * - 快照在快照倉庫的鎖內再確認一次 [isCurrent] 後才寫入，等鎖期間房間已改變時不以舊房間覆蓋新的快照。
@@ -69,20 +68,7 @@ internal object GameRoomRestoration {
         steps: CleanupSteps,
     ) {
         val stillCurrent = { isCurrent(store, room) }
-        if (stillCurrent()) {
-            steps.step("clear-wall") {
-                presentation.publishWallStructure(
-                    gameId = room.id,
-                    assemblyStructure = emptyMap(),
-                    layout = TileWallPhysicalLayout(emptyMap()),
-                    dealerSeatIndex = 0,
-                    reservedWallTileIds = emptySet(),
-                    openingDiceCounts = emptyList(),
-                    isNewOpening = false,
-                )
-            }
-        }
-        if (stillCurrent()) steps.step("clear-player-tiles") { presentation.clearPlayerTiles(room.id) }
+        if (stillCurrent()) steps.step("clear-table") { presentation.clearForRoom(room.id, room) }
         val snapshotted = room.playerIds.filter { playerId ->
             var written = false
             stillCurrent() && steps.step("room-snapshot", playerId) { written = snapshots.setSnapshotIf(playerId, room.toSnapshot(playerId), stillCurrent) } && written

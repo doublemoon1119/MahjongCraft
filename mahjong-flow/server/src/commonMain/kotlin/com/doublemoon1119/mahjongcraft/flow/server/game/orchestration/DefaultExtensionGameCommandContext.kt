@@ -90,10 +90,11 @@ class DefaultExtensionGameCommandContext(
         transform: (Game) -> Outcome<TableState, GameError>,
     ): Outcome<Unit, GameError> {
         val outcome = withContext(ExplicitDecisionAdoption(playerId)) { applyActionWrite(gameId, playerId, action, transform) }
-        val tableState = when (outcome) {
+        val applied = when (outcome) {
             is Outcome.Error -> return outcome
             is Outcome.Success -> outcome.value
         }
+        val tableState = applied.tableState
         snapshotSynchronizer.syncAll(gameId)
         eventPublisher.publishToAllObservers(
             gameId = gameId,
@@ -103,6 +104,7 @@ class DefaultExtensionGameCommandContext(
         )
         presentationPublisher.publishTableSteps(
             gameId = gameId,
+            matchId = applied.matchId,
             steps = listOf(TableStep(tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))),
         )
         return Outcome.Success(Unit)
@@ -115,14 +117,14 @@ class DefaultExtensionGameCommandContext(
      * @param playerId 執行動作的玩家。
      * @param action 執行的動作。
      * @param transform 算出套用後的牌桌狀態。
-     * @return 套用後的牌桌狀態，或拒絕的原因。
+     * @return 寫入的對局（只用它的牌桌狀態與場次），或拒絕的原因。
      */
     private suspend fun applyActionWrite(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
         transform: (Game) -> Outcome<TableState, GameError>,
-    ): Outcome<TableState, GameError> = gameRepository.updateGame<Outcome<TableState, GameError>>(
+    ): Outcome<Game, GameError> = gameRepository.updateGame<Outcome<Game, GameError>>(
         gameId = gameId,
         history = { before, after, result ->
             if (result is Outcome.Success && before != null && after != null) {
@@ -138,7 +140,7 @@ class DefaultExtensionGameCommandContext(
             game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null ->
                 game to Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
             else -> when (val result = transform(game)) {
-                is Outcome.Success -> game.copy(tableState = result.value) to result
+                is Outcome.Success -> game.copy(tableState = result.value).let { applied -> applied to Outcome.Success(applied) }
                 is Outcome.Error -> game to result
             }
         }

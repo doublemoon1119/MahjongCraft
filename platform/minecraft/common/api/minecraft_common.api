@@ -2164,14 +2164,16 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/MahjongTableControllerState {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public final fun beginMatch (Lkotlin/uuid/Uuid;)Z
 	public final fun extendContinuingWinPresentationUntil (J)V
 	public final fun extendPresentationUntil (J)V
 	public final fun getContinuingWinPresentationBusyUntilGameTime ()J
 	public final fun getPresentationBusyUntilGameTime ()J
+	public final fun getPresentedMatchId ()Lkotlin/uuid/Uuid;
 	public final fun getTableId ()Lkotlin/uuid/Uuid;
 	public final fun isPresenting (J)Z
 	public final fun isPresentingContinuingWin (J)Z
-	public final fun restore (Lkotlin/uuid/Uuid;JJ)V
+	public final fun restore (Lkotlin/uuid/Uuid;JJLkotlin/uuid/Uuid;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/MahjongTableFacing : java/lang/Enum {

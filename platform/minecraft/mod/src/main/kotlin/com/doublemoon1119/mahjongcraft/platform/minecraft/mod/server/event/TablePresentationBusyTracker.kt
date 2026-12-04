@@ -22,20 +22,23 @@ import kotlin.uuid.Uuid
 /**
  * 判斷桌子是否仍有待執行的呈現工作、阻塞操作的時間軸或實體動畫。
  *
- * - 待執行工作以 [beginPending] 的標記追蹤，避免實體尚未生成時誤判為不忙碌。
+ * - 待執行工作以 [beginPending] 的標記追蹤，避免實體尚未生成時誤判為不忙碌。標記屬於一場對局，只有場次等於場地目前那一場的
+ *   標記才讓桌子忙碌：舊場的工作在換場後不影響新場，第一次開局在提交前取得的預約等對局提交後才生效。
  * - 動畫開始後，依桌子與實體保存的狀態判斷。
  * - 獲准不阻塞整桌的中途和牌動畫不計入。
  * - 查詢世界與實體的 [isBusy]、[isPresentingContinuingWin] 必須在伺服器主執行緒呼叫。
  *
  * @property serverHolder 目前伺服器與世界的查詢來源。
  * @property tableLocationRegistry 將桌子識別碼對應到最後已知位置。
+ * @property matchLookup 查詢場地目前的場次。
  */
 class TablePresentationBusyTracker(
     private val serverHolder: ServerHolder,
     private val tableLocationRegistry: TableLocationRegistry,
+    private val matchLookup: PresentationMatchLookup,
 ) {
-    /** 依牌桌保存尚未完成的唯一 lease ID。 */
-    private val pendingLeasesByTable: ConcurrentHashMap<Uuid, MutableSet<Long>> = ConcurrentHashMap()
+    /** 依牌桌保存尚未完成的唯一 lease ID 與它所屬的場次。 */
+    private val pendingLeasesByTable: ConcurrentHashMap<Uuid, ConcurrentHashMap<Long, Uuid>> = ConcurrentHashMap()
 
     /** 跨 server session 單調遞增，避免舊 lease 遲到完成時命中新 session 的 ID。 */
     private val nextLeaseId = AtomicLong()
@@ -44,13 +47,14 @@ class TablePresentationBusyTracker(
      * 建立一張屬於單一非同步呈現工作的 lease。
      *
      * @param tableId 需要暫時標記忙碌的牌桌識別碼。
+     * @param matchId 這份工作所屬的場次。
      * @param operation 供診斷使用的工作名稱。
      * @return 完成時只會移除自己 token 的 lease。
      */
-    fun beginPending(tableId: Uuid, operation: String): PendingLease {
+    fun beginPending(tableId: Uuid, matchId: Uuid, operation: String): PendingLease {
         val leaseId = nextLeaseId.incrementAndGet()
         // 與完成時移除最後一張 token 在同一個 key 上互斥，不會加進已經從表中移除的集合。
-        pendingLeasesByTable.compute(tableId) { _, tokens -> (tokens ?: ConcurrentHashMap.newKeySet()).apply { add(leaseId) } }
+        pendingLeasesByTable.compute(tableId) { _, tokens -> (tokens ?: ConcurrentHashMap()).apply { put(leaseId, matchId) } }
         return PendingLease(tableId, leaseId, operation)
     }
 
@@ -59,9 +63,17 @@ class TablePresentationBusyTracker(
         pendingLeasesByTable.clear()
     }
 
-    /** 清除指定桌子的待執行 lease。其他桌子的呈現工作不受影響。 */
-    fun clear(tableId: Uuid) {
-        pendingLeasesByTable.remove(tableId)
+    /**
+     * 清除指定桌子上屬於 [matchId] 的待執行 lease。其他場次與其他桌子的呈現工作不受影響。
+     *
+     * @param tableId 桌子。
+     * @param matchId 要清除的場次。
+     */
+    fun clear(tableId: Uuid, matchId: Uuid) {
+        pendingLeasesByTable.computeIfPresent(tableId) { _, tokens ->
+            tokens.values.removeIf { it == matchId }
+            tokens.takeIf { it.isNotEmpty() }
+        }
     }
 
     /**
@@ -93,10 +105,11 @@ class TablePresentationBusyTracker(
      * 在伺服器主執行緒查詢整桌是否仍被呈現工作或動畫占用。
      *
      * @param tableId 要查詢的桌子。
-     * @return 有待執行工作、有效整桌時間軸或阻塞實體動畫時為 true。找不到世界且沒有待執行工作時為 false。
+     * @return 有屬於目前場次的待執行工作、有效整桌時間軸或阻塞實體動畫時為 true。找不到世界且沒有這類工作時為 false。
      */
     fun isBusy(tableId: Uuid): Boolean {
-        if (!pendingLeasesByTable[tableId].isNullOrEmpty()) return true
+        val currentMatchId = matchLookup.currentGame(tableId)?.matchId
+        if (currentMatchId != null && pendingLeasesByTable[tableId]?.containsValue(currentMatchId) == true) return true
         val location = tableLocationRegistry.get(tableId)?.location ?: return false
         val world = resolveWorld(location) ?: return false
         val controllerPos = BlockPos(location.x, location.y, location.z)

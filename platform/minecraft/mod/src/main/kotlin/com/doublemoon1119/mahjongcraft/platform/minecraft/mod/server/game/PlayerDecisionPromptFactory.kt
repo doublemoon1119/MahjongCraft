@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIden
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -32,7 +31,6 @@ import kotlin.uuid.Uuid
 /**
  * 只從權威桌況建立指定玩家可見的操作 HUD prompt。
  *
- * @property gameRepository 讀取對局權威狀態。
  * @property candidateResolver 解析合法動作及手牌候選。
  * @property moduleRegistry 解析規則模組與牌序。
  * @property tileAssetRegistry 將牌面轉成素材 key。
@@ -41,7 +39,6 @@ import kotlin.uuid.Uuid
  * @property visibilityPolicy 依接收玩家的讀取權裁切牌面與外觀。
  */
 class PlayerDecisionPromptFactory(
-    private val gameRepository: GameRepository,
     private val candidateResolver: GameActionCandidateResolver,
     private val moduleRegistry: MahjongModuleRegistry,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
@@ -53,17 +50,14 @@ class PlayerDecisionPromptFactory(
     private val actionContexts = PlayerActionContextResolver()
 
     /**
-     * 建立目前決策的私人 prompt。遊戲或玩家已失效時回傳 null。
+     * 只依 [game] 建立玩家在 [phase] 階段的私人 prompt，不再讀取權威狀態。
      *
-     * @param gameId 對局識別碼。
+     * @param game 已讀到的對局。
      * @param playerId prompt 接收玩家識別碼。
-     * @param phase 目前決策階段。
-     * @return 只包含該玩家可見資料的 prompt。狀態已失效時為 null。
+     * @param phase 呼叫端預期的決策階段。
+     * @return 對局正在等這位玩家做 [phase] 階段的決策時為 prompt，否則為 null。
      */
-    suspend fun create(gameId: Uuid, playerId: Uuid, phase: PlayerDecisionPhase): PlayerDecisionPromptDto? {
-        val game = gameRepository.getGame(gameId) ?: return null
-        return resolve(game, playerId)?.takeIf { it.decision.phase == phase }?.prompt
-    }
+    fun create(game: Game, playerId: Uuid, phase: PlayerDecisionPhase): PlayerDecisionPromptDto? = resolve(game, playerId)?.takeIf { it.decision.phase == phase }?.prompt
 
     /**
      * 只依 [game] 建立目前決策的私人 prompt，並附上它所屬的決策與合法動作，不再讀取權威狀態。

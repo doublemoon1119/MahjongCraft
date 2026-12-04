@@ -16,8 +16,8 @@ class TableOpeningPresentationOperationTrackerTest {
     fun `failure cleanup runs once and only for the current generation`() {
         val tracker = TableOpeningPresentationOperationTracker()
         val tableId = Uuid.random()
-        val old = tracker.begin(tableId)
-        val current = tracker.begin(tableId)
+        val old = tracker.begin(tableId, matchId)
+        val current = tracker.begin(tableId, matchId)
         var cleanupCount = 0
 
         tracker.fail(old, "dice", IllegalStateException()) { cleanupCount++ }
@@ -34,9 +34,9 @@ class TableOpeningPresentationOperationTrackerTest {
     fun `session reset never reuses an old operation identity`() {
         val tracker = TableOpeningPresentationOperationTracker()
         val tableId = Uuid.random()
-        val old = tracker.begin(tableId)
+        val old = tracker.begin(tableId, matchId)
         tracker.clearAll()
-        val current = tracker.begin(tableId)
+        val current = tracker.begin(tableId, matchId)
 
         assertFalse(tracker.mayRun(old))
         assertTrue(tracker.mayRun(current))
@@ -48,12 +48,12 @@ class TableOpeningPresentationOperationTrackerTest {
         val tracker = TableOpeningPresentationOperationTracker()
         val tableId = Uuid.random()
 
-        val ticket = tracker.begin(tableId)
+        val ticket = tracker.begin(tableId, matchId)
 
-        assertEquals(ticket, tracker.getRegisteringTicket(tableId))
+        assertEquals(ticket, tracker.getRegisteringTicket(tableId, matchId))
         assertTrue(tracker.mayRun(ticket))
         tracker.finishRegistration(ticket)
-        assertNull(tracker.getRegisteringTicket(tableId))
+        assertNull(tracker.getRegisteringTicket(tableId, matchId))
         assertTrue(tracker.mayRun(ticket))
     }
 
@@ -61,7 +61,7 @@ class TableOpeningPresentationOperationTrackerTest {
     @Test
     fun `test failure stops remaining work in same generation`() {
         val tracker = TableOpeningPresentationOperationTracker()
-        val ticket = tracker.begin(Uuid.random())
+        val ticket = tracker.begin(Uuid.random(), matchId)
         val cause = IllegalStateException("entity index failed")
 
         val failure = tracker.fail(ticket, "wall", cause)
@@ -77,10 +77,10 @@ class TableOpeningPresentationOperationTrackerTest {
     fun `test new generation invalidates old work and starts healthy`() {
         val tracker = TableOpeningPresentationOperationTracker()
         val tableId = Uuid.random()
-        val oldTicket = tracker.begin(tableId)
+        val oldTicket = tracker.begin(tableId, matchId)
         tracker.fail(oldTicket, "wall", IllegalStateException())
 
-        val newTicket = tracker.begin(tableId)
+        val newTicket = tracker.begin(tableId, matchId)
 
         assertFalse(tracker.mayRun(oldTicket))
         assertTrue(tracker.mayRun(newTicket))
@@ -91,8 +91,8 @@ class TableOpeningPresentationOperationTrackerTest {
     @Test
     fun `test failure is isolated by table`() {
         val tracker = TableOpeningPresentationOperationTracker()
-        val failed = tracker.begin(Uuid.random())
-        val healthy = tracker.begin(Uuid.random())
+        val failed = tracker.begin(Uuid.random(), matchId)
+        val healthy = tracker.begin(Uuid.random(), matchId)
 
         tracker.fail(failed, "dice", IllegalStateException())
 
@@ -106,11 +106,11 @@ class TableOpeningPresentationOperationTrackerTest {
         val tracker = TableOpeningPresentationOperationTracker()
         val invalidatedTable = Uuid.random()
         val otherTable = Uuid.random()
-        val oldTicket = tracker.begin(invalidatedTable)
-        val otherTicket = tracker.begin(otherTable)
+        val oldTicket = tracker.begin(invalidatedTable, matchId)
+        val otherTicket = tracker.begin(otherTable, matchId)
 
-        tracker.invalidate(invalidatedTable)
-        val newTicket = tracker.begin(invalidatedTable)
+        tracker.invalidate(invalidatedTable, matchId)
+        val newTicket = tracker.begin(invalidatedTable, matchId)
 
         assertFalse(tracker.mayRun(oldTicket))
         assertTrue(tracker.mayRun(otherTicket))
@@ -122,11 +122,75 @@ class TableOpeningPresentationOperationTrackerTest {
     @Test
     fun `test clear all invalidates existing tickets`() {
         val tracker = TableOpeningPresentationOperationTracker()
-        val ticket = tracker.begin(Uuid.random())
+        val ticket = tracker.begin(Uuid.random(), matchId)
 
         tracker.clearAll()
 
         assertFalse(tracker.mayRun(ticket))
         assertIs<OpeningPresentationOperationException>(tracker.fail(ticket, "wall", IllegalStateException()))
     }
+
+    /** 捕捉窗口只交給同一場的後續開局段。 */
+    @Test
+    fun `registering ticket is withheld from another match`() {
+        val tracker = TableOpeningPresentationOperationTracker()
+        val tableId = Uuid.random()
+
+        val ticket = tracker.begin(tableId, matchId)
+
+        assertNull(tracker.getRegisteringTicket(tableId, Uuid.random()))
+        assertEquals(ticket, tracker.getRegisteringTicket(tableId, matchId))
+        assertEquals(ticket, tracker.latestTicket(tableId))
+    }
+
+    /** 指定場次的失效不影響別場的批次，不指定場次時不論哪一場都失效並關閉捕捉窗口。 */
+    @Test
+    fun `invalidate only touches the given match unless no match is given`() {
+        val tracker = TableOpeningPresentationOperationTracker()
+        val tableId = Uuid.random()
+        val ticket = tracker.begin(tableId, matchId)
+
+        tracker.invalidate(tableId, Uuid.random())
+        assertTrue(tracker.mayRun(ticket))
+        assertEquals(ticket, tracker.getRegisteringTicket(tableId, matchId))
+
+        tracker.invalidate(tableId, null)
+        assertFalse(tracker.mayRun(ticket))
+        assertNull(tracker.getRegisteringTicket(tableId, matchId))
+    }
+
+    /** 沒有牌牆註冊時，擲骰建立的批次由發牌沿用。擲骰在發牌註冊前失敗，發牌仍拿到同一批次而不再執行。 */
+    @Test
+    fun `stages without a wall share the batch the first stage begins`() {
+        val tracker = TableOpeningPresentationOperationTracker()
+        val tableId = Uuid.random()
+        val previous = tracker.begin(tableId, matchId)
+        tracker.finishRegistration(previous)
+
+        val dice = tracker.joinOrBegin(tableId, matchId)
+        tracker.fail(dice, "dice", IllegalStateException())
+        val deal = tracker.joinOrBegin(tableId, matchId)
+
+        assertEquals(dice, deal)
+        assertTrue(dice.generation > previous.generation)
+        assertFalse(tracker.mayRun(deal))
+        assertFalse(tracker.mayRun(previous))
+    }
+
+    /** 另一場仍開著的捕捉窗口不被沿用。 */
+    @Test
+    fun `join or begin does not join another match`() {
+        val tracker = TableOpeningPresentationOperationTracker()
+        val tableId = Uuid.random()
+        val other = tracker.begin(tableId, Uuid.random())
+
+        val ticket = tracker.joinOrBegin(tableId, matchId)
+
+        assertEquals(matchId, ticket.matchId)
+        assertFalse(tracker.mayRun(other))
+        assertTrue(tracker.mayRun(ticket))
+    }
+
+    /** 測試批次共用的場次。 */
+    private val matchId = Uuid.random()
 }

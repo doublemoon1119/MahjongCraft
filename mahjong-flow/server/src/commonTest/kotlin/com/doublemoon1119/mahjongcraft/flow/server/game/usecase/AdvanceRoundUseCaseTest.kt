@@ -443,8 +443,8 @@ class AdvanceRoundUseCaseTest {
     fun `an earlier deal does not count as dealt for a later reservation`() = runTest {
         val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
         completedRoundThatContinues(fixtures)
-        val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId)).tableState
-        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier, emptyMap(), emptyList(), emptyList())
+        val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier.matchId, earlier.tableState, emptyMap(), emptyList(), emptyList())
 
         fixtures.advance(gameId)
 
@@ -590,6 +590,7 @@ class AdvanceRoundUseCaseTest {
             prevalentWind = Wind.EAST,
         )
         fixtures.setCompletedState(table)
+        val matchId = checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId
 
         val result = fixtures.advance(gameId)
 
@@ -597,6 +598,10 @@ class AdvanceRoundUseCaseTest {
         val advanceResult = result.value
         assertEquals(true, advanceResult.isMatchOver)
         val matchSettlement = assertNotNull(fixtures.presentationPublisher.getPublishedMatchSettlement(gameId))
+        assertEquals(
+            expected = listOf(matchId),
+            actual = fixtures.presentationPublisher.getPresentedMatches(gameId).filter { it.operation == "publishMatchSettlement" }.map { it.matchId },
+        )
         assertEquals(advanceResult.tableState.players.size, matchSettlement.players.size)
         assertEquals(
             expected = advanceResult.tableState.players.map { it.score },

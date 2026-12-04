@@ -21,8 +21,8 @@ class TablePresentationBusyTrackerTest {
     fun `a table stays busy until every lease completes`() {
         val tracker = tracker()
         val tableId = Uuid.random()
-        val first = tracker.beginPending(tableId, "deal")
-        val second = tracker.beginPending(tableId, "dice")
+        val first = tracker.beginPending(tableId, lookup.matchOf(tableId), "deal")
+        val second = tracker.beginPending(tableId, lookup.matchOf(tableId), "dice")
 
         assertTrue(tracker.isBusy(tableId))
         first.complete()
@@ -36,11 +36,12 @@ class TablePresentationBusyTrackerTest {
     fun `a lease taken while another completes is never lost`() {
         val tracker = tracker()
         val tableId = Uuid.random()
+        val matchId = lookup.matchOf(tableId)
         val lost = AtomicInteger()
         val workers = List(WORKERS) {
             thread {
                 repeat(ROUNDS) {
-                    val lease = tracker.beginPending(tableId, "race")
+                    val lease = tracker.beginPending(tableId, matchId, "race")
                     if (!tracker.isBusy(tableId)) lost.incrementAndGet()
                     lease.complete()
                 }
@@ -57,8 +58,8 @@ class TablePresentationBusyTrackerTest {
     fun `completing one lease repeatedly does not release another lease`() {
         val tracker = tracker()
         val tableId = Uuid.random()
-        val first = tracker.beginPending(tableId, "deal")
-        val second = tracker.beginPending(tableId, "draw")
+        val first = tracker.beginPending(tableId, lookup.matchOf(tableId), "deal")
+        val second = tracker.beginPending(tableId, lookup.matchOf(tableId), "draw")
 
         first.complete()
         first.complete()
@@ -73,10 +74,10 @@ class TablePresentationBusyTrackerTest {
     fun `an old lease cannot release a lease created after clearAll`() {
         val tracker = tracker()
         val tableId = Uuid.random()
-        val oldLease = tracker.beginPending(tableId, "old-session")
+        val oldLease = tracker.beginPending(tableId, lookup.matchOf(tableId), "old-session")
 
         tracker.clearAll()
-        val newLease = tracker.beginPending(tableId, "new-session")
+        val newLease = tracker.beginPending(tableId, lookup.matchOf(tableId), "new-session")
         oldLease.complete()
         assertTrue(tracker.isBusy(tableId))
 
@@ -90,8 +91,8 @@ class TablePresentationBusyTrackerTest {
         val tracker = tracker()
         val firstTable = Uuid.random()
         val secondTable = Uuid.random()
-        val firstLease = tracker.beginPending(firstTable, "first")
-        val secondLease = tracker.beginPending(secondTable, "second")
+        val firstLease = tracker.beginPending(firstTable, lookup.matchOf(firstTable), "first")
+        val secondLease = tracker.beginPending(secondTable, lookup.matchOf(secondTable), "second")
 
         firstLease.complete()
         assertFalse(tracker.isBusy(firstTable))
@@ -107,20 +108,69 @@ class TablePresentationBusyTrackerTest {
         val tracker = tracker()
         val firstTable = Uuid.random()
         val secondTable = Uuid.random()
-        tracker.beginPending(firstTable, "first")
-        tracker.beginPending(secondTable, "second")
+        tracker.beginPending(firstTable, lookup.matchOf(firstTable), "first")
+        tracker.beginPending(secondTable, lookup.matchOf(secondTable), "second")
 
-        tracker.clear(firstTable)
+        tracker.clear(firstTable, lookup.matchOf(firstTable))
 
         assertFalse(tracker.isBusy(firstTable))
         assertTrue(tracker.isBusy(secondTable))
+    }
+
+    /** 別場的 lease 不讓桌子忙碌：換場後舊場仍在排隊或執行的工作不擋住新場。 */
+    @Test
+    fun `a lease of another match does not make the table busy`() {
+        val tracker = tracker()
+        val tableId = Uuid.random()
+        val old = tracker.beginPending(tableId, lookup.host(tableId).matchId, "old match")
+
+        lookup.host(tableId)
+
+        assertFalse(tracker.isBusy(tableId))
+        old.complete()
+    }
+
+    /** 第一次開局在對局提交前取得的預約，提交前不讓桌子忙碌，提交後立刻生效。 */
+    @Test
+    fun `a reservation taken before the match is committed counts once it is committed`() {
+        val tracker = tracker()
+        val tableId = Uuid.random()
+        val matchId = Uuid.random()
+        val reservation = tracker.beginPending(tableId, matchId, "opening reservation")
+
+        assertFalse(tracker.isBusy(tableId))
+        lookup.host(tableId, matchId)
+        assertTrue(tracker.isBusy(tableId))
+
+        reservation.complete()
+        assertFalse(tracker.isBusy(tableId))
+    }
+
+    /** 清除舊場的 lease 或舊場 lease 完成，都不會移除新場已取得的預約。 */
+    @Test
+    fun `clearing or completing the old match keeps the new match reservation`() {
+        val tracker = tracker()
+        val tableId = Uuid.random()
+        val oldMatchId = lookup.host(tableId).matchId
+        val oldLease = tracker.beginPending(tableId, oldMatchId, "old match")
+        val newMatchId = Uuid.random()
+        tracker.beginPending(tableId, newMatchId, "opening reservation")
+        lookup.host(tableId, newMatchId)
+
+        tracker.clear(tableId, oldMatchId)
+        oldLease.complete()
+
+        assertTrue(tracker.isBusy(tableId))
+        tracker.clear(tableId, newMatchId)
+        assertFalse(tracker.isBusy(tableId))
     }
 
     /** operation 名稱必須保留在 lease 上供診斷使用。 */
     @Test
     fun `a lease retains its operation name`() {
         val tracker = tracker()
-        val lease = tracker.beginPending(Uuid.random(), "opening-deal")
+        val tableId = Uuid.random()
+        val lease = tracker.beginPending(tableId, lookup.matchOf(tableId), "opening-deal")
 
         assertEquals("opening-deal", lease.operation)
         lease.complete()
@@ -131,7 +181,18 @@ class TablePresentationBusyTrackerTest {
      *
      * @return 僅依待完成工作判斷忙碌狀態的測試追蹤器。
      */
-    private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry())
+    private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), lookup)
+
+    /** 測試決定的各桌目前場次。每張桌子第一次用到時開始一場。 */
+    private val lookup = FakePresentationMatchLookup()
+
+    /**
+     * 桌子目前的場次，還沒有時讓它開始一場。
+     *
+     * @param tableId 桌子。
+     * @return 桌子目前的場次。
+     */
+    private fun FakePresentationMatchLookup.matchOf(tableId: Uuid): Uuid = (currentGame(tableId) ?: host(tableId)).matchId
 
     private companion object {
         /** 同時取得與完成 lease 的執行緒數。 */

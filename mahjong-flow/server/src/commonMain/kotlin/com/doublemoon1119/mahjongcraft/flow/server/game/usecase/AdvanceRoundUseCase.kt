@@ -105,7 +105,7 @@ class AdvanceRoundUseCase(
      */
     suspend operator fun invoke(round: Game): Outcome<AdvanceRoundResult, GameError> {
         val gameId = round.id
-        val reservation = presentationPublisher.reserveOpening(gameId)
+        val reservation = presentationPublisher.reserveOpening(gameId, round.matchId)
         try {
             return advanceReserved(round)
         } finally {
@@ -208,6 +208,7 @@ class AdvanceRoundUseCase(
                                 val advanceOutcome = AdvanceRoundOutcome(
                                     result = AdvanceRoundResult(finalState, isMatchOver = true),
                                     finalRankByPlayerId = finalRankByPlayerId,
+                                    aiPlayerIds = game.aiPlayerIds,
                                     wallStructure = null,
                                     initialPhysicalWallLayout = null,
                                     dealOrderHandTileIdsBySeatIndex = emptyMap(),
@@ -301,10 +302,11 @@ class AdvanceRoundUseCase(
             val lastDealerId = newState.dealerPlayerId
             eventPublisher.publishToAllObservers(gameId, newState.players.map { it.id }, lastDealerId, GameAction.MatchEnded)
             val presentationModule = moduleRegistry.getModule(newState.config)
-            val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
+            val aiPlayerIds = advanceOutcome.aiPlayerIds
             val finalRankById = checkNotNull(advanceOutcome.finalRankByPlayerId)
             presentationPublisher.publishMatchSettlement(
                 gameId = gameId,
+                matchId = round.matchId,
                 request = MatchSettlementPresentationRequest(
                     ruleModuleId = presentationModule.id,
                     players = newState.players.mapIndexed { seatIndex, player ->
@@ -331,7 +333,7 @@ class AdvanceRoundUseCase(
         val seatedPlayerIds = newState.players.map { it.id }
         eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, newDealerId, GameAction.RoundStarted)
         // 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
-        if (advanceOutcome.seatOrderChanged) presentationPublisher.publishSeatOrderChanged(gameId, seatedPlayerIds)
+        if (advanceOutcome.seatOrderChanged) presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, seatedPlayerIds)
 
         // 4. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲，理由同
         // StartGameUseCase，這裡不能對調呼叫順序。
@@ -342,6 +344,7 @@ class AdvanceRoundUseCase(
             val revealedTileIds = moduleRegistry.getModule(newState.config).publicFaceUpWallTileIds(newState, componentRegistry)
             presentationPublisher.publishWallStructure(
                 gameId = gameId,
+                matchId = round.matchId,
                 assemblyStructure = requireNotNull(advanceOutcome.wallStructure),
                 layout = layout,
                 dealerSeatIndex = dealerSeatIndex,
@@ -353,6 +356,7 @@ class AdvanceRoundUseCase(
         if (newState.openingDiceRolls.isNotEmpty()) {
             presentationPublisher.publishOpeningRolls(
                 gameId = gameId,
+                matchId = round.matchId,
                 rolls = newState.openingDiceRolls,
             )
             newState.openingDiceRolls.forEach { roll ->
@@ -362,6 +366,7 @@ class AdvanceRoundUseCase(
         // newState 的立牌已是整理後的最終牌序，與發牌順序 advanceOutcome.dealOrderHandTileIdsBySeatIndex 分開。
         presentationPublisher.publishInitialDeal(
             gameId = gameId,
+            matchId = round.matchId,
             tableState = newState,
             handTileIdsBySeatIndex = advanceOutcome.dealOrderHandTileIdsBySeatIndex,
             dealBatchSizes = newState.config.dealBatchSizes(),
@@ -398,6 +403,7 @@ class AdvanceRoundUseCase(
      *
      * @property result 對呼叫端回傳的回合推進結果。
      * @property finalRankByPlayerId 整場結束時規則算出的最終名次，牌譜與終局畫面共用。沒有結束時為 null。
+     * @property aiPlayerIds 整場結束時交易讀到的 AI 玩家，終局畫面用它標示。沒有結束時為空。
      * @property wallStructure 新局的牌牆位置。沒有開新局時為 null。
      * @property initialPhysicalWallLayout 新局開始時的實體牌牆排列。沒有開新局時為 null。
      * @property dealOrderHandTileIdsBySeatIndex 按座位索引的發牌順序牌識別碼。沒有開新局時為空 map。
@@ -407,6 +413,7 @@ class AdvanceRoundUseCase(
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
         val finalRankByPlayerId: Map<Uuid, Int>? = null,
+        val aiPlayerIds: Set<Uuid> = emptySet(),
         val wallStructure: Map<Uuid, TileWallPosition>?,
         val initialPhysicalWallLayout: TileWallPhysicalLayout?,
         val dealOrderHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,

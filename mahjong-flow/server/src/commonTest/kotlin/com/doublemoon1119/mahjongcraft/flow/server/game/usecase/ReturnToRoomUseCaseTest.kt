@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
 /** 驗證正常終局回房的收尾隔離與提交後錯誤的傳遞順序。 */
@@ -69,7 +69,7 @@ class ReturnToRoomUseCaseTest {
 
         assertFailsWith<ReturnFatalError> { fixtures.useCase(game.id) }
 
-        assertTrue(fixtures.presentation.werePlayerTilesCleared(game.id))
+        assertSame(fixtures.store.getRoom(game.id), fixtures.presentation.getRoomClears(game.id).single())
         game.roomPlayerIds.forEach { playerId ->
             assertEquals(JoinReason.MatchEnded, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
         }

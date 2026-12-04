@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresentation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.uuid.Uuid
@@ -10,12 +11,12 @@ import kotlin.uuid.Uuid
 /**
  * 每張桌子開局呈現途中的暫存資料。
  *
- * - 開局的四個階段（牌牆生成掉落、擲骰、發牌、開門）由呼叫端分四次發布。
- *   後面的階段需要前面階段算出的數字，才能把動畫延後到正確的時刻。
- * - 呼叫端應先記錄牌牆資料，再發布擲骰與發牌。
- * - 新開局的後續階段等待牌牆成功建立後交付開始時間。失敗或清理會取消等待，不自行猜測起點。
+ * - 開局依序發布牌牆、擲骰與發牌三段，各段在主執行緒依發布順序註冊。牌牆段在註冊時記錄本批資料，
+ *   擲骰與發牌在自己的註冊段捕捉牌牆落地時長與牌牆開始時間的等待結果，之後不再按桌子重讀。
+ * - 開門在發牌工作完成後，由發牌工作取出牌牆段留下的開門資料播出。
+ * - 開始時間在牌牆成功建立後才交付。失敗或清理會取消等待，不自行猜測起點。
  * - 只保存識別碼、呈現資料與開始時間的等待結果，不碰世界、entity 或 scheduler。
- * - 同一張桌子的各階段可能在不同執行緒排入，因此以 [ConcurrentHashMap] 保存。
+ * - 註冊在主執行緒，開門資料與開始時間由主執行緒上的開局工作寫入，仍以 [ConcurrentHashMap] 保存，讓清理可從任何執行緒進行。
  */
 internal class TableOpeningPresentationState {
     /** 每張桌子最近一次牌牆生成掉落動畫的總時長（ticks）。 */
@@ -61,13 +62,13 @@ internal class TableOpeningPresentationState {
     }
 
     /**
-     * 等待本批牌牆成功建立，取得動畫共同的世界 tick 起點。
+     * 取得本批牌牆開始時間的等待結果，讓後續階段在註冊時捕捉同一批，之後不再按桌子重讀。等待期間該批被清除、取代或伺服器停止時，
+     * 等待以 [CancellationException] 結束。
      *
      * @param gameId 桌子／對局識別碼。
-     * @return 本批開始時間。沒有建立新開局批次時為 null。
-     * @throws CancellationException 等待期間該批次被清除、取代或伺服器停止。
+     * @return 本批開始時間的等待結果。這張桌子沒有記錄新開局的牌牆時為 null，例如沒有實體牌牆的開局。
      */
-    suspend fun awaitWallStartGameTime(gameId: Uuid): Long? = wallStartGameTimeByTable[gameId]?.await()
+    fun wallStart(gameId: Uuid): Deferred<Long>? = wallStartGameTimeByTable[gameId]
 
     /**
      * 牌牆已成功生成且本局要播開門：保留開門資料，供發牌與各座位翻牌完成後使用。

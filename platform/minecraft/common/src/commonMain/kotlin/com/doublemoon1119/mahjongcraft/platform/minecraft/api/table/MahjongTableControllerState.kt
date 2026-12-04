@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
  * - [presentationBusyUntilGameTime] 是目前所有已排定整桌呈現的最晚結束絕對遊戲時間。
  * - [continuingWinPresentationBusyUntilGameTime] 是中途胡牌演出專用的時間軸，不列入整桌忙碌判定。
  *   已完成本局的玩家播放演出時，其他仍在本局中的玩家能照常行動。
- * - 兩條時間軸各自只會延長，因此同一條上的多筆演出依序播放。
+ * - 兩條時間軸各自只會延長，因此同一條上的多筆演出依序播放。換成另一場對局時由 [beginMatch] 清除。
  * - 查詢時直接與世界時間比較，不需要每 tick 更新。
  *
  * 實作者只建立這份狀態並在存讀檔時轉交給 MahjongCraft。修改與還原由 MahjongCraft 進行。
@@ -33,6 +33,29 @@ class MahjongTableControllerState(
     /** 中途胡牌呈現保持忙碌的最晚絕對遊戲時間。`0` 代表沒有中途胡牌演出等待。 */
     var continuingWinPresentationBusyUntilGameTime: Long = 0L
         private set
+
+    /** 桌上目前呈現的場次。還沒有呈現過任何一場時為 null。 */
+    var presentedMatchId: Uuid? = null
+        private set
+
+    /**
+     * 開始呈現 [matchId] 這一場。
+     *
+     * - 與目前呈現的場次不同時，改記這一場並清除兩條時間軸，舊場排定的等待不延續到新場。
+     * - 同一場時不改變任何狀態，同場換局保留原有的等待與接續。
+     *
+     * @param matchId 開局的場次。
+     * @return 換成新的一場時為 `true`。
+     */
+    @MahjongCraftInternalApi
+    fun beginMatch(matchId: Uuid): Boolean {
+        if (presentedMatchId == matchId) return false
+        presentedMatchId = matchId
+        presentationBusyUntilGameTime = 0L
+        continuingWinPresentationBusyUntilGameTime = 0L
+        markDirty()
+        return true
+    }
 
     /**
      * 以 [currentGameTime] 判斷整桌呈現時間軸是否尚未結束。
@@ -80,15 +103,18 @@ class MahjongTableControllerState(
      * @param tableId 存檔中的桌子 ID。null 表示存檔沒有可用的 ID，保留目前的 ID。
      * @param presentationBusyUntilGameTime 存檔中的整桌呈現期限。
      * @param continuingWinPresentationBusyUntilGameTime 存檔中的中途胡牌呈現期限。
+     * @param presentedMatchId 存檔中呈現的場次。
      */
     @MahjongCraftInternalApi
     fun restore(
         tableId: Uuid?,
         presentationBusyUntilGameTime: Long,
         continuingWinPresentationBusyUntilGameTime: Long,
+        presentedMatchId: Uuid?,
     ) {
         if (tableId != null) this.tableId = tableId
         this.presentationBusyUntilGameTime = presentationBusyUntilGameTime
         this.continuingWinPresentationBusyUntilGameTime = continuingWinPresentationBusyUntilGameTime
+        this.presentedMatchId = presentedMatchId
     }
 }

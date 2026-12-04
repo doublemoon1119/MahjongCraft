@@ -58,8 +58,10 @@ internal suspend fun AutotestContext.waitForAction(actionId: String): AutotestDe
 internal suspend fun AutotestContext.serverDecisionKey(): String? {
     val tableId = AutotestTable.tableId ?: return null
     val playerId = client.player?.uuid?.toKotlinUuid() ?: return null
-    val status = AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[playerId] ?: return null
-    return AutotestWorldServices.services().decisionPromptFactory.create(tableId, playerId, status.phase)?.decisionKey
+    val services = AutotestWorldServices.services()
+    val status = services.decisionTimerManager.getStatuses(tableId)[playerId] ?: return null
+    val game = services.gameRepository.getGame(tableId) ?: return null
+    return services.decisionPromptFactory.create(game, playerId, status.phase)?.decisionKey
 }
 
 /**

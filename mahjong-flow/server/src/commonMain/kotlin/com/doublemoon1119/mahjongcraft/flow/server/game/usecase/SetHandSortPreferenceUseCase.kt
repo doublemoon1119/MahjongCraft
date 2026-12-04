@@ -53,7 +53,7 @@ class SetHandSortPreferenceUseCase(
             gameRepository.getTableState(id)?.players?.any { it.id == playerId } == true
         } ?: return
 
-        val newState = gameRepository.update(gameId) { state ->
+        val (newState, _, matchId) = gameRepository.updateConcluding(gameId) { state ->
             val player = state?.players?.firstOrNull { it.id == playerId }
             if (state == null || player == null || player.hand.lastDrawn != null) {
                 state to null
@@ -63,8 +63,9 @@ class SetHandSortPreferenceUseCase(
                 val updatedState = state.copy(players = state.players.map { if (it.id == playerId) organizedPlayer else it })
                 updatedState to updatedState
             }
-        } ?: return
+        }
+        if (newState == null) return
 
-        presentationPublisher.publishTableSteps(gameId, listOf(TableStep(newState, emptyList())))
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), listOf(TableStep(newState, emptyList())))
     }
 }

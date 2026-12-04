@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
@@ -23,6 +24,41 @@ import kotlin.uuid.Uuid
  * 正確觸發呈現。
  */
 class FakeGamePresentationPublisher : GamePresentationPublisher {
+    /** 依呼叫順序記錄每次對局呈現的方法、場地與場次。 */
+    private val presentedMatches = mutableListOf<PresentedMatch>()
+
+    /** 依呼叫順序記錄每次回房清桌的房間。 */
+    private val roomClears = mutableListOf<Room>()
+
+    /**
+     * 對局呈現的一次呼叫。
+     *
+     * @property operation 方法名稱，例如 `publishTableSteps`。
+     * @property gameId 場地。
+     * @property matchId 呼叫端標明的場次。
+     */
+    data class PresentedMatch(val operation: String, val gameId: Uuid, val matchId: Uuid)
+
+    /**
+     * 取得場地收到的對局呈現呼叫，依呼叫順序排列。
+     *
+     * @param gameId 場地。
+     * @return 呼叫紀錄。
+     */
+    fun getPresentedMatches(gameId: Uuid): List<PresentedMatch> = presentedMatches.filter { it.gameId == gameId }
+
+    override fun clearForRoom(roomId: Uuid, room: Room) {
+        roomClears += room
+    }
+
+    /**
+     * 取得場地收到的回房清桌，依呼叫順序排列。
+     *
+     * @param roomId 房間所在的場地。
+     * @return 清桌時帶的房間。
+     */
+    fun getRoomClears(roomId: Uuid): List<Room> = roomClears.filter { it.id == roomId }
+
     /** 依對局 Uuid 依序紀錄開局呈現預備的取得與釋放。 */
     private val openingReservationEvents = mutableMapOf<Uuid, MutableList<String>>()
 
@@ -36,9 +72,11 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      * 記錄取得預備；釋放時記錄這次預備之後是否收到新的開局發牌，之前的局留下的發牌紀錄不算。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @return 釋放時記錄事件的預備。
      */
-    override fun reserveOpening(gameId: Uuid): PresentationReservation {
+    override fun reserveOpening(gameId: Uuid, matchId: Uuid): PresentationReservation {
+        presentedMatches += PresentedMatch("reserveOpening", gameId, matchId)
         onReserveOpening(gameId)
         val events = openingReservationEvents.getOrPut(gameId, ::mutableListOf)
         events += RESERVED
@@ -67,9 +105,11 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      * 記錄取得與釋放本局結算呈現預備。重複釋放只記錄一次。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @return 釋放時記錄事件的預備。
      */
-    override fun reserveRoundConclusion(gameId: Uuid): PresentationReservation {
+    override fun reserveRoundConclusion(gameId: Uuid, matchId: Uuid): PresentationReservation {
+        presentedMatches += PresentedMatch("reserveRoundConclusion", gameId, matchId)
         onReserveRoundConclusion(gameId)
         val events = roundConclusionReservationEvents.getOrPut(gameId, ::mutableListOf)
         events += RESERVED
@@ -103,7 +143,8 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 依對局 Uuid 依序紀錄每次收到的桌況步驟。 */
     private val tableStepBatches = mutableMapOf<Uuid, MutableList<List<TableStep>>>()
 
-    override fun publishTableSteps(gameId: Uuid, steps: List<TableStep>) {
+    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>) {
+        presentedMatches += PresentedMatch("publishTableSteps", gameId, matchId)
         tableStepBatches.getOrPut(gameId, ::mutableListOf).add(steps.toList())
     }
 
@@ -152,21 +193,25 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 發布流局結算呈現時、記下之前呼叫，供測試模擬發布失敗。 */
     var onPublishExhaustiveDrawSettlement: (Uuid) -> Unit = {}
 
-    override fun publishExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
+    override fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
+        presentedMatches += PresentedMatch("publishExhaustiveDrawSettlement", gameId, matchId)
         onPublishExhaustiveDrawSettlement(gameId)
         exhaustiveDrawSettlements[gameId] = request
     }
 
-    override fun publishMatchSettlement(gameId: Uuid, request: MatchSettlementPresentationRequest) {
+    override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) {
+        presentedMatches += PresentedMatch("publishMatchSettlement", gameId, matchId)
         matchSettlements[gameId] = request
     }
 
-    override fun publishOpeningRolls(gameId: Uuid, rolls: List<OpeningDiceRoll>) {
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, rolls: List<OpeningDiceRoll>) {
+        presentedMatches += PresentedMatch("publishOpeningRolls", gameId, matchId)
         diceRolls[gameId] = rolls.toList()
     }
 
     override fun publishWallStructure(
         gameId: Uuid,
+        matchId: Uuid,
         assemblyStructure: Map<Uuid, TileWallPosition>,
         layout: TileWallPhysicalLayout,
         dealerSeatIndex: Int,
@@ -175,6 +220,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         isNewOpening: Boolean,
         revealedTileIds: Set<Uuid>,
     ) {
+        presentedMatches += PresentedMatch("publishWallStructure", gameId, matchId)
         wallStructures[gameId] = layout
         wallAssemblyStructures[gameId] = assemblyStructure
         wallStructureContexts[gameId] = WallStructureContext(
@@ -188,11 +234,13 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     override fun publishInitialDeal(
         gameId: Uuid,
+        matchId: Uuid,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
         openingDiceCounts: List<Int>,
     ) {
+        presentedMatches += PresentedMatch("publishInitialDeal", gameId, matchId)
         initialDealCounts[gameId] = (initialDealCounts[gameId] ?: 0) + 1
         initialDeals[gameId] = InitialDealContext(
             handTileIdsBySeatIndex = handTileIdsBySeatIndex,
@@ -203,27 +251,33 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         )
     }
 
-    override fun clearPlayerTiles(gameId: Uuid) {
+    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid) {
+        presentedMatches += PresentedMatch("clearPlayerTiles", gameId, matchId)
         clearedPlayerTiles += gameId
     }
 
-    override fun publishGameStarted(gameId: Uuid, seatedPlayerIds: List<Uuid>) {
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) {
+        presentedMatches += PresentedMatch("publishGameStarted", gameId, matchId)
         gameStartedSeatings[gameId] = seatedPlayerIds
     }
 
-    override fun publishSeatOrderChanged(gameId: Uuid, seatedPlayerIds: List<Uuid>) {
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) {
+        presentedMatches += PresentedMatch("publishSeatOrderChanged", gameId, matchId)
         seatOrderChanges.getOrPut(gameId) { mutableListOf() } += seatedPlayerIds
     }
 
-    override fun publishWinCelebration(gameId: Uuid, request: WinCelebrationRequest) {
+    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) {
+        presentedMatches += PresentedMatch("publishWinCelebration", gameId, matchId)
         winCelebrations.getOrPut(gameId) { mutableListOf() } += WinCelebrationContext(request)
     }
 
-    override fun publishWinSettlement(gameId: Uuid, request: WinSettlementPresentationRequest) {
+    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) {
+        presentedMatches += PresentedMatch("publishWinSettlement", gameId, matchId)
         winSettlements.getOrPut(gameId) { mutableListOf() } += WinSettlementContext(request)
     }
 
-    override fun publishWinPresentation(gameId: Uuid, request: WinPresentationRequest) {
+    override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, request: WinPresentationRequest) {
+        presentedMatches += PresentedMatch("publishWinPresentation", gameId, matchId)
         winPresentations.getOrPut(gameId) { mutableListOf() } += request
         // 依序記錄成兩段，讓既有斷言與「celebration 一定先於 settlement」的驗證都能直接沿用。
         winCelebrations.getOrPut(gameId) { mutableListOf() } += WinCelebrationContext(request.celebration)

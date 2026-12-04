@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSett
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -50,6 +51,9 @@ fun Meld.toPresentation(revealsClosedKanTiles: Boolean): MeldPresentation {
  *   呼叫端的權威狀態變更不受影響。
  * - 新局呈現依序發布牌牆、完整擲骰記錄，最後發布初次發牌。初次發牌的呈現也包含這一局的桌上物件、局況與玩家資訊。
  * - 平台在初次發牌收到前可收集同批請求，再依自己的時間線交付，不能以動畫回寫權威結果。
+ * - 對局呈現都屬於一場：場地 `gameId` 加上場次 `matchId`。平台在實際改動桌面或送出封包前確認場地仍是這一場，
+ *   不是就略過。已確認過的一段工作照常完成，之後新場的開局重設桌面。
+ * - 回到房間後的清桌用 [clearForRoom]，以房間確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
     /**
@@ -57,9 +61,10 @@ interface GamePresentationPublisher {
      * 這樣新局提交後、呈現開始前，自動推進不會先行動或結算局前流程。預設 no-op。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @return 預備。呼叫端在呈現排入後、或提交失敗時釋放。
      */
-    fun reserveOpening(gameId: Uuid): PresentationReservation = PresentationReservation.NONE
+    fun reserveOpening(gameId: Uuid, matchId: Uuid): PresentationReservation = PresentationReservation.NONE
 
     /**
      * 在提交本局結算之前預備結算呈現：持有期間平台把這張牌桌當作呈現忙碌。呼叫端持有到局末接續返回或工作退出為止，
@@ -67,25 +72,28 @@ interface GamePresentationPublisher {
      * 這樣結算提交後、呈現開始前，接續流程不會先開啟本局結算後的規則選擇或換局。預設 no-op。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @return 預備。呼叫端在局末接續返回或工作退出時釋放，包括提交失敗與取消。
      */
-    fun reserveRoundConclusion(gameId: Uuid): PresentationReservation = PresentationReservation.NONE
+    fun reserveRoundConclusion(gameId: Uuid, matchId: Uuid): PresentationReservation = PresentationReservation.NONE
 
     /**
      * 通知平台呈現一次流局結算。預設 no-op。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param request 流局結算呈現資料。
      */
-    fun publishExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
+    fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
 
     /**
      * 通知平台在整場對局結束後呈現最終排行，完成後才可返回房間。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param request 終局排行呈現資料。
      */
-    fun publishMatchSettlement(gameId: Uuid, request: MatchSettlementPresentationRequest) = Unit
+    fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = Unit
 
     /**
      * 通知平台 [playerId] 開始從立牌中選擇多張牌（`tileSelection`／`rule decision` 的 `maxCount > 1`）。平台可據此
@@ -94,9 +102,10 @@ interface GamePresentationPublisher {
      * 預設 no-op。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param playerId 開始選牌的玩家識別碼。
      */
-    fun publishTileSelectionStarted(gameId: Uuid, playerId: Uuid) = Unit
+    fun publishTileSelectionStarted(gameId: Uuid, matchId: Uuid, playerId: Uuid) = Unit
 
     /**
      * 通知平台 [playerId] 的多張選牌已送出或已失效。沒有進行中的選牌時應為 no-op。
@@ -104,18 +113,21 @@ interface GamePresentationPublisher {
      * 預設 no-op。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param playerId 已送出或失去選牌狀態的玩家識別碼。
      */
-    fun publishTileSelectionEnded(gameId: Uuid, playerId: Uuid) = Unit
+    fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) = Unit
 
     /**
      * 通知平台依輪次呈現本局全部權威擲骰結果。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      * @param rolls 依擲骰順序排列的記錄。每筆指定實際擲骰者與個別點數。
      */
     fun publishOpeningRolls(
         gameId: Uuid,
+        matchId: Uuid,
         rolls: List<OpeningDiceRoll>,
     )
 
@@ -127,6 +139,7 @@ interface GamePresentationPublisher {
      * - [dealerSeatIndex] 讓平台以莊家座位為基準換算各面牌牆的位置。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      * @param assemblyStructure 本局牌牆完成組裝、尚未開門時的面／墩／層格位。牌張集合必須與 [layout]
      * 一致。空布局呼叫時傳空 map。
      * @param layout 本局牌牆所有牌（含一般摸牌區與規則保留區）的完整抽象位置。空布局代表這局結束，只需清除舊牌。
@@ -142,6 +155,7 @@ interface GamePresentationPublisher {
      */
     fun publishWallStructure(
         gameId: Uuid,
+        matchId: Uuid,
         assemblyStructure: Map<Uuid, TileWallPosition>,
         layout: TileWallPhysicalLayout,
         dealerSeatIndex: Int,
@@ -162,9 +176,10 @@ interface GamePresentationPublisher {
      * 開局與換局的初次發牌改用 [publishInitialDeal]。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param steps 依發生順序排列的步驟。最後一步通常是這次交易提交的權威桌況，等待搶和時是宣告完成的候選桌況。
      */
-    fun publishTableSteps(gameId: Uuid, steps: List<TableStep>)
+    fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>)
 
     /**
      * 通知平台本局開局（或換局）的初次發牌。
@@ -174,6 +189,7 @@ interface GamePresentationPublisher {
      * - 平台同時依 [tableState] 呈現這一局的桌上物件、局況與玩家資訊。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      * @param tableState 發牌完成後的權威桌況。各座位立牌的順序是發牌完成後的最終牌序，莊家由它決定。
      * @param handTileIdsBySeatIndex 每個座位最終手牌的完整牌 Uuid 列表，依發牌順序排列，鍵為 `TableState.players` 的固定
      * 座位 index。決定每一批發到哪些牌。規則不支援開門流程（沒有牌牆／擲骰）時呼叫端不應呼叫這個方法。
@@ -183,6 +199,7 @@ interface GamePresentationPublisher {
      */
     fun publishInitialDeal(
         gameId: Uuid,
+        matchId: Uuid,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
@@ -190,20 +207,32 @@ interface GamePresentationPublisher {
     )
 
     /**
-     * 清除所有玩家的立牌、摸牌位與副露呈現。對局結束、回到房間等情境使用。
+     * 清除這一場所有玩家的立牌、摸牌位與副露呈現，例如替換成除錯情境之前。回到房間後改用 [clearForRoom]。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      */
-    fun clearPlayerTiles(gameId: Uuid)
+    fun clearPlayerTiles(gameId: Uuid, matchId: Uuid)
+
+    /**
+     * 對局結束、回到 [room] 之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。
+     *
+     * 平台在實際清除前確認場地仍是 [room] 這個房間實例、且沒有對局，否則略過，不清掉之後開的新場。
+     *
+     * @param roomId 房間所在的場地。
+     * @param room 回到的房間。
+     */
+    fun clearForRoom(roomId: Uuid, room: Room)
 
     /**
      * 通知平台本場對局開局的座位安排。只在開局時呼叫一次。之後連莊、過莊開新局不會再次呼叫，風位輪轉是規則概念。
      * 規則要求局間換位時改由 [publishSeatOrderChanged] 通知。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      * @param seatedPlayerIds 依 `TableState.players` 座位順序排列的玩家 Uuid 清單。
      */
-    fun publishGameStarted(gameId: Uuid, seatedPlayerIds: List<Uuid>)
+    fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>)
 
     /**
      * 通知平台規則在局與局之間讓玩家換了座位。在下一局開始、擺牌與桌上物件之前呼叫，每次換位一次。座位沒變時不呼叫。
@@ -211,9 +240,10 @@ interface GamePresentationPublisher {
      * 平台應讓座位改變的玩家移到新座位，即使他們正坐在這張桌子的舊座位上。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      * @param seatedPlayerIds 依新的 `TableState.players` 座位順序排列的玩家 Uuid 清單。
      */
-    fun publishSeatOrderChanged(gameId: Uuid, seatedPlayerIds: List<Uuid>)
+    fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>)
 
     /**
      * 通知平台這次胡牌成立的贏家，平台據此呈現胡牌演出。
@@ -224,17 +254,19 @@ interface GamePresentationPublisher {
      * 不攜帶贏家手牌的完整內容，手牌如何排列由平台依規則模組的牌序決定。
      *
      * @param gameId 對局 Uuid。
+     * @param matchId 這次呈現所屬的場次。
      * @param request 胡牌張、是否自摸與各贏家的展示理由。榮和／搶槓時胡牌張位在放銃者的牌河或副露。
      */
-    fun publishWinCelebration(gameId: Uuid, request: WinCelebrationRequest)
+    fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest)
 
     /**
      * 通知平台在胡牌演出之後呈現各贏家詳情與共用分數排行。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param request 胡牌結算呈現資料。
      */
-    fun publishWinSettlement(gameId: Uuid, request: WinSettlementPresentationRequest) = Unit
+    fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) = Unit
 
     /**
      * 通知平台一次完整的胡牌呈現：胡牌演出與結算**依序**呈現。
@@ -245,7 +277,8 @@ interface GamePresentationPublisher {
      * 分別呼叫的那兩個方法保留給不成對的呼叫點（例如流局特殊結果只需要結算）。
      *
      * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
      * @param request 胡牌演出與結算的完整呈現資料。
      */
-    fun publishWinPresentation(gameId: Uuid, request: WinPresentationRequest) = Unit
+    fun publishWinPresentation(gameId: Uuid, matchId: Uuid, request: WinPresentationRequest) = Unit
 }

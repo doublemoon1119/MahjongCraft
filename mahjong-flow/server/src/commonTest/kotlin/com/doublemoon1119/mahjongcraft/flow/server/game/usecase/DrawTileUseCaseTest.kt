@@ -185,6 +185,7 @@ class DrawTileUseCaseTest {
 
         val step = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(fixtures.gameRepo.getTableState(gameId), step.tableState)
+        assertEquals(checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId, fixtures.presentationPublisher.getPresentedMatches(gameId).single().matchId)
         assertEquals(TileRegion.WALL, table.tileRegion(drawnTile.id))
         assertEquals(TileRegion.DRAWN, step.tableState.tileRegion(drawnTile.id))
     }

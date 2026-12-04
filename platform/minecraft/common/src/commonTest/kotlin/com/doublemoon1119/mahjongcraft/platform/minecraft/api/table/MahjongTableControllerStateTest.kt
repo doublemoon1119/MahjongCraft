@@ -39,15 +39,51 @@ class MahjongTableControllerStateTest {
         val state = MahjongTableControllerState { dirtyCount += 1 }
         val generated = state.tableId
         val saved = Uuid.random()
+        val savedMatch = Uuid.random()
 
-        state.restore(tableId = null, presentationBusyUntilGameTime = 30L, continuingWinPresentationBusyUntilGameTime = 20L)
+        state.restore(
+            tableId = null,
+            presentationBusyUntilGameTime = 30L,
+            continuingWinPresentationBusyUntilGameTime = 20L,
+            presentedMatchId = Uuid.random(),
+        )
         assertEquals(generated, state.tableId)
-        state.restore(tableId = saved, presentationBusyUntilGameTime = 50L, continuingWinPresentationBusyUntilGameTime = 10L)
+        state.restore(
+            tableId = saved,
+            presentationBusyUntilGameTime = 50L,
+            continuingWinPresentationBusyUntilGameTime = 10L,
+            presentedMatchId = savedMatch,
+        )
 
         assertEquals(saved, state.tableId)
+        assertEquals(savedMatch, state.presentedMatchId)
         assertEquals(50L, state.presentationBusyUntilGameTime)
         assertEquals(10L, state.continuingWinPresentationBusyUntilGameTime)
         assertEquals(0, dirtyCount)
+    }
+
+    /** 換成新的一場時清除兩條時間軸並通知存檔，同一場再開局時不改變任何狀態。 */
+    @Test
+    fun `begin match resets timelines only for another match`() {
+        var dirtyCount = 0
+        val state = MahjongTableControllerState { dirtyCount += 1 }
+        val first = Uuid.random()
+        assertTrue(state.beginMatch(first))
+        state.extendPresentationUntil(100L)
+        state.extendContinuingWinPresentationUntil(40L)
+        dirtyCount = 0
+
+        assertFalse(state.beginMatch(first))
+        assertEquals(100L, state.presentationBusyUntilGameTime)
+        assertEquals(40L, state.continuingWinPresentationBusyUntilGameTime)
+        assertEquals(0, dirtyCount)
+
+        val second = Uuid.random()
+        assertTrue(state.beginMatch(second))
+        assertEquals(second, state.presentedMatchId)
+        assertEquals(0L, state.presentationBusyUntilGameTime)
+        assertEquals(0L, state.continuingWinPresentationBusyUntilGameTime)
+        assertEquals(1, dirtyCount)
     }
 
     /** 每個新狀態物件取得不同的桌子 ID。 */

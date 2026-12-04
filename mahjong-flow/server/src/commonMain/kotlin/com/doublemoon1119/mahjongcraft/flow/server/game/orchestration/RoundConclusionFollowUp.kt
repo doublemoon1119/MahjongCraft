@@ -107,7 +107,7 @@ class RoundConclusionFollowUp(
         when (val special = resolvePostReactionRoundOutcomeUseCase(basis)) {
             is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> {
                 special.winSettlement?.let { settlement ->
-                    presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) { presentationPublisher.publishWinSettlement(gameId = gameId, request = settlement) }
+                    presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) { presentationPublisher.publishWinSettlement(gameId = gameId, matchId = special.game.matchId, request = settlement) }
                 }
                 return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd))
             }
@@ -118,7 +118,7 @@ class RoundConclusionFollowUp(
         }
         // 排定的結算一旦提交，恢復流程就看得到；先取得結算呈現的預備，這次工作接著結算時不會被搶先。
         // 規則要在一般流局結算前請玩家選擇時先暫停並釋放預備；視窗關閉後由恢復流程結算。
-        val reservation = presentationPublisher.reserveRoundConclusion(gameId)
+        val reservation = presentationPublisher.reserveRoundConclusion(gameId, basis.matchId)
         try {
             return when (val scheduled = scheduleRoundConclusionStepUseCase(gameId, ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(basis))) {
                 is ScheduleRoundConclusionStepUseCase.Result.Scheduled ->
@@ -230,9 +230,9 @@ class RoundConclusionFollowUp(
             is PendingGameTransition.ConcludeRound -> concludeClaimed(current, transition, credential)
 
             is PendingGameTransition.BeginRoundEndDecision -> {
-                val reservation = presentationPublisher.reserveRoundConclusion(gameId)
+                val reservation = presentationPublisher.reserveRoundConclusion(gameId, current.matchId)
                 try {
-                    drawReason(current.tableState)?.let { reason -> publishConcludedDraw(gameId, claimed.previousTableState, current.tableState, reason) }
+                    drawReason(current.tableState)?.let { reason -> publishConcludedDraw(current, claimed.previousTableState, reason) }
                     followUpOf(current, scheduleRoundChange(current, transition))
                 } finally {
                     reservation.release()
@@ -262,21 +262,21 @@ class RoundConclusionFollowUp(
         val gameId = current.id
         // 無論後續判定成不成功都先取走交接內容，不留到範圍結束。
         val presentation = winPresentationHandoff.take(credential)
-        val reservation = presentationPublisher.reserveRoundConclusion(gameId)
+        val reservation = presentationPublisher.reserveRoundConclusion(gameId, current.matchId)
         try {
             return when (val concluded = concludeRoundUseCase(current, transition)) {
                 is ConcludeRoundUseCase.Result.Ended -> {
                     val settled = concluded.game.tableState
                     if (presentation != null) {
-                        publishWin(gameId, presentation, continuing = null)
+                        publishWin(concluded.game, presentation, continuing = null)
                     } else {
-                        drawReason(settled)?.let { reason -> publishConcludedDraw(gameId, transition.previousTableState, settled, reason) }
+                        drawReason(settled)?.let { reason -> publishConcludedDraw(concluded.game, transition.previousTableState, reason) }
                     }
                     followUpOf(concluded.game, scheduleRoundChange(concluded.game, concluded.roundEnd))
                 }
 
                 is ConcludeRoundUseCase.Result.Continued -> {
-                    presentation?.let { publishWin(gameId, it, continuing = concluded.directive) }
+                    presentation?.let { publishWin(current, it, continuing = concluded.directive) }
                     endWait(current, concluded.wait)
                 }
 
@@ -303,7 +303,7 @@ class RoundConclusionFollowUp(
      * @throws RuleContractViolationException 同 [settleReservedExhaustiveDraw]。
      */
     internal suspend fun settleExhaustiveDraw(round: Game): RoundFollowUpResult {
-        val reservation = presentationPublisher.reserveRoundConclusion(round.id)
+        val reservation = presentationPublisher.reserveRoundConclusion(round.id, round.matchId)
         try {
             return settleReservedExhaustiveDraw(round)
         } finally {
@@ -341,6 +341,7 @@ class RoundConclusionFollowUp(
         presenting(gameId, EXHAUSTIVE_DRAW_PRESENTATION_STEP) {
             exhaustiveDrawSettlementPresentationService.publish(
                 gameId = gameId,
+                matchId = settled.matchId,
                 previousState = previousState,
                 currentState = settled.tableState,
                 module = moduleRegistry.getModule(previousState.config),
@@ -427,17 +428,19 @@ class RoundConclusionFollowUp(
     /**
      * 發布胡牌呈現。
      *
-     * @param gameId 對局識別碼。
+     * @param round 胡牌所屬的對局，取它的場地與場次。
      * @param presentation 胡牌 use case 建構的呈現內容。
      * @param continuing 本局繼續時的判定。本局結束時為 null。
      */
-    private suspend fun publishWin(gameId: Uuid, presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?) {
+    private suspend fun publishWin(round: Game, presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?) {
+        val gameId = round.id
         // 「結算提供多少資訊」由 settlementDetail 決定；「是否暫停其他玩家」由 roundContinues 與平台
         // 決定（見 WinPresentationRequest KDoc），兩者互不牽連。
         val detail = continuing?.settlementDetail ?: ContinuingWinSettlementDetail.WINNER_DETAILS
         presenting(gameId, WIN_PRESENTATION_STEP) {
             presentationPublisher.publishWinPresentation(
                 gameId = gameId,
+                matchId = round.matchId,
                 request = WinPresentationRequest(
                     winnerPlayerIds = presentation.winnerPlayerIds,
                     // 胡牌呈現在任何模式下都完整提供（見 ContinuingWinSettlementDetail KDoc）；模式只決定結算提供的資訊範圍。
@@ -452,27 +455,27 @@ class RoundConclusionFollowUp(
     }
 
     /**
-     * 為這次結束本局的流局建立統一回合結算呈現。
+     * 為這次結束本局的流局建立統一回合結算呈現。場次與 AI 名單取自 [round]，不另外按場地讀取。
      *
-     * @param gameId 對局識別碼。
+     * @param round 本局以流局結束的對局。
      * @param previousState 結束前的桌況。
-     * @param currentState 本局以流局結束的桌況。
      * @param reason 流局原因，取自「本局已結束」階段。
      */
     private suspend fun publishConcludedDraw(
-        gameId: Uuid,
+        round: Game,
         previousState: TableState,
-        currentState: TableState,
         reason: ExhaustiveDrawReason,
     ) {
-        val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
+        val gameId = round.id
+        val currentState = round.tableState
         presenting(gameId, CONCLUDED_DRAW_PRESENTATION_STEP) {
             exhaustiveDrawSettlementPresentationService.publish(
                 gameId = gameId,
+                matchId = round.matchId,
                 previousState = previousState,
                 currentState = currentState,
                 module = moduleRegistry.getModule(currentState.config),
-                aiPlayerIds = aiPlayerIds,
+                aiPlayerIds = round.aiPlayerIds,
                 reason = reason,
                 tenpaiPlayerIds = null,
                 // 公開名單與等待牌都取自產生流局時保存的第一次 resolver 結果；呈現階段不能重算。

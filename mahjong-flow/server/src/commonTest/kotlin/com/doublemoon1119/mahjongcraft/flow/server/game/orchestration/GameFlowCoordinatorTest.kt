@@ -2097,6 +2097,9 @@ class GameFlowCoordinatorTest {
         assertTrue(celebrations.single().isTsumo)
         val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
         assertTrue(!published.roundContinues, "The round ended, so the whole presentation blocks every player.")
+        val matchId = checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId
+        assertTrue(fixtures.presentationPublisher.getPresentedMatches(gameId).any { it.operation == "publishWinPresentation" })
+        assertTrue(fixtures.presentationPublisher.getPresentedMatches(gameId).all { it.matchId == matchId })
         assertEquals(
             expected = listOf(listOf(WinPresentationSegment.CELEBRATION, WinPresentationSegment.SETTLEMENT)),
             actual = fixtures.presentationPublisher.getWinPresentationSegmentOrder(gameId),
@@ -6082,6 +6085,65 @@ class GameFlowCoordinatorTest {
         assertEquals(checkNotNull(changedScore), published.players.single { it.ranking.playerId == playerId }.ranking.previousScore)
     }
 
+    /** 一般流局結算提交之後、呈現之前場地換成新的一場：結算呈現仍帶結算那一場的場次與 AI 名單。 */
+    @Test
+    fun `a match replaced after the draw settlement keeps the settled match on its presentation`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val settledMatch = Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0))
+        fixtures.gameRepo.setGame(settledMatch)
+        fixtures.gameRepo.afterUpdateGame = {
+            if (fixtures.gameRepo.peekGame(gameId)?.pendingTransition is PendingGameTransition.BeginRoundEndDecision) {
+                fixtures.gameRepo.afterUpdateGame = null
+                fixtures.gameRepo.replaceWithNewMatch(aiPlayerId = playerId)
+            }
+        }
+
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
+
+        assertDrawPresentedFor(fixtures, settledMatch.matchId)
+    }
+
+    /** 已登記的流局收尾取得符合憑據的對局之後、呈現之前場地換成新的一場：流局呈現仍帶收尾那一場的場次與 AI 名單。 */
+    @Test
+    fun `a match replaced after the claimed draw conclusion keeps the claimed match on its presentation`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setTableState(kyuushuTable(playerId))
+        val claimedMatchId = checkNotNull(fixtures.gameRepo.peekGame(gameId)).matchId
+        fixtures.presentationPublisher.onReserveRoundConclusion = {
+            fixtures.presentationPublisher.onReserveRoundConclusion = {}
+            fixtures.gameRepo.replaceWithNewMatch(aiPlayerId = playerId)
+        }
+
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai))
+
+        assertDrawPresentedFor(fixtures, claimedMatchId)
+    }
+
+    /**
+     * 把場地換成新的一場：換掉場次，並讓 [aiPlayerId] 改由 AI 操控。
+     *
+     * @param aiPlayerId 新的一場由 AI 操控的玩家。
+     */
+    private fun FakeGameRepository.replaceWithNewMatch(aiPlayerId: Uuid) {
+        val current = checkNotNull(peekGame(gameId))
+        setGame(current.copy(matchId = Uuid.random(), aiPlayerStrategyKeys = mapOf(aiPlayerId to "test:replacement")))
+    }
+
+    /**
+     * 確認流局呈現只發布一次，帶 [matchId]，且沒有玩家被標成 AI。
+     *
+     * @param fixtures 測試環境。
+     * @param matchId 流局所屬的場次。
+     */
+    private fun assertDrawPresentedFor(fixtures: Fixtures, matchId: Uuid) {
+        val presented = fixtures.presentationPublisher.getPresentedMatches(gameId).filter { it.operation == "publishExhaustiveDrawSettlement" }
+        assertEquals(listOf(matchId), presented.map { it.matchId })
+        val published = assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+        assertTrue(published.players.none { it.ranking.isAi })
+    }
+
     /** 驗證判定特殊結果之後、排定一般流局結算之前局面已改變時，不排定也不結算，並釋放結算呈現的預備。 */
     @Test
     fun `a change between the special outcome check and scheduling stops the draw settlement`() = runTest {
@@ -7341,8 +7403,8 @@ class GameFlowCoordinatorTest {
 
     /** 測試使用的策略識別碼與固定訊息。 */
     private companion object {
-        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、計時校正、校正後與恢復流程各一次。 */
-        const val READS_BEFORE_RESUME = 5
+        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、計時校正、計時送出後的換場確認、校正後與恢復流程各一次。 */
+        const val READS_BEFORE_RESUME = 6
 
         /** [WinBeforeDrawResolver] 成立的和牌點數。 */
         const val WIN_BEFORE_DRAW_POINTS = 8
