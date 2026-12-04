@@ -240,7 +240,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val state = runtime.createGame(playerIds = playerIds)
         runtime.restore(runtime.snapshotWith(state, aiPlayerStrategyKeys = playerIds.associateWith { RandomAiStrategy.KEY }))
 
-        val action = runtime.gameRepository.getGame(state.id)?.let(runtime.aiTurnDriver::capture)?.let { runtime.aiTurnDriver.decide(it) }
+        val action = runtime.gameRepository.getGame(state.id)?.let { runtime.aiTurnDriver.capture(it) }?.let { runtime.aiTurnDriver.decide(it) }
 
         assertEquals(state.currentPlayer.id to GameCommand.Draw, action?.let { it.playerId to it.command })
         assertNull(runtime.memberships.getVenueId(state.currentPlayer.id))

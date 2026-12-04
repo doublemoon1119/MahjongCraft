@@ -34,15 +34,18 @@ private class RejectedCommandWriteException : RuntimeException("The authoritativ
  *
  * - 每一筆寫入都不能落在等待續打的和牌呈現上。命令自己的寫入不會掛上這種等待。
  * - 第一筆寫入須符合 [acceptsPlayerCommand]。之後的寫入可能看到命令自己開啟的規則選擇或掛上的待完成流程，不再檢查這一項。
+ * - 有 [isBusy] 時，第一筆寫入也須在呈現閒置時發生。
  *
  * 只在單一協程內依序使用。
  *
  * @property gameId 受守門的對局。
  * @property ruleSubmission 命令是否是規則選擇的提交。
+ * @property isBusy 查詢場地目前是否有需要等待的呈現。在交易內呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
  */
 internal class CommandWriteGuard(
     val gameId: Uuid,
     private val ruleSubmission: Boolean,
+    private val isBusy: (() -> Boolean)? = null,
 ) : AbstractCoroutineContextElement(Key) {
     /** 是否已檢查過第一筆寫入。 */
     private var checkedFirstWrite = false
@@ -62,7 +65,7 @@ internal class CommandWriteGuard(
         val accepted = when {
             current.pendingTransition is PendingGameTransition.AwaitContinuationPresentation -> false
             checkedFirstWrite -> true
-            else -> acceptsPlayerCommand(current, ruleSubmission)
+            else -> acceptsPlayerCommand(current, ruleSubmission) && isBusy?.invoke() != true
         }
         checkedFirstWrite = true
         if (!accepted) {
@@ -106,15 +109,17 @@ internal sealed interface GuardedCommandResult<out T> {
  * @param T 命令的回傳型別。
  * @param gameId 受守門的對局。
  * @param ruleSubmission 命令是否是規則選擇的提交。
+ * @param isBusy 見 [CommandWriteGuard.isBusy]。
  * @param command 命令本身，不含命令之後的系統銜接。
  * @return 命令的結果；曾拒絕寫入時為 [GuardedCommandResult.Rejected]，即使命令攔下了例外。
  */
 internal suspend fun <T> runGuardedCommand(
     gameId: Uuid,
     ruleSubmission: Boolean,
+    isBusy: (() -> Boolean)? = null,
     command: suspend () -> T,
 ): GuardedCommandResult<T> {
-    val guard = CommandWriteGuard(gameId, ruleSubmission)
+    val guard = CommandWriteGuard(gameId, ruleSubmission, isBusy)
     val value = try {
         withContext(guard) { command() }
     } catch (_: RejectedCommandWriteException) {

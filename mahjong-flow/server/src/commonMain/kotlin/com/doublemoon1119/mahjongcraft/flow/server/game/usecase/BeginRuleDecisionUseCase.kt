@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
  * @property snapshotSynchronizer 更新選擇流程變更後的觀看者快照。
- * @property abortGameHandler 規則契約無法安全繼續時，以失敗交易讀到的對局為基準中止它。
+ * @property abortGameHandler 規則契約無法安全繼續時，以失敗交易讀到的對局版本為條件中止它。
  */
 class BeginRuleDecisionUseCase(
     private val gameRepository: GameRepository,
@@ -37,34 +37,39 @@ class BeginRuleDecisionUseCase(
      *
      * @param gameId 對局識別碼。
      * @param timing 目前的時間點。
-     * @return 是否開啟了視窗。對局不存在時回傳錯誤。
-     * @throws RuleContractViolationException 規則需要玩家選擇但沒有時間設定時。對局會先嘗試中止。
+     * @return 是否開啟了視窗。
+     *   - 對局不存在，或開窗違反契約而中止依據已過期時為 [GameError.GameNotFound]。
+     *   - 開窗時規則違反契約（例如規則需要玩家選擇但沒有時間設定）時不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，
+     *     結果為 [GameError.MatchAborted]。
      */
     suspend operator fun invoke(
         gameId: Uuid,
         timing: RuleDecisionTiming,
     ): Outcome<Boolean, GameError> {
-        var contractBasis: Game? = null
+        val ruleFailures = RuleFailureLedger.open()
         val result = try {
-            gameRepository.updateGame(
-                gameId = gameId,
-                history = { _, _, update -> update.historyDrafts },
-            ) { game ->
-                if (game == null) {
-                    return@updateGame null to BeginUpdate(Outcome.Error(GameError.GameNotFound(gameId)), emptyList())
+            ruleFailures.track {
+                gameRepository.updateGame(
+                    gameId = gameId,
+                    history = { _, _, update -> update.historyDrafts },
+                ) { game ->
+                    if (game == null) {
+                        return@updateGame null to BeginUpdate(Outcome.Error(GameError.GameNotFound(gameId)), emptyList())
+                    }
+                    if (game.pendingTransition != null || game.pendingRuleDecision != null) {
+                        return@updateGame game to BeginUpdate(Outcome.Success(false), emptyList())
+                    }
+                    val opened = RuleDecisionWindows.open(game, timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
+                    opened.game to BeginUpdate(Outcome.Success(opened.game.pendingRuleDecision != null), opened.historyDrafts)
                 }
-                if (game.pendingTransition != null || game.pendingRuleDecision != null) {
-                    return@updateGame game to BeginUpdate(Outcome.Success(false), emptyList())
-                }
-                contractBasis = game
-                val opened = RuleDecisionWindows.open(game, timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
-                opened.game to BeginUpdate(Outcome.Success(opened.game.pendingRuleDecision != null), opened.historyDrafts)
             }
-        } catch (failure: RuleContractViolationException) {
-            contractBasis?.let { basis ->
-                abortGameHandler.abort(basis, failure.reasonId, failure.message ?: "Rule decision contract violation")
+        } catch (violation: RuleContractViolationException) {
+            val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
+            return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) {
+                Outcome.Error(GameError.MatchAborted(gameId, violation.reasonId))
+            } else {
+                Outcome.Error(GameError.GameNotFound(gameId))
             }
-            throw failure
         }
         if ((result.outcome as? Outcome.Success)?.value == true) snapshotSynchronizer.syncAll(gameId)
         return result.outcome

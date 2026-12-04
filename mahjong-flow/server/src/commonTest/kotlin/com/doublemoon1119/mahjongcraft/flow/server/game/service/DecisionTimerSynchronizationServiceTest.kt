@@ -7,7 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDec
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
@@ -41,7 +43,7 @@ class DecisionTimerSynchronizationServiceTest {
             aiId to status(aiId),
         )
 
-        fixtures.service.synchronize(game.id, statuses)
+        fixtures.service.synchronize(game.id, statuses, game.matchId)
 
         assertEquals(
             expected = listOf<Pair<Uuid, DecisionTimerUpdate>>(
@@ -68,15 +70,61 @@ class DecisionTimerSynchronizationServiceTest {
             flowConfig = GameFlowConfig(),
         )
         fixtures.repository.setGame(game)
-        fixtures.service.synchronize(game.id, mapOf(playerId to status(playerId)))
+        fixtures.service.synchronize(game.id, mapOf(playerId to status(playerId)), game.matchId)
         fixtures.publisher.updates.clear()
 
-        fixtures.service.synchronize(game.id, emptyMap())
+        fixtures.service.synchronize(game.id, emptyMap(), game.matchId)
 
         assertEquals(
             expected = listOf<Pair<Uuid, DecisionTimerUpdate>>(playerId to DecisionTimerUpdate.Stopped(game.id)),
             actual = fixtures.publisher.updates,
         )
+    }
+
+    /** 計時屬於已被取代的場次，或場地已沒有對局時，不送出任何更新，也不停止目前那一場的計時顯示。 */
+    @Test
+    fun `statuses of another match are not synchronized`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        fixtures.repository.setGame(game)
+        fixtures.service.synchronize(game.id, mapOf(playerId to status(playerId)), game.matchId)
+        fixtures.publisher.updates.clear()
+
+        fixtures.service.synchronize(game.id, mapOf(playerId to status(playerId)), Uuid.random())
+        fixtures.service.synchronize(game.id, emptyMap(), Uuid.random())
+        fixtures.service.synchronize(game.id, emptyMap(), matchId = null)
+
+        assertEquals(emptyList(), fixtures.publisher.updates)
+    }
+
+    /** 週期同步時，場地的計時器仍屬於已被取代的那一場：不停止目前那一場已同步的計時顯示。 */
+    @Test
+    fun `periodic synchronization keeps the timers shown for the current match`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val replaced = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East))),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        fixtures.repository.setGame(replaced)
+        fixtures.manager.reconcile(replaced.id)
+        assertEquals(setOf(playerId), fixtures.manager.getStatuses(replaced.id).keys)
+        val current = replaced.copy(matchId = Uuid.random())
+        fixtures.repository.setGame(current)
+        fixtures.service.synchronize(current.id, mapOf(playerId to status(playerId)), current.matchId)
+        fixtures.publisher.updates.clear()
+
+        fixtures.service.synchronizeAll()
+
+        assertEquals(emptyList(), fixtures.publisher.updates)
     }
 
     /** 建立測試使用的權威倉庫、timer manager、publisher 與同步服務。 */
@@ -87,12 +135,15 @@ class DecisionTimerSynchronizationServiceTest {
         /** 紀錄所有同步更新。 */
         val publisher = FakeDecisionTimerUpdatePublisher()
 
+        /** 受測同步服務使用的 timer manager。 */
+        val manager: GameDecisionTimerManager
+
         /** 受測同步服務。 */
         val service: DecisionTimerSynchronizationService
 
         init {
             val clock = FixedSynchronizationClock()
-            val manager = GameDecisionTimerManager(
+            manager = GameDecisionTimerManager(
                 gameRepository = repository,
                 authorityResolver = GameDecisionAuthorityResolver(),
                 timerFactory = PlayerDecisionTimerFactory(clock),

@@ -35,12 +35,23 @@ class GameDecisionAvailabilityService(
         val isOffline = offlinePause?.update(gameId) == true
         val isAvailable = !busyGate.isBusy(gameId) && !isOffline
         val statuses = if (isAvailable) {
-            timerManager.reconcile(gameId, completedPlayerId)
+            timerManager.reconcileMatch(gameId, completedPlayerId)
         } else {
-            timerManager.pause(gameId, completedPlayerId)
-            emptyMap()
+            MatchDecisionStatuses(matchId = timerManager.pause(gameId, completedPlayerId), statuses = emptyMap())
         }
-        synchronizationService.synchronize(gameId, statuses)
+        synchronizationService.synchronize(gameId, statuses.statuses, statuses.matchId)
         return isAvailable
+    }
+
+    /**
+     * 在 [matchId] 這一場已從權威狀態移除之後（例如中止），丟棄它的決策計時並停止它的計時顯示。不讀寫場地目前的對局，
+     * 場地已開始另一場時也不影響那一場的計時。
+     *
+     * @param gameId 場地。
+     * @param matchId 已移除的場次。
+     */
+    suspend fun retireRemovedMatch(gameId: Uuid, matchId: Uuid) {
+        timerManager.discardMatch(gameId, matchId)
+        synchronizationService.synchronize(gameId, statuses = emptyMap(), matchId = null)
     }
 }

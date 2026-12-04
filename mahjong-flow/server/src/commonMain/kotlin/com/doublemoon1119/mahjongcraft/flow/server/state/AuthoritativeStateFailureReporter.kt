@@ -25,11 +25,12 @@ interface AuthoritativeStateFailureReporter {
     fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable)
 
     /**
-     * 提交後通知接收者時，接收者丟出失敗。其他場地與之後的通知照常進行。
+     * 提交後的一個通知丟出可隔離的失敗。交易已經提交，其他場地與之後的通知照常進行。
      *
-     * @param failure 接收者丟出的失敗。
+     * @param callback 丟出失敗的通知。
+     * @param failure 通知丟出的失敗。
      */
-    fun onCommittedFactsListenerFailed(failure: Throwable)
+    fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable)
 
     /** [NONE] 所在的伴生物件。 */
     companion object {
@@ -39,7 +40,7 @@ interface AuthoritativeStateFailureReporter {
 
             override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
 
-            override fun onCommittedFactsListenerFailed(failure: Throwable) = Unit
+            override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) = Unit
         }
     }
 }

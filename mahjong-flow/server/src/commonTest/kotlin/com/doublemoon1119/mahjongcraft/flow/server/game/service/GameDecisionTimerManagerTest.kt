@@ -60,6 +60,63 @@ class GameDecisionTimerManagerTest {
         assertEquals(20_000.milliseconds, updatedGame.remainingReserveByPlayerId.getValue(secondId))
     }
 
+    /** 同一場地換成另一場後，舊場的計時器不延續到新場，也不把舊場用掉的保留思考時間寫進新場。 */
+    @Test
+    fun `a timer of the previous match is not carried into the next match`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.reactionGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.clock.now = 8_000.milliseconds
+        val replacement = game.copy(matchId = Uuid.random())
+        fixtures.repository.setGame(replacement)
+
+        val statuses = fixtures.manager.reconcile(game.id)
+
+        assertEquals(20_000.milliseconds, statuses.getValue(playerId).time.reserveRemaining)
+        assertEquals(replacement.remainingReserveByPlayerId, fixtures.repository.getGame(game.id)!!.remainingReserveByPlayerId)
+    }
+
+    /** 同一場地換成另一場後暫停，不把舊場計時器的剩餘時間寫進新場。 */
+    @Test
+    fun `pausing after a new match keeps the previous match timer out`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.reactionGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.clock.now = 2_000.milliseconds
+        val replacement = game.copy(matchId = Uuid.random())
+        fixtures.repository.setGame(replacement)
+
+        fixtures.manager.pause(game.id)
+
+        val current = fixtures.repository.getGame(game.id)!!
+        assertEquals(replacement.interruptedBaseByPlayerId, current.interruptedBaseByPlayerId)
+        assertEquals(replacement.remainingReserveByPlayerId, current.remainingReserveByPlayerId)
+    }
+
+    /** 丟棄已移除那一場的計時器只影響那一場：另一場的計時器與權威狀態都不變。 */
+    @Test
+    fun `discarding a removed match keeps the timers of another match`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.reactionGame(playerId)
+        fixtures.repository.setGame(game)
+        val running = fixtures.manager.reconcile(game.id)
+
+        fixtures.manager.discardMatch(game.id, Uuid.random())
+
+        assertEquals(running, fixtures.manager.getStatuses(game.id))
+        assertEquals(game, fixtures.repository.peekGame(game.id))
+
+        fixtures.manager.discardMatch(game.id, game.matchId)
+
+        assertEquals(emptyMap(), fixtures.manager.getStatuses(game.id))
+        assertEquals(game, fixtures.repository.peekGame(game.id))
+    }
+
     /** 驗證失去決策權的 timer 會結算保留思考時間 並從 runtime 索引移除。 */
     @Test
     fun `test removed decision settles reserve time`() = runTest {

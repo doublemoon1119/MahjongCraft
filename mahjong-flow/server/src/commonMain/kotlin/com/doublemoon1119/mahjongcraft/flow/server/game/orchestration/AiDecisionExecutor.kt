@@ -107,8 +107,8 @@ class AiDecisionExecutor(
             Claim.Granted -> Unit
             Claim.Busy -> return null
             is Claim.Abandoned -> {
-                if (claim.firstReport) reporter.onPreviousStillRunning(gameId, playerId, strategyKey)
-                return fallback().also { observer?.onDecision(gameId, AiDecisionOutcome.PREVIOUS_STILL_RUNNING, start.elapsedNow()) }
+                if (claim.firstReport) outsideRule { reporter.onPreviousStillRunning(gameId, playerId, strategyKey) }
+                return fallback().also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.PREVIOUS_STILL_RUNNING, start.elapsedNow()) } }
             }
         }
         var started: Deferred<T>? = null
@@ -132,13 +132,13 @@ class AiDecisionExecutor(
         } catch (failure: Throwable) {
             finish(gameId, call)
             if (!failurePolicy.isIsolatable(failure)) throw failure
-            reporter.onStrategyFailed(gameId, playerId, strategyKey, failure)
-            return fallback().also { observer?.onDecision(gameId, AiDecisionOutcome.STRATEGY_FAILED, start.elapsedNow()) }
+            outsideRule { reporter.onStrategyFailed(gameId, playerId, strategyKey, failure) }
+            return fallback().also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.STRATEGY_FAILED, start.elapsedNow()) } }
         }
-        if (value != null) return value.also { observer?.onDecision(gameId, AiDecisionOutcome.DECIDED, start.elapsedNow()) }
+        if (value != null) return value.also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.DECIDED, start.elapsedNow()) } }
         abandon(gameId, call, started)
-        reporter.onTimedOut(gameId, playerId, strategyKey)
-        return fallback().also { observer?.onDecision(gameId, AiDecisionOutcome.TIMED_OUT, start.elapsedNow()) }
+        outsideRule { reporter.onTimedOut(gameId, playerId, strategyKey) }
+        return fallback().also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.TIMED_OUT, start.elapsedNow()) } }
     }
 
     /**

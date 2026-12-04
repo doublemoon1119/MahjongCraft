@@ -19,6 +19,16 @@ class RoomSnapshotRepositoryImpl : RoomSnapshotRepository {
         snapshots.getOrPut(snapshot.id) { mutableMapOf() }[observerId] = snapshot
     }
 
+    override suspend fun setSnapshotIf(
+        observerId: Uuid,
+        snapshot: RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Boolean = mutex.withLock {
+        if (!isStillValid()) return@withLock false
+        snapshots.getOrPut(snapshot.id) { mutableMapOf() }[observerId] = snapshot
+        true
+    }
+
     override suspend fun removeSnapshot(roomId: Uuid, observerId: Uuid) = mutex.withLock {
         snapshots[roomId]?.remove(observerId)
         Unit

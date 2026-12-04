@@ -41,6 +41,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSo
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
@@ -79,6 +81,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
@@ -382,6 +385,17 @@ private class MemoryRoomSnapshots : RoomSnapshotRepository {
         data[snapshot.id to observerId] = snapshot
     }
 
+    /** 條件成立時寫入觀察者房間快照。 */
+    override suspend fun setSnapshotIf(
+        observerId: Uuid,
+        snapshot: RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Boolean {
+        if (!isStillValid()) return false
+        data[snapshot.id to observerId] = snapshot
+        return true
+    }
+
     /** 移除觀察者房間快照。 */
     override suspend fun removeSnapshot(roomId: Uuid, observerId: Uuid) {
         data.remove(roomId to observerId)
@@ -546,7 +560,10 @@ private class NoOpTimerUpdates : DecisionTimerUpdatePublisher {
 private class StaleCountingGameRepository(
     private val delegate: GameRepository,
     private val timer: HeadlessStepTimer,
-) : GameRepository by delegate {
+) : GameRepository by delegate,
+    VersionedGameReader {
+    override suspend fun getGameVersioned(gameId: Uuid): VersionedGame = delegate.getGameVersioned(gameId)
+
     override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedGame(gameId, expectedGame, command).also { result ->
         if (result == ExpectedGameResult.Stale) timer.addStaleDecision()
     }

@@ -9,19 +9,27 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflinePauseExpiryService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -52,6 +60,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
 /** 驗證對局中止的原子移除、回房通知、歷史事實與過期保護。 */
@@ -278,6 +288,31 @@ class AbortGameUseCaseTest {
         }
     }
 
+    /** 等待寫入某位玩家的房間快照時房間已被修改：不以舊房間覆蓋這位玩家的快照，也不通知他以舊快照回房。 */
+    @Test
+    fun `a room changed while writing a snapshot keeps the newer room`() = runTest {
+        var changed = false
+        lateinit var fixtures: Fixtures
+        fixtures = Fixtures(
+            beforeRoomSnapshot = {
+                if (!changed) {
+                    changed = true
+                    fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
+                }
+            },
+        )
+        val game = fixtures.openGame()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertTrue(changed)
+        assertEquals(emptyList(), fixtures.diagnostics.cleanupFailures)
+        game.roomPlayerIds.forEach { playerId ->
+            assertNull(fixtures.roomSnapshots.getSnapshot(game.id, playerId))
+            assertNull(fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+    }
+
     /** 回房通知丟出嚴重錯誤時，其餘玩家仍收到通知，收尾後丟出第一個錯誤，第二個附在其 suppressed 中。 */
     @Test
     fun `fatal join failures are thrown in order after every player is notified`() = runTest {
@@ -418,6 +453,186 @@ class AbortGameUseCaseTest {
         assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
     }
 
+    /** 版本條件式中止在依據的版本仍是目前版本時採用。 */
+    @Test
+    fun `a version conditional abort is adopted while the version is unchanged`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true)
+        val game = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(game.id)
+
+        assertTrue(fixtures.useCase.abortIfCurrent(basis, "test:broken", "test diagnostic"))
+
+        assertNull(fixtures.store.getGame(game.id))
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertEquals(1, fixtures.abortedFacts(game).size)
+        assertTrue(fixtures.diagnostics.notAdoptedAborts.isEmpty())
+    }
+
+    /** 依據之後改成別的內容再改回來，版本已不同，中止不採用並以 SUPERSEDED 回報原本的診斷。 */
+    @Test
+    fun `a write back to the same content still supersedes the abort`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true)
+        val game = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(game.id)
+        fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+        fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = game.automaticControlRevision) to Unit }
+        assertEquals(game, fixtures.store.getGame(game.id))
+
+        assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", IllegalStateException("rule broke")))
+
+        assertEquals(game, fixtures.store.getGame(game.id))
+        assertNull(fixtures.store.getRoom(game.id))
+        assertTrue(fixtures.abortedFacts(game).isEmpty())
+        assertTrue(fixtures.diagnostics.abortedMatches.isEmpty())
+        val notAdopted = fixtures.diagnostics.notAdoptedAborts.single()
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, notAdopted.notAdoptedReason)
+        assertEquals(game.id, notAdopted.gameId)
+        assertEquals(game.matchId, notAdopted.matchId)
+        assertNotNull(notAdopted.ruleModuleId)
+        assertEquals("test:broken", notAdopted.reasonId)
+        assertTrue("rule broke" in notAdopted.diagnostic)
+    }
+
+    /** 依據之後對局被移除，或依據裡本來就沒有對局，都以 REMOVED 回報。 */
+    @Test
+    fun `a removed game reports removed`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(game.id)
+        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) }
+        val absent = fixtures.store.getGameVersioned(game.id)
+
+        assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", "present basis"))
+        assertFalse(fixtures.useCase.abortIfCurrent(absent, "test:broken", "absent basis"))
+
+        assertNull(fixtures.store.getRoom(game.id))
+        val (present, empty) = fixtures.diagnostics.notAdoptedAborts
+        assertEquals(AbortNotAdoptedReason.REMOVED, present.notAdoptedReason)
+        assertEquals(game.matchId, present.matchId)
+        assertEquals("present basis", present.diagnostic)
+        assertEquals(AbortNotAdoptedReason.REMOVED, empty.notAdoptedReason)
+        assertNull(empty.matchId)
+        assertNull(empty.ruleModuleId)
+        assertEquals("absent basis", empty.diagnostic)
+    }
+
+    /** 場地換成新場次時以 REPLACED 回報，新場次不受影響。 */
+    @Test
+    fun `a replacement match reports replaced`() = runTest {
+        val fixtures = Fixtures()
+        val oldGame = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(oldGame.id)
+        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - oldGame.id), Unit) }
+        val newGame = fixtures.openGame(tableId = oldGame.id, matchId = Uuid.random())
+
+        assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", "old match"))
+
+        assertEquals(newGame, fixtures.store.getGame(oldGame.id))
+        assertEquals(AbortNotAdoptedReason.REPLACED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+        assertEquals(oldGame.matchId, fixtures.diagnostics.notAdoptedAborts.single().matchId)
+    }
+
+    /** 依據之後這一場正常結束時以 MATCH_OVER 回報，不因版本改變而回報 SUPERSEDED。 */
+    @Test
+    fun `a finished match reports match over`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true)
+        val game = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(game.id)
+        fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(isMatchOver = true) to Unit }
+
+        assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", "finished"))
+
+        assertTrue(fixtures.abortedFacts(game).isEmpty())
+        assertEquals(AbortNotAdoptedReason.MATCH_OVER, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+    }
+
+    /** 公開入口過期時同樣回報未採用的原因。 */
+    @Test
+    fun `a stale public abort reports superseded`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+
+        assertFalse(fixtures.useCase.abort(game, "test:stale", "stale"))
+
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+        assertEquals("stale", fixtures.diagnostics.notAdoptedAborts.single().diagnostic)
+    }
+
+    /** 離線暫停逾時讀到對局之後有寫入（即使改回原本的內容）時不中止，沒有寫入的對局照常中止。 */
+    @Test
+    fun `an offline pause expiry follows the version it read`() = runTest {
+        val fixtures = Fixtures()
+        val interrupted = fixtures.openPausedGame()
+        val untouched = fixtures.openPausedGame()
+        val repository = WritingAfterReadRepository(fixtures.gameRepo) { gameId ->
+            if (gameId == interrupted.id) {
+                fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+                fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = interrupted.automaticControlRevision) to Unit }
+            }
+        }
+        val service = OfflinePauseExpiryService(
+            gameRepository = repository,
+            settings = object : MatchAbsenceSettings {
+                override val inactiveRoundLimit: Int = 0
+                override val offlinePauseLimit: Duration = 1.minutes
+            },
+            abortHandler = fixtures.useCase,
+        )
+
+        service.abortExpired()
+
+        assertEquals(interrupted, fixtures.store.getGame(interrupted.id))
+        assertNull(fixtures.store.getGame(untouched.id))
+        val notAdopted = fixtures.diagnostics.notAdoptedAborts.single()
+        assertEquals(interrupted.id, notAdopted.gameId)
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, notAdopted.notAdoptedReason)
+        assertEquals(GameAbortReasonIds.PLAYERS_OFFLINE, notAdopted.reasonId)
+        assertEquals(listOf(untouched.id), fixtures.diagnostics.abortedMatches.map { it.gameId })
+    }
+
+    /** 取得觀察者失敗時只回報這一步，仍清除房間玩家的快照並通知回房。 */
+    @Test
+    fun `a failed observer lookup falls back to the room players`() = runTest {
+        val fixtures = Fixtures(observers = { error("observers failed") })
+        val game = fixtures.openGame()
+        fixtures.seedSnapshots(game)
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertEquals(listOf("collect-observers"), fixtures.diagnostics.cleanupFailures.map { it.step })
+        game.roomPlayerIds.forEach { playerId ->
+            assertNull(fixtures.gameSnapshots.getSnapshot(game.id, playerId))
+            assertEquals(JoinReason.MatchAborted, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
+        }
+    }
+
+    /** 提交後場地已開始新場次時，略過額外清理、快照移除與回房通知，不清掉新場次。 */
+    @Test
+    fun `a new match after the commit skips the venue cleanup`() = runTest {
+        var effectCalls = 0
+        var reopened: Game? = null
+        lateinit var fixtures: Fixtures
+        fixtures = Fixtures(
+            effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ },
+            observers = { venueId ->
+                fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
+                reopened = fixtures.openGame(tableId = venueId, matchId = Uuid.random())
+                emptySet()
+            },
+        )
+        val game = fixtures.openGame()
+        fixtures.seedSnapshots(game)
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        assertEquals(0, effectCalls)
+        assertEquals(reopened, fixtures.store.getGame(game.id))
+        assertNotNull(fixtures.gameSnapshots.getSnapshot(game.id, game.roomPlayerIds.first()))
+        assertNull(fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
+        assertEquals(1, fixtures.diagnostics.abortedMatches.size)
+    }
+
     /**
      * 取得訊息時丟出 [printFailure] 的失敗，模擬無法產生診斷的規則例外。
      *
@@ -437,6 +652,7 @@ class AbortGameUseCaseTest {
      * @param beforeJoin 通知某位玩家回房前執行，可模擬通知失敗。
      * @param beforeRoomSnapshot 寫入某位玩家的房間快照前執行，可模擬寫入失敗。
      * @param beforeGameSnapshotRemoval 移除某位觀察者的對局快照前執行，可模擬移除失敗。
+     * @param observers 取代取得觀察者的動作，可模擬取得失敗。null 時照實際快照取得。
      */
     private class Fixtures(
         historyRecordingEnabled: Boolean = false,
@@ -446,6 +662,7 @@ class AbortGameUseCaseTest {
         beforeJoin: suspend (Uuid) -> Unit = {},
         beforeRoomSnapshot: suspend (Uuid) -> Unit = {},
         beforeGameSnapshotRemoval: suspend (Uuid) -> Unit = {},
+        observers: (suspend (Uuid) -> Set<Uuid>)? = null,
     ) {
         val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000)
         val gameRepo = componentValidatedGameRepository(store)
@@ -457,9 +674,12 @@ class AbortGameUseCaseTest {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val useCase = AbortGameUseCase(
             store = store,
-            gameSnapshots = HookedGameSnapshots(
-                delegate = if (checksCancellationOnSnapshotRemoval) CancellationCheckingGameSnapshots(gameSnapshots) else gameSnapshots,
-                beforeRemoval = beforeGameSnapshotRemoval,
+            gameSnapshots = ObserverOverridingGameSnapshots(
+                delegate = HookedGameSnapshots(
+                    delegate = if (checksCancellationOnSnapshotRemoval) CancellationCheckingGameSnapshots(gameSnapshots) else gameSnapshots,
+                    beforeRemoval = beforeGameSnapshotRemoval,
+                ),
+                observers = observers,
             ),
             roomSnapshots = HookedRoomSnapshots(roomSnapshots, beforeRoomSnapshot),
             roomEvents = HookedRoomEvents(roomEvents, beforeJoin),
@@ -500,6 +720,12 @@ class AbortGameUseCaseTest {
             }
         }
 
+        suspend fun openPausedGame(): Game {
+            val game = openGame()
+            gameRepo.updateGame(game.id) { current -> current!!.copy(offlinePauseElapsed = 10.minutes) to Unit }
+            return checkNotNull(store.getGame(game.id))
+        }
+
         suspend fun seedSnapshots(game: Game) {
             val visibility = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
             game.roomPlayerIds.forEach { observerId ->
@@ -535,6 +761,33 @@ class AbortGameUseCaseTest {
             )
         }
     }
+}
+
+/**
+ * 讀到對局與版本之後先執行 [afterRead]，再回傳讀到的結果，其餘照 [delegate] 處理。
+ *
+ * @property delegate 實際的遊戲 repository。
+ * @property afterRead 讀取之後執行的動作，可在讀取與使用之間寫入。
+ */
+private class WritingAfterReadRepository(
+    private val delegate: GameRepository,
+    private val afterRead: suspend (Uuid) -> Unit,
+) : GameRepository by delegate,
+    VersionedGameReader {
+    override suspend fun getGameVersioned(gameId: Uuid): VersionedGame = delegate.getGameVersioned(gameId).also { afterRead(gameId) }
+}
+
+/**
+ * 以 [observers] 取代取得觀察者，其餘照 [delegate] 處理。
+ *
+ * @property delegate 實際保存快照的 repository。
+ * @property observers 取代取得觀察者的動作。null 時照 [delegate] 取得。
+ */
+private class ObserverOverridingGameSnapshots(
+    private val delegate: GameSnapshotRepository,
+    private val observers: (suspend (Uuid) -> Set<Uuid>)?,
+) : GameSnapshotRepository by delegate {
+    override suspend fun getAllObservers(gameId: Uuid): Set<Uuid> = observers?.invoke(gameId) ?: delegate.getAllObservers(gameId)
 }
 
 /**

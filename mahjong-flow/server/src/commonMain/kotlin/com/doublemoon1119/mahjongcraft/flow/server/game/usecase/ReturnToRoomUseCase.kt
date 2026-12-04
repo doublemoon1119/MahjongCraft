@@ -5,12 +5,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
@@ -57,24 +60,34 @@ class ReturnToRoomUseCase(
     /**
      * 執行 Game → Room 的狀態轉移。
      *
+     * - 在預期場次的範圍內（見 [withExpectedMatch]）只轉移那一場。
+     * - [pendingOnly] 為 true 時只在對局仍掛著 [PendingGameTransition.ReturnToRoom] 時轉移，否則視為對局已不是讀到的局面，
+     *   回傳 [GameError.GameNotFound]。
+     *
      * @param gameId 欲轉回房間的對局 Uuid（轉回後同時作為房間的 Uuid）。
+     * @param pendingOnly 只轉移排定回房的對局，例如恢復待完成流程時。
      * @return 轉移結果，成功時包含還原後的 [Room]，收尾步驟的可隔離失敗只回報、不改變結果。無法轉移時為 [GameError]。
      *   呼叫端被取消、回報器或收尾步驟丟出取消，或收尾出現不可隔離的錯誤時，收尾完成後丟出。
      */
-    suspend operator fun invoke(gameId: Uuid): Outcome<Room, GameError> = deferringCommitFailures { returnWithin(gameId) }
+    suspend operator fun invoke(gameId: Uuid, pendingOnly: Boolean = false): Outcome<Room, GameError> = deferringCommitFailures { returnWithin(gameId, pendingOnly) }
 
     /**
      * [invoke] 的本體。交易提交後才發生的嚴重錯誤由 [invoke] 在收尾完成後丟出。
      *
      * @param gameId 欲轉回房間的對局 Uuid。
+     * @param pendingOnly 只轉移排定回房的對局。
      * @return 轉移結果。
      */
-    private suspend fun returnWithin(gameId: Uuid): Outcome<Room, GameError> {
+    private suspend fun returnWithin(gameId: Uuid, pendingOnly: Boolean): Outcome<Room, GameError> {
+        val expectedMatch = expectedMatchScopeFor(gameId)
         // 1. 驗證對局狀態、移除 Game 與新增 Room 都在同一次 store 交易內完成。
         val outcome = authoritativeStateStore.update { state ->
             val game = state.games[gameId]
+            expectedMatch?.checkBeforeWrite(game)
             when {
                 game == null -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
+                pendingOnly && game.pendingTransition != PendingGameTransition.ReturnToRoom ->
+                    AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
                 !game.isMatchOver -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.MatchNotOver(gameId)))
                 else -> {
                     val newRoom = GameRoomRestoration.roomFor(game)
@@ -97,6 +110,7 @@ class ReturnToRoomUseCase(
 
         val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
         GameRoomRestoration.publish(
+            store = authoritativeStateStore,
             room = newRoom,
             reason = JoinReason.MatchEnded,
             snapshots = roomSnapshotRepository,

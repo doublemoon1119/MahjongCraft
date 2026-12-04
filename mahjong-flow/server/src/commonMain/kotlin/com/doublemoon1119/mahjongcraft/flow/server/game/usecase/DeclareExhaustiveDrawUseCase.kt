@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublish
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.revealHandsOf
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -48,7 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property eventPublisher 對局通知服務。
- * @property abortGameHandler 規則違反契約時，以交易讀到的對局為基準中止它。
+ * @property abortGameHandler 規則違反契約時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷規則計算丟出的失敗能否當成規則違反契約處理。
  */
 class DeclareExhaustiveDrawUseCase(
@@ -65,7 +66,7 @@ class DeclareExhaustiveDrawUseCase(
      * 只結算與 [round] 同一局、掛著 [PendingGameTransition.SettleExhaustiveDraw]、沒有開著選擇視窗且本局尚未結束的對局，
      * 其餘情況不呼叫規則也不改變對局。不要求牌山已空，排定者可以提前結束本局。
      *
-     * 規則違反契約時（規則沒有產生結算、計算丟出可隔離的失敗，或登記拒絕）不寫入，以交易讀到的對局中止這一場。
+     * 規則違反契約時（規則沒有產生結算、計算丟出可隔離的失敗，或登記拒絕）不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場。
      *
      * @param round 決定結算時讀到的對局，只用它的場地、場次、局序與開局世代辨認同一局。
      * @return 執行結果，成功時帶出第一次結算後的對局、結算前的桌況與規則結果。對局不存在、已不是待結算的同一局，或規則違反契約時
@@ -73,13 +74,15 @@ class DeclareExhaustiveDrawUseCase(
      */
     suspend operator fun invoke(round: Game): Outcome<DeclaredExhaustiveDraw, GameError> {
         val gameId = round.id
-        var readGame: Game? = null
         // 1. 以原子方式讀取桌況、計算流局結算並寫回
+        val ruleFailures = RuleFailureLedger.open()
         val outcome = try {
-            settle(round, onRead = { readGame = it })
+            ruleFailures.track {
+                settle(round)
+            }
         } catch (violation: RuleContractViolationException) {
-            val read = readGame ?: throw violation
-            return if (abortGameHandler.abortAfterFailure(read, violation.reasonId, violation)) {
+            val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
+            return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) {
                 Outcome.Error(GameError.MatchAborted(gameId, violation.reasonId))
             } else {
                 Outcome.Error(GameError.GameNotFound(gameId))
@@ -115,11 +118,10 @@ class DeclareExhaustiveDrawUseCase(
      * 在一筆寫入中結算排定的一般流局。
      *
      * @param round 決定結算時讀到的對局。
-     * @param onRead 讀到可以結算的對局、呼叫規則之前呼叫。
      * @return 結算結果，或不可結算時的錯誤。
      * @throws RuleContractViolationException 規則違反契約時。
      */
-    private suspend fun settle(round: Game, onRead: (Game) -> Unit): Outcome<ExhaustiveDrawResult, GameError> {
+    private suspend fun settle(round: Game): Outcome<ExhaustiveDrawResult, GameError> {
         val gameId = round.id
         return gameRepository.updateGame(
             gameId = gameId,
@@ -147,7 +149,6 @@ class DeclareExhaustiveDrawUseCase(
             when {
                 game == null || state == null || !scheduled -> game to Outcome.Error(GameError.GameNotFound(gameId))
                 else -> failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Exhaustive draw settlement failed" }) {
-                    onRead(game)
                     val module = moduleRegistry.getModule(state.config)
 
                     // 規則已提供一般流局能力卻無法產生結算，代表規則契約失效，不能把它當成零分流局繼續。

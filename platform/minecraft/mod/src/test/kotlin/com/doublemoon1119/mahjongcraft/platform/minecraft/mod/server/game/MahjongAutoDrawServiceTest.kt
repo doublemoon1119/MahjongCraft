@@ -463,6 +463,14 @@ class MahjongAutoDrawServiceTest {
     }
 
     /**
+     * 以場地目前的那一場檢查自動摸牌，如同那一場自己的一輪推進。
+     *
+     * @param gameId 場地。
+     * @return 是否替真人摸了牌。
+     */
+    private suspend fun Fixtures.autoDraw(gameId: Uuid): Boolean = autoDrawService.checkAndAutoDraw(gameId, requireNotNull(store.getGame(gameId)).matchId)
+
+    /**
      * 建立一場已開局、尚未有任何玩家摸牌的真局。
      *
      * @param dealerIsAi 所有座位是否都由 AI 操作；false 時莊家（東家）維持真人。
@@ -655,7 +663,7 @@ class MahjongAutoDrawServiceTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame()
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
 
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
@@ -664,13 +672,26 @@ class MahjongAutoDrawServiceTest {
         assertEquals(RoundPlayerActivity(), fixtures.gameRepo.getGame(gameId)?.roundActivity, "A server-sent draw must not count as the player acting.")
     }
 
+    /** 驗證呼叫端這一輪的場次已被取代時不替讀到的那一場摸牌，那一場自己的一輪照常摸牌。 */
+    @Test
+    fun `test checkAndAutoDraw skips a match other than the advancing one`() = runTest {
+        val fixtures = Fixtures()
+        val gameId = fixtures.createStartedGame()
+
+        assertFalse(fixtures.autoDrawService.checkAndAutoDraw(gameId, matchId = Uuid.random()))
+        assertNull(fixtures.gameRepo.getTableState(gameId)?.currentPlayer?.hand?.lastDrawn)
+
+        assertTrue(fixtures.autoDraw(gameId))
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)?.currentPlayer?.hand?.lastDrawn)
+    }
+
     /** 驗證目前玩家是 AI 時，`checkAndAutoDraw` 不會介入（交給自動推進處理）。 */
     @Test
     fun `test checkAndAutoDraw skips when current player is ai`() = runTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame(dealerIsAi = true)
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
 
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
@@ -683,10 +704,10 @@ class MahjongAutoDrawServiceTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame()
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
         val remainingAfterFirstDraw = fixtures.gameRepo.getTableState(gameId)?.tileWall?.remainingCount
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
         val remainingAfterSecondCall = fixtures.gameRepo.getTableState(gameId)?.tileWall?.remainingCount
 
         assertEquals(remainingAfterFirstDraw, remainingAfterSecondCall, "Second call should not draw another tile.")
@@ -705,7 +726,7 @@ class MahjongAutoDrawServiceTest {
             game!!.copy(forcedAutoPlayPlayerIds = setOf(dealerId)) to Unit
         }
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
 
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
@@ -721,7 +742,7 @@ class MahjongAutoDrawServiceTest {
             game!!.copy(pendingTransition = PendingGameTransition.AdvanceRound) to Unit
         }
 
-        assertFalse(fixtures.autoDrawService.checkAndAutoDraw(gameId))
+        assertFalse(fixtures.autoDraw(gameId))
 
         assertNull(fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.hand.lastDrawn)
     }
@@ -751,7 +772,7 @@ class MahjongAutoDrawServiceTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame()
         val dealerId = fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.id
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
         fixtures.gameRepo.updateGame(gameId) { game ->
             game!!.copy(forcedAutoPlayPlayerIds = setOf(dealerId)) to Unit
         }

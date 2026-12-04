@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
@@ -25,6 +26,27 @@ class OfflinePauseExpiryServiceTest {
         val aborted = mutableListOf<Pair<Game, String>>()
         val service = OfflinePauseExpiryService(
             gameRepository = repository,
+            settings = settings(offlinePauseLimit = 10.minutes),
+            abortHandler = { game, reasonId, _ ->
+                aborted += game to reasonId
+                true
+            },
+        )
+
+        service.abortExpired()
+
+        assertEquals(listOf(expired to GameAbortReasonIds.PLAYERS_OFFLINE), aborted)
+    }
+
+    /** 倉庫沒有提供版本讀取時，以讀到的對局中止，不因缺少版本而失敗。 */
+    @Test
+    fun `an unversioned repository aborts by the game it read`() = runTest {
+        val repository = FakeGameRepository()
+        val expired = game(offlinePauseElapsed = 10.minutes)
+        repository.setGame(expired)
+        val aborted = mutableListOf<Pair<Game, String>>()
+        val service = OfflinePauseExpiryService(
+            gameRepository = object : GameRepository by repository {},
             settings = settings(offlinePauseLimit = 10.minutes),
             abortHandler = { game, reasonId, _ ->
                 aborted += game to reasonId

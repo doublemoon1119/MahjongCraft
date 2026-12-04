@@ -51,9 +51,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
+import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
@@ -108,6 +110,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -123,6 +126,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -152,6 +156,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -167,6 +172,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+
 /**
  * [GameFlowCoordinator] 的單元測試類別。
  *
@@ -191,6 +197,8 @@ class GameFlowCoordinatorTest {
      * @param busyGate 取代 [presentationBusyGate] 給協調器與決策計時使用的呈現忙碌查詢。
      * @param abortFailure 中止提交後由中止處理丟出的失敗，模擬中止收尾故障。
      * @param playerPresence 玩家在線狀態。未提供時不因離線暫停。
+     * @param beforeAbort 中止處理比對對局之前執行，可模擬比對前的其他寫入。
+     * @param aiSnapshotFailure AI 擷取的可見性投影丟出的失敗。為 null 時照常投影。
      * @property gameRepo 保存測試對局與已提交事實的資料倉庫。
      * @property moduleRegistry 內建規則註冊中心。
      * @property snapshotRepo 記錄同步快照的倉庫。
@@ -224,6 +232,8 @@ class GameFlowCoordinatorTest {
         busyGate: GamePresentationBusyGate? = null,
         abortFailure: Throwable? = null,
         playerPresence: PlayerPresence? = null,
+        beforeAbort: suspend () -> Unit = {},
+        aiSnapshotFailure: Throwable? = null,
     ) {
         /**
          * 驗證各交易產生的事件中只有一次指定種類的結算。
@@ -355,7 +365,7 @@ class GameFlowCoordinatorTest {
         val aiTurnDriver = AiTurnDriver(
             getLegalActionsUseCase = getLegalActionsUseCase,
             aiStrategyRegistry = aiStrategyRegistry,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            visibilityPolicy = aiVisibilityPolicy(moduleRegistry, aiSnapshotFailure),
             moduleRegistry = moduleRegistry,
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             commandResolver = AutomaticGameCommandResolver(moduleRegistry),
@@ -388,6 +398,7 @@ class GameFlowCoordinatorTest {
         var abortCount = 0
         val abortGameHandler = GameAbortHandler { expectedGame, reasonId, diagnostic ->
             abortCount++
+            beforeAbort()
             val current = gameRepo.getGame(expectedGame.id)
             if (current != expectedGame) {
                 false
@@ -497,7 +508,7 @@ class GameFlowCoordinatorTest {
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = ruleDecisionResolvers,
                 aiStrategyRegistry = aiStrategyRegistry,
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+                visibilityPolicy = aiVisibilityPolicy(moduleRegistry, aiSnapshotFailure),
                 decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             ),
             advanceAutomaticRuleDecisionUseCase = AdvanceAutomaticRuleDecisionUseCase(
@@ -3155,6 +3166,524 @@ class GameFlowCoordinatorTest {
         assertEquals(scoresAfterFirstCall, scoresAfterMoreCalls, "Scores must not change after the match has already ended.")
     }
 
+    /** 一輪推進用完步數上限時，以最後一步提交後的對局中止原場次。 */
+    @Test
+    fun `reaching the step limit aborts the game the last step committed`() = runTest {
+        var gameBeforeAbort: Game? = null
+        lateinit var fixtures: Fixtures
+        fixtures = Fixtures(beforeAbort = { gameBeforeAbort = fixtures.gameRepo.peekGame(gameId) })
+        seedSingleAiDiscard(fixtures)
+
+        fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 1)
+
+        assertEquals(1, fixtures.abortCount)
+        assertEquals(GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, fixtures.abortReason)
+        assertEquals(assertNotNull(gameBeforeAbort), fixtures.abortedGame)
+        assertTrue(fixtures.abortedGame!!.tableState.players.first().discardPile.entries.isNotEmpty())
+    }
+
+    /** 最後一步之後同一場又有其他寫入時，上限中止不採用。 */
+    @Test
+    fun `a write after the last step keeps the match at the step limit`() = runTest {
+        lateinit var fixtures: Fixtures
+        fixtures = Fixtures(
+            beforeAbort = { fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = current.automaticControlRevision + 1) to Unit } },
+        )
+        seedSingleAiDiscard(fixtures)
+
+        fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 1)
+
+        assertEquals(1, fixtures.abortCount)
+        assertNull(fixtures.abortReason)
+        assertNotNull(fixtures.gameRepo.peekGame(gameId))
+    }
+
+    /**
+     * 寫入一局輪到 AI 捨牌、捨牌後只剩真人可能回應的對局。
+     *
+     * @param fixtures 測試依賴。
+     */
+    private suspend fun seedSingleAiDiscard(fixtures: Fixtures) {
+        val aiId = Uuid.random()
+        val ai = FakeMahjongPlayerFactory.create(
+            id = aiId,
+            initialSeat = Wind.EAST,
+            hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))),
+            components = riichiDeclarationComponents(),
+        )
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
+            config = RiichiRuleConfig(),
+            tileWall = TileWall(listOf(FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 9)))),
+            currentPlayerIndex = 0,
+        )
+        fixtures.gameRepo.setTableState(table, mapOf(aiId to RandomAiStrategy.KEY))
+    }
+
+    /** 主要命令被拒後，解析後備命令時規則丟出一般例外：以送出前讀到的對局中止，這一步停止。 */
+    @Test
+    fun `a rule failure while resolving the fallback aborts the game it read`() = runTest {
+        var failDiscardable = false
+        val fixtures = Fixtures(
+            extraStrategies = mapOf(FIXED_STRATEGY_KEY to FixedCommandStrategy(GameCommand.Extension(EarlyRejectCommand))),
+            extraCommandHandlers = { registry -> registry.register(definition = earlyRejectHandler { failDiscardable = true }) },
+            ruleModuleDecorator = { delegate -> DiscardableFailingRuleModule(delegate) { failDiscardable } },
+        )
+        val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
+
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        assertEquals(1, fixtures.abortCount)
+        assertEquals(GameAbortReasonIds.RULE_EXECUTION_FAILED, fixtures.abortReason)
+        assertEquals(seeded, fixtures.abortedGame)
+    }
+
+    /** AI 擷取時可見性投影失敗不是規則失敗：不中止，失敗原樣往外丟。 */
+    @Test
+    fun `a projection failure while capturing does not abort`() = runTest {
+        val projectionFailure = IllegalStateException("projection")
+        val fixtures = Fixtures(aiSnapshotFailure = projectionFailure)
+        seedSingleAiDiscard(fixtures)
+
+        val thrown = assertFailsWith<IllegalStateException> { fixtures.coordinator.driveAutomatedPlayers(gameId) }
+
+        assertEquals(projectionFailure.message, thrown.message)
+        assertEquals(0, fixtures.abortCount)
+        assertNotNull(fixtures.gameRepo.peekGame(gameId))
+    }
+
+    /** 這一輪開始之後同一場地換上新的一場時，不論換場發生在步驟開始前後，都不替新的一場決策或提交。 */
+    @Test
+    fun `a step never advances a match that replaced the one it started for`() = runTest {
+        for (readsBeforeChange in 1..3) {
+            val strategy = FixedCommandStrategy(GameCommand.Extension(EarlyRejectCommand))
+            val fixtures = Fixtures(extraStrategies = mapOf(FIXED_STRATEGY_KEY to strategy))
+            val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
+            val replacement = seeded.copy(matchId = Uuid.random())
+            fixtures.changeAfterReads(readsBeforeChange = readsBeforeChange, changed = replacement)
+
+            assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId), "reads before change: $readsBeforeChange")
+
+            assertEquals(0, strategy.calls, "reads before change: $readsBeforeChange")
+            assertEquals(replacement.matchId, fixtures.gameRepo.peekGame(gameId)?.matchId, "reads before change: $readsBeforeChange")
+            assertEquals(0, fixtures.abortCount, "reads before change: $readsBeforeChange")
+        }
+    }
+
+    /**
+     * 代打這一步的任何一筆權威寫入之前，同一場地換上新的一場（同一位玩家也在代打名單、留有中斷的思考時間）時，新的一場完全不被寫入：
+     * 不替它摸打、開窗、解除代打、消耗中斷的思考時間或記活動，這一步停止，也不中止任何一場。
+     */
+    @Test
+    fun `a match replaced before any write of a forced step is never written`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        assertTrue(clean.coordinator.advanceAutomatedPlayerStep(gameId))
+        val writes = clean.gameRepo.writeCount
+        assertTrue(writes >= 4, "writes: $writes")
+
+        for (writeIndex in 1..writes) {
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(seeded)
+            val replacement = seeded.copy(matchId = Uuid.random(), interruptedBaseByPlayerId = mapOf(playerId to 3.seconds))
+            fixtures.replaceBeforeWrite(writeIndex, replacement)
+
+            assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId), "write: $writeIndex")
+
+            assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "write: $writeIndex")
+            assertEquals(0, fixtures.abortCount, "write: $writeIndex")
+        }
+    }
+
+    /**
+     * 真人命令的任何一筆權威寫入之前，同一場地換上新的一場時，新的一場完全不被寫入。換場在命令寫入之前時回傳找不到對局；
+     * 命令已套用之後才換場時，命令照常成功，之後的銜接、計時校正與活動記錄不寫入新的一場。
+     */
+    @Test
+    fun `a match replaced during a player command is never written`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        assertEquals(Outcome.Success(Unit), clean.coordinator.dispatch(gameId, playerId, discard))
+        val writes = clean.gameRepo.writeCount
+
+        val results = (1..writes).map { writeIndex ->
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(seeded)
+            val replacement = seeded.copy(matchId = Uuid.random(), interruptedBaseByPlayerId = mapOf(playerId to 3.seconds))
+            fixtures.replaceBeforeWrite(writeIndex, replacement)
+
+            val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+
+            assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "write: $writeIndex")
+            assertEquals(0, fixtures.abortCount, "write: $writeIndex")
+            result
+        }
+        assertTrue(Outcome.Error(GameError.GameNotFound(gameId)) in results, "results: $results")
+        assertTrue(Outcome.Success(Unit) in results, "results: $results")
+        assertEquals(setOf(Outcome.Error(GameError.GameNotFound(gameId)), Outcome.Success(Unit)), results.toSet())
+    }
+
+    /**
+     * 公開的恢復入口讀到待完成流程之後、任何一筆權威寫入之前，同一場地換上同樣排定這個流程的新一場時，新的一場完全不被寫入，
+     * 回報偵測到待完成流程，也不中止任何一場。
+     */
+    @Test
+    fun `a match replaced during a public resume is never written`() = runTest {
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST), FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+        )
+        val seeded = Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        val seedWrites = clean.gameRepo.writeCount
+        // 每一筆寫入都在讀到的那一場的預期範圍內，包括本身不帶條件的用例（例如回房）。
+        val scopes = mutableListOf<Uuid?>()
+        clean.gameRepo.beforeWrite = { scopes += expectedMatchScopeFor(gameId)?.matchId }
+        assertTrue(clean.coordinator.resumePendingGameTransition(gameId))
+        assertEquals(PendingGameTransition.AdvanceRound, clean.gameRepo.peekGame(gameId)?.pendingTransition)
+        assertTrue(scopes.isNotEmpty() && scopes.all { it == seeded.matchId }, "scopes: $scopes")
+        val writes = clean.gameRepo.writeCount - seedWrites
+        assertTrue(writes >= 1, "writes: $writes")
+
+        for (writeIndex in 1..writes) {
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(seeded)
+            val replacement = seeded.copy(matchId = Uuid.random())
+            fixtures.replaceBeforeWrite(writeIndex, replacement)
+
+            assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId), "write: $writeIndex")
+
+            assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "write: $writeIndex")
+            assertEquals(0, fixtures.abortCount, "write: $writeIndex")
+        }
+    }
+
+    /**
+     * 真人命令的任何一次讀取之後，同一場地換上不接受命令（已排定換局）的新一場時，新的一場完全不被寫入，命令也不依新的一場拒絕：
+     * 換場在命令寫入之前時回傳找不到對局，之後才換場時命令照常成功。
+     */
+    @Test
+    fun `a match replaced after any read of a player command is never written`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        val readsBefore = clean.gameRepo.getGameCallCount
+        assertEquals(Outcome.Success(Unit), clean.coordinator.dispatch(gameId, playerId, discard))
+        val reads = clean.gameRepo.getGameCallCount - readsBefore
+        assertTrue(reads >= 3, "reads: $reads")
+
+        val results = (1..reads).map { readIndex ->
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(seeded)
+            val replacement = seeded.copy(matchId = Uuid.random(), pendingTransition = PendingGameTransition.AdvanceRound)
+            var seen = 0
+            fixtures.gameRepo.afterGetGame = {
+                if (++seen == readIndex) {
+                    fixtures.gameRepo.afterGetGame = null
+                    fixtures.gameRepo.setGame(replacement)
+                }
+            }
+
+            val result = fixtures.coordinator.dispatch(gameId, playerId, discard)
+
+            assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "read: $readIndex")
+            assertEquals(0, fixtures.abortCount, "read: $readIndex")
+            result
+        }
+        assertEquals(setOf(Outcome.Error(GameError.GameNotFound(gameId)), Outcome.Success(Unit)), results.toSet())
+    }
+
+    /**
+     * AI 這一步的任何一次呈現忙碌查詢時，同一場地換上新的一場：新的一場完全不被寫入，也不中止任何一場。
+     * 換場之後這一步只要再讀過對局，就停止、不回報進展，包括 AI 已出牌之後、命令後的計時校正與接續之前才換場。
+     */
+    @Test
+    fun `a match replaced at any presentation check of an ai step stops it`() = runTest {
+        // 交易內的查詢不能插入其他寫入，只在交易之外的查詢換場。
+        val outsideWrites = mutableListOf<Int>()
+        lateinit var clean: Fixtures
+        clean = Fixtures(busyGate = CountingBusyGate(onCheck = { check -> if (!clean.gameRepo.isWriting) outsideWrites += check }))
+        seedSingleAiDiscard(clean)
+        val seeded = clean.gameRepo.peekGame(gameId)!!
+        assertTrue(clean.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertTrue(outsideWrites.size >= 3, "checks: $outsideWrites")
+
+        for (checkIndex in outsideWrites) {
+            lateinit var fixtures: Fixtures
+            val replacement = seeded.copy(matchId = Uuid.random())
+            var readsAtReplacement = -1
+            val gate = CountingBusyGate(
+                onCheck = { check ->
+                    if (check == checkIndex) {
+                        fixtures.gameRepo.setGame(replacement)
+                        readsAtReplacement = fixtures.gameRepo.getGameCallCount
+                    }
+                },
+            )
+            fixtures = Fixtures(busyGate = gate)
+            fixtures.gameRepo.setGame(seeded)
+
+            val progressed = fixtures.coordinator.advanceAutomatedPlayerStep(gameId)
+
+            if (fixtures.gameRepo.getGameCallCount > readsAtReplacement) assertFalse(progressed, "check: $checkIndex of $outsideWrites")
+
+            assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "check: $checkIndex")
+            assertEquals(0, fixtures.abortCount, "check: $checkIndex")
+        }
+    }
+
+    /**
+     * AI 的規則選擇或摸打已提交之後，命令後的任何一次呈現查詢時同一場地換上新的一場、呈現也開始忙碌：新的一場不被寫入，也不中止。
+     * 換場之後這一步只要再讀過對局（例如計時校正只暫停而不寫入之後），就要求停止，不回報進展。摸打之後接續待完成流程前的忙碌查詢
+     * （命令後第二次查詢）回報忙碌時，也確認場地仍是這一場。
+     */
+    @Test
+    fun `a match replaced while a presentation starts after an ai command stops the step`() = runTest {
+        val seeds = mapOf<String, suspend (Fixtures) -> Unit>(
+            "rule decision" to { fixtures ->
+                val aiId = Uuid.random()
+                fixtures.seedRuleDecision(players = listOf(Uuid.random(), aiId), participants = listOf(aiId), strategyKeys = mapOf(aiId to FIXED_RULE_DECISION_STRATEGY_KEY))
+            },
+            "turn" to { fixtures -> seedSingleAiDiscard(fixtures) },
+        )
+        for ((label, seed) in seeds) {
+            val outsideWrites = mutableListOf<Int>()
+            var checksAtCommit = -1
+            lateinit var clean: Fixtures
+            val cleanGate = CountingBusyGate(onCheck = { check -> if (!clean.gameRepo.isWriting) outsideWrites += check })
+            clean = Fixtures(extraStrategies = mapOf(FIXED_RULE_DECISION_STRATEGY_KEY to FixedRuleDecisionStrategy), ruleDecisionResolvers = confirmationResolvers(), busyGate = cleanGate)
+            seed(clean)
+            val seeded = clean.gameRepo.peekGame(gameId)!!
+            clean.gameRepo.afterUpdateGame = {
+                val current = clean.gameRepo.peekGame(gameId)
+                val committed = current?.tableState != seeded.tableState || current.pendingRuleDecision != seeded.pendingRuleDecision
+                if (checksAtCommit < 0 && committed) checksAtCommit = cleanGate.busyChecks
+            }
+            assertTrue(clean.coordinator.advanceAutomatedPlayerStep(gameId), label)
+            val afterCommit = outsideWrites.filter { it > checksAtCommit }
+            assertTrue(checksAtCommit > 0 && afterCommit.isNotEmpty(), "$label: $checksAtCommit / $outsideWrites")
+
+            var readAfterReplacement = false
+            for (checkIndex in afterCommit) {
+                lateinit var fixtures: Fixtures
+                val replacement = seeded.copy(matchId = Uuid.random())
+                var readsAtReplacement = -1
+                val gate = ReplacingBusyGate(at = checkIndex) {
+                    fixtures.gameRepo.setGame(replacement)
+                    readsAtReplacement = fixtures.gameRepo.getGameCallCount
+                }
+                fixtures = Fixtures(extraStrategies = mapOf(FIXED_RULE_DECISION_STRATEGY_KEY to FixedRuleDecisionStrategy), ruleDecisionResolvers = confirmationResolvers(), busyGate = gate)
+                fixtures.gameRepo.setGame(seeded)
+
+                val progressed = fixtures.coordinator.advanceAutomatedPlayerStep(gameId)
+
+                val confirmsAfterBusy = label == "turn" && checkIndex == afterCommit[1]
+                if (confirmsAfterBusy || fixtures.gameRepo.getGameCallCount > readsAtReplacement) {
+                    readAfterReplacement = true
+                    assertFalse(progressed, "$label check: $checkIndex of $afterCommit")
+                }
+
+                assertEquals(replacement, fixtures.gameRepo.peekGame(gameId), "$label check: $checkIndex")
+                assertEquals(0, fixtures.abortCount, "$label check: $checkIndex")
+            }
+            assertTrue(readAfterReplacement, label)
+        }
+    }
+
+    /** AI 的命令在最後一次呈現查詢之後、寫入交易之前遇到開始忙碌的呈現：不寫入，這一步停止，不改送後備也不中止。 */
+    @Test
+    fun `an ai command is not written once a presentation starts before its transaction`() = runTest {
+        val cleanGate = CountingBusyGate()
+        val clean = Fixtures(busyGate = cleanGate)
+        seedSingleAiDiscard(clean)
+        val seeded = clean.gameRepo.peekGame(gameId)!!
+        // 命令那筆寫入開始時已查詢的次數；下一次查詢就是交易內的那一次。
+        var atWriteStart = 0
+        var checksAtCommandWrite = -1
+        clean.gameRepo.beforeWrite = { atWriteStart = cleanGate.busyChecks }
+        clean.gameRepo.afterUpdateGame = {
+            if (checksAtCommandWrite < 0 && clean.gameRepo.peekGame(gameId)?.tableState != seeded.tableState) checksAtCommandWrite = atWriteStart
+        }
+        assertTrue(clean.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertTrue(checksAtCommandWrite > 0, "checks: $checksAtCommandWrite")
+
+        val gate = BusyFromCheckGate(firstBusyCheck = checksAtCommandWrite + 1)
+        val fixtures = Fixtures(busyGate = gate)
+        fixtures.gameRepo.setGame(seeded)
+
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        assertEquals(seeded, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, fixtures.abortCount)
+    }
+
+    /** 以呼叫端讀到的場次恢復時，第一次讀取就發現場地已換成另一場或已沒有對局：即使呈現忙碌，也回報停止，呼叫端這一輪不再推進。 */
+    @Test
+    fun `a resume for a match that is gone reports a stop even while busy`() = runTest {
+        val fixtures = Fixtures(busyGate = BusyFromCheckGate(firstBusyCheck = 1))
+        fixtures.gameRepo.setGame(forcedTurn(Uuid.random()))
+        val current = fixtures.gameRepo.peekGame(gameId)!!
+
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId, Uuid.random()))
+        assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId, current.matchId))
+        fixtures.gameRepo.removeGame(gameId)
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId, current.matchId))
+    }
+
+    /** 管理器的一輪恢復、推進與後續檢查只屬於這一輪先讀到的那一場：讀到之後才換成新的一場時，不替新的一場推進或做後續檢查。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an advance round never drives a match that replaced the one it read`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        val replacement = fixtures.gameRepo.peekGame(gameId)!!.copy(matchId = Uuid.random())
+        fixtures.gameRepo.afterGetGame = {
+            fixtures.gameRepo.afterGetGame = null
+            fixtures.gameRepo.setGame(replacement)
+        }
+        var followUps = 0
+        val failures = mutableListOf<Exception>()
+        val manager = AutomatedAdvanceManager.forCoordinator(
+            scope = this,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            coordinator = fixtures.coordinator,
+            followUp = { _, _ -> followUps++ > 0 },
+            failureReporter = { _, error -> failures += error },
+        )
+
+        manager.request(gameId)
+        runCurrent()
+
+        assertEquals(replacement, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, followUps)
+        assertEquals(emptyList(), failures)
+        assertEquals(0, fixtures.abortCount)
+        assertFalse(manager.isAdvancing(gameId))
+    }
+
+    /** AI 這一步的任何一筆權威寫入之前場地的對局被移除（例如回房）時，這一步停止，不重建任何對局，也不回報進展。 */
+    @Test
+    fun `a game removed during an ai step stops it`() = runTest {
+        val clean = Fixtures()
+        seedSingleAiDiscard(clean)
+        val seeded = clean.gameRepo.peekGame(gameId)!!
+        val seedWrites = clean.gameRepo.writeCount
+        assertTrue(clean.coordinator.advanceAutomatedPlayerStep(gameId))
+        val writes = clean.gameRepo.writeCount - seedWrites
+        assertTrue(writes >= 2, "writes: $writes")
+
+        for (writeIndex in 1..writes) {
+            val fixtures = Fixtures()
+            fixtures.gameRepo.setGame(seeded)
+            fixtures.replaceBeforeWrite(writeIndex, replacement = null)
+
+            assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId), "write: $writeIndex")
+
+            assertNull(fixtures.gameRepo.peekGame(gameId), "write: $writeIndex")
+            assertEquals(0, fixtures.abortCount, "write: $writeIndex")
+        }
+    }
+
+    /**
+     * AI 自摸提交之後、接續本局收尾之前場地換成另一場時，接續過期，這一步立即停止：不替新的一場收尾，也不再接續待完成流程或查詢呈現。
+     */
+    @Test
+    fun `a follow-up for a replaced match stops the ai step`() = runTest {
+        val gate = CountingBusyGate()
+        val fixtures = Fixtures(extraStrategies = mapOf(FIXED_STRATEGY_KEY to FixedCommandStrategy(GameCommand.Tsumo)), busyGate = gate)
+        val winnerId = Uuid.random()
+        val winner = FakeMahjongPlayerFactory.create(
+            id = winnerId,
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = daisangenTiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.Red)),
+            discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
+            components = riichiDeclarationComponents(),
+        ).copy(score = 25000)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
+        }
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(winner) + others,
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 0,
+        )
+        fixtures.gameRepo.setTableState(table, mapOf(winnerId to FIXED_STRATEGY_KEY))
+        var replacement: Game? = null
+        var checksAtReplacement = -1
+        var concluded = false
+        // 自摸寫入掛上收尾之後，下一筆寫入（命令後的開窗檢查）完成、接續讀取對局之前換場。
+        fixtures.gameRepo.afterUpdateGame = {
+            val current = fixtures.gameRepo.peekGame(gameId)
+            if (concluded) {
+                fixtures.gameRepo.afterUpdateGame = null
+                replacement = current!!.copy(matchId = Uuid.random()).also(fixtures.gameRepo::setGame)
+                checksAtReplacement = gate.busyChecks
+            }
+            if (current?.pendingTransition is PendingGameTransition.ConcludeRound) concluded = true
+        }
+
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        assertEquals(replacement, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, fixtures.abortCount)
+        assertTrue(fixtures.presentationPublisher.getPublishedWinPresentations(gameId).isEmpty())
+        // 只剩命令之後的計時校正查詢一次呈現；不再接續待完成流程。
+        assertEquals(checksAtReplacement + 1, gate.busyChecks)
+    }
+
+    /**
+     * 建立輪到 [playerId] 打牌、在代打名單內的對局，另一位玩家是真人。
+     *
+     * @param playerId 代打的玩家。
+     * @return 對局。
+     */
+    private fun forcedTurn(playerId: Uuid): Game = Game(
+        tableState = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(
+                FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1)))),
+                FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH),
+            ),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 0,
+        ),
+        flowConfig = GameFlowConfig(),
+        forcedAutoPlayPlayerIds = setOf(playerId),
+        matchSeed = testMatchSeed(0),
+    )
+
+    /** 恢復流程讀到等待之後、移除之前，同一場的等待已被另一筆寫入移除：恢復過期，這一步停止，不接著問 AI。 */
+    @Test
+    fun `a stale resume stops the step`() = runTest {
+        val strategy = FixedCommandStrategy(GameCommand.Extension(EarlyRejectCommand))
+        val fixtures = Fixtures(extraStrategies = mapOf(FIXED_STRATEGY_KEY to strategy))
+        fixtures.awaitContinuation(fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY), claimed = false)
+        var reads = 0
+        fixtures.gameRepo.afterGetGame = {
+            if (++reads == READS_BEFORE_RESUME) {
+                fixtures.gameRepo.afterGetGame = null
+                fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(pendingTransition = null) to Unit }
+            }
+        }
+
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+
+        assertEquals(READS_BEFORE_RESUME, reads)
+        assertEquals(0, strategy.calls)
+        assertEquals(0, fixtures.abortCount)
+    }
+
     // ---- AI 決策的條件式提交 ----
 
     /**
@@ -3491,7 +4020,7 @@ class GameFlowCoordinatorTest {
         }
     }
 
-    /** 驗證規則 AI 的計算失敗、權威遊戲仍是擷取時的遊戲時，以擷取時的遊戲中止一次。 */
+    /** 驗證規則 AI 的計算失敗、權威遊戲仍是擷取時的遊戲時，以擷取時的遊戲中止一次，這一步停止。 */
     @Test
     fun `a compute failure on the captured game aborts it once`() = runTest {
         val fixtures = Fixtures(
@@ -3501,7 +4030,7 @@ class GameFlowCoordinatorTest {
         val aiId = Uuid.random()
         val seeded = fixtures.seedRuleDecision(players = listOf(Uuid.random(), aiId), participants = listOf(aiId), strategyKeys = mapOf(aiId to FIXED_RULE_DECISION_STRATEGY_KEY))
 
-        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
 
         assertEquals(1, fixtures.abortCount)
         assertEquals(seeded.matchId, fixtures.abortedGame?.matchId)
@@ -3529,7 +4058,7 @@ class GameFlowCoordinatorTest {
         assertEquals(changed, fixtures.gameRepo.getGame(gameId))
     }
 
-    /** 驗證規則 AI 的擷取失敗時，以擷取時的遊戲中止一次。 */
+    /** 驗證規則 AI 的擷取失敗時，以擷取時的遊戲中止一次，這一步停止。 */
     @Test
     fun `a capture failure aborts the captured game once`() = runTest {
         val fixtures = Fixtures(
@@ -3539,7 +4068,7 @@ class GameFlowCoordinatorTest {
         val aiId = Uuid.random()
         val seeded = fixtures.seedRuleDecision(players = listOf(Uuid.random(), aiId), participants = listOf(aiId), strategyKeys = mapOf(aiId to FIXED_RULE_DECISION_STRATEGY_KEY))
 
-        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
 
         assertEquals(1, fixtures.abortCount)
         assertEquals(seeded.matchId, fixtures.abortedGame?.matchId)
@@ -3702,8 +4231,11 @@ class GameFlowCoordinatorTest {
             val gate = CountingBusyGate()
             val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to GatedStrategy().also { it.release.complete(Unit) }), busyGate = gate)
             val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
+            var atWriteStart = 0
             var atCommit: Int? = null
-            fixtures.gameRepo.afterUpdateGame = { if (atCommit == null && fixtures.gameRepo.getGame(gameId) != seeded) atCommit = gate.busyChecks }
+            // 只計提交那筆寫入開始之前的查詢；交易內的查詢不能插入其他寫入。
+            fixtures.gameRepo.beforeWrite = { atWriteStart = gate.busyChecks }
+            fixtures.gameRepo.afterUpdateGame = { if (atCommit == null && fixtures.gameRepo.getGame(gameId) != seeded) atCommit = atWriteStart }
             assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
             checkNotNull(atCommit)
         }
@@ -4089,7 +4621,8 @@ class GameFlowCoordinatorTest {
 
             assertEquals(changed, fixtures.gameRepo.getGame(gameId), "reads before change: $readsBeforeChange")
             assertEquals(0, fixtures.abortCount, "reads before change: $readsBeforeChange")
-            assertEquals(checksAtRejection, gate.busyChecks, "No timer reconcile or transition resume should follow.")
+            // 解析後備之前與送出後備之前各確認一次呈現閒置；之後不再校正計時或接續待完成流程。
+            assertEquals(checksAtRejection + 2, gate.busyChecks, "No timer reconcile or transition resume should follow (reads before change: $readsBeforeChange).")
         }
     }
 
@@ -4795,6 +5328,22 @@ class GameFlowCoordinatorTest {
     }
 
     /**
+     * 在第 [writeIndex] 筆權威寫入開始、讀取對局之前，把場地換成 [replacement]。
+     *
+     * @param writeIndex 從 1 起算的寫入序號。
+     * @param replacement 換上的對局。null 時移除場地的對局。
+     */
+    private fun Fixtures.replaceBeforeWrite(writeIndex: Int, replacement: Game?) {
+        var writes = 0
+        gameRepo.beforeWrite = {
+            if (++writes == writeIndex) {
+                gameRepo.beforeWrite = null
+                if (replacement == null) gameRepo.removeGame(gameId) else gameRepo.setGame(replacement)
+            }
+        }
+    }
+
+    /**
      * 在恢復流程之後的下一次呈現忙碌查詢時改變權威遊戲。
      *
      * 沒有待完成流程時，恢復流程會檢查兩次續打的和牌呈現。第二次之後的下一次忙碌查詢，在代打或自動設定已依讀到的遊戲
@@ -4951,6 +5500,38 @@ class GameFlowCoordinatorTest {
         override fun isPresentingContinuingWin(gameId: Uuid): Boolean = presentingContinuingWin
     }
 
+    /**
+     * 第 [at] 次查詢時執行 [replace]，並從這一次起回報呈現忙碌的閘門。
+     *
+     * @property at 換場並開始忙碌的查詢序號，從 1 起算。
+     * @property replace 換場的動作。
+     */
+    private class ReplacingBusyGate(private val at: Int, private val replace: () -> Unit) : GamePresentationBusyGate {
+        /** 已查詢的次數。 */
+        private var checks = 0
+
+        override fun isBusy(gameId: Uuid): Boolean {
+            if (++checks == at) replace()
+            return checks >= at
+        }
+
+        override fun isPresentingContinuingWin(gameId: Uuid): Boolean = false
+    }
+
+    /**
+     * 第 [firstBusyCheck] 次查詢起回報呈現忙碌的閘門。
+     *
+     * @property firstBusyCheck 第一次回報忙碌的查詢序號，從 1 起算。
+     */
+    private class BusyFromCheckGate(private val firstBusyCheck: Int) : GamePresentationBusyGate {
+        /** 已查詢的次數。 */
+        private var checks = 0
+
+        override fun isBusy(gameId: Uuid): Boolean = ++checks >= firstBusyCheck
+
+        override fun isPresentingContinuingWin(gameId: Uuid): Boolean = false
+    }
+
     /** 不接受任何提交的規則選擇解析器，讓 AI 的提交與預設提交都不成立。 */
     private object RejectingResolver : RuleDecisionResolver {
         override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
@@ -4998,6 +5579,35 @@ class GameFlowCoordinatorTest {
             decision: PendingRuleDecision,
             ruleModule: MahjongRuleModule<*>,
         ): RuleDecisionResolution = RuleDecisionResolution(tableState, nextStep = null)
+    }
+
+    /**
+     * 保留其餘日麻行為，[failing] 為 true 時查詢可捨牌張丟出一般例外。
+     *
+     * @property delegate 提供其餘正常日麻行為的規則模組。
+     * @property failing 是否讓查詢失敗。
+     */
+    private class DiscardableFailingRuleModule(
+        private val delegate: RiichiRuleModule,
+        private val failing: () -> Boolean,
+    ) : MahjongRuleModule<RiichiRuleConfig> by delegate {
+        override fun discardableTileIds(tableState: TableState, player: MahjongPlayer): Set<Uuid>? {
+            check(!failing()) { "discardable tiles failed" }
+            return delegate.discardableTileIds(tableState, player)
+        }
+    }
+
+    /**
+     * 只讓 AI 擷取使用的可見性投影丟出 [failure]，其餘照常。
+     *
+     * @property delegate 一般的可見性投影。
+     * @property failure 投影時丟出的失敗。
+     */
+    private class FailingSnapshotPolicy(
+        private val delegate: GameVisibilityPolicy,
+        private val failure: Throwable,
+    ) : GameVisibilityPolicy by delegate {
+        override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot = throw failure
     }
 
     /** 沒有寫入就拒絕的測試用擴充命令。 */
@@ -5291,6 +5901,9 @@ class GameFlowCoordinatorTest {
 
     /** 測試使用的策略識別碼與固定訊息。 */
     private companion object {
+        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、計時校正、校正後與恢復流程各一次。 */
+        const val READS_BEFORE_RESUME = 5
+
         /** [WinBeforeDrawResolver] 成立的和牌點數。 */
         const val WIN_BEFORE_DRAW_POINTS = 8
 
@@ -5320,6 +5933,18 @@ class GameFlowCoordinatorTest {
 
         /** [ThrowingExhaustiveDrawRuleModule] 拋出的例外訊息。 */
         const val THROWING_RULE_MESSAGE = "exhaustive draw settlement failed"
+
+        /**
+         * AI 擷取使用的可見性投影。
+         *
+         * @param moduleRegistry 規則模組註冊中心。
+         * @param failure 投影時丟出的失敗。為 null 時照常投影。
+         * @return 可見性投影。
+         */
+        private fun aiVisibilityPolicy(moduleRegistry: MahjongModuleRegistry, failure: Throwable?): GameVisibilityPolicy {
+            val policy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+            return failure?.let { FailingSnapshotPolicy(policy, it) } ?: policy
+        }
     }
 }
 

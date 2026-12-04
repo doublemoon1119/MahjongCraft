@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServi
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -43,7 +44,7 @@ class RuleDecisionAiDriverTest {
 
     /** 選人只讀規則選擇與玩家資料，不建立規則模組；規則模組到擷取時才建立。 */
     @Test
-    fun `selection creates no rule module`() {
+    fun `selection creates no rule module`() = runTest {
         val fixtures = Fixtures(resolvers = RuleDecisionResolverRegistry().apply { register(ConfirmationResolver) })
         val aiId = Uuid.random()
         val game = ruleDecisionGame(aiId)
@@ -59,7 +60,7 @@ class RuleDecisionAiDriverTest {
 
     /** 規則沒有解析器時，仍選得出參與者，擷取結果為 null，選擇視窗維持等待。 */
     @Test
-    fun `capture without a resolver leaves the rule decision waiting`() {
+    fun `capture without a resolver leaves the rule decision waiting`() = runTest {
         val fixtures = Fixtures(resolvers = RuleDecisionResolverRegistry())
         val aiId = Uuid.random()
         val game = ruleDecisionGame(aiId)

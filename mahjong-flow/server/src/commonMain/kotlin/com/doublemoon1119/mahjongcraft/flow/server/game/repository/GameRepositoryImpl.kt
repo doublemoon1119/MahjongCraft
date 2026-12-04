@@ -9,8 +9,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,26 +30,59 @@ class GameRepositoryImpl(
 ) : GameRepository {
     override suspend fun getGame(gameId: Uuid) = store.getGame(gameId)
 
+    /**
+     * 同一刻讀取場地的完整權威對局與它的版本，見 [getGameVersioned]。
+     *
+     * @param gameId 場地。
+     * @return 對局與版本。
+     */
+    internal suspend fun readVersioned(gameId: Uuid): VersionedGame = store.getGameVersioned(gameId)
+
     override suspend fun getAllGameIds(): Set<Uuid> = store.snapshot().games.keys
 
     override suspend fun getTableState(gameId: Uuid): TableState? = store.getGame(gameId)?.tableState
 
-    override suspend fun setTableState(state: TableState) = store.update { current ->
-        expectedGameScopeFor(state.id)?.checkBeforeWrite(current.games[state.id])
-        validateComponents(state)
-        val game = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
-        AuthoritativeStateUpdate(current.copy(games = current.games + (state.id to game)), Unit)
+    override suspend fun setTableState(state: TableState) = expectedWrite(expectedGameScopeFor(state.id)) {
+        val expectedMatch = expectedMatchScopeFor(state.id)
+        store.updateVersioned { current, versions ->
+            val input = versions.versioned(current, state.id)
+            expectedMatch?.checkBeforeWrite(input.game)
+            expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
+            val game = ruleStep(input) {
+                validateComponents(state)
+                current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
+            }
+            AuthoritativeStateUpdate(current.copy(games = current.games + (state.id to game)), Unit)
+        }
     }
 
-    override suspend fun removeTableState(gameId: Uuid) = store.update { state ->
-        expectedGameScopeFor(gameId)?.checkBeforeWrite(state.games[gameId])
-        AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit)
+    override suspend fun removeTableState(gameId: Uuid) = expectedWrite(expectedGameScopeFor(gameId)) {
+        val expectedMatch = expectedMatchScopeFor(gameId)
+        store.updateVersioned { state, versions ->
+            expectedMatch?.checkBeforeWrite(state.games[gameId])
+            expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
+            AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit)
+        }
     }
 
-    override suspend fun clearAll() = store.update { state ->
-        currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(state.games[scope.gameId]) }
-        AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit)
+    override suspend fun clearAll() = expectedWrite(currentCoroutineContext()[ExpectedGameScope]) {
+        val expectedMatch = currentCoroutineContext()[ExpectedMatchScope]
+        store.updateVersioned { state, versions ->
+            expectedMatch?.let { scope -> scope.checkBeforeWrite(state.games[scope.gameId]) }
+            currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(versions.versioned(state, scope.gameId)) }
+            AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit)
+        }
     }
+
+    /**
+     * 執行一筆受 [scope] 限制的寫入，正常完成時告訴 [scope]，見 [ExpectedGameScope.onWriteCompleted]。
+     *
+     * @param T 寫入的結果型別。
+     * @param scope 限制這筆寫入的範圍。沒有時為 null。
+     * @param write 寫入。
+     * @return [write] 的結果。
+     */
+    private inline fun <T> expectedWrite(scope: ExpectedGameScope?, write: () -> T): T = write().also { scope?.onWriteCompleted() }
 
     override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
@@ -83,37 +118,66 @@ class GameRepositoryImpl(
         source: RoundConclusionWriteSource,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
-    ): T = store.update { state ->
-        val previous = state.games[gameId]
-        expectedGameScopeFor(gameId)?.checkBeforeWrite(previous)
-        commandWriteGuardFor(gameId)?.checkBeforeWrite(previous)
-        val (proposed, result) = block(previous)
-        // 決策修訂由權威狀態指定，候選只差這個值時視為沒有改變。
-        val unregistered = if (proposed != null && previous != null && proposed.decisionRevision != previous.decisionRevision) {
-            proposed.copy(decisionRevision = previous.decisionRevision)
-        } else {
-            proposed
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, block, onAdopted) }
+
+    /**
+     * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。
+     *
+     * @param T 呼叫端自訂的回傳型別。
+     * @param gameId 欲更新的遊戲。
+     * @param history 建立事實。
+     * @param source 這筆寫入的來源。
+     * @param block 計算候選。
+     * @param onAdopted 採用後在交易鎖內執行的動作。
+     * @return [block] 的結果。
+     */
+    private suspend fun <T> updateRegisteredWithin(
+        gameId: Uuid,
+        history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+        source: RoundConclusionWriteSource,
+        block: suspend (Game?) -> Pair<Game?, T>,
+        onAdopted: (RoundConclusionCredential) -> () -> Unit,
+    ): T {
+        val expectedMatch = expectedMatchScopeFor(gameId)
+        return store.updateVersioned { state, versions ->
+            val input = versions.versioned(state, gameId)
+            val previous = input.game
+            expectedMatch?.checkBeforeWrite(previous)
+            expectedGameScopeFor(gameId)?.checkBeforeWrite(input)
+            commandWriteGuardFor(gameId)?.checkBeforeWrite(previous)
+            // 守門之後才是規則：候選計算、本局收尾登記與組件驗證的失敗附上交易讀到的對局與版本。
+            val (computed, registration) = ruleStep(input) {
+                val (proposed, result) = block(previous)
+                // 決策修訂由權威狀態指定，候選只差這個值時視為沒有改變。
+                val unregistered = if (proposed != null && previous != null && proposed.decisionRevision != previous.decisionRevision) {
+                    proposed.copy(decisionRevision = previous.decisionRevision)
+                } else {
+                    proposed
+                }
+                val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
+                val next = registration?.game ?: unregistered
+                if (next != previous && next != null) validateComponents(next.tableState)
+                (next to result) to registration
+            }
+            val (next, result) = computed
+            val games = when {
+                next == null -> state.games - gameId
+                else -> state.games + (gameId to next)
+            }
+            val recording = if ((next ?: previous) != null && next != previous) {
+                runCatching { history(previous, next, result) }
+            } else {
+                Result.success(emptyList())
+            }
+            val drafts = recording.getOrDefault(emptyList())
+            AuthoritativeStateUpdate(
+                state = state.copy(games = games),
+                result = result,
+                historyDraftsByVenueId = if (drafts.isEmpty()) emptyMap() else mapOf(gameId to drafts),
+                historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
+                afterAdopted = registration?.credential?.let(onAdopted),
+            )
         }
-        val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
-        val next = registration?.game ?: unregistered
-        if (next != previous && next != null) validateComponents(next.tableState)
-        val games = when {
-            next == null -> state.games - gameId
-            else -> state.games + (gameId to next)
-        }
-        val recording = if ((next ?: previous) != null && next != previous) {
-            runCatching { history(previous, next, result) }
-        } else {
-            Result.success(emptyList())
-        }
-        val drafts = recording.getOrDefault(emptyList())
-        AuthoritativeStateUpdate(
-            state = state.copy(games = games),
-            result = result,
-            historyDraftsByVenueId = if (drafts.isEmpty()) emptyMap() else mapOf(gameId to drafts),
-            historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
-            afterAdopted = registration?.credential?.let(onAdopted),
-        )
     }
 
     override suspend fun <T> updateConcluding(

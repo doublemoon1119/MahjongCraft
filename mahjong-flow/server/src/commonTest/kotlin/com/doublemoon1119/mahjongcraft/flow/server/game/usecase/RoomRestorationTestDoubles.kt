@@ -41,6 +41,15 @@ internal class HookedRoomSnapshots(
         beforeWrite(observerId)
         delegate.setSnapshot(observerId, snapshot)
     }
+
+    override suspend fun setSnapshotIf(
+        observerId: Uuid,
+        snapshot: RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Boolean {
+        beforeWrite(observerId)
+        return delegate.setSnapshotIf(observerId, snapshot, isStillValid)
+    }
 }
 
 /**

@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -34,23 +37,52 @@ internal class ExpectedGameScope(
     var violated = false
         private set
 
+    /** 違反時第一次寫入留下的中止依據，見 [ExpectedGameWrittenTwiceException.basis]。 */
+    var violationBasis: VersionedGame? = null
+        private set
+
+    /** 第一次寫入比對通過時，交易讀到的對局與版本。 */
+    private var firstInput: VersionedGame? = null
+
+    /** 第一次寫入改變這一局時的交易回執。 */
+    private var firstReceipt: VenueCommitReceipt? = null
+
+    /** 第一次寫入的交易是否正常完成。 */
+    private var firstCompleted = false
+
     /**
      * 在權威交易內、執行修改區塊之前檢查這次寫入。
      *
-     * @param current 交易中目前的權威遊戲。
-     * @throws ExpectedGameWrittenTwiceException 範圍內已寫入過這一局。
+     * @param current 交易中目前的權威遊戲與版本。
+     * @throws ExpectedGameWrittenTwiceException 範圍內已寫入過這一局。帶著第一次寫入留下的依據。
      */
-    fun checkBeforeWrite(current: Game?) {
+    fun checkBeforeWrite(current: VersionedGame) {
         if (stale) throw StaleExpectedGameException()
         if (checked) {
+            if (!violated) violationBasis = firstReceipt?.afterImage ?: firstInput?.takeIf { firstCompleted }
             violated = true
-            throw ExpectedGameWrittenTwiceException(gameId)
+            throw ExpectedGameWrittenTwiceException(gameId, violationBasis)
         }
         checked = true
-        if (current != expectedGame) {
+        if (current.game != expectedGame) {
             stale = true
             throw StaleExpectedGameException()
         }
+        firstInput = current
+    }
+
+    /**
+     * 接收範圍內提交的交易回執，記下第一次寫入改變這一局的那一筆。
+     *
+     * @param receipt 回執。
+     */
+    fun onCommitted(receipt: VenueCommitReceipt) {
+        if (receipt.venueId == gameId && firstInput != null && firstReceipt == null && !violated) firstReceipt = receipt
+    }
+
+    /** 這一局的寫入交易正常完成。只在第一次寫入比對通過之後記下。 */
+    fun onWriteCompleted() {
+        if (firstInput != null && !violated) firstCompleted = true
     }
 
     /** 在協程情境中查詢 [ExpectedGameScope] 的 key。 */
@@ -69,7 +101,7 @@ internal suspend fun expectedGameScopeFor(gameId: Uuid): ExpectedGameScope? = cu
  * [GameRepository.withExpectedGame] 的共用實作：在帶有 [ExpectedGameScope] 的協程情境中執行 [command]。
  *
  * 結果依序判定：
- * - 範圍內曾第二次寫入這一局：丟出 [ExpectedGameWrittenTwiceException]，即使命令攔下了例外。
+ * - 範圍內曾第二次寫入這一局：丟出 [ExpectedGameWrittenTwiceException]，即使命令攔下了例外。依據與第一次丟出時相同。
  * - 範圍已判定過期：[ExpectedGameResult.Stale]，即使命令攔下了過期的例外。
  * - 已在交易內比對通過：[ExpectedGameResult.Applied]，之後的外部寫入不影響結果。
  * - 命令沒有經過交易內比對就正常返回：以 [currentGame] 讀取權威遊戲，不是 [expectedGame] 時為 [ExpectedGameResult.Stale]。
@@ -91,7 +123,7 @@ internal suspend fun <T> runWithExpectedGame(
     require(currentCoroutineContext()[ExpectedGameScope] == null) { "Expected game scopes cannot be nested" }
     val scope = ExpectedGameScope(gameId, expectedGame)
     val result = try {
-        val value = withContext(scope) { command() }
+        val value = withContext(scope) { collectingCommitReceipts(onReceipt = scope::onCommitted) { command() } }
         when {
             scope.stale -> ExpectedGameResult.Stale
             scope.checked || currentGame() == expectedGame -> ExpectedGameResult.Applied(value)
@@ -100,6 +132,6 @@ internal suspend fun <T> runWithExpectedGame(
     } catch (_: StaleExpectedGameException) {
         ExpectedGameResult.Stale
     }
-    if (scope.violated) throw ExpectedGameWrittenTwiceException(gameId)
+    if (scope.violated) throw ExpectedGameWrittenTwiceException(gameId, scope.violationBasis)
     return result
 }

@@ -37,14 +37,16 @@ class MahjongAutoDrawService(
      *   - 玩家已進入強制自動操作（[Game.forcedAutoPlayPlayerIds]）。這類玩家的摸牌與捨牌由 `ForcedAutoPlayDriver` 在自動推進中代打。
      * - 只分派摸牌，不接著驅動自動連鎖。它在每次自動推進的最後執行，摸牌成功時由推進再跑一輪接續後續流程。
      * - 這次摸牌由伺服器代送，不算玩家這一局主動操作過，整桌真人都沒在操作時仍會被判定為無人操作。
+     * - 只處理 [matchId] 這一場：讀到的已是另一場時不摸、不校正計時，留給那一場自己的推進。
      * - 只在權威對局仍是判斷時讀到的那一份時摸牌；已改變時不摸，留給下一輪重新判斷。
      *
      * @param gameId 欲檢查的對局 Uuid。
+     * @param matchId 呼叫端這一輪推進的場次。
      * @return 是否替真人摸了牌。
      */
-    suspend fun checkAndAutoDraw(gameId: Uuid): Boolean {
+    suspend fun checkAndAutoDraw(gameId: Uuid, matchId: Uuid): Boolean {
         if (busyTracker.isBusy(gameId)) return false
-        val game = gameRepository.getGame(gameId) ?: return false
+        val game = gameRepository.getGame(gameId)?.takeIf { it.matchId == matchId } ?: return false
         if (game.isMatchOver) return false
         val state = game.tableState
         val current = state.currentPlayer

@@ -225,7 +225,7 @@ class AutomatedAdvanceManager(
     companion object {
         /**
          * 以 [coordinator] 推進的管理器：每一輪先補完待完成的胡牌或流局流程，有補做就結束這一輪。否則驅動自動操作，最後執行
-         * [followUp]，它改變了遊戲時再推進一輪。
+         * [followUp]，它改變了遊戲時再推進一輪。一輪的恢復、推進與後續檢查只屬於這一輪開始時讀到的那一場，途中換場就結束這一輪。
          *
          * @param scope 啟動推進協程的作用域。
          * @param dispatcher 推進協程使用的調度器。
@@ -243,14 +243,14 @@ class AutomatedAdvanceManager(
         ): AutomatedAdvanceManager = AutomatedAdvanceManager(
             scope = scope,
             dispatcher = dispatcher,
-            advanceOnce = { gameId ->
-                val matchId = coordinator.currentMatchId(gameId)
-                if (coordinator.resumePendingGameTransition(gameId)) {
+            advanceOnce = advance@{ gameId ->
+                val matchId = coordinator.currentMatchId(gameId) ?: return@advance false
+                if (coordinator.resumePendingGameTransition(gameId, matchId)) {
                     false
                 } else {
-                    coordinator.driveAutomatedPlayers(gameId)
-                    if (matchId != null && coordinator.currentMatchId(gameId) == matchId) {
-                        followUp.afterAdvance(gameId)
+                    coordinator.driveAutomatedPlayers(gameId, matchId)
+                    if (coordinator.currentMatchId(gameId) == matchId) {
+                        followUp.afterAdvance(gameId, matchId)
                     } else {
                         false
                     }

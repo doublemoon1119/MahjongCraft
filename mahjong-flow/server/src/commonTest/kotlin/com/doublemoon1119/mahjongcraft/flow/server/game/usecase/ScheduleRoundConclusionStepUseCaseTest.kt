@@ -319,7 +319,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
                     )
                 }
 
-                assertSame(failure, thrown, "$step ${failure::class.simpleName}")
+                assertTrue(thrown === failure || thrown.cause === failure, "$step ${failure::class.simpleName}")
                 assertEquals(0, abortCount, "$step")
                 assertEquals(game, repository.getGame(testGameId), "$step")
             }

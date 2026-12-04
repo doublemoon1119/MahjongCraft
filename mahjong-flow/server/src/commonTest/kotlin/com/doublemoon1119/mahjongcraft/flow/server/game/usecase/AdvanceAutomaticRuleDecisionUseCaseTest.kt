@@ -17,6 +17,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
@@ -106,8 +108,13 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
         assertEquals(waiting, repository.getGame(table.id))
         assertTrue(presentationPublisher.getPublishedTableStepBatches(table.id).isEmpty())
 
+        // 在另一場的預期場次範圍內不收斂：交易拒絕寫入。
         repository.setGame(open)
-        assertTrue(useCase(table.id))
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(table.id, Uuid.random()) { useCase(table.id) } }
+        assertEquals(open, repository.getGame(table.id))
+        assertTrue(presentationPublisher.getPublishedTableStepBatches(table.id).isEmpty())
+
+        assertTrue(withExpectedMatch(table.id, open.matchId) { useCase(table.id) })
 
         // 自動完成的多個選擇步驟在同一次呈現中依序送出，最後是提交的桌況。
         val batch = presentationPublisher.getPublishedTableStepBatches(table.id).single()

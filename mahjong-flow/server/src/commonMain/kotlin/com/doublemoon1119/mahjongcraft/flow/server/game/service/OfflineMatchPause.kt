@@ -4,6 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurren
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
@@ -15,6 +20,7 @@ import kotlin.uuid.Uuid
  *   暫停從這一刻開始計算。
  * - 判斷到有真人重新上線時，把距離上次判斷經過的時間也累加進去，再結束暫停。
  * - 以 [clock] 量測，伺服器停止期間不計入；重新啟動後從下一次判斷開始重新計算。
+ * - 判斷依序進行：讀取對局、更新暫停時刻與累加時間之間，不會插入同一份紀錄的其他判斷。
  *
  * @property gameRepository 讀取對局的真人座位並寫回累計時間。
  * @property presence 回答真人玩家是否在線。
@@ -28,20 +34,28 @@ class OfflineMatchPause(
     /** 正在暫停的對局，以及暫停中的場次與上次累加暫停時間的時刻。 */
     private val marks = concurrentMutableMap<Uuid, PauseMark>()
 
+    /** 讓每次 [update] 的讀取、時刻更新與累加依序完成。 */
+    private val updateLock = Mutex()
+
     /**
      * 判斷對局目前是否暫停，仍在暫停時累加經過的時間。
      *
+     * 在預期場次範圍內（見 [withExpectedMatch]）判斷、而場地已沒有那一場時，
+     * 不動任何暫停時刻，丟出 [MatchReplacedException]。
+     *
      * @param gameId 欲判斷的遊戲識別碼。
      * @return 對局有真人座位、而且所有真人都離線時為 true。
+     * @throws MatchReplacedException 場地已沒有預期的那一場。
      */
-    suspend fun update(gameId: Uuid): Boolean {
+    suspend fun update(gameId: Uuid): Boolean = updateLock.withLock {
         val game = gameRepository.getGame(gameId)
+        expectedMatchScopeFor(gameId)?.checkBeforeWrite(game)
         val humans = game?.humanPlayerIds.orEmpty()
         if (game == null || humans.isEmpty() || humans.any(presence::isOnline)) {
             val ended = marks.remove(gameId)
             // 暫停結束：最後一段（上次判斷到現在）也算進暫停時間。
             if (game != null && ended != null && ended.matchId == game.matchId) addElapsed(gameId, game.matchId, clock.now() - ended.at)
-            return false
+            return@withLock false
         }
         val now = clock.now()
         val previous = marks.put(gameId, PauseMark(game.matchId, now))
@@ -50,10 +64,10 @@ class OfflineMatchPause(
             // 開始新的暫停時順便移除已不存在的對局，例如暫停中被中止的對局。
             val gameIds = gameRepository.getAllGameIds()
             marks.keys.retainAll(gameIds)
-            return true
+            return@withLock true
         }
         addElapsed(gameId, game.matchId, now - previous.at)
-        return true
+        true
     }
 
     /**

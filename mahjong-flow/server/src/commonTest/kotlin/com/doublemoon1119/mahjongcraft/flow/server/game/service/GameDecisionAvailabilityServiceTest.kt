@@ -2,9 +2,13 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
@@ -14,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -192,6 +197,75 @@ class GameDecisionAvailabilityServiceTest {
         clock.now = 601_000.milliseconds
         assertTrue(pause.update(next.id))
         assertEquals(1_000.milliseconds, repository.getGame(next.id)?.offlinePauseElapsed)
+    }
+
+    /** 驗證已被取代那一場的校正在呈現忙碌、沒有計時器而只暫停時，不以新一場的身分同步，不停止新一場已顯示的計時。 */
+    @Test
+    fun `test a paused reconcile for a replaced match does not stop the timers of the next match`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val replaced = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East)))),
+            flowConfig = GameFlowConfig(),
+        )
+        val next = replaced.copy(matchId = Uuid.random())
+        repository.setGame(next)
+        val timerManager = GameDecisionTimerManager(
+            gameRepository = repository,
+            authorityResolver = GameDecisionAuthorityResolver(),
+            timerFactory = PlayerDecisionTimerFactory(clock),
+            clock = clock,
+        )
+        val publisher = FakeDecisionTimerUpdatePublisher()
+        val synchronization = DecisionTimerSynchronizationService(timerManager, repository, publisher)
+        val busyGate = FakeGamePresentationBusyGate().apply { setBusy(next.id, true) }
+        val service = GameDecisionAvailabilityService(busyGate = busyGate, timerManager = timerManager, synchronizationService = synchronization)
+        val shown = ActivePlayerDecisionStatus(playerId, PlayerDecisionPhase.OWN_TURN, DecisionTimeStatus(4_000.milliseconds, 20_000.milliseconds, false))
+        synchronization.synchronize(next.id, mapOf(playerId to shown), next.matchId)
+        publisher.updates.clear()
+
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(replaced.id, replaced.matchId) { service.reconcile(replaced.id) } }
+
+        assertEquals(emptyList(), publisher.updates)
+    }
+
+    /** 驗證替已被取代的那一場判斷時，不移動新一場已在計算的暫停時刻。 */
+    @Test
+    fun `test offline pause for a replaced match keeps the running pause of the next match`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val first = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())),
+            flowConfig = GameFlowConfig(),
+        )
+        val next = first.copy(matchId = Uuid.random())
+        repository.setGame(next)
+        val pause = OfflineMatchPause(repository, { false }, clock)
+        assertTrue(pause.update(next.id))
+
+        clock.now = 10_000.milliseconds
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId) { pause.update(first.id) } }
+
+        clock.now = 11_000.milliseconds
+        assertTrue(pause.update(next.id))
+        assertEquals(11_000.milliseconds, repository.getGame(next.id)?.offlinePauseElapsed)
+    }
+
+    /** 驗證替已被取代的那一場判斷時，不替新一場開始暫停。 */
+    @Test
+    fun `test offline pause for a replaced match does not start a pause of the next match`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val first = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(first.copy(matchId = Uuid.random()))
+        val pause = OfflineMatchPause(repository, { false }, clock)
+
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId) { pause.update(first.id) } }
+        assertFalse(pause.isPaused(first.id))
     }
 }
 
