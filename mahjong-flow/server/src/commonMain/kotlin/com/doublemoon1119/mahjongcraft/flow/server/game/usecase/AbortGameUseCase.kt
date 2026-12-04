@@ -13,6 +13,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublish
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.abortDiagnostic
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.fallbackAbortDiagnostic
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
@@ -157,6 +160,8 @@ class AbortGameUseCase(
     ): Boolean = deferringCommitFailures {
         val basisGame = basis.game
         if (basisGame == null) {
+            // 先記下推進鏈過期，診斷丟出例外時鏈仍知道這次中止沒有被採用。
+            progressionChainFor(basis.venueId)?.markStale()
             reportNotAdopted(
                 gameId = basis.venueId,
                 basis = null,
@@ -197,6 +202,8 @@ class AbortGameUseCase(
      * @param failure 造成中止的失敗。沒有時為 null。
      * @param isBasis 在交易內判斷同一局、未結束的目前對局是否仍是中止依據的狀態。
      * @return 本次確實提交中止時為 true。
+     *   - 目前協程在這個場地的推進鏈（見 [withProgressionChain]）已關閉、已斷或已知過期時不採用。
+     *   - 在推進鏈內沒有被採用時，回報診斷之前推進鏈先記下過期（見 [ProgressionChain.markStale]），這一輪不當成完成。
      */
     private suspend fun abortWithin(
         basis: Game,
@@ -206,12 +213,15 @@ class AbortGameUseCase(
         isBasis: (current: Game, versions: TransactionVersions) -> Boolean,
     ): Boolean {
         val gameId = basis.id
+        val chain = progressionChainFor(gameId)
         val adoption = store.updateVersioned { state, versions ->
             val current = state.games[gameId]
             val notAdopted = when {
                 current == null -> AbortNotAdoptedReason.REMOVED
                 !current.isSameRoundAs(basis) -> AbortNotAdoptedReason.REPLACED
                 current.isMatchOver -> AbortNotAdoptedReason.MATCH_OVER
+                // 開鏈的推進已結束、已斷或已知過期時，不能以鏈內較早核對過的依據中止。
+                chain != null && !chain.isIntact -> AbortNotAdoptedReason.SUPERSEDED
                 !isBasis(current, versions) -> AbortNotAdoptedReason.SUPERSEDED
                 else -> null
             }
@@ -229,6 +239,7 @@ class AbortGameUseCase(
         }
         when (adoption) {
             is AbortAdoption.NotAdopted -> {
+                chain?.markStale()
                 reportNotAdopted(
                     gameId = gameId,
                     basis = basis,
@@ -373,7 +384,7 @@ class AbortGameUseCase(
  * 只在場地的對局版本仍是 [basis] 的版本時中止，見 [AbortGameUseCase.abortIfCurrent]。
  *
  * 流程使用的中止實作不是 [AbortGameUseCase] 時（例如測試替身），改用公開的 [GameAbortHandler.abortAfterFailure]，
- * 依該實作自己的條件判斷。
+ * 依該實作自己的條件判斷；在推進鏈內沒有被採用時，同樣由推進鏈記下過期。
  *
  * @param basis 中止依據的對局與版本。
  * @param reasonId 終止原因識別碼。
@@ -382,7 +393,7 @@ class AbortGameUseCase(
  */
 internal suspend fun GameAbortHandler.abortIfCurrent(basis: VersionedGame, reasonId: String, failure: Throwable): Boolean = when (this) {
     is AbortGameUseCase -> abortIfCurrent(basis = basis, reasonId = reasonId, failure = failure)
-    else -> basis.game?.let { abortAfterFailure(expectedGame = it, reasonId = reasonId, failure = failure) } ?: false
+    else -> markingChainWhenNotAdopted(basis) { game -> abortAfterFailure(expectedGame = game, reasonId = reasonId, failure = failure) }
 }
 
 /**
@@ -395,5 +406,18 @@ internal suspend fun GameAbortHandler.abortIfCurrent(basis: VersionedGame, reaso
  */
 internal suspend fun GameAbortHandler.abortIfCurrent(basis: VersionedGame, reasonId: String, diagnostic: String): Boolean = when (this) {
     is AbortGameUseCase -> abortIfCurrent(basis = basis, reasonId = reasonId, diagnostic = diagnostic)
-    else -> basis.game?.let { abort(expectedGame = it, reasonId = reasonId, diagnostic = diagnostic) } ?: false
+    else -> markingChainWhenNotAdopted(basis) { game -> abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic) }
+}
+
+/**
+ * 以 [basis] 的對局執行 [abort]；依據沒有對局或沒有被採用時，由目前協程在這個場地的推進鏈記下過期，與 [AbortGameUseCase] 相同。
+ *
+ * @param basis 中止依據的對局與版本。
+ * @param abort 以依據的對局中止。
+ * @return 本次確實提交中止時為 true。
+ */
+private suspend inline fun markingChainWhenNotAdopted(basis: VersionedGame, abort: (Game) -> Boolean): Boolean {
+    val adopted = basis.game?.let { abort(it) } ?: false
+    if (!adopted) progressionChainFor(basis.venueId)?.markStale()
+    return adopted
 }

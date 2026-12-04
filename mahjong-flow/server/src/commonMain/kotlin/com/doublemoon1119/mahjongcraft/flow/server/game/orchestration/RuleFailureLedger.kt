@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -150,12 +151,14 @@ internal suspend inline fun <T> outsideRule(block: () -> T): T = try {
 }
 
 /**
- * 把這個失敗記為規則造成的失敗，依據為 [input]。用於規則邊界，以及流程自己判定、還沒丟出的契約矛盾。取消不記錄。
+ * 把這個失敗記為規則造成的失敗，依據為 [input]。用於規則邊界，以及流程自己判定、還沒丟出的契約矛盾。取消與工作已被取代
+ * （[VenueWorkSupersededException]）不記錄。
  *
  * @param input 規則執行或判定時依據的對局與版本。
  */
 internal suspend fun Throwable.attributeToRule(input: VersionedGame) {
-    if (this !is CancellationException) currentCoroutineContext()[RuleFailureLedger]?.record(this, RuleFailureLedger.Attribution.Rule(input))
+    if (this is CancellationException || this is VenueWorkSupersededException) return
+    currentCoroutineContext()[RuleFailureLedger]?.record(this, RuleFailureLedger.Attribution.Rule(input))
 }
 
 /** 把這個失敗記為規則之外的失敗。取消不記錄。 */

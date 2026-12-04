@@ -4,9 +4,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurren
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
@@ -21,6 +24,8 @@ import kotlin.uuid.Uuid
  * - 判斷到有真人重新上線時，把距離上次判斷經過的時間也累加進去，再結束暫停。
  * - 以 [clock] 量測，伺服器停止期間不計入；重新啟動後從下一次判斷開始重新計算。
  * - 判斷依序進行：讀取對局、更新暫停時刻與累加時間之間，不會插入同一份紀錄的其他判斷。
+ * - 暫停時刻跟著累加的寫入交接：寫入已被採用（包括採用後通知失敗或取消）或不需要寫入時才換成新的時刻；寫入被拒或在採用前取消時
+ *   維持原本的時刻，下一次判斷重新累加同一段時間，不會遺漏也不會重複。
  *
  * @property gameRepository 讀取對局的真人座位並寫回累計時間。
  * @property presence 回答真人玩家是否在線。
@@ -40,48 +45,68 @@ class OfflineMatchPause(
     /**
      * 判斷對局目前是否暫停，仍在暫停時累加經過的時間。
      *
-     * 在預期場次範圍內（見 [withExpectedMatch]）判斷、而場地已沒有那一場時，
-     * 不動任何暫停時刻，丟出 [MatchReplacedException]。
+     * 在預期場次範圍內（見 [withExpectedMatch]）或推進鏈內（見 [withProgressionChain]）判斷、而這份工作已被取代時，
+     * 不動任何暫停時刻，丟出 [VenueWorkSupersededException]。
      *
      * @param gameId 欲判斷的遊戲識別碼。
      * @return 對局有真人座位、而且所有真人都離線時為 true。
-     * @throws MatchReplacedException 場地已沒有預期的那一場。
+     * @throws VenueWorkSupersededException 場地已沒有預期的那一場，或推進鏈已不能接續。
      */
     suspend fun update(gameId: Uuid): Boolean = updateLock.withLock {
-        val game = gameRepository.getGame(gameId)
-        expectedMatchScopeFor(gameId)?.checkBeforeWrite(game)
+        val read = gameRepository.getGameVersioned(gameId)
+        checkVenueScopes(read)
+        val game = read.game
         val humans = game?.humanPlayerIds.orEmpty()
         if (game == null || humans.isEmpty() || humans.any(presence::isOnline)) {
-            val ended = marks.remove(gameId)
-            // 暫停結束：最後一段（上次判斷到現在）也算進暫停時間。
-            if (game != null && ended != null && ended.matchId == game.matchId) addElapsed(gameId, game.matchId, clock.now() - ended.at)
+            val ended = marks[gameId]
+            if (game != null && ended != null && ended.matchId == game.matchId) {
+                // 暫停結束：最後一段（上次判斷到現在）也算進暫停時間。
+                addElapsed(gameId, game.matchId, clock.now() - ended.at) { marks.remove(gameId) }
+            } else {
+                marks.remove(gameId)
+            }
             return@withLock false
         }
         val now = clock.now()
-        val previous = marks.put(gameId, PauseMark(game.matchId, now))
+        val previous = marks[gameId]
         // 同一張桌子的下一場沿用相同的對局識別碼，上一場留下的紀錄不算進這一場。
         if (previous == null || previous.matchId != game.matchId) {
+            marks[gameId] = PauseMark(game.matchId, now)
             // 開始新的暫停時順便移除已不存在的對局，例如暫停中被中止的對局。
             val gameIds = gameRepository.getAllGameIds()
             marks.keys.retainAll(gameIds)
             return@withLock true
         }
-        addElapsed(gameId, game.matchId, now - previous.at)
+        addElapsed(gameId, game.matchId, now - previous.at) { marks[gameId] = PauseMark(game.matchId, now) }
         true
     }
 
     /**
-     * 把一段暫停時間累加到仍是同一場的對局。
+     * 把一段暫停時間累加到仍是同一場的對局，再依結果交接暫停時刻。
+     *
+     * - 寫入被採用（收到這一場的回執，包括之後通知失敗或取消），或時間不是正值而不需要寫入時，執行 [onConsumed]。
+     * - 交易內發現場地已不是這一場而沒有寫入、寫入被場次範圍或推進鏈拒絕（例外照常往外丟），或在採用前取消時，不執行。
      *
      * @param gameId 對局識別碼。
-     * @param matchId 這段暫停所屬的場次。對局已換到下一場時不累加。
-     * @param elapsed 這段暫停的時間。不是正值時不累加。
+     * @param matchId 這段暫停所屬的場次。
+     * @param elapsed 這段暫停的時間。
+     * @param onConsumed 這段時間已處理完時更新暫停時刻。
      */
-    private suspend fun addElapsed(gameId: Uuid, matchId: Uuid, elapsed: Duration) {
-        if (!elapsed.isPositive()) return
-        gameRepository.updateGame(gameId) { game ->
-            val updated = game?.takeIf { it.matchId == matchId }?.let { it.copy(offlinePauseElapsed = it.offlinePauseElapsed + elapsed) }
-            (updated ?: game) to Unit
+    private suspend fun addElapsed(gameId: Uuid, matchId: Uuid, elapsed: Duration, onConsumed: () -> Unit) {
+        if (!elapsed.isPositive()) {
+            onConsumed()
+            return
+        }
+        var adopted = false
+        try {
+            collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId && receipt.after?.matchId == matchId) adopted = true }) {
+                gameRepository.updateGame(gameId) { game ->
+                    val current = game?.takeIf { it.matchId == matchId } ?: return@updateGame game to Unit
+                    current.copy(offlinePauseElapsed = current.offlinePauseElapsed + elapsed) to Unit
+                }
+            }
+        } finally {
+            if (adopted) onConsumed()
         }
     }
 

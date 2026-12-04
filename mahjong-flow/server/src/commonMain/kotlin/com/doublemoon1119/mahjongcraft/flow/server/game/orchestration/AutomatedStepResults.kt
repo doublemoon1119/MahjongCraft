@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import kotlin.uuid.Uuid
@@ -116,14 +118,35 @@ internal sealed interface CaptureResult<out T> {
 }
 
 /**
- * 自動推進一步的結果。
+ * 自動推進一步的結果，以推進鏈在這一步接受的回執計算，見 [ProgressionChain]。
  *
- * @property lastReceipt 這一步提交、改變這個場地對局的最後一筆交易回執。沒有提交時為 null。
- * @property stopped 這一步要求停止本輪推進，例如過期、中止未被採用或已採用的中止。已採用的中止有提交，[lastReceipt] 仍是它的回執。
+ * @property committed 這一步有推進鏈接受的提交，含純校正。
+ * @property lastProgress 這一步最後一筆決策進展回執（見 [isDecisionProgress]）。沒有時為 null。
+ * @property stopped 這一步要求停止本輪推進，例如過期、中止未被採用或已採用的中止。
  */
-internal data class AutomatedStepOutcome(val lastReceipt: VenueCommitReceipt?, val stopped: Boolean) {
-    /** 這一步確實改變了對局，而且沒有要求停止。 */
-    val progressed: Boolean get() = lastReceipt != null && !stopped
+internal data class AutomatedStepOutcome(val committed: Boolean, val lastProgress: VenueCommitReceipt?, val stopped: Boolean) {
+    /** 這一步有決策進展，而且沒有要求停止。 */
+    val progressed: Boolean get() = lastProgress != null && !stopped
+}
+
+/** 自動推進一輪的結果，見 [GameFlowCoordinator.advanceRound]。 */
+internal sealed interface AutomatedRoundOutcome {
+    /** 場地沒有對局，這一輪沒有推進。 */
+    data object Idle : AutomatedRoundOutcome
+
+    /** 這一輪已被取代或過期，例如推進途中有其他工作寫入、推進鏈已斷，或這一輪自己結束了開始時的那一場。 */
+    data object Superseded : AutomatedRoundOutcome
+
+    /** 這一輪偵測到待完成流程（已收斂、嘗試中止或要求結束這一輪），沒有驅動自動操作；推進鏈完好，結束時的讀取仍是鏈尾。 */
+    data object Resumed : AutomatedRoundOutcome
+
+    /**
+     * 這一輪驅動自動操作後結束，例如沒有可做的事、呈現忙碌、只有純校正或已排入下一段轉移；推進鏈完好，結束時的讀取仍是鏈尾。
+     * 這次讀取之後的寫入不影響這個結果，由後續檢查自行讀取。
+     *
+     * @property matchId 這一輪推進的場次。
+     */
+    data class Completed(val matchId: Uuid) : AutomatedRoundOutcome
 }
 
 /**

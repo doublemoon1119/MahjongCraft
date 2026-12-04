@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReaso
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
@@ -79,11 +79,10 @@ class ReturnToRoomUseCase(
      * @return 轉移結果。
      */
     private suspend fun returnWithin(gameId: Uuid, pendingOnly: Boolean): Outcome<Room, GameError> {
-        val expectedMatch = expectedMatchScopeFor(gameId)
         // 1. 驗證對局狀態、移除 Game 與新增 Room 都在同一次 store 交易內完成。
-        val outcome = authoritativeStateStore.update { state ->
+        val outcome = authoritativeStateStore.updateVersioned { state, versions ->
             val game = state.games[gameId]
-            expectedMatch?.checkBeforeWrite(game)
+            checkVenueScopes(versions.versioned(state, gameId))
             when {
                 game == null -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
                 pendingOnly && game.pendingTransition != PendingGameTransition.ReturnToRoom ->

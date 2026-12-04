@@ -10,9 +10,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDec
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.currentCoroutineContext
@@ -61,12 +63,12 @@ class GameDecisionTimerManager(
      *   其他計時器不新增保存。
      * - 已不是玩家目前決策的保存一併清除。
      * - 沒有 runtime timer 時不寫入，不改寫既有保存。
-     * - 在預期場次範圍內（見 [withExpectedMatch]）暫停，而場地已沒有那一場時，丟出 [MatchReplacedException]，不回傳另一場的場次。
-     *   沒有 runtime timer 而不寫入時也一樣。
+     * - 在預期場次範圍內（見 [withExpectedMatch]）或推進鏈內（見 [withProgressionChain]）暫停，而這份工作已被取代時，丟出
+     *   [VenueWorkSupersededException]，不回傳另一場的場次。沒有 runtime timer 而不寫入時也一樣。
      *
      * @param gameId 欲暫停計時器的遊戲識別碼。
      * @return 暫停時讀到的場次。場地沒有對局時為 null。
-     * @throws MatchReplacedException 場地已沒有預期的那一場。
+     * @throws VenueWorkSupersededException 場地已沒有預期的那一場，或推進鏈已不能接續。
      * @throws IllegalStateException 在命令的寫入範圍內呼叫時。
      */
     suspend fun pause(gameId: Uuid): Uuid? {
@@ -74,9 +76,9 @@ class GameDecisionTimerManager(
         return mutex.withLock {
             val recordedTimers = activeTimers[gameId].orEmpty()
             if (recordedTimers.isEmpty()) {
-                val game = gameRepository.getGame(gameId)
-                expectedMatchScopeFor(gameId)?.checkBeforeWrite(game)
-                return@withLock game?.matchId
+                val read = gameRepository.getGameVersioned(gameId)
+                checkVenueScopes(read)
+                return@withLock read.game?.matchId
             }
             val pausedAt = clock.now()
             updateWithHandoff(gameId) { currentGame ->

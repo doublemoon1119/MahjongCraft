@@ -22,16 +22,20 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameExpectati
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GuardedCommandResult
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.acceptsPlayerCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingOnMatchReplaced
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingWhenSuperseded
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
@@ -41,7 +45,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseC
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.abortIfCurrent
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
@@ -190,7 +193,7 @@ class GameFlowCoordinator(
         val game = gameRepository.getGame(gameId)
             ?: return if (sameDecision != null) decisionChanged(gameId) else notApplied(GameError.GameNotFound(gameId))
         return withExpectedMatch(gameId, game.matchId) {
-            stoppingOnMatchReplaced(onReplaced = { replacedDuring(gameId, adoption) }) {
+            stoppingWhenSuperseded(onSuperseded = { replacedDuring(gameId, adoption) }) {
                 if (!decisionAvailabilityService.reconcile(gameId)) {
                     return@withExpectedMatch rejectedBeforeCommand(gameId, sameDecision, GameError.UnsupportedAction(gameId, playerId, PRESENTATION_BUSY_REASON_ID))
                 }
@@ -203,17 +206,18 @@ class GameFlowCoordinator(
     }
 
     /**
-     * 命令之前的拒絕：先確認場地仍是這一場（見 [withExpectedMatch]），再確認對局仍在等送出者看到的決策。
+     * 命令之前的拒絕：先確認這份工作沒有被取代（見 [checkVenueScopes]），再確認對局仍在等送出者看到的決策。
      *
      * @param gameId 場地。
      * @param sameDecision 見 [dispatchCommand]。
      * @param error 拒絕的原因。
      * @return 決策已改變時為 [decisionChanged]，否則為這個拒絕。
-     * @throws MatchReplacedException 場地已沒有這一場。
+     * @throws VenueWorkSupersededException 場地已沒有這一場，或推進鏈已不能接續。
      */
     private suspend fun rejectedBeforeCommand(gameId: Uuid, sameDecision: ((Game) -> Boolean)?, error: GameError): GameCommandResult {
-        val current = gameRepository.getGame(gameId)
-        expectedMatchScopeFor(gameId)?.checkBeforeWrite(current)
+        val read = gameRepository.getGameVersioned(gameId)
+        checkVenueScopes(read)
+        val current = read.game
         return if (current != null && sameDecision?.invoke(current) == false) decisionChanged(gameId) else notApplied(error)
     }
 
@@ -311,13 +315,13 @@ class GameFlowCoordinator(
         val expectation = GameExpectation.SameDecision(expected)
         return deferringCommitFailures {
             withExpectedMatch(gameId, expected.game.matchId) {
-                stoppingOnMatchReplaced(onReplaced = { if (adoption.mainOutcome != null) replacedDuring(gameId, adoption) else null }) {
+                stoppingWhenSuperseded(onSuperseded = { if (adoption.mainOutcome != null) replacedDuring(gameId, adoption) else null }) {
                     val first = gameRepository.getGameVersioned(gameId)
-                    expectedMatchScopeFor(gameId)?.checkBeforeWrite(first.game)
+                    checkVenueScopes(first)
                     if (!expectation.matches(first)) return@withExpectedMatch null
                     if (playerId in expected.game.forcedAutoPlayPlayerIds) return@withExpectedMatch notApplied(GameError.ForcedAutoPlayActive(playerId, gameId))
                     if (!decisionAvailabilityService.reconcile(gameId)) return@withExpectedMatch null
-                    val input = gameRepository.getGameVersioned(gameId)
+                    val input = readChecked(gameId)
                     val chained = runCommand(input, adoption) {
                         dispatchExpectedCommand(gameId, playerId, command, expectation, adoption, onBehalfOfPlayer = true, completion = null) ?: Chained.Stale
                     }
@@ -332,9 +336,11 @@ class GameFlowCoordinator(
     /**
      * 依序驅動強制自動操作、真人自動設定與 AI，直到目前沒有任何自動決策需要執行。
      *
-     * - 每一步以它提交的交易回執判斷進展，沒有提交、或這一步要求停止（過期、中止未被採用等）時便停止。
+     * - 整輪在一條推進鏈內執行，見 [withProgressionChain]：推進途中有其他工作寫入這個場地時，下一次寫入或讀取核對就停止本輪。
+     * - 每一步以推進鏈接受的回執判斷進展。只有決策進展（見 [isDecisionProgress]）而且沒有要求停止（過期、中止未被採用等）
+     *   時才繼續；只有純校正（例如計時）的一步結束本輪。
      * - 本次推進只屬於原場次，同一場地已開新場時不繼續操作。
-     * - 超過 [maxAutomatedSteps] 仍未收斂時，只在最後一步提交的對局仍屬於原場次、而且之後沒有其他寫入時中止原場次並記錄診斷，
+     * - 有進展的步數到 [maxAutomatedSteps] 仍未收斂時，只在推進鏈仍完好、鏈尾仍是原場次時，以鏈尾為依據中止原場次並記錄診斷，
      *   否則只結束本輪。
      * - 開局、逾時與定期檢查都經 [AutomatedAdvanceManager] 呼叫，沒有真人送出命令時仍能推進。
      * - 強制自動操作只鎖住逾時當下那一次決策。採用這次決策的那一筆寫入一併解除 [Game.forcedAutoPlayPlayerIds] 的標記，
@@ -344,7 +350,7 @@ class GameFlowCoordinator(
      *   逐次檢查讓迴圈在呈現開始後停下，不在開局呈現結束前驅動新莊家的自動摸牌，等下次心跳或玩家操作再重新呼叫。
      *
      * @param gameId 欲推進的遊戲。
-     * @param maxAutomatedSteps 一輪最多推進的步數，用完時視為無法收斂。
+     * @param maxAutomatedSteps 一輪最多推進的有進展步數，用完時視為無法收斂。
      */
     internal suspend fun driveAutomatedPlayers(gameId: Uuid, maxAutomatedSteps: Int = MAX_ITERATIONS) {
         val matchId = currentMatchId(gameId) ?: return
@@ -356,32 +362,93 @@ class GameFlowCoordinator(
      *
      * @param gameId 欲推進的遊戲。
      * @param matchId 這一輪推進的場次，例如呼叫端這一輪先讀到的場次。
-     * @param maxAutomatedSteps 一輪最多推進的步數，用完時視為無法收斂。
+     * @param maxAutomatedSteps 一輪最多推進的有進展步數，用完時視為無法收斂。
      */
-    internal suspend fun driveAutomatedPlayers(gameId: Uuid, matchId: Uuid, maxAutomatedSteps: Int = MAX_ITERATIONS) = deferringCommitFailures {
-        driveAutomatedPlayersWithin(gameId, matchId, maxAutomatedSteps)
+    internal suspend fun driveAutomatedPlayers(gameId: Uuid, matchId: Uuid, maxAutomatedSteps: Int = MAX_ITERATIONS) {
+        deferringCommitFailures {
+            stoppingWhenSuperseded(onSuperseded = {}) { progressing(gameId, matchId) { chain -> driveAutomatedPlayersWithin(chain, maxAutomatedSteps) } }
+        }
     }
 
     /**
-     * [driveAutomatedPlayers] 的本體。交易提交後才發生的嚴重錯誤由 [driveAutomatedPlayers] 在收尾完成後丟出。
+     * 自動推進一輪：先收斂待完成流程，沒有可收斂的流程時再驅動自動操作，兩者共用同一條推進鏈。
      *
-     * @param gameId 欲驅動的對局。
-     * @param matchId 這一輪推進的場次。
-     * @param maxAutomatedSteps 一輪最多推進的步數。
+     * 回傳前再讀一次場地，作為推進鏈與之後由其他工作自行取樣的後續檢查之間的交界。依序判定：
+     * - 鏈尾已沒有這一輪開始時的那一場，例如這一輪自己回房或中止：[AutomatedRoundOutcome.Superseded]。
+     * - 推進鏈已斷，或這一輪已知過期（見 [ProgressionChain.stale]）：[AutomatedRoundOutcome.Superseded]。
+     * - 最後一次讀到的版本不是鏈尾：[AutomatedRoundOutcome.Superseded]。
+     * - 其餘：偵測到待完成流程（接續的結果不是「沒有待完成流程」）時為 [AutomatedRoundOutcome.Resumed]，否則為
+     *   [AutomatedRoundOutcome.Completed]。
+     *
+     * @param gameId 欲推進的場地。
+     * @return 這一輪的結果。場地沒有對局時為 [AutomatedRoundOutcome.Idle]。
      */
-    private suspend fun driveAutomatedPlayersWithin(gameId: Uuid, matchId: Uuid, maxAutomatedSteps: Int) {
-        var lastReceipt: VenueCommitReceipt? = null
-        repeat(maxAutomatedSteps) {
-            if (currentMatchId(gameId) != matchId) return
-            val step = deferringCommitFailures { advanceStep(gameId, matchId) }
-            if (!step.progressed) return
-            lastReceipt = step.lastReceipt
-            // 已排入下一段轉移或呈現忙碌時維持原本的交接節奏，留待後續恢復入口。
-            if (gameRepository.getGame(gameId)?.pendingTransition != null || presentationBusyGate.isBusy(gameId)) return
+    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome = deferringCommitFailures {
+        val start = gameRepository.getGameVersioned(gameId)
+        val matchId = start.game?.matchId ?: return@deferringCommitFailures AutomatedRoundOutcome.Idle
+        stoppingWhenSuperseded(onSuperseded = { AutomatedRoundOutcome.Superseded }) {
+            withProgressionChain(start, matchId) { chain ->
+                val resumed = resumePending(gameId, matchId) != ResumeResult.NONE
+                if (!resumed) driveAutomatedPlayersWithin(chain, MAX_ITERATIONS)
+                roundOutcome(chain, resumed)
+            } ?: AutomatedRoundOutcome.Idle
         }
-        // 最後一步提交的對局若已屬於另一場（例如開始前已換場），不替它中止。
-        val basis = lastReceipt?.afterImage?.takeIf { it.game?.matchId == matchId } ?: return
-        abortGameUseCase.abortIfCurrent(basis, GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, "Automatic progression exceeded $maxAutomatedSteps steps")
+    }
+
+    /**
+     * 依 [advanceRound] 的順序判定這一輪的結果。
+     *
+     * @param chain 這一輪的推進鏈。
+     * @param resumed 這一輪偵測到待完成流程，沒有驅動自動操作。
+     * @return 這一輪的結果。
+     */
+    private suspend fun roundOutcome(chain: ProgressionChain, resumed: Boolean): AutomatedRoundOutcome {
+        if (chain.tip.game?.matchId != chain.matchId) return AutomatedRoundOutcome.Superseded
+        if (chain.broken || chain.stale) return AutomatedRoundOutcome.Superseded
+        if (gameRepository.getGameVersioned(chain.gameId).version != chain.tip.version) return AutomatedRoundOutcome.Superseded
+        return if (resumed) AutomatedRoundOutcome.Resumed else AutomatedRoundOutcome.Completed(chain.matchId)
+    }
+
+    /**
+     * 在 [matchId] 這一場的推進鏈內執行 [block]。已在這個場地的推進鏈內時沿用它，見 [withProgressionChain]。
+     *
+     * @param T 結果型別。
+     * @param gameId 場地。
+     * @param matchId 推進所屬的場次。
+     * @param block 鏈內的推進。
+     * @return [block] 的結果。場地已沒有這一場時為 null。
+     */
+    private suspend fun <T> progressing(gameId: Uuid, matchId: Uuid, block: suspend (ProgressionChain) -> T): T? {
+        val start = progressionChainFor(gameId)?.tip ?: gameRepository.getGameVersioned(gameId)
+        return withProgressionChain(start, matchId, block)
+    }
+
+    /**
+     * [driveAutomatedPlayers] 的本體。交易提交後才發生的嚴重錯誤由呼叫端在收尾完成後丟出。
+     *
+     * @param chain 這一輪的推進鏈。
+     * @param maxAutomatedSteps 一輪最多推進的有進展步數。
+     */
+    private suspend fun driveAutomatedPlayersWithin(chain: ProgressionChain, maxAutomatedSteps: Int) {
+        val gameId = chain.gameId
+        val matchId = chain.matchId
+        val progressBefore = chain.progressCount
+        repeat(maxAutomatedSteps) {
+            if (!chain.isIntact || chain.tip.game?.matchId != matchId) return
+            val step = deferringCommitFailures { advanceStep(chain) }
+            if (!step.progressed) return
+            // 已排入下一段轉移或呈現忙碌時維持原本的交接節奏，留待後續恢復入口。
+            if (chain.tip.game?.pendingTransition != null || presentationBusyGate.isBusy(gameId)) return
+        }
+        // 這次沒有任何進展（例如上限為 0）、鏈已斷、已知過期，或鏈尾已屬於另一場時，不替它中止。鏈尾可能是最後一次進展之後自己的純校正。
+        if (chain.progressCount == progressBefore || !chain.isIntact) return
+        val basis = chain.tip.takeIf { it.game?.matchId == matchId } ?: return
+        val lastRevision = chain.lastProgress?.after?.decisionRevision
+        abortGameUseCase.abortIfCurrent(
+            basis = basis,
+            reasonId = GameAbortReasonIds.AUTOMATIC_DECISION_FAILED,
+            diagnostic = "Automatic progression exceeded $maxAutomatedSteps steps; last progress at decision revision $lastRevision",
+        )
     }
 
     /**
@@ -409,41 +476,58 @@ class GameFlowCoordinator(
      * 失敗的處理見 [abortForFailure]：有規則失敗依據的失敗以依據的版本條件中止，其餘可隔離的失敗原樣往外丟。
      *
      * @param gameId 欲推進的遊戲。
-     * @return 這一步提交了改變權威 [Game] 的交易，而且沒有要求停止時為 `true`。過期、中止（不論是否採用）、場地已換成另一場或沒有可做的事時為
+     * @return 這一步有推進鏈接受的提交（含純校正），而且沒有要求停止時為 `true`。過期、中止（不論是否採用）、場地已換成另一場或沒有可做的事時為
      *   `false`，即使停止之前已提交其他寫入。
      */
     internal suspend fun advanceAutomatedPlayerStep(gameId: Uuid): Boolean = deferringCommitFailures {
-        val matchId = currentMatchId(gameId) ?: return@deferringCommitFailures false
-        advanceStep(gameId, matchId).progressed
+        val start = gameRepository.getGameVersioned(gameId)
+        val matchId = start.game?.matchId ?: return@deferringCommitFailures false
+        stoppingWhenSuperseded(onSuperseded = { false }) {
+            withProgressionChain(start, matchId) { chain -> advanceStep(chain).let { it.committed && !it.stopped } } ?: false
+        }
     }
 
     /**
-     * 推進一步，收集這一步三段在這個協程情境提交、改變這個場地對局的交易回執。其他場地與這一步以外的寫入不計入。
+     * 在 [chain] 內推進一步，以推進鏈在這一步接受的回執判斷提交與進展。
      *
-     * 整步在 [matchId] 的預期場次範圍內執行（見 [withExpectedMatch]）：場地已沒有這一場時，這一步的任何寫入（命令、銜接、計時校正、
+     * 整步在推進鏈場次的預期場次範圍內執行（見 [withExpectedMatch]）：場地已沒有這一場時，這一步的任何寫入（命令、銜接、計時校正、
      * 回房等）都不發生，這一步停止。
      *
-     * @param gameId 欲推進的遊戲。
-     * @param matchId 這一輪推進的場次。
+     * @param chain 這一輪的推進鏈。
      * @return 這一步的結果。
      */
-    private suspend fun advanceStep(gameId: Uuid, matchId: Uuid): AutomatedStepOutcome {
-        var lastReceipt: VenueCommitReceipt? = null
+    private suspend fun advanceStep(chain: ProgressionChain): AutomatedStepOutcome {
+        val gameId = chain.gameId
+        val matchId = chain.matchId
+        val receiptsBefore = chain.receiptCount
+        val progressBefore = chain.progressCount
         val ruleFailures = RuleFailureLedger.open()
-        val stopped = collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) lastReceipt = receipt }) {
-            withExpectedMatch(gameId, matchId) {
-                stoppingOnMatchReplaced(onReplaced = { true }) {
-                    ruleFailures.track {
-                        when (val prepared = prepareAutomatedStep(gameId, matchId, ruleFailures)) {
-                            is PreparedStep.Done -> prepared.stopped
-                            is PreparedStep.Compute -> !commitAutomatedDecision(prepared, computeAutomatedDecision(prepared), ruleFailures)
-                        }
+        val stopped = withExpectedMatch(gameId, matchId) {
+            stoppingWhenSuperseded(onSuperseded = { true }) {
+                ruleFailures.track {
+                    when (val prepared = prepareAutomatedStep(gameId, matchId, ruleFailures)) {
+                        is PreparedStep.Done -> prepared.stopped
+                        is PreparedStep.Compute -> !commitAutomatedDecision(prepared, computeAutomatedDecision(prepared), ruleFailures)
                     }
                 }
             }
         }
-        return AutomatedStepOutcome(lastReceipt = lastReceipt, stopped = stopped)
+        return AutomatedStepOutcome(
+            committed = chain.receiptCount > receiptsBefore,
+            lastProgress = chain.lastProgress.takeIf { chain.progressCount > progressBefore },
+            stopped = stopped,
+        )
     }
+
+    /**
+     * 讀取場地的對局，並以目前協程的場次範圍與推進鏈核對，見 [checkVenueScopes]。作為擷取、命令或失敗依據的讀取經這裡；
+     * 接續待完成流程時取得鎖之後的讀取先確認呈現，再自行核對，見 [resumePendingGameTransition]。
+     *
+     * @param gameId 場地。
+     * @return 讀到的對局與版本。
+     * @throws VenueWorkSupersededException 場地已沒有預期的那一場，或讀到的不是推進鏈的鏈尾（推進鏈同時記下過期）。
+     */
+    private suspend fun readChecked(gameId: Uuid): VersionedGame = gameRepository.getGameVersioned(gameId).also { checkVenueScopes(it) }
 
     /**
      * 推進的第一段：依序完成不需要等待的處理；輪到 AI 時擷取決策需要的資料，不問策略。
@@ -457,11 +541,13 @@ class GameFlowCoordinator(
      * @return 已處理完的結果，或待計算的 AI 請求。
      */
     private suspend fun prepareAutomatedStep(gameId: Uuid, matchId: Uuid, ruleFailures: RuleFailureLedger): PreparedStep {
-        val stepStart = gameRepository.getGame(gameId)?.takeIf { it.matchId == matchId } ?: return PreparedStep.Done(stopped = true)
+        val stepStart = readChecked(gameId).game?.takeIf { it.matchId == matchId } ?: return PreparedStep.Done(stopped = true)
         val prepared = try {
             prepareAutomatedStepUnchecked(gameId, stepStart)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (superseded: VenueWorkSupersededException) {
+            throw superseded
         } catch (failure: Throwable) {
             if (!failurePolicy.isIsolatable(failure)) throw failure
             return PreparedStep.Done(stopped = abortForFailure(ruleFailures, gameId, failure).stopsStep())
@@ -482,7 +568,7 @@ class GameFlowCoordinator(
     private suspend fun prepareAutomatedStepUnchecked(gameId: Uuid, stepStart: Game): PreparationResult {
         val matchId = stepStart.matchId
         if (!decisionAvailabilityService.reconcile(gameId)) return PreparedStep.Done(stopped = true)
-        if (gameRepository.getGame(gameId)?.matchId != matchId) return PreparedStep.Done(stopped = true)
+        if (readChecked(gameId).game?.matchId != matchId) return PreparedStep.Done(stopped = true)
 
         when (resumePending(gameId, matchId)) {
             ResumeResult.NONE -> Unit
@@ -503,7 +589,7 @@ class GameFlowCoordinator(
         if (converged) return PreparedStep.Done(stopped = convergedFollowUp != RoundFollowUpResult.Handled)
 
         // 這一步只處理開始時的那一場；同一場地已換上新的一場時，不替新的一場決定、提交或中止。
-        val ruleInput = gameRepository.getGameVersioned(gameId)
+        val ruleInput = readChecked(gameId)
         val ruleGame = ruleInput.game?.takeIf { it.matchId == matchId } ?: return PreparedStep.Done(stopped = true)
         // 等待續打的和牌呈現時，不代為提交續打的規則選擇；擷取與提交都以這份對局為基準。
         if (ruleGame.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) return PreparedStep.Done(stopped = true)
@@ -549,7 +635,7 @@ class GameFlowCoordinator(
         }
 
         if (presentationBusyGate.isBusy(gameId)) return PreparedStep.Done(stopped = true)
-        val turnInput = gameRepository.getGameVersioned(gameId)
+        val turnInput = readChecked(gameId)
         val turnGame = turnInput.game?.takeIf { it.matchId == matchId } ?: return PreparedStep.Done(stopped = true)
         // 擷取以這份對局為基準；讀到時已掛上待完成流程（例如等待續打的和牌呈現）就不代為摸打。
         if (turnGame.pendingTransition != null) return PreparedStep.Done(stopped = true)
@@ -612,6 +698,8 @@ class GameFlowCoordinator(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (superseded: VenueWorkSupersededException) {
+                throw superseded
             } catch (failure: Throwable) {
                 if (!failurePolicy.isIsolatable(failure)) throw failure
                 !abortForFailure(ruleFailures, gameId, failure).stopsStep()
@@ -667,6 +755,8 @@ class GameFlowCoordinator(
         CaptureResult.Captured(ruleStep(input) { block() })
     } catch (cancelled: CancellationException) {
         throw cancelled
+    } catch (superseded: VenueWorkSupersededException) {
+        throw superseded
     } catch (failure: Throwable) {
         if (!failurePolicy.isIsolatable(failure)) throw failure
         CaptureResult.Failed(failure)
@@ -682,6 +772,8 @@ class GameFlowCoordinator(
      *   [returnToRoomUseCase]，不從桌況或呈現實作反推權威意圖。
      * - 只在呈現已經閒置時收斂，不會自行掛起等待，適合每次心跳輪詢。
      * - 收斂場地目前的那一場。進入時讀到的場次之後被取代或移除時，不替新的一場收斂或寫入，見 [withExpectedMatch]。
+     * - 在推進鏈內收斂，見 [withProgressionChain]：進入之後有其他工作寫入這個場地時停止，回傳 `true`。
+     *   取得鎖之後先確認呈現，呈現忙碌時不論是否有其他寫入都回傳 `false`，留待下一次；之後的自動操作或寫入仍會核對推進鏈。
      * - 回傳 `true` 代表偵測到待完成的流程：已執行收斂、因契約矛盾而嘗試中止該場（以讀到待完成流程時的版本條件中止），
      *   或收斂途中場地已沒有那一場。呼叫端這一輪不再驅動自動操作，不對無法執行的同一步無限重試。
      *
@@ -705,15 +797,18 @@ class GameFlowCoordinator(
     /**
      * 收斂 [matchId] 這一場的待完成流程，見 [resumePendingGameTransition]。交易提交後才發生的嚴重錯誤在收尾完成後丟出。
      *
-     * 整段在 [matchId] 的預期場次範圍內執行：場地已沒有對局或已換成另一場時為 [ResumeResult.STOPPED]，不寫入。
+     * 整段在 [matchId] 的預期場次範圍與推進鏈內執行（已在這一場的推進鏈內時沿用）：場地已沒有對局、已換成另一場，或推進鏈之外有其他寫入時為
+     * [ResumeResult.STOPPED]，不寫入。呈現忙碌的確認在推進鏈核對之前，忙碌時為 [ResumeResult.NONE]。
      *
      * @param gameId 欲收斂待完成流程的對局。
      * @param matchId 只收斂這一場的待完成流程。
      * @return 收斂的結果。
      */
     private suspend fun resumePending(gameId: Uuid, matchId: Uuid): ResumeResult = deferringCommitFailures {
-        withExpectedMatch(gameId, matchId) {
-            stoppingOnMatchReplaced(onReplaced = { ResumeResult.STOPPED }) { resumePendingGameTransitionWithin(gameId, matchId) }
+        stoppingWhenSuperseded(onSuperseded = { ResumeResult.STOPPED }) {
+            progressing(gameId, matchId) {
+                withExpectedMatch(gameId, matchId) { resumePendingGameTransitionWithin(gameId, matchId) }
+            } ?: ResumeResult.STOPPED
         }
     }
 
@@ -736,6 +831,8 @@ class GameFlowCoordinator(
             val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
             // 等鎖或讀取期間，其他工作可能已預備結算呈現並提交結算；讀到對局後再確認一次，呈現排入前不接續。
             if (presentationBusyGate.isBusy(gameId) || presentationBusyGate.isPresentingContinuingWin(gameId)) return ResumeResult.NONE
+            // 收斂以這份對局為依據；等鎖期間推進鏈之外有寫入時停止。
+            checkVenueScopes(input)
             val transition = basis.pendingTransition ?: return ResumeResult.NONE
             // 排定的流程要等規則選擇視窗關閉後才接續。
             if (basis.pendingRuleDecision != null) return ResumeResult.NONE
@@ -801,7 +898,7 @@ class GameFlowCoordinator(
      *   不再查詢呈現。沒有等待時為 null。
      */
     private suspend fun endUnclaimedContinuationWait(gameId: Uuid, matchId: Uuid): ResumeResult? {
-        val input = gameRepository.getGameVersioned(gameId)
+        val input = readChecked(gameId)
         val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
         val wait = basis.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation ?: return null
         if (claims.isClaimed(basis)) return ResumeResult.NONE
@@ -828,7 +925,7 @@ class GameFlowCoordinator(
         sameDecision: ((Game) -> Boolean)?,
         completion: DecisionCompletion?,
     ): GameCommandResult {
-        val input = gameRepository.getGameVersioned(gameId)
+        val input = readChecked(gameId)
         // 入口已讀到這一場；之後才被移除時與被取代相同。
         if (input.game == null) return replacedDuring(gameId, adoption)
         val chained = runCommand(input, adoption) {
@@ -923,7 +1020,7 @@ class GameFlowCoordinator(
         expectedGame: Game,
         completion: DecisionCompletion?,
     ): SubmittedDecision? {
-        val input = gameRepository.getGameVersioned(gameId)
+        val input = readChecked(gameId)
         if (input.game != expectedGame) return null
         if (presentationBusyGate.isBusy(gameId)) return null
         val primary = CommandAdoption().also { it.claim() }
@@ -1089,6 +1186,8 @@ class GameFlowCoordinator(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (superseded: VenueWorkSupersededException) {
+            throw superseded
         } catch (failure: Throwable) {
             if (!failurePolicy.isIsolatable(failure)) throw failure
             abortForFailure(ruleFailures, input.venueId, failure)
@@ -1105,7 +1204,7 @@ class GameFlowCoordinator(
      * @param ruleFailures 涵蓋失敗發生處的規則失敗紀錄。
      * @param venueId 失敗所屬的場地。其他場地的依據不採用。
      * @param failure 可隔離的失敗。
-     * @return 中止錯誤。依據已過期而沒有中止時為 [GameError.GameNotFound]。
+     * @return 中止錯誤。依據已過期而沒有中止時為 [GameError.GameNotFound]（推進鏈由 [AbortGameUseCase] 記下過期）。
      * @throws Throwable 沒有這個場地的依據時丟出 [failure]。
      */
     private suspend fun abortForFailure(ruleFailures: RuleFailureLedger, venueId: Uuid, failure: Throwable): Outcome.Error<GameError> {
@@ -1127,9 +1226,9 @@ class GameFlowCoordinator(
      * @param gameId 對局識別碼。
      * @return 校正完成時場地仍是這一場為 true。
      */
-    private suspend fun reconcileAfter(gameId: Uuid): Boolean = stoppingOnMatchReplaced(onReplaced = { false }) {
+    private suspend fun reconcileAfter(gameId: Uuid): Boolean = stoppingWhenSuperseded(onSuperseded = { false }) {
         decisionAvailabilityService.reconcile(gameId)
-        expectedMatchScopeFor(gameId)?.checkBeforeWrite(gameRepository.getGame(gameId))
+        checkVenueScopes(gameRepository.getGameVersioned(gameId))
         true
     }
 
@@ -1190,7 +1289,8 @@ class GameFlowCoordinator(
      * - 因等待續打的和牌呈現而拒絕時，一律回傳 [Chained.Stale]，不視為命令失敗。
      * - 命令的寫入改變對局之前，交易內也確認呈現閒置；呈現已開始忙碌時不寫入，回傳 [Chained.Stale]。
      *
-     * 在預期場次範圍內（見 [withExpectedMatch]）讀到的已是另一場或沒有對局時，丟出 [MatchReplacedException]，不依讀到的對局拒絕或分派。
+     * 讀到的已是另一場或沒有對局（見 [withExpectedMatch]），或推進鏈已不能接續（見 [withProgressionChain]）時，丟出
+     * [VenueWorkSupersededException]，不依讀到的對局拒絕或分派。
      *
      * 命令回報牌山摸完時，回報的場地必須是 [gameId]，而且只在對局仍是回報的局面時接著處理；場地不符，或接著處理時發現已過期，
      * 回傳 [Chained.Unfollowed]；判定過期之前已提交的結算與已發布的呈現保留，命令只是不再做後續銜接。
@@ -1228,11 +1328,11 @@ class GameFlowCoordinator(
         completion: DecisionCompletion? = null,
         dispatchCommand: suspend () -> Outcome<Unit, GameError>?,
     ): Chained = claims.withScope(gameId) {
-        val read = expectation?.let { gameRepository.getGameVersioned(gameId) }
-        val current = if (read != null) read.game else gameRepository.getGame(gameId)
-        // 讀到的已是另一場時，不依它的資格拒絕或分派。
-        expectedMatchScopeFor(gameId)?.checkBeforeWrite(current)
-        if (read != null && !expectation.matches(read)) return@withScope Chained.Stale
+        val versioned = gameRepository.getGameVersioned(gameId)
+        val current = versioned.game
+        // 讀到的已是另一場，或推進鏈已不能接續時，不依它的資格拒絕或分派。
+        checkVenueScopes(versioned)
+        if (expectation != null && !expectation.matches(versioned)) return@withScope Chained.Stale
         val game = current ?: return@withScope Chained.Completed(Outcome.Error(GameError.GameNotFound(gameId)), applied = false)
         if (sameDecision?.invoke(game) == false) return@withScope decisionChanged(gameId).toChained()
         val ruleSubmission = command is GameCommand.SubmitRuleDecision
@@ -1287,8 +1387,8 @@ class GameFlowCoordinator(
         // 命令自己回報的契約矛盾不銜接，直接交給中止守門。
         if (result is Outcome.Error && result.error is GameError.InvalidMatchProgression) return@withScope Chained.Completed(result, applied)
         // 命令已套用之後場地才換場時，命令的結果照常回傳，銜接停止。
-        stoppingOnMatchReplaced(
-            onReplaced = {
+        stoppingWhenSuperseded(
+            onSuperseded = {
                 if (result is Outcome.Error && result.error is GameError.WallExhausted) {
                     Chained.Unfollowed(result, applied)
                 } else {

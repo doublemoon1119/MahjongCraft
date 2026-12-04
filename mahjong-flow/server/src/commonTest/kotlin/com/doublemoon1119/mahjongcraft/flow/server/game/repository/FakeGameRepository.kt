@@ -199,7 +199,7 @@ internal class FakeGameRepository :
     private suspend fun writeTableState(state: TableState, aiPlayerStrategyKeys: Map<Uuid, String>?) {
         beforeWrite?.invoke()
         val previous = games[state.id]
-        expectedMatchScopeFor(state.id)?.checkBeforeWrite(previous)
+        checkVenueScopes(versionedNow(state.id))
         val scope = expectedGameScopeFor(state.id)
         scope?.checkBeforeWrite(versionedNow(state.id))
         val guard = commandWriteGuardFor(state.id)
@@ -217,7 +217,7 @@ internal class FakeGameRepository :
     }
     override suspend fun removeTableState(gameId: Uuid) {
         beforeWrite?.invoke()
-        expectedMatchScopeFor(gameId)?.checkBeforeWrite(games[gameId])
+        checkVenueScopes(versionedNow(gameId))
         val scope = expectedGameScopeFor(gameId)
         scope?.checkBeforeWrite(versionedNow(gameId))
         commandWriteGuardFor(gameId)?.checkBeforeWrite(games[gameId])
@@ -227,7 +227,8 @@ internal class FakeGameRepository :
     }
     override suspend fun clearAll() {
         beforeWrite?.invoke()
-        currentCoroutineContext()[ExpectedMatchScope]?.let { it.checkBeforeWrite(games[it.gameId]) }
+        currentCoroutineContext()[ExpectedMatchScope]?.let { checkVenueScopes(versionedNow(it.gameId)) }
+        currentCoroutineContext()[ProgressionChain]?.let { checkVenueScopes(versionedNow(it.gameId)) }
         val scope = currentCoroutineContext()[ExpectedGameScope]
         scope?.checkBeforeWrite(versionedNow(scope.gameId))
         currentCoroutineContext()[CommandWriteGuard]?.let { it.checkBeforeWrite(games[it.gameId]) }
@@ -271,7 +272,7 @@ internal class FakeGameRepository :
         block: suspend (Game?) -> Pair<Game?, T>,
     ): Pair<ExpectedGameScope?, ConcludingWrite<T>> {
         val previous = games[gameId]
-        expectedMatchScopeFor(gameId)?.checkBeforeWrite(previous)
+        checkVenueScopes(versionedNow(gameId))
         val scope = expectedGameScopeFor(gameId)
         scope?.checkBeforeWrite(versionedNow(gameId))
         val guard = commandWriteGuardFor(gameId)

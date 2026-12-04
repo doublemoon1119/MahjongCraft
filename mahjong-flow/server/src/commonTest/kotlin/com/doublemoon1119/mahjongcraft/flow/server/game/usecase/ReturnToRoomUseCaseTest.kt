@@ -11,7 +11,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChainBrokenException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
@@ -85,6 +87,23 @@ class ReturnToRoomUseCaseTest {
 
         assertEquals(game, fixtures.store.getGame(game.id))
         assertIs<Outcome.Success<*>>(withExpectedMatch(game.id, game.matchId) { fixtures.useCase(game.id) })
+        assertNull(fixtures.store.getGame(game.id))
+    }
+
+    /** 推進鏈之外有寫入之後，鏈內的回房在交易內被拒，那一場維持原狀；鏈尾仍是目前版本時照常回房。 */
+    @Test
+    fun `a return through a chain follows the chain tip`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openFinishedGame()
+
+        withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) {
+            fixtures.store.load(fixtures.store.snapshot())
+            assertFailsWith<ProgressionChainBrokenException> { fixtures.useCase(game.id) }
+        }
+        val reloaded = fixtures.store.getGameVersioned(game.id)
+        assertEquals(game, reloaded.game)
+
+        withProgressionChain(reloaded, game.matchId) { assertIs<Outcome.Success<*>>(fixtures.useCase(game.id)) }
         assertNull(fixtures.store.getGame(game.id))
     }
 

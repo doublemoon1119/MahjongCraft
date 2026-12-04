@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
@@ -32,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationH
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -48,6 +50,11 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoom
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -468,6 +475,143 @@ class AbortGameUseCaseTest {
         assertNotNull(fixtures.store.getRoom(game.id))
         assertEquals(1, fixtures.abortedFacts(game).size)
         assertTrue(fixtures.diagnostics.notAdoptedAborts.isEmpty())
+    }
+
+    /** 推進鏈開啟、未斷時，以鏈內自己寫入後的版本中止照常採用。 */
+    @Test
+    fun `an abort inside an open chain is adopted`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+
+        val adopted = withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) { chain ->
+            fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+            fixtures.useCase.abortIfCurrent(chain.tip, "test:broken", "inside the chain")
+        }
+
+        assertEquals(true, adopted)
+        assertNull(fixtures.store.getGame(game.id))
+    }
+
+    /**
+     * 推進鏈內的中止沒有被採用時（依據是鏈內較早的版本、鏈其後由自己的寫入前進，或依據沒有對局），鏈記下過期；
+     * 採用時不記。
+     */
+    @Test
+    fun `an abort not adopted inside a chain marks the chain stale`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+
+        withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) { chain ->
+            val earlier = chain.tip
+            fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+            assertFalse(chain.stale)
+
+            assertFalse(fixtures.useCase.abortIfCurrent(earlier, "test:broken", "earlier basis"))
+
+            assertTrue(chain.stale)
+        }
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+
+        withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) { chain ->
+            assertFalse(fixtures.useCase.abortIfCurrent(VersionedGame(null, chain.tip.version), "test:broken", "no game"))
+            assertTrue(chain.stale)
+        }
+        assertNotNull(fixtures.store.getGame(game.id))
+    }
+
+    /** 推進鏈已知過期時，即使依據就是鏈尾、也是目前版本，中止也不採用並回報 SUPERSEDED。 */
+    @Test
+    fun `an abort through a stale chain is not adopted at the tip`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+
+        val adopted = withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) { chain ->
+            chain.markStale()
+            assertEquals(chain.tip, fixtures.store.getGameVersioned(game.id))
+            fixtures.useCase.abortIfCurrent(chain.tip, "test:broken", "stale chain")
+        }
+
+        assertEquals(false, adopted)
+        assertEquals(game, fixtures.store.getGame(game.id))
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+    }
+
+    /** 中止沒有被採用、回報診斷時丟出無法隔離的錯誤：錯誤照常往外丟，推進鏈仍記下過期。 */
+    @Test
+    fun `a not adopted abort marks the chain stale before its diagnostic fails`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        val fatal = AbortFatalError()
+
+        withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) { chain ->
+            val earlier = chain.tip
+            fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+
+            assertSame(fatal, assertFailsWith<AbortFatalError> { fixtures.useCase.abortIfCurrent(earlier, "test:broken", UnprintableFailure(fatal)) })
+
+            assertTrue(chain.stale)
+        }
+        assertNotNull(fixtures.store.getGame(game.id))
+    }
+
+    /** 上限等依據已選定之後、中止取得交易鎖之前，推進鏈之外有寫入時：鏈仍開啟，但依據的版本已不是目前版本，中止不採用。 */
+    @Test
+    fun `an outside write before the abort transaction rejects a chained abort`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+
+        withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) { chain ->
+            fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+            val basis = chain.tip
+            async { fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 2L) to Unit } }.await()
+            assertFalse(chain.closed || chain.broken)
+
+            assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", "outside write first"))
+
+            assertTrue(chain.stale)
+        }
+        assertEquals(2L, fixtures.store.getGame(game.id)?.automaticControlRevision)
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+    }
+
+    /** 帶著已關閉推進鏈逸出的工作，即使依據的版本仍是目前版本，中止也不採用並回報 SUPERSEDED。 */
+    @Test
+    fun `an abort escaping a closed chain is not adopted at the same version`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(game.id)
+        lateinit var escaped: Deferred<Boolean>
+        withProgressionChain(basis, game.matchId) {
+            escaped = CoroutineScope(currentCoroutineContext() + Job()).async(start = CoroutineStart.LAZY) {
+                fixtures.useCase.abortIfCurrent(basis, "test:broken", "escaped")
+            }
+        }
+        assertEquals(basis, fixtures.store.getGameVersioned(game.id))
+
+        assertFalse(escaped.await())
+
+        assertEquals(game, fixtures.store.getGame(game.id))
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
+    }
+
+    /** 推進鏈已斷時，即使依據的版本仍是目前版本，中止也不採用並回報 SUPERSEDED。 */
+    @Test
+    fun `an abort through a broken chain is not adopted`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        val basis = fixtures.store.getGameVersioned(game.id)
+
+        val adopted = withProgressionChain(basis, game.matchId) { chain ->
+            // 交易前版本不是鏈尾（取自另一個場地）的回執。
+            val unrelated = fixtures.store.getGameVersioned(Uuid.random()).version
+            chain.onCommitted(VenueCommitReceipt(venueId = game.id, before = game, after = game, beforeVersion = unrelated, afterVersion = basis.version))
+            assertTrue(chain.broken)
+            fixtures.useCase.abortIfCurrent(basis, "test:broken", "broken chain")
+        }
+
+        assertEquals(false, adopted)
+        assertEquals(game, fixtures.store.getGame(game.id))
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
     }
 
     /** 依據之後改成別的內容再改回來，版本已不同，中止不採用並以 SUPERSEDED 回報原本的診斷。 */

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChainBrokenException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
@@ -49,6 +50,17 @@ class RuleFailureLedgerTest {
         val ledger = RuleFailureLedger.open()
 
         val thrown = assertFailsWith<CancellationException> { ledger.track { ruleStep(first) { throw CancellationException("cancelled") } } }
+
+        assertNull(ledger.claim(thrown, first.venueId))
+    }
+
+    /** 工作已被取代（例如推進鏈已不能接續）不是規則失敗，不記錄。 */
+    @Test
+    fun `superseded work is not recorded`() = runTest {
+        val (first, _) = twoVersions()
+        val ledger = RuleFailureLedger.open()
+
+        val thrown = assertFailsWith<ProgressionChainBrokenException> { ledger.track { ruleStep(first) { throw ProgressionChainBrokenException(first.venueId) } } }
 
         assertNull(ledger.claim(thrown, first.venueId))
     }

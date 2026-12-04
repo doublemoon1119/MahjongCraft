@@ -58,8 +58,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPol
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
@@ -249,9 +252,22 @@ class GameFlowCoordinatorTest {
          * @param kind 預期的結算種類。
          */
         fun assertSingleSettlement(kind: RoundSettlementKind) {
+            assertEquals(listOf(kind), settlementKinds())
+        }
+
+        /** 驗證各交易產生的事件中沒有結算。 */
+        fun assertNoSettlement() {
+            assertEquals(emptyList(), settlementKinds())
+        }
+
+        /**
+         * 各交易產生的事件中的結算種類。
+         *
+         * @return 依提交順序排列的結算種類。
+         */
+        private fun settlementKinds(): List<RoundSettlementKind> {
             val projector = GameEventProjector(moduleRegistry)
-            val settlements = gameRepo.committedFacts.flatMap(projector::project).filterIsInstance<RoundSettledEvent>()
-            assertEquals(listOf(kind), settlements.map { it.kind })
+            return gameRepo.committedFacts.flatMap(projector::project).filterIsInstance<RoundSettledEvent>().map { it.kind }
         }
 
         val gameRepo = FakeGameRepository()
@@ -3309,7 +3325,7 @@ class GameFlowCoordinatorTest {
         assertEquals(scoresAfterFirstCall, scoresAfterMoreCalls, "Scores must not change after the match has already ended.")
     }
 
-    /** 一輪推進用完步數上限時，以最後一步提交後的對局中止原場次。 */
+    /** 一輪推進用完步數上限時，以推進鏈的鏈尾（最後一步提交後的對局）中止原場次，診斷保留原說明並附最後一次進展的決策修訂。 */
     @Test
     fun `reaching the step limit aborts the game the last step committed`() = runTest {
         var gameBeforeAbort: Game? = null
@@ -3323,6 +3339,9 @@ class GameFlowCoordinatorTest {
         assertEquals(GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, fixtures.abortReason)
         assertEquals(assertNotNull(gameBeforeAbort), fixtures.abortedGame)
         assertTrue(fixtures.abortedGame!!.tableState.players.first().discardPile.entries.isNotEmpty())
+        val diagnostic = assertNotNull(fixtures.abortDiagnostic)
+        assertTrue(diagnostic.startsWith("Automatic progression exceeded 1 steps"), diagnostic)
+        assertTrue(diagnostic.endsWith("decision revision ${gameBeforeAbort!!.decisionRevision}"), diagnostic)
     }
 
     /** 最後一步之後同一場又有其他寫入時，上限中止不採用。 */
@@ -3339,6 +3358,112 @@ class GameFlowCoordinatorTest {
         assertEquals(1, fixtures.abortCount)
         assertNull(fixtures.abortReason)
         assertNotNull(fixtures.gameRepo.peekGame(gameId))
+    }
+
+    /** 上限為 0 時這次推進沒有任何進展，不中止也不寫入。 */
+    @Test
+    fun `a step limit of zero neither advances nor aborts`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        val seeded = fixtures.gameRepo.peekGame(gameId)
+
+        fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 0)
+
+        assertEquals(0, fixtures.abortCount)
+        assertEquals(seeded, fixtures.gameRepo.peekGame(gameId))
+    }
+
+    /**
+     * AI 命令只寫入自己的純校正：單步入口回報有提交；推進時這一步結束本輪、不算進上限，所以上限 2 也只推進一步、不中止。
+     * 之後命令改成決策進展時，下一步照常推進。
+     */
+    @Test
+    fun `a step with only its own correction ends the round without counting toward the limit`() = runTest {
+        var corrections = 0
+        var progresses = false
+        val fixtures = scriptedCommandFixtures { gameRepo, id ->
+            if (progresses) {
+                gameRepo.updateGame(id) { current ->
+                    val players = current!!.tableState.players.mapIndexed { index, player -> if (index == 1) player.copy(score = player.score + 1) else player }
+                    current.copy(tableState = current.tableState.copy(players = players)) to Unit
+                }
+            } else {
+                corrections++
+                gameRepo.updateGame(id) { current -> current!!.copy(automaticControlRevision = current.automaticControlRevision + 1) to Unit }
+            }
+        }
+        val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
+
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertEquals(1, corrections)
+        assertEquals(seeded.decisionRevision, assertNotNull(fixtures.gameRepo.peekGame(gameId)).decisionRevision)
+
+        fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 2)
+
+        assertEquals(2, corrections)
+        assertEquals(0, fixtures.abortCount)
+
+        progresses = true
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertEquals(seeded.decisionRevision + 1, assertNotNull(fixtures.gameRepo.peekGame(gameId)).decisionRevision)
+    }
+
+    /**
+     * 最後一次進展之後同一步還有自己的純校正（命令之後讀取時寫入）時，上限中止以校正之後的鏈尾為依據，
+     * 診斷附最後一次進展的決策修訂。
+     */
+    @Test
+    fun `the step limit aborts the correction written after the last progress`() = runTest {
+        lateinit var fixtures: Fixtures
+        var gameBeforeAbort: Game? = null
+        fixtures = scriptedCommandFixtures(beforeAbort = { gameBeforeAbort = fixtures.gameRepo.peekGame(gameId) }) { gameRepo, id ->
+            gameRepo.updateGame(id) { current ->
+                val players = current!!.tableState.players.mapIndexed { index, player -> if (index == 1) player.copy(score = player.score + 1) else player }
+                current.copy(tableState = current.tableState.copy(players = players)) to Unit
+            }
+        }
+        val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
+        fixtures.gameRepo.afterGetGame = {
+            val current = fixtures.gameRepo.peekGame(gameId)
+            if (currentCoroutineContext()[ExpectedGameScope] == null && current != null && current.decisionRevision > seeded.decisionRevision) {
+                fixtures.gameRepo.afterGetGame = null
+                fixtures.gameRepo.updateGame(gameId) { game -> game!!.copy(offlinePauseElapsed = game.offlinePauseElapsed + 1.seconds) to Unit }
+            }
+        }
+
+        fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 1)
+
+        assertNull(fixtures.gameRepo.afterGetGame, "The correction should have been written after the command.")
+        assertEquals(GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, fixtures.abortReason)
+        val aborted = assertNotNull(fixtures.abortedGame)
+        assertEquals(assertNotNull(gameBeforeAbort), aborted)
+        assertEquals(seeded.offlinePauseElapsed + 1.seconds, aborted.offlinePauseElapsed)
+        assertEquals(seeded.decisionRevision + 1, aborted.decisionRevision)
+        assertTrue(assertNotNull(fixtures.abortDiagnostic).endsWith("decision revision ${aborted.decisionRevision}"))
+    }
+
+    /**
+     * 建立 AI 以固定策略送出 [ScriptedCommand] 的測試依賴，命令以 [write] 寫入後成功。
+     *
+     * @param beforeAbort 中止替身比對前執行的動作。
+     * @param write 命令在這一步的協程內做的寫入。
+     * @return 測試依賴。
+     */
+    private fun scriptedCommandFixtures(beforeAbort: suspend () -> Unit = {}, write: suspend (FakeGameRepository, Uuid) -> Unit): Fixtures {
+        lateinit var fixtures: Fixtures
+        fixtures = Fixtures(
+            extraStrategies = mapOf(FIXED_STRATEGY_KEY to FixedCommandStrategy(GameCommand.Extension(ScriptedCommand))),
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { _, id, _ ->
+                        write(fixtures.gameRepo, id)
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+            beforeAbort = beforeAbort,
+        )
+        return fixtures
     }
 
     /**
@@ -4564,6 +4689,335 @@ class GameFlowCoordinatorTest {
         assertEquals(emptyList(), failures)
         assertEquals(0, fixtures.abortCount)
         assertFalse(manager.isAdvancing(gameId))
+    }
+
+    /**
+     * AI 計算期間有推進鏈之外的寫入（純校正、改回原值、排定換局或換場）時，不論策略成功或失敗，這一輪過期：
+     * 不提交、不試後備、不中止、不做後續檢查，也不自行再推進。
+     */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an outside write during the ai computation supersedes the managed round`() = runTest {
+        val changes: List<Pair<String, (Game) -> List<Game>>> = listOf(
+            "correction" to { game -> listOf(game.copy(automaticControlRevision = game.automaticControlRevision + 1)) },
+            "content restored" to { game -> listOf(game.copy(automaticControlRevision = game.automaticControlRevision + 1), game) },
+            "other write" to { game -> listOf(ExternalChange.OTHER_WRITE.apply(game)) },
+            "new match" to { game -> listOf(ExternalChange.NEW_MATCH.apply(game)) },
+        )
+        for (ending in listOf(StrategyEnding.SUCCEEDS, StrategyEnding.FAILS)) {
+            for ((name, change) in changes) {
+                // 替身的中止以值比對，改回原值後會被誤採用；正式中止以版本比對，見 AbortGameUseCaseTest。
+                if (ending == StrategyEnding.FAILS && name == "content restored") continue
+                val label = "$ending / $name"
+                val strategy = GatedStrategy(ending)
+                val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to strategy))
+                fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
+                var followUps = 0
+                val failures = mutableListOf<Exception>()
+                val manager = AutomatedAdvanceManager.forCoordinator(
+                    scope = this,
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    coordinator = fixtures.coordinator,
+                    followUp = { _, _ ->
+                        followUps++
+                        false
+                    },
+                    failureReporter = { _, error -> failures += error },
+                )
+
+                manager.request(gameId)
+                runCurrent()
+                assertTrue(strategy.entered.isCompleted, label)
+                val changed = change(assertNotNull(fixtures.gameRepo.peekGame(gameId))).onEach(fixtures.gameRepo::setGame).last()
+                strategy.release.complete(Unit)
+                runCurrent()
+
+                assertEquals(changed, fixtures.gameRepo.peekGame(gameId), label)
+                assertEquals(1, strategy.calls, label)
+                assertEquals(0, fixtures.abortCount + followUps, label)
+                assertEquals(emptyList(), failures, label)
+                assertFalse(manager.isAdvancing(gameId), label)
+            }
+        }
+    }
+
+    /** 推進鏈之外的寫入連續打斷好幾輪、寫入者都不請求推進時，每一輪都只問一次策略、不提交，並釋放登記；下一輪由外部重新請求。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `repeated outside writes without requests release every round`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        var followUps = 0
+        val failures = mutableListOf<Exception>()
+        val manager = AutomatedAdvanceManager.forCoordinator(
+            scope = this,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            coordinator = fixtures.coordinator,
+            followUp = { _, _ ->
+                followUps++
+                false
+            },
+            failureReporter = { _, error -> failures += error },
+        )
+
+        repeat(3) { round ->
+            fixtures.correctAfterReads(1)
+            manager.request(gameId)
+            runCurrent()
+
+            val label = "round $round"
+            assertNull(fixtures.gameRepo.afterGetGame, label)
+            assertTrue(assertNotNull(fixtures.gameRepo.peekGame(gameId)).tableState.players.first().discardPile.entries.isEmpty(), label)
+            assertFalse(manager.isAdvancing(gameId), label)
+        }
+        assertEquals(0, followUps + fixtures.abortCount)
+        assertEquals(emptyList(), failures)
+
+        manager.request(gameId)
+        runCurrent()
+        assertTrue(assertNotNull(fixtures.gameRepo.peekGame(gameId)).tableState.players.first().discardPile.entries.isNotEmpty())
+        assertEquals(1, followUps)
+    }
+
+    /** 推進鏈之外的寫入持續打斷時，每次寫入都請求推進：每一輪以新的推進鏈重來，干擾停止後完成推進，只有完成的那一輪做後續檢查。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `repeated outside writes with requests finish once the interference stops`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        var followUps = 0
+        val failures = mutableListOf<Exception>()
+        val manager = AutomatedAdvanceManager.forCoordinator(
+            scope = this,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            coordinator = fixtures.coordinator,
+            followUp = { _, _ ->
+                followUps++
+                false
+            },
+            failureReporter = { _, error -> failures += error },
+        )
+        var interferences = 3
+        fixtures.gameRepo.afterGetGame = {
+            if (interferences > 0) {
+                interferences--
+                val current = assertNotNull(fixtures.gameRepo.peekGame(gameId))
+                fixtures.gameRepo.setGame(current.copy(automaticControlRevision = current.automaticControlRevision + 1))
+                manager.request(gameId)
+            }
+        }
+
+        manager.request(gameId)
+        runCurrent()
+
+        assertEquals(0, interferences)
+        assertEquals(1, followUps)
+        assertTrue(assertNotNull(fixtures.gameRepo.peekGame(gameId)).tableState.players.first().discardPile.entries.isNotEmpty())
+        assertEquals(0, fixtures.abortCount)
+        assertEquals(emptyList(), failures)
+        assertFalse(manager.isAdvancing(gameId))
+    }
+
+    /**
+     * 一輪在最後一次呈現查詢轉為忙碌而提早結束、之後沒有其他讀取或寫入核對時，同一刻的外部寫入仍由最後一次核對發現而使這一輪過期；最後一次讀取之後的寫入留給後續檢查
+     * 自行讀取，這一輪仍算完成。
+     */
+    @Test
+    fun `only a write before the final check supersedes the round`() = runTest {
+        lateinit var counted: Fixtures
+        val counting = WriteWhenBusyGate(writeAtCheck = null) { counted }
+        counted = Fixtures(busyGate = counting)
+        seedSingleAiDiscard(counted)
+        assertIs<AutomatedRoundOutcome.Completed>(counted.coordinator.advanceRound(gameId))
+        lateinit var busyFixtures: Fixtures
+        val gate = WriteWhenBusyGate(writeAtCheck = counting.checks) { busyFixtures }
+        busyFixtures = Fixtures(busyGate = gate)
+        seedSingleAiDiscard(busyFixtures)
+
+        assertEquals(AutomatedRoundOutcome.Superseded, busyFixtures.coordinator.advanceRound(gameId))
+        assertTrue(gate.wrote)
+        assertTrue(assertNotNull(busyFixtures.gameRepo.peekGame(gameId)).tableState.players.first().discardPile.entries.isNotEmpty())
+
+        val clean = Fixtures()
+        seedSingleAiDiscard(clean)
+        val readsBefore = clean.gameRepo.getGameCallCount
+        assertIs<AutomatedRoundOutcome.Completed>(clean.coordinator.advanceRound(gameId))
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        fixtures.correctAfterReads(clean.gameRepo.getGameCallCount - readsBefore)
+
+        assertIs<AutomatedRoundOutcome.Completed>(fixtures.coordinator.advanceRound(gameId))
+    }
+
+    /**
+     * 任何一次呈現確認（包括接續待完成流程時取得鎖之後的確認）同時轉為忙碌、並有推進鏈之外的寫入時，這一輪被取代，不中止。
+     */
+    @Test
+    fun `an outside write at any presentation check supersedes the round`() = runTest {
+        lateinit var counted: Fixtures
+        val counting = WriteWhenBusyGate(writeAtCheck = null) { counted }
+        counted = Fixtures(busyGate = counting)
+        seedSingleAiDiscard(counted)
+        assertIs<AutomatedRoundOutcome.Completed>(counted.coordinator.advanceRound(gameId))
+        assertTrue(counting.checks > 1)
+
+        for (writeAt in 1..counting.checks) {
+            lateinit var fixtures: Fixtures
+            val gate = WriteWhenBusyGate(writeAtCheck = writeAt) { fixtures }
+            fixtures = Fixtures(busyGate = gate)
+            seedSingleAiDiscard(fixtures)
+
+            assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId), "write at check $writeAt")
+            assertTrue(gate.wrote, "write at check $writeAt")
+            assertEquals(0, fixtures.abortCount, "write at check $writeAt")
+        }
+    }
+
+    /**
+     * 規則選擇或 AI 摸打的擷取時規則失敗之前，任何一次讀取之後有推進鏈之外的寫入時，這一輪過期，不以寫入之後讀到的對局中止：
+     * 失敗依據只用核對過是鏈尾的讀取。
+     */
+    @Test
+    fun `an outside write before a capture failure never becomes the abort basis`() = runTest {
+        val setups: List<Pair<String, (suspend () -> Unit) -> Pair<Fixtures, suspend (Fixtures) -> Unit>>> = listOf(
+            "rule decision" to { beforeAbort -> failingRuleCaptureFixtures(beforeAbort) to { fixtures -> fixtures.seedFailingRuleCapture() } },
+            "ai turn" to { beforeAbort ->
+                Fixtures(ruleModuleDecorator = { delegate -> DiscardableFailingRuleModule(delegate) { true } }, beforeAbort = beforeAbort) to
+                    { fixtures -> seedSingleAiDiscard(fixtures) }
+            },
+        )
+        for ((name, setup) in setups) {
+            var readsUntilAbort = 0
+            lateinit var clean: Fixtures
+            val (cleanFixtures, seedClean) = setup { readsUntilAbort = clean.gameRepo.getGameCallCount }
+            clean = cleanFixtures
+            seedClean(clean)
+            val readsBefore = clean.gameRepo.getGameCallCount
+            assertEquals(AutomatedRoundOutcome.Superseded, clean.coordinator.advanceRound(gameId), name)
+            assertEquals(GameAbortReasonIds.RULE_EXECUTION_FAILED, clean.abortReason, name)
+            val reads = readsUntilAbort - readsBefore
+            assertTrue(reads > 0, name)
+
+            for (changeAfter in 1..reads) {
+                val label = "$name / change after read $changeAfter"
+                val (fixtures, seed) = setup {}
+                seed(fixtures)
+                fixtures.correctAfterReads(changeAfter)
+
+                assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId), label)
+                assertNull(fixtures.abortReason, label)
+                assertNotNull(fixtures.gameRepo.peekGame(gameId), label)
+            }
+        }
+    }
+
+    /**
+     * 同一局已有策略呼叫正在計算時，這一輪的 AI 沒有決策、不寫入：最後一次核對之前任何一次讀取後有推進鏈之外的寫入時這一輪被取代，
+     * 之後的寫入不影響已完成的這一輪。
+     */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an outside write while the ai has no decision supersedes the round`() = runTest {
+        suspend fun outcomeWithBlockedStrategy(change: (Fixtures) -> Unit): Pair<AutomatedRoundOutcome, Int> {
+            val strategy = GatedStrategy()
+            val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to strategy))
+            fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
+            val blocking = async { fixtures.coordinator.advanceAutomatedPlayerStep(gameId) }
+            runCurrent()
+            assertTrue(strategy.entered.isCompleted)
+            val readsBefore = fixtures.gameRepo.getGameCallCount
+            change(fixtures)
+            val outcome = fixtures.coordinator.advanceRound(gameId)
+            val reads = fixtures.gameRepo.getGameCallCount - readsBefore
+            assertEquals(1, strategy.calls)
+            assertEquals(0, fixtures.abortCount)
+            strategy.release.complete(Unit)
+            blocking.await()
+            return outcome to reads
+        }
+
+        val (clean, reads) = outcomeWithBlockedStrategy {}
+        assertIs<AutomatedRoundOutcome.Completed>(clean)
+        for (changeAfter in 1 until reads) {
+            assertEquals(AutomatedRoundOutcome.Superseded, outcomeWithBlockedStrategy { it.correctAfterReads(changeAfter) }.first, "change after read $changeAfter")
+        }
+        assertIs<AutomatedRoundOutcome.Completed>(outcomeWithBlockedStrategy { it.correctAfterReads(reads) }.first)
+    }
+
+    /** AI 策略在自己的計算工作中寫入場地時，那筆寫入不屬於推進鏈：決策不提交、不中止，這一輪被取代。 */
+    @Test
+    fun `a write by the strategy itself is outside the chain`() = runTest {
+        val strategy = ChangingGameStrategy(changesGameOnFirstCall = true)
+        val fixtures = Fixtures(extraStrategies = mapOf(CHANGING_STRATEGY_KEY to strategy))
+        strategy.gameRepo = fixtures.gameRepo
+        val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = CHANGING_STRATEGY_KEY)
+
+        assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId))
+
+        val current = assertNotNull(fixtures.gameRepo.peekGame(gameId))
+        assertEquals(seeded.automaticControlRevision + 1, current.automaticControlRevision)
+        assertTrue(current.tableState.players.first().discardPile.entries.isEmpty())
+        assertEquals(1, strategy.gameCommandCalls)
+        assertEquals(0, fixtures.abortCount)
+    }
+
+    /**
+     * 在同場地另一場的推進鏈內呼叫推進入口時，入口回傳停止結果而不丟出例外，外層的鏈記下過期，場地不變。
+     */
+    @Test
+    fun `entries nested in another match's chain stop without writing`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        val seeded = assertNotNull(fixtures.gameRepo.peekGame(gameId))
+
+        withProgressionChain(fixtures.gameRepo.getGameVersioned(gameId), seeded.matchId) { chain ->
+            assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId, Uuid.random()))
+            fixtures.coordinator.driveAutomatedPlayers(gameId, Uuid.random())
+            assertTrue(chain.stale)
+            assertEquals(seeded, fixtures.gameRepo.peekGame(gameId))
+            assertEquals(fixtures.gameRepo.getGameVersioned(gameId).version, chain.tip.version)
+            assertFailsWith<VenueWorkSupersededException> {
+                fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = current.automaticControlRevision + 1) to Unit }
+            }
+            assertEquals(seeded, fixtures.gameRepo.peekGame(gameId))
+
+            val replaced = seeded.copy(matchId = Uuid.random())
+            fixtures.gameRepo.setGame(replaced)
+            assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+            assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId))
+            assertEquals(replaced, fixtures.gameRepo.peekGame(gameId))
+        }
+        assertEquals(0, fixtures.abortCount)
+    }
+
+    /** 這一輪自己採用的中止移除了開始時的那一場：推進鏈完好、最後讀取仍是鏈尾，這一輪仍算被取代，不做後續檢查。 */
+    @Test
+    fun `an abort adopted by the round itself supersedes the round`() = runTest {
+        val fixtures = failingRuleCaptureFixtures()
+        fixtures.seedFailingRuleCapture()
+
+        assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId))
+
+        assertEquals(GameAbortReasonIds.RULE_EXECUTION_FAILED, fixtures.abortReason)
+        assertNull(fixtures.gameRepo.peekGame(gameId))
+    }
+
+    /**
+     * 中止沒有被採用時這一輪已知過期：即使中止依據之後只有這一輪自己的寫入、最後讀取仍是鏈尾，這一輪仍算被取代。
+     */
+    @Test
+    fun `a rejected abort supersedes the round even when the tip still matches`() = runTest {
+        lateinit var fixtures: Fixtures
+        fixtures = failingRuleCaptureFixtures(
+            beforeAbort = { fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = current.automaticControlRevision + 1) to Unit } },
+        )
+        fixtures.seedFailingRuleCapture()
+
+        assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId))
+
+        assertEquals(1, fixtures.abortCount)
+        assertNull(fixtures.abortReason)
+        assertNotNull(fixtures.gameRepo.peekGame(gameId))
     }
 
     /** AI 這一步的任何一筆權威寫入之前場地的對局被移除（例如回房）時，這一步停止，不重建任何對局，也不回報進展。 */
@@ -6414,9 +6868,12 @@ class GameFlowCoordinatorTest {
         assertFalse(fixtures.presentationPublisher.isRoundConclusionReserved(gameId))
     }
 
-    /** 驗證 AI 摸牌已通過條件比對而摸不到牌時，即使權威遊戲在命令返回前被改變，仍照常結算流局。 */
+    /**
+     * 驗證 AI 摸牌已通過條件比對而摸不到牌、命令返回前有推進以外的寫入時，這一步停止，不以過期的對局排定或結算流局；
+     * 下一步重新摸牌後照常結算一次。
+     */
     @Test
-    fun `a checked wall exhaustion still settles after a later change`() = runTest {
+    fun `a checked wall exhaustion interrupted by an outside write settles once on the next step`() = runTest {
         val fixtures = Fixtures()
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, components = riichiDeclarationComponents())
@@ -6436,9 +6893,12 @@ class GameFlowCoordinatorTest {
             }
         }
 
-        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
 
         assertNull(fixtures.gameRepo.afterUpdateGame, "The draw should have been checked inside its transaction.")
+        assertNull(fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        fixtures.assertNoSettlement()
+        assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
         fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
     }
 
@@ -6762,6 +7222,41 @@ class GameFlowCoordinatorTest {
     }
 
     /**
+     * 規則 AI 擷取時規則失敗、以擷取時的對局中止的測試依賴。
+     *
+     * @param beforeAbort 中止判定前執行的動作。
+     * @return 測試依賴。
+     */
+    private fun failingRuleCaptureFixtures(beforeAbort: suspend () -> Unit = {}): Fixtures = Fixtures(
+        extraStrategies = mapOf(FIXED_RULE_DECISION_STRATEGY_KEY to FixedRuleDecisionStrategy),
+        ruleDecisionResolvers = singleResolverRegistry(ThrowingFallbackResolver(IllegalStateException("fallback failed"))),
+        beforeAbort = beforeAbort,
+    )
+
+    /**
+     * 寫入一局只有 AI 參與、擷取時規則會失敗的規則選擇，見 [failingRuleCaptureFixtures]。
+     */
+    private fun Fixtures.seedFailingRuleCapture() {
+        val aiId = Uuid.random()
+        seedRuleDecision(players = listOf(Uuid.random(), aiId), participants = listOf(aiId), strategyKeys = mapOf(aiId to FIXED_RULE_DECISION_STRATEGY_KEY))
+    }
+
+    /**
+     * 在之後第 [readsBeforeChange] 次讀取遊戲後，從推進鏈之外寫入一筆純校正，只寫一次。場地已沒有對局時不寫。
+     *
+     * @param readsBeforeChange 寫入前要經過的讀取次數。
+     */
+    private fun Fixtures.correctAfterReads(readsBeforeChange: Int) {
+        var reads = 0
+        gameRepo.afterGetGame = {
+            if (++reads == readsBeforeChange) {
+                gameRepo.afterGetGame = null
+                gameRepo.peekGame(gameId)?.let { current -> gameRepo.setGame(current.copy(automaticControlRevision = current.automaticControlRevision + 1)) }
+            }
+        }
+    }
+
+    /**
      * 在之後第 [readsBeforeChange] 次讀取遊戲後改成 [changed]，只改一次。
      *
      * @param readsBeforeChange 改變前要經過的讀取次數。
@@ -6880,6 +7375,30 @@ class GameFlowCoordinatorTest {
 
         /** 一直不給結果，直到等待上限。 */
         TIMES_OUT,
+    }
+
+    /**
+     * 計算呈現查詢次數；第 [writeAtCheck] 次查詢時轉為忙碌，並在同一刻從推進鏈之外寫入一筆純校正，模擬呈現開始時其他工作也寫入了場地。
+     *
+     * @property writeAtCheck 轉為忙碌的查詢序號。null 時只計數、一直閒置。
+     * @property fixtures 取得測試依賴。
+     * @property checks 已查詢的次數。
+     * @property wrote 是否已寫入。
+     */
+    private class WriteWhenBusyGate(private val writeAtCheck: Int?, private val fixtures: () -> Fixtures) : GamePresentationBusyGate {
+        var checks = 0
+            private set
+        var wrote = false
+            private set
+
+        override fun isBusy(gameId: Uuid): Boolean {
+            if (wrote) return true
+            if (++checks != writeAtCheck) return false
+            val current = assertNotNull(fixtures().gameRepo.peekGame(gameId))
+            fixtures().gameRepo.setGame(current.copy(automaticControlRevision = current.automaticControlRevision + 1))
+            wrote = true
+            return true
+        }
     }
 
     /**
