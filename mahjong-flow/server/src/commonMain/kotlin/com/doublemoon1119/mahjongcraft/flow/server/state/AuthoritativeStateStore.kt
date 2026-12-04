@@ -527,6 +527,9 @@ class AuthoritativeStateStore(
      * 一般載入維持乾淨。轉移恢復產生的新終點標記為待保存，但不呼叫前一 session 的 callback。載入後狀態恢復可用，
      * 解除 [markUnavailable]。載入前配發的 [VenueGameVersion] 全部失效，即使載入的對局與原本相同。
      *
+     * 執行中的決策計時器不在權威狀態內，載入不會清除它們。呼叫端須先停止舊 session 的計時工作、清除所有執行中的計時器，最後才載入，
+     * 避免舊計時器被套用到載入後的同一場、同一個決策。
+     *
      * @param state 經 schema migration 與 DTO 驗證後的狀態。
      */
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {

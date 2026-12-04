@@ -900,7 +900,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 玩家剩下的決策時間。計時中取計時器的時間，計時器停止時取牌局保存的時間。
+     * 玩家剩下的決策時間。計時中取計時器的時間；計時器停止時取牌局保存、而且仍屬於玩家目前計時決策的基本時間，以及保存的保留時間。
      *
      * @param tableId 牌桌識別碼。
      * @param playerId 玩家識別碼。
@@ -909,7 +909,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun decisionTime(tableId: Uuid, playerId: Uuid): Pair<Duration, Duration>? {
         val game = world().gameRepository.getGame(tableId)
         val status = world().decisionTimerManager.getStatuses(tableId)[playerId]?.time
-        val base = status?.baseRemaining ?: game?.interruptedBaseByPlayerId?.get(playerId)
+        val base = status?.baseRemaining ?: game?.let { current ->
+            current.interruptedBaseByPlayerId[playerId]?.takeIf { it.decision == world().decisionAuthorityResolver.resolve(current)[playerId] }?.base
+        }
         val reserve = status?.reserveRemaining ?: game?.remainingReserveByPlayerId?.get(playerId)
         return if (base != null && reserve != null) base to reserve else null
     }

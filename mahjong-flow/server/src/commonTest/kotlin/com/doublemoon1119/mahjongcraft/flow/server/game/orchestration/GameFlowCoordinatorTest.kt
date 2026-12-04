@@ -25,6 +25,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
@@ -38,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -71,7 +72,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
@@ -79,6 +79,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationH
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.withInterruptedBase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
@@ -1610,7 +1611,7 @@ class GameFlowCoordinatorTest {
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
         fixtures.coordinator.driveAutomatedPlayers(gameId)
         fixtures.clock.now += 31_000.milliseconds
-        assertEquals(listOf(playerId), fixtures.decisionTimerManager.claimTimedOutDecisions().map { it.playerId })
+        assertEquals(listOf(playerId), fixtures.decisionTimerManager.claimTimedOutDecisions(onClaimed = { _, _ -> }).map { it.playerId })
         fixtures.coordinator.driveAutomatedPlayers(gameId)
         val submitted = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertNull(submitted.pendingRuleDecision)
@@ -3426,7 +3427,7 @@ class GameFlowCoordinatorTest {
         for (writeIndex in 1..writes) {
             val fixtures = Fixtures()
             fixtures.gameRepo.setGame(seeded)
-            val replacement = seeded.copy(matchId = Uuid.random(), interruptedBaseByPlayerId = mapOf(playerId to 3.seconds))
+            val replacement = seeded.copy(matchId = Uuid.random()).withInterruptedBase(playerId, 3.seconds)
             fixtures.replaceBeforeWrite(writeIndex, replacement)
 
             assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId), "write: $writeIndex")
@@ -3453,7 +3454,7 @@ class GameFlowCoordinatorTest {
         val results = (1..writes).map { writeIndex ->
             val fixtures = Fixtures()
             fixtures.gameRepo.setGame(seeded)
-            val replacement = seeded.copy(matchId = Uuid.random(), interruptedBaseByPlayerId = mapOf(playerId to 3.seconds))
+            val replacement = seeded.copy(matchId = Uuid.random()).withInterruptedBase(playerId, 3.seconds)
             fixtures.replaceBeforeWrite(writeIndex, replacement)
 
             val result = fixtures.coordinator.dispatch(gameId, playerId, discard).outcome
@@ -3624,6 +3625,59 @@ class GameFlowCoordinatorTest {
         val updated = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(seeded.decisionRevision, updated.decisionRevision)
         assertEquals(RoundPlayerActivity(activePlayerIds = setOf(playerId)), updated.roundActivity)
+    }
+
+    /** 命令的寫入沒有換掉玩家的決策時（擴充動作只改變立牌排列），命令之後的校正沿用原本的計時器，繼續倒數。 */
+    @Test
+    fun `a command that keeps the decision keeps the running timer`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game ->
+                            Outcome.Success(game.tableState.copy(players = game.tableState.players.map { it.copy(hand = it.hand.copy(tiles = it.hand.tiles.reversed())) }))
+                        }
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        val turn = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val hand = Hand(tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East), FakeIdentifiedTileFactory.create(Tile.Honor.South)), lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.West))
+        fixtures.gameRepo.setGame(turn.copy(tableState = turn.tableState.copy(players = turn.tableState.players.map { if (it.id == playerId) it.copy(hand = hand) else it })))
+        val full = fixtures.decisionTimerManager.reconcile(gameId).getValue(playerId).time.baseRemaining
+        fixtures.clock.now += 1.seconds
+
+        assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand)).outcome)
+
+        assertEquals(full - 1.seconds, fixtures.decisionTimerManager.getStatuses(gameId).getValue(playerId).time.baseRemaining)
+    }
+
+    /** 命令的寫入換掉了玩家的決策時，即使命令最後被拒絕，命令之後的校正也結算舊計時器，給新的決策完整基本思考時間。 */
+    @Test
+    fun `a command that replaces the decision restarts the timer even when rejected`() = runTest {
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO)
+                        Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
+                    },
+                )
+            },
+        )
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet()))
+        val before = assertNotNull(fixtures.decisionOf(playerId))
+        val full = fixtures.decisionTimerManager.reconcile(gameId).getValue(playerId).time.baseRemaining
+        fixtures.clock.now += 1.seconds
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), result.outcome)
+        assertTrue(result.applied, "result: $result")
+        assertNotEquals(before, fixtures.decisionOf(playerId))
+        assertEquals(full, fixtures.decisionTimerManager.getStatuses(gameId).getValue(playerId).time.baseRemaining)
     }
 
     /** 擴充動作回報成功、但牌桌沒有改變時，沒有接受決策的寫入，不記玩家主動操作過。 */

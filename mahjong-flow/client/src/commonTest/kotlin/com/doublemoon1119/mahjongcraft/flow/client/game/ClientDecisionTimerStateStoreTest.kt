@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.client.game
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import kotlin.test.Test
 import kotlin.test.assertEquals

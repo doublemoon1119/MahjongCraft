@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
@@ -29,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedM
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
@@ -285,7 +285,7 @@ class GameFlowCoordinator(
                         dispatchExpectedCommand(gameId, playerId, command, expectedGame, adoption, onBehalfOfPlayer = true, completion = null) ?: Chained.Stale
                     }
                     val result = (chained as? Chained.Completed)?.toCommandResult() ?: return@withExpectedMatch null
-                    reconcileAfter(gameId, playerId, completed = result.completed)
+                    reconcileAfter(gameId)
                     result
                 }
             }
@@ -812,9 +812,9 @@ class GameFlowCoordinator(
             // 沒有後續處理的牌山摸完只回傳回饋，不依最新桌況調整計時。
             is Chained.Unfollowed -> GameCommandResult(chained.feedback, applied = chained.applied, followUp = CommandFollowUp.Stopped)
 
-            is Chained.Completed -> chained.toCommandResult().also { result ->
+            is Chained.Completed -> chained.toCommandResult().also {
                 // 真人命令的結果已確定；校正時場地已換場也照常回傳。
-                reconcileAfter(gameId, playerId, completed = result.completed)
+                reconcileAfter(gameId)
             }
 
             Chained.Stale -> error("An unconditional dispatch is never stale")
@@ -931,7 +931,7 @@ class GameFlowCoordinator(
             // 中止（不論是否採用）一律停止這一步。
             is Outcome.Error -> SubmittedDecision(guarded, applied = applied, stopped = true)
         }
-        val stillCurrent = reconcileAfter(gameId, playerId, completed = submitted.completed)
+        val stillCurrent = reconcileAfter(gameId)
         return if (stillCurrent) submitted else submitted.copy(stopped = true)
     }
 
@@ -1078,27 +1078,16 @@ class GameFlowCoordinator(
     }
 
     /**
-     * 分派命令與系統銜接完成後，依最終權威桌況調整決策計時器。
-     *
-     * 完成決策的命令（見 [GameCommandResult.completed]）會將 [playerId] 視為完成一次決策，結算舊 timer。其餘命令只進行狀態校正，不重設該玩家
-     * 已存在的基本思考時間。機械摸牌成功前沒有 timer，但完成後仍會透過相同流程建立自己回合的新 timer。
+     * 分派命令與系統銜接完成後，依最終權威桌況調整決策計時器，見 [GameDecisionAvailabilityService.reconcile]：玩家換到另一個決策時重新計時，
+     * 仍在做同一個決策時沿用原本的計時器。
      *
      * 在預期場次範圍內呼叫時，校正之前或校正完成時場地已沒有這一場，就不替新的一場校正，回傳 false；命令的結果由呼叫端決定如何回報。
      *
      * @param gameId 對局識別碼。
-     * @param playerId 發出命令的玩家識別碼。
-     * @param completed 命令是否完成了玩家的這次決策。
      * @return 校正完成時場地仍是這一場為 true。
      */
-    private suspend fun reconcileAfter(
-        gameId: Uuid,
-        playerId: Uuid,
-        completed: Boolean,
-    ): Boolean = stoppingOnMatchReplaced(onReplaced = { false }) {
-        decisionAvailabilityService.reconcile(
-            gameId = gameId,
-            completedPlayerId = playerId.takeIf { completed },
-        )
+    private suspend fun reconcileAfter(gameId: Uuid): Boolean = stoppingOnMatchReplaced(onReplaced = { false }) {
+        decisionAvailabilityService.reconcile(gameId)
         expectedMatchScopeFor(gameId)?.checkBeforeWrite(gameRepository.getGame(gameId))
         true
     }

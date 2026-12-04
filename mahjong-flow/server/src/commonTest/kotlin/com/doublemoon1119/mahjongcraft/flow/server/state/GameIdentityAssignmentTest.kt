@@ -5,8 +5,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -73,7 +76,17 @@ class GameIdentityAssignmentTest {
         val playerId = previous.tableState.players.first().id
         val changes = listOf<Pair<String, (Game) -> Game>>(
             "reserve" to { it.copy(remainingReserveByPlayerId = it.remainingReserveByPlayerId.mapValues { 1.seconds }) },
-            "interrupted base" to { it.copy(interruptedBaseByPlayerId = mapOf(playerId to 2.seconds)) },
+            "interrupted base" to {
+                val decision = PlayerDecisionIdentity(
+                    matchId = it.matchId,
+                    roundSerial = 0,
+                    openingGeneration = 0L,
+                    phase = PlayerDecisionPhase.OWN_TURN,
+                    occasionId = null,
+                    ownTurnRevision = 3L,
+                )
+                it.copy(interruptedBaseByPlayerId = mapOf(playerId to InterruptedDecisionBase(decision, 2.seconds)))
+            },
             "offline pause" to { it.copy(offlinePauseElapsed = 5.seconds) },
             "round activity" to { it.copy(roundActivity = RoundPlayerActivity(activePlayerIds = setOf(playerId))) },
             "inactive streak" to { it.copy(inactiveRoundStreak = 2) },

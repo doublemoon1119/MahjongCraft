@@ -5,8 +5,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ConcludedWinBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
@@ -15,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.InterruptedDecisionBasePersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.PendingGameTransitionPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
@@ -31,12 +35,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
@@ -584,34 +591,75 @@ class AuthoritativeStatePersistenceDtoTest {
         componentRegistry = bundledPersistenceRegistries().components,
     ).getValue(game.id)
 
-    /** 驗證中斷時尚未使用的基本思考時間能完整保存及還原。 */
+    /** 驗證暫停保存的決策與尚未使用的基本思考時間經過編碼後完整還原，自己回合與回應機會兩種決策都是。 */
     @Test
-    fun `interrupted base time round-trips`() {
+    fun `interrupted base time round-trips with its decision`() {
+        val matchId = Uuid.random()
+        val decisions = listOf(
+            PlayerDecisionIdentity(matchId, roundSerial = 2, openingGeneration = 3L, PlayerDecisionPhase.OWN_TURN, occasionId = null, ownTurnRevision = 7L),
+            PlayerDecisionIdentity(matchId, roundSerial = 4, openingGeneration = 5L, PlayerDecisionPhase.DISCARD_REACTION, occasionId = Uuid.random(), ownTurnRevision = null),
+        )
+        decisions.forEach { decision ->
+            val tableState = createGame()
+            val playerId = tableState.players.single().id
+            val saved = InterruptedDecisionBase(decision, 3_500.milliseconds)
+            val game = Game(tableState = tableState, flowConfig = GameFlowConfig(), matchId = matchId, interruptedBaseByPlayerId = mapOf(playerId to saved))
+
+            val encoded = persistenceJson.encodeToString(PersistenceEnvelopeDto.serializer(), interruptedBaseState(game).toEnvelope())
+            val restored = persistenceJson.decodeFromString(deserializer = PersistenceEnvelopeDto.serializer(), string = encoded)
+                .decodeCurrentAuthoritativeState()
+                .toGames(
+                    ruleConfigRegistry = ruleConfigRegistry,
+                    discardPileRegistry = discardPileRegistry,
+                    exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
+                    extensionGameActionRegistry = extensionGameActionRegistry,
+                    componentRegistry = bundledPersistenceRegistries().components,
+                ).getValue(game.id)
+
+            assertEquals(mapOf(playerId to saved), restored.interruptedBaseByPlayerId, "decision: $decision")
+        }
+    }
+
+    /** 驗證只有剩餘時間、沒有決策的保存格式無法解碼。 */
+    @Test
+    fun `interrupted base time without its decision is rejected`() {
         val tableState = createGame()
         val playerId = tableState.players.single().id
+        val matchId = Uuid.random()
+        val decision = PlayerDecisionIdentity(matchId, roundSerial = 0, openingGeneration = 0L, PlayerDecisionPhase.OWN_TURN, occasionId = null, ownTurnRevision = 1L)
         val game = Game(
             tableState = tableState,
             flowConfig = GameFlowConfig(),
-            interruptedBaseByPlayerId = mapOf(playerId to 3_500.milliseconds),
+            matchId = matchId,
+            interruptedBaseByPlayerId = mapOf(playerId to InterruptedDecisionBase(decision, 3_500.milliseconds)),
         )
-        val state = createAuthoritativeStatePersistenceDto(
-            rooms = emptyList(),
-            games = listOf(game),
-            registries = bundledPersistenceRegistries(),
-            historyRecordingState = HistoryRecordingState(),
-            skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+        val state = interruptedBaseState(game)
+        val savedJson = persistenceJson.encodeToString(
+            serializer = InterruptedDecisionBasePersistenceDto.serializer(),
+            value = state.gameRuntimeStates.values.single().interruptedBaseByPlayerId.values.single(),
         )
+        val encoded = persistenceJson.encodeToString(PersistenceEnvelopeDto.serializer(), state.toEnvelope())
+        assertTrue(savedJson in encoded)
+        val legacy = encoded.replace(savedJson, persistenceJson.encodeToString(Duration.serializer(), 3_500.milliseconds))
 
-        val restored = state.toGames(
-            ruleConfigRegistry = ruleConfigRegistry,
-            discardPileRegistry = discardPileRegistry,
-            exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
-            extensionGameActionRegistry = extensionGameActionRegistry,
-            componentRegistry = bundledPersistenceRegistries().components,
-        ).getValue(game.id)
-
-        assertEquals(mapOf(playerId to 3_500.milliseconds), restored.interruptedBaseByPlayerId)
+        assertFailsWith<SerializationException> {
+            persistenceJson.decodeFromString(deserializer = PersistenceEnvelopeDto.serializer(), string = legacy).decodeCurrentAuthoritativeState()
+        }
     }
+
+    /**
+     * 建立只有 [game] 的權威狀態。
+     *
+     * @param game 對局。
+     * @return 權威狀態。
+     */
+    private fun interruptedBaseState(game: Game) = createAuthoritativeStatePersistenceDto(
+        rooms = emptyList(),
+        games = listOf(game),
+        registries = bundledPersistenceRegistries(),
+        historyRecordingState = HistoryRecordingState(),
+        skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+    )
 
     /** 驗證強制自動操作索引不得包含遊戲以外的玩家。 */
     @Test

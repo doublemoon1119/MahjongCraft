@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.decision
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import kotlinx.serialization.Serializable
 
 /** 將流程決策階段轉成網路 DTO。 */

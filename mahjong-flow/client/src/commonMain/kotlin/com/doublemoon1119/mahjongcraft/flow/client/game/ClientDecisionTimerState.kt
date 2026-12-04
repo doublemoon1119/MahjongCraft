@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.client.game
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 

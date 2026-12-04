@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SetHandSortPreferenceUseCase
@@ -79,6 +80,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property statePersistence 權威狀態的保存接線。
  * @property historyWriter 牌譜寫入器。
  * @property decisionTimerManager 決策計時器。
+ * @property decisionAuthorityResolver 解析玩家目前的決策與計時資格。
  * @property tableLocationPersistence 牌桌位置索引的保存接線。
  * @property configManager 伺服器設定。
  * @property configState 目前的伺服器設定。
@@ -140,6 +142,7 @@ class WorldEntryServices internal constructor(
     val statePersistence: AuthoritativeStatePersistence,
     val historyWriter: HistoryOutboxWriter,
     val decisionTimerManager: GameDecisionTimerManager,
+    val decisionAuthorityResolver: GameDecisionAuthorityResolver,
     val tableLocationPersistence: TableLocationPersistence,
     val configManager: ServerConfigManager,
     val configState: MinecraftServerConfigState,

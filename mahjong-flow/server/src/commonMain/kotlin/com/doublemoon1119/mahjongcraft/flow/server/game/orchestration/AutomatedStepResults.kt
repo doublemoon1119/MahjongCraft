@@ -129,11 +129,8 @@ internal data class AutomatedStepOutcome(val lastReceipt: VenueCommitReceipt?, v
 /**
  * 送出一筆自動決策的結果。
  *
- * @property result 命令或一次合法後備的結果，計時已依它調整。
+ * @property result 命令或一次合法後備的結果。計時已依之後的對局調整。
  * @property applied 命令或後備是否有改變對局的寫入已生效。
  * @property stopped 這一步要停止：命令或後備的結果要求停止，或命令之後的系統銜接沒有完成（過期或中止）。
  */
-internal data class SubmittedDecision(val result: Outcome<Unit, GameError>, val applied: Boolean, val stopped: Boolean) {
-    /** 是否完成了玩家的這次決策：已有生效的寫入，而且結果成功。 */
-    val completed: Boolean get() = applied && result is Outcome.Success
-}
+internal data class SubmittedDecision(val result: Outcome<Unit, GameError>, val applied: Boolean, val stopped: Boolean)

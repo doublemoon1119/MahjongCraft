@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.flow.common.game.model.internal
+package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 /**
  * 玩家目前取得決策權的流程階段。

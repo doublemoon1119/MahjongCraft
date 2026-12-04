@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
@@ -39,7 +42,7 @@ fun Game.toRuntimeStatePersistenceDto(registries: PersistenceRegistries): GameRu
     hostId = hostId.toString(),
     roomPlayerIds = roomPlayerIds.map(Uuid::toString),
     roomAdmission = roomAdmission.toPersistenceDto(),
-    interruptedBaseByPlayerId = interruptedBaseByPlayerId.mapKeys { (playerId, _) -> playerId.toString() },
+    interruptedBaseByPlayerId = interruptedBaseByPlayerId.entries.associate { (playerId, saved) -> playerId.toString() to saved.toPersistenceDto() },
     matchId = matchId.toString(),
     aiPlayerStrategyKeys = aiPlayerStrategyKeys.mapKeys { (playerId, _) -> playerId.toString() },
     matchSeed = matchSeed.toByteArray().toHexString(),
@@ -94,7 +97,43 @@ fun GameRuntimeStatePersistenceDto.toEnabledAutomaticControlIdsByPlayerId(): Map
  *
  * @return 轉換後的結果。
  */
-fun GameRuntimeStatePersistenceDto.toInterruptedBaseByPlayerId(): Map<Uuid, Duration> = interruptedBaseByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) }
+fun GameRuntimeStatePersistenceDto.toInterruptedBaseByPlayerId(): Map<Uuid, InterruptedDecisionBase> = interruptedBaseByPlayerId.entries.associate { (playerId, saved) ->
+    parseCanonicalUuid(playerId) to saved.toDomain()
+}
+
+/**
+ * 將保存的基本思考時間轉換成 persistence DTO。
+ *
+ * @return 轉換後的結果。
+ */
+private fun InterruptedDecisionBase.toPersistenceDto(): InterruptedDecisionBasePersistenceDto = InterruptedDecisionBasePersistenceDto(
+    decision = PlayerDecisionIdentityPersistenceDto(
+        matchId = decision.matchId.toString(),
+        roundSerial = decision.roundSerial,
+        openingGeneration = decision.openingGeneration,
+        phase = PlayerDecisionPhasePersistenceDto.valueOf(decision.phase.name),
+        occasionId = decision.occasionId?.toString(),
+        ownTurnRevision = decision.ownTurnRevision,
+    ),
+    base = base,
+)
+
+/**
+ * 將 persistence DTO 還原成保存的基本思考時間。
+ *
+ * @return 轉換後的結果。
+ */
+private fun InterruptedDecisionBasePersistenceDto.toDomain(): InterruptedDecisionBase = InterruptedDecisionBase(
+    decision = PlayerDecisionIdentity(
+        matchId = parseCanonicalUuid(decision.matchId),
+        roundSerial = decision.roundSerial,
+        openingGeneration = decision.openingGeneration,
+        phase = PlayerDecisionPhase.valueOf(decision.phase.name),
+        occasionId = decision.occasionId?.let(::parseCanonicalUuid),
+        ownTurnRevision = decision.ownTurnRevision,
+    ),
+    base = base,
+)
 
 /**
  * 將 persistence DTO 中的本局玩家活動還原成領域模型。

@@ -20,8 +20,7 @@ import kotlin.time.Duration
  * @property ruleDecisionWin 規則選擇流程剛成立、尚待結束本局流程取用的和牌結果。沒有時為 null。
  * @property hostId 開局時的房主 UUID 字串，見 [Game.hostId]。
  * @property roomPlayerIds 開局前房間成員的固定顯示順序。
- * @property interruptedBaseByPlayerId 因 server session 結束而中斷的那一次決策，其尚未使用的
- *   基本思考時間，以玩家 UUID 字串索引。
+ * @property interruptedBaseByPlayerId 暫停時保存的決策與其尚未使用的基本思考時間，以玩家 UUID 字串索引，見 [Game.interruptedBaseByPlayerId]。
  * @property matchId 整場對局的穩定 UUID 字串。
  * @property aiPlayerStrategyKeys 以玩家 UUID 字串索引的 AI 策略 key，見 [Game.aiPlayerStrategyKeys]。
  * @property roomAdmission 開局前房間的加入限制及生命週期。
@@ -47,7 +46,7 @@ data class GameRuntimeStatePersistenceDto(
     val ruleDecisionWin: RuleDecisionWinOutcomePersistenceDto?,
     val hostId: String,
     val roomPlayerIds: List<String>,
-    val interruptedBaseByPlayerId: Map<String, Duration>,
+    val interruptedBaseByPlayerId: Map<String, InterruptedDecisionBasePersistenceDto>,
     val matchId: String,
     val aiPlayerStrategyKeys: Map<String, String>,
     val roomAdmission: RoomAdmissionPersistenceDto,

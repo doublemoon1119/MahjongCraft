@@ -4,12 +4,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -55,7 +55,7 @@ class GameDecisionAuthorityResolverTest {
 
         assertEquals(
             expected = mapOf(secondId to PlayerDecisionPhase.DISCARD_REACTION),
-            actual = resolver.resolve(game),
+            actual = phasesOf(game),
         )
     }
 
@@ -84,7 +84,7 @@ class GameDecisionAuthorityResolverTest {
 
         assertEquals(
             expected = mapOf(playerId to PlayerDecisionPhase.ROBBING_REACTION),
-            actual = resolver.resolve(game),
+            actual = phasesOf(game),
         )
     }
 
@@ -103,7 +103,7 @@ class GameDecisionAuthorityResolverTest {
 
         assertEquals(
             expected = mapOf(playerId to PlayerDecisionPhase.OWN_TURN),
-            actual = resolver.resolve(game),
+            actual = phasesOf(game),
         )
     }
 
@@ -120,7 +120,7 @@ class GameDecisionAuthorityResolverTest {
 
         assertEquals(
             expected = mapOf(playerId to PlayerDecisionPhase.OWN_TURN),
-            actual = resolver.resolve(game),
+            actual = phasesOf(game),
         )
     }
 
@@ -170,7 +170,7 @@ class GameDecisionAuthorityResolverTest {
             pendingRuleDecision = window,
         )
 
-        assertEquals(mapOf(waitingId to PlayerDecisionPhase.RULE_DECISION), resolver.resolve(game))
+        assertEquals(mapOf(waitingId to PlayerDecisionPhase.RULE_DECISION), phasesOf(game))
     }
 
     /** 驗證等待續打的和牌呈現時，即使續打的規則選擇已開啟、輪到的玩家也還沒摸牌，都沒有任何決策權。 */
@@ -185,7 +185,7 @@ class GameDecisionAuthorityResolverTest {
         val game = Game(tableState = FakeTableStateFactory.create(players = players), flowConfig = GameFlowConfig())
         val wait = PendingGameTransition.AwaitContinuationPresentation(instance = 1L)
 
-        assertEquals(mapOf(playerId to PlayerDecisionPhase.RULE_DECISION), resolver.resolve(game.copy(pendingRuleDecision = window)))
+        assertEquals(mapOf(playerId to PlayerDecisionPhase.RULE_DECISION), phasesOf(game.copy(pendingRuleDecision = window)))
         assertEquals(emptyMap(), resolver.resolve(game.copy(pendingRuleDecision = window, pendingTransition = wait)))
         assertEquals(emptyMap(), resolver.resolve(game.copy(pendingTransition = wait)))
     }
@@ -210,7 +210,7 @@ class GameDecisionAuthorityResolverTest {
             pendingRuleDecision = window,
         )
 
-        assertEquals(mapOf(playerId to PlayerDecisionPhase.RULE_ACTION), resolver.resolve(game))
+        assertEquals(mapOf(playerId to PlayerDecisionPhase.RULE_ACTION), phasesOf(game))
     }
 
     /** 驗證強制自動操作玩家不再建立新的思考計時器。 */
@@ -228,6 +228,7 @@ class GameDecisionAuthorityResolverTest {
         )
 
         assertEquals(emptyMap(), resolver.resolve(game))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, resolver.currentDecision(game, playerId)?.phase)
     }
 
     /** 驗證能由本局自動控制立即完成的決策不會建立思考計時。 */
@@ -258,6 +259,7 @@ class GameDecisionAuthorityResolverTest {
         )
 
         assertEquals(emptyMap(), automaticResolver.resolve(game))
+        assertEquals(PlayerDecisionPhase.DISCARD_REACTION, automaticResolver.currentDecision(game, respondent.id)?.phase)
     }
 
     /** 驗證 AI 玩家摸牌後不建立真人決策計時。AI 策略的執行與逾時由其他元件管理。 */
@@ -303,7 +305,7 @@ class GameDecisionAuthorityResolverTest {
 
         assertEquals(
             expected = mapOf(humanId to PlayerDecisionPhase.DISCARD_REACTION),
-            actual = resolver.resolve(game),
+            actual = phasesOf(game),
         )
     }
 
@@ -324,4 +326,16 @@ class GameDecisionAuthorityResolverTest {
         ),
         flowConfig = GameFlowConfig(),
     )
+
+    /**
+     * 解析需要計時的玩家，並確認每個解析出的決策就是玩家目前的決策。
+     *
+     * @param game 對局。
+     * @return 以玩家索引的決策種類。
+     */
+    private fun phasesOf(game: Game): Map<Uuid, PlayerDecisionPhase> = resolver.resolve(game).mapValues { (playerId, decision) ->
+        assertEquals(game.playerDecisionIdentity(playerId, PlayerActionContextResolver()), decision)
+        assertEquals(decision, resolver.currentDecision(game, playerId))
+        decision.phase
+    }
 }
