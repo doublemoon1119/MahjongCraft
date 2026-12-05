@@ -2,12 +2,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
-import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyRoomView
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundledClientRegistries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,6 +17,9 @@ import kotlin.uuid.Uuid
 
 /** 房間、通用文字與歷史沿同一名稱服務，AI 不進入真人 profile 查詢。 */
 class ClientPlayerDisplayNameResolverTest {
+    /** 登記內建規則的網路轉換集合。 */
+    private val registries: NetworkDtoRegistries = bundledClientRegistries()
+
     /** 活動角色、排除者與歷史描述各用授權來源，歷史不跟著目前改名。 */
     @Test
     fun `live excluded and historical actor names use their authorized snapshots`() {
@@ -23,13 +28,13 @@ class ClientPlayerDisplayNameResolverTest {
         val actor = Uuid.random()
         val excluded = Uuid.random()
         val match = Uuid.random()
-        val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries())
-        state.applyRoomSnapshot(
-            roomId = table,
+        val state = ClientMahjongStateStore(registries)
+        state.applyRoomView(
+            registries = registries,
             snapshot = RoomSnapshot(
                 id = table,
                 hostId = host,
-                gameConfig = GameConfig(FakeMahjongRuleConfig()),
+                gameConfig = GameConfig(RiichiRuleConfig()),
                 playerIds = listOf(host, actor),
                 readyPlayerIds = listOf(actor),
                 aiPlayerIds = listOf(actor),
@@ -74,14 +79,14 @@ class ClientPlayerDisplayNameResolverTest {
         val firstBot = Uuid.random()
         val secondBot = Uuid.random()
         val match = Uuid.random()
-        val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries())
+        val state = ClientMahjongStateStore(registries)
         val order = listOf(actor, firstBot, secondBot)
-        state.applyRoomSnapshot(
-            roomId = table,
+        state.applyRoomView(
+            registries = registries,
             snapshot = RoomSnapshot(
                 id = table,
                 hostId = host,
-                gameConfig = GameConfig(FakeMahjongRuleConfig()),
+                gameConfig = GameConfig(RiichiRuleConfig()),
                 playerIds = listOf(host) + order,
                 readyPlayerIds = order,
                 aiPlayerIds = order,
@@ -130,13 +135,13 @@ class ClientPlayerDisplayNameResolverTest {
         val table = Uuid.random()
         val local = Uuid.random()
         val actor = Uuid.random()
-        val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries())
-        state.applyRoomSnapshot(
-            roomId = table,
+        val state = ClientMahjongStateStore(registries)
+        state.applyRoomView(
+            registries = registries,
             snapshot = RoomSnapshot(
                 id = table,
                 hostId = local,
-                gameConfig = GameConfig(FakeMahjongRuleConfig()),
+                gameConfig = GameConfig(RiichiRuleConfig()),
                 playerIds = listOf(local, actor),
                 readyPlayerIds = listOf(actor),
                 aiPlayerIds = listOf(actor),

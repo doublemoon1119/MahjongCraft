@@ -11,14 +11,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOr
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.RoomSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -44,22 +41,16 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.SeatedParticipantService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decisionPhaseFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationRequirements
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -115,7 +106,7 @@ import kotlin.uuid.toKotlinUuid
  * @property seatedParticipants 外部實體的開局前席位複核。
  * @property allowParticipant 房主解除排除的權威操作。
  * @property actionContextResolver 判斷對局目前是否正在等某位玩家做決定。
- * @property replyGate 建立請求的回覆對象；會開啟房間畫面的占用回覆只送回原請求的連線。
+ * @property occupancyReplies 會開啟桌子畫面的占用回覆。
  */
 class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
@@ -152,7 +143,7 @@ class MahjongTableRoomService internal constructor(
     private val seatedParticipants: SeatedParticipantService,
     private val allowParticipant: AllowRoomParticipantUseCase,
     private val actionContextResolver: PlayerActionContextResolver,
-    private val replyGate: WorldReplyGate,
+    private val occupancyReplies: TableOccupancyReplies,
 ) {
     /**
      * 將 RoomScreen 的強型別操作路由到既有權威 use case。封包中的玩家身分一律忽略。
@@ -219,43 +210,6 @@ class MahjongTableRoomService internal constructor(
     }
 
     /**
-     * 組出一份桌子佔用狀態 payload，一律附上桌子座標。
-     *
-     * 座標是客戶端判斷「玩家是否還在桌子附近」與「桌子是否還在」的依據。少帶座標的話，該關閉的畫面會
-     * 一直留著。集中在這裡建立，就不會有呼叫端漏帶。
-     *
-     * @param tableId 桌子 UUID。
-     * @param occupancy 桌子目前的空桌、等待室或對局狀態。
-     * @param roomSnapshot 可選的等待室快照。
-     * @param playingPlayerIds 對局中的真人 UUID 字串。
-     * @param playingAiPlayerIds 對局中的 AI UUID 字串。
-     * @param playingGameConfig 對局使用的遊戲設定 DTO。
-     * @return 包含狀態、可選快照與桌子位置的 payload。
-     */
-    private fun tableOccupancyPayload(
-        tableId: Uuid,
-        occupancy: TableOccupancyDto,
-        roomSnapshot: RoomSnapshotDto? = null,
-        playingPlayerIds: List<String> = emptyList(),
-        playingAiPlayerIds: List<String> = emptyList(),
-        playingGameConfig: GameConfigDto? = null,
-    ): TableOccupancyPayloadDto {
-        val location = tableLocationRegistry.get(tableId)?.location
-        return TableOccupancyPayloadDto(
-            tableId = tableId.toString(),
-            occupancy = occupancy,
-            roomSnapshot = roomSnapshot,
-            playingPlayerIds = playingPlayerIds,
-            playingAiPlayerIds = playingAiPlayerIds,
-            playingGameConfig = playingGameConfig,
-            dimensionId = location?.dimensionId,
-            tableX = location?.x,
-            tableY = location?.y,
-            tableZ = location?.z,
-        )
-    }
-
-    /**
      * 只送出桌子目前的公開佔用狀態並開啟 RoomScreen，不建立、加入或離開房間。
      *
      * 這張桌子的對局正在等這位玩家做決定時不開啟、也不提示：此時點到桌子幾乎都是想點麻將牌時的誤觸。
@@ -269,49 +223,7 @@ class MahjongTableRoomService internal constructor(
         val game = authoritativeStateStore.state.value.games[tableId]
         if (game?.decisionPhaseFor(player.uuid.toKotlinUuid(), actionContextResolver) != null) return
         val ticket = tableStateDelivery.capture(tableId) ?: return
-        val reply = replyGate.replyTo(player)
-        scope.launch(dispatchers.main) { sendCurrentOccupancy(ticket, reply) }
-    }
-
-    /**
-     * 在交付序列內讀取當前占用內容，不使用工作排程前保存的舊房間或對局。
-     *
-     * - 這個回覆會開啟房間畫面，所以只送回原請求的連線：同一條連線上重生照送，連線已換、離線或存檔不再就緒時不送。
-     * - 剛離開或被移出房間的玩家在同一個房間實例仍存在時不送，房間內容由離開通知交付，它會確認房間實例、名冊、觀察者登記與連線。
-     *   同桌已換成其他房間或對局、或已空桌時照常回覆目前內容。
-     *
-     * @param ticket 排程前捕捉的桌子與 session 來源。
-     * @param reply 原請求的回覆對象。
-     * @param departedRoomInstanceId 回覆對象剛離開或被移出的房間實例。不是離開後的回覆時為 null。
-     */
-    private suspend fun sendCurrentOccupancy(ticket: TableStateTicket, reply: PlayerReplyTarget, departedRoomInstanceId: Uuid? = null) {
-        val playerId = reply.playerId
-        tableStateDelivery.prepareAndSend(
-            ticket = ticket,
-            prepare = {
-                val target = reply.currentPlayer() ?: return@prepareAndSend null
-                val state = authoritativeStateStore.state.value
-                val game = state.games[ticket.tableId]
-                val room = state.rooms[ticket.tableId]
-                when {
-                    game != null -> tableOccupancyPayload(
-                        tableId = ticket.tableId,
-                        occupancy = TableOccupancyDto.GAME,
-                        playingPlayerIds = game.tableState.players.map { it.id.toString() },
-                        playingAiPlayerIds = game.aiPlayerIds.map { it.toString() },
-                        playingGameConfig = GameConfig(game.tableState.config, game.flowConfig).toDto(networkRegistries),
-                    )
-                    room != null && room.admission.instanceId == departedRoomInstanceId -> return@prepareAndSend null
-                    room != null -> tableOccupancyPayload(
-                        tableId = ticket.tableId,
-                        occupancy = TableOccupancyDto.ROOM,
-                        roomSnapshot = room.toSnapshot(playerId).toDto(networkRegistries),
-                    )
-                    else -> tableOccupancyPayload(tableId = ticket.tableId, occupancy = TableOccupancyDto.VACANT)
-                }.let { payload -> target to payload }
-            },
-            send = { (target, payload) -> MahjongChannels.tableOccupancy.sendTo(target, json, payload) },
-        )
+        occupancyReplies.requestForClick(player, ticket)
     }
 
     /**
@@ -377,7 +289,6 @@ class MahjongTableRoomService internal constructor(
      */
     private fun leaveFromScreen(tableId: Uuid, player: ServerPlayer) {
         val playerId = player.uuid.toKotlinUuid()
-        val reply = replyGate.replyTo(player)
         val ticket = tableStateDelivery.capture(tableId) ?: return
         scope.launch(dispatchers.main) {
             if (membershipRepository.getVenueId(playerId) != tableId) {
@@ -393,7 +304,7 @@ class MahjongTableRoomService internal constructor(
             when (leaveRoom(tableId, playerId)) {
                 is Outcome.Success -> {
                     feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.successfulLeave(wasHost))
-                    sendCurrentOccupancy(ticket, reply, departedRoomInstanceId = room.admission.instanceId)
+                    occupancyReplies.requestAfterDeparture(player, ticket, departedRoomInstanceId = room.admission.instanceId)
                 }
                 is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameLeaveFailed)
             }
@@ -749,7 +660,7 @@ class MahjongTableRoomService internal constructor(
                     feedbackPublisher.publish(targetPlayerId, MinecraftPlayerFeedback.KickedFromGame)
                     // 被踢者不是請求者：送給他在踢除當下的連線，之後換線或離線就不送。
                     val target = serverHolder.findPlayer(targetPlayerId)
-                    if (target != null) sendCurrentOccupancy(ticket, replyGate.replyTo(target), departedRoomInstanceId = roomInstanceId)
+                    if (target != null) occupancyReplies.requestAfterDeparture(target, ticket, departedRoomInstanceId = roomInstanceId)
                 }
                 is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.kickError(result.error))
             }

@@ -2,26 +2,44 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 /**
- * 桌子清理前保留追蹤者，清理後將失效請求交給共用廣播器。
+ * 桌子清理前保留追蹤者的連線，清理後把失效通知交給觀察者同步。
+ *
+ * 通知的收件連線包含：
+ *
+ * - 清理前追蹤原位置的玩家當時的連線；
+ * - 清理交易實際移除的房間或對局中的真人，取清理完成、登記失效時的連線；
+ * - 觀察者同步的帳本中送過這張桌子視圖的連線；
+ * - 交付當下仍追蹤原位置、或仍持有原來源點擊記錄的連線；
+ * - 舊通道曾對這張桌子送出內容的連線，由送出端在通過最後來源確認的同一段交付中取出。
+ *
+ * 實際只送給仍是玩家目前連線的對象。同 ID 的新來源讓通知作廢或在最後確認時被拒時，舊通道的收件記錄不取出，留給之後移除新來源時
+ * 通知。
  *
  * @property delivery 桌況與移除通知的交付來源檢查。
  * @property environment 已發布位置與主執行緒追蹤查詢。
- * @property broadcaster 保留先前快照收件者並序列交付失效通知。
+ * @property replicator 依權威狀態同步視圖並序列交付失效通知。
+ * @property connections 玩家目前的連線。
+ * @property holders 剛直接操作過麻將桌的玩家。
  * @property scope 目前 server session 的工作作用域。
  * @property dispatchers 伺服器主執行緒排程器。
  */
 internal class BroadcastTableRemovalNotifier(
     private val delivery: TableStateDelivery,
     private val environment: TableStateDeliveryEnvironment,
-    private val broadcaster: ObserverSnapshotBroadcaster,
+    private val replicator: ObserverViewReplicator,
+    private val connections: ObserverConnectionRegistry,
+    private val holders: TableInteractionHolders,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
 ) : TableRemovalNotifier {
@@ -30,24 +48,25 @@ internal class BroadcastTableRemovalNotifier(
 
     override suspend fun capture(tableId: Uuid): TableRemovalNotification? = withContext(dispatchers.main) {
         val ticket = delivery.capture(tableId) ?: return@withContext null
-        TableRemovalNotification(ticket, environment.trackingObservers(ticket.entry))
+        TableRemovalNotification(ticket, trackingConnections(ticket))
     }
 
     override fun isCurrent(notification: TableRemovalNotification): Boolean = delivery.hasSameSource(notification.ticket)
 
     override fun beginRemoval(notification: TableRemovalNotification): Boolean = delivery.beginRemoval(notification.ticket)
 
-    override fun completeRemoval(notification: TableRemovalNotification, additionalObserverIds: Set<Uuid>) {
+    override fun completeRemoval(notification: TableRemovalNotification, removedPlayerIds: Set<Uuid>) {
         val ticket = notification.ticket
-        broadcaster.requestVenueInvalidation(
+        replicator.requestVenueInvalidation(
             id = ticket.tableId,
-            additionalObserverIds = notification.observerIds + additionalObserverIds,
+            capturedConnections = notification.connections + removedPlayerIds.mapNotNullTo(mutableSetOf(), connections::current),
             requestId = ticket.requestId,
             isStillValid = { delivery.isRemoved(ticket) },
+            qualifiedConnections = { trackingConnections(ticket) + holders.takeConnectionsHolding(ticket) },
         )
         val job = scope.launch(dispatchers.main) {
             try {
-                broadcaster.broadcast()
+                replicator.replicate()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -60,4 +79,7 @@ internal class BroadcastTableRemovalNotifier(
     override fun cancelRemoval(notification: TableRemovalNotification) {
         delivery.finishRemoval(notification.ticket)
     }
+
+    /** 目前追蹤原位置的玩家的連線。必須在伺服器主執行緒呼叫。 */
+    private fun trackingConnections(ticket: TableStateTicket): Set<ObserverConnection> = environment.trackingObservers(ticket.entry).mapNotNullTo(mutableSetOf(), connections::current)
 }

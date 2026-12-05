@@ -503,6 +503,9 @@ private class NoOpGameEvents : GameEventPublisher {
 
     /** 丟棄廣播給所有觀察者的事件。 */
     override suspend fun publishToAllObservers(gameId: Uuid, seatedPlayerIds: Collection<Uuid>, actorId: Uuid, action: GameAction) = Unit
+
+    /** 丟棄對局結束事件。 */
+    override suspend fun publishMatchEnded(gameId: Uuid, matchId: Uuid, seatedPlayerIds: Collection<Uuid>, actorId: Uuid) = Unit
 }
 
 /** 完成呈現握手但不產生平台副作用的無頭 adapter。 */

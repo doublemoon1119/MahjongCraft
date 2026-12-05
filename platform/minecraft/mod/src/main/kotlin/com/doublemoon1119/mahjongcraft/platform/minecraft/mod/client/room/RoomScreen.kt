@@ -65,6 +65,7 @@ import net.minecraft.world.phys.AABB
 import java.util.UUID
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 空桌、等待房間與進行中對局共用的桌級畫面。
@@ -152,13 +153,15 @@ class RoomScreen(
     /** 上次處理過的牌桌占用狀態。 */
     private var lastTable = stateStore.tableOccupancy(tableId)
 
+    /** 開啟畫面時這張桌子的存取世代。之後失去這張桌子的內容時世代會改變，畫面隨之關閉。 */
+    private val openedAccessGeneration = stateStore.accessGeneration(tableId)
+
     /**
-     * 上一次看到房間資料時，自己是不是房間成員。
+     * 上次處理過的場次。沒有對局時為 null。
      *
-     * 開局的瞬間房間資料會被對局資料取代，當下已經查不到自己是不是成員，因此在每次收到房間資料時記下來。
-     * 記錄的是「當時」的身分，不是「曾經加入過」——加入後又離開的玩家，開局時不該被關閉畫面。
+     * 場次改變、而且本地玩家是新對局的在場玩家時關閉畫面，例如房間成員看著畫面時開局。開啟時已在進行中的對局不會關閉畫面。
      */
-    private var wasRoomMember = stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.ROOM && stateStore.roomSnapshot(tableId)?.isInRoom == true
+    private var lastMatchId = stateStore.matchId(tableId)
 
     /** 玩家模型預覽快取。未取得外觀資料時也可保存佔位模型。 */
     private val profilePreviews = mutableMapOf<Uuid, RemotePlayer>()
@@ -171,6 +174,19 @@ class RoomScreen(
 
     /** 判斷這個畫面是否正在顯示指定桌子，供桌子移除通知關閉過期畫面。 */
     internal fun isForTable(tableId: Uuid): Boolean = this.tableId == tableId
+
+    /**
+     * 開啟畫面後是否一直保有這張桌子的內容。失去過一次就不再恢復，之後的占用回覆會開新的畫面。
+     *
+     * @return 存取世代與開啟時相同時為 true。
+     */
+    internal fun hasCurrentAccess(): Boolean = stateStore.accessGeneration(tableId) == openedAccessGeneration
+
+    /** 本地玩家是否為這張桌子目前對局的在場玩家。 */
+    private fun isLocalPlayerSeated(): Boolean {
+        val localPlayerId = minecraft?.player?.uuid?.toKotlinUuid() ?: return false
+        return stateStore.gameSnapshot(tableId)?.players?.any { it.id == localPlayerId } == true
+    }
 
     override fun init() {
         dropdown.close()
@@ -551,31 +567,24 @@ class RoomScreen(
             closeEntireScreen()
             return
         }
+        val currentMatchId = stateStore.matchId(tableId)
+        if (currentMatchId != lastMatchId) {
+            lastMatchId = currentMatchId
+            if (currentMatchId != null && isLocalPlayerSeated()) {
+                closeEntireScreen()
+                return
+            }
+        }
         if (tableSpaceObstructions.isObstructed(tableId) != lastSpaceObstructed) {
             lastSpaceObstructed = tableSpaceObstructions.isObstructed(tableId)
             rebuildWidgets()
             return
         }
         if (stateStore.tableOccupancy(tableId) != lastTable || stateStore.roomSnapshot(tableId) != lastRoomSnapshot) {
-            val previousTable = lastTable
-            val previousRoom = lastRoomSnapshot
-            val currentTable = stateStore.tableOccupancy(tableId)
-            if (previousTable?.occupancy == TableOccupancyDto.ROOM && previousRoom != null) {
-                wasRoomMember = previousRoom.isInRoom
-            }
-            if (
-                previousTable?.occupancy == TableOccupancyDto.ROOM &&
-                currentTable?.occupancy == TableOccupancyDto.GAME &&
-                wasRoomMember
-            ) {
-                closeEntireScreen()
-                return
-            }
             lastTable = stateStore.tableOccupancy(tableId)
             lastRoomSnapshot = stateStore.roomSnapshot(tableId)
             if (settingsPage.finishPendingApply()) page = Page.ROOM
             if (stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.VACANT) {
-                wasRoomMember = false
                 page = Page.ROOM
                 settingsPage.clearDraft()
             }
@@ -599,6 +608,7 @@ class RoomScreen(
      * @return 牌桌資料存在且可用時為 true。缺少位置資訊時也視為可用。
      */
     internal fun isTableStillAvailable(): Boolean {
+        if (!hasCurrentAccess()) return false
         val table = stateStore.tableOccupancy(tableId) ?: return false
         val x = table.tableX ?: return true
         val y = table.tableY ?: return true

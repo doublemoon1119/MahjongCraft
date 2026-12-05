@@ -14,8 +14,7 @@ import kotlinx.serialization.Serializable
  * @property actorId 本次動作執行者的 UUID 字串。
  * @property action 已完成的權威動作。
  * @property snapshot 動作完成後對收件玩家可見的桌況快照。
- * @property revision 產生 [snapshot] 的權威對局版本。客戶端依版本判斷桌況的新舊，與 [GameSnapshotSyncPayloadDto.revision]
- *   使用同一組版本：版本相同代表共同內容的來源相同，例如尚未收齊的規則選擇這類資料仍可能不同。
+ * @property revision 產生 [snapshot] 的權威對局版本，與 [ObserverBaseDto.Game.revision] 使用同一組版本。
  * @property aiPlayerIds 由 AI 操控的玩家 UUID 字串。對所有觀察者相同。
  * @property historyMatchId 終局事件對應的歷史場次 UUID 字串。非終局更新為 null。
  */

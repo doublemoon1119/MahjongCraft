@@ -85,6 +85,16 @@ class AuthoritativeStateStore(
      */
     val state: StateFlow<AuthoritativeStateSnapshot> = mutableState.asStateFlow()
 
+    /** 目前狀態與其載入代數的配對，與 [state] 在同一個寫入點替換。 */
+    private val mutablePublished = MutableStateFlow(PublishedAuthoritativeState(loadGeneration = 0L, snapshot = mutableState.value))
+
+    /**
+     * 目前狀態與它所屬的載入代數，並在每次實際變更或載入後發出新值。
+     *
+     * 與 [state] 在同一個寫入點替換，讀一次就得到一致的配對。依權威狀態對外送出內容、需要判斷計算後是否發生過載入替換的一方使用這個值。
+     */
+    val published: StateFlow<PublishedAuthoritativeState> = mutablePublished.asStateFlow()
+
     /** 已提交事實的接收者。同一交易的提交與釋放通知使用同一個接收者快照。 */
     @Volatile private var committedFactsListener: CommittedFactsListener = CommittedFactsListener.NONE
 
@@ -97,7 +107,7 @@ class AuthoritativeStateStore(
     /** 這個 store 配發的 [VenueGameVersion] 的身分，與其他 store 配發的版本區分。 */
     private val versionOwner = Any()
 
-    /** 目前的載入代數。每次 [load] 加一，之前配發的版本全部不再相等。只在鎖內讀寫。 */
+    /** 目前的載入代數。每次 [load] 加一，之前配發的版本全部不再相等。只在鎖內寫入。 */
     private var versionEpoch: Long = 0L
 
     /** 下一個配發給場地的版本序號。整個 store 共用，只會遞增。只在鎖內讀寫。 */
@@ -120,6 +130,7 @@ class AuthoritativeStateStore(
             if (!isAvailable) throw AuthoritativeStateUnavailableException()
             val previous = mutableState.value
             mutableState.value = withGameRevisions(previous = previous, next = value)
+            mutablePublished.value = PublishedAuthoritativeState(loadGeneration = versionEpoch, snapshot = mutableState.value)
             changedVenues(previous, value).forEach { venueId -> venueVersions[venueId] = nextVenueVersion++ }
         }
 

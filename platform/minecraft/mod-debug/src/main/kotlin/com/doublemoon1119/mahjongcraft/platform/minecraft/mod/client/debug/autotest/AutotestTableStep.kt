@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
  * 像玩家一樣開一場牌局。
  *
  * - 放下麻將桌後不等待就右鍵，確認剛放下的桌子也能打開房間畫面。
- * - 再右鍵打開房間畫面，經網路送出建立房間、加入三個 AI 與開始的操作，等發牌演出結束。
+ * - 再右鍵打開房間畫面，經網路送出建立房間、加入三個 AI 與開始的操作。開局後入座玩家的房間畫面自動關閉，再等發牌演出結束。
  * - 開局後的牌桌由之後的步驟沿用。
  * - 本機玩家不開自動操作，牌局停在等玩家操作，讓之後的步驟在同一局中進行。
  */
@@ -77,10 +77,11 @@ internal object AutotestTableStep : AutotestStep {
         context.screenshot("room-full")
         if (!context.tourRoomSettings()) return
 
+        if (!context.check("The room screen is still open before starting", (client.screen as? RoomScreen)?.tableId == tableId)) return
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Start(venueId))
         val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.GAME }
         if (!context.check("Started a game", started)) return
-        client.setScreen(null)
+        if (!context.check("Starting the game closes the seated player's room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen !is RoomScreen })) return
         if (!context.check("The deal finishes", context.ensureGameRunning())) return
         context.tableScreenshots("dealt")
     }

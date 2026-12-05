@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import net.minecraft.server.level.ServerPlayer
@@ -23,7 +24,8 @@ import kotlin.uuid.Uuid
  * @property serverHolder 查找目前連線玩家。
  * @property stateStore 提供當前已發布對局與自動操作狀態。
  * @property memberships 確認收件玩家仍屬於此桌，不清除他正在另一桌使用的狀態。
- * @property tableStateDelivery 送出前確認桌子來源仍有效的共同交付序列。
+ * @property tableStateDelivery 送出前確認桌子來源仍有效的共同交付序列，並記下收件連線供桌子移除通知使用。
+ * @property connections 玩家目前的連線。
  * @property moduleRegistry 解析規則支援的自動操作項目。
  * @property json 序列化網路訊息的設定。
  */
@@ -32,6 +34,7 @@ class AutomaticControlSnapshotPacketSender(
     private val stateStore: AuthoritativeStateStore,
     private val memberships: PlayerMembershipRepository,
     private val tableStateDelivery: TableStateDelivery,
+    private val connections: ObserverConnectionRegistry,
     private val moduleRegistry: MahjongModuleRegistry,
     private val json: NetworkJson,
 ) : AutomaticControlSnapshotSender {
@@ -77,7 +80,12 @@ class AutomaticControlSnapshotPacketSender(
                 }
                 PreparedControl(player, snapshot)
             },
-            send = { prepared -> MahjongChannels.automaticControlSnapshot.sendTo(prepared.player, json, prepared.snapshot) },
+            send = { prepared ->
+                val connection = connections.of(prepared.player) ?: return@prepareAndSend
+                tableStateDelivery.sendRecorded(ticket, connection) {
+                    MahjongChannels.automaticControlSnapshot.sendTo(prepared.player, json, prepared.snapshot)
+                }
+            },
         )
     }
 

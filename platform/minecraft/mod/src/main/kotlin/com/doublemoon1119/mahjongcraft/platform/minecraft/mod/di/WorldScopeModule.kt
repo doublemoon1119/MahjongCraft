@@ -75,8 +75,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateC
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResendRequester
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
+import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
@@ -202,7 +204,8 @@ val worldScopeModule: Module = module {
 
         scoped<PlayerMembershipRepositoryImpl>() bind PlayerMembershipRepository::class
 
-        scoped<ObserverSnapshotBroadcaster>() bind ObserverResendRequester::class
+        scoped<DefaultObserverViewProjector>() bind ObserverViewProjector::class
+        scoped<ObserverViewReplicator>() bind ObserverViewRequester::class
 
         scoped<RoomRepositoryImpl>() bind RoomRepository::class
         scoped<JoinExternalRoomParticipantUseCase>()

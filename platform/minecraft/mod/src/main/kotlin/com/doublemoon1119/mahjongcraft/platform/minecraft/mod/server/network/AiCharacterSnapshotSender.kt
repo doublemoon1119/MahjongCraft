@@ -56,24 +56,14 @@ class AiCharacterSnapshotSender internal constructor(
         deliveryRevision = 0L
     }
 
-    /**
-     * 與已授權房間／對局快照一起交付，不可用於未驗證的客戶端要求。
-     *
-     * @param player 同一交付點已驗證的收件者。
-     * @param tableId 同一快照已授權的桌子。
-     * @param expectedMatchId 同一內容準備時的場次。
-     * @param playerIds 同一內容的完整名冊。
-     */
-    override fun sendAuthorized(player: ServerPlayer, tableId: Uuid, expectedMatchId: Uuid?, playerIds: Set<Uuid>) {
+    override fun sendAuthorized(player: ServerPlayer, tableId: Uuid, source: Any): Boolean {
         check(player.server.isSameThread) { "Character delivery requires the server thread" }
-        val state = persistence.characterSnapshot() ?: return
+        val state = persistence.characterSnapshot() ?: return true
         val metadata = state.characters
         val game = state.authoritative.games[tableId]
         val room = state.authoritative.rooms[tableId]
-        if (game == null && room == null) return
-        if (game?.matchId != expectedMatchId) return
-        val roster = game?.tableState?.players?.map { it.id } ?: room?.playerIds.orEmpty()
-        if (roster.toSet() != playerIds) return
+        if ((game ?: room) !== source) return false
+        val playerIds = game?.tableState?.players?.mapTo(mutableSetOf()) { it.id } ?: room?.playerIds.orEmpty().toSet()
         val capturedPlayers = if (metadata == null) {
             emptyMap()
         } else if (game != null) {
@@ -93,7 +83,7 @@ class AiCharacterSnapshotSender internal constructor(
         }.toMap()
         val content = Sent(state.sessionId, game?.matchId, metadata != null, players, excluded, references)
         val key = player.connection to tableId
-        if (sent[key] == content) return
+        if (sent[key] == content) return true
         deliveryRevision = maxOf(deliveryRevision + 1L, state.revision)
         val snapshot = AiCharacterSyncSnapshot(
             sessionId = state.sessionId,
@@ -109,6 +99,15 @@ class AiCharacterSnapshotSender internal constructor(
         MahjongChannels.aiCharacterSnapshot.sendTo(player, json, snapshot.toPayload())
         if (sent.size >= MAX_SENT_ENTRIES && key !in sent) sent.remove(sent.keys.first())
         sent[key] = content
+        return true
+    }
+
+    override fun forget(player: ServerPlayer, tableId: Uuid) {
+        sent.remove(player.connection to tableId)
+    }
+
+    override fun forgetAll(player: ServerPlayer) {
+        sent.keys.removeAll { (connection, _) -> connection === player.connection }
     }
 
     /** 交付快取的容量限制。淘汰只會使之後重新同步，不影響授權。 */

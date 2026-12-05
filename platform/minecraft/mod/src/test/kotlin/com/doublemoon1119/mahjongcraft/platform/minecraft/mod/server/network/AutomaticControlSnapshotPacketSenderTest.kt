@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.MainOnlyDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.QueuedDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
@@ -109,6 +110,7 @@ class AutomaticControlSnapshotPacketSenderTest {
                 stateStore = store,
                 memberships = PlayerMembershipRepositoryImpl(),
                 tableStateDelivery = WorldRuntimeTestSupport.allocate(TableStateDelivery::class.java),
+                connections = ObserverConnectionRegistry(),
                 moduleRegistry = MahjongModuleRegistryImpl(),
                 json = bundledNetworkJson(),
             )

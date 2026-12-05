@@ -202,7 +202,7 @@ class WorldRuntimeLifecycle(
         services.tickWaiter.registerEvents(worldEvents)
         services.winCelebrationEffects.registerEvents(worldEvents)
         services.tileCollisionService.registerEvents(worldEvents)
-        services.observerBroadcast.registerEvents(worldEvents)
+        services.observerReplication.registerEvents(worldEvents)
         worldEvents.onServerStarted { server -> startWorld(runtime, server) }
         worldEvents.onServerStopping { stopWorld(runtime) }
         registerPlayerConnectionEvents(services, worldEvents)
@@ -268,7 +268,7 @@ class WorldRuntimeLifecycle(
         services.backgroundScope.startSession()
         if (mahjongAvailable) {
             services.advanceManager.startSession()
-            services.observerBroadcast.startSession()
+            services.observerReplication.startSession()
             services.committedFactsDispatcher.startSession(server)
             services.lobbyInfoLifecycle.startSession()
             services.aiCharacters.startSession(server)
@@ -321,7 +321,7 @@ class WorldRuntimeLifecycle(
                     // 才結算計時器並解除 persistence dirty listener，避免該次權威狀態變更在中途被取消而遺失。
                     // 各步驟共用時限，逾時時跳過後面的一般步驟；權威存檔的解除接線在最後的步驟另外執行。
                     StopStep("shutdown application scope") { services.appScope.shutdown() },
-                    StopStep("stop observer broadcast") { services.observerBroadcast.stopSession() },
+                    StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
                     StopStep("detach table locations") { services.tableLocationPersistence.detach() },

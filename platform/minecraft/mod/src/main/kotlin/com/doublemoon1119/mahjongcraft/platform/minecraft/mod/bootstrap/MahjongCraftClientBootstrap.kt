@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDomain
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDomain
@@ -299,19 +300,29 @@ class MahjongCraftClientBootstrap(
                 profileResolver.rememberServerName(id, entry.name)
             }
         }
-        MahjongChannels.roomUpdate.registerClientReceiver(json, stateStore::apply)
+        MahjongChannels.beginEpoch.registerClientReceiver(json) { payload ->
+            stateStore.beginEpoch(payload.epoch).forEach { tableId ->
+                characterState.remove(tableId)
+                automaticControlUpdateCoordinator.clearTable(tableId)
+            }
+        }
+        MahjongChannels.observerView.registerClientReceiver(json) { payload ->
+            if (!stateStore.apply(payload)) return@registerClientReceiver
+            val tableId = parseCanonicalUuid(payload.venueId)
+            if (payload.base == ObserverBaseDto.Hidden || payload.base == ObserverBaseDto.Vacant) characterState.remove(tableId)
+            if (payload.base !is ObserverBaseDto.Game) automaticControlUpdateCoordinator.clearTable(tableId)
+        }
         MahjongChannels.gameUpdate.registerClientReceiver(json) { payload ->
             val gameId = parseCanonicalUuid(payload.gameId)
-            stateStore.apply(payload)
             val action = payload.action.toDomain(networkRegistries)
-            val newSnapshot = stateStore.gameSnapshot(gameId) ?: return@registerClientReceiver
-            // 這個封包也會送給旁觀者（供其畫面同步用），對局結算的聊天訊息只該發給實際入座的玩家。
+            val newSnapshot = payload.snapshot.toDomain(networkRegistries)
+            // 這個封包也會送給旁觀者，對局結算的聊天訊息只該發給實際入座的玩家。
             val localPlayerId = Minecraft.getInstance().player?.uuid?.toKotlinUuid()
             if (newSnapshot.players.none { it.id == localPlayerId }) return@registerClientReceiver
             val message = buildMatchResultChatMessage(
                 action = action,
                 newSnapshot = newSnapshot,
-                aiPlayerIds = stateStore.gameAiPlayerIds(gameId),
+                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
                 module = moduleRegistry.getModule(newSnapshot.config),
                 playerDisplayName = { id, isAi -> playerNames.resolve(gameId, id.toString(), isAi) },
                 historyCommand = if (action is GameAction.MatchEnded) historyChatEntries.createCommand(payload.historyMatchId) else null,
@@ -328,13 +339,6 @@ class MahjongCraftClientBootstrap(
                 playerDisplayName = { id, isAi -> playerNames.resolve(parseCanonicalUuid(payload.gameId), id.toString(), isAi) },
             )
             Minecraft.getInstance().player?.sendSystemMessage(message)
-        }
-        MahjongChannels.roomSnapshot.registerClientReceiver(json) { payload ->
-            automaticControlUpdateCoordinator.clearTable(parseCanonicalUuid(payload.roomId))
-            stateStore.applyRoomSnapshot(
-                roomId = parseCanonicalUuid(payload.roomId),
-                snapshot = payload.snapshot.toDomain(networkRegistries),
-            )
         }
         MahjongChannels.tableOccupancy.registerClientReceiver(json) { payload ->
             stateStore.apply(payload)
@@ -364,12 +368,6 @@ class MahjongCraftClientBootstrap(
                 )
             }
         }
-        MahjongChannels.snapshotCleared.registerClientReceiver(json) { payload ->
-            characterState.remove(parseCanonicalUuid(payload.id))
-            val tableId = parseCanonicalUuid(payload.id)
-            stateStore.applySnapshotCleared(tableId)
-            automaticControlUpdateCoordinator.clearTable(tableId)
-        }
         MahjongChannels.tableSpaceObstruction.registerClientReceiver(json, tableSpaceObstructions::apply)
         MahjongChannels.tableRemoved.registerClientReceiver(json) { payload ->
             characterState.remove(parseCanonicalUuid(payload.tableId))
@@ -378,6 +376,8 @@ class MahjongCraftClientBootstrap(
             tableSpaceObstructions.clearTable(tableId)
             tileAppearanceResolver.clear(tableId)
             automaticControlUpdateCoordinator.clearTable(tableId)
+            decisionTimerStore.stop(tableId)
+            decisionPromptStore.stop(tableId)
             handTileLayoutController.removeTable(tableId)
             val client = Minecraft.getInstance()
             if (isShowingRoomForTable(client.screen, tableId)) {
@@ -385,15 +385,6 @@ class MahjongCraftClientBootstrap(
             }
         }
         MahjongChannels.privateHandOrder.registerClientReceiver(json, handTileLayoutController::receive)
-        MahjongChannels.gameSnapshot.registerClientReceiver(json) { payload ->
-            stateStore.applyGameSnapshot(
-                gameId = parseCanonicalUuid(payload.gameId),
-                snapshot = payload.snapshot.toDomain(networkRegistries),
-                revision = payload.revision,
-                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
-                handReadinessAnalysis = payload.handReadinessAnalysis,
-            )
-        }
         MahjongChannels.automaticControlSnapshot.registerClientReceiver(json) { snapshot ->
             if (snapshot == null) {
                 automaticControlUpdateCoordinator.clear()

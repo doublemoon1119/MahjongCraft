@@ -39,4 +39,16 @@ interface GameEventPublisher {
      * @param action 發生的動作內容。
      */
     suspend fun publishToAllObservers(gameId: Uuid, seatedPlayerIds: Collection<Uuid>, actorId: Uuid, action: GameAction)
+
+    /**
+     * 廣播 [GameAction.MatchEnded] 給這場對局的所有觀察者，收件人規則同 [publishToAllObservers]。
+     *
+     * 呼叫端提交終局後可能先掛起，期間場地可能換成另一場對局，因此帶上結束的場次；實作只發布仍是這一場的結束狀態。
+     *
+     * @param gameId 對局 Uuid。
+     * @param matchId 結束的場次。
+     * @param seatedPlayerIds 目前在場（座位上）的玩家 Uuid 清單。
+     * @param actorId 執行該動作的玩家 Uuid，語意同 [publish]。
+     */
+    suspend fun publishMatchEnded(gameId: Uuid, matchId: Uuid, seatedPlayerIds: Collection<Uuid>, actorId: Uuid)
 }

@@ -75,6 +75,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
@@ -194,6 +196,7 @@ import kotlin.uuid.toJavaUuid
  * @property gameActionSoundPresentationRegistry 動作聲音與宣告語音呈現註冊表。
  * @property roundResultSender 在和牌或流局結算當下把前後分數與名次送給入座的真人玩家。
  * @property privateHandOrderSender 把本人手牌排列的時間軸項目送給入座的真人玩家，與牌張動作同時生效。
+ * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源送出。
  * @property scope 承接世界／方塊狀態查詢需要切回伺服器主執行緒的呈現工作。呈現可以捨棄，關服時直接取消。
  * @property dispatchers 切回伺服器主執行緒用的 dispatcher。
  * @property worldTickWaiter 等待指定世界時間的工具。
@@ -235,6 +238,7 @@ class ServerThreadGamePresentationPublisher(
     private val gameActionSoundPresentationRegistry: GameActionSoundPresentationRegistry,
     private val roundResultSender: RoundResultSender,
     private val privateHandOrderSender: PrivateHandOrderSender,
+    private val tableStateDelivery: TableStateDelivery,
     private val scope: SessionBackgroundScope,
     private val dispatchers: CoroutineDispatchers,
     private val worldTickWaiter: WorldTickWaiter,
@@ -366,8 +370,9 @@ class ServerThreadGamePresentationPublisher(
                 )
             },
         )
+        val ticket = tableStateDelivery.capture(gameId)
         ownership.launch(gameId, matchId, "publishExhaustiveDrawSettlement", blocksTable = true) { game ->
-            roundResultSender.sendDraw(game, request)
+            ticket?.let { roundResultSender.sendDraw(it, game, request) }
             val resolved = resolveTableContext(gameId, "publishExhaustiveDrawSettlement") ?: return@launch
             val tableState = game.tableState
             val stageInputs = exhaustiveDrawSettlementStageInputs(
@@ -733,6 +738,7 @@ class ServerThreadGamePresentationPublisher(
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishTableSteps)", gameId)
             return
         }
+        val ticket = tableStateDelivery.capture(gameId)
         ownership.launch(gameId, matchId, "publishTableSteps", blocksTable = true) {
             ownership.drainOpeningRegistrations(gameId)
             ownership.initialDealFor(gameId, matchId)?.join()
@@ -743,7 +749,7 @@ class ServerThreadGamePresentationPublisher(
                 b = resolved.tableState.presentationBusyUntilGameTime,
                 c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
             )
-            steps.forEach { step -> cursor = presentStep(gameId, matchId, resolved, step, cursor) }
+            steps.forEach { step -> cursor = presentStep(gameId, matchId, ticket, resolved, step, cursor) }
             resolved.tableState.extendPresentationUntil(cursor)
         }
     }
@@ -753,12 +759,20 @@ class ServerThreadGamePresentationPublisher(
      *
      * @param gameId 桌子識別碼。
      * @param matchId 步驟所屬場次。
+     * @param ticket 排定這些步驟時的桌子來源。沒有來源時不送手牌排列。
      * @param resolved 已解析的桌子與世界。
      * @param step 要呈現的步驟。
      * @param startGameTime 這一步開始的遊戲時間。
      * @return 這一步結束的遊戲時間。
      */
-    private fun presentStep(gameId: Uuid, matchId: Uuid, resolved: ResolvedTableContext, step: TableStep, startGameTime: Long): Long {
+    private fun presentStep(
+        gameId: Uuid,
+        matchId: Uuid,
+        ticket: TableStateTicket?,
+        resolved: ResolvedTableContext,
+        step: TableStep,
+        startGameTime: Long,
+    ): Long {
         val state = step.tableState
         val presented = presentedTable(gameId, matchId)
         val previous = presented?.let { it.arrangement ?: arrange(resolved, it.tableState, emptyList(), roundWallReach(it.tableState)) }
@@ -782,15 +796,17 @@ class ServerThreadGamePresentationPublisher(
             tile.assignToTable(gameId)
             TileAnimationSteps.schedule(tile, tileSteps.getValue(motion.tileId))
         }
-        privateHandOrderSender.sendStep(
-            tableId = gameId,
-            before = presented?.tableState,
-            beforeArrangement = previous,
-            after = state,
-            afterArrangement = arrangement,
-            departAt = startGameTime + phaseStarts.getValue(TileMotionPhase.DEPART),
-            makeRoomAt = startGameTime + phaseStarts.getValue(TileMotionPhase.MAKE_ROOM),
-        )
+        if (ticket != null) {
+            privateHandOrderSender.sendStep(
+                ticket = ticket,
+                before = presented?.tableState,
+                beforeArrangement = previous,
+                after = state,
+                afterArrangement = arrangement,
+                departAt = startGameTime + phaseStarts.getValue(TileMotionPhase.DEPART),
+                makeRoomAt = startGameTime + phaseStarts.getValue(TileMotionPhase.MAKE_ROOM),
+            )
+        }
         var endGameTime = startGameTime + TableStepMotionPlanner.stepDurationTicks(motions)
         // 牌牆依規則重排與摸牌同一段開始，例如補牌後把牌補回王牌區。
         val arrivalStart = startGameTime + phaseStarts.getValue(TileMotionPhase.ARRIVE)
@@ -1049,6 +1065,7 @@ class ServerThreadGamePresentationPublisher(
      * 更新。之後同一場的步驟從 [tableState] 接續比較，並等這次發牌排定後才開始。
      *
      * - 以開局註冊執行，捕捉同批開局的 ticket、牌牆落地時長與牌牆開始時間。沒有實體牌牆時這是新開局的第一段註冊。
+     * - 手牌排列使用的桌子來源在排入時捕捉，不在註冊執行時重新讀取。
      * - 等待牌牆開始時間之後，場地已換場或同批開局失效時停止。
      */
     override fun publishInitialDeal(
@@ -1063,9 +1080,10 @@ class ServerThreadGamePresentationPublisher(
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishInitialDeal)", gameId)
             return
         }
+        val ticket = tableStateDelivery.capture(gameId)
         ownership.registerOpening(gameId, matchId, "publishInitialDeal") {
             beginMatchIfNew(gameId, matchId)
-            registerInitialDeal(gameId, matchId, tableState, handTileIdsBySeatIndex, dealBatchSizes, openingDiceCounts)
+            registerInitialDeal(gameId, matchId, ticket, tableState, handTileIdsBySeatIndex, dealBatchSizes, openingDiceCounts)
         }
     }
 
@@ -1074,6 +1092,7 @@ class ServerThreadGamePresentationPublisher(
      *
      * @param gameId 桌子識別碼。
      * @param matchId 發牌所屬場次。
+     * @param ticket 發牌排入時捕捉的桌子來源，手牌排列以它送出。排入時沒有有效來源為 null。
      * @param tableState 發牌完成後的桌況。
      * @param handTileIdsBySeatIndex 各座位依發牌順序的手牌。
      * @param dealBatchSizes 每輪發牌的張數。
@@ -1082,6 +1101,7 @@ class ServerThreadGamePresentationPublisher(
     private fun registerInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
+        ticket: TableStateTicket?,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
@@ -1145,12 +1165,14 @@ class ServerThreadGamePresentationPublisher(
                 }
             }
             val totalTurnCount = dealBatchSizes.size * tableState.players.size
-            privateHandOrderSender.sendDeal(
-                tableId = gameId,
-                state = tableState,
-                dealStartAt = resolved.world.gameTime,
-                flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount),
-            )
+            if (ticket != null) {
+                privateHandOrderSender.sendDeal(
+                    ticket = ticket,
+                    state = tableState,
+                    dealStartAt = resolved.world.gameTime,
+                    flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount),
+                )
+            }
             val handFlipEndGameTime = resolved.world.gameTime + presentation.extraLeadDelayTicks +
                 MahjongTileTableLayout.dealAnimationTicks(totalTurnCount)
             if (opening != null && result != MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND) {
@@ -1300,7 +1322,7 @@ class ServerThreadGamePresentationPublisher(
             matchId = matchId,
             operation = "publishWinSettlement",
             blocksTable = true,
-            onOwned = { game -> roundResultSender.sendWin(game, request, roundContinues = false) },
+            onOwned = { ticket, game -> roundResultSender.sendWin(ticket, game, request, roundContinues = false) },
         ) { resolved, state, startAt ->
             runSettlement(gameId, resolved, state, request, startAt)?.also { resolved.tableState.extendPresentationUntil(it) }
         }
@@ -1330,7 +1352,7 @@ class ServerThreadGamePresentationPublisher(
             matchId = matchId,
             operation = "publishWinPresentation",
             blocksTable = blocksTable,
-            onOwned = { game -> roundResultSender.sendWin(game, request.settlement, request.roundContinues) },
+            onOwned = { ticket, game -> roundResultSender.sendWin(ticket, game, request.settlement, request.roundContinues) },
         ) { resolved, state, startAt ->
             var cursor = startAt
             val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, cursor)
@@ -1361,7 +1383,7 @@ class ServerThreadGamePresentationPublisher(
      * @param matchId 演出所屬場次。
      * @param operation 診斷記錄與忙碌標記使用的操作名稱。
      * @param blocksTable 是否在工作排程至完成期間阻止整桌操作。
-     * @param onOwned 確認是這一場之後、解析桌子之前執行，例如送出結算結果。
+     * @param onOwned 確認是這一場之後、解析桌子之前執行，例如送出結算結果。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
      * @param block 接收桌子情境、確認過的桌況與最早開始時間的呈現工作。回傳值不由此函式使用。
      */
     private fun publish(
@@ -1369,16 +1391,17 @@ class ServerThreadGamePresentationPublisher(
         matchId: Uuid,
         operation: String,
         blocksTable: Boolean,
-        onOwned: (Game) -> Unit = {},
+        onOwned: (TableStateTicket, Game) -> Unit = { _, _ -> },
         block: (ResolvedTableContext, TableState, Long) -> Long?,
     ) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: {})", gameId, operation)
             return
         }
+        val ticket = tableStateDelivery.capture(gameId)
         ownership.launch(gameId, matchId, operation, blocksTable) { game ->
             try {
-                onOwned(game)
+                ticket?.let { onOwned(it, game) }
                 val resolved = resolveTableContext(gameId, operation) ?: return@launch
                 val startAt = maxOf(
                     a = resolved.world.gameTime,

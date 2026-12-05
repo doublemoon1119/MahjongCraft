@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublish
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
-import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionReporter
@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjectionFailureListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
@@ -100,14 +101,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverSnapshotPacketSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PrivateHandOrderSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.RoundResultSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.GameConfigTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ChunkTrackingObserverAudienceSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverSnapshotBroadcastService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.LoggingObserverViewProjectionFailureListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverViewReplicationService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
@@ -122,6 +126,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ReachableMahjongTableResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.TableOccupancyReplies
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
@@ -303,7 +308,7 @@ val modServerModule = module {
         scoped<StressTestHistorySource>()
 
         scoped<AutomaticControlSnapshotPacketSender>() bind AutomaticControlSnapshotSender::class
-        scoped<ObserverSnapshotPacketSender>() bind ObserverSnapshotSender::class
+        scoped<ObserverViewPacketSender>() bind ObserverViewSender::class
         scoped<PlayerIdentitySender>()
         scoped<RoundResultSender>()
         scoped<PrivateHandOrderSender>()
@@ -312,7 +317,10 @@ val modServerModule = module {
         scoped<PlayerFeedbackPublisher>() bind MinecraftPlayerFeedbackPublisher::class
 
         scoped<ChunkTrackingObserverAudienceSource>() bind ObserverAudienceSource::class
-        scoped<ObserverSnapshotBroadcastService>()
+        scoped<ObserverViewReplicationService>()
+        scoped<LoggingObserverViewProjectionFailureListener>() bind ObserverViewProjectionFailureListener::class
+        scoped<ObserverConnectionRegistry>()
+        scoped<TableInteractionHolders>()
 
         scoped<AuthoritativeStatePersistence>()
         scoped<MahjongDataStatus>()
@@ -327,6 +335,7 @@ val modServerModule = module {
         scoped<MahjongLobbyInfoPresenter>()
         scoped<RoomCommand>()
         scoped<MahjongTableRoomService>()
+        scoped<TableOccupancyReplies>()
         scoped<ReachableMahjongTableResolver>()
         scoped<RoomMemberCandidateResolver>()
 

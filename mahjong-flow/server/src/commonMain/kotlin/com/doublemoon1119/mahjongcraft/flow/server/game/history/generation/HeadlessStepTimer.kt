@@ -168,6 +168,8 @@ internal class TimedVisibilityPolicy(
 ) : GameVisibilityPolicy {
     override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot = measured { delegate.snapshotFor(game, observerId) }
 
+    override fun publicSnapshotFor(game: Game): TableStateSnapshot = measured { delegate.publicSnapshotFor(game) }
+
     override fun ruleDecisionSnapshotFor(game: Game, observerId: Uuid): RuleDecisionSnapshot? = measured { delegate.ruleDecisionSnapshotFor(game, observerId) }
 
     override fun tileFacesFor(game: Game, observerId: Uuid, tileIds: Collection<Uuid>): Map<Uuid, TileFaceView> = delegate.tileFacesFor(game, observerId, tileIds)

@@ -41,7 +41,7 @@ import kotlin.uuid.Uuid
 
 /** [OrphanedTableCleanupService] 的政策、衍生狀態與 revision 測試。 */
 class OrphanedTableCleanupServiceTest {
-    /** REMOVE_ALL 應移除 Room、membership、observer snapshot 與位置。 */
+    /** REMOVE_ALL 應移除 Room、membership、observer snapshot 與位置；移除通知只給追蹤者與房間中的真人。 */
     @Test
     fun `test remove all clears room and derived state`() = runTest {
         val fixture = Fixture(OrphanedTablePolicy.REMOVE_ALL)
@@ -69,8 +69,9 @@ class OrphanedTableCleanupServiceTest {
         assertNull(fixture.roomSnapshots.getSnapshot(fixture.tableId, observerId))
         assertNull(fixture.locations.get(fixture.tableId))
         assertEquals(
-            expected = setOf(trackingObserverId, playerId, observerId),
+            expected = setOf(trackingObserverId, playerId),
             actual = fixture.removalNotifier.completedObserverIds.single(),
+            message = "only trackers and the removed room's humans are notified; a cached snapshot observer is not",
         )
     }
 
@@ -218,9 +219,9 @@ class OrphanedTableCleanupServiceTest {
         assertEquals(OrphanedTableCleanupResult.REMOVED_ROOM, result)
     }
 
-    /** 清理進行中對局時，應一次通知追蹤者、快照觀察者與座位玩家。 */
+    /** 清理進行中對局時，一次通知追蹤者與座位上的真人；只留有快照的觀察者不在其中。 */
     @Test
-    fun `test removal notification includes tracking snapshots and players`() = runTest {
+    fun `test removal notification includes trackers and seated humans but not snapshot observers`() = runTest {
         val fixture = Fixture(OrphanedTablePolicy.REMOVE_ALL)
         val player = FakeMahjongPlayerFactory.create()
         val cachedRoomObserver = Uuid.random()
@@ -244,7 +245,7 @@ class OrphanedTableCleanupServiceTest {
         assertEquals(OrphanedTableCleanupResult.REMOVED_GAME, result)
         assertEquals(1, fixture.removalNotifier.completed.size)
         assertEquals(
-            expected = setOf(trackingObserver, cachedRoomObserver, cachedGameObserver, player.id),
+            expected = setOf(trackingObserver, player.id),
             actual = fixture.removalNotifier.completedObserverIds.single(),
         )
     }

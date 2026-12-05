@@ -62,6 +62,14 @@ class PlayerReplyTarget internal constructor(
      */
     suspend fun send(send: (ServerPlayer) -> Unit): Boolean = withContext(gate.mainDispatcher) { sendIfCurrent(send) }
 
+    /**
+     * 判斷請求是否來自指定的連線。
+     *
+     * @param connection 要比對的原生連線處理器。
+     * @return 是同一個連線處理器時為 `true`。
+     */
+    internal fun isFrom(connection: ServerGamePacketListenerImpl): Boolean = listener === connection
+
     /** 是否已經在主執行緒開始過 [sendOnce]。只在伺服器主執行緒讀寫。 */
     private var onceAttempted = false
 

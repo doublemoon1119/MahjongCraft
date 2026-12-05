@@ -2,16 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdateEventDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdatePayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.LeaveReasonDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
@@ -21,116 +16,159 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaId
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreaSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證客戶端依桌子識別碼隔離快照，並正確更新玩家分析與公開牌面索引。 */
+/** 驗證客戶端依同步輪次與桌子識別碼保存視圖，並正確更新占用、存取世代、手牌分析與公開牌面索引。 */
 class ClientMahjongStateStoreTest {
-
     /** 登記內建規則的網路轉換集合。 */
-    private val registries: NetworkDtoRegistries = DefaultNetworkDtoRegistries().apply {
-        registerBundledNetworkDtos()
-    }
+    private val registries: NetworkDtoRegistries = bundledClientRegistries()
 
-    /** 驗證另一桌的對局更新不會覆蓋已保存的房間狀態。 */
+    /** 另一桌的對局視圖不會改動已保存的占用。 */
     @Test
-    fun `a game update for table B does not touch table A's already-stored lobby state`() {
-        val store = ClientMahjongStateStore(registries)
+    fun `a game view for table B does not touch table A's occupancy`() {
+        val store = syncedStore()
         val tableAId = Uuid.random()
-        val tableBId = Uuid.random()
-
-        val occupancyA = TableOccupancyPayloadDto(tableId = tableAId.toString(), occupancy = TableOccupancyDto.ROOM, roomSnapshot = null, playingPlayerIds = emptyList(), playingAiPlayerIds = emptyList(), playingGameConfig = null, dimensionId = null, tableX = null, tableY = null, tableZ = null)
+        val occupancyA = occupancy(tableAId, TableOccupancyDto.ROOM)
         store.apply(occupancyA)
+        val snapshotB = gameSnapshot(Uuid.random())
 
-        val playerB = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val snapshotB = FakeTableStateFactory.create(id = tableBId, players = listOf(playerB), config = RiichiRuleConfig())
-            .toSnapshot(visibleHandPlayerIds = emptySet())
-        val gameUpdateB = GameUpdatePayloadDto(
-            gameId = tableBId.toString(),
-            actorId = playerB.id.toString(),
-            action = GameAction.Draw.toDto(registries),
-            snapshot = snapshotB.toDto(registries),
-            revision = 1L,
-            aiPlayerIds = emptyList(),
-            historyMatchId = null,
-        )
-        store.apply(gameUpdateB)
+        assertTrue(store.applyGameView(snapshotB, revision = 1L, registries = registries))
 
-        assertEquals(occupancyA, store.tableOccupancy(tableAId), "Table B's game update must not affect table A's lobby state")
-        assertEquals(snapshotB, store.gameSnapshot(tableBId))
+        assertEquals(occupancyA, store.tableOccupancy(tableAId))
+        assertEquals(snapshotB, store.gameSnapshot(snapshotB.id))
         assertNull(store.gameSnapshot(tableAId))
     }
 
-    /** 真正移除桌子時，該桌的占用、快照與 managed tile 索引會一併移除，不留下 VACANT 假狀態。 */
+    /** 還沒開始同步輪次時不接受視圖；輪次不符的視圖直接丟棄。 */
+    @Test
+    fun `views outside the current epoch are ignored`() {
+        val store = ClientMahjongStateStore(registries)
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+        val payload = ObserverViewPayloadDto(room.id.toString(), epoch = 3L, base = ObserverBaseDto.Room(room.toDto(registries)))
+
+        assertFalse(store.apply(payload))
+        store.beginEpoch(2L)
+        assertFalse(store.apply(payload))
+        assertNull(store.roomSnapshot(room.id))
+
+        store.beginEpoch(3L)
+        assertTrue(store.apply(payload))
+        assertEquals(room, store.roomSnapshot(room.id))
+    }
+
+    /** 不大於目前輪次的輪次不清掉內容、不讓畫面失效，也不改變接受的輪次。 */
+    @Test
+    fun `an epoch that is not newer changes nothing`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+        store.applyRoomView(room, registries)
+        val generation = store.accessGeneration(room.id)
+
+        assertEquals(emptySet(), store.beginEpoch(TEST_EPOCH))
+        assertEquals(emptySet(), store.beginEpoch(TEST_EPOCH - 1))
+
+        assertEquals(room, store.roomSnapshot(room.id))
+        assertEquals(generation, store.accessGeneration(room.id))
+        assertEquals(TEST_EPOCH, store.currentEpoch)
+    }
+
+    /** 開始新的同步輪次時清掉所有桌子，讓它們的畫面失效，並回報清掉的桌子。 */
+    @Test
+    fun `a new epoch clears every table and invalidates their screens`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+        val game = gameSnapshot(Uuid.random())
+        store.applyRoomView(room, registries)
+        store.applyGameView(game, revision = 1L, registries = registries)
+        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        val roomGeneration = store.accessGeneration(room.id)
+        val gameGeneration = store.accessGeneration(game.id)
+
+        assertEquals(setOf(room.id, game.id), store.beginEpoch(TEST_EPOCH + 1))
+
+        assertNull(store.roomSnapshot(room.id))
+        assertNull(store.tableOccupancy(room.id))
+        assertNull(store.gameSnapshot(game.id))
+        assertNotEquals(roomGeneration, store.accessGeneration(room.id))
+        assertNotEquals(gameGeneration, store.accessGeneration(game.id))
+    }
+
+    /** 看不到的視圖移除桌子的內容與占用，並讓畫面失效。 */
+    @Test
+    fun `a hidden view removes the table and invalidates its screens`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = false)
+        store.applyRoomView(room, registries)
+        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        val generation = store.accessGeneration(room.id)
+
+        assertTrue(store.applyView(room.id, ObserverBaseDto.Hidden))
+
+        assertNull(store.roomSnapshot(room.id))
+        assertNull(store.tableOccupancy(room.id))
+        assertNotEquals(generation, store.accessGeneration(room.id))
+    }
+
+    /** 真正移除桌子時，該桌的占用、快照與牌面索引一併移除，畫面也失效。 */
     @Test
     fun `removing a table deletes its complete client state`() {
-        val store = ClientMahjongStateStore(registries)
+        val store = syncedStore()
         val tableId = Uuid.random()
         val tile = IdentifiedTile(Uuid.random(), Tile.Honor.North)
         val player = FakeMahjongPlayerFactory.create(hand = Hand(lastDrawn = tile), discardPile = RiichiDiscardPile())
         val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
             .copy(publicTileEvidenceIds = setOf(tile.id))
             .toSnapshot(visibleHandPlayerIds = setOf(player.id))
-        store.apply(TableOccupancyPayloadDto(tableId.toString(), TableOccupancyDto.GAME, null, listOf(player.id.toString()), emptyList(), null, null, null, null, null))
-        store.applyGameSnapshot(tableId, snapshot, revision = 1L, aiPlayerIds = emptySet())
+        store.apply(occupancy(tableId, TableOccupancyDto.GAME))
+        store.applyGameView(snapshot, revision = 1L, registries = registries)
+        val generation = store.accessGeneration(tableId)
 
         store.removeTable(tableId)
 
         assertNull(store.tableOccupancy(tableId))
         assertNull(store.gameSnapshot(tableId))
         assertNull(store.findManagedTileSnapshot(tableId, tile.id))
+        assertNotEquals(generation, store.accessGeneration(tableId))
     }
 
-    /** 遊戲更新附帶的 AI 玩家清單會跟著快照一起保存，下一次更新會整份取代。 */
+    /** 對局視圖附帶的 AI 玩家清單跟著快照一起保存，下一份視圖整份取代。 */
     @Test
-    fun `game updates store and replace the ai player list alongside the snapshot`() {
-        val store = ClientMahjongStateStore(registries)
-        val tableId = Uuid.random()
+    fun `game views store and replace the ai player list alongside the snapshot`() {
+        val store = syncedStore()
         val human = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
         val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(human, ai), config = RiichiRuleConfig())
+        val snapshot = FakeTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
 
-        store.apply(
-            payload = GameUpdatePayloadDto(
-                gameId = tableId.toString(),
-                actorId = human.id.toString(),
-                action = GameAction.Draw.toDto(registries),
-                snapshot = snapshot.toDto(registries),
-                revision = 1L,
-                aiPlayerIds = listOf(ai.id.toString()),
-                historyMatchId = null,
-            ),
-        )
-        assertEquals(setOf(ai.id), store.gameAiPlayerIds(tableId))
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = setOf(ai.id))
+        assertEquals(setOf(ai.id), store.gameAiPlayerIds(snapshot.id))
 
-        store.applyGameSnapshot(tableId, snapshot, revision = 1L, aiPlayerIds = emptySet())
-        assertEquals(emptySet(), store.gameAiPlayerIds(tableId))
+        store.applyGameView(snapshot, revision = 1L, registries = registries)
+        assertEquals(emptySet(), store.gameAiPlayerIds(snapshot.id))
     }
 
-    /** 驗證座位查詢只回傳玩家參與的桌子，不包含僅收到旁觀快照的桌子。 */
+    /** 座位查詢只回傳玩家參與的桌子，不包含只收到旁觀內容的桌子。 */
     @Test
     fun `findTableWhereSeated only matches the table the local player is actually a member of`() {
-        val store = ClientMahjongStateStore(registries)
+        val store = syncedStore()
         val localPlayerId = Uuid.random()
         val seatedTableId = Uuid.random()
-        val spectatedTableId = Uuid.random()
-
-        store.applyRoomSnapshot(
-            roomId = seatedTableId,
+        store.applyRoomView(
             snapshot = RoomSnapshot(
                 id = seatedTableId,
                 hostId = localPlayerId,
@@ -142,125 +180,220 @@ class ClientMahjongStateStoreTest {
                 isHost = true,
                 isInRoom = true,
             ),
+            registries = registries,
         )
-        val otherPlayer = FakeMahjongPlayerFactory.create()
-        store.applyGameSnapshot(
-            gameId = spectatedTableId,
-            snapshot = FakeTableStateFactory.create(id = spectatedTableId, players = listOf(otherPlayer), config = RiichiRuleConfig())
-                .toSnapshot(visibleHandPlayerIds = emptySet()),
-            revision = 1L,
-            aiPlayerIds = emptySet(),
-        )
+        store.applyGameView(gameSnapshot(Uuid.random()), revision = 1L, registries = registries)
 
         assertEquals(seatedTableId, store.findTableWhereSeated(localPlayerId))
     }
 
-    /**
-     * 解散事件附帶的是解散前的快照。保存它會讓畫面退回解散前的內容，因此這個事件必須清除已存的房間
-     * 資料並把大廳狀態標為空桌。
-     */
+    /** 視圖只更新已保存的占用，不會自行建立占用；占用只由占用回覆建立。 */
     @Test
-    fun `a dissolved leave event clears the stored room instead of storing its stale snapshot`() {
-        val store = ClientMahjongStateStore(registries)
-        val tableId = Uuid.random()
-        val hostId = Uuid.random()
-        val memberId = Uuid.random()
-        val snapshot = RoomSnapshot(
-            id = tableId,
-            hostId = hostId,
-            gameConfig = GameConfig(RiichiRuleConfig()),
-            playerIds = listOf(hostId, memberId),
-            readyPlayerIds = emptyList(),
-            aiPlayerIds = emptyList(),
-            canStart = false,
-            isHost = false,
-            isInRoom = true,
-        )
-        store.apply(TableOccupancyPayloadDto(tableId.toString(), TableOccupancyDto.ROOM, snapshot.toDto(registries), playingPlayerIds = emptyList(), playingAiPlayerIds = emptyList(), playingGameConfig = null, dimensionId = null, tableX = null, tableY = null, tableZ = null))
-        store.applyRoomSnapshot(tableId, snapshot)
+    fun `views update an existing occupancy but never create one`() {
+        val store = syncedStore()
+        val withOccupancy = roomSnapshot(Uuid.random(), isInRoom = true)
+        val withoutOccupancy = roomSnapshot(Uuid.random(), isInRoom = true)
+        store.apply(occupancy(withOccupancy.id, TableOccupancyDto.VACANT))
 
-        store.apply(
-            payload = RoomUpdatePayloadDto(
-                roomId = tableId.toString(),
-                event = RoomUpdateEventDto.Leave(memberId.toString(), LeaveReasonDto.Dissolved),
-                snapshot = snapshot.toDto(registries),
-            ),
-        )
+        store.applyRoomView(withOccupancy, registries)
+        store.applyRoomView(withoutOccupancy, registries)
 
-        assertNull(store.roomSnapshot(tableId))
-        assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(tableId)?.occupancy)
+        assertEquals(TableOccupancyDto.ROOM, store.tableOccupancy(withOccupancy.id)?.occupancy)
+        assertNull(store.tableOccupancy(withoutOccupancy.id))
+        assertEquals(withoutOccupancy, store.roomSnapshot(withoutOccupancy.id))
     }
 
-    /** 房間已更新事件與其他房間事件一樣保存快照、切回房間並清除同桌的舊對局內容。 */
+    /** 對局視圖把占用改成對局中，並帶入在場玩家、AI 與這一場的設定。 */
     @Test
-    fun `a room updated event stores the room and clears the old game`() {
-        val store = ClientMahjongStateStore(registries)
+    fun `a game view marks the occupancy as playing with its roster and config`() {
+        val store = syncedStore()
+        val human = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
+        val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
+        val snapshot = FakeTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+        store.apply(occupancy(snapshot.id, TableOccupancyDto.ROOM))
+        store.applyRoomView(roomSnapshot(snapshot.id, isInRoom = true), registries)
+
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = setOf(ai.id))
+
+        val table = assertNotNull(store.tableOccupancy(snapshot.id))
+        assertEquals(TableOccupancyDto.GAME, table.occupancy)
+        assertEquals(listOf(human.id.toString(), ai.id.toString()), table.playingPlayerIds)
+        assertEquals(listOf(ai.id.toString()), table.playingAiPlayerIds)
+        assertNotNull(table.playingGameConfig)
+        assertNull(store.roomSnapshot(snapshot.id))
+    }
+
+    /** 房間視圖取代同桌的舊對局，占用改回房間並清掉對局中的欄位。 */
+    @Test
+    fun `a room view replaces the old game`() {
+        val store = syncedStore()
+        val game = gameSnapshot(Uuid.random())
+        store.apply(occupancy(game.id, TableOccupancyDto.GAME))
+        store.applyGameView(game, revision = 1L, registries = registries, handReadinessAnalysis = analysisA)
+        val room = roomSnapshot(game.id, isInRoom = true)
+
+        store.applyRoomView(room, registries)
+
+        assertEquals(room, store.roomSnapshot(game.id))
+        assertNull(store.gameSnapshot(game.id))
+        assertNull(store.handReadinessAnalysis(game.id))
+        assertNull(store.matchId(game.id))
+        val table = assertNotNull(store.tableOccupancy(game.id))
+        assertEquals(TableOccupancyDto.ROOM, table.occupancy)
+        assertEquals(emptyList(), table.playingPlayerIds)
+        assertNull(table.playingGameConfig)
+    }
+
+    /** 空桌視圖清掉房間與對局，已保存的占用改為空桌。 */
+    @Test
+    fun `a vacant view clears the room and marks the occupancy vacant`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        store.applyRoomView(room, registries)
+
+        store.applyView(room.id, ObserverBaseDto.Vacant)
+
+        assertNull(store.roomSnapshot(room.id))
+        assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(room.id)?.occupancy)
+    }
+
+    /** 占用回覆只更新占用，不改動視圖保存的房間內容。 */
+    @Test
+    fun `an occupancy reply keeps the room content from the view`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = false)
+        store.applyRoomView(room, registries)
+
+        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+
+        assertEquals(room, store.roomSnapshot(room.id))
+        assertEquals(TableOccupancyDto.ROOM, store.tableOccupancy(room.id)?.occupancy)
+    }
+
+    /** 對局視圖記下場次；回到房間後清除。 */
+    @Test
+    fun `the match id follows the game view`() {
+        val store = syncedStore()
+        val game = gameSnapshot(Uuid.random())
+        val matchId = Uuid.random()
+
+        store.applyGameView(game, revision = 1L, registries = registries, matchId = matchId)
+        assertEquals(matchId, store.matchId(game.id))
+
+        store.applyRoomView(roomSnapshot(game.id, isInRoom = true), registries)
+        assertNull(store.matchId(game.id))
+    }
+
+    /** 同一輪次的視圖依送出順序抵達，最後收到的對局視圖整份取代，即使版本比較小，例如新一場從頭計算版本。 */
+    @Test
+    fun `the latest game view replaces the snapshot even with a smaller revision`() {
+        val store = syncedStore()
         val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-        val snapshot = roomSnapshot(table.id, isInRoom = true)
+        store.applyGameView(table.afterOwnDraw, revision = 5L, registries = registries, handReadinessAnalysis = analysisB)
 
-        store.apply(RoomUpdatePayloadDto(roomId = table.id.toString(), event = RoomUpdateEventDto.Updated, snapshot = snapshot.toDto(registries)))
+        assertTrue(store.applyGameView(table.before, revision = 1L, registries = registries, handReadinessAnalysis = analysisA))
 
-        assertEquals(snapshot, store.roomSnapshot(table.id))
-        assertNull(store.gameSnapshot(table.id))
+        assertEquals(table.before, store.gameSnapshot(table.id))
+        assertEquals(analysisA, store.handReadinessAnalysis(table.id))
     }
 
-    /** 離開者收到的最後房間內容照常保存，顯示自己已不在房內的房間。 */
+    /** 手牌分析隨對局視圖整份取代：新視圖帶新分析，不帶分析時清除。 */
     @Test
-    fun `a departed member keeps the room view as a non-member`() {
-        val store = ClientMahjongStateStore(registries)
-        val tableId = Uuid.random()
-        val snapshot = roomSnapshot(tableId, isInRoom = false)
-        store.apply(occupancy(tableId, TableOccupancyDto.ROOM, roomSnapshot(tableId, isInRoom = true)))
+    fun `hand analysis follows the latest game view`() {
+        val store = syncedStore()
+        val table = AnalysisTable()
+        store.applyGameView(table.before, revision = 1L, registries = registries, handReadinessAnalysis = analysisA)
+        assertEquals(analysisA, store.handReadinessAnalysis(table.id))
 
-        store.apply(
-            payload = RoomUpdatePayloadDto(
-                roomId = tableId.toString(),
-                event = RoomUpdateEventDto.Leave(Uuid.random().toString(), LeaveReasonDto.Voluntary),
-                snapshot = snapshot.toDto(registries),
-            ),
+        store.applyGameView(table.afterOwnDraw, revision = 2L, registries = registries, handReadinessAnalysis = analysisB)
+        assertEquals(analysisB, store.handReadinessAnalysis(table.id))
+
+        store.applyGameView(table.afterOwnDraw, revision = 2L, registries = registries)
+        assertNull(store.handReadinessAnalysis(table.id))
+    }
+
+    /** 離開伺服器後清掉所有桌子並讓畫面失效，之後要等新的同步輪次才接受視圖。 */
+    @Test
+    fun `clearing drops every table and waits for a new epoch`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+        store.applyRoomView(room, registries)
+        val generation = store.accessGeneration(room.id)
+
+        store.clear()
+
+        assertNull(store.roomSnapshot(room.id))
+        assertNotEquals(generation, store.accessGeneration(room.id))
+        assertNull(store.currentEpoch)
+        assertFalse(store.apply(ObserverViewPayloadDto(room.id.toString(), TEST_EPOCH, ObserverBaseDto.Room(room.toDto(registries)))))
+    }
+
+    /** 移出手牌、公開擺在桌上的牌也查得到牌面，不會畫成未知牌。 */
+    @Test
+    fun `managed tile index resolves set aside tiles`() {
+        val store = syncedStore()
+        val north = IdentifiedTile(Uuid.random(), Tile.Honor.North)
+        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()).copy(
+            tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)),
         )
+        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
 
-        assertEquals(false, store.roomSnapshot(tableId)?.isInRoom)
-        assertEquals(TableOccupancyDto.ROOM, store.tableOccupancy(tableId)?.occupancy)
+        store.applyGameView(snapshot, revision = 1L, registries = registries)
+
+        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, north.id)?.tile)
     }
 
-    /** 解散後的清除與空桌占用回覆不論先後抵達，都不保留舊房間。 */
+    /** 移出區不代表牌面必定公開，客戶端不得自行補出已被伺服器隱藏的牌面。 */
     @Test
-    fun `a cleared venue and a vacant reply leave no stale room in either order`() {
-        listOf(true, false).forEach { clearedFirst ->
-            val store = ClientMahjongStateStore(registries)
-            val tableId = Uuid.random()
-            val room = roomSnapshot(tableId, isInRoom = true)
-            store.apply(occupancy(tableId, TableOccupancyDto.ROOM, room))
-            store.applyRoomSnapshot(tableId, room)
-            val vacant = occupancy(tableId, TableOccupancyDto.VACANT, null)
+    fun `managed tile index keeps cropped set aside faces unknown`() {
+        val store = syncedStore()
+        val tileId = Uuid.random()
+        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
+        val original = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+        val snapshot = original.copy(
+            players = original.players.map {
+                it.copy(tileAreas = listOf(PlayerTileAreaSnapshot("test:private_area", listOf(IdentifiedTileSnapshot(tileId, face = null)))))
+            },
+        )
+        store.applyGameView(snapshot, revision = 1L, registries = registries)
 
-            if (clearedFirst) {
-                store.applySnapshotCleared(tableId)
-                store.apply(vacant)
-            } else {
-                store.apply(vacant)
-                store.applySnapshotCleared(tableId)
-            }
-
-            assertNull(store.roomSnapshot(tableId), "clearedFirst=$clearedFirst")
-            assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(tableId)?.occupancy, "clearedFirst=$clearedFirst")
-        }
+        val indexed = assertNotNull(store.findManagedTileSnapshot(snapshot.id, tileId))
+        assertNull(indexed.face)
     }
+
+    /** 已公開但仍在手牌中的牌對其他觀察者是隱藏的手牌，查表時以公開牌面為準。 */
+    @Test
+    fun `managed tile index reveals revealed hand tiles`() {
+        val store = syncedStore()
+        val north = IdentifiedTile(Uuid.random(), Tile.Honor.North)
+        val puller = FakeMahjongPlayerFactory.create(hand = Hand(lastDrawn = north), discardPile = RiichiDiscardPile())
+        val observer = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
+        val snapshot = FakeTableStateFactory.create(players = listOf(puller, observer), config = RiichiRuleConfig())
+            .copy(publicTileEvidenceIds = setOf(north.id))
+            .toSnapshot(visibleHandPlayerIds = setOf(observer.id))
+
+        store.applyGameView(snapshot, revision = 1L, registries = registries)
+
+        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, north.id)?.tile)
+    }
+
+    /** 已開始 [TEST_EPOCH] 的客戶端儲存。 */
+    private fun syncedStore() = ClientMahjongStateStore(registries).apply { beginEpoch(TEST_EPOCH) }
 
     /**
-     * 建立桌級占用封包。
+     * 建立不帶位置的占用回覆。
      *
      * @param tableId 桌子。
      * @param occupancy 占用狀態。
-     * @param room 內嵌的房間快照。
-     * @return 占用封包。
+     * @return 占用回覆。
      */
-    private fun occupancy(tableId: Uuid, occupancy: TableOccupancyDto, room: RoomSnapshot?) = TableOccupancyPayloadDto(
+    private fun occupancy(tableId: Uuid, occupancy: TableOccupancyDto) = TableOccupancyPayloadDto(
         tableId = tableId.toString(),
         occupancy = occupancy,
-        roomSnapshot = room?.toDto(registries),
         playingPlayerIds = emptyList(),
         playingAiPlayerIds = emptyList(),
         playingGameConfig = null,
@@ -292,177 +425,14 @@ class ClientMahjongStateStoreTest {
         )
     }
 
-    /** 動作更新帶來較新版本的桌況後，舊版本的分析不再回報；同一版本的主動同步快照抵達後改回報新分析。 */
-    @Test
-    fun `hand analysis is withheld after a newer game update`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-
-        store.apply(gameUpdate(table.id, table.player.id, table.afterOwnDraw, revision = 2L))
-
-        assertNull(store.handReadinessAnalysis(table.id), "An analysis of an earlier revision must not be reported")
-        assertEquals(table.afterOwnDraw, store.gameSnapshot(table.id))
-
-        store.applyGameSnapshot(table.id, table.afterOwnDraw, revision = 2L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisB)
-
-        assertEquals(analysisB, store.handReadinessAnalysis(table.id))
-    }
-
     /**
-     * 補登本局結算時桌況不變而版本前進：較新版本的動作更新先到就不再回報舊分析，晚到的舊版本同步不會恢復它，
-     * 之後同版本、不帶分析的同步也維持沒有分析。
+     * 建立一人對局、不公開手牌的快照。
+     *
+     * @param tableId 桌子。
+     * @return 對局快照。
      */
-    @Test
-    fun `a settlement on the same table withholds the earlier analysis`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-        assertEquals(analysisA, store.handReadinessAnalysis(table.id))
-
-        store.apply(gameUpdate(table.id, table.player.id, table.before, revision = 2L))
-        assertNull(store.handReadinessAnalysis(table.id), "A newer update on the same table must withhold the earlier analysis")
-
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-        assertNull(store.handReadinessAnalysis(table.id), "A late snapshot of the earlier revision must not restore the analysis")
-
-        store.applyGameSnapshot(table.id, table.before, revision = 2L, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
-        assertNull(store.handReadinessAnalysis(table.id))
-        assertEquals(table.before, store.gameSnapshot(table.id))
-    }
-
-    /** 別家的動作讓版本前進時，本人手牌沒變也不再回報依舊版本算出的剩餘張數。 */
-    @Test
-    fun `hand analysis is withheld after another player's action`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-
-        store.apply(gameUpdate(table.id, table.opponent.id, table.afterOpponentDraw, revision = 2L))
-
-        assertNull(store.handReadinessAnalysis(table.id))
-    }
-
-    /** 主動同步快照先於同一版本的動作更新抵達時，動作更新不會讓已是最新的分析消失。 */
-    @Test
-    fun `hand analysis that arrives before the matching game update stays reported`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-        store.applyGameSnapshot(table.id, table.afterOwnDraw, revision = 2L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisB)
-
-        store.apply(gameUpdate(table.id, table.player.id, table.afterOwnDraw, revision = 2L))
-
-        assertEquals(analysisB, store.handReadinessAnalysis(table.id))
-    }
-
-    /**
-     * 分析以版本配對，不比較桌況內容。同一版本的動作更新各自解碼出內容不同的實例（例如擴充設定沒有值相等）時，分析仍然回報。
-     */
-    @Test
-    fun `hand analysis pairs by revision rather than by snapshot content`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.afterOwnDraw, revision = 2L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisB)
-
-        store.apply(gameUpdate(table.id, table.player.id, table.afterOpponentDraw, revision = 2L))
-
-        assertEquals(analysisB, store.handReadinessAnalysis(table.id))
-    }
-
-    /** 較舊版本的動作更新晚到時，不覆蓋已收到的較新桌況，分析照常回報。 */
-    @Test
-    fun `an older game update does not replace a newer snapshot`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.afterOwnDraw, revision = 3L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisB)
-
-        store.apply(gameUpdate(table.id, table.opponent.id, table.before, revision = 2L))
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-
-        assertEquals(table.afterOwnDraw, store.gameSnapshot(table.id))
-        assertEquals(analysisB, store.handReadinessAnalysis(table.id))
-    }
-
-    /** 回到等待室後清除版本，下一場對局從較小的版本開始也照常套用。 */
-    @Test
-    fun `returning to the room forgets the game revision`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.afterOwnDraw, revision = 5L, aiPlayerIds = emptySet())
-
-        store.applySnapshotCleared(table.id)
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet())
-
-        assertEquals(table.before, store.gameSnapshot(table.id))
-    }
-
-    /** 主動同步快照不帶分析時清除已保存的分析，之後的動作更新不會讓舊分析重新出現。 */
-    @Test
-    fun `a game snapshot without analysis clears the stored analysis`() {
-        val store = ClientMahjongStateStore(registries)
-        val table = AnalysisTable()
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = analysisA)
-
-        store.applyGameSnapshot(table.id, table.before, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
-        store.apply(gameUpdate(table.id, table.player.id, table.before, revision = 1L))
-
-        assertNull(store.handReadinessAnalysis(table.id))
-    }
-
-    /** 移出手牌、公開擺在桌上的牌也查得到牌面，不會畫成未知牌。 */
-    @Test
-    fun `managed tile index resolves set aside tiles`() {
-        val store = ClientMahjongStateStore(registries)
-        val tableId = Uuid.random()
-        val north = IdentifiedTile(Uuid.random(), Tile.Honor.North)
-        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()).copy(
-            tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)),
-        )
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
-            .toSnapshot(visibleHandPlayerIds = emptySet())
-
-        store.applyGameSnapshot(tableId, snapshot, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
-
-        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(tableId, north.id)?.tile)
-    }
-
-    /** 移出區不代表牌面必定公開，客戶端不得自行補出已被伺服器隱藏的牌面。 */
-    @Test
-    fun `managed tile index keeps cropped set aside faces unknown`() {
-        val store = ClientMahjongStateStore(registries)
-        val tableId = Uuid.random()
-        val tileId = Uuid.random()
-        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val original = FakeTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
-            .toSnapshot(visibleHandPlayerIds = emptySet())
-        val snapshot = original.copy(
-            players = original.players.map {
-                it.copy(tileAreas = listOf(PlayerTileAreaSnapshot("test:private_area", listOf(IdentifiedTileSnapshot(tileId, face = null)))))
-            },
-        )
-        store.applyGameSnapshot(tableId, snapshot, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
-
-        val indexed = assertNotNull(store.findManagedTileSnapshot(tableId, tileId))
-        assertNull(indexed.face)
-    }
-
-    /** 已公開但仍在手牌中的牌對其他觀察者是隱藏的手牌，查表時以公開牌面為準。 */
-    @Test
-    fun `managed tile index reveals revealed hand tiles`() {
-        val store = ClientMahjongStateStore(registries)
-        val tableId = Uuid.random()
-        val north = IdentifiedTile(Uuid.random(), Tile.Honor.North)
-        val puller = FakeMahjongPlayerFactory.create(hand = Hand(lastDrawn = north), discardPile = RiichiDiscardPile())
-        val observer = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(puller, observer), config = RiichiRuleConfig())
-            .copy(publicTileEvidenceIds = setOf(north.id))
-            .toSnapshot(visibleHandPlayerIds = setOf(observer.id))
-
-        store.applyGameSnapshot(tableId, snapshot, revision = 1L, aiPlayerIds = emptySet(), handReadinessAnalysis = null)
-
-        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(tableId, north.id)?.tile)
-    }
+    private fun gameSnapshot(tableId: Uuid): TableStateSnapshot = FakeTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), config = RiichiRuleConfig())
+        .toSnapshot(visibleHandPlayerIds = emptySet())
 
     /** 依舊桌況算出的手牌分析。 */
     private val analysisA = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = "test:before")
@@ -470,9 +440,7 @@ class ClientMahjongStateStoreTest {
     /** 依新桌況算出的手牌分析。 */
     private val analysisB = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = "test:after")
 
-    /**
-     * 分析測試共用的兩人桌況。各份快照都從同一張桌子只改要測的部分，牌山不變。
-     */
+    /** 分析測試共用的兩人桌況。各份快照都從同一張桌子只改要測的部分，牌山不變。 */
     private class AnalysisTable {
         /** 看得到自己手牌的玩家。 */
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
@@ -486,59 +454,17 @@ class ClientMahjongStateStoreTest {
         /** 從共用牌山摸出的下一張牌與摸牌後的牌山。 */
         private val draw = base.tileWall.draw()
 
-        /** 摸出的那張牌。 */
-        private val drawnTile = checkNotNull(draw.tile)
-
         /** 桌子 UUID。 */
         val id: Uuid = base.id
 
         /** 變動前的快照。 */
-        val before: TableStateSnapshot = view(base)
+        val before: TableStateSnapshot = base.toSnapshot(visibleHandPlayerIds = setOf(player.id))
 
         /** 本人從同一副牌山摸進一張牌後的快照。 */
-        val afterOwnDraw: TableStateSnapshot = view(
-            state = base.copy(
-                players = base.players.map { if (it.id == player.id) it.copy(hand = Hand(lastDrawn = drawnTile)) else it },
-                tileWall = draw.wall,
-                turnPhase = TurnPhase.AwaitingAction,
-            ),
-        )
-
-        /** 輪到別家、別家從同一副牌山摸進一張牌，本人手牌不變的快照。 */
-        val afterOpponentDraw: TableStateSnapshot = view(
-            state = base.copy(
-                players = base.players.map { if (it.id == opponent.id) it.copy(hand = Hand(lastDrawn = drawnTile)) else it },
-                tileWall = draw.wall,
-                currentPlayerIndex = base.players.indexOfFirst { it.id == opponent.id },
-                turnPhase = TurnPhase.AwaitingAction,
-            ),
-        )
-
-        /**
-         * 以本人的視角裁切桌況。
-         *
-         * @param state 權威桌況。
-         * @return 只公開本人手牌的快照。
-         */
-        private fun view(state: TableState): TableStateSnapshot = state.toSnapshot(visibleHandPlayerIds = setOf(player.id))
+        val afterOwnDraw: TableStateSnapshot = base.copy(
+            players = base.players.map { if (it.id == player.id) it.copy(hand = Hand(lastDrawn = checkNotNull(draw.tile))) else it },
+            tileWall = draw.wall,
+            turnPhase = TurnPhase.AwaitingAction,
+        ).toSnapshot(visibleHandPlayerIds = setOf(player.id))
     }
-
-    /**
-     * 建立帶 [snapshot] 的摸牌動作更新。
-     *
-     * @param tableId 桌子 UUID。
-     * @param actorId 動作執行者。
-     * @param snapshot 動作完成後的快照。
-     * @param revision 快照的權威對局版本。
-     * @return 動作更新 payload。
-     */
-    private fun gameUpdate(tableId: Uuid, actorId: Uuid, snapshot: TableStateSnapshot, revision: Long) = GameUpdatePayloadDto(
-        gameId = tableId.toString(),
-        actorId = actorId.toString(),
-        action = GameAction.Draw.toDto(registries),
-        snapshot = snapshot.toDto(registries),
-        revision = revision,
-        aiPlayerIds = emptyList(),
-        historyMatchId = null,
-    )
 }

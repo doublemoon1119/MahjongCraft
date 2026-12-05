@@ -3,12 +3,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
@@ -23,6 +25,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
@@ -45,6 +49,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -170,6 +175,19 @@ class PlayerConnectionLifecycleServiceTest {
         assertNotNull(fixture.roomSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
         assertEquals(listOf(fixture.playerId), fixture.automaticControlSnapshots.clearedPlayerIds)
         assertEquals(listOf(fixture.playerId), fixture.resendRequests)
+    }
+
+    /** 請求所在的連線已被同一位玩家的新連線取代時，不要求從頭同步。 */
+    @Test
+    fun `test snapshot request from a replaced connection does not restart replication`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.KEEP_SEAT)
+        val newListener = WorldRuntimeTestSupport.listener(WorldRuntimeTestSupport.player(fixture.playerId))
+        fixture.connections.connect(MinecraftObserverConnection(newListener, fixture.playerId))
+
+        fixture.service.onSnapshotRequested(fixture.reply)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), fixture.resendRequests)
     }
 
     /** 對局已開始時，快照補送請求應改補送對局快照，而不是等待室快照。 */
@@ -302,6 +320,8 @@ class PlayerConnectionLifecycleServiceTest {
         )
         val automaticControlSnapshots = RecordingAutomaticControlSnapshotSender()
         val resendRequests = mutableListOf<Uuid>()
+        val listener = WorldRuntimeTestSupport.listener(WorldRuntimeTestSupport.player(playerId))
+        val connections = ObserverConnectionRegistry().apply { connect(MinecraftObserverConnection(listener, playerId)) }
         val timeoutScope = SessionBackgroundScope(dispatchers)
         val service = PlayerConnectionLifecycleService(
             scope = scope,
@@ -316,7 +336,14 @@ class PlayerConnectionLifecycleServiceTest {
             syncGame = SyncGameSnapshotUseCase(GameSnapshotSynchronizer(gameRepository, gameSnapshotRepository, GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))),
             automaticControlSnapshotSender = automaticControlSnapshots,
             playerIdentityStore = ServerPlayerIdentityStore(ServerHolder()),
-            observerResend = { observerId -> resendRequests += observerId },
+            observerViews = object : ObserverViewRequester {
+                override fun requestInitialization(connection: ObserverConnection) {
+                    resendRequests += connection.observerId
+                }
+
+                override fun requestRefresh(venueId: Uuid) = Unit
+            },
+            connections = connections,
         )
         return Fixture(
             service = service,
@@ -330,8 +357,9 @@ class PlayerConnectionLifecycleServiceTest {
             tableId = tableId,
             playerId = playerId,
             players = players,
-            reply = replyTarget(playerId),
+            reply = replyTarget(listener),
             resendRequests = resendRequests,
+            connections = connections,
             timeoutScope = timeoutScope,
         )
     }
@@ -339,13 +367,13 @@ class PlayerConnectionLifecycleServiceTest {
     /**
      * 建立一個只帶玩家身分的回覆對象。測試的自動操作送出器只記錄身分，不實際送出。
      *
-     * @param playerId 送出請求的玩家。
+     * @param listener 送出請求的連線。
      * @return 回覆對象。
      */
-    private fun replyTarget(playerId: Uuid): PlayerReplyTarget = PlayerReplyTarget(
+    private fun replyTarget(listener: ServerGamePacketListenerImpl): PlayerReplyTarget = PlayerReplyTarget(
         gate = WorldRuntimeTestSupport.allocate(WorldReplyGate::class.java),
         server = WorldRuntimeTestSupport.server(),
-        listener = WorldRuntimeTestSupport.listener(WorldRuntimeTestSupport.player(playerId)),
+        listener = listener,
     )
 
     /**
@@ -363,7 +391,8 @@ class PlayerConnectionLifecycleServiceTest {
      * @property playerId 測試玩家 UUID。
      * @property players 測試房主與測試玩家組成的固定玩家清單，供對局測試建立 [FakeTableStateFactory] 用。
      * @property reply 測試玩家的回覆對象。
-     * @property resendRequests 已要求觀察者推送重送的觀察者。
+     * @property resendRequests 已要求從頭同步的連線所屬玩家。
+     * @property connections 玩家目前的連線。
      * @property timeoutScope 斷線倒數所在的背景作用域，測試以取消它模擬關服。
      */
     private data class Fixture(
@@ -380,6 +409,7 @@ class PlayerConnectionLifecycleServiceTest {
         val players: List<MahjongPlayer>,
         val reply: PlayerReplyTarget,
         val resendRequests: List<Uuid>,
+        val connections: ObserverConnectionRegistry,
         val timeoutScope: SessionBackgroundScope,
     )
 

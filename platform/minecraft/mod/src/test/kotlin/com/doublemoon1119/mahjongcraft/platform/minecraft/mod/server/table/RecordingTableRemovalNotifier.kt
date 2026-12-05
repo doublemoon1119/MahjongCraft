@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlin.uuid.Uuid
 
@@ -43,7 +44,7 @@ internal class RecordingTableRemovalNotifier(
                 sessionId = SESSION_ID,
                 entry = entry,
             ),
-            observerIds = trackingObserverIds,
+            connections = trackingObserverIds.mapTo(mutableSetOf()) { TestConnection(it) },
         )
         onCaptured?.invoke()
         return notification
@@ -57,14 +58,17 @@ internal class RecordingTableRemovalNotifier(
         return current && locations.get(notification.ticket.tableId) === notification.ticket.entry
     }
 
-    override fun completeRemoval(notification: TableRemovalNotification, additionalObserverIds: Set<Uuid>) {
-        completed += notification.ticket.tableId to additionalObserverIds
-        completedObserverIds += notification.observerIds + additionalObserverIds
+    override fun completeRemoval(notification: TableRemovalNotification, removedPlayerIds: Set<Uuid>) {
+        completed += notification.ticket.tableId to removedPlayerIds
+        completedObserverIds += notification.connections.map { it.observerId }.toSet() + removedPlayerIds
     }
 
     override fun cancelRemoval(notification: TableRemovalNotification) {
         cancelledTableIds += notification.ticket.tableId
     }
+
+    /** 只帶玩家身分的連線。 */
+    private class TestConnection(override val observerId: Uuid) : ObserverConnection
 
     private companion object {
         val SESSION_ID: Uuid = Uuid.random()

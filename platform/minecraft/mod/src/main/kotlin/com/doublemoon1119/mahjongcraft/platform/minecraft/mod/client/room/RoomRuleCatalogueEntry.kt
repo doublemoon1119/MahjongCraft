@@ -43,12 +43,16 @@ internal class RoomRuleCatalogueExit(private val room: RoomScreen) : RuleCatalog
 }
 
 /**
- * 目前畫面是否正在顯示某張牌桌的房間，包括從房間開啟、返回後會回到房間的規則一覽。
+ * 目前畫面是否正在顯示某張牌桌的房間，包括從房間開啟、返回後會回到房間的規則一覽。開啟後失去過桌子內容的畫面不算。
  *
  * @param screen 目前畫面。
- * @return 房間畫面或從房間開啟的規則一覽時為 true。
+ * @return 仍保有桌子內容的房間畫面，或從這種畫面開啟的規則一覽時為 true。
  */
-internal fun isShowingRoom(screen: Screen?): Boolean = screen is RoomScreen || (screen as? RuleCatalogueScreen)?.returnScreen is RoomScreen
+internal fun isShowingRoom(screen: Screen?): Boolean = when (screen) {
+    is RoomScreen -> screen.hasCurrentAccess()
+    is RuleCatalogueScreen -> (screen.returnScreen as? RoomScreen)?.hasCurrentAccess() == true
+    else -> false
+}
 
 /**
  * 判斷目前畫面或其返回目標是否屬於指定桌子。

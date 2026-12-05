@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJso
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto
@@ -16,20 +17,28 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
 /**
  * 定期檢查等待開局的桌子擺牌層是否被擋住，並把被擋住的格子同步給該房間在線的真人成員。
  *
  * 只檢查有房間且尚未開局的桌子。沒有房間的桌子可以自由擺放裝飾。送給誰、何時清除由 [TableSpaceObstructionSync] 決定。
+ * - 有格子的標示經 [TableStateDelivery.sendRecorded] 以產生它的位置條目送出：條目已被取代或開始移除時不送，收件連線也記給移除通知。
+ * - 清除只移除客戶端的標示，不檢查位置條目，只送給收件玩家目前的連線。位置條目被取代後，舊標示的清除仍能送達。
  *
  * @property store 房間與對局的權威狀態。
  * @property locations 麻將桌位置索引。
+ * @property delivery 桌子來源檢查與收件記錄。
+ * @property connections 收件玩家目前的連線。
  * @property json 封包序列化設定。
  */
 class TableSpaceObstructionService(
     private val store: AuthoritativeStateStore,
     private val locations: TableLocationRegistry,
+    private val delivery: TableStateDelivery,
+    private val connections: ObserverConnectionRegistry,
     private val json: NetworkJson,
 ) {
     /** 目前啟用的伺服器。session 外為 null。 */
@@ -79,14 +88,17 @@ class TableSpaceObstructionService(
     private fun refresh(server: MinecraftServer) {
         val state = store.state.value
         val waitingRooms = state.rooms.filterKeys { tableId -> tableId !in state.games }
-        deliver(server, sync.retain(waitingRooms.keys))
+        val findPlayer = { id: Uuid -> server.playerList.getPlayer(id.toJavaUuid()) }
+        deliver(findPlayer, sync.retain(waitingRooms.keys))
         waitingRooms.forEach { (tableId, room) ->
-            val location = locations.get(tableId)?.location
+            val entry = locations.get(tableId)
+            val location = entry?.location
             val world = location?.let { resolveWorld(server, it) }
-            if (location == null || world == null) {
-                deliver(server, sync.clear(tableId))
+            if (entry == null || location == null || world == null) {
+                deliver(findPlayer, sync.clear(tableId))
                 return@forEach
             }
+            deliver(findPlayer, sync.clearReplaced(tableId, entry))
             val cells = TableSpaceObstructionScanner.obstructedCells(world, BlockPos(location.x, location.y, location.z))
                 ?: return@forEach
             val payload = TableSpaceObstructionPayloadDto(
@@ -95,20 +107,29 @@ class TableSpaceObstructionService(
                 cells = cells.map { TableSpaceCellDto(it.x, it.y, it.z) },
             )
             val recipientIds = room.humanPlayerIds.filterTo(mutableSetOf()) { server.playerList.getPlayer(it.toJavaUuid()) != null }
-            deliver(server, sync.update(tableId, payload, recipientIds))
+            deliver(findPlayer, sync.update(tableId, payload, recipientIds, entry))
         }
     }
 
     /**
-     * 把標示送給仍在線的收件玩家。
+     * 依序把標示送給仍在線的收件玩家目前的連線。
      *
-     * @param server 目前的伺服器。
+     * - 清除直接送出。
+     * - 有格子的標示以產生它的位置條目檢查來源並記錄收件連線。
+     *
+     * @param findPlayer 依 UUID 找在線玩家。
      * @param deliveries 要送出的標示。
      */
-    private fun deliver(server: MinecraftServer, deliveries: List<TableSpaceObstructionDelivery>) {
-        deliveries.forEach { delivery ->
-            val player = server.playerList.getPlayer(delivery.recipientId.toJavaUuid()) ?: return@forEach
-            MahjongChannels.tableSpaceObstruction.sendTo(player, json, delivery.payload)
+    internal fun deliver(findPlayer: (Uuid) -> ServerPlayer?, deliveries: List<TableSpaceObstructionDelivery>) {
+        deliveries.forEach { marker ->
+            val player = findPlayer(marker.recipientId) ?: return@forEach
+            val connection = connections.of(player) ?: return@forEach
+            if (marker.payload.cells.isEmpty()) {
+                MahjongChannels.tableSpaceObstruction.sendTo(player, json, marker.payload)
+                return@forEach
+            }
+            val ticket = delivery.ticketFor(marker.source) ?: return@forEach
+            delivery.sendRecorded(ticket, connection) { MahjongChannels.tableSpaceObstruction.sendTo(player, json, marker.payload) }
         }
     }
 

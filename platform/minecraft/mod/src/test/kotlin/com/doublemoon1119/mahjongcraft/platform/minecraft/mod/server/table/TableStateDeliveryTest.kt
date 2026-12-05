@@ -1,24 +1,28 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
-import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,6 +39,7 @@ import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -205,6 +210,201 @@ class TableStateDeliveryTest {
         assertEquals(newTicket, fixture.delivery.removalTicket(fixture.tableId, newTicket.requestId))
     }
 
+    /** 有效來源經記錄通道送出時記下收件連線；開始移除後取出記錄，記錄隨即清空。 */
+    @Test
+    fun `recorded delivery remembers the connection until removal takes it`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val connection = fixture.connect(Uuid.random())
+        val sent = mutableListOf<String>()
+
+        assertTrue(fixture.delivery.sendRecorded(ticket, connection) { sent += "marker" })
+        assertTrue(fixture.delivery.beginRemoval(ticket))
+
+        assertEquals(listOf("marker"), sent)
+        assertEquals(setOf(connection), fixture.delivery.takeRecordedRecipients(ticket))
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
+    /** 位置條目修正後，舊條目的收件記錄留給同桌新條目的移除，不論新條目之後有沒有再送過內容。 */
+    @Test
+    fun `records of a corrected location reach the removal of the new entry`() = runTest {
+        val fixture = Fixture(this)
+        val first = fixture.connect(Uuid.random())
+        val second = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(fixture.capture(), first) {})
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        val corrected = fixture.capture()
+        assertTrue(fixture.delivery.sendRecorded(corrected, second) {})
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        val latest = fixture.capture()
+
+        assertTrue(fixture.delivery.beginRemoval(latest))
+
+        assertEquals(setOf(first, second), fixture.delivery.takeRecordedRecipients(latest))
+    }
+
+    /** 中間的條目從未送出時，最早條目的記錄仍隨最後條目的第一次記錄併入，並在它移除時取出。 */
+    @Test
+    fun `records skip an intermediate entry that never sent`() = runTest {
+        val fixture = Fixture(this)
+        val first = fixture.connect(Uuid.random())
+        val second = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(fixture.capture(), first) {})
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        val latest = fixture.capture()
+        assertTrue(fixture.delivery.sendRecorded(latest, second) {})
+
+        assertTrue(fixture.delivery.beginRemoval(latest))
+
+        assertEquals(setOf(first, second), fixture.delivery.takeRecordedRecipients(latest))
+    }
+
+    /** 舊條目的移除取消後，它的記錄不再被保留，之後由同桌新條目的移除取出。 */
+    @Test
+    fun `records of a cancelled removal reach the removal of the entry that replaced it`() = runTest {
+        val fixture = Fixture(this)
+        val old = fixture.capture()
+        val recipient = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(old, recipient) {})
+        assertTrue(fixture.delivery.beginRemoval(old))
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        val replacement = fixture.capture()
+
+        fixture.delivery.finishRemoval(old)
+
+        assertTrue(fixture.delivery.beginRemoval(replacement))
+        assertEquals(setOf(recipient), fixture.delivery.takeRecordedRecipients(replacement))
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(old))
+    }
+
+    /** 舊條目已開始移除時，它的記錄留給自己的移除，不併入同桌的新條目。 */
+    @Test
+    fun `an entry being removed keeps its own records`() = runTest {
+        val fixture = Fixture(this)
+        val old = fixture.capture()
+        val oldRecipient = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(old, oldRecipient) {})
+        assertTrue(fixture.delivery.beginRemoval(old))
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        val replacement = fixture.capture()
+        val newRecipient = fixture.connect(Uuid.random())
+
+        assertTrue(fixture.delivery.sendRecorded(replacement, newRecipient) {})
+
+        assertEquals(setOf(oldRecipient), fixture.delivery.takeRecordedRecipients(old))
+        fixture.delivery.finishRemoval(old)
+        assertTrue(fixture.delivery.beginRemoval(replacement))
+        assertEquals(setOf(newRecipient), fixture.delivery.takeRecordedRecipients(replacement))
+    }
+
+    /** 玩家換線後，下一次記錄捨棄舊連線；新連線會重新開始同步，不需要為舊連線通知。 */
+    @Test
+    fun `recording drops connections that were replaced`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val playerId = Uuid.random()
+        assertTrue(fixture.delivery.sendRecorded(ticket, fixture.connect(playerId)) {})
+        val current = fixture.connect(playerId)
+        val other = fixture.connect(Uuid.random())
+
+        assertTrue(fixture.delivery.sendRecorded(ticket, other) {})
+
+        assertTrue(fixture.delivery.beginRemoval(ticket))
+        assertEquals(setOf(other), fixture.delivery.takeRecordedRecipients(ticket))
+        assertFalse(current in fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
+    /** 取消的移除只釋放標記：收件記錄仍保留給之後真正的移除，原來源也恢復送出。 */
+    @Test
+    fun `a cancelled removal keeps the recorded recipients and reopens the source`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val connection = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(ticket, connection) {})
+        assertTrue(fixture.delivery.beginRemoval(ticket))
+
+        fixture.delivery.finishRemoval(ticket)
+
+        assertTrue(fixture.delivery.sendRecorded(ticket, connection) {})
+        assertEquals(setOf(connection), fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
+    /** 開始移除之後，原來源的記錄通道不再送出，也不再新增收件者。 */
+    @Test
+    fun `recorded delivery after removal began is rejected`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val connection = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.beginRemoval(ticket))
+        val sent = mutableListOf<String>()
+
+        assertFalse(fixture.delivery.sendRecorded(ticket, connection) { sent += "late" })
+
+        assertTrue(sent.isEmpty())
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
+    /** 玩家換線後，舊連線不再收件也不被記錄。 */
+    @Test
+    fun `recorded delivery to a replaced connection is rejected`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val playerId = Uuid.random()
+        val old = fixture.connect(playerId)
+        fixture.connect(playerId)
+        val sent = mutableListOf<String>()
+
+        assertFalse(fixture.delivery.sendRecorded(ticket, old) { sent += "stale" })
+
+        assertTrue(sent.isEmpty())
+        assertTrue(fixture.delivery.beginRemoval(ticket))
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
+    /** 同桌以相同 revision 換成新條目後，舊條目產生的內容不送出，也不寫進新條目的收件記錄。 */
+    @Test
+    fun `content from a replaced entry is neither sent nor recorded for the new entry`() = runTest {
+        val fixture = Fixture(this)
+        val oldEntry = fixture.capture().entry
+        fixture.environment.locations.clear()
+        fixture.environment.addTable(fixture.tableId)
+        val newTicket = fixture.capture()
+        val connection = fixture.connect(Uuid.random())
+        val oldTicket = assertNotNull(fixture.delivery.ticketFor(oldEntry))
+        val sent = mutableListOf<String>()
+
+        assertFalse(fixture.delivery.sendRecorded(oldTicket, connection) { sent += "old" })
+
+        assertTrue(sent.isEmpty())
+        assertTrue(fixture.delivery.beginRemoval(newTicket))
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(newTicket))
+    }
+
+    /** 換伺服器工作階段後，舊工作階段的收件記錄取不出來；清除後記錄也不存在。 */
+    @Test
+    fun `recorded recipients belong to their session`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val connection = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(ticket, connection) {})
+
+        fixture.environment.sessionId = Uuid.random()
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(ticket))
+        assertNull(fixture.delivery.ticketFor(ticket.entry)?.takeIf { it.sessionId == ticket.sessionId })
+
+        fixture.environment.sessionId = ticket.sessionId
+        fixture.delivery.clearRecordedRecipients()
+        assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
     /** 真實清理服務與 notifier 串接時，位置先移除仍會交付失效通知，且舊桌況不會延遲送出。 */
     @Test
     fun `cleanup delivers removal after location index disappears`() = runTest {
@@ -214,25 +414,28 @@ class TableStateDeliveryTest {
         val entry = environment.addTable(tableId)
         environment.sourceExists = false
         val store = AuthoritativeStateStore()
-        val registry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val trackingObserverId = Uuid.random()
         environment.trackingObserverIds = setOf(trackingObserverId)
-        val audience = FixedObserverAudienceSource(tableId, environment, setOf(trackingObserverId))
-        val sender = RecordingObserverSnapshotSender()
-        val broadcaster = ObserverSnapshotBroadcaster(
+        val connections = ObserverConnectionRegistry()
+        val tracking = connectObserver(connections, trackingObserverId)
+        val delivery = TableStateDelivery(dispatchers, environment, connections)
+        val sender = RecordingObserverViewSender(delivery)
+        val replicator = ObserverViewReplicator(
             store = store,
-            visibilityPolicy = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(
-                moduleRegistry = registry,
-                visibilityPolicy = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
-            audienceSource = audience,
+            projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            audience = EmptyObserverAudienceSource(connections),
             sender = sender,
         )
         val scope = AppCoroutineScopeImpl(dispatchers)
-        val delivery = TableStateDelivery(dispatchers, environment)
-        sender.delivery = delivery
-        val notifier = BroadcastTableRemovalNotifier(delivery, environment, broadcaster, scope, dispatchers)
+        val notifier = BroadcastTableRemovalNotifier(
+            delivery = delivery,
+            environment = environment,
+            replicator = replicator,
+            connections = connections,
+            holders = TableInteractionHolders(ServerHolder(), connections, delivery),
+            scope = scope,
+            dispatchers = dispatchers,
+        )
         val service = OrphanedTableCleanupService(
             store = store,
             memberships = PlayerMembershipRepositoryImpl(),
@@ -245,7 +448,6 @@ class TableStateDeliveryTest {
             removalNotifier = notifier,
         )
 
-        broadcaster.broadcast()
         val oldTicket = delivery.capture(tableId) ?: error("table ticket missing")
         val resumePreparation = CompletableDeferred<Unit>()
         var staleSnapshotSent = false
@@ -269,7 +471,111 @@ class TableStateDeliveryTest {
         assertFalse(staleSnapshotSent)
         assertEquals(OrphanedTableCleanupResult.REMOVED_LOCATION, result)
         assertNull(environment.locations.get(tableId))
-        assertEquals(setOf(trackingObserverId), sender.invalidated.map { it.second }.toSet())
+        assertEquals(listOf<Pair<Uuid, ObserverConnection>>(tableId to tracking), sender.invalidated)
+    }
+
+    /**
+     * 移除通知送給追蹤者、收過桌級資料的連線與額外捕捉的玩家；已換掉的連線改由新連線依自身資格收到。
+     * 同一條連線上，舊通道的內容排在移除通知之前，開始移除之後的舊內容不再排入。
+     */
+    @Test
+    fun `removal reaches trackers recorded recipients and extra players on their current connections`() = runTest {
+        val dispatchers = TestDispatchers(this)
+        val environment = FakeTableStateDeliveryEnvironment()
+        val tableId = Uuid.random()
+        environment.addTable(tableId)
+        val connections = ObserverConnectionRegistry()
+        val trackerId = Uuid.random()
+        val oldTracker = connectObserver(connections, trackerId)
+        val recorded = connectObserver(connections, Uuid.random())
+        val extraId = Uuid.random()
+        val extra = connectObserver(connections, extraId)
+        connectObserver(connections, Uuid.random())
+        environment.trackingObserverIds = setOf(trackerId)
+        val delivery = TableStateDelivery(dispatchers, environment, connections)
+        val sender = RecordingObserverViewSender(delivery)
+        val replicator = ObserverViewReplicator(
+            store = AuthoritativeStateStore(),
+            projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            audience = EmptyObserverAudienceSource(connections),
+            sender = sender,
+        )
+        val scope = AppCoroutineScopeImpl(dispatchers)
+        val notifier = BroadcastTableRemovalNotifier(
+            delivery = delivery,
+            environment = environment,
+            replicator = replicator,
+            connections = connections,
+            holders = TableInteractionHolders(ServerHolder(), connections, delivery),
+            scope = scope,
+            dispatchers = dispatchers,
+        )
+        val notification = async { notifier.capture(tableId) }.also { advanceUntilIdle() }.await() ?: error("notification missing")
+        assertTrue(delivery.sendRecorded(notification.ticket, recorded) { sender.queued += "old" to recorded })
+
+        assertTrue(notifier.beginRemoval(notification))
+        assertFalse(delivery.sendRecorded(notification.ticket, recorded) { sender.queued += "late" to recorded })
+        environment.removeTable(tableId)
+        val newTracker = connectObserver(connections, trackerId)
+        notifier.completeRemoval(notification, removedPlayerIds = setOf(extraId))
+        advanceUntilIdle()
+        scope.cancel()
+
+        assertEquals(setOf(newTracker, recorded, extra), sender.invalidated.map { it.second }.toSet())
+        assertEquals(3, sender.invalidated.size)
+        assertFalse(sender.invalidated.any { it.second === oldTracker })
+        assertEquals(listOf("old", "removed"), sender.queued.filter { it.second === recorded }.map { it.first })
+    }
+
+    /**
+     * 同 ID 的新來源讓舊移除通知作廢時，舊通道的收件者不會遺失：之後移除新來源時，即使收件者從未追蹤、新來源也從未送出，
+     * 仍收到一次移除通知。
+     */
+    @Test
+    fun `records of a voided removal reach the removal of the source registered in its place`() = runTest {
+        val dispatchers = TestDispatchers(this)
+        val environment = FakeTableStateDeliveryEnvironment()
+        environment.sourceExists = false
+        val tableId = Uuid.random()
+        environment.addTable(tableId)
+        val connections = ObserverConnectionRegistry()
+        val recorded = connectObserver(connections, Uuid.random())
+        val delivery = TableStateDelivery(dispatchers, environment, connections)
+        val sender = RecordingObserverViewSender(delivery)
+        val replicator = ObserverViewReplicator(
+            store = AuthoritativeStateStore(),
+            projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            audience = EmptyObserverAudienceSource(connections),
+            sender = sender,
+        )
+        val scope = AppCoroutineScopeImpl(dispatchers)
+        val notifier = BroadcastTableRemovalNotifier(
+            delivery = delivery,
+            environment = environment,
+            replicator = replicator,
+            connections = connections,
+            holders = TableInteractionHolders(ServerHolder(), connections, delivery),
+            scope = scope,
+            dispatchers = dispatchers,
+        )
+        val voided = async { notifier.capture(tableId) }.also { advanceUntilIdle() }.await() ?: error("notification missing")
+        assertTrue(delivery.sendRecorded(voided.ticket, recorded) { sender.queued += "old" to recorded })
+        assertTrue(notifier.beginRemoval(voided))
+        environment.removeTable(tableId)
+        notifier.completeRemoval(voided, removedPlayerIds = emptySet())
+        environment.addTable(tableId)
+        advanceUntilIdle()
+        assertEquals(emptyList(), sender.invalidated)
+
+        val replacement = async { notifier.capture(tableId) }.also { advanceUntilIdle() }.await() ?: error("notification missing")
+        assertTrue(notifier.beginRemoval(replacement))
+        environment.removeTable(tableId)
+        notifier.completeRemoval(replacement, removedPlayerIds = emptySet())
+        advanceUntilIdle()
+        scope.cancel()
+
+        assertEquals(listOf<Pair<Uuid, ObserverConnection>>(tableId to recorded), sender.invalidated)
+        assertEquals(listOf("old", "removed"), sender.queued.map { it.first })
     }
 
     /**
@@ -284,8 +590,11 @@ class TableStateDeliveryTest {
         /** 可控制來源生命週期的測試環境。 */
         val environment = FakeTableStateDeliveryEnvironment(TableLocationRegistry())
 
+        /** 玩家目前的連線。 */
+        val connections = ObserverConnectionRegistry()
+
         /** 使用測試主執行緒調度器的桌況交付器。 */
-        val delivery = TableStateDelivery(TestDispatchers(scope), environment)
+        val delivery = TableStateDelivery(TestDispatchers(scope), environment, connections)
 
         init {
             environment.addTable(tableId)
@@ -293,44 +602,57 @@ class TableStateDeliveryTest {
 
         /** 取得目前桌子的來源票據。 */
         fun capture(): TableStateTicket = delivery.capture(tableId) ?: error("table ticket missing")
+
+        /**
+         * 為玩家建立新連線，取代先前的連線。
+         *
+         * @param playerId 玩家。
+         * @return 新連線。
+         */
+        fun connect(playerId: Uuid): MinecraftObserverConnection = connectObserver(connections, playerId)
     }
 
     /**
-     * 只在桌子位置仍存在時回傳觀察者，模擬移除索引後查不到接收者。
+     * 沒有任何追蹤或操作中觀察者的受眾；連線查詢交給 [connections]。
      *
-     * @property tableId 測試桌子的識別碼。
-     * @property environment 提供目前位置的測試環境。
-     * @property observerIds 桌子存在時的觀察者集合。
+     * @property connections 玩家目前的連線。
      */
-    private class FixedObserverAudienceSource(
-        private val tableId: Uuid,
-        private val environment: FakeTableStateDeliveryEnvironment,
-        private val observerIds: Set<Uuid>,
-    ) : ObserverAudienceSource {
-        override suspend fun observersById(): Map<Uuid, Set<Uuid>> = if (environment.locations.get(tableId) == null) emptyMap() else mapOf(tableId to observerIds)
+    private class EmptyObserverAudienceSource(private val connections: ObserverConnectionRegistry) : ObserverAudienceSource {
+        override fun trackingObserversById(): Map<Uuid, Set<Uuid>> = emptyMap()
+
+        override fun isTracking(venueId: Uuid, observerId: Uuid): Boolean = false
+
+        override fun interactingObserversById(): Map<Uuid, Set<Uuid>> = emptyMap()
+
+        override fun isInteracting(venueId: Uuid, observerId: Uuid): Boolean = false
+
+        override fun currentConnection(observerId: Uuid): ObserverConnection? = connections.current(observerId)
     }
 
-    /** 記錄真實 broadcaster 交給平台 sender 的失效通知。 */
-    private class RecordingObserverSnapshotSender : ObserverSnapshotSender {
-        /** 已收到的場地、觀察者與失效請求識別碼。 */
-        val invalidated = mutableListOf<Triple<Uuid, Uuid, Uuid>>()
+    /**
+     * 記錄同步器交給平台的失效通知，並照正式送出端經 [delivery] 的移除序列交付：通過最後確認後才取出舊通道的收件記錄。
+     *
+     * @property delivery 桌況交付器。
+     */
+    private class RecordingObserverViewSender(private val delivery: TableStateDelivery) : ObserverViewSender {
+        /** 已交付的場地與連線。 */
+        val invalidated = mutableListOf<Pair<Uuid, ObserverConnection>>()
 
-        /** 將失效通知交給桌況交付器的 gateway。 */
-        lateinit var delivery: TableStateDelivery
+        /** 依排入順序記錄的封包種類與收件連線，包含測試自行排入的舊通道內容。 */
+        val queued = mutableListOf<Pair<String, ObserverConnection>>()
 
-        override suspend fun send(
-            id: Uuid,
-            observerId: Uuid,
-            snapshot: ObserverSnapshot?,
-        ) = Unit
+        override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean = true
 
-        override suspend fun invalidateVenue(
-            id: Uuid,
-            observerId: Uuid,
-            requestId: Uuid,
-        ) {
-            val ticket = delivery.removalTicket(id, requestId) ?: return
-            delivery.sendRemoval(ticket) { invalidated += Triple(id, observerId, requestId) }
+        override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, view: ObserverView, source: Any?): Boolean = true
+
+        override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean {
+            val ticket = delivery.removalTicket(venueId, requestId) ?: return false
+            return delivery.sendRemoval(ticket) {
+                (connections + delivery.takeRecordedRecipients(ticket)).forEach { connection ->
+                    invalidated += venueId to connection
+                    queued += "removed" to connection
+                }
+            }
         }
     }
 
@@ -369,4 +691,17 @@ class TableStateDeliveryTest {
         override val aiDecision: CoroutineDispatcher = UnconfinedTestDispatcher(scope.testScheduler)
         override val aiDecisionParallelism: Int = 1
     }
+}
+
+/**
+ * 為玩家建立新連線並登記成目前連線。
+ *
+ * @param connections 連線登記處。
+ * @param playerId 玩家。
+ * @return 新連線。
+ */
+private fun connectObserver(connections: ObserverConnectionRegistry, playerId: Uuid): MinecraftObserverConnection {
+    val connection = MinecraftObserverConnection(WorldRuntimeTestSupport.listener(WorldRuntimeTestSupport.player(playerId)), playerId)
+    connections.connect(connection)
+    return connection
 }

@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResendRequester
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -42,7 +43,8 @@ import kotlin.uuid.Uuid
  * @property syncGame 重建對局快照。
  * @property automaticControlSnapshotSender 同步玩家自動操作設定。
  * @property playerIdentityStore 保存玩家最後已知普通名稱。
- * @property observerResend 快照請求時要求觀察者推送對這位玩家重送完整內容。
+ * @property observerViews 快照請求時要求對請求所在的連線重新開始同步。
+ * @property connections 玩家目前的連線。
  */
 class PlayerConnectionLifecycleService(
     private val scope: AppCoroutineScope,
@@ -57,7 +59,8 @@ class PlayerConnectionLifecycleService(
     private val syncGame: SyncGameSnapshotUseCase,
     private val automaticControlSnapshotSender: AutomaticControlSnapshotSender,
     private val playerIdentityStore: ServerPlayerIdentityStore,
-    private val observerResend: ObserverResendRequester,
+    private val observerViews: ObserverViewRequester,
+    private val connections: ObserverConnectionRegistry,
 ) {
     /** 記錄斷線政策、延遲工作與略過離開的原因。 */
     private val logger = mahjongCraftLogger(PlayerConnectionLifecycleService::class)
@@ -94,15 +97,16 @@ class PlayerConnectionLifecycleService(
     /**
      * 客戶端請求重建快照時呼叫（`mahjongcraft:request_snapshot` C2S 頻道），例如剛加入、還沒收到任何快照時。
      *
-     * - 畫面資料由觀察者推送依權威狀態送達：要求推送器下一次推送時，對這位玩家重送他看得到的完整內容，即使內容與上次送出的相同
-     *   （推送器依觀察者 UUID 記錄送過的內容）。
+     * - 畫面資料由觀察者同步依權威狀態送達，請求來自已被取代的連線時不做事。
+     * - 這條連線第一次請求時開始新的同步輪次：客戶端先清掉所有桌子，再收到它目前看得到的完整內容。
+     * - 同一條連線再次請求時不清掉桌子，只把已送過的桌子整份重送一次。
      * - 同時依玩家目前的房間歸屬更新讀取用的對局或房間快照倉庫。
      * - 附帶的自動操作狀態只送回原請求的連線。
      *
      * @param reply 原請求的回覆對象。
      */
     fun onSnapshotRequested(reply: PlayerReplyTarget) {
-        observerResend.requestResend(reply.playerId)
+        connections.of(reply)?.let(observerViews::requestInitialization)
         scope.launch { resyncSnapshot(reply) }
     }
 

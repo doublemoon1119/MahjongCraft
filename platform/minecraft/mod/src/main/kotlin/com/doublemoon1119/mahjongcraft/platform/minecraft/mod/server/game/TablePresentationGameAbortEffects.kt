@@ -3,14 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.SnapshotClearedPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
@@ -28,10 +25,10 @@ import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
 
 /**
- * 清理對局中止後仍在執行的桌級呈現，並通知原本可見這場對局的玩家。
+ * 清理對局中止後仍在執行的桌級呈現，並通知原本可見這場對局的玩家中止原因。
  *
- * 權威房間與對局已由 [GameAbortEffects] 的呼叫端處理。本類別只清理指定桌子的衍生呈現，
- * 不會刪除桌子、位置索引或其他桌子的工作。
+ * - [GameAbortEffects] 的呼叫端已把權威狀態中的對局改回房間；客戶端的桌況由觀察者視圖同步跟著改回房間。
+ * - 本類別只清理指定桌子的衍生呈現與送出中止通知，不會刪除桌子、位置索引或其他桌子的工作。
  *
  * @property store 供主執行緒確認房間仍是同一份中止後狀態。
  * @property serverHolder 目前 Minecraft server 與啟動 session 的來源。
@@ -41,7 +38,6 @@ import kotlin.uuid.Uuid
  * @property openingOperations 使中止那一場的開局呈現世代失效。
  * @property feedbackPublisher 發送本地化中止通知。
  * @property dispatchers 伺服器主執行緒調度器。
- * @property json 既有快照失效通知使用的網路序列化設定。
  */
 class TablePresentationGameAbortEffects(
     private val store: AuthoritativeStateStore,
@@ -52,7 +48,6 @@ class TablePresentationGameAbortEffects(
     private val openingOperations: TableOpeningPresentationOperationTracker,
     private val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
     private val dispatchers: CoroutineDispatchers,
-    private val json: NetworkJson,
 ) : GameAbortEffects {
     /** 記錄中止後呈現清理的略過與結果。步驟失敗由 [CleanupSteps] 回報。 */
     private val logger = mahjongCraftLogger(TablePresentationGameAbortEffects::class)
@@ -84,11 +79,6 @@ class TablePresentationGameAbortEffects(
             }
             clearTable(server, game.id, game.matchId, reasonId, steps)
             observerIds.forEach { playerId ->
-                steps.runSynchronously("snapshot-cleared", playerId) {
-                    serverHolder.findPlayer(playerId)?.let { player ->
-                        MahjongChannels.snapshotCleared.sendTo(player, json, SnapshotClearedPayloadDto(game.id.toString()))
-                    }
-                }
                 steps.runSynchronously("abort-feedback", playerId) {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.MatchAborted(reasonId))
                 }

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.HandReadinessSnapshot
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.visibleTilesOutsideDrawPool
 import kotlin.uuid.Uuid
 
@@ -23,7 +24,20 @@ class HandReadinessVisibilityPolicy(
      * @param observerId 欲查詢的玩家識別碼。
      * @return 玩家的手牌分析快照。無法提供分析時為 null。
      */
-    fun snapshotFor(game: Game, observerId: Uuid): HandReadinessSnapshot? {
+    fun snapshotFor(game: Game, observerId: Uuid): HandReadinessSnapshot? = snapshotFor(game, observerId) { visibilityPolicy.snapshotFor(game, observerId) }
+
+    /**
+     * 以呼叫端已依同一觀看政策裁切好的桌況取得參與者本人的手牌分析，不再裁切第二次。
+     *
+     * @param game 欲分析的權威遊戲。
+     * @param observerId 欲查詢的玩家識別碼。
+     * @param visibleSnapshot [observerId] 依觀看政策看到的桌況，必須由 [game] 裁切而來。
+     * @return 玩家的手牌分析快照。無法提供分析時為 null。
+     */
+    fun snapshotFor(game: Game, observerId: Uuid, visibleSnapshot: TableStateSnapshot): HandReadinessSnapshot? = snapshotFor(game, observerId) { visibleSnapshot }
+
+    /** 依 [visibleSnapshot] 提供的桌況分析，只在確定需要分析時才取得桌況。 */
+    private inline fun snapshotFor(game: Game, observerId: Uuid, visibleSnapshot: () -> TableStateSnapshot): HandReadinessSnapshot? {
         // 本局結算期間與整場結束後（終局時本局結算已清除）都不提供分析。
         if (game.roundCompletion != null || game.isMatchOver) return null
         val player = game.tableState.players.firstOrNull { it.id == observerId } ?: return null
@@ -32,7 +46,7 @@ class HandReadinessVisibilityPolicy(
         val analysis = analyzer.analyzeCurrentHand(
             tableState = game.tableState,
             player = player,
-            visibleTiles = visibilityPolicy.snapshotFor(game, observerId).visibleTilesOutsideDrawPool(module.createTileInterpretationPolicy()),
+            visibleTiles = visibleSnapshot().visibleTilesOutsideDrawPool(module.createTileInterpretationPolicy()),
         ) ?: return null
         return HandReadinessSnapshot(module.id, analysis)
     }

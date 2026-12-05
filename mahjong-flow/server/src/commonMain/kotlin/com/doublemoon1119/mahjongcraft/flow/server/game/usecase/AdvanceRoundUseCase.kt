@@ -300,7 +300,7 @@ class AdvanceRoundUseCase(
             // 但不做開下一局才需要的 RoundStarted 廣播或擲骰／牌牆呈現。
             snapshotSynchronizer.syncAll(gameId)
             val lastDealerId = newState.dealerPlayerId
-            eventPublisher.publishToAllObservers(gameId, newState.players.map { it.id }, lastDealerId, GameAction.MatchEnded)
+            eventPublisher.publishMatchEnded(gameId, round.matchId, newState.players.map { it.id }, lastDealerId)
             val presentationModule = moduleRegistry.getModule(newState.config)
             val aiPlayerIds = advanceOutcome.aiPlayerIds
             val finalRankById = checkNotNull(advanceOutcome.finalRankByPlayerId)

@@ -27,6 +27,11 @@ class FakeGameEventPublisher : GameEventPublisher {
         seatedPlayerIds.forEach { targetPlayerId -> publish(gameId, targetPlayerId, actorId, action) }
     }
 
+    /** 測試替身把 [GameAction.MatchEnded] 逐一記錄給 [seatedPlayerIds] 中的玩家，不檢查場次。 */
+    override suspend fun publishMatchEnded(gameId: Uuid, matchId: Uuid, seatedPlayerIds: Collection<Uuid>, actorId: Uuid) {
+        publishToAllObservers(gameId, seatedPlayerIds, actorId, GameAction.MatchEnded)
+    }
+
     /**
      * 取得特定玩家最後一次收到的事件動作。
      *

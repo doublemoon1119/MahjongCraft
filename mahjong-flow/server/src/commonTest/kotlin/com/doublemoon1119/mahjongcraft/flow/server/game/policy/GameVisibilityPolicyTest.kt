@@ -705,6 +705,31 @@ class GameVisibilityPolicyTest {
         )
     }
 
+    /** 公開裁切不受旁觀設定提升，與禁止旁觀時的外部讀取者相同。 */
+    @Test
+    fun `public snapshot ignores spectator permissions`() {
+        val playerIds = arrayOf(Uuid.random(), Uuid.random())
+        val game = createGame(*playerIds)
+        val observerId = Uuid.random()
+        val disabled = game.copy(flowConfig = game.flowConfig.copy(spectatingPolicy = SpectatingPolicy.DISABLED))
+
+        val public = policy.publicSnapshotFor(game)
+
+        assertEquals(emptyList(), public.players.filter { it.hand.standingTiles.single().tile != null })
+        assertEquals(policy.snapshotFor(disabled, observerId), public)
+    }
+
+    /** 公開裁切不代表任何玩家：即使玩家識別碼全為零，公開快照也看不到他的手牌。 */
+    @Test
+    fun `public snapshot does not read as a player whose id is all zeros`() {
+        val game = createGame(Uuid.NIL, Uuid.random())
+
+        val public = policy.publicSnapshotFor(game)
+
+        assertEquals(emptyList(), public.players.filter { it.hand.standingTiles.single().tile != null })
+        assertEquals(policy.snapshotFor(game.copy(flowConfig = game.flowConfig.copy(spectatingPolicy = SpectatingPolicy.DISABLED)), Uuid.random()), public)
+    }
+
     /**
      * 建立指定玩家與流程設定的測試遊戲。
      *

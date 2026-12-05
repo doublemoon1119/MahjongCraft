@@ -32,9 +32,9 @@ interface TableRemovalNotifier {
      * 索引移除後安排交付，不等待送出工作完成。
      *
      * @param notification 清理前捕捉的來源。
-     * @param additionalObserverIds 參與者及已保存觀察者的接收者快照。
+     * @param removedPlayerIds 清理交易實際移除的房間或對局中的真人。交付時取他們當下的連線。
      */
-    fun completeRemoval(notification: TableRemovalNotification, additionalObserverIds: Set<Uuid>)
+    fun completeRemoval(notification: TableRemovalNotification, removedPlayerIds: Set<Uuid>)
 
     /**
      * 清理後續工作失敗或取消時，釋放本次移除標記，不回復已提交的權威狀態。
