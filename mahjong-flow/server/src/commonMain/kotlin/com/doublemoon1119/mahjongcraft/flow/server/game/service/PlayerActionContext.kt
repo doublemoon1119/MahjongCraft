@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import kotlin.uuid.Uuid

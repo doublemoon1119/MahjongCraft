@@ -2,6 +2,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -47,6 +53,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證開發用對局情境的登錄、建構與權威狀態約束。 */
@@ -542,6 +550,45 @@ class DebugGameScenarioTest {
         assertEquals(2L, committed.openingGeneration)
         assertEquals(5L, committed.decisionRevision)
         assertEquals(current.copy(openingGeneration = 2L, decisionRevision = 5L, automaticControlRevision = committed.automaticControlRevision), committed)
+    }
+
+    /** 內容相同的情境換上之後，每位玩家的決策都換成新的，執行中的計時器結算，重新取得完整基本思考時間。 */
+    @Test
+    fun `replacing with an identical scenario restarts every decision timer`() = runTest {
+        val fixture = createFixture()
+        val built = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
+        val current = built.game.copy(openingGeneration = 1L, decisionRevision = 4L, aiPlayerStrategyKeys = emptyMap())
+        val store = AuthoritativeStateStore().apply { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
+        val repository = componentValidatedGameRepository(store)
+        val clock = object : MonotonicClock {
+            var now = Duration.ZERO
+
+            override fun now(): Duration = now
+        }
+        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val full = timers.reconcile(current.id)
+        assertTrue(full.isNotEmpty())
+        val identical = object : DebugGameScenario {
+            override val id: String = "test:identical"
+
+            override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult = built.copy(game = context.currentGame)
+        }
+        clock.now = 1.seconds
+
+        repository.updateGame(current.id) { game ->
+            identical.buildReplacement(
+                context = DebugGameScenarioContext(requireNotNull(game), fixture.context.invokingPlayerId, bundledCoreExtensionRegistries().componentRegistry),
+                validator = fixture.validator,
+                configure = { it },
+            ).game to Unit
+        }
+        val restarted = timers.reconcile(current.id)
+
+        val replaced = assertNotNull(store.getGame(current.id))
+        full.keys.forEach { playerId ->
+            assertNotEquals(current.playerDecisionIdentity(playerId, PlayerActionContextResolver()), replaced.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+        }
+        assertEquals(full.mapValues { it.value.time.baseRemaining }, restarted.mapValues { it.value.time.baseRemaining })
     }
 
     /**

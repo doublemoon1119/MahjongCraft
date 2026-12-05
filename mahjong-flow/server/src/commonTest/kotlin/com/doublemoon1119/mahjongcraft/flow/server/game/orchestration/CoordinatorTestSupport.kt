@@ -20,7 +20,7 @@ internal suspend fun GameFlowCoordinator.dispatchThenDrive(
     playerId: Uuid,
     command: GameCommand,
 ): Outcome<Unit, GameError> {
-    val result = dispatch(gameId, playerId, command)
+    val result = dispatch(gameId, playerId, command).outcome
     if (result !is Outcome.Error || result.error !is GameError.ForcedAutoPlayActive) driveAutomatedPlayers(gameId)
     return result
 }

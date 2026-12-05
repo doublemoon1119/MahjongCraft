@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotR
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
@@ -34,10 +36,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvai
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
@@ -89,6 +93,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -134,6 +139,28 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         assertIs<Outcome.Success<Unit>>(result)
         assertNotNull(runtime.gameRepository.getTableState(state.id)?.currentPlayer?.hand?.lastDrawn)
+    }
+
+    /** 停機保存的基本思考時間經 NBT 恢復後，同一個決策接續一次，保存隨之消耗。 */
+    @Test
+    fun `saved base time resumes once after an NBT restore`() = runTest {
+        val clock = ManualMonotonicClock()
+        val before = RuntimeFixture(clock)
+        val state = before.createGame()
+        before.restore(before.snapshotWith(state))
+        assertIs<Outcome.Success<Unit>>(before.drawTile(state.id, state.currentPlayer.id))
+        val full = before.timerManager.reconcile(state.id).getValue(state.currentPlayer.id).time.baseRemaining
+        clock.now = 1.seconds
+        before.timerManager.settleAll()
+        val saved = before.snapshot()
+        val decision = assertNotNull(saved.games.getValue(state.id).playerDecisionIdentity(state.currentPlayer.id, PlayerActionContextResolver()))
+        assertEquals(mapOf(state.currentPlayer.id to InterruptedDecisionBase(decision, full - 1.seconds)), saved.games.getValue(state.id).interruptedBaseByPlayerId)
+
+        val after = RuntimeFixture(clock)
+        after.restore(saved)
+
+        assertEquals(full - 1.seconds, after.timerManager.getStatuses(state.id).getValue(state.currentPlayer.id).time.baseRemaining)
+        assertEquals(emptyMap(), after.gameRepository.getGame(state.id)?.interruptedBaseByPlayerId)
     }
 
     /** 捨牌反應視窗經 NBT 恢復後，尚未回應的玩家應能提交 Pass。 */
@@ -240,7 +267,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val state = runtime.createGame(playerIds = playerIds)
         runtime.restore(runtime.snapshotWith(state, aiPlayerStrategyKeys = playerIds.associateWith { RandomAiStrategy.KEY }))
 
-        val action = runtime.gameRepository.getGame(state.id)?.let(runtime.aiTurnDriver::capture)?.let { runtime.aiTurnDriver.decide(it) }
+        val action = runtime.gameRepository.getGame(state.id)?.let { runtime.aiTurnDriver.capture(it) }?.let { runtime.aiTurnDriver.decide(it) }
 
         assertEquals(state.currentPlayer.id to GameCommand.Draw, action?.let { it.playerId to it.command })
         assertNull(runtime.memberships.getVenueId(state.currentPlayer.id))
@@ -436,8 +463,12 @@ class AuthoritativeStateRecoveryIntegrationTest {
         }
     }
 
-    /** 建立跨 persistence 與 server session 邊界的全新 runtime。 */
-    private class RuntimeFixture {
+    /**
+     * 建立跨 persistence 與 server session 邊界的全新 runtime。
+     *
+     * @param clock 計時器使用的單調時間來源。
+     */
+    private class RuntimeFixture(clock: MonotonicClock = MonotonicClockImpl()) {
         /** 內建 persistence codec。 */
         private val codec = AuthoritativeStatePersistenceCodec(
             registries = bundledPersistenceRegistries(),
@@ -474,14 +505,19 @@ class AuthoritativeStateRecoveryIntegrationTest {
         )
 
         /** 恢復後的 timer manager。 */
-        private val timerManager = MonotonicClockImpl().let { clock ->
-            GameDecisionTimerManager(
-                gameRepository = gameRepository,
-                authorityResolver = GameDecisionAuthorityResolver(),
-                timerFactory = PlayerDecisionTimerFactory(clock),
-                clock = clock,
-            )
-        }
+        val timerManager = GameDecisionTimerManager(
+            gameRepository = gameRepository,
+            authorityResolver = GameDecisionAuthorityResolver(),
+            timerFactory = PlayerDecisionTimerFactory(clock),
+            clock = clock,
+        )
+
+        /**
+         * 目前的權威狀態。
+         *
+         * @return 權威 snapshot。
+         */
+        suspend fun snapshot(): AuthoritativeStateSnapshot = store.snapshot()
 
         /** 衍生 session 狀態恢復服務。 */
         private val restorer = ServerSessionStateRestorer(
@@ -641,5 +677,13 @@ class AuthoritativeStateRecoveryIntegrationTest {
             },
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )(gameId, playerId, GameAction.Pass, reactionId = checkNotNull(gameRepository.getTableState(gameId)?.pendingRobbingReaction).id)
+    }
+
+    /** 可由測試直接推進的單調時間來源。 */
+    private class ManualMonotonicClock : MonotonicClock {
+        /** 目前回傳的單調時間。 */
+        var now: Duration = Duration.ZERO
+
+        override fun now(): Duration = now
     }
 }

@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -60,11 +61,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Decis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventPublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RoomEventPublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutoDrawAutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
@@ -243,6 +247,8 @@ val modServerModule = module {
         scoped<RoomEventPublisherImpl>() bind RoomEventPublisher::class
         scoped<TableOpeningPresentationOperationTracker>()
         scoped<TablePresentationBusyTracker>()
+        scoped<StorePresentationMatchLookup>() bind PresentationMatchLookup::class
+        scoped<TablePresentationOwnership>()
 
         scoped<AutomaticControlUpdateService>()
         scoped<LoggingAiDecisionReporter>() bind AiDecisionReporter::class
@@ -273,6 +279,7 @@ val modServerModule = module {
         scoped<ReadinessAnalysisDtoMapper>()
         scoped<SpectatorObservationService>()
         scoped<TableEndListeners>()
+        scoped<TablePresentationHolds>()
         scoped<WinCelebrationRequestAdjusters>()
 
         scoped<HistoryCommand>()

@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
@@ -9,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
@@ -39,6 +41,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
  * @property seatedParticipant 已入座外部角色驗證情境的處理。
  * @property stressController 壓力測試的 tick 推進與停止時的清理。
  * @property entityLifecycle 臨時 entity 的到期清除。
+ * @property presentationGate 讓自動測試暫停與放行指定場地的呈現工作。
+ * @property gameAbort 讓自動測試中止對局。
  */
 internal class DebugWorldServices(
     val historyGeneration: HistoryGenerationController,
@@ -55,6 +59,8 @@ internal class DebugWorldServices(
     val seatedParticipant: DebugSeatedParticipantCommand,
     val stressController: StressTestController,
     val entityLifecycle: DebugPreviewEntityLifecycle,
+    val presentationGate: DebugTablePresentationGate,
+    val gameAbort: GameAbortHandler,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */
     companion object {

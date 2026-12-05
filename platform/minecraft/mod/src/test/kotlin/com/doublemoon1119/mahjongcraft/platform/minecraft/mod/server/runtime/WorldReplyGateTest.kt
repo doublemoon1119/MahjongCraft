@@ -4,6 +4,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.mojang.brigadier.suggestion.Suggestion
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import kotlinx.coroutines.CompletableDeferred
@@ -15,8 +18,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.server.network.ServerGamePacketListenerImpl
 import java.util.concurrent.TimeUnit
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,6 +38,12 @@ import kotlin.uuid.toKotlinUuid
 class WorldReplyGateTest {
     /** 發布槽。 */
     private val holder = WorldRuntimeHolder()
+
+    /** 建立執行環境時會宣告頻道；這些測試不經過載入器收送封包，只接受宣告。 */
+    @BeforeTest
+    fun installPacketTransport() {
+        ModPackets.install(DeclaringOnlyPacketTransport)
+    }
 
     /**
      * 閘門在綁定執行環境之前、存檔未就緒、停止、或發布槽換代之後都關閉；只有綁定、就緒而且仍發布時開啟。
@@ -166,6 +180,47 @@ class WorldReplyGateTest {
         }
     }
 
+    /**
+     * 只送一次的回覆：
+     *
+     * - 切到主執行緒之前被取消時不算開始過，之後再呼叫照送。
+     * - 開始過之後不再送，包括送出途中拋錯。
+     */
+    @Test
+    fun `a one-time reply starts only on the main thread`() {
+        val fixture = Fixture()
+        val sent = mutableListOf<ServerPlayer>()
+        val cancelled = CoroutineScope(Dispatchers.Unconfined).launch { fixture.reply.sendOnce { sent += it } }
+        assertEquals(1, fixture.main.tasks.size)
+        cancelled.cancel()
+        fixture.main.drain()
+        assertTrue(sent.isEmpty(), "a cancelled reply was sent")
+
+        assertEquals(true, fixture.sendOnce { sent += it }.getOrThrow())
+        assertEquals(false, fixture.sendOnce { sent += it }.getOrThrow())
+        assertEquals(listOf(fixture.requester), sent)
+        holder.clear(fixture.runtime)
+
+        val failing = Fixture()
+        assertEquals("send failed", failing.sendOnce { error("send failed") }.exceptionOrNull()?.message)
+        assertEquals(false, failing.sendOnce { sent += it }.getOrThrow())
+        assertEquals(listOf(fixture.requester), sent, "a reply was sent after a failed attempt")
+        holder.clear(failing.runtime)
+    }
+
+    /**
+     * 從背景呼叫 [PlayerReplyTarget.sendOnce]，處理完主執行緒的工作後回傳結果。
+     *
+     * @param send 以目前的玩家送出結果。
+     * @return 呼叫的結果或拋出的例外。
+     */
+    private fun Fixture.sendOnce(send: (ServerPlayer) -> Unit): Result<Boolean> {
+        val result = CompletableDeferred<Result<Boolean>>()
+        CoroutineScope(Dispatchers.Unconfined).launch { result.complete(runCatching { reply.sendOnce(send) }) }
+        main.drain()
+        return result.getCompleted()
+    }
+
     /** 一次背景回覆的測試環境：已發布、就緒的存檔，一位以開著的連線加入的請求者，以及排隊執行的主執行緒。 */
     private inner class Fixture {
         /** 排隊執行的主執行緒。 */
@@ -237,4 +292,16 @@ class WorldReplyGateTest {
         override val aiDecision: CoroutineDispatcher get() = error("Not used in these tests")
         override val aiDecisionParallelism: Int get() = error("Not used in these tests")
     }
+}
+
+/** 只接受頻道宣告的封包收送方式。 */
+private object DeclaringOnlyPacketTransport : PacketTransport {
+    override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+
+    override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) = error("Not used in these tests")
+
+    override fun registerServerReceiver(
+        channelId: ResourceLocation,
+        receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit,
+    ) = error("Not used in these tests")
 }

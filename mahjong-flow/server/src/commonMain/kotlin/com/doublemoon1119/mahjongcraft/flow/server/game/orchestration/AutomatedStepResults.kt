@@ -2,6 +2,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import kotlin.uuid.Uuid
 
 // GameFlowCoordinator 自動推進三段之間傳遞的結果型別。
@@ -10,30 +16,28 @@ import kotlin.uuid.Uuid
 internal sealed interface PreparationResult
 
 /**
- * 擷取失敗，待以擷取時的遊戲條件中止。
+ * 擷取失敗，待以這一步的規則失敗紀錄條件中止，見 [RuleFailureLedger]。
  *
- * @property basis 擷取時的遊戲。
  * @property failure 擷取的失敗。
  */
-internal data class CaptureFailed(val basis: Game, val failure: Throwable) : PreparationResult
+internal data class CaptureFailed(val failure: Throwable) : PreparationResult
 
 /** 自動推進第一段的結果。 */
 internal sealed interface PreparedStep : PreparationResult {
     /**
      * 這一步已處理完。
      *
-     * @property progressed 權威狀態是否前進。
+     * @property stopped 這一步要求停止本輪推進，例如沒有可做的事、呈現忙碌、過期或中止未被採用。
      */
-    data class Done(val progressed: Boolean) : PreparedStep
+    data class Done(val stopped: Boolean) : PreparedStep
 
     /**
      * 輪到 AI，待計算決策。
      *
      * @property request 擷取的請求。
-     * @property stepStart 步驟開始時的遊戲，提交途中失敗時的中止依據。
-     * @property stepBefore 初次校正計時後的遊戲，進展比較基準。
+     * @property input 擷取時讀到的對局與版本，計算失敗時的中止依據。
      */
-    data class Compute(val request: AutomatedDecisionRequest, val stepStart: Game, val stepBefore: Game) : PreparedStep
+    data class Compute(val request: AutomatedDecisionRequest, val input: VersionedGame) : PreparedStep
 }
 
 /**
@@ -89,12 +93,11 @@ internal sealed interface ComputedDecision {
     data object NoDecision : ComputedDecision
 
     /**
-     * 計算失敗。
+     * 計算失敗。規則造成時以擷取時的依據記在這一步的紀錄中，見 [RuleFailureLedger]。
      *
-     * @property basis 擷取時的遊戲，條件中止的依據。
      * @property failure 計算的失敗。
      */
-    data class Failed(val basis: Game, val failure: Throwable) : ComputedDecision
+    data class Failed(val failure: Throwable) : ComputedDecision
 }
 
 /** 擷取或計算的結果。 */
@@ -113,3 +116,44 @@ internal sealed interface CaptureResult<out T> {
      */
     data class Failed(val failure: Throwable) : CaptureResult<Nothing>
 }
+
+/**
+ * 自動推進一步的結果，以推進鏈在這一步接受的回執計算，見 [ProgressionChain]。
+ *
+ * @property committed 這一步有推進鏈接受的提交，含純校正。
+ * @property lastProgress 這一步最後一筆決策進展回執（見 [isDecisionProgress]）。沒有時為 null。
+ * @property stopped 這一步要求停止本輪推進，例如過期、中止未被採用或已採用的中止。
+ */
+internal data class AutomatedStepOutcome(val committed: Boolean, val lastProgress: VenueCommitReceipt?, val stopped: Boolean) {
+    /** 這一步有決策進展，而且沒有要求停止。 */
+    val progressed: Boolean get() = lastProgress != null && !stopped
+}
+
+/** 自動推進一輪的結果，見 [GameFlowCoordinator.advanceRound]。 */
+internal sealed interface AutomatedRoundOutcome {
+    /** 場地沒有對局，這一輪沒有推進。 */
+    data object Idle : AutomatedRoundOutcome
+
+    /** 這一輪已被取代或過期，例如推進途中有其他工作寫入、推進鏈已斷，或這一輪自己結束了開始時的那一場。 */
+    data object Superseded : AutomatedRoundOutcome
+
+    /** 這一輪偵測到待完成流程（已收斂、嘗試中止或要求結束這一輪），沒有驅動自動操作；推進鏈完好，結束時的讀取仍是鏈尾。 */
+    data object Resumed : AutomatedRoundOutcome
+
+    /**
+     * 這一輪驅動自動操作後結束，例如沒有可做的事、呈現忙碌、只有純校正或已排入下一段轉移；推進鏈完好，結束時的讀取仍是鏈尾。
+     * 這次讀取之後的寫入不影響這個結果，由後續檢查自行讀取。
+     *
+     * @property matchId 這一輪推進的場次。
+     */
+    data class Completed(val matchId: Uuid) : AutomatedRoundOutcome
+}
+
+/**
+ * 送出一筆自動決策的結果。
+ *
+ * @property result 命令或一次合法後備的結果。計時已依之後的對局調整。
+ * @property applied 命令或後備是否有改變對局的寫入已生效。
+ * @property stopped 這一步要停止：命令或後備的結果要求停止，或命令之後的系統銜接沒有完成（過期或中止）。
+ */
+internal data class SubmittedDecision(val result: Outcome<Unit, GameError>, val applied: Boolean, val stopped: Boolean)

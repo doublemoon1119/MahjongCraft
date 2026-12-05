@@ -94,14 +94,14 @@ class TableOpeningPresentationStateTest {
         state.beginWall(TABLE, wallDropTicks = 40)
         state.markWallStarted(TABLE, 1234L)
 
-        assertEquals(1234L, state.awaitWallStartGameTime(TABLE))
+        assertEquals(1234L, state.wallStart(TABLE)?.await())
     }
 
     /** 後續階段即使先開始，也必須等待牌牆交付同一個實際起點。 */
     @Test
     fun `later stages wait for the wall anchor instead of inventing their own`() = runTest {
         state.beginWall(TABLE, wallDropTicks = 40)
-        val waiting = async { state.awaitWallStartGameTime(TABLE) }
+        val waiting = async { state.wallStart(TABLE)?.await() }
         testScheduler.runCurrent()
 
         assertEquals(false, waiting.isCompleted)
@@ -114,7 +114,7 @@ class TableOpeningPresentationStateTest {
     @Test
     fun `clearing a wall cancels stages awaiting its anchor`() = runTest {
         state.beginWall(TABLE, wallDropTicks = 40)
-        val waiting = async { state.awaitWallStartGameTime(TABLE) }
+        val waiting = async { state.wallStart(TABLE)?.await() }
         testScheduler.runCurrent()
 
         state.clear(TABLE)

@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
  *
  * @property playerId 提交的參與者。
  * @property command 要送出的提交命令。
- * @property clearsForcedAutoPlay 參與者是否在強制自動操作名單內。提交成功後解除他的強制自動操作。
+ * @property clearsForcedAutoPlay 參與者是否在強制自動操作名單內。採用這次提交的那一筆寫入一併解除他的強制自動操作，之後的銜接失敗也不恢復。
  * @property basis 提交內容所依據的權威遊戲。提交只應在權威遊戲仍是這個遊戲時套用。
  */
 data class AutomatedRuleDecision(

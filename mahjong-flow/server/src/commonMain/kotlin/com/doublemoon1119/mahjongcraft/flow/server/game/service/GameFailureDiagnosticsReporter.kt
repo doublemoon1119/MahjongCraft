@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import kotlin.uuid.Uuid
 
 /**
@@ -22,6 +23,27 @@ interface GameFailureDiagnosticsReporter {
      * @param diagnostic 僅供管理診斷的說明。
      */
     fun onMatchAborted(gameId: Uuid, matchId: Uuid, ruleModuleId: String?, reasonId: String, diagnostic: String)
+
+    /**
+     * 中止的依據已經過期，這次中止沒有被採用，權威狀態不變。保留原本要中止的依據、原因與診斷，供管理者追查。預設不記錄。
+     *
+     * @param gameId 要中止的場地。
+     * @param basis 中止依據的對局，不是目前的對局。依據裡沒有對局時為 null。
+     * @param ruleModuleId 中止依據使用的規則模組。沒有對局或無法解析時為 null。
+     * @param reasonId 原本要使用的終止原因識別碼。
+     * @param notAdoptedReason 沒有被採用的原因。
+     * @param diagnostic 原本要回報的管理診斷。
+     * @param failure 造成中止的失敗。不是因失敗而中止時為 null。
+     */
+    fun onAbortNotAdopted(
+        gameId: Uuid,
+        basis: Game?,
+        ruleModuleId: String?,
+        reasonId: String,
+        notAdoptedReason: AbortNotAdoptedReason,
+        diagnostic: String,
+        failure: Throwable?,
+    ) = Unit
 
     /**
      * 交易提交後的一個收尾步驟失敗，其餘步驟照常執行，交易結果不變。

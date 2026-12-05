@@ -41,11 +41,11 @@ import kotlin.uuid.Uuid
  * @property roomPlayerIds 開局前房間成員的固定顯示順序。開局的座位洗牌不得覆寫此順序。
  * @property aiPlayerStrategyKeys 由 AI 操控的玩家 Uuid 對應到其 AI 策略 key。開局時取自房間，對局結束轉回房間時還原。
  *   不在其中的玩家由真人操控。
- * @property interruptedBaseByPlayerId 因 server session 結束或 blocking presentation 而暫停的那一次決策，
- *   其尚未使用的基本思考時間，以玩家 Uuid 索引。
+ * @property interruptedBaseByPlayerId 因 server session 結束或 blocking presentation 而暫停的那一次決策與其尚未使用的
+ *   基本思考時間，以玩家 Uuid 索引。
  *   - `PlayerDecisionTimer.startedAt` 屬於 runtime 單調時間、不得持久化，因此只寫回剩餘量。
- *   - 沒有這筆資料的玩家下一次取得決策權時，重新取得完整基本思考時間。
- *   - 決策完成、階段改變或計時器重建後即清除，確保一次中斷只被接續一次。
+ *   - 只有之後同一個決策（見 [InterruptedDecisionBase.decision]）才接續；接續一次即清除，決策換掉時也清除。
+ *   - 沒有可接續資料的玩家取得決策權時，重新取得完整基本思考時間。
  * @property matchId 整場對局的穩定識別碼。與場地本身的 [TableState.id] 分離，讓同一場地可承載多場對局歷史。
  * @property roomAdmission 開局前房間的加入限制，回房時原樣還原。
  * @property matchSeed 整場對局衍生座位、牌山與骰子的不公開種子。只存在伺服器，不得送給任何客戶端。每一局以
@@ -82,7 +82,7 @@ data class Game(
     val hostId: Uuid = tableState.players.firstOrNull()?.id ?: Uuid.random(),
     val roomPlayerIds: List<Uuid> = tableState.players.map { it.id },
     val aiPlayerStrategyKeys: Map<Uuid, String> = emptyMap(),
-    val interruptedBaseByPlayerId: Map<Uuid, Duration> = emptyMap(),
+    val interruptedBaseByPlayerId: Map<Uuid, InterruptedDecisionBase> = emptyMap(),
     val matchId: Uuid = Uuid.random(),
     val roomAdmission: RoomAdmissionState = RoomAdmissionState(),
     val matchSeed: MatchSeed = MatchSeed.generate(),
@@ -144,8 +144,8 @@ data class Game(
         require(interruptedBaseByPlayerId.keys.all { it in playerIds }) {
             "Interrupted base time must only contain game players"
         }
-        require(interruptedBaseByPlayerId.values.all { it.isFinite() && !it.isNegative() }) {
-            "Interrupted base time must be finite and not negative"
+        require(interruptedBaseByPlayerId.values.all { it.decision.matchId == matchId }) {
+            "Interrupted base time must belong to this match"
         }
     }
 

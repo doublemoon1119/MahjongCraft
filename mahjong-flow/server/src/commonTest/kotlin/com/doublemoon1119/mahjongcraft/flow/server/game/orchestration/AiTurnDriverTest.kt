@@ -121,7 +121,7 @@ class AiTurnDriverTest {
          * @param gameId 遊戲識別碼。
          * @return 決策。沒有 AI 該行動時為 null。
          */
-        suspend fun resolveNextAction(gameId: Uuid): AiTurnDecision? = gameRepo.getGame(gameId)?.let(driver::capture)?.let { driver.decide(it) }
+        suspend fun resolveNextAction(gameId: Uuid): AiTurnDecision? = gameRepo.getGame(gameId)?.let { driver.capture(it) }?.let { driver.decide(it) }
     }
 
     /** 測試策略的登記資訊。 */

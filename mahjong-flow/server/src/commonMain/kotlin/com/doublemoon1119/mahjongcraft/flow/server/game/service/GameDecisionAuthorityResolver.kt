@@ -2,8 +2,9 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import kotlin.uuid.Uuid
 
@@ -18,20 +19,43 @@ class GameDecisionAuthorityResolver(
     private val automaticDecisionEvaluator: AutomaticDecisionEvaluator? = null,
 ) {
     /**
-     * 解析目前所有尚未完成的玩家決策。
+     * 解析目前所有尚未完成、需要計時的玩家決策。
      *
      * - reaction 與 chankan 視窗可同時包含多位玩家。
      * - 一般回合只有目前玩家，且尚未執行的機械摸牌不視為需要思考時間的決策。
      * - 一律排除 AI 玩家。思考時間只對真人玩家有意義，AI 的決策由 `AiTurnDriver` 在
      *   [GameFlowCoordinator.driveAutomatedPlayers] 內同步解析，不涉及等待。
-     * - 若包含 AI，AI 會被建立決策計時器。耗盡保留思考時間後會被標記進 `forcedAutoPlayPlayerIds`，
-     *   改由 `ForcedAutoPlayDriver` 的固定邏輯接管，而不是它自己的 AI 策略。
+     * - 排除強制自動操作名單內的玩家。
+     * - 沒有規則選擇視窗時，另外排除已啟用、而且現在就有可執行動作的自動操作的玩家。
+     * - 被排除的玩家仍可能有決策，見 [currentDecision]。
      *
      * @param game 目前的權威遊戲狀態。
-     * @return 以玩家識別碼索引的決策階段，只包含真人玩家。對局已結束，或正在等待續打的和牌呈現時一律回傳空 map。規則選擇視窗
+     * @return 以玩家識別碼索引的決策身分，只包含真人玩家。對局已結束，或正在等待續打的和牌呈現時一律回傳空 map。規則選擇視窗
      *   開著時只回傳尚未提交的參與者，即使本局已排定結算交接也一樣。沒有視窗而已進入結算交接時回傳空 map。
+     * @throws IllegalStateException 需要計時的玩家沒有決策身分時。這是解析不一致的流程缺陷。
      */
-    fun resolve(game: Game): Map<Uuid, PlayerDecisionPhase> {
+    fun resolve(game: Game): Map<Uuid, PlayerDecisionIdentity> = resolvePhases(game).mapValues { (playerId, phase) ->
+        val identity = checkNotNull(game.playerDecisionIdentity(playerId, actionContextResolver)) { "A timed player has no decision identity" }
+        check(identity.phase == phase) { "A timed player's decision identity has another phase" }
+        identity
+    }
+
+    /**
+     * [playerId] 目前在 [game] 正在做的決策，不看計時資格（強制自動操作與自動操作設定）。
+     *
+     * @param game 目前的權威遊戲狀態。
+     * @param playerId 玩家識別碼。
+     * @return 決策身分，見 [playerDecisionIdentity]。沒有在等這位玩家時為 null。
+     */
+    fun currentDecision(game: Game, playerId: Uuid): PlayerDecisionIdentity? = game.playerDecisionIdentity(playerId, actionContextResolver)
+
+    /**
+     * 解析需要計時的玩家與決策種類，篩選條件見 [resolve]。
+     *
+     * @param game 目前的權威遊戲狀態。
+     * @return 以玩家識別碼索引的決策種類。
+     */
+    private fun resolvePhases(game: Game): Map<Uuid, PlayerDecisionPhase> {
         if (game.isMatchOver || game.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) return emptyMap()
         val state = game.tableState
         val humanPlayerIds = state.players.filterNot { game.isAi(it.id) }.mapTo(mutableSetOf()) { it.id }

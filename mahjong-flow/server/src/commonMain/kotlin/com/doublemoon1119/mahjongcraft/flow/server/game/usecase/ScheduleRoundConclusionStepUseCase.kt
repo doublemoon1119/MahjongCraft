@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -27,7 +28,7 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
  * @property snapshotSynchronizer 開啟規則選擇後更新觀看者快照。只排定時不同步，由之後執行排定步驟的寫入同步。
- * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局為基準中止它。
+ * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷開窗時規則丟出的失敗能否當成違反契約處理。
  */
 class ScheduleRoundConclusionStepUseCase(
@@ -41,37 +42,38 @@ class ScheduleRoundConclusionStepUseCase(
     /**
      * 排定 [step] 並開啟對應的規則選擇。
      *
-     * 開窗時規則違反契約（包括丟出可隔離的失敗）：不寫入，以交易讀到的對局中止這一場，只處理一次。取消與不可隔離的錯誤原樣傳出。
+     * 開窗時規則違反契約（包括丟出可隔離的失敗）：不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，只處理一次。取消與不可隔離的錯誤原樣傳出。
      *
      * @param gameId 要排定的對局。
      * @param step 要排定的步驟，也決定哪些對局仍是同一個局面。
      * @return 這次排定的結果。
      */
     suspend operator fun invoke(gameId: Uuid, step: Step): Result {
-        var basis: Game? = null
+        val ruleFailures = RuleFailureLedger.open()
         val result = try {
-            gameRepository.updateGame(
-                gameId = gameId,
-                history = { _, _, update -> update.historyDrafts },
-            ) { game ->
-                val applicable = game != null &&
-                    step.isCurrent(game) &&
-                    step.expects(game.pendingTransition) &&
-                    game.pendingRuleDecision == null &&
-                    (!step.requiresRoundInProgress || game.tableState.turnPhase !is TurnPhase.RoundOver)
-                if (!applicable) return@updateGame game to Update(Result.NotApplicable, emptyList())
-                basis = game
-                val scheduled = game.copy(pendingTransition = step.scheduled)
-                val opened = failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening the ${step.timing} rule decision failed" }) {
-                    RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
+            ruleFailures.track {
+                gameRepository.updateGame(
+                    gameId = gameId,
+                    history = { _, _, update -> update.historyDrafts },
+                ) { game ->
+                    val applicable = game != null &&
+                        step.isCurrent(game) &&
+                        step.expects(game.pendingTransition) &&
+                        game.pendingRuleDecision == null &&
+                        (!step.requiresRoundInProgress || game.tableState.turnPhase !is TurnPhase.RoundOver)
+                    if (!applicable) return@updateGame game to Update(Result.NotApplicable, emptyList())
+                    val scheduled = game.copy(pendingTransition = step.scheduled)
+                    val opened = failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening the ${step.timing} rule decision failed" }) {
+                        RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
+                    }
+                    // 排定一定改變待完成流程，這筆寫入提交後的決策修訂是下一個。
+                    val outcome = if (opened.game.pendingRuleDecision != null) Result.Opened else Result.Scheduled(opened.game.copy(decisionRevision = game.nextDecisionRevision()))
+                    opened.game to Update(outcome, opened.historyDrafts)
                 }
-                // 排定一定改變待完成流程，這筆寫入提交後的決策修訂是下一個。
-                val outcome = if (opened.game.pendingRuleDecision != null) Result.Opened else Result.Scheduled(opened.game.copy(decisionRevision = game.nextDecisionRevision()))
-                opened.game to Update(outcome, opened.historyDrafts)
             }
         } catch (violation: RuleContractViolationException) {
-            val readGame = checkNotNull(basis) { "A rule decision is opened only after reading the game" }
-            return if (abortGameHandler.abortAfterFailure(readGame, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.NotApplicable
+            val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
+            return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.NotApplicable
         }
         if (result.outcome == Result.Opened) snapshotSynchronizer.syncAll(gameId)
         return result.outcome

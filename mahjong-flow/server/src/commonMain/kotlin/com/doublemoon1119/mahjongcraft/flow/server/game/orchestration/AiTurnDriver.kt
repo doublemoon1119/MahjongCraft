@@ -53,7 +53,7 @@ class AiTurnDriver(
      * @param game 呼叫端讀到的權威遊戲，也是這次決策的依據。
      * @return 這次決策的請求。對局已結束、有規則選擇視窗，或沒有 AI 需要行動時為 null。
      */
-    fun capture(game: Game): AiTurnRequest? {
+    suspend fun capture(game: Game): AiTurnRequest? {
         if (game.isMatchOver) return null
         if (game.pendingRuleDecision != null) return null
         val state = game.tableState
@@ -117,7 +117,7 @@ class AiTurnDriver(
      * @param phase 玩家目前需要決策的階段。
      * @return 問策略的請求。
      */
-    private fun strategyRequest(
+    private suspend fun strategyRequest(
         game: Game,
         aiId: Uuid,
         phase: AiDecisionPhase,
@@ -128,7 +128,7 @@ class AiTurnDriver(
         val player = state.players.first { it.id == aiId }
         val strategyKey = game.aiPlayerStrategyKeys[aiId]
         val context = AiDecisionContext(
-            snapshot = visibilityPolicy.snapshotFor(game, aiId),
+            snapshot = outsideRule { visibilityPolicy.snapshotFor(game, aiId) },
             selfId = aiId,
             phase = phase,
             legalActions = legalActions,

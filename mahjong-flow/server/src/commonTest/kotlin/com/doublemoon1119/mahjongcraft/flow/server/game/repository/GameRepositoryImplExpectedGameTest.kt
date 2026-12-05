@@ -3,7 +3,9 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -15,13 +17,98 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** [GameRepositoryImpl.withExpectedGame] 的條件式寫入。 */
 class GameRepositoryImplExpectedGameTest {
+    /** 權威儲存區。 */
+    private val store = AuthoritativeStateStore()
+
     /** 使用真實權威儲存區驗證條件式交易的儲存庫。 */
-    private val repository = componentValidatedGameRepository(AuthoritativeStateStore())
+    private val repository = componentValidatedGameRepository(store)
+
+    /** 第一次寫入改變了這一局時，違約的依據是第一次寫入後的對局與版本。 */
+    @Test
+    fun `the violation basis is the after image of the first write`() = runTest {
+        val game = createGame()
+        var afterFirst: VersionedGame? = null
+
+        val violation = assertFailsWith<ExpectedGameWrittenTwiceException> {
+            repository.withExpectedGame(game.id, game) {
+                repository.updateGame(game.id) { it?.copy(automaticControlRevision = 1) to Unit }
+                afterFirst = store.getGameVersioned(game.id)
+                repository.updateGame(game.id) { it?.copy(isMatchOver = true) to Unit }
+            }
+        }
+
+        assertEquals(assertNotNull(afterFirst), violation.basis)
+        assertEquals(1, violation.basis?.game?.automaticControlRevision)
+    }
+
+    /** 第一次寫入沒有改變這一局時，違約的依據是它讀到的對局與版本。 */
+    @Test
+    fun `the violation basis is the input of an unchanged first write`() = runTest {
+        val game = createGame()
+        val before = store.getGameVersioned(game.id)
+
+        val violation = assertFailsWith<ExpectedGameWrittenTwiceException> {
+            repository.withExpectedGame(game.id, game) {
+                repository.updateGame(game.id) { it to Unit }
+                repository.updateGame(game.id) { it?.copy(isMatchOver = true) to Unit }
+            }
+        }
+
+        assertEquals(before, violation.basis)
+    }
+
+    /** 第一次寫入移除了這一局時，違約的依據是沒有對局的後像。 */
+    @Test
+    fun `the violation basis of a removal has no game`() = runTest {
+        val game = createGame()
+
+        val violation = assertFailsWith<ExpectedGameWrittenTwiceException> {
+            repository.withExpectedGame(game.id, game) {
+                repository.removeTableState(game.id)
+                repository.updateGame(game.id) { it to Unit }
+            }
+        }
+
+        assertEquals(store.getGameVersioned(game.id), violation.basis)
+        assertNull(violation.basis?.game)
+    }
+
+    /** 第一次寫入通過比對後失敗時沒有依據。 */
+    @Test
+    fun `a failed first write leaves no violation basis`() = runTest {
+        val game = createGame()
+
+        val violation = assertFailsWith<ExpectedGameWrittenTwiceException> {
+            repository.withExpectedGame(game.id, game) {
+                runCatching { repository.updateGame<Unit>(game.id) { error("rule failed") } }
+                repository.updateGame(game.id) { it?.copy(isMatchOver = true) to Unit }
+            }
+        }
+
+        assertNull(violation.basis)
+        assertEquals(game, repository.getGame(game.id))
+    }
+
+    /** 交易內的修改區塊失敗時，失敗原樣丟出，交易讀到的對局與版本記為規則失敗的依據。 */
+    @Test
+    fun `a failing block records the transaction input`() = runTest {
+        val game = createGame()
+        val before = store.getGameVersioned(game.id)
+        val failure = IllegalStateException("rule failed")
+        val ruleFailures = RuleFailureLedger.open()
+
+        val thrown = assertFailsWith<IllegalStateException> { ruleFailures.track { repository.updateGame<Unit>(game.id) { throw failure } } }
+
+        assertTrue(thrown === failure || thrown.cause === failure, "協程在除錯模式下可能改丟以原失敗為 cause 的副本")
+        assertEquals(before, ruleFailures.claim(thrown, game.id))
+    }
 
     /** 權威遊戲仍是預期的遊戲時，命令的寫入照常提交並回傳命令的結果。 */
     @Test

@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -34,7 +35,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property resolverRegistry 反應裁定後特殊結果的解析器。
  * @property snapshotSynchronizer 已提交結果的快照同步服務。
  * @property winSettlementDetailResolverRegistry 胡牌等價特殊結果的公開詳情解析器。
- * @property abortGameHandler 規則違反契約時，以交易讀到的對局為基準中止它。
+ * @property abortGameHandler 規則違反契約時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷規則的特殊結果解析器丟出的失敗能否當成規則違反契約處理。
  */
 class ResolvePostReactionRoundOutcomeUseCase(
@@ -55,7 +56,7 @@ class ResolvePostReactionRoundOutcomeUseCase(
      *   本局的階段照規則給的桌況保存，可能仍在局中，也可能已是「本局已結束」。
      * - 胡牌等價結果的結算呈現在交易內建立一次，規則詳情只解析一次，牌譜與畫面共用。詳情解析丟出可隔離的失敗時
      *   照 [WinSettlementDetailResolverRegistry] 的處理改用空詳情並標記無法取得，結果照常寫入。
-     * - 規則違反契約時不寫入，以交易讀到的對局中止這一場；讀到的對局已被取代時中止不採用，回傳 [Result.Stale]。違反契約包括：
+     * - 規則違反契約時不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場；讀到的對局已被取代時中止不採用，回傳 [Result.Stale]。違反契約包括：
      *   - 解析器或結算呈現的排名比較丟出可隔離的失敗。
      *   - 改變場地、局序或玩家名單，或分數變化與宣告不符。
      *   - 登記拒絕這筆寫入。
@@ -65,39 +66,40 @@ class ResolvePostReactionRoundOutcomeUseCase(
      * @return 這次判定的結果。
      */
     suspend operator fun invoke(basis: RoundDecisionBasis): Result {
-        var readGame: Game? = null
+        val ruleFailures = RuleFailureLedger.open()
         val result = try {
-            gameRepository.updateGameConcluding(
-                gameId = basis.gameId,
-                source = RoundConclusionWriteSource.SPECIAL_OUTCOME,
-                history = { previous, next, outcome ->
-                    val applied = outcome as? Result.Applied
-                    if (previous == null || next == null || applied == null) {
-                        emptyList()
-                    } else {
-                        val settlement = applied.winSettlement
-                        listOf(
-                            element = HistoryEventDraft(
-                                actorPlayerId = null,
-                                fact = HistoryFact.RuleEffectResolved(
-                                    reasonId = applied.outcome.id,
-                                    roundCompletion = next.roundCompletion,
-                                    winDetails = settlement?.winners?.map { winner -> HistoryWinDetails(winner.playerId, winner.detailFields) }.orEmpty(),
+            ruleFailures.track {
+                gameRepository.updateGameConcluding(
+                    gameId = basis.gameId,
+                    source = RoundConclusionWriteSource.SPECIAL_OUTCOME,
+                    history = { previous, next, outcome ->
+                        val applied = outcome as? Result.Applied
+                        if (previous == null || next == null || applied == null) {
+                            emptyList()
+                        } else {
+                            val settlement = applied.winSettlement
+                            listOf(
+                                element = HistoryEventDraft(
+                                    actorPlayerId = null,
+                                    fact = HistoryFact.RuleEffectResolved(
+                                        reasonId = applied.outcome.id,
+                                        roundCompletion = next.roundCompletion,
+                                        winDetails = settlement?.winners?.map { winner -> HistoryWinDetails(winner.playerId, winner.detailFields) }.orEmpty(),
+                                    ),
+                                    extensionDataUnavailable = settlement?.detailsUnavailable == true,
                                 ),
-                                extensionDataUnavailable = settlement?.detailsUnavailable == true,
-                            ),
-                        )
-                    }
-                },
-            ) { game ->
-                if (game == null || !isEligible(game, basis)) return@updateGameConcluding game to Result.Stale
-                readGame = game
-                val applied = resolve(game) ?: return@updateGameConcluding game to Result.NoOutcome
-                applied.game to applied
-            }.result
+                            )
+                        }
+                    },
+                ) { game ->
+                    if (game == null || !isEligible(game, basis)) return@updateGameConcluding game to Result.Stale
+                    val applied = resolve(game) ?: return@updateGameConcluding game to Result.NoOutcome
+                    applied.game to applied
+                }.result
+            }
         } catch (violation: RuleContractViolationException) {
-            val read = readGame ?: throw violation
-            return if (abortGameHandler.abortAfterFailure(read, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
+            val evidence = ruleFailures.claim(violation, basis.gameId) ?: throw violation
+            return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
         }
         if (result is Result.Applied) snapshotSynchronizer.syncAll(basis.gameId)
         return result

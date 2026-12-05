@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.applyTo
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -37,14 +38,14 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *   - [WinRoundDirective.ContinueRound]：套用後續桌況、換成 [PendingGameTransition.AwaitContinuationPresentation]，並嘗試
  *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。交易成功後同步快照。等待由接續的工作在和牌呈現排入後移除。
  * - 新的待完成流程實例編號取這筆寫入提交後的決策修訂。目前協程情境有登記範圍時，由範圍登記這筆寫入掛上的待完成流程。
- * - 規則違反契約：不寫入，以交易讀到的對局中止這一場，只處理一次。
+ * - 規則違反契約：不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，只處理一次。
  *
  * @property gameRepository 讀取與更新權威遊戲。
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolution 和牌後本局要不要繼續的判定。
  * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
  * @property snapshotSynchronizer 本局繼續後更新觀看者快照。
- * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局為基準中止它。
+ * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
  */
 class ConcludeRoundUseCase(
     private val gameRepository: GameRepository,
@@ -62,24 +63,25 @@ class ConcludeRoundUseCase(
      * @return 這次接手的結果。
      */
     suspend operator fun invoke(round: Game, transition: PendingGameTransition.ConcludeRound): Result {
-        var basis: Game? = null
+        val ruleFailures = RuleFailureLedger.open()
         val update = try {
-            gameRepository.updateGameConcluding(
-                gameId = round.id,
-                history = { _, _, update -> update.historyDrafts },
-            ) { game ->
-                val applicable = game != null &&
-                    game.isSameRoundAs(round) &&
-                    game.pendingTransition == transition &&
-                    game.pendingRuleDecision == null &&
-                    game.tableState.turnPhase is TurnPhase.RoundOver
-                if (!applicable) return@updateGameConcluding game to Update(Result.Stale, emptyList())
-                basis = game
-                conclude(game, transition)
-            }.result
+            ruleFailures.track {
+                gameRepository.updateGameConcluding(
+                    gameId = round.id,
+                    history = { _, _, update -> update.historyDrafts },
+                ) { game ->
+                    val applicable = game != null &&
+                        game.isSameRoundAs(round) &&
+                        game.pendingTransition == transition &&
+                        game.pendingRuleDecision == null &&
+                        game.tableState.turnPhase is TurnPhase.RoundOver
+                    if (!applicable) return@updateGameConcluding game to Update(Result.Stale, emptyList())
+                    conclude(game, transition)
+                }.result
+            }
         } catch (violation: RuleContractViolationException) {
-            val readGame = basis ?: throw violation
-            return if (abortGameHandler.abortAfterFailure(readGame, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
+            val evidence = ruleFailures.claim(violation, round.id) ?: throw violation
+            return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
         }
         if (update.outcome is Result.Continued) snapshotSynchronizer.syncAll(round.id)
         return update.outcome

@@ -486,6 +486,12 @@ class OrphanedTableCleanupServiceTest {
 
         override suspend fun setSnapshot(observerId: Uuid, snapshot: RoomSnapshot) = delegate.setSnapshot(observerId, snapshot)
 
+        override suspend fun setSnapshotIf(
+            observerId: Uuid,
+            snapshot: RoomSnapshot,
+            isStillValid: () -> Boolean,
+        ): Boolean = delegate.setSnapshotIf(observerId, snapshot, isStillValid)
+
         override suspend fun removeSnapshot(roomId: Uuid, observerId: Uuid): Unit = error("test snapshot removal failure")
 
         override suspend fun removeSnapshotIf(
@@ -515,6 +521,12 @@ class OrphanedTableCleanupServiceTest {
         override suspend fun getSnapshot(roomId: Uuid, observerId: Uuid): RoomSnapshot? = delegate.getSnapshot(roomId, observerId)
 
         override suspend fun setSnapshot(observerId: Uuid, snapshot: RoomSnapshot) = delegate.setSnapshot(observerId, snapshot)
+
+        override suspend fun setSnapshotIf(
+            observerId: Uuid,
+            snapshot: RoomSnapshot,
+            isStillValid: () -> Boolean,
+        ): Boolean = delegate.setSnapshotIf(observerId, snapshot, isStillValid)
 
         override suspend fun removeSnapshot(roomId: Uuid, observerId: Uuid) = delegate.removeSnapshot(roomId, observerId)
 

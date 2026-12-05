@@ -37,8 +37,8 @@ import kotlin.uuid.Uuid
  * @property serverHolder 目前 Minecraft server 與啟動 session 的來源。
  * @property locations 桌子位置索引。
  * @property presentationCleaner 清除指定桌子的暫時性演出實體與慶祝特效。
- * @property busyTracker 清除指定桌子的待執行呈現 lease。
- * @property openingOperations 使指定桌子的舊開局呈現世代失效。
+ * @property busyTracker 清除中止那一場的待執行呈現 lease。
+ * @property openingOperations 使中止那一場的開局呈現世代失效。
  * @property feedbackPublisher 發送本地化中止通知。
  * @property dispatchers 伺服器主執行緒調度器。
  * @property json 既有快照失效通知使用的網路序列化設定。
@@ -82,7 +82,7 @@ class TablePresentationGameAbortEffects(
                 )
                 return@runOnMainThread
             }
-            clearTable(server, game.id, reasonId, steps)
+            clearTable(server, game.id, game.matchId, reasonId, steps)
             observerIds.forEach { playerId ->
                 steps.runSynchronously("snapshot-cleared", playerId) {
                     serverHolder.findPlayer(playerId)?.let { player ->
@@ -97,14 +97,16 @@ class TablePresentationGameAbortEffects(
     }
 
     /**
-     * 在主執行緒批次內清除桌上的暫時實體、待執行呈現 lease 與舊開局呈現世代，每項為獨立步驟。
+     * 在主執行緒批次內清除桌上的暫時實體，以及中止那一場的待執行呈現 lease 與開局呈現世代，每項為獨立步驟。
+     * 別場的 lease 與開局（例如已在預約的下一場）不受影響，其餘工作由各自完成時釋放。
      *
      * @param server 已確認仍是中止時的伺服器。
      * @param tableId 中止的桌子。
+     * @param matchId 中止的場次。
      * @param reasonId 終止原因識別碼，供記錄使用。
      * @param steps 本次中止收尾的步驟執行器。
      */
-    private fun clearTable(server: MinecraftServer, tableId: Uuid, reasonId: String, steps: CleanupSteps) {
+    private fun clearTable(server: MinecraftServer, tableId: Uuid, matchId: Uuid, reasonId: String, steps: CleanupSteps) {
         var location: TableLocation? = null
         val lookedUp = steps.runSynchronously("table-location") { location = locations.get(tableId)?.location }
         val found = location
@@ -119,8 +121,8 @@ class TablePresentationGameAbortEffects(
                 )
             }
         }
-        steps.runSynchronously("busy-tracker") { busyTracker.clear(tableId) }
-        steps.runSynchronously("opening-operations") { openingOperations.invalidate(tableId) }
+        steps.runSynchronously("busy-tracker") { busyTracker.clear(tableId, matchId) }
+        steps.runSynchronously("opening-operations") { openingOperations.invalidate(tableId, matchId) }
     }
 
     /** 清除附近仍由該桌管理的暫時實體。桌子已消失時也允許移除舊呈現。 */

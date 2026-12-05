@@ -3,15 +3,18 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlin.uuid.Uuid
 
 /**
  * 一次選擇步驟提交前後的呈現。只在權威交易成功後交付。
  *
+ * @property matchId 這次交易的對局所屬的場次。
  * @property previous 規則選擇結果套用前的桌況。
  * @property current 此次交易提交的最終桌況。
  * @property steps 此次交易中依序經過的中間步驟，不含 [current]。
  */
 internal data class RuleDecisionPresentationUpdate(
+    val matchId: Uuid,
     val previous: TableState,
     val current: TableState,
     val steps: List<TableStep> = emptyList(),
@@ -24,6 +27,6 @@ internal data class RuleDecisionPresentationUpdate(
     fun publish(publisher: GamePresentationPublisher) {
         if (previous == current && steps.isEmpty()) return
         val final = if (steps.lastOrNull()?.tableState == current) emptyList() else listOf(TableStep(current, emptyList()))
-        publisher.publishTableSteps(current.id, steps + final)
+        publisher.publishTableSteps(current.id, matchId, steps + final)
     }
 }

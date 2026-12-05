@@ -1,12 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -20,68 +14,20 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticGameCommandResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutor
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutorRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAutoPlayDriver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAbortiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareExhaustiveDrawUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareKanUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.EndContinuationPresentationWaitUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
@@ -90,25 +36,14 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.server.RuleDecisionTestUseCases
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
@@ -122,7 +57,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
@@ -135,232 +69,10 @@ class MahjongAutoDrawServiceTest {
     private class Fixtures(
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         playerPresence: PlayerPresence? = null,
-    ) {
-        val store = AuthoritativeStateStore()
-        val gameRepo = componentValidatedGameRepository(store)
-        val roomSnapshotRepo = FakeRoomSnapshotRepository()
-        val roomEventPublisher = FakeRoomEventPublisher()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val handSortPreferenceStore = HandSortPreferenceStore()
-        val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
-            BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
-            freeze()
-        }
-        val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-            BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
-            freeze()
-        }
-        val eventPublisher = FakeGameEventPublisher()
-        val presentationPublisher = FakeGamePresentationPublisher()
-        val winPresentationHandoff = WinPresentationHandoff()
-        val presentationBusyGate = FakeGamePresentationBusyGate()
-        val extensionCommandExecutor = ExtensionGameCommandExecutor(
-            registry = ExtensionGameCommandExecutorRegistry().apply {
-                BundledRiichiExtension.registerGameCommandHandlers(this)
-                freeze()
-            },
-            context = DefaultExtensionGameCommandContext(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-        )
-        val aiStrategyServices = RegisteredAiStrategyServices(
-            moduleRegistry = moduleRegistry,
-            extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
-            opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) },
-        )
-        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
-            registerBuiltInAiStrategies()
-        }
-        val ruleDecisions = RuleDecisionTestUseCases(
-            gameRepository = gameRepo,
-            moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            presentationPublisher = presentationPublisher,
-            handSortPreferenceStore = handSortPreferenceStore,
-            winPresentationHandoff = winPresentationHandoff,
-            winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-            aiStrategyRegistry = aiStrategyRegistry,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            resolverRegistry = resolverRegistry,
-            abortGameHandler = GameAbortHandler { _, reasonId, diagnostic -> fail("Unexpected match abort $reasonId: $diagnostic") },
-        )
-        val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            discardTileUseCase = DiscardTileUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareTsumoUseCase = DeclareTsumoUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            respondToDiscardUseCase = RespondToDiscardUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                handSortPreferenceStore = handSortPreferenceStore,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            respondToRobbingUseCase = RespondToRobbingUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher),
-            extensionCommandExecutor = extensionCommandExecutor,
-            submitRuleDecisionUseCase = ruleDecisions.submit,
-        )
-        val getLegalActionsUseCase = GetLegalActionsUseCase(gameRepo, moduleRegistry)
-        val aiTurnDriver = AiTurnDriver(
-            getLegalActionsUseCase = getLegalActionsUseCase,
-            aiStrategyRegistry = aiStrategyRegistry,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            moduleRegistry = moduleRegistry,
-            decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
-            commandResolver = AutomaticGameCommandResolver(moduleRegistry),
-        )
-        val clock = MutableMonotonicClock()
-        val decisionTimerManager = GameDecisionTimerManager(
-            gameRepository = gameRepo,
-            authorityResolver = GameDecisionAuthorityResolver(),
-            timerFactory = PlayerDecisionTimerFactory(clock),
-            clock = clock,
-        )
-        val decisionAvailabilityService = GameDecisionAvailabilityService(
-            busyGate = presentationBusyGate,
-            timerManager = decisionTimerManager,
-            synchronizationService = DecisionTimerSynchronizationService(
-                timerManager = decisionTimerManager,
-                gameRepository = gameRepo,
-                publisher = FakeDecisionTimerUpdatePublisher(),
-            ),
-            offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
-        )
-        val roundConclusionClaims = RoundConclusionClaims()
-        val coordinator = GameFlowCoordinator(
-            claims = roundConclusionClaims,
-            gameActionRouter = router,
-            gameRepository = gameRepo,
-            roundConclusionFollowUp = RoundConclusionFollowUp(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    eventPublisher = eventPublisher,
-                    abortGameHandler = ruleDecisions.abortGameHandler,
-                    failurePolicy = ExtensionFailurePolicy.Default,
-                ),
-                resolvePostReactionRoundOutcomeUseCase = ResolvePostReactionRoundOutcomeUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                    abortGameHandler = ruleDecisions.abortGameHandler,
-                    failurePolicy = ExtensionFailurePolicy.Default,
-                ),
-                beginRuleDecisionUseCase = ruleDecisions.begin,
-                scheduleRoundConclusionStepUseCase = ruleDecisions.scheduleRoundConclusionStep,
-                concludeRoundUseCase = ConcludeRoundUseCase(
-                    gameRepository = gameRepo,
-                    moduleRegistry = moduleRegistry,
-                    resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
-                    ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    abortGameHandler = ruleDecisions.abortGameHandler,
-                ),
-                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, snapshotSynchronizer, decisionTimerManager),
-                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
-                winPresentationHandoff = winPresentationHandoff,
-                presentationPublisher = presentationPublisher,
-                diagnostics = FailingDiagnostics,
-                failurePolicy = ExtensionFailurePolicy.Default,
-            ),
-            advanceRoundUseCase = AdvanceRoundUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                handSortPreferenceStore = handSortPreferenceStore,
-                eventPublisher = eventPublisher,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-                resolverRegistry = ruleDecisions.resolverRegistry,
-                abortGameHandler = ruleDecisions.abortGameHandler,
-                absenceSettings = MatchAbsenceSettings.DISABLED,
-                failurePolicy = ExtensionFailurePolicy.Default,
-            ),
-            returnToRoomUseCase = ReturnToRoomUseCase(
-                authoritativeStateStore = store,
-                roomSnapshotRepository = roomSnapshotRepo,
-                eventPublisher = roomEventPublisher,
-                presentationPublisher = presentationPublisher,
-                diagnostics = FailingDiagnostics,
-                failurePolicy = ExtensionFailurePolicy.Default,
-            ),
-            aiTurnDriver = aiTurnDriver,
-            forcedAutoPlayDriver = ForcedAutoPlayDriver(AutomaticGameCommandResolver(moduleRegistry)),
-            decisionAvailabilityService = decisionAvailabilityService,
-            presentationBusyGate = presentationBusyGate,
-            abortGameUseCase = AbortGameUseCase(
-                store = store,
-                gameSnapshots = snapshotRepo,
-                roomSnapshots = roomSnapshotRepo,
-                roomEvents = roomEventPublisher,
-                presentation = presentationPublisher,
-                availability = decisionAvailabilityService,
-                winHandoff = winPresentationHandoff,
-                effects = GameAbortEffects.NONE,
-                moduleRegistry = moduleRegistry,
-                diagnostics = FailingDiagnostics,
-                failurePolicy = ExtensionFailurePolicy.Default,
-            ),
-            automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
-            ruleDecisionAiDriver = ruleDecisions.aiDriver,
-            advanceAutomaticRuleDecisionUseCase = ruleDecisions.advanceAutomatic,
-            beginRuleDecisionUseCase = ruleDecisions.begin,
-            failurePolicy = ExtensionFailurePolicy.Default,
-        )
+    ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence) {
         val autoDrawService = MahjongAutoDrawService(
-            gameRepository = gameRepo,
             gameFlowCoordinator = coordinator,
-            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry()),
+            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
         )
 
         /**
@@ -448,19 +160,13 @@ class MahjongAutoDrawServiceTest {
         const val ROUND_STARTED_FACT = "RoundStarted"
     }
 
-    /** 對局中止或收尾步驟失敗時讓測試失敗，保留原本的診斷。 */
-    private object FailingDiagnostics : GameFailureDiagnosticsReporter {
-        override fun onMatchAborted(gameId: Uuid, matchId: Uuid, ruleModuleId: String?, reasonId: String, diagnostic: String) {
-            fail("Unexpected match abort $reasonId: $diagnostic")
-        }
-
-        override fun onCleanupStepFailed(venueId: Uuid, step: String, recipientId: Uuid?, failure: Throwable): Unit = throw AssertionError("Unexpected cleanup failure in $step", failure)
-    }
-
-    /** 提供固定時間的假時鐘，避免測試依賴真實系統時間。 */
-    private class MutableMonotonicClock : MonotonicClock {
-        override fun now(): Duration = Duration.ZERO
-    }
+    /**
+     * 以場地目前的那一場檢查自動摸牌，如同那一場自己的一輪推進。
+     *
+     * @param gameId 場地。
+     * @return 是否替真人摸了牌。
+     */
+    private suspend fun Fixtures.autoDraw(gameId: Uuid): Boolean = autoDrawService.checkAndAutoDraw(gameId, requireNotNull(store.getGame(gameId)).matchId)
 
     /**
      * 建立一場已開局、尚未有任何玩家摸牌的真局。
@@ -549,7 +255,7 @@ class MahjongAutoDrawServiceTest {
                 game == null -> fail("The game left the table during the round end: $trace")
                 window != null -> assertEquals(
                     expected = Outcome.Success(Unit),
-                    actual = coordinator.dispatch(gameId, game.tableState.players.first().id, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)),
+                    actual = coordinator.dispatch(gameId, game.tableState.players.first().id, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome,
                 )
                 game.tableState.roundSerial > roundSerial && game.pendingTransition == null -> {
                     advance(scope, gameId)
@@ -655,7 +361,7 @@ class MahjongAutoDrawServiceTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame()
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
 
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
@@ -664,13 +370,26 @@ class MahjongAutoDrawServiceTest {
         assertEquals(RoundPlayerActivity(), fixtures.gameRepo.getGame(gameId)?.roundActivity, "A server-sent draw must not count as the player acting.")
     }
 
+    /** 驗證呼叫端這一輪的場次已被取代時不替讀到的那一場摸牌，那一場自己的一輪照常摸牌。 */
+    @Test
+    fun `test checkAndAutoDraw skips a match other than the advancing one`() = runTest {
+        val fixtures = Fixtures()
+        val gameId = fixtures.createStartedGame()
+
+        assertFalse(fixtures.autoDrawService.checkAndAutoDraw(gameId, matchId = Uuid.random()))
+        assertNull(fixtures.gameRepo.getTableState(gameId)?.currentPlayer?.hand?.lastDrawn)
+
+        assertTrue(fixtures.autoDraw(gameId))
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)?.currentPlayer?.hand?.lastDrawn)
+    }
+
     /** 驗證目前玩家是 AI 時，`checkAndAutoDraw` 不會介入（交給自動推進處理）。 */
     @Test
     fun `test checkAndAutoDraw skips when current player is ai`() = runTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame(dealerIsAi = true)
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
 
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
@@ -683,10 +402,10 @@ class MahjongAutoDrawServiceTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame()
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
         val remainingAfterFirstDraw = fixtures.gameRepo.getTableState(gameId)?.tileWall?.remainingCount
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
         val remainingAfterSecondCall = fixtures.gameRepo.getTableState(gameId)?.tileWall?.remainingCount
 
         assertEquals(remainingAfterFirstDraw, remainingAfterSecondCall, "Second call should not draw another tile.")
@@ -705,7 +424,7 @@ class MahjongAutoDrawServiceTest {
             game!!.copy(forcedAutoPlayPlayerIds = setOf(dealerId)) to Unit
         }
 
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
 
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
@@ -721,7 +440,7 @@ class MahjongAutoDrawServiceTest {
             game!!.copy(pendingTransition = PendingGameTransition.AdvanceRound) to Unit
         }
 
-        assertFalse(fixtures.autoDrawService.checkAndAutoDraw(gameId))
+        assertFalse(fixtures.autoDraw(gameId))
 
         assertNull(fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.hand.lastDrawn)
     }
@@ -751,7 +470,7 @@ class MahjongAutoDrawServiceTest {
         val fixtures = Fixtures()
         val gameId = fixtures.createStartedGame()
         val dealerId = fixtures.gameRepo.getTableState(gameId)!!.currentPlayer.id
-        fixtures.autoDrawService.checkAndAutoDraw(gameId)
+        fixtures.autoDraw(gameId)
         fixtures.gameRepo.updateGame(gameId) { game ->
             game!!.copy(forcedAutoPlayPlayerIds = setOf(dealerId)) to Unit
         }

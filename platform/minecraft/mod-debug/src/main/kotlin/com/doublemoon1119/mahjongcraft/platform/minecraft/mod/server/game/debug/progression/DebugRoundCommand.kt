@@ -64,13 +64,13 @@ class DebugRoundCommand(
      * @return 指令執行狀態碼。
      */
     private fun setComboCount(source: CommandSourceStack, comboCount: Int): Int = playerTableScope.runSuspending(source) { tableId, _ ->
-        val state = gameRepository.updateGame(tableId) { game ->
-            val current = game?.tableState ?: return@updateGame null to null
-            val updated = current.copy(comboCount = comboCount)
-            game.copy(tableState = updated) to updated
+        val updated = gameRepository.updateGame(tableId) { game ->
+            val current = game ?: return@updateGame null to null
+            val next = current.copy(tableState = current.tableState.copy(comboCount = comboCount))
+            next to next
         } ?: return@runSuspending "Game not found"
         snapshotSynchronizer.syncAll(tableId)
-        publishStickPresentation(tableId, state)
+        publishStickPresentation(tableId, updated.matchId, updated.tableState)
         "Set the combo count to $comboCount"
     }
 
@@ -78,10 +78,11 @@ class DebugRoundCommand(
      * 重新發布桌上物件與局況顯示。
      *
      * @param tableId 牌桌識別碼。
+     * @param matchId 更新本場數的那一場。
      * @param state 本場數已更新的權威桌況。
      */
-    private fun publishStickPresentation(tableId: Uuid, state: TableState) {
-        presentationPublisher.publishTableSteps(tableId, listOf(TableStep(state, emptyList())))
+    private fun publishStickPresentation(tableId: Uuid, matchId: Uuid, state: TableState) {
+        presentationPublisher.publishTableSteps(tableId, matchId, listOf(TableStep(state, emptyList())))
     }
 
     /** 程序常駐的指令子樹、節點名稱與本場數範圍。 */

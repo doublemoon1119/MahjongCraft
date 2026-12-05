@@ -15,7 +15,7 @@ import kotlin.uuid.Uuid
  * @param command 要執行的命令。
  * @return 命令的執行結果。
  */
-suspend fun <T> FakeGameRepository.runAsSingleWrite(gameId: Uuid, command: suspend () -> T): T {
+internal suspend fun <T> FakeGameRepository.runAsSingleWrite(gameId: Uuid, command: suspend () -> T): T {
     val expected = assertNotNull(getGame(gameId), "The game must exist before the command")
     val writesBefore = writeCount
     val result = withExpectedGame(gameId, expected, command)

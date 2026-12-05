@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
@@ -19,9 +21,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepos
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
@@ -85,6 +89,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -107,7 +112,12 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         assertTrue(followUps(fixture.presentation.getPublishedTableStepBatches(fixture.gameId).last()).isEmpty())
     }
 
-    /** 連續摸到花時在同一筆寫入內依序移出並補牌，直到補到一般牌。 */
+    /**
+     * 連續摸到花時在同一筆寫入內依序移出並補牌，直到補到一般牌。
+     *
+     * - 等待摸牌時摸牌者沒有決策。
+     * - 補完之後輪到摸牌者打牌，而且這次寫入推進了決策修訂。
+     */
     @Test
     fun `consecutive flowers are replaced within a single write`() = runTest {
         val fixture = Fixture()
@@ -115,10 +125,15 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val secondFlower = tile(FLOWER)
         val ordinary = tile(ORDINARY)
         fixture.repository.setTableState(fixture.table(wall = listOf(firstFlower, ordinary, secondFlower)))
+        assertNull(fixture.decisionOf(fixture.drawerId))
+        val revisionBeforeDraw = fixture.decisionRevision()
 
         val result = fixture.repository.runAsSingleWrite(fixture.gameId) { fixture.draw(fixture.gameId, fixture.drawerId) }
 
         assertIs<Outcome.Success<Unit>>(result)
+        val afterDraw = assertNotNull(fixture.decisionOf(fixture.drawerId))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, afterDraw.phase)
+        assertNotEquals(illegal = revisionBeforeDraw, actual = afterDraw.ownTurnRevision)
         val drawer = fixture.drawer()
         assertEquals(ordinary, drawer.hand.lastDrawn)
         assertEquals(listOf(firstFlower, secondFlower), drawer.tileAreas["test:flowers"]?.tiles.orEmpty())
@@ -195,7 +210,12 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         assertEquals(table, fixture.repository.getTableState(fixture.gameId))
     }
 
-    /** 其他玩家可以搶花時開啟搶和視窗並暫停。全員放過後補牌並繼續判斷。 */
+    /**
+     * 其他玩家可以搶花時開啟搶和視窗並暫停，全員放過後補牌並繼續判斷。
+     *
+     * - 暫停期間摸牌者沒有決策。
+     * - 復歸後輪到摸牌者打牌，而且放過的寫入推進了決策修訂。
+     */
     @Test
     fun `a robbable flower pauses the chain until everyone passes`() = runTest {
         val behavior = TestBehavior(robbingPlayerIds = mutableSetOf())
@@ -207,6 +227,8 @@ class DrawFollowUpAndActionScoringIntegrationTest {
 
         assertIs<Outcome.Success<Unit>>(fixture.draw(fixture.gameId, fixture.drawerId))
 
+        assertNull(fixture.decisionOf(fixture.drawerId))
+        val pausedRevision = fixture.decisionRevision()
         val paused = assertNotNull(fixture.repository.getTableState(fixture.gameId))
         val pending = assertNotNull(paused.pendingRobbingReaction)
         assertEquals(flower, pending.robbedTile)
@@ -221,6 +243,9 @@ class DrawFollowUpAndActionScoringIntegrationTest {
 
         val resumed = fixture.drawer()
         assertNull(fixture.repository.getTableState(fixture.gameId)!!.pendingRobbingReaction)
+        val afterResume = assertNotNull(fixture.decisionOf(fixture.drawerId))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, afterResume.phase)
+        assertNotEquals(illegal = pausedRevision, actual = afterResume.ownTurnRevision)
         assertEquals(ordinary, resumed.hand.lastDrawn)
         assertEquals(listOf(flower), resumed.tileAreas["test:flowers"]?.tiles.orEmpty())
         assertEquals(
@@ -765,6 +790,17 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             currentPlayerIndex = 0,
             pendingReaction = PendingReaction(drawerId, discarded.id, setOf(southId), ronPlayerIds = emptySet(), id = Uuid.random()),
         )
+
+        /**
+         * 對局目前正在等 [playerId] 做的決策。
+         *
+         * @param playerId 玩家。
+         * @return 決策。沒有在等他時為 null。
+         */
+        suspend fun decisionOf(playerId: Uuid): PlayerDecisionIdentity? = repository.getGame(gameId)?.playerDecisionIdentity(playerId, PlayerActionContextResolver())
+
+        /** @return 目前保存的決策修訂。 */
+        suspend fun decisionRevision(): Long = repository.getGame(gameId)!!.decisionRevision
 
         /** @return 目前保存的摸牌玩家。 */
         suspend fun drawer(): MahjongPlayer = repository.getTableState(gameId)!!.players.first { it.id == drawerId }

@@ -2,20 +2,24 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -80,7 +84,7 @@ class BeginRuleDecisionUseCaseTest {
         assertEquals(RuleDecisionTiming.ROUND_END, started.timing)
     }
 
-    /** 缺少規則選擇時間時，以發現問題的對局快照中止，不保留可繼續遊玩的對局。 */
+    /** 缺少規則選擇時間時，以發現問題的對局快照中止並回報已中止，不保留可繼續遊玩的對局。 */
     @Test
     fun `player rule decision without timing configuration aborts using the transaction basis`() = runTest {
         val repository = FakeGameRepository()
@@ -94,9 +98,9 @@ class BeginRuleDecisionUseCaseTest {
             true
         }
 
-        assertFailsWith<RuleContractViolationException> {
-            invoke(repository, resolvers, abortHandler)
-        }
+        val result = invoke(repository, resolvers, abortHandler)
+
+        assertIs<GameError.MatchAborted>(assertIs<Outcome.Error<GameError>>(result).error)
         assertEquals(game, abortedBasis)
         assertNull(repository.getGame(game.tableState.id))
     }
@@ -112,6 +116,34 @@ class BeginRuleDecisionUseCaseTest {
         invoke(repository, resolvers)
 
         assertEquals("test:player", repository.getGame(game.tableState.id)?.pendingRuleDecision?.stepId)
+    }
+
+    /** 在另一場的預期場次範圍內不開窗：交易拒絕寫入，對局維持原物件。 */
+    @Test
+    fun `a window for another match is not opened`() = runTest {
+        val repository = FakeGameRepository()
+        val game = game(flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))
+        repository.setGame(game)
+        val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
+
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(game.id, Uuid.random()) { invoke(repository, resolvers) } }
+
+        assertSame(game, repository.getGame(game.tableState.id))
+        assertEquals(Outcome.Success(true), withExpectedMatch(game.id, game.matchId) { invoke(repository, resolvers) })
+    }
+
+    /** 帶開窗依據時，對局已推進決策修訂就不開窗，結果為局面已改變，對局維持原物件；仍是同一局面時照常開窗。 */
+    @Test
+    fun `a window for a changed decision basis is not opened`() = runTest {
+        val repository = FakeGameRepository()
+        val game = game(flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))
+        val changed = game.copy(decisionRevision = game.decisionRevision + 1)
+        repository.setGame(changed)
+        val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
+
+        assertEquals(Outcome.Error(GameError.Superseded(game.id)), invoke(repository, resolvers, expectedBasis = RoundDecisionBasis.of(game)))
+        assertSame(changed, repository.getGame(game.tableState.id))
+        assertEquals(Outcome.Success(true), invoke(repository, resolvers, expectedBasis = RoundDecisionBasis.of(changed)))
     }
 
     /** 已排定一般流局結算時，即使規則會請玩家選擇也不開窗，對局維持原物件。 */
@@ -141,7 +173,7 @@ class BeginRuleDecisionUseCaseTest {
         assertEquals("test:action_timed", repository.getGame(game.tableState.id)?.pendingRuleDecision?.stepId)
     }
 
-    /** 規則設定停用玩家選擇時，即使殘留舊時間也會拒絕玩家步驟。 */
+    /** 規則設定停用玩家選擇時，即使殘留舊時間也會拒絕玩家步驟，以契約違反中止。 */
     @Test
     fun `disabled rule decision rejects stale timing configuration`() = runTest {
         val repository = FakeGameRepository()
@@ -155,7 +187,20 @@ class BeginRuleDecisionUseCaseTest {
         repository.setGame(game)
         val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
 
-        assertFailsWith<RuleContractViolationException> { invoke(repository, resolvers) }
+        assertIs<GameError.MatchAborted>(assertIs<Outcome.Error<GameError>>(invoke(repository, resolvers)).error)
+        assertNull(repository.getGame(game.tableState.id)?.pendingRuleDecision)
+    }
+
+    /** 開窗違反契約、但中止依據已過期（中止沒有被採用）時，回報找不到對局，不丟出違反。 */
+    @Test
+    fun `a stale contract violation reports game not found`() = runTest {
+        val repository = FakeGameRepository()
+        repository.setGame(game())
+        val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
+
+        val result = invoke(repository, resolvers, GameAbortHandler { _, _, _ -> false })
+
+        assertEquals(GameError.GameNotFound(testGameId), assertIs<Outcome.Error<GameError>>(result).error)
     }
 
     /**
@@ -165,15 +210,18 @@ class BeginRuleDecisionUseCaseTest {
      * @param resolvers 提供測試規則選擇流程的 registry。
      * @param abortHandler 契約違反時接收中止請求的處理器。
      * @param timing 開啟選擇的時間點。
+     * @param expectedBasis 開窗所依據的局面。
+     * @return 開窗結果。
      */
     private suspend fun invoke(
         repository: FakeGameRepository,
         resolvers: RuleDecisionResolverRegistry,
         abortHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> true },
         timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_START,
-    ) {
+        expectedBasis: RoundDecisionBasis? = null,
+    ): Outcome<Boolean, GameError> {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        BeginRuleDecisionUseCase(
+        return BeginRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolvers,
@@ -183,7 +231,7 @@ class BeginRuleDecisionUseCaseTest {
                 visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             ),
             abortGameHandler = abortHandler,
-        )(repository.getGame(testGameId)!!.tableState.id, timing)
+        )(repository.getGame(testGameId)!!.tableState.id, timing, expectedBasis)
     }
 
     /**

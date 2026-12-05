@@ -39,8 +39,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
@@ -79,6 +83,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
@@ -382,6 +387,17 @@ private class MemoryRoomSnapshots : RoomSnapshotRepository {
         data[snapshot.id to observerId] = snapshot
     }
 
+    /** 條件成立時寫入觀察者房間快照。 */
+    override suspend fun setSnapshotIf(
+        observerId: Uuid,
+        snapshot: RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Boolean {
+        if (!isStillValid()) return false
+        data[snapshot.id to observerId] = snapshot
+        return true
+    }
+
     /** 移除觀察者房間快照。 */
     override suspend fun removeSnapshot(roomId: Uuid, observerId: Uuid) {
         data.remove(roomId to observerId)
@@ -492,37 +508,40 @@ private class NoOpGameEvents : GameEventPublisher {
 /** 完成呈現握手但不產生平台副作用的無頭 adapter。 */
 private class NoOpPresentation : GamePresentationPublisher {
     /** 丟棄流局結算呈現。 */
-    override fun publishExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
+    override fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
 
     /** 丟棄終局結算呈現。 */
-    override fun publishMatchSettlement(gameId: Uuid, request: MatchSettlementPresentationRequest) = Unit
+    override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = Unit
 
     /** 丟棄骰子呈現。 */
-    override fun publishOpeningRolls(gameId: Uuid, rolls: List<OpeningDiceRoll>) = Unit
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, rolls: List<OpeningDiceRoll>) = Unit
 
     /** 丟棄牌牆呈現。 */
-    override fun publishWallStructure(gameId: Uuid, assemblyStructure: Map<Uuid, TileWallPosition>, layout: TileWallPhysicalLayout, dealerSeatIndex: Int, reservedWallTileIds: Set<Uuid>, openingDiceCounts: List<Int>, isNewOpening: Boolean, revealedTileIds: Set<Uuid>) = Unit
+    override fun publishWallStructure(gameId: Uuid, matchId: Uuid, assemblyStructure: Map<Uuid, TileWallPosition>, layout: TileWallPhysicalLayout, dealerSeatIndex: Int, reservedWallTileIds: Set<Uuid>, openingDiceCounts: List<Int>, isNewOpening: Boolean, revealedTileIds: Set<Uuid>) = Unit
 
     /** 丟棄桌況步驟。 */
-    override fun publishTableSteps(gameId: Uuid, steps: List<TableStep>) = Unit
+    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>) = Unit
 
     /** 丟棄初始發牌通知。 */
-    override fun publishInitialDeal(gameId: Uuid, tableState: TableState, handTileIdsBySeatIndex: Map<Int, List<Uuid>>, dealBatchSizes: List<Int>, openingDiceCounts: List<Int>) = Unit
+    override fun publishInitialDeal(gameId: Uuid, matchId: Uuid, tableState: TableState, handTileIdsBySeatIndex: Map<Int, List<Uuid>>, dealBatchSizes: List<Int>, openingDiceCounts: List<Int>) = Unit
 
     /** 丟棄清除玩家區域呈現的要求。 */
-    override fun clearPlayerTiles(gameId: Uuid) = Unit
+    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid) = Unit
+
+    /** 丟棄回房清桌的要求。 */
+    override fun clearForRoom(roomId: Uuid, room: Room) = Unit
 
     /** 丟棄開局通知。 */
-    override fun publishGameStarted(gameId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄局間換位通知。 */
-    override fun publishSeatOrderChanged(gameId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄胡牌慶祝通知。 */
-    override fun publishWinCelebration(gameId: Uuid, request: WinCelebrationRequest) = Unit
+    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) = Unit
 
     /** 丟棄胡牌結算通知。 */
-    override fun publishWinSettlement(gameId: Uuid, request: WinSettlementPresentationRequest) = Unit
+    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) = Unit
 }
 
 /** 表示沒有需要等待的呈現的無頭 gate。 */
@@ -546,7 +565,12 @@ private class NoOpTimerUpdates : DecisionTimerUpdatePublisher {
 private class StaleCountingGameRepository(
     private val delegate: GameRepository,
     private val timer: HeadlessStepTimer,
-) : GameRepository by delegate {
+) : GameRepository by delegate,
+    VersionedGameReader {
+    override suspend fun getGameVersioned(gameId: Uuid): VersionedGame = delegate.getGameVersioned(gameId)
+
+    override suspend fun <T> withExpectedDecision(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedDecision(reading, command)
+
     override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedGame(gameId, expectedGame, command).also { result ->
         if (result == ExpectedGameResult.Stale) timer.addStaleDecision()
     }

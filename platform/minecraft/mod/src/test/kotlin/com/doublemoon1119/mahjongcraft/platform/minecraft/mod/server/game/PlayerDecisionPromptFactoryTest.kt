@@ -1,17 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
-import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
-import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -26,8 +20,15 @@ class PlayerDecisionPromptFactoryTest {
     /** 固定測試玩家。 */
     private val playerId = Uuid.random()
 
-    /** 宣告前後維持相同的摸牌識別碼。 */
-    private val drawnTileId = Uuid.random()
+    /** 固定測試決策：自己回合。 */
+    private val decision = PlayerDecisionIdentity(
+        matchId = Uuid.random(),
+        roundSerial = 3,
+        openingGeneration = 0L,
+        phase = PlayerDecisionPhase.OWN_TURN,
+        occasionId = null,
+        ownTurnRevision = 7L,
+    )
 
     /** 選項展示的牌依接收玩家看得到的牌面顯示，不限於自己的手牌。看不到的牌不顯示。 */
     @Test
@@ -80,19 +81,23 @@ class PlayerDecisionPromptFactoryTest {
         assertNotEquals(buildKey(listOf(original).decisionIdentity()), buildKey(listOf(replacement).decisionIdentity()))
     }
 
-    /** 同一張牌先後開啟的兩個搶和視窗，決策參考不同，舊視窗的提示不會沿用到新視窗。 */
+    /** 決策的任一部分（場次、局序、開局世代、種類、回應機會、自己回合的修訂）不同時，決策識別碼不同。 */
     @Test
-    fun `successive robbing windows on the same tile produce different references`() {
-        val tile = FakeIdentifiedTileFactory.create(Tile.Honor.North)
-        val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.SOUTH)
-        val window = PendingRobbingReaction(Uuid.random(), GameAction.Extension(TestExtensionAction), tile, setOf(playerId), id = Uuid.random())
-        val first = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = window.declarerId, initialSeat = Wind.EAST), player), pendingRobbingReaction = window)
-        val second = first.copy(turnPhase = TurnPhase.AwaitingRobbingReaction(window.copy(id = Uuid.random())))
-
-        assertNotEquals(
-            illegal = decisionReference(PlayerDecisionPhase.ROBBING_REACTION, first, player, ruleDecisionId = null),
-            actual = decisionReference(PlayerDecisionPhase.ROBBING_REACTION, second, player, ruleDecisionId = null),
+    fun `every part of the decision is in the key`() {
+        val variants = listOf(
+            decision.copy(matchId = Uuid.random()),
+            decision.copy(roundSerial = decision.roundSerial + 1),
+            decision.copy(openingGeneration = decision.openingGeneration + 1),
+            decision.copy(phase = PlayerDecisionPhase.DISCARD_REACTION),
+            decision.copy(occasionId = Uuid.random()),
+            decision.copy(ownTurnRevision = 8L),
         )
+        val actionIdentity = listOf(candidate(GameAction.Tsumo)).decisionIdentity()
+
+        variants.forEach { variant ->
+            assertNotEquals(illegal = buildKey(actionIdentity), actual = buildKey(actionIdentity, variant), message = "variant: $variant")
+        }
+        assertEquals(buildKey(actionIdentity), buildKey(actionIdentity, decision.copy()))
     }
 
     /**
@@ -110,17 +115,17 @@ class PlayerDecisionPromptFactoryTest {
     )
 
     /**
-     * 使用相同對局、玩家及摸牌建立決策識別碼。
+     * 使用相同對局與玩家建立決策識別碼。
      *
      * @param actionIdentity 候選集合的識別字串。
+     * @param decision 所屬的決策。
      * @return 決策識別碼。
      */
-    private fun buildKey(actionIdentity: String) = buildPlayerDecisionKey(
+    private fun buildKey(actionIdentity: String, decision: PlayerDecisionIdentity = this.decision) = buildPlayerDecisionKey(
         gameId = gameId,
         playerId = playerId,
-        phase = PlayerDecisionPhase.OWN_TURN,
+        decision = decision,
         ruleDecision = null,
-        reference = drawnTileId,
         actionIdentity = actionIdentity,
     )
 

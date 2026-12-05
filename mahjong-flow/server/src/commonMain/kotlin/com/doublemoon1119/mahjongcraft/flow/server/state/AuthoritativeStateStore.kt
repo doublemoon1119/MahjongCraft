@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,13 +94,56 @@ class AuthoritativeStateStore(
     /** 下一次對局出現或共同內容的來源變動時指定的版本。整個 store 共用，只會遞增。 */
     private var nextGameRevision: Long = 1L
 
-    /** 目前狀態的內部存取捷徑。寫入時依對局共同內容的來源是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。 */
+    /** 這個 store 配發的 [VenueGameVersion] 的身分，與其他 store 配發的版本區分。 */
+    private val versionOwner = Any()
+
+    /** 目前的載入代數。每次 [load] 加一，之前配發的版本全部不再相等。只在鎖內讀寫。 */
+    private var versionEpoch: Long = 0L
+
+    /** 下一個配發給場地的版本序號。整個 store 共用，只會遞增。只在鎖內讀寫。 */
+    private var nextVenueVersion: Long = 1L
+
+    /** 這一代中對局改變過的場地與目前的版本序號。從未改變過的場地為 0。只在鎖內讀寫。 */
+    private val venueVersions = mutableMapOf<Uuid, Long>()
+
+    /** 這一代已離開權威狀態的場次，見 [checkMatchArrivals]。只在採用新狀態時登記，[load] 清空。只在鎖內讀寫。 */
+    private val retiredMatchIds = mutableSetOf<Uuid>()
+
+    /**
+     * 目前狀態的內部存取捷徑。寫入時：
+     * - 依對局共同內容的來源是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。
+     * - 對局改變的場地換新版本，見 [VenueGameVersion]。
+     */
     private var currentState: AuthoritativeStateSnapshot
         get() = mutableState.value
         set(value) {
             if (!isAvailable) throw AuthoritativeStateUnavailableException()
-            mutableState.value = withGameRevisions(previous = mutableState.value, next = value)
+            val previous = mutableState.value
+            mutableState.value = withGameRevisions(previous = previous, next = value)
+            changedVenues(previous, value).forEach { venueId -> venueVersions[venueId] = nextVenueVersion++ }
         }
+
+    /**
+     * 找出兩個狀態之間對局改變的場地，包括對局出現與移除。
+     *
+     * @param previous 原本的狀態。
+     * @param next 新的狀態。
+     * @return 對局改變的場地。
+     */
+    private fun changedVenues(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): Set<Uuid> = (previous.games.keys + next.games.keys).filterTo(mutableSetOf()) { venueId -> previous.games[venueId] != next.games[venueId] }
+
+    /**
+     * 場地目前的版本。只在鎖內呼叫。
+     *
+     * @param venueId 場地。
+     * @return 版本。
+     */
+    private fun versionOf(venueId: Uuid): VenueGameVersion = VenueGameVersion(
+        store = versionOwner,
+        epoch = versionEpoch,
+        venueId = venueId,
+        value = venueVersions[venueId] ?: 0L,
+    )
 
     /**
      * 為下一個狀態指定對局版本。對局新出現，或 [hasSamePublicContent] 判斷共同內容的來源改變時取得新的版本，其餘沿用原本的版本。
@@ -158,6 +202,14 @@ class AuthoritativeStateStore(
     /** 取得指定 Game。純讀取不會改變 dirty 狀態。 */
     suspend fun getGame(id: Uuid): Game? = mutex.withLock { currentState.games[id] }
 
+    /**
+     * 在同一刻讀出場地的對局與它的版本。純讀取不會改變 dirty 狀態。
+     *
+     * @param venueId 場地。
+     * @return 對局與版本。沒有對局時對局為 null，仍有版本。
+     */
+    internal suspend fun getGameVersioned(venueId: Uuid): VersionedGame = mutex.withLock { VersionedGame(currentState.games[venueId], versionOf(venueId)) }
+
     /** 目前是否存在尚未保存的狀態變更。 */
     suspend fun isDirty(): Boolean = mutex.withLock { dirty }
 
@@ -167,7 +219,7 @@ class AuthoritativeStateStore(
     /**
      * 登記狀態變更 callback，供平台將對應的存檔容器標記為 dirty。
      *
-     * callback 在 store mutex 內同步執行，不得阻塞或再次呼叫 store。
+     * callback 在 store mutex 內同步執行，不得阻塞或再次呼叫 store。丟錯時依提交後通知的規則處理，見 [update]。
      */
     suspend fun setDirtyListener(listener: (AuthoritativeStateSnapshot) -> Unit) = mutex.withLock {
         dirtyListener = listener
@@ -197,8 +249,8 @@ class AuthoritativeStateStore(
     suspend fun applyHistoryRecordingPolicy(
         policy: HistoryRecordingPolicy,
         shouldApply: () -> Boolean = { true },
-    ): Boolean = mutex.withLock {
-        if (!shouldApply()) return@withLock false
+    ): Boolean = committing { failures ->
+        if (!shouldApply()) return@committing false
         var recording = restoreDecisions(currentState)
         if (!policy.enabled) {
             recording.transfersByMatchId.keys.forEach { id ->
@@ -213,7 +265,7 @@ class AuthoritativeStateStore(
             }
         }
         recordingPolicy = policy
-        commit(currentState.copy(historyRecordingState = recording))
+        commit(nextState = currentState.copy(historyRecordingState = recording), failures = failures)
         true
     }
 
@@ -230,10 +282,10 @@ class AuthoritativeStateStore(
     suspend fun applyHistoryStorageAvailability(
         available: Boolean,
         shouldApply: () -> Boolean = { true },
-    ): Boolean = mutex.withLock {
-        if (!shouldApply()) return@withLock false
+    ): Boolean = committing { failures ->
+        if (!shouldApply()) return@committing false
         isHistoryStorageAvailable = available
-        if (available) return@withLock true
+        if (available) return@committing true
         var recording = restoreDecisions(currentState)
         recording.transfersByMatchId.keys.forEach { id ->
             recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE)
@@ -246,7 +298,7 @@ class AuthoritativeStateStore(
                 )
             }
         }
-        commit(currentState.copy(historyRecordingState = recording))
+        commit(nextState = currentState.copy(historyRecordingState = recording), failures = failures)
         true
     }
 
@@ -257,11 +309,12 @@ class AuthoritativeStateStore(
      *
      * @param matchId 欲停止記錄的場次。
      */
-    suspend fun stopHistoryRecording(matchId: Uuid) = mutex.withLock {
+    suspend fun stopHistoryRecording(matchId: Uuid) = committing { failures ->
         val recording = restoreDecisions(currentState)
-        val game = currentState.games.values.firstOrNull { it.matchId == matchId } ?: return@withLock
-        if (recording.decisionsByMatchId[matchId] != HistoryRecordingDecision.RECORDING) return@withLock
+        val game = currentState.games.values.firstOrNull { it.matchId == matchId } ?: return@committing
+        if (recording.decisionsByMatchId[matchId] != HistoryRecordingDecision.RECORDING) return@committing
         commit(
+            failures = failures,
             nextState = currentState.copy(
                 historyRecordingState = recording.recordMissing(game).copy(
                     decisionsByMatchId = recording.decisionsByMatchId + (matchId to HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED),
@@ -290,8 +343,8 @@ class AuthoritativeStateStore(
         decisionIds: Set<Uuid>,
         metadataIds: Set<Uuid>,
         shouldApply: () -> Boolean = { true },
-    ) = mutex.withLock {
-        if (!shouldApply()) return@withLock
+    ) = committing { failures ->
+        if (!shouldApply()) return@committing
         val recording = currentState.historyRecordingState
         val protected = buildSet {
             currentState.games.values.mapTo(this) { it.matchId }
@@ -313,7 +366,7 @@ class AuthoritativeStateStore(
             decisionsByMatchId = recording.decisionsByMatchId - removableDecisions - removableMetadata,
             terminalByMatchId = recording.terminalByMatchId - removableMetadata,
         )
-        commit(currentState.copy(historyRecordingState = next))
+        commit(nextState = currentState.copy(historyRecordingState = next), failures = failures)
     }
 
     /**
@@ -328,16 +381,17 @@ class AuthoritativeStateStore(
     suspend fun acknowledgePrunedHistory(
         confirmations: Collection<HistoryPruningConfirmation>,
         shouldApply: () -> Boolean = { true },
-    ) = mutex.withLock {
-        if (!shouldApply()) return@withLock
+    ) = committing { failures ->
+        if (!shouldApply()) return@committing
         val confirmed = confirmations.mapTo(mutableSetOf()) { it.matchId }
-        if (confirmed.isEmpty()) return@withLock
+        if (confirmed.isEmpty()) return@committing
         val active = currentState.games.values.mapTo(mutableSetOf()) { it.matchId } + currentState.historyRecordingState.transfersByMatchId.keys
         val removable = confirmed - active
         val recording = currentState.historyRecordingState
         val decisions = (recording.decisionsByMatchId - removable).toMutableMap()
         (confirmed intersect active).forEach { decisions[it] = HistoryRecordingDecision.STOPPED_PRUNED }
         commit(
+            failures = failures,
             nextState = currentState.copy(
                 historyRecordingState = recording.copy(
                     pendingEvents = recording.pendingEvents.filterNot { it.matchId in removable },
@@ -372,19 +426,80 @@ class AuthoritativeStateStore(
     }
 
     /**
-     * 發布實際變更並通知持久化 adapter。
+     * 採用實際變更並依序通知。狀態沒有改變時什麼都不做。
+     *
+     * 依序：採用新狀態、交給 [receiptSink] 每個對局改變的場地的回執、標記待保存、執行 [afterAdopted]、通知持久化 adapter。
+     * 每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
      *
      * @param nextState 完成交易的不可變快照。
-     * @param afterAdopted 狀態實際改變時，在通知之前執行，見 [AuthoritativeStateUpdate.afterAdopted]。
+     * @param failures 收集提交後的嚴重錯誤。
+     * @param afterAdopted 狀態實際改變時，在通知持久化之前執行，見 [AuthoritativeStateUpdate.afterAdopted]。
+     * @param receiptSink 接收這筆交易回執的呼叫端。沒有時不產生回執。
      */
-    private fun commit(nextState: AuthoritativeStateSnapshot, afterAdopted: (() -> Unit)? = null) {
-        if (nextState != currentState) {
-            currentState = nextState
-            afterAdopted?.invoke()
-            dirty = true
-            dirtyListener(currentState)
+    private fun commit(
+        nextState: AuthoritativeStateSnapshot,
+        failures: CommitFailureDeferral,
+        afterAdopted: (() -> Unit)? = null,
+        receiptSink: CommitReceiptSink? = null,
+    ) {
+        val previous = currentState
+        if (nextState == previous) return
+        val changed = changedVenues(previous, nextState)
+        val beforeVersions = changed.associateWith(::versionOf)
+        currentState = nextState
+        retiredMatchIds += departedMatchIds(previous, nextState)
+        if (receiptSink != null) {
+            changed.forEach { venueId ->
+                val receipt = VenueCommitReceipt(
+                    venueId = venueId,
+                    before = previous.games[venueId],
+                    after = currentState.games[venueId],
+                    beforeVersion = beforeVersions.getValue(venueId),
+                    afterVersion = versionOf(venueId),
+                )
+                notifyCommitCallback(failures, CommitCallback.RECEIPT) { receiptSink.onCommitted(receipt) }
+            }
         }
+        dirty = true
+        if (afterAdopted != null) notifyCommitCallback(failures, CommitCallback.AFTER_ADOPTED, afterAdopted)
+        notifyCommitCallback(failures, CommitCallback.DIRTY_LISTENER) { dirtyListener(currentState) }
     }
+
+    /**
+     * 執行會提交狀態的 [block]，讓提交後的嚴重錯誤在 [block] 完成後才丟出。
+     *
+     * - 協程情境中有 [CommitFailureDeferral] 時直接交給它，由呼叫端在收尾後丟出。
+     * - 沒有時在這裡收集，[block] 結束後依 [CommitFailureDeferral.settle] 決定丟出的錯誤，規則與 [deferringCommitFailures] 相同，
+     *   包含呼叫端已被取消時取消優先。
+     * - [block] 正常結束且沒有收集到錯誤時照常回傳結果，即使呼叫端已被取消，取消也留給呼叫端下一次掛起時處理。
+     *
+     * @param T [block] 的結果型別。
+     * @param block 取得收集容器後執行的工作，包含取得鎖與鎖釋放後的通知。
+     * @return [block] 的結果。
+     */
+    private suspend inline fun <T> withCommitFailures(block: (CommitFailureDeferral) -> T): T {
+        val outer = currentCoroutineContext()[CommitFailureDeferral]
+        val local = if (outer == null) CommitFailureDeferral() else null
+        val result = try {
+            block(outer ?: checkNotNull(local))
+        } catch (cancelled: CancellationException) {
+            throw local?.attachTo(cancelled) ?: cancelled
+        } catch (failure: Throwable) {
+            local?.settle(primary = failure)
+            throw failure
+        }
+        local?.settle()
+        return result
+    }
+
+    /**
+     * 取得交易鎖執行會提交狀態的 [block]，提交後的嚴重錯誤依 [withCommitFailures] 在鎖釋放後才丟出。
+     *
+     * @param T [block] 的結果型別。
+     * @param block 在鎖內執行的工作。
+     * @return [block] 的結果。
+     */
+    private suspend inline fun <T> committing(block: (CommitFailureDeferral) -> T): T = withCommitFailures { failures -> mutex.withLock { block(failures) } }
 
     /**
      * 僅確認資料庫已提交的事件 ID，保留同時新增的事件、下一序號與缺口。
@@ -393,17 +508,13 @@ class AuthoritativeStateStore(
      * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      * @return 實際移除的事件數。[shouldApply] 回傳 `false` 時為 0。
      */
-    suspend fun acknowledgeHistoryEvents(ids: Set<Pair<Uuid, Long>>, shouldApply: () -> Boolean = { true }): Int = mutex.withLock {
-        if (!shouldApply()) return@withLock 0
-        if (ids.isEmpty()) return@withLock 0
+    suspend fun acknowledgeHistoryEvents(ids: Set<Pair<Uuid, Long>>, shouldApply: () -> Boolean = { true }): Int = committing { failures ->
+        if (!shouldApply()) return@committing 0
+        if (ids.isEmpty()) return@committing 0
         val recording = currentState.historyRecordingState
         val remaining = recording.pendingEvents.filterNot { (it.matchId to it.sequence) in ids }
         val acknowledged = recording.pendingEvents.size - remaining.size
-        if (acknowledged > 0) {
-            currentState = currentState.copy(historyRecordingState = recording.copy(pendingEvents = remaining))
-            dirty = true
-            dirtyListener(currentState)
-        }
+        if (acknowledged > 0) commit(nextState = currentState.copy(historyRecordingState = recording.copy(pendingEvents = remaining)), failures = failures)
         acknowledged
     }
 
@@ -418,12 +529,22 @@ class AuthoritativeStateStore(
      * 載入已保存的完整狀態。隔離來源不會重啟，未完成轉移固定為中止。
      *
      * 一般載入維持乾淨。轉移恢復產生的新終點標記為待保存，但不呼叫前一 session 的 callback。載入後狀態恢復可用，
-     * 解除 [markUnavailable]。
+     * 解除 [markUnavailable]。載入前配發的 [VenueGameVersion] 全部失效，即使載入的對局與原本相同。載入後開始新的一代，
+     * 之前離開權威狀態的場次可以再出現。
+     *
+     * 執行期狀態（決策計時器、計時同步、離線暫停標記等）不在權威狀態內，載入不會清除它們，而且它們以場次識別，跨載入時無法分辨。
+     * 呼叫端須依序：
+     * - 停止舊 session 會寫入權威狀態或執行期狀態的工作（計時、自動推進、平台代摸與檢查）。
+     * - 清除執行期狀態。
+     * - 最後才載入。
+     *
+     * 否則舊工作可能把舊場的狀態套用到載入後的同一場、同一個決策。
+     *
+     * 準備載入內容失敗時（例如恢復未完成轉移時拋錯）不改任何東西：原狀態、可用性、已配發的版本與已離開的場次都維持。
      *
      * @param state 經 schema migration 與 DTO 驗證後的狀態。
      */
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {
-        isAvailable = true
         var recording = state.historyRecordingState
         recording.transfersByMatchId.forEach { (id, transfer) ->
             recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED).copy(
@@ -431,6 +552,10 @@ class AuthoritativeStateStore(
             )
         }
         val loaded = state.copy(historyRecordingState = recording.copy(transfersByMatchId = emptyMap()))
+        isAvailable = true
+        versionEpoch++
+        venueVersions.clear()
+        retiredMatchIds.clear()
         currentState = loaded
         dirty = loaded != state
     }
@@ -442,16 +567,17 @@ class AuthoritativeStateStore(
      * @param shouldApply 在鎖內、任何變更之前確認仍要套用；回傳 `false` 時什麼都不改。不得重入 store 或執行 I/O。
      * @return 是否建立可接收事件的轉移。[shouldApply] 回傳 `false` 時為 false。
      */
-    suspend fun beginHistoryTransfer(game: Game, shouldApply: () -> Boolean = { true }): Boolean = mutex.withLock {
-        if (!shouldApply()) return@withLock false
+    suspend fun beginHistoryTransfer(game: Game, shouldApply: () -> Boolean = { true }): Boolean = committing { failures ->
+        if (!shouldApply()) return@committing false
         val recording = currentState.historyRecordingState
         require(game.id !in currentState.games && game.id !in currentState.rooms) { "History transfer venue conflicts with a live venue" }
         require(game.matchId !in recording.nextSequenceByMatchId && game.matchId !in recording.decisionsByMatchId && game.matchId !in recording.transfersByMatchId) {
             "History transfer match already exists"
         }
         require(recording.transfersByMatchId.values.none { it.venueId == game.id }) { "History transfer venue already exists" }
-        if (!isHistoryStorageAvailable || recordingPolicy.decide(game) != HistoryRecordingDecision.RECORDING) return@withLock false
+        if (!isHistoryStorageAvailable || recordingPolicy.decide(game) != HistoryRecordingDecision.RECORDING) return@committing false
         commit(
+            failures = failures,
             nextState = currentState.copy(
                 historyRecordingState = recording.copy(
                     nextSequenceByMatchId = recording.nextSequenceByMatchId + (game.matchId to 1L),
@@ -475,16 +601,16 @@ class AuthoritativeStateStore(
         matchId: Uuid,
         events: List<HistoryOutboxEvent>,
         shouldApply: () -> Boolean = { true },
-    ): HistoryTransferResult = mutex.withLock {
-        if (!shouldApply()) return@withLock HistoryTransferResult.STOPPED
+    ): HistoryTransferResult = committing { failures ->
+        if (!shouldApply()) return@committing HistoryTransferResult.STOPPED
         require(events.isNotEmpty() && events.size <= MAX_TRANSFER_BATCH) { "History transfer batch size must be between 1 and 64" }
         val recording = currentState.historyRecordingState
         val transfer = recording.transfersByMatchId[matchId] ?: error("History transfer is not active")
         require(events.all { it.matchId == matchId && it.venueId == transfer.venueId }) { "History transfer event identity does not match" }
         if (recording.decisionsByMatchId[matchId] != HistoryRecordingDecision.RECORDING || !recordingPolicy.enabled || !isHistoryStorageAvailable) {
-            return@withLock HistoryTransferResult.STOPPED
+            return@committing HistoryTransferResult.STOPPED
         }
-        if (events == transfer.lastAcceptedBatch) return@withLock HistoryTransferResult.ACCEPTED
+        if (events == transfer.lastAcceptedBatch) return@committing HistoryTransferResult.ACCEPTED
         val next = recording.nextSequenceByMatchId.getValue(matchId)
         require(events.first().sequence == next && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) {
             "History transfer sequence is not contiguous"
@@ -501,8 +627,9 @@ class AuthoritativeStateStore(
         require(next != 1L || events.first().fact is HistoryFact.MatchStarted) { "History transfer must start with match opening" }
         require(events.last().sequence < Long.MAX_VALUE) { "History transfer sequence exhausted" }
         val transferCapacity = minOf(MAX_TRANSFER_BATCH * 2, maxPendingHistoryEvents / 2)
-        if (recording.pendingEvents.size + events.size > transferCapacity) return@withLock HistoryTransferResult.WAITING_FOR_CAPACITY
+        if (recording.pendingEvents.size + events.size > transferCapacity) return@committing HistoryTransferResult.WAITING_FOR_CAPACITY
         commit(
+            failures = failures,
             nextState = currentState.copy(
                 historyRecordingState = recording.copy(
                     pendingEvents = recording.pendingEvents + events,
@@ -530,10 +657,10 @@ class AuthoritativeStateStore(
         matchId: Uuid,
         terminal: HistoryRecordingTerminal,
         shouldApply: () -> Boolean = { true },
-    ) = mutex.withLock {
-        if (!shouldApply()) return@withLock
+    ) = committing { failures ->
+        if (!shouldApply()) return@committing
         val recording = currentState.historyRecordingState
-        val transfer = recording.transfersByMatchId[matchId] ?: return@withLock
+        val transfer = recording.transfersByMatchId[matchId] ?: return@committing
         require(terminal.venueId == transfer.venueId) { "History transfer terminal venue does not match" }
         val completed = terminal.completed && recording.decisionsByMatchId[matchId] == HistoryRecordingDecision.RECORDING
         require(!completed || (transfer.matchCompleted && transfer.lastAcceptedBatch.lastOrNull()?.fact is HistoryFact.ReturnedToRoom)) {
@@ -541,6 +668,7 @@ class AuthoritativeStateStore(
         }
         val stopped = if (completed) recording else stopTransfer(recording, matchId, HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED)
         commit(
+            failures = failures,
             nextState = currentState.copy(
                 historyRecordingState = stopped.copy(
                     transfersByMatchId = stopped.transfersByMatchId - matchId,
@@ -589,13 +717,18 @@ class AuthoritativeStateStore(
      *
      * - 提交前依同一場地已提交的對局指定每個對局的 [Game.decisionRevision]，見 [assignGameIdentity]。
      *   [block] 帶來的決策修訂一律忽略，因此只改決策修訂的候選不會造成寫入。
+     * - 同一次載入期間，場次不重用：已離開權威狀態的場次不能再出現，也不能移到另一個場地，見 [checkMatchArrivals]。
      * - 只有 [AuthoritativeStateUpdate.state] 與目前狀態不同時才會標記 dirty。
      * - 有有效事實的交易才通知接收者。[CommittedFactsListener.onCommitted] 在交易鎖內依序呼叫，
      *   [CommittedFactsListener.onReleased] 在交易鎖釋放後呼叫。
      * - 新場次只有在同一交易提交 [HistoryFact.MatchStarted] 時才依記錄政策決定資格。
      *   沒有開局事實的新場次一律為 [HistoryRecordingDecision.EXCLUDED_NO_OPENING]，不從中途建立歷史。
-     * - 接收者丟出不可隔離的錯誤時交易已經提交。協程情境中有 [CommitFailureDeferral] 時記下錯誤、照常回傳結果，
-     *   由呼叫端完成收尾後丟出；沒有時立刻往外傳。
+     * - 協程情境中有 [CommitReceiptSink] 時，新狀態採用後先把每個對局改變的場地的回執交給它，再做其他通知。
+     * - 提交後依序：回執、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
+     *   [CommittedFactsListener.onCommitted]，鎖釋放後 [CommittedFactsListener.onReleased]。任何一個丟錯都不會跳過之後的通知，
+     *   也不改變已提交的狀態與回執。可隔離的錯誤交給 [AuthoritativeStateFailureReporter.onCommitCallbackFailed]。
+     * - 不可隔離的錯誤：協程情境中有 [CommitFailureDeferral] 時記下、照常回傳結果，由呼叫端完成收尾後丟出；沒有時在所有通知
+     *   （包括鎖釋放後的通知）都試過之後丟出第一個，其餘附在它的 suppressed 中。
      *
      * @param T 交易回傳結果的型別。
      * @param waitForLock 是否等待其他交易。false 時忙碌即拒絕，避免沿用等待前的外部預檢。
@@ -603,20 +736,35 @@ class AuthoritativeStateStore(
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
      * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load] 時拋出。
-     * @throws IllegalStateException 任一對局的開局世代不符規則，或決策修訂需要加一卻已是 [Long] 的最大值時拋出，不寫入任何變更。
+     * @throws IllegalStateException 任一對局的開局世代不符規則、決策修訂需要加一卻已是 [Long] 的最大值，或重用了這一代用過的場次時拋出，
+     *   不寫入任何變更。
      */
     suspend fun <T> update(
         waitForLock: Boolean = true,
         block: suspend (AuthoritativeStateSnapshot) -> AuthoritativeStateUpdate<T>,
-    ): T {
+    ): T = updateVersioned(waitForLock) { state, _ -> block(state) }
+
+    /**
+     * 同 [update]，另外讓 [block] 取得交易前各場地的對局版本，與讀到的狀態出自同一把鎖。
+     *
+     * @param T 交易回傳結果的型別。
+     * @param waitForLock 同 [update]。
+     * @param block 在交易鎖內根據目前狀態與其版本產生新狀態、事實與結果。版本查詢只在 [block] 執行期間有效。
+     * @return [block] 產生的交易結果。
+     */
+    internal suspend fun <T> updateVersioned(
+        waitForLock: Boolean = true,
+        block: suspend (AuthoritativeStateSnapshot, TransactionVersions) -> AuthoritativeStateUpdate<T>,
+    ): T = withCommitFailures { failures ->
         var notification: CommittedFactsNotification? = null
-        val deferral = currentCoroutineContext()[CommitFailureDeferral]
-        return try {
+        val receiptSink = currentCoroutineContext()[CommitReceiptSink]
+        try {
             withWriteLock(waitForLock) {
                 if (!isAvailable) throw AuthoritativeStateUnavailableException()
                 // 對局身分在牌譜、發布與提交通知之前指定，三者看到同一份已指定的對局。
-                val proposed = block(currentState)
+                val proposed = block(currentState, TransactionVersions(::versionOf))
                 val update = proposed.copy(state = assignGameIdentities(previous = currentState, next = proposed.state))
+                checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
                 var recording = restoreDecisions(update.state)
                 update.state.games.values.forEach { game ->
                     if (currentState.games[game.id]?.matchId != game.matchId) {
@@ -725,7 +873,7 @@ class AuthoritativeStateStore(
                     update.state
                 }
                 val previousGames = currentState.games
-                commit(nextState, update.afterAdopted)
+                commit(nextState = nextState, failures = failures, afterAdopted = update.afterAdopted, receiptSink = receiptSink)
                 val committedFacts = update.historyDraftsByVenueId.mapNotNull { (venueId, drafts) ->
                     val previousGame = previousGames[venueId]
                     val game = nextState.games[venueId]
@@ -744,43 +892,40 @@ class AuthoritativeStateStore(
                     )
                     notification = pending
                     committedFacts.forEach { facts ->
-                        notifyCommittedFactsListener(deferral) { pending.listener.onCommitted(pending.sequence, facts) }
+                        notifyCommitCallback(failures, CommitCallback.COMMITTED_FACTS) { pending.listener.onCommitted(pending.sequence, facts) }
                     }
                 }
                 update.result
             }
         } finally {
             notification?.let { pending ->
-                notifyCommittedFactsListener(deferral) { pending.listener.onReleased(pending.sequence) }
+                notifyCommitCallback(failures, CommitCallback.RELEASED) { pending.listener.onReleased(pending.sequence) }
             }
         }
     }
 
     /**
-     * 呼叫提交通知接收者。可隔離的失敗回報後繼續。其他失敗記進 [deferral]，沒有容器時原樣往外傳。
+     * 呼叫一個提交後的通知。可隔離的失敗回報後繼續，其他失敗記進 [failures]，不在這裡往外丟，之後的通知照常進行。
      *
-     * 接收者與失敗回報器都是同步呼叫，丟出的取消例外不代表交易被取消，與可隔離的失敗一樣處理。回報器本身可隔離的失敗
+     * 通知與失敗回報器都是同步呼叫，丟出的取消例外不代表交易被取消，與可隔離的失敗一樣處理。回報器本身可隔離的失敗
      * 直接略過，不讓已提交的交易因為回報失敗而往外丟。
      *
-     * @param deferral 呼叫端提供的提交後錯誤容器。有的話不可隔離的錯誤記在這裡，不往外丟。
-     * @param notify 呼叫接收者。
+     * @param failures 收集不可隔離的錯誤。
+     * @param callback 這是哪一個通知，回報失敗時使用。
+     * @param notify 呼叫通知。
      */
-    private inline fun notifyCommittedFactsListener(deferral: CommitFailureDeferral?, notify: () -> Unit) {
+    private inline fun notifyCommitCallback(failures: CommitFailureDeferral, callback: CommitCallback, notify: () -> Unit) {
         try {
             notify()
         } catch (failure: Throwable) {
             if (!failurePolicy.isIsolatableInSynchronousCall(failure)) {
-                if (deferral == null) throw failure
-                deferral.record(failure)
+                failures.record(failure)
                 return
             }
             try {
-                failureReporter.onCommittedFactsListenerFailed(failure)
+                failureReporter.onCommitCallbackFailed(callback, failure)
             } catch (reportFailure: Throwable) {
-                if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) {
-                    if (deferral == null) throw reportFailure
-                    deferral.record(reportFailure)
-                }
+                if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) failures.record(reportFailure)
             }
         }
     }

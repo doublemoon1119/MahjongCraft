@@ -146,7 +146,7 @@ class DebugGameScenarioLoader(
             logger.warn("Debug scenario {} could not be presented at table {}", scenarioId, tableId, error)
             return DebugGameScenarioLoadResult.Rejected(error.message ?: "Scenario presentation failed")
         }
-        decisionAvailabilityService.reconcile(tableId, completedPlayerId = playerId)
+        decisionAvailabilityService.reconcile(tableId)
         snapshotSynchronizer.syncAll(tableId)
         return DebugGameScenarioLoadResult.Success(scenarioId, presentationCount)
     }

@@ -9,8 +9,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,26 +30,71 @@ class GameRepositoryImpl(
 ) : GameRepository {
     override suspend fun getGame(gameId: Uuid) = store.getGame(gameId)
 
+    /**
+     * 同一刻讀取場地的完整權威對局與它的版本，見 [getGameVersioned]。
+     *
+     * @param gameId 場地。
+     * @return 對局與版本。
+     */
+    internal suspend fun readVersioned(gameId: Uuid): VersionedGame = store.getGameVersioned(gameId)
+
+    /**
+     * 同一刻讀取場地的權威對局，作為之後條件式操作的讀取點，見 [GameReading]。
+     *
+     * @param gameId 場地。
+     * @return 讀取點。場地沒有對局時為 null。
+     */
+    suspend fun readGame(gameId: Uuid): GameReading? = readVersioned(gameId).let { read -> read.game?.let { GameReading(it, read.version) } }
+
     override suspend fun getAllGameIds(): Set<Uuid> = store.snapshot().games.keys
 
     override suspend fun getTableState(gameId: Uuid): TableState? = store.getGame(gameId)?.tableState
 
-    override suspend fun setTableState(state: TableState) = store.update { current ->
-        expectedGameScopeFor(state.id)?.checkBeforeWrite(current.games[state.id])
-        validateComponents(state)
-        val game = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
-        AuthoritativeStateUpdate(current.copy(games = current.games + (state.id to game)), Unit)
+    override suspend fun setTableState(state: TableState) = expectedWrite(expectedGameScopeFor(state.id)) {
+        store.updateVersioned { current, versions ->
+            val input = versions.versioned(current, state.id)
+            checkVenueScopes(input)
+            expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
+            val guard = commandWriteGuardFor(state.id)
+            guard?.checkBeforeWrite(input.game)
+            val completed = ruleStep(input) {
+                validateComponents(state)
+                val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
+                guard?.complete(input.game, replaced) ?: CompletedCandidate(replaced, onAdopted = null)
+            }
+            val game = checkNotNull(completed.game)
+            AuthoritativeStateUpdate(current.copy(games = current.games + (state.id to game)), Unit, afterAdopted = completed.onAdopted)
+        }
     }
 
-    override suspend fun removeTableState(gameId: Uuid) = store.update { state ->
-        expectedGameScopeFor(gameId)?.checkBeforeWrite(state.games[gameId])
-        AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit)
+    override suspend fun removeTableState(gameId: Uuid) = expectedWrite(expectedGameScopeFor(gameId)) {
+        store.updateVersioned { state, versions ->
+            checkVenueScopes(versions.versioned(state, gameId))
+            expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
+            commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
+            AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit)
+        }
     }
 
-    override suspend fun clearAll() = store.update { state ->
-        currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(state.games[scope.gameId]) }
-        AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit)
+    override suspend fun clearAll() = expectedWrite(currentCoroutineContext()[ExpectedGameScope]) {
+        store.updateVersioned { state, versions ->
+            currentCoroutineContext()[ExpectedMatchScope]?.let { scope -> checkVenueScopes(versions.versioned(state, scope.gameId)) }
+            currentCoroutineContext()[ProgressionChain]?.let { chain -> checkVenueScopes(versions.versioned(state, chain.gameId)) }
+            currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(versions.versioned(state, scope.gameId)) }
+            currentCoroutineContext()[CommandWriteGuard]?.let { guard -> guard.checkBeforeWrite(state.games[guard.gameId]) }
+            AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit)
+        }
     }
+
+    /**
+     * 執行一筆受 [scope] 限制的寫入，正常完成時告訴 [scope]，見 [ExpectedGameScope.onWriteCompleted]。
+     *
+     * @param T 寫入的結果型別。
+     * @param scope 限制這筆寫入的範圍。沒有時為 null。
+     * @param write 寫入。
+     * @return [write] 的結果。
+     */
+    private inline fun <T> expectedWrite(scope: ExpectedGameScope?, write: () -> T): T = write().also { scope?.onWriteCompleted() }
 
     override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
@@ -57,13 +104,17 @@ class GameRepositoryImpl(
     ): ConcludingWrite<T> {
         val claimScope = currentRoundConclusionClaimScope(gameId)
         var credential: RoundConclusionCredential? = null
-        val result = updateRegistered(gameId, history, source, block) { registered ->
+        var matchId: Uuid? = null
+        val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
+            block(current).also { (next, _) -> matchId = next?.matchId ?: current?.matchId }
+        }
+        val result = updateRegistered(gameId, history, source, matchRecordingBlock) { registered, previousTableState ->
             {
                 credential = registered
-                claimScope?.accept(registered)
+                claimScope?.accept(registered, previousTableState)
             }
         }
-        return ConcludingWrite(result, credential)
+        return ConcludingWrite(result, credential, matchId)
     }
 
     /**
@@ -74,7 +125,7 @@ class GameRepositoryImpl(
      * @param history 建立事實。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
      * @param block 計算候選。
-     * @param onAdopted 寫入新掛上帶實例的待完成流程時，取得採用後在交易鎖內執行的動作。
+     * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
      */
     private suspend fun <T> updateRegistered(
@@ -82,21 +133,53 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential) -> () -> Unit,
-    ): T = store.update { state ->
-        val previous = state.games[gameId]
-        expectedGameScopeFor(gameId)?.checkBeforeWrite(previous)
-        commandWriteGuardFor(gameId)?.checkBeforeWrite(previous)
-        val (proposed, result) = block(previous)
-        // 決策修訂由權威狀態指定，候選只差這個值時視為沒有改變。
-        val unregistered = if (proposed != null && previous != null && proposed.decisionRevision != previous.decisionRevision) {
-            proposed.copy(decisionRevision = previous.decisionRevision)
-        } else {
-            proposed
+        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, block, onAdopted) }
+
+    /**
+     * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。
+     *
+     * @param T 呼叫端自訂的回傳型別。
+     * @param gameId 欲更新的遊戲。
+     * @param history 建立事實。
+     * @param source 這筆寫入的來源。
+     * @param block 計算候選。
+     * @param onAdopted 採用後在交易鎖內執行的動作。
+     * @return [block] 的結果。
+     */
+    private suspend fun <T> updateRegisteredWithin(
+        gameId: Uuid,
+        history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+        source: RoundConclusionWriteSource,
+        block: suspend (Game?) -> Pair<Game?, T>,
+        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
+    ): T = store.updateVersioned { state, versions ->
+        val input = versions.versioned(state, gameId)
+        val previous = input.game
+        checkVenueScopes(input)
+        expectedGameScopeFor(gameId)?.checkBeforeWrite(input)
+        val guard = commandWriteGuardFor(gameId)
+        guard?.checkBeforeWrite(previous)
+        // 守門之後才是規則：候選計算、本局收尾登記與組件驗證的失敗附上交易讀到的對局與版本。
+        val (computed, adoption) = ruleStep(input) {
+            val (proposed, result) = block(previous)
+            // 決策修訂由權威狀態指定，候選只差這個值時視為沒有改變。
+            val normalized = if (proposed != null && previous != null && proposed.decisionRevision != previous.decisionRevision) {
+                proposed.copy(decisionRevision = previous.decisionRevision)
+            } else {
+                proposed
+            }
+            val completed = guard?.complete(previous, normalized) ?: CompletedCandidate(normalized, onAdopted = null)
+            val unregistered = completed.game
+            val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
+            val next = registration?.game ?: unregistered
+            if (next != previous && next != null) validateComponents(next.tableState)
+            (next to result) to (registration to completed.onAdopted)
         }
-        val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
-        val next = registration?.game ?: unregistered
-        if (next != previous && next != null) validateComponents(next.tableState)
+        val (next, result) = computed
+        val (registration, completionAdopted) = adoption
+        // 只有寫入前已有對局時才會登記憑據。
+        val registrationAdopted = registration?.credential?.let { credential -> previous?.let { onAdopted(credential, it.tableState) } }
         val games = when {
             next == null -> state.games - gameId
             else -> state.games + (gameId to next)
@@ -112,7 +195,7 @@ class GameRepositoryImpl(
             result = result,
             historyDraftsByVenueId = if (drafts.isEmpty()) emptyMap() else mapOf(gameId to drafts),
             historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
-            afterAdopted = registration?.credential?.let(onAdopted),
+            afterAdopted = afterAdoptedOf(completionAdopted, registrationAdopted),
         )
     }
 
@@ -150,5 +233,36 @@ class GameRepositoryImpl(
         }
     }
 
-    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectedGame(gameId = gameId, expectedGame = expectedGame, currentGame = { getGame(gameId) }, command = command)
+    override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
+        gameId = gameId,
+        expectation = GameExpectation.SameGame(expectedGame),
+        stillMatches = { getGame(gameId) == expectedGame },
+        command = command,
+    )
+
+    /**
+     * 同 [VersionedGameReader.withExpectedDecision]。
+     *
+     * @param T [command] 的回傳型別。
+     * @param reading 決策時的讀取點。
+     * @param command 至多寫入這一局一次的命令。
+     * @return [command] 的結果，或過期。
+     */
+    internal suspend fun <T> withExpectedDecisionOf(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
+        gameId = reading.game.id,
+        expectation = GameExpectation.SameDecision(reading),
+        stillMatches = { GameExpectation.SameDecision(reading).matches(readVersioned(reading.game.id)) },
+        command = command,
+    )
+}
+
+/**
+ * 依序執行 [actions] 中不為 null 的採用後動作。
+ *
+ * @param actions 採用後動作。
+ * @return 合併後的動作；全部為 null 時為 null。
+ */
+private fun afterAdoptedOf(vararg actions: (() -> Unit)?): (() -> Unit)? {
+    val present = actions.filterNotNull()
+    return if (present.isEmpty()) null else ({ present.forEach { it() } })
 }

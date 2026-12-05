@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
@@ -9,11 +11,13 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證 [GameAbortHandler.abortAfterFailure] 的預設實作在診斷產生失敗時仍會中止。 */
+/** 驗證 [GameAbortHandler] 的預設實作：[GameAbortHandler.abortAfterFailure] 在診斷產生失敗時仍會中止，讀取點中止交給 [GameAbortHandler.abort]。 */
 class GameAbortHandlerTest {
     /** 測試用的對局。 */
     private val game = Game(tableState = FakeTableStateFactory.create(id = Uuid.random(), config = RiichiRuleConfig()), flowConfig = GameFlowConfig())
@@ -62,6 +66,21 @@ class GameAbortHandlerTest {
 
         assertSame(cancelled, thrown)
         assertEquals(1, aborts)
+    }
+
+    /** 讀取點中止的預設實作把讀到的對局、原因與診斷原樣交給 [GameAbortHandler.abort]，回傳它的結果。 */
+    @Test
+    fun `a reading abort defaults to the value abort`() = runTest {
+        val calls = mutableListOf<Triple<Game, String, String>>()
+        val handler = GameAbortHandler { expected, reasonId, diagnostic ->
+            calls += Triple(expected, reasonId, diagnostic)
+            false
+        }
+        val reading = assertNotNull(FakeGameRepository().apply { setGame(game) }.readGame(game.id))
+
+        assertFalse(handler.abortIfCurrent(reading, "test:missing", "missing"))
+
+        assertEquals(listOf(Triple(game, "test:missing", "missing")), calls)
     }
 
     /**

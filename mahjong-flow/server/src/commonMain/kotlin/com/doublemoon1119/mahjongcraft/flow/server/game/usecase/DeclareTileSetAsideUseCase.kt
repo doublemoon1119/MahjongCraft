@@ -64,7 +64,7 @@ class DeclareTileSetAsideUseCase(
         playerId: Uuid,
         action: GameAction.Extension,
     ): Outcome<Unit, GameError> {
-        val outcome = gameRepository.updateTableStateWithBasis(
+        val (outcome, _, matchId) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -89,7 +89,7 @@ class DeclareTileSetAsideUseCase(
                 !state.isOwnTurnWindowOpenFor(playerId) -> state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
                 else -> declare(state, checkNotNull(basis), gameId, playerId, action)
             }
-        }.result
+        }
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
@@ -109,7 +109,7 @@ class DeclareTileSetAsideUseCase(
             }
         }
 
-        presentationPublisher.publishTableSteps(gameId, result.steps)
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), result.steps)
         return Outcome.Success(Unit)
     }
 

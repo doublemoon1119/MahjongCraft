@@ -52,7 +52,26 @@ class GameTest {
             Game(tableState, GameFlowConfig(), remainingReserveByPlayerId = mapOf(playerId to Duration.INFINITE))
         }
         assertFailsWith<IllegalArgumentException> {
-            Game(tableState, GameFlowConfig(), interruptedBaseByPlayerId = mapOf(playerId to Duration.INFINITE))
+            InterruptedDecisionBase(decision(Uuid.random()), Duration.INFINITE)
+        }
+    }
+
+    /** 保存的基本思考時間須屬於這一場的決策與這場遊戲的玩家。 */
+    @Test
+    fun `game rejects interrupted base time of another match or player`() {
+        val playerId = Uuid.random()
+        val tableState = FakeTableStateFactory.create(
+            players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
+        )
+        val matchId = Uuid.random()
+        val saved = InterruptedDecisionBase(decision(matchId), 1.seconds)
+
+        Game(tableState, GameFlowConfig(), matchId = matchId, interruptedBaseByPlayerId = mapOf(playerId to saved))
+        assertFailsWith<IllegalArgumentException> {
+            Game(tableState, GameFlowConfig(), matchId = Uuid.random(), interruptedBaseByPlayerId = mapOf(playerId to saved))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Game(tableState, GameFlowConfig(), matchId = matchId, interruptedBaseByPlayerId = mapOf(Uuid.random() to saved))
         }
     }
 
@@ -66,6 +85,9 @@ class GameTest {
 
         assertFailsWith<IllegalArgumentException> {
             Game(tableState, GameFlowConfig(), remainingReserveByPlayerId = mapOf(playerId to (-1).milliseconds))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            InterruptedDecisionBase(decision(Uuid.random()), (-1).milliseconds)
         }
     }
 
@@ -172,4 +194,19 @@ class GameTest {
             )
         }
     }
+
+    /**
+     * 建立一個自己回合的決策。
+     *
+     * @param matchId 場次。
+     * @return 決策。
+     */
+    private fun decision(matchId: Uuid) = PlayerDecisionIdentity(
+        matchId = matchId,
+        roundSerial = 0,
+        openingGeneration = 0L,
+        phase = PlayerDecisionPhase.OWN_TURN,
+        occasionId = null,
+        ownTurnRevision = 0L,
+    )
 }

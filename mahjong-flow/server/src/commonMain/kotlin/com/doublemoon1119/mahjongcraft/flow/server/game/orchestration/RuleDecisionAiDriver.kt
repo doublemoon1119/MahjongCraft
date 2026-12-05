@@ -57,7 +57,7 @@ class RuleDecisionAiDriver(
      * @return 真人的已驗證預設提交，或 AI 的策略請求。規則沒有解析器時為 null，規則選擇維持等待。
      * @throws RuleContractViolationException 真人的預設提交不符合目前選擇步驟。
      */
-    fun capture(game: Game, playerId: Uuid): RuleDecisionCapture? {
+    suspend fun capture(game: Game, playerId: Uuid): RuleDecisionCapture? {
         val ruleDecision = checkNotNull(game.pendingRuleDecision) { "No rule decision is pending" }
         val module = moduleRegistry.getModule(game.tableState.config)
         val resolver = resolverRegistry.find(module.id) ?: return null
@@ -80,7 +80,7 @@ class RuleDecisionAiDriver(
             strategyKey = strategyKey,
             strategy = aiStrategyRegistry.resolve(strategyKey),
             context = RuleDecisionAiContext(
-                snapshot = visibilityPolicy.snapshotFor(game, player.id),
+                snapshot = outsideRule { visibilityPolicy.snapshotFor(game, player.id) },
                 selfId = player.id,
                 timing = ruleDecision.timing,
                 stepId = ruleDecision.stepId,

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
@@ -97,6 +98,9 @@ class RoundTransitionFlowTest {
         val presentationPublisher = FakeGamePresentationPublisher()
         private val handSortPreferenceStore = HandSortPreferenceStore()
 
+        /** 換局時依呼叫順序記下的中止原因。中止處理只記錄，不改變對局。 */
+        val abortReasonIds = mutableListOf<String>()
+
         val exhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
@@ -120,7 +124,10 @@ class RoundTransitionFlowTest {
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = emptyRuleDecisionResolverRegistry(),
-            abortGameHandler = GameAbortHandler { _, _, _ -> false },
+            abortGameHandler = GameAbortHandler { _, reasonId, _ ->
+                abortReasonIds += reasonId
+                true
+            },
             absenceSettings = MatchAbsenceSettings.DISABLED,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
@@ -277,7 +284,7 @@ class RoundTransitionFlowTest {
         assertEquals(table.roundNumber + 1, next.roundNumber)
     }
 
-    /** 規則把莊家交給現任莊家自己時視為賽程錯誤，不開下一局。 */
+    /** 規則把莊家交給現任莊家自己時視為賽程錯誤，不開下一局，中止這一場一次。 */
     @Test
     fun `passing the deal to the current dealer is rejected`() = runTest {
         val fixtures = Fixtures({ context -> RoundTransitionDirective.PassTo(context.tableState.dealerPlayerId) })
@@ -287,7 +294,8 @@ class RoundTransitionFlowTest {
 
         val result = fixtures.advanceRound()
 
-        assertIs<GameError.InvalidMatchProgression>(assertIs<Outcome.Error<GameError>>(result).error)
+        assertEquals(GameError.MatchAborted(fixtures.gameId, GameAbortReasonIds.INVALID_PROGRESSION), assertIs<Outcome.Error<GameError>>(result).error)
+        assertEquals(listOf(GameAbortReasonIds.INVALID_PROGRESSION), fixtures.abortReasonIds)
         assertEquals(table.roundNumber, fixtures.gameRepo.getTableState(fixtures.gameId)?.roundNumber)
     }
 
@@ -311,7 +319,7 @@ class RoundTransitionFlowTest {
         assertEquals(listOf(reversed), fixtures.presentationPublisher.getPublishedSeatOrderChanges(fixtures.gameId))
     }
 
-    /** 換位順序缺人時視為賽程錯誤，不開下一局，也不通知平台換位。 */
+    /** 換位順序缺人時視為賽程錯誤，不開下一局，也不通知平台換位，中止這一場一次。 */
     @Test
     fun `an incomplete seat change is rejected`() = runTest {
         val fixtures = Fixtures(
@@ -324,7 +332,8 @@ class RoundTransitionFlowTest {
 
         val result = fixtures.advanceRound()
 
-        assertIs<GameError.InvalidMatchProgression>(assertIs<Outcome.Error<GameError>>(result).error)
+        assertEquals(GameError.MatchAborted(fixtures.gameId, GameAbortReasonIds.INVALID_PROGRESSION), assertIs<Outcome.Error<GameError>>(result).error)
+        assertEquals(listOf(GameAbortReasonIds.INVALID_PROGRESSION), fixtures.abortReasonIds)
         assertEquals(table.players.map { it.id }, fixtures.gameRepo.getTableState(fixtures.gameId)?.players?.map { it.id })
         assertEquals(emptyList(), fixtures.presentationPublisher.getPublishedSeatOrderChanges(fixtures.gameId))
     }

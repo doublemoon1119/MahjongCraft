@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionPhase
-
 /**
  * 與麻將規則無關的遊戲流程設定。
  *

@@ -460,6 +460,23 @@ class StartGameUseCaseTest {
         assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(roomId).isEmpty())
     }
 
+    /** 第一次開局的預約與每一項開局呈現都帶提交的對局的場次。 */
+    @Test
+    fun `the opening reserves and presents the committed match`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+
+        fixtures.useCase(roomId, hostId)
+
+        val matchId = checkNotNull(fixtures.gameRepo.getGame(roomId)).matchId
+        val presented = fixtures.presentationPublisher.getPresentedMatches(roomId)
+        assertEquals(
+            expected = listOf("reserveOpening", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal", "publishGameStarted"),
+            actual = presented.map { it.operation }.distinct(),
+        )
+        assertTrue(presented.all { it.matchId == matchId })
+    }
+
     /** 驗證開局發布完整 136 張初始布局，而不是已排除發牌張的目前牌牆布局。 */
     @Test
     fun `test start game publishes complete initial physical wall layout`() = runTest {

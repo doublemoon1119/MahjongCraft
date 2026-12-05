@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
-/** 驗證和牌展示調整與牌桌結束通知的套用順序。 */
+/** 驗證和牌展示調整、牌桌結束通知與呈現等待點的套用順序。 */
 class DevelopmentHooksTest {
     /** 測試用的演出請求。 */
     private val request = WinCelebrationRequest(winningTileId = Uuid.random(), isTsumo = true, winners = emptyList(), revealsWinnerHands = false)
@@ -50,5 +51,20 @@ class DevelopmentHooksTest {
         listeners.notifyTableEnded(tableId)
 
         assertEquals(listOf("first:$tableId", "second:$tableId"), calls)
+    }
+
+    /** 呈現工作依登記順序等過每個等待點，每個等待點收到同一份工作資訊。 */
+    @Test
+    fun `presentation holds are awaited in registration order`() = runBlocking {
+        val venueId = Uuid.random()
+        val matchId = Uuid.random()
+        val holds = TablePresentationHolds()
+        val calls = mutableListOf<String>()
+        holds.register { venue, match, operation -> calls += "first:$venue:$match:$operation" }
+        holds.register { venue, match, operation -> calls += "second:$venue:$match:$operation" }
+
+        holds.await(venueId, matchId, "deal")
+
+        assertEquals(listOf("first:$venueId:$matchId:deal", "second:$venueId:$matchId:deal"), calls)
     }
 }

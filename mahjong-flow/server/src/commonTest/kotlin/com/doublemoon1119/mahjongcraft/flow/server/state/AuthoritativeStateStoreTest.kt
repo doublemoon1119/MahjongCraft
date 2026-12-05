@@ -831,7 +831,7 @@ class AuthoritativeStateStoreTest {
 
             override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
 
-            override fun onCommittedFactsListenerFailed(failure: Throwable) = throw CancellationException("reporter cancelled")
+            override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) = throw CancellationException("reporter cancelled")
         }
         val store = AuthoritativeStateStore(failureReporter = reporter)
         val repository = componentValidatedGameRepository(store)
@@ -1051,11 +1051,13 @@ class AuthoritativeStateStoreTest {
      * 記下收到的失敗，供測試檢查回報內容。
      *
      * @property historyFailures 收到的牌譜記錄失敗與所屬場次。
-     * @property listenerFailures 收到的接收者失敗。
+     * @property listenerFailures 收到的提交後通知失敗。
+     * @property failedCallbacks 丟出這些失敗的通知，順序與 [listenerFailures] 相同。
      */
     private class RecordingFailureReporter : AuthoritativeStateFailureReporter {
         val historyFailures = mutableListOf<Pair<Uuid, Throwable>>()
         val listenerFailures = mutableListOf<Throwable>()
+        val failedCallbacks = mutableListOf<CommitCallback>()
 
         override fun onHistoryRecordingFailed(matchId: Uuid, failure: Throwable) {
             historyFailures += matchId to failure
@@ -1063,7 +1065,8 @@ class AuthoritativeStateStoreTest {
 
         override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
 
-        override fun onCommittedFactsListenerFailed(failure: Throwable) {
+        override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) {
+            failedCallbacks += callback
             listenerFailures += failure
         }
     }

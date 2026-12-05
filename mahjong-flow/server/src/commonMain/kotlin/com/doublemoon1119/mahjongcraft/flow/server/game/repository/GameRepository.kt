@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -81,6 +82,9 @@ interface GameRepository {
      * - 協程情境有這個場地的 [RoundConclusionClaimScope] 時，在交易內、通知其他接收者之前登記給它。
      * - 回傳這次的憑據。
      *
+     * [block]、收尾登記與組件驗證是規則執行的邊界：丟出的失敗原樣往外傳，並把交易讀到的對局與版本記為規則失敗的依據，
+     * 見 [RuleFailureLedger]。寫入守門的拒絕與牌譜事實的失敗不附。
+     *
      * @param T 呼叫端自訂的回傳型別。
      * @param gameId 欲更新的遊戲唯一識別碼。
      * @param history 同 [updateGame]。事實看到的是已掛上待完成流程的對局。
@@ -142,6 +146,7 @@ interface GameRepository {
      *   [ExpectedGameResult.Stale]。已在交易內比對通過的結果不受之後的外部寫入影響。
      * - [command] 對這一局最多寫入一次。第二次寫入丟出 [ExpectedGameWrittenTwiceException]，此時第一次寫入可能已經提交。
      * - 範圍只涵蓋 [command] 本身，不影響其他遊戲的寫入，也不能巢狀使用。
+     * - [command] 與它同步呼叫的銜接、回呼對這一局的權威寫入都必須經過這個倉庫，不得直接寫入權威狀態，否則不受比對與寫入次數限制。
      *
      * @param T [command] 的回傳型別。
      * @param gameId 受條件限制的遊戲。

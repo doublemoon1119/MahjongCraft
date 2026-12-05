@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
@@ -33,7 +34,8 @@ internal class RecordedRound(val start: TableState) {
 internal class RoundRecordingGameRepository(
     private val delegate: FakeGameRepository = FakeGameRepository(),
     private val onGameWritten: (Game) -> Unit = {},
-) : GameRepository by delegate {
+) : GameRepository by delegate,
+    VersionedGameReader by delegate {
     /**
      * 區分不同局的鍵。
      *

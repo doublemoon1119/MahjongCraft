@@ -100,19 +100,12 @@ class InGameCommand(
         val token = StringArgumentType.getString(context, ACTION_ARGUMENT)
         val playerId = player.uuid.toKotlinUuid()
         scope.launch {
-            val candidate = candidateResolver.listActionCandidates(playerId).firstOrNull { it.token == token }
-            if (candidate == null) {
+            val resolved = candidateResolver.resolveActionSelection(playerId, token, tileTokens)
+            if (resolved == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
                 return@launch
             }
-            val eligibleTiles = candidateResolver.listTileSelectionCandidates(playerId, candidate)
-            val selectedTiles = tileTokens.map { tileToken ->
-                eligibleTiles.firstOrNull { it.token == tileToken }?.tileId ?: run {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
-                    return@launch
-                }
-            }
-            gameActionService.act(player, candidate, selectedTiles)
+            gameActionService.act(player, resolved.candidate, resolved.selectedTileIds, resolved.decision)
         }
     }
 

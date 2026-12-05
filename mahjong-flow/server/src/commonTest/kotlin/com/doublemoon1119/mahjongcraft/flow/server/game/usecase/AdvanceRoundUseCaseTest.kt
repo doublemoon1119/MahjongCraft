@@ -12,12 +12,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandCompletionMark
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
@@ -49,9 +53,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableCom
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -70,6 +74,18 @@ class AdvanceRoundUseCaseTest {
 
     /** 各測試共用的對局識別碼。 */
     private val gameId = Uuid.random()
+
+    /** 記下每次中止的對局與原因，並回報已中止。 */
+    private class AbortRecorder {
+        /** 依呼叫順序記下的中止對局與原因。 */
+        val calls = mutableListOf<Pair<Game, String>>()
+
+        /** 記錄中止的處理者。 */
+        val handler = GameAbortHandler { expected, reasonId, _ ->
+            calls += expected to reasonId
+            true
+        }
+    }
 
     /**
      * 組成換局用例與同步、事件發布替身的測試環境。
@@ -427,8 +443,8 @@ class AdvanceRoundUseCaseTest {
     fun `an earlier deal does not count as dealt for a later reservation`() = runTest {
         val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
         completedRoundThatContinues(fixtures)
-        val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId)).tableState
-        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier, emptyMap(), emptyList(), emptyList())
+        val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier.matchId, earlier.tableState, emptyMap(), emptyList(), emptyList())
 
         fixtures.advance(gameId)
 
@@ -574,6 +590,7 @@ class AdvanceRoundUseCaseTest {
             prevalentWind = Wind.EAST,
         )
         fixtures.setCompletedState(table)
+        val matchId = checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId
 
         val result = fixtures.advance(gameId)
 
@@ -581,6 +598,10 @@ class AdvanceRoundUseCaseTest {
         val advanceResult = result.value
         assertEquals(true, advanceResult.isMatchOver)
         val matchSettlement = assertNotNull(fixtures.presentationPublisher.getPublishedMatchSettlement(gameId))
+        assertEquals(
+            expected = listOf(matchId),
+            actual = fixtures.presentationPublisher.getPresentedMatches(gameId).filter { it.operation == "publishMatchSettlement" }.map { it.matchId },
+        )
         assertEquals(advanceResult.tableState.players.size, matchSettlement.players.size)
         assertEquals(
             expected = advanceResult.tableState.players.map { it.score },
@@ -668,23 +689,41 @@ class AdvanceRoundUseCaseTest {
         assertEquals(TableState.MAX_ROUND_COUNT, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak)
     }
 
-    /** 驗證局序號到達上限時，不開下一局，以對局進行錯誤回報，不寫入繞回的局數。 */
+    /** 驗證局序號到達上限時，不開下一局，以換局的契約違反中止一次，不寫入繞回的局數。 */
     @Test
     fun `test advance round reports an invalid progression when the round serial is at its limit`() = runTest {
-        val fixtures = Fixtures()
+        val aborts = AbortRecorder()
+        val fixtures = Fixtures(abortGameHandler = aborts.handler)
         val table = continuingTable().copy(roundSerial = TableState.MAX_ROUND_COUNT - 1)
         fixtures.setCompletedState(table)
         val before = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
         val result = fixtures.advance(gameId)
 
-        assertTrue(result is Outcome.Error && result.error is GameError.InvalidMatchProgression, "Expected an invalid progression but got $result")
+        assertEquals(GameError.MatchAborted(gameId, GameAbortReasonIds.INVALID_PROGRESSION), (result as Outcome.Error).error)
+        assertEquals(listOf(before to GameAbortReasonIds.INVALID_PROGRESSION), aborts.calls)
         assertEquals(before, fixtures.gameRepo.getGame(gameId))
     }
 
-    /** 驗證自動操作 revision 已用完時，不開下一局，以對局進行錯誤回報。 */
+    /** 驗證自動操作 revision 已用完時，不開下一局，以換局的契約違反中止一次。 */
     @Test
     fun `test advance round reports an invalid progression when the automatic control revision is exhausted`() = runTest {
+        val aborts = AbortRecorder()
+        val fixtures = Fixtures(abortGameHandler = aborts.handler)
+        fixtures.setCompletedState(continuingTable())
+        val before = checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(automaticControlRevision = Long.MAX_VALUE)
+        fixtures.gameRepo.setGame(before)
+
+        val result = fixtures.advance(gameId)
+
+        assertEquals(GameError.MatchAborted(gameId, GameAbortReasonIds.INVALID_PROGRESSION), (result as Outcome.Error).error)
+        assertEquals(listOf(before to GameAbortReasonIds.INVALID_PROGRESSION), aborts.calls)
+        assertEquals(before, fixtures.gameRepo.getGame(gameId))
+    }
+
+    /** 驗證換局違反契約、但中止依據已過期（中止沒有被採用）時，回報找不到對局，不改變對局。 */
+    @Test
+    fun `test advance round reports a stale invalid progression as game not found`() = runTest {
         val fixtures = Fixtures()
         fixtures.setCompletedState(continuingTable())
         val before = checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(automaticControlRevision = Long.MAX_VALUE)
@@ -692,7 +731,7 @@ class AdvanceRoundUseCaseTest {
 
         val result = fixtures.advance(gameId)
 
-        assertTrue(result is Outcome.Error && result.error is GameError.InvalidMatchProgression, "Expected an invalid progression but got $result")
+        assertEquals(GameError.GameNotFound(gameId), (result as Outcome.Error).error)
         assertEquals(before, fixtures.gameRepo.getGame(gameId))
     }
 
@@ -722,6 +761,36 @@ class AdvanceRoundUseCaseTest {
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertEquals(false, result.value.isMatchOver)
         assertEquals(0, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak)
+    }
+
+    /**
+     * 玩家的命令採用決策的那一筆寫入已提交、命令還沒返回時，另一個工作接著換局：換局讀到這一筆寫入一併記下的活動。
+     *
+     * - 主動操作讓連續無人操作的局數歸零，對局繼續。
+     * - 補上最後一位真人的逾時紀錄時，這一局算無人操作，到達設定局數而結束對局。
+     */
+    @Test
+    fun `a round change right after an adopted decision reads its activity`() = runTest {
+        listOf(false to false, true to true).forEach { (timedOut, matchOver) ->
+            val fixtures = Fixtures(absenceSettings(inactiveRoundLimit = 2))
+            val table = continuingTable()
+            val actorId = table.players.first().id
+            fixtures.setCompletedState(table, roundActivity = RoundPlayerActivity(timedOutPlayerIds = table.players.mapTo(mutableSetOf()) { it.id } - actorId), inactiveRoundStreak = 1)
+            val completion = CommandCompletionMark(playerId = actorId, timedOut = timedOut, releasesForcedAutoPlay = timedOut, awaits = { true })
+            var result: Outcome<AdvanceRoundUseCase.AdvanceRoundResult, GameError>? = null
+
+            runGuardedCommand(gameId, ruleSubmission = true, completion = completion) {
+                withContext(ExplicitDecisionAdoption(actorId)) {
+                    fixtures.gameRepo.updateGame(gameId) { it!!.copy(automaticControlRevision = it.automaticControlRevision + 1) to Unit }
+                }
+                result = fixtures.advance(gameId)
+            }
+
+            val advanced = result
+            assertTrue(advanced is Outcome.Success, "Expected Success but got $advanced")
+            assertEquals(matchOver, advanced.value.isMatchOver, "timed out: $timedOut")
+            assertEquals(if (matchOver) 2 else 0, fixtures.gameRepo.getGame(gameId)?.inactiveRoundStreak, "timed out: $timedOut")
+        }
     }
 
     /** 驗證只要有一位真人這一局沒有逾時過，就不算無人操作。 */
@@ -888,7 +957,8 @@ class AdvanceRoundUseCaseTest {
     /** 驗證終局收下供託後分數超出整數範圍時以規則錯誤中止，不寫入繞回的分數。 */
     @Test
     fun `test advance round rejects a leftover stick pot that overflows the top score`() = runTest {
-        val fixtures = Fixtures()
+        val aborts = AbortRecorder()
+        val fixtures = Fixtures(abortGameHandler = aborts.handler)
         val topPlayer = FakeMahjongPlayerFactory.create(Wind.EAST).copy(score = Int.MAX_VALUE - 500)
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it).copy(score = 0) }
         val table = FakeTableStateFactory.create(
@@ -901,8 +971,12 @@ class AdvanceRoundUseCaseTest {
             components = riichiTableComponents(potPoints = 2000),
         )
         fixtures.setCompletedState(table)
+        val before = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
-        assertFailsWith<RuleContractViolationException> { fixtures.advance(gameId) }
+        val result = fixtures.advance(gameId)
+
+        assertIs<GameError.MatchAborted>((result as Outcome.Error).error)
+        assertEquals(listOf(before), aborts.calls.map { it.first })
         assertEquals(table, fixtures.gameRepo.getTableState(gameId))
     }
 

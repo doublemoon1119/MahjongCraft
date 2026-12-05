@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlin.uuid.Uuid
 
 /**
  * 依同一場地前一個已提交的對局，為即將提交的 [candidate] 指定 [Game.decisionRevision]，並檢查 [Game.openingGeneration]。
@@ -80,3 +81,34 @@ internal fun assignGameIdentities(previous: AuthoritativeStateSnapshot, next: Au
     val games = next.games.mapValues { (id, game) -> assignGameIdentity(previous.games[id], game) }
     return if (games.all { (id, game) -> game === next.games[id] }) next else next.copy(games = games)
 }
+
+/**
+ * 檢查 [next] 新出現的場次都沒有在這一代用過。
+ *
+ * 場地的對局從無到有，或換成另一個場次時，該場次算新出現。新出現的場次不能是：
+ * - [retiredMatchIds] 內，這一代已離開權威狀態的場次。
+ * - [previous] 中任何場地目前的場次，包括同一筆交易中被移除或換掉的場地。
+ *
+ * 同一份快照內不同場地不能共用場次，由 [AuthoritativeStateSnapshot] 自己檢查。
+ *
+ * @param previous 目前已提交的狀態。
+ * @param next 即將提交的候選狀態。
+ * @param retiredMatchIds 這一代已離開權威狀態的場次。
+ * @throws IllegalStateException 有新出現的場次重用了上述場次。
+ */
+internal fun checkMatchArrivals(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot, retiredMatchIds: Set<Uuid>) {
+    val previousMatchIds = previous.games.values.mapTo(mutableSetOf()) { it.matchId }
+    next.games.forEach { (venueId, game) ->
+        if (previous.games[venueId]?.matchId == game.matchId) return@forEach
+        check(game.matchId !in retiredMatchIds && game.matchId !in previousMatchIds) { "Match ${game.matchId} was already used in this load generation" }
+    }
+}
+
+/**
+ * 找出從 [previous] 到 [next] 離開權威狀態的場次：場地的對局被移除，或換成另一個場次。
+ *
+ * @param previous 原本已提交的狀態。
+ * @param next 新採用的狀態。
+ * @return 離開的場次。
+ */
+internal fun departedMatchIds(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): Set<Uuid> = previous.games.values.filterTo(mutableSetOf()) { old -> next.games[old.id]?.matchId != old.matchId }.mapTo(mutableSetOf()) { it.matchId }

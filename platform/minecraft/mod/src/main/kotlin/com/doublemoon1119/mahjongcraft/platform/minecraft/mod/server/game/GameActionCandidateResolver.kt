@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.model.PlayerDecisionOptions
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetPlayerDecisionOptionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -43,6 +46,17 @@ class GameActionCandidateResolver(
     suspend fun listHandTileCandidates(playerId: Uuid): List<HandTileCandidate> {
         val gameId = membershipRepository.getVenueId(playerId) ?: return emptyList()
         val game = gameRepository.getGame(gameId) ?: return emptyList()
+        return listHandTileCandidates(game, playerId)
+    }
+
+    /**
+     * 依已讀到的對局列出玩家目前手牌（含剛摸到的牌）作為捨牌或動作選牌候選。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId 要查詢的玩家識別碼。
+     * @return 可選手牌候選。玩家不在對局中時為空清單。
+     */
+    internal fun listHandTileCandidates(game: Game, playerId: Uuid): List<HandTileCandidate> {
         val player = game.tableState.players.firstOrNull { it.id == playerId } ?: return emptyList()
         val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id })
         return disambiguateTokens(player.hand.standingTiles, { it.tile.notationToken() }) { identifiedTile, token ->
@@ -57,6 +71,40 @@ class GameActionCandidateResolver(
      * @return 合法動作候選。無法解析對局時為空清單。
      */
     suspend fun listActionCandidates(playerId: Uuid): List<GameActionCandidate> = resolveActionCandidates(playerId)?.actions.orEmpty()
+
+    /** 依桌況解析操作權，用來取得玩家目前的決策。 */
+    private val actionContexts = PlayerActionContextResolver()
+
+    /**
+     * 讀一次玩家目前所在的對局，依 [resolveActionSelection] 解析指令帶入的動作與額外選牌。
+     *
+     * @param playerId 要查詢的玩家識別碼。
+     * @param actionToken 動作候選 token。
+     * @param tileTokens 額外選取的手牌候選 token。
+     * @return 解析結果。玩家不在桌上、對局沒有在等他，或任一 token 不存在時為 null。
+     */
+    internal suspend fun resolveActionSelection(playerId: Uuid, actionToken: String, tileTokens: List<String>): ResolvedActionSelection? {
+        val gameId = membershipRepository.getVenueId(playerId) ?: return null
+        val game = gameRepository.getGame(gameId) ?: return null
+        return resolveActionSelection(game, playerId, actionToken, tileTokens)
+    }
+
+    /**
+     * 只依 [game] 解析玩家正在做的決策、[actionToken] 指的合法動作，以及 [tileTokens] 指的手牌，不再讀取權威狀態。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId 要查詢的玩家識別碼。
+     * @param actionToken 動作候選 token。
+     * @param tileTokens 額外選取的手牌候選 token，依動作的選牌契約列出的可選手牌解析。
+     * @return 解析結果。對局沒有在等這位玩家，或任一 token 不存在時為 null。
+     */
+    internal fun resolveActionSelection(game: Game, playerId: Uuid, actionToken: String, tileTokens: List<String>): ResolvedActionSelection? {
+        val identity = game.playerDecisionIdentity(playerId, actionContexts) ?: return null
+        val candidate = resolveActionCandidates(game, playerId)?.actions?.firstOrNull { it.token == actionToken } ?: return null
+        val eligibleTiles = listTileSelectionCandidates(game, playerId, candidate)
+        val selectedTileIds = tileTokens.map { tileToken -> eligibleTiles.firstOrNull { it.token == tileToken }?.tileId ?: return null }
+        return ResolvedActionSelection(decision = ActionDecision(game.id, identity), candidate = candidate, selectedTileIds = selectedTileIds)
+    }
 
     /**
      * 以同一次 Flow 查詢解析特殊動作候選與一般捨牌分析。
@@ -77,9 +125,20 @@ class GameActionCandidateResolver(
      * @return 候選及捨牌分析。查詢沒有成功時為 null。
      */
     suspend fun resolveActionCandidates(gameId: Uuid, playerId: Uuid): ResolvedGameActionCandidates? {
-        val outcome = getPlayerDecisionOptions(gameId, playerId)
-        if (outcome !is Outcome.Success) return null
         val game = gameRepository.getGame(gameId) ?: return null
+        return resolveActionCandidates(game, playerId)
+    }
+
+    /**
+     * 依已讀到的對局解析特殊動作候選與一般捨牌分析，不再讀取權威狀態。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId 要查詢的玩家識別碼。
+     * @return 候選及捨牌分析。玩家不在對局中時為 null。
+     */
+    internal fun resolveActionCandidates(game: Game, playerId: Uuid): ResolvedGameActionCandidates? {
+        val outcome = getPlayerDecisionOptions.forGame(game, playerId)
+        if (outcome !is Outcome.Success) return null
         val referenceFace = outcome.value.referenceTile?.let { tile -> visibilityPolicy.tileFacesFor(game, playerId, listOf(tile.id))[tile.id] }
         return outcome.value.toCandidates(moduleRegistry.getModule(game.tableState.config).id, referenceFace)
     }
@@ -117,6 +176,19 @@ class GameActionCandidateResolver(
     ): List<HandTileCandidate> {
         val eligibleTileIds = candidate.tileSelectionRequirement?.eligibleTileIds ?: return emptyList()
         return listHandTileCandidates(playerId).filter { it.tileId in eligibleTileIds }
+    }
+
+    /**
+     * 依已讀到的對局列出指定動作契約允許選取的手牌候選。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId 要查詢的玩家識別碼。
+     * @param candidate 已選取的動作候選。
+     * @return 符合選牌契約的手牌。動作不需選牌時為空清單。
+     */
+    internal fun listTileSelectionCandidates(game: Game, playerId: Uuid, candidate: GameActionCandidate): List<HandTileCandidate> {
+        val eligibleTileIds = candidate.tileSelectionRequirement?.eligibleTileIds ?: return emptyList()
+        return listHandTileCandidates(game, playerId).filter { it.tileId in eligibleTileIds }
     }
 
     /**
@@ -177,3 +249,16 @@ private fun GameAction.baseToken(): String = when (this) {
     // Discard／GameStarted／RoundStarted／Draw 不會出現在合法動作清單裡。
     else -> "action"
 }
+
+/**
+ * 從同一次讀到的對局解析出的指令動作。
+ *
+ * @property decision 動作所屬的場地與決策。
+ * @property candidate 指令指定的合法動作。
+ * @property selectedTileIds 指令額外選取的手牌。
+ */
+internal data class ResolvedActionSelection(
+    val decision: ActionDecision,
+    val candidate: GameActionCandidate,
+    val selectedTileIds: List<Uuid>,
+)

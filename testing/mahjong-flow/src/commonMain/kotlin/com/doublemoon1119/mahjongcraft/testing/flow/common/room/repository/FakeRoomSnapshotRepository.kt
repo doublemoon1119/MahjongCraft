@@ -19,6 +19,16 @@ class FakeRoomSnapshotRepository : RoomSnapshotRepository {
         snapshots[snapshot.id to observerId] = snapshot
     }
 
+    override suspend fun setSnapshotIf(
+        observerId: Uuid,
+        snapshot: RoomSnapshot,
+        isStillValid: () -> Boolean,
+    ): Boolean {
+        if (!isStillValid()) return false
+        snapshots[snapshot.id to observerId] = snapshot
+        return true
+    }
+
     override suspend fun removeSnapshot(roomId: Uuid, observerId: Uuid) {
         snapshots.remove(roomId to observerId)
     }

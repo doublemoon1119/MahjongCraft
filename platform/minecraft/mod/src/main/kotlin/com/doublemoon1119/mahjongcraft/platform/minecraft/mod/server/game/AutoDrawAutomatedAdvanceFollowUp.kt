@@ -11,5 +11,5 @@ import kotlin.uuid.Uuid
 class AutoDrawAutomatedAdvanceFollowUp(
     private val autoDrawService: MahjongAutoDrawService,
 ) : AutomatedAdvanceFollowUp {
-    override suspend fun afterAdvance(gameId: Uuid): Boolean = autoDrawService.checkAndAutoDraw(gameId)
+    override suspend fun afterAdvance(gameId: Uuid, matchId: Uuid): Boolean = autoDrawService.checkAndAutoDraw(gameId, matchId)
 }

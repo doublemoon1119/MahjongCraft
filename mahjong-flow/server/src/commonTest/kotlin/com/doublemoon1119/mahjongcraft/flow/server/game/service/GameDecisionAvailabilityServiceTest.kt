@@ -2,20 +2,31 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -192,6 +203,213 @@ class GameDecisionAvailabilityServiceTest {
         clock.now = 601_000.milliseconds
         assertTrue(pause.update(next.id))
         assertEquals(1_000.milliseconds, repository.getGame(next.id)?.offlinePauseElapsed)
+    }
+
+    /** 驗證已被取代那一場的校正在呈現忙碌、沒有計時器而只暫停時，不以新一場的身分同步，不停止新一場已顯示的計時。 */
+    @Test
+    fun `test a paused reconcile for a replaced match does not stop the timers of the next match`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val replaced = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East)))),
+            flowConfig = GameFlowConfig(),
+        )
+        val next = replaced.copy(matchId = Uuid.random())
+        repository.setGame(next)
+        val timerManager = GameDecisionTimerManager(
+            gameRepository = repository,
+            authorityResolver = GameDecisionAuthorityResolver(),
+            timerFactory = PlayerDecisionTimerFactory(clock),
+            clock = clock,
+        )
+        val publisher = FakeDecisionTimerUpdatePublisher()
+        val synchronization = DecisionTimerSynchronizationService(timerManager, repository, publisher)
+        val busyGate = FakeGamePresentationBusyGate().apply { setBusy(next.id, true) }
+        val service = GameDecisionAvailabilityService(busyGate = busyGate, timerManager = timerManager, synchronizationService = synchronization)
+        val shown = ActivePlayerDecisionStatus(playerId, PlayerDecisionPhase.OWN_TURN, DecisionTimeStatus(4_000.milliseconds, 20_000.milliseconds, false))
+        synchronization.synchronize(next.id, mapOf(playerId to shown), next.matchId)
+        publisher.updates.clear()
+
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(replaced.id, replaced.matchId) { service.reconcile(replaced.id) } }
+
+        assertEquals(emptyList(), publisher.updates)
+    }
+
+    /** 驗證替已被取代的那一場判斷時，不移動新一場已在計算的暫停時刻。 */
+    @Test
+    fun `test offline pause for a replaced match keeps the running pause of the next match`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val first = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())),
+            flowConfig = GameFlowConfig(),
+        )
+        val next = first.copy(matchId = Uuid.random())
+        repository.setGame(next)
+        val pause = OfflineMatchPause(repository, { false }, clock)
+        assertTrue(pause.update(next.id))
+
+        clock.now = 10_000.milliseconds
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId) { pause.update(first.id) } }
+
+        clock.now = 11_000.milliseconds
+        assertTrue(pause.update(next.id))
+        assertEquals(11_000.milliseconds, repository.getGame(next.id)?.offlinePauseElapsed)
+    }
+
+    /** 驗證替已被取代的那一場判斷時，不替新一場開始暫停。 */
+    @Test
+    fun `test offline pause for a replaced match does not start a pause of the next match`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val first = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(first.copy(matchId = Uuid.random()))
+        val pause = OfflineMatchPause(repository, { false }, clock)
+
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId) { pause.update(first.id) } }
+        assertFalse(pause.isPaused(first.id))
+    }
+
+    /**
+     * 驗證暫停持續與重新上線兩種累加，在寫入被採用之後才取消或通知失敗時，暫停時刻照樣前進：重試只補之後的區間，不重複累加。
+     */
+    @Test
+    fun `test an adopted pause write moves the mark even when the caller fails afterwards`() = runTest {
+        val failures = listOf(CancellationException("cancelled after adoption"), IllegalStateException("notification failed"))
+        for (reconnect in listOf(false, true)) {
+            for (failure in failures) {
+                val case = "reconnect=$reconnect, failure=${failure::class.simpleName}"
+                val scenario = PauseScenario().start()
+                scenario.repository.afterUpdateGame = {
+                    scenario.repository.afterUpdateGame = null
+                    throw failure
+                }
+                scenario.clock.now = 5_000.milliseconds
+                scenario.online = reconnect
+                assertFailsWith<Throwable>(case) { scenario.pause.update(scenario.game.id) }
+                assertEquals(5_000.milliseconds, scenario.elapsed(), case)
+
+                scenario.online = false
+                scenario.clock.now = 7_000.milliseconds
+                scenario.pause.update(scenario.game.id)
+                // 重新上線那一支已結束暫停，再次離線只重新記下時刻；暫停持續那一支只補 5 秒到 7 秒。
+                assertEquals(if (reconnect) 5_000.milliseconds else 7_000.milliseconds, scenario.elapsed(), case)
+            }
+        }
+    }
+
+    /** 驗證暫停持續與重新上線兩種累加，在寫入被採用之前取消時暫停時刻不動：重試補齊原本的整段區間。 */
+    @Test
+    fun `test a pause write cancelled before adoption keeps the mark`() = runTest {
+        for (reconnect in listOf(false, true)) {
+            val scenario = PauseScenario().start()
+            scenario.repository.beforeWrite = {
+                scenario.repository.beforeWrite = null
+                throw CancellationException("cancelled before adoption")
+            }
+            scenario.clock.now = 5_000.milliseconds
+            scenario.online = reconnect
+            assertFailsWith<CancellationException>("reconnect=$reconnect") { scenario.pause.update(scenario.game.id) }
+            assertEquals(Duration.ZERO, scenario.elapsed(), "reconnect=$reconnect")
+            assertTrue(scenario.pause.isPaused(scenario.game.id), "reconnect=$reconnect")
+
+            scenario.clock.now = 7_000.milliseconds
+            scenario.pause.update(scenario.game.id)
+            assertEquals(7_000.milliseconds, scenario.elapsed(), "reconnect=$reconnect")
+        }
+    }
+
+    /** 驗證累加的交易內發現場地已換成另一場而沒有寫入時，暫停時刻不動；原本的那一場回來後補齊整段區間。 */
+    @Test
+    fun `test a pause write that finds another match keeps the mark`() = runTest {
+        for (reconnect in listOf(false, true)) {
+            val scenario = PauseScenario().start()
+            scenario.repository.beforeWrite = {
+                scenario.repository.beforeWrite = null
+                scenario.repository.setGame(scenario.game.copy(matchId = Uuid.random()))
+            }
+            scenario.clock.now = 5_000.milliseconds
+            scenario.online = reconnect
+            scenario.pause.update(scenario.game.id)
+            scenario.repository.setGame(scenario.game)
+            assertEquals(Duration.ZERO, scenario.elapsed(), "reconnect=$reconnect")
+
+            scenario.online = false
+            scenario.clock.now = 7_000.milliseconds
+            assertTrue(scenario.pause.update(scenario.game.id), "reconnect=$reconnect")
+            assertEquals(7_000.milliseconds, scenario.elapsed(), "reconnect=$reconnect")
+        }
+    }
+
+    /**
+     * 在推進鏈內累加時，交易前有推進鏈之外的寫入：寫入被拒、例外往外丟，暫停時刻維持原樣；之後在鏈外重試補齊整段時間。
+     * 暫停持續與重新上線兩支都一樣。
+     */
+    @Test
+    fun `test a pause write rejected by the progression chain keeps the mark`() = runTest {
+        for (reconnect in listOf(false, true)) {
+            val label = "reconnect=$reconnect"
+            val scenario = PauseScenario().start()
+            withProgressionChain(scenario.repository.getGameVersioned(scenario.game.id), scenario.game.matchId) {
+                scenario.repository.beforeWrite = {
+                    scenario.repository.beforeWrite = null
+                    val current = assertNotNull(scenario.repository.peekGame(scenario.game.id))
+                    scenario.repository.setGame(current.copy(automaticControlRevision = current.automaticControlRevision + 1))
+                }
+                scenario.clock.now = 5_000.milliseconds
+                scenario.online = reconnect
+                assertFailsWith<VenueWorkSupersededException>(label) { scenario.pause.update(scenario.game.id) }
+                assertNull(scenario.repository.beforeWrite, label)
+            }
+            assertEquals(Duration.ZERO, scenario.elapsed(), label)
+
+            scenario.online = false
+            scenario.clock.now = 7_000.milliseconds
+            assertTrue(scenario.pause.update(scenario.game.id), label)
+            assertEquals(7_000.milliseconds, scenario.elapsed(), label)
+        }
+    }
+
+    /**
+     * 一位真人離線、已在 0 毫秒開始暫停的對局。
+     *
+     * @property repository 對局倉庫。
+     * @property clock 時間來源。
+     * @property game 暫停中的對局。
+     * @property online 真人是否在線。
+     * @property pause 受測的暫停判斷。
+     */
+    private class PauseScenario {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())),
+            flowConfig = GameFlowConfig(),
+        )
+        var online = false
+        val pause = OfflineMatchPause(repository, { online }, clock)
+
+        /**
+         * 寫入對局並第一次判斷，在 0 毫秒記下暫停時刻。
+         *
+         * @return 這個情境。
+         */
+        suspend fun start(): PauseScenario {
+            repository.setGame(game)
+            check(pause.update(game.id))
+            return this
+        }
+
+        /**
+         * 目前累計的暫停時間。
+         *
+         * @return 對局的暫停時間。
+         */
+        fun elapsed(): Duration? = repository.peekGame(game.id)?.offlinePauseElapsed
     }
 }
 

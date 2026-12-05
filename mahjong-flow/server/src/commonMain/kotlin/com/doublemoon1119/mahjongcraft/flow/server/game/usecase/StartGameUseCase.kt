@@ -120,9 +120,11 @@ class StartGameUseCase(
         seatOrder: List<Uuid>?,
     ): Outcome<Uuid, RoomError> {
         // 新局一提交就可能被讀到；在提交之前預備呈現，開局呈現排入後才釋放，期間平台視這張牌桌為呈現忙碌。
-        val reservation = presentationPublisher.reserveOpening(roomId)
+        // 預備要標明這一場，所以先決定場次 ID；同一次載入內場次 ID 不重用，交易內建立的對局沿用它。
+        val matchId = Uuid.random()
+        val reservation = presentationPublisher.reserveOpening(roomId, matchId)
         try {
-            return startReserved(roomId, operatorId, expectedRoom, requireImmediateCommit, preparedStart, matchSeed, seatOrder)
+            return startReserved(roomId, matchId, operatorId, expectedRoom, requireImmediateCommit, preparedStart, matchSeed, seatOrder)
         } finally {
             reservation.release()
         }
@@ -132,6 +134,7 @@ class StartGameUseCase(
      * 已預備開局呈現時提交開局並完成同步、事件與呈現。參數與結果見 [invoke]。
      *
      * @param roomId 欲開始的房間 Uuid。
+     * @param matchId 預備時決定的場次 ID，交易內建立的對局使用它。
      * @param operatorId 發起開局請求的玩家 Uuid。
      * @param expectedRoom 接入端預檢的房間。
      * @param requireImmediateCommit 是否只允許立即取得交易鎖。
@@ -142,6 +145,7 @@ class StartGameUseCase(
      */
     private suspend fun startReserved(
         roomId: Uuid,
+        matchId: Uuid,
         operatorId: Uuid,
         expectedRoom: Room?,
         requireImmediateCommit: Boolean,
@@ -170,7 +174,7 @@ class StartGameUseCase(
                         val created = Game(
                             tableState = organizedState,
                             flowConfig = room.gameConfig.flowConfig,
-                            matchId = Uuid.random(),
+                            matchId = matchId,
                             hostId = room.hostId,
                             roomPlayerIds = room.playerIds,
                             roomAdmission = room.admission,
@@ -228,6 +232,7 @@ class StartGameUseCase(
             val revealedTileIds = moduleRegistry.getModule(tableState.config).publicFaceUpWallTileIds(tableState, componentRegistry)
             presentationPublisher.publishWallStructure(
                 gameId = roomId,
+                matchId = matchId,
                 assemblyStructure = requireNotNull(initializationResult.wallStructure),
                 layout = layout,
                 dealerSeatIndex = dealerSeatIndex,
@@ -239,6 +244,7 @@ class StartGameUseCase(
         if (tableState.openingDiceRolls.isNotEmpty()) {
             presentationPublisher.publishOpeningRolls(
                 gameId = roomId,
+                matchId = matchId,
                 rolls = tableState.openingDiceRolls,
             )
             tableState.openingDiceRolls.forEach { roll ->
@@ -248,12 +254,13 @@ class StartGameUseCase(
         // tableState 的立牌已是整理後的最終牌序，與發牌順序 startOutcome.dealOrderHandTileIdsBySeatIndex 分開。
         presentationPublisher.publishInitialDeal(
             gameId = roomId,
+            matchId = matchId,
             tableState = tableState,
             handTileIdsBySeatIndex = startOutcome.dealOrderHandTileIdsBySeatIndex,
             dealBatchSizes = tableState.config.dealBatchSizes(),
             openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
         )
-        presentationPublisher.publishGameStarted(roomId, tableState.players.map { it.id })
+        presentationPublisher.publishGameStarted(roomId, matchId, tableState.players.map { it.id })
 
         return Outcome.Success(roomId)
     }

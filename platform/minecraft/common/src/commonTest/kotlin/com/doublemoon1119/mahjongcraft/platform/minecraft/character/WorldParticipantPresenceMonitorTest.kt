@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -61,7 +62,7 @@ class WorldParticipantPresenceMonitorTest {
                 true
             },
         )
-        monitor.reconcile(listOf(game))
+        monitor.reconcile(readingsOf(game))
         assertEquals(listOf(game), calls)
     }
 
@@ -75,7 +76,7 @@ class WorldParticipantPresenceMonitorTest {
             tableActive = { error("Continue policy does not require a world scan") },
             available = { _, _ -> error("No replacement lookup") },
             abortHandler = GameAbortHandler { _, _, _ -> error("Continue policy cannot abort") },
-        ).reconcile(listOf(game))
+        ).reconcile(readingsOf(game))
     }
 
     /** 桌子卸載時不把無法查詢的實體當作缺席。 */
@@ -87,7 +88,7 @@ class WorldParticipantPresenceMonitorTest {
             tableActive = { false },
             available = { _, _ -> error("An inactive table must not query entities") },
             abortHandler = GameAbortHandler { _, _, _ -> error("An unloaded table cannot abort") },
-        ).reconcile(listOf(game()))
+        ).reconcile(readingsOf(game()))
     }
 
     /** 玩家、內建自有代理與其他來源不套用世界實體政策。仍存在的離座者也不缺席。 */
@@ -106,7 +107,7 @@ class WorldParticipantPresenceMonitorTest {
                 true
             },
             abortHandler = GameAbortHandler { _, _, _ -> error("Present actors cannot abort") },
-        ).reconcile(listOf(game, other))
+        ).reconcile(readingsOf(game, other))
         assertEquals(game.roomAdmission.memberIdentities.size, checked)
     }
 
@@ -121,9 +122,9 @@ class WorldParticipantPresenceMonitorTest {
             available = { _, _ -> error("No entity query") },
             abortHandler = GameAbortHandler { _, _, _ -> error("No abort after completion or shutdown") },
         )
-        monitor.reconcile(listOf(game().copy(isMatchOver = true)))
+        monitor.reconcile(readingsOf(game().copy(isMatchOver = true)))
         active = false
-        monitor.reconcile(listOf(game()))
+        monitor.reconcile(readingsOf(game()))
     }
 
     /** 舊檢查中止一桌後若 session 已改變，不會繼續操作下一桌。 */
@@ -142,7 +143,7 @@ class WorldParticipantPresenceMonitorTest {
                 true
             },
         )
-        monitor.reconcile(listOf(game(), game()))
+        monitor.reconcile(readingsOf(game(), game()))
         assertEquals(1, count)
     }
 
@@ -162,10 +163,10 @@ class WorldParticipantPresenceMonitorTest {
                 true
             },
         )
-        monitor.reconcile(listOf(game))
+        monitor.reconcile(readingsOf(game))
         assertEquals(0, aborts)
         x = 20.0
-        monitor.reconcile(listOf(game))
+        monitor.reconcile(readingsOf(game))
         assertEquals(1, aborts)
     }
 
@@ -187,9 +188,102 @@ class WorldParticipantPresenceMonitorTest {
             },
         )
         val repository = componentValidatedGameRepository(store)
+        val abort = formalAbort(store)
+        val monitor = WorldParticipantPresenceMonitor(
+            active = { true },
+            policy = { MissingAiPlayerPolicy.ABORT_MATCH },
+            tableActive = { true },
+            available = { _, _ -> false },
+            abortHandler = abort,
+        )
+
+        assertFailsWith<AbortFatalError> { monitor.reconcile(listOf(first.id, second.id).map { assertNotNull(repository.readGame(it)) }) }
+
+        assertNull(store.getGame(first.id))
+        assertNotNull(store.getRoom(first.id))
+        assertEquals(second, store.getGame(second.id))
+    }
+
+    /** 正式的中止只結束有成員缺席的那一場並回到房間，別桌不受影響；用同一批讀取點再檢查一次不會再中止。 */
+    @Test
+    fun `a missing actor aborts only its own match through the formal abort`() = runTest {
+        val store = AuthoritativeStateStore()
+        val missing = game()
+        val present = game()
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (missing.id to missing) + (present.id to present)), Unit) }
+        val repository = componentValidatedGameRepository(store)
+        val readings = listOf(missing.id, present.id).map { assertNotNull(repository.readGame(it)) }
+        val monitor = WorldParticipantPresenceMonitor(
+            active = { true },
+            policy = { MissingAiPlayerPolicy.ABORT_MATCH },
+            tableActive = { true },
+            available = { game, _ -> game.id == present.id },
+            abortHandler = formalAbort(store),
+        )
+
+        monitor.reconcile(readings)
+        val afterAbort = store.snapshot()
+        monitor.reconcile(readings)
+
+        assertNull(store.getGame(missing.id))
+        assertNotNull(store.getRoom(missing.id))
+        assertEquals(present, store.getGame(present.id))
+        assertEquals(afterAbort, store.snapshot())
+    }
+
+    /** 讀取之後對局改成別的內容又改回來時，正式的中止比對讀取時的版本，不中止。 */
+    @Test
+    fun `a game changed and changed back after reading is not aborted`() = runTest {
+        val store = AuthoritativeStateStore()
+        val game = game()
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+        val repository = componentValidatedGameRepository(store)
+        val reading = assertNotNull(repository.readGame(game.id))
+        repository.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+        repository.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = game.automaticControlRevision) to Unit }
+
+        WorldParticipantPresenceMonitor(
+            active = { true },
+            policy = { MissingAiPlayerPolicy.ABORT_MATCH },
+            tableActive = { true },
+            available = { _, _ -> false },
+            abortHandler = formalAbort(store),
+        ).reconcile(listOf(reading))
+
+        assertEquals(game, store.getGame(game.id))
+        assertNull(store.getRoom(game.id))
+    }
+
+    /** 讀取時不在場、檢查到該場時已回到桌邊的 AI 玩家不算缺席。 */
+    @Test
+    fun `an actor back before the check is present`() = runTest {
+        var back = false
+        val readings = readingsOf(game())
+        back = true
+
+        WorldParticipantPresenceMonitor(
+            active = { true },
+            policy = { MissingAiPlayerPolicy.ABORT_MATCH },
+            tableActive = { true },
+            available = { _, _ -> back },
+            abortHandler = GameAbortHandler { _, _, _ -> error("A returned actor cannot abort") },
+        ).reconcile(readings)
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class AbortFatalError : Error("abort fatal error")
+
+    /**
+     * 以 [store] 組成正式的中止用例。
+     *
+     * @param store 權威狀態。
+     * @return 中止用例。
+     */
+    private fun formalAbort(store: AuthoritativeStateStore): AbortGameUseCase {
+        val repository = componentValidatedGameRepository(store)
         val clock = MonotonicClockImpl()
         val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
-        val abort = AbortGameUseCase(
+        return AbortGameUseCase(
             store = store,
             gameSnapshots = FakeGameSnapshotRepository(),
             roomSnapshots = FakeRoomSnapshotRepository(),
@@ -206,23 +300,19 @@ class WorldParticipantPresenceMonitorTest {
             diagnostics = GameFailureDiagnosticsReporter.NONE,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
-        val monitor = WorldParticipantPresenceMonitor(
-            active = { true },
-            policy = { MissingAiPlayerPolicy.ABORT_MATCH },
-            tableActive = { true },
-            available = { _, _ -> false },
-            abortHandler = abort,
-        )
-
-        assertFailsWith<AbortFatalError> { monitor.reconcile(listOf(first, second)) }
-
-        assertNull(store.getGame(first.id))
-        assertNotNull(store.getRoom(first.id))
-        assertEquals(second, store.getGame(second.id))
     }
 
-    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
-    private class AbortFatalError : Error("abort fatal error")
+    /**
+     * 把 [games] 各自放進一份權威狀態，再讀回讀取點。各場分開放，同一場的不同版本也能並列。
+     *
+     * @param games 要放入的對局。
+     * @return 讀取點，順序與 [games] 相同。
+     */
+    private suspend fun readingsOf(vararg games: Game): List<GameReading> = games.map { game ->
+        val store = AuthoritativeStateStore()
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+        assertNotNull(componentValidatedGameRepository(store).readGame(game.id))
+    }
 
     /** 建立兩名世界實體與其他正常席位共用的權威對局。 */
     private fun game(): Game {

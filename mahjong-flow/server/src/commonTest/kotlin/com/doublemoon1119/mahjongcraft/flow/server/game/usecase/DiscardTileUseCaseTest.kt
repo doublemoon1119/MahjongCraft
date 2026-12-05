@@ -208,6 +208,7 @@ class DiscardTileUseCaseTest {
 
         val step = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(fixtures.gameRepo.getTableState(gameId), step.tableState)
+        assertEquals(checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId, fixtures.presentationPublisher.getPresentedMatches(gameId).single().matchId)
         assertTrue(step.events.isEmpty())
         assertEquals(TileRegion.DISCARD, step.tableState.tileRegion(drawnTile.id))
         assertEquals(TileRegion.HAND, step.tableState.tileRegion(handTile.id))

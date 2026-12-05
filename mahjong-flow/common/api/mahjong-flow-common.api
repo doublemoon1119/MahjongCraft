@@ -1419,6 +1419,17 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/GameEr
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/GameError$Superseded : com/doublemoon1119/mahjongcraft/flow/common/game/model/GameError {
+	public fun <init> (Lkotlin/uuid/Uuid;)V
+	public final fun component1 ()Lkotlin/uuid/Uuid;
+	public final fun copy (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameError$Superseded;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameError$Superseded;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameError$Superseded;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGameId ()Lkotlin/uuid/Uuid;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/GameError$UnsupportedAction : com/doublemoon1119/mahjongcraft/flow/common/game/model/GameError {
 	public fun <init> (Lkotlin/uuid/Uuid;Lkotlin/uuid/Uuid;Ljava/lang/String;)V
 	public synthetic fun <init> (Lkotlin/uuid/Uuid;Lkotlin/uuid/Uuid;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1465,6 +1476,19 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/GameFl
 	public final fun getSpectatingPolicy ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/SpectatingPolicy;
 	public final fun getSpectatorHandVisibility ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/SpectatorHandVisibility;
 	public final fun getTimeControl ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ActionTimeControl;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/InterruptedDecisionBase {
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;
+	public final fun component2-UwyO8pc ()J
+	public final fun copy-HG0u8IE (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;J)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/InterruptedDecisionBase;
+	public static synthetic fun copy-HG0u8IE$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/InterruptedDecisionBase;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;JILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/InterruptedDecisionBase;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBase-UwyO8pc ()J
+	public final fun getDecision ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1595,6 +1619,38 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Pendin
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision$Companion {
 	public final fun open (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionStep;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity {
+	public fun <init> (Lkotlin/uuid/Uuid;IJLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;Lkotlin/uuid/Uuid;Ljava/lang/Long;)V
+	public final fun component1 ()Lkotlin/uuid/Uuid;
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun component4 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public final fun component5 ()Lkotlin/uuid/Uuid;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun copy (Lkotlin/uuid/Uuid;IJLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;Lkotlin/uuid/Uuid;Ljava/lang/Long;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;Lkotlin/uuid/Uuid;IJLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;Lkotlin/uuid/Uuid;Ljava/lang/Long;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMatchId ()Lkotlin/uuid/Uuid;
+	public final fun getOccasionId ()Lkotlin/uuid/Uuid;
+	public final fun getOpeningGeneration ()J
+	public final fun getOwnTurnRevision ()Ljava/lang/Long;
+	public final fun getPhase ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public final fun getRoundSerial ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase : java/lang/Enum {
+	public static final field DISCARD_REACTION Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public static final field OWN_TURN Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public static final field ROBBING_REACTION Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public static final field RULE_ACTION Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public static final field RULE_DECISION Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionPhase;
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/ResolvedRoundOutcome {

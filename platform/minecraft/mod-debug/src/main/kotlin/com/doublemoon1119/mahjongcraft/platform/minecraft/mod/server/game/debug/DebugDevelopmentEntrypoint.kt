@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Develo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -73,6 +74,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         val debug = assembly.get<DebugWorldServices>()
         val showcaseOverride = assembly.get<DebugWinShowcaseOverride>()
         assembly.get<WinCelebrationRequestAdjusters>().register(showcaseOverride::applyTo)
+        assembly.get<TablePresentationHolds>().register(debug.presentationGate)
         assembly.get<TableEndListeners>().register { tableId ->
             continuationState.clear(tableId)
             showcaseOverride.clear(tableId)

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -19,6 +20,10 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
 
     /** 依發生順序記下的錯誤。 */
     private val failures = mutableListOf<Throwable>()
+
+    /** 是否已記下任何錯誤。 */
+    val hasFailures: Boolean
+        get() = synchronized(failures) { failures.isNotEmpty() }
 
     /**
      * 記下一個提交之後發生的錯誤。
@@ -57,6 +62,36 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
         outermost.attachSuppressedOnce(recorded.drop(1) + listOfNotNull(primary))
         throw outermost
     }
+
+    /**
+     * 收尾範圍結束時決定要丟出的錯誤。沒有記下的錯誤也沒有 [primary] 時不做任何事。
+     *
+     * - 呼叫端的協程已被取消時取消優先：記下的錯誤依發生順序、再接著 [primary]，附在取消上，再丟出這個取消。
+     * - 沒有被取消時依 [rethrow] 的規則丟出。
+     *
+     * @param primary 收尾範圍本身丟出的一般錯誤。沒有時為 null。
+     */
+    suspend fun settle(primary: Throwable? = null) {
+        if (primary == null && !hasFailures) return
+        currentJobCancellation()?.let { cancelled ->
+            attachTo(cancelled).attachSuppressedOnce(listOfNotNull(primary))
+            throw cancelled
+        }
+        rethrow(primary)
+    }
+}
+
+/**
+ * 呼叫端的協程已被取消時取得它的取消例外。
+ *
+ * @return 取消例外。沒有被取消時為 null。
+ */
+@Suppress("SuspendFunSwallowedCancellation") // 取得的取消例外交給呼叫端附上記下的錯誤後丟出，取消沒有被吞掉。
+private suspend fun currentJobCancellation(): CancellationException? = try {
+    currentCoroutineContext().ensureActive()
+    null
+} catch (cancelled: CancellationException) {
+    cancelled
 }
 
 /**
@@ -67,7 +102,8 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
  *
  * @param T [block] 的結果型別。
  * @param block 會提交交易並完成收尾的工作。
- * @return [block] 的結果。期間有記下的錯誤時不回傳，改為丟出錯誤，優先順序見 [CommitFailureDeferral.rethrow]。
+ * @return [block] 的結果。期間有記下的錯誤時不回傳，改為丟出錯誤：呼叫端已被取消時丟出附上這些錯誤的取消，否則優先順序見
+ *   [CommitFailureDeferral.settle]。[block] 以取消結束時，記下的錯誤附在同一個取消上往外傳。
  */
 @Suppress("SuspendFunSwallowedCancellation") // 取消時先把記下的錯誤附在取消例外上，再把同一個取消往外丟，取消沒有被吞掉。
 suspend fun <T> deferringCommitFailures(block: suspend () -> T): T {
@@ -78,10 +114,10 @@ suspend fun <T> deferringCommitFailures(block: suspend () -> T): T {
     } catch (cancelled: CancellationException) {
         throw deferral.attachTo(cancelled)
     } catch (failure: Throwable) {
-        deferral.rethrow(primary = failure)
+        deferral.settle(primary = failure)
         throw failure
     }
-    deferral.rethrow()
+    deferral.settle()
     return result
 }
 
