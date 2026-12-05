@@ -438,11 +438,11 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AddAi(venueId))
             if (!context.check("Added AI player $index", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 })) return false
         }
-        if (!startWithFixedSeat(site, tableId, checkNotNull(states.roomSnapshot(tableId)).playerIds)) return false
+        if (startWithFixedSeat(site, tableId, checkNotNull(states.roomSnapshot(tableId)).playerIds) == null) return false
         val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.GAME }
         if (!context.check("Started a game", started)) return false
         client.setScreen(null)
-        if (!context.check("The deal finishes", context.ensureGameRunning())) return false
+        if (!context.check("The deal finishes", context.ensureGameRunning { restartWithFixedSeat(it) })) return false
         val level = checkNotNull(client.level)
         val stools = Direction.Plane.HORIZONTAL.map { site.relative(it, SEAT_DISTANCE) }
         val occupied = { stools.count { stool -> MahjongStoolSeatEntity.seatsAt(level, stool).any { it.isVehicle } } }
@@ -460,9 +460,9 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * @param site 牌桌的位置，也就是牌桌的控制方塊。
      * @param tableId 牌桌 ID。
      * @param members 房間成員，依加入順序。
-     * @return 伺服器收到開局要求時為 true。之後是否真的開局由呼叫端等待。
+     * @return 伺服器收到開局要求時為本機玩家的起家座位，否則記錄失敗並回傳 null。之後是否真的開局由呼叫端等待。
      */
-    private suspend fun startWithFixedSeat(site: BlockPos, tableId: Uuid, members: List<Uuid>): Boolean {
+    private suspend fun startWithFixedSeat(site: BlockPos, tableId: Uuid, members: List<Uuid>): Int? {
         val me = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val center = Vec3.atBottomCenterOf(site)
         val seatIndex = context.onServer { server ->
@@ -480,14 +480,29 @@ internal class ShowcaseScene(private val context: AutotestContext) {
                 (seat.x - center.x) * PLAYER_SIDE.stepX + (seat.z - center.z) * PLAYER_SIDE.stepZ > SEAT_SIDE_MIN_DISTANCE
             } ?: -1
         }
-        if (!context.check("A seat on the ${PLAYER_SIDE.serializedName} side of the table exists", seatIndex >= 0, "seat index $seatIndex")) return false
+        if (!context.check("A seat on the ${PLAYER_SIDE.serializedName} side of the table exists", seatIndex >= 0, "seat index $seatIndex")) return null
         val others = members - me
         val seatOrder = others.take(seatIndex) + me + others.drop(seatIndex)
         val requested = context.onServer { server ->
             val serverPlayer = server.playerList.getPlayer(me.toJavaUuid())
             serverPlayer?.let { AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchSeed = SHOWCASE_MATCH_SEED) } != null
         }
-        return context.check("The server receives the fixed-seat start", requested)
+        return seatIndex.takeIf { context.check("The server receives the fixed-seat start", requested) }
+    }
+
+    /**
+     * 牌桌回到房間時，以同樣的固定座位與種子要求再開一場，見 [startWithFixedSeat]。
+     *
+     * - 共用的再開一場會換座位、不指定種子，鏡頭的朝向與畫面內容就會不同，所以拍攝流程改用這裡。
+     * - 等新場開局與之後的檢查由 [ensureGameRunning] 進行。
+     *
+     * @param tableId 牌桌 ID。
+     * @return 要求的起家座位。要求失敗時記錄失敗並回傳 null。
+     */
+    private suspend fun restartWithFixedSeat(tableId: Uuid): Int? {
+        val members = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.playerIds
+        if (!context.check("The showcase table is a room with members", members != null)) return null
+        return startWithFixedSeat(checkNotNull(site), tableId, checkNotNull(members))
     }
 
     /**
@@ -540,7 +555,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * @return 載入成功而且演出播完時為 true。
      */
     private suspend fun loadScenario(name: String): Boolean {
-        if (!context.check("A game is ready before scenario $name", context.ensureGameRunning())) return false
+        if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { restartWithFixedSeat(it) })) return false
         val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = context.waitUntil(LOAD_TIMEOUT) { feedback.answered }

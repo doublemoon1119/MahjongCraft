@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
@@ -51,4 +52,11 @@ internal object AutotestWorldServices {
      * @return 伺服器端服務。沒有開啟、尚未就緒或已開始停止時丟例外。
      */
     fun services(server: MinecraftServer): WorldEntryServices = runtime(server).services
+
+    /**
+     * 取得整合伺服器所屬存檔的 debug 服務。
+     *
+     * @return debug 服務。沒有開啟中的單人世界，或它沒有 debug 服務時丟例外。
+     */
+    fun debug(): DebugWorldServices = checkNotNull(runtime().attachment(DebugWorldServices.KEY)) { "The open world has no debug services" }
 }

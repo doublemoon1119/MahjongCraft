@@ -31,7 +31,7 @@ import kotlin.uuid.Uuid
  *
  * 還原後的 [Room]：
  *
- * - `playerIds` 沿用最終桌況的座位順序。
+ * - `playerIds` 沿用開局前房間的成員順序（[Game.roomPlayerIds]），不是座位順序。
  * - `aiPlayerStrategyKeys` 沿用 [Game.aiPlayerStrategyKeys]。
  * - `hostId` 沿用開局時記錄在 [Game.hostId] 的原房主。
  * - `readyPlayerIds` 只清空真人玩家，新的一局要他們重新準備。AI 玩家維持準備完成，和 `AddAiPlayerUseCase` 加入時一樣。
