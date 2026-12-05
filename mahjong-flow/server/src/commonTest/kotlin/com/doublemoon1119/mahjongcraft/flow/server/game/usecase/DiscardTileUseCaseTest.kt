@@ -43,7 +43,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -88,7 +87,6 @@ class DiscardTileUseCaseTest {
             BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
             freeze()
         }
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val useCase = DiscardTileUseCase(
             gameRepository = gameRepo,
@@ -96,7 +94,6 @@ class DiscardTileUseCaseTest {
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
@@ -636,7 +633,6 @@ class DiscardTileUseCaseTest {
         val pendingReaction = assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction)
         assertEquals(setOf(ronEligiblePlayerId1, ronEligiblePlayerId2), pendingReaction.eligiblePlayerIds)
         assertEquals(setOf(ronEligiblePlayerId1, ronEligiblePlayerId2), pendingReaction.ronPlayerIds)
-        assertEquals(listOf(GameAction.Discard(winningTile.id)), fixtures.eventPublisher.getNotifiedActions(gameId, currentPlayerId, currentPlayerId))
     }
 
     /**
@@ -839,10 +835,10 @@ class DiscardTileUseCaseTest {
     }
 
     /**
-     * 驗證捨牌後所有觀察者的快照皆同步更新，且所有玩家皆收到 Discard 事件通知。
+     * 驗證捨牌後所有觀察者的快照皆同步更新。
      */
     @Test
-    fun `test discard tile syncs snapshot and notifies all players`() = runTest {
+    fun `test discard tile syncs snapshot to all observers`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = FakeMahjongPlayerFactory.create(
             id = currentPlayerId,
@@ -865,14 +861,6 @@ class DiscardTileUseCaseTest {
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, currentPlayerId))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
-        assertEquals(
-            expected = GameAction.Discard(drawnTile.id),
-            actual = fixtures.eventPublisher.getNotifiedAction(gameId, currentPlayerId, currentPlayerId),
-        )
-        assertEquals(
-            expected = GameAction.Discard(drawnTile.id),
-            actual = fixtures.eventPublisher.getNotifiedAction(gameId, otherPlayerId, currentPlayerId),
-        )
     }
 
     /**

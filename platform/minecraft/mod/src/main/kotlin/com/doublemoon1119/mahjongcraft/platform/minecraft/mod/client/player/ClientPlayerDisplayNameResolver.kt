@@ -67,10 +67,21 @@ class ClientPlayerDisplayNameResolver(
      * @return 當場角色名稱、AI 編號或真人已知名稱。
      */
     fun historical(playerId: Uuid, matchId: Uuid?, isAi: Boolean, aiOrder: List<Uuid>): String {
-        if (isAi) {
-            val appearances = aiOrder.mapNotNull { id -> matchId?.let { characters.history(it, id) }?.let { id to it } }.toMap()
-            return characterName(matchId?.let { characters.history(it, playerId) }) ?: aiPlayerDisplayName(playerId, aiOrder, appearances)
-        }
+        val appearances = if (isAi && matchId != null) aiOrder.mapNotNull { id -> characters.history(matchId, id)?.let { id to it } }.toMap() else emptyMap()
+        return described(playerId = playerId, isAi = isAi, aiOrder = aiOrder, appearances = appearances)
+    }
+
+    /**
+     * 只依呼叫端提供的一場 AI 順序與角色描述解析名稱，不讀目前的房間、對局或角色快取。
+     *
+     * @param playerId 該場成員。
+     * @param isAi 該場是否由 AI 操控。
+     * @param aiOrder 該場 AI 座位順序。
+     * @param appearances 該場 AI 已授權的角色描述。
+     * @return 當場角色名稱、AI 編號或真人已知名稱。
+     */
+    fun described(playerId: Uuid, isAi: Boolean, aiOrder: List<Uuid>, appearances: Map<Uuid, AiCharacterSnapshot>): String {
+        if (isAi) return characterName(appearances[playerId]) ?: aiPlayerDisplayName(playerId, aiOrder, appearances)
         return profiles.knownProfile(playerId)?.name?.takeIf(String::isNotBlank) ?: unknownName()
     }
 

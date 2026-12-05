@@ -52,6 +52,7 @@ class ClientSessionLifecycleOwnerTest {
         clearHistoryArchiveStatus = { calls += "archive" },
         clearProfiles = { calls += "profiles" },
         clearHistoryChatEntries = { calls += "chat" },
+        clearResults = { calls += "results" },
         clearGameState = { calls += "game" },
         clearAutomaticControl = { calls += "automatic" },
         clearDecisionTimer = { calls += "timer" },
@@ -65,6 +66,6 @@ class ClientSessionLifecycleOwnerTest {
     /** 預期的單次清理順序。不包含持久化偏好。 */
     private companion object {
         /** 每個資源僅出現一次。 */
-        val RESOURCES = listOf("history-and-settings", "archive", "profiles", "chat", "game", "automatic", "timer", "prompt", "hud", "tile-appearance", "hand-layout", "table-space")
+        val RESOURCES = listOf("history-and-settings", "archive", "profiles", "chat", "results", "game", "automatic", "timer", "prompt", "hud", "tile-appearance", "hand-layout", "table-space")
     }
 }

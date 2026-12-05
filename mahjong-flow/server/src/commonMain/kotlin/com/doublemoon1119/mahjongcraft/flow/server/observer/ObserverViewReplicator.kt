@@ -74,7 +74,8 @@ class ObserverViewReplicator(
     private val clock: MonotonicClock,
     private val audience: ObserverAudienceSource,
     private val sender: ObserverViewSender,
-) : ObserverViewRequester {
+) : ObserverViewRequester,
+    ObserverVenueInvalidations {
     /**
      * 客戶端在一個場地目前持有的視圖，以及算出它時的來源。
      *
@@ -245,6 +246,9 @@ class ObserverViewReplicator(
      * - 交付收尾前該場地不送任何內容：同場地的待辦被較新的請求取代、甚至已經結束時也一樣，收尾刪帳本時不會刪到之後送出的內容。
      */
     private val inFlightClaims = mutableMapOf<Uuid, Uuid>()
+
+    /** [inFlightClaims] 的場地，供鎖外的 [hasPendingInvalidation] 讀取。每次改動 [inFlightClaims] 後更新。 */
+    private val inFlightVenueSnapshot = AtomicReference<Set<Uuid>>(emptySet())
 
     /**
      * 各場地在帳本中有紀錄的連線。
@@ -490,6 +494,7 @@ class ObserverViewReplicator(
         connections.clear()
         seenLoadGeneration = null
         inFlightClaims.clear()
+        publishInFlightVenues()
         ledgerConnectionsSnapshot.store(emptyMap())
         pendingInitializations.store(emptyList())
         pendingRefreshes.store(emptySet())
@@ -927,6 +932,7 @@ class ObserverViewReplicator(
             return@forEach
         }
         inFlightClaims[request.requestId] = venueId
+        publishInFlightVenues()
         pendingInvalidations.update { current ->
             val pending = current[venueId]
             if (pending == null) current else current + (venueId to pending.withConnections(recipients))
@@ -950,6 +956,7 @@ class ObserverViewReplicator(
                     finished = true
                     if (clearCount != clearCountAtClaim) return@withLock
                     inFlightClaims -= claimed.request.requestId
+                    publishInFlightVenues()
                     if (delivered) {
                         connections.values.forEach { state ->
                             state.ledger.remove(claimed.venueId)
@@ -985,8 +992,18 @@ class ObserverViewReplicator(
 
     /** 放回一筆沒交付完的失效，下一輪重新交付。取出之後被 [clearAll] 清除時不做任何事。 */
     private fun releaseClaim(claimed: ClaimedInvalidation) {
-        if (clearCount == claimed.clearCount) inFlightClaims -= claimed.request.requestId
+        if (clearCount == claimed.clearCount) {
+            inFlightClaims -= claimed.request.requestId
+            publishInFlightVenues()
+        }
     }
+
+    /** 把 [inFlightClaims] 目前的場地發布到 [inFlightVenueSnapshot]。 */
+    private fun publishInFlightVenues() {
+        inFlightVenueSnapshot.store(inFlightClaims.values.toSet())
+    }
+
+    override fun hasPendingInvalidation(venueId: Uuid): Boolean = venueId in pendingInvalidations.load() || venueId in inFlightVenueSnapshot.load()
 
     /** 結束一筆失效請求：仍是同場地的待辦時移除，並完成它的訊號。 */
     private fun finishInvalidation(venueId: Uuid, request: PendingInvalidation) {

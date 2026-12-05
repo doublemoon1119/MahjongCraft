@@ -28,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializationResult
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -195,7 +194,6 @@ class ExamplePairingRevealHandHandlerTest {
             }
             val handSort = HandSortPreferenceStore()
             val postActionResolvers = PostActionExhaustiveDrawResolverRegistry().apply { freeze() }
-            val events = FakeGameEventPublisher()
             val presentations = FakeGamePresentationPublisher()
             executor = ExtensionGameCommandExecutor(
                 registry = handlers,
@@ -205,7 +203,6 @@ class ExamplePairingRevealHandHandlerTest {
                     snapshotSynchronizer = snapshotSynchronizer,
                     handSortPreferenceStore = handSort,
                     postActionExhaustiveDrawResolverRegistry = postActionResolvers,
-                    eventPublisher = events,
                     presentationPublisher = presentations,
                     componentRegistry = componentRegistry,
                 ),

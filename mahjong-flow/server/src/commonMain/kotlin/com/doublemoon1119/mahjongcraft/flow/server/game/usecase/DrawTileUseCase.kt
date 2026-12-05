@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
@@ -28,7 +27,6 @@ import kotlin.uuid.Uuid
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
  * @property snapshotSynchronizer 對局快照同步服務。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
  */
@@ -36,7 +34,6 @@ class DrawTileUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
 ) {
@@ -92,18 +89,11 @@ class DrawTileUseCase(
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        val newState = result.followUp.tableState
 
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
 
-        // 3. 通知在場玩家與旁觀者
-        val seatedPlayerIds = newState.players.map { it.id }
-        (listOf(GameAction.Draw) + result.followUp.publishedActions).forEach { action ->
-            eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, action)
-        }
-
-        // 4. 依序呈現摸牌與摸牌後的自動處理
+        // 3. 依序呈現摸牌與摸牌後的自動處理
         presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), result.followUp.tableSteps(playerId, result.drawnState))
 
         return Outcome.Success(Unit)

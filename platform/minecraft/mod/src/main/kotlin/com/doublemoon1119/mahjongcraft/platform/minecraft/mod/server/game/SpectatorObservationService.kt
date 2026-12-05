@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
 import kotlinx.coroutines.launch
@@ -15,8 +14,7 @@ import kotlin.uuid.Uuid
  * - 玩家不需要額外操作就會被判斷成旁觀者。用戶端開始看到桌子中央的局況顯示 entity 時，伺服器呼叫 [onStartedObserving]。
  *   這個 entity 是 `MahjongRoundInfoEntity`，每桌一個，對局開始時跟著牌牆出現、結束時消失，見它的
  *   `startSeenByPlayer`／`stopSeenByPlayer`。
- * - 這裡只把他登記為這場對局的觀察者（寫入 [GameSnapshotRepository]）。
- *   [GameEventPublisher.publishToAllObservers] 決定每則對局事件送給哪些人，會把已登記的觀察者一併納入。
+ * - 這裡只把他登記為這場對局的觀察者（寫入 [GameSnapshotRepository]）。之後每次同步全桌快照，都會一併更新他的過濾快照。
  * - 畫面資料由觀察者推送負責，不在這裡送出。
  * - 座位上的玩家一律跳過，他們的快照走右鍵互動桌子的流程。
  *   在場玩家暫時看不到 entity（例如短暫斷線）時，也不會被當成離開而清掉快照。

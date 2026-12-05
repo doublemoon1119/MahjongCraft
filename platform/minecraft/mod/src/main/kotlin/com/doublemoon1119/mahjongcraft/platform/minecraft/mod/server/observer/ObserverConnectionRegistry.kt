@@ -22,6 +22,18 @@ class ObserverConnectionRegistry {
     /** 以玩家索引的目前連線。 */
     private val connections = AtomicReference<Map<Uuid, MinecraftObserverConnection>>(emptyMap())
 
+    /** 連線登記與移除時通知的對象，在伺服器主執行緒呼叫。 */
+    private val listeners = mutableListOf<ObserverConnectionListener>()
+
+    /**
+     * 登記連線變化的通知對象。在登記加入與離線事件之前呼叫。
+     *
+     * @param listener 通知對象。
+     */
+    fun addListener(listener: ObserverConnectionListener) {
+        listeners += listener
+    }
+
     /**
      * 登記加入與離線事件。
      *
@@ -73,12 +85,15 @@ class ObserverConnectionRegistry {
      */
     internal fun connect(connection: MinecraftObserverConnection) {
         update { it + (connection.observerId to connection) }
+        listeners.forEach { it.connected(connection) }
     }
 
     /** 移除離線玩家的連線。已被新連線取代時不動。 */
     private fun disconnect(player: ServerPlayer) {
         val observerId = player.uuid.toKotlinUuid()
-        update { current -> if (current[observerId]?.listener === player.connection) current - observerId else current }
+        val removed = connections.load()[observerId]?.takeIf { it.listener === player.connection } ?: return
+        update { current -> if (current[observerId] === removed) current - observerId else current }
+        listeners.forEach { it.disconnected(removed) }
     }
 
     /** 以 [transform] 原子替換目前的值。 */

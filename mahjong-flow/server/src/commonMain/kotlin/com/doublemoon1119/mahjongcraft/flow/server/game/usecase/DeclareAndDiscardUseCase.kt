@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
@@ -37,7 +36,6 @@ import kotlin.uuid.Uuid
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 玩家手牌排序偏好。
  * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局判定。
- * @property eventPublisher 對局事件發布器。
  * @property presentationPublisher 對局呈現發布器。
  * @property componentRegistry 正式組件定義與純效果來源。
  */
@@ -47,7 +45,6 @@ class DeclareAndDiscardUseCase(
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
 ) {
@@ -209,9 +206,6 @@ class DeclareAndDiscardUseCase(
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
         snapshotSynchronizer.syncAll(gameId)
-        eventPublisher.publishToAllObservers(gameId, result.tableState.players.map { it.id }, playerId, action)
-        eventPublisher.publishToAllObservers(gameId, result.tableState.players.map { it.id }, playerId, GameAction.Discard(tileId))
-        result.abortiveDrawReason?.let { eventPublisher.publishToAllObservers(gameId, result.tableState.players.map { it.id }, playerId, GameAction.ExhaustiveDraw(it)) }
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = checkNotNull(matchId),

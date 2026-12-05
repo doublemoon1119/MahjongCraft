@@ -31,7 +31,7 @@ internal object NeoForgeChannelPayloads {
     private val serverReceivers = ConcurrentHashMap<ResourceLocation, (IPayloadContext, FriendlyByteBuf) -> Unit>()
 
     /** 用戶端收到各頻道封包時的處理。 */
-    private val clientReceivers = ConcurrentHashMap<ResourceLocation, (FriendlyByteBuf) -> Unit>()
+    private val clientReceivers = ConcurrentHashMap<ResourceLocation, (IPayloadContext, FriendlyByteBuf) -> Unit>()
 
     /** NeoForge 是否已登記過封包；之後宣告的頻道無法使用。 */
     @Volatile
@@ -73,9 +73,9 @@ internal object NeoForgeChannelPayloads {
      * 登記用戶端收到這個頻道的封包時的處理。
      *
      * @param channelId 頻道識別碼。
-     * @param receiver 收到的封包內容。
+     * @param receiver 收到封包的情境與封包內容。
      */
-    fun registerClientReceiver(channelId: ResourceLocation, receiver: (FriendlyByteBuf) -> Unit) {
+    fun registerClientReceiver(channelId: ResourceLocation, receiver: (IPayloadContext, FriendlyByteBuf) -> Unit) {
         check(clientReceivers.putIfAbsent(channelId, receiver) == null) { "Channel $channelId already has a client receiver" }
     }
 
@@ -106,8 +106,8 @@ internal object NeoForgeChannelPayloads {
             )
             val id = declaration.type.id()
             when (declaration.direction) {
-                ChannelDirection.TO_CLIENT -> registrar.playToClient(declaration.type, codec) { payload, _ ->
-                    receiverFor(clientReceivers, id)(unwrap(payload))
+                ChannelDirection.TO_CLIENT -> registrar.playToClient(declaration.type, codec) { payload, context ->
+                    receiverFor(clientReceivers, id)(context, unwrap(payload))
                 }
                 ChannelDirection.TO_SERVER -> registrar.playToServer(declaration.type, codec) { payload, context ->
                     receiverFor(serverReceivers, id)(context, unwrap(payload))

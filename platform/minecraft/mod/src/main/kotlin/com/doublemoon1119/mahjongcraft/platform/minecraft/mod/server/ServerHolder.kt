@@ -8,7 +8,7 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
 /**
- * 持有目前運行中的 [MinecraftServer]，供 Koin 綁定的 `GameEventPublisher`/`RoomEventPublisher` 用
+ * 持有目前運行中的 [MinecraftServer]，供 Koin 綁定的 `RoomEventPublisher` 等送封包服務用
  * [Uuid] 查找對應的 [ServerPlayer] 送封包，也供 [ServerThreadCoroutineDispatcher]
  * 把協程排程丟回伺服器主執行緒。set/clear 時機由 [MahjongCraftBootstrap] 掛在伺服器啟動完成與準備關閉的事件上。
  */

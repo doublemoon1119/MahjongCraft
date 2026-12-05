@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
@@ -390,24 +389,6 @@ class DtoRoundTripTest {
             val encoded = json.encodeToString(LeaveReasonDto.serializer(), reason.toDto())
             assertEquals(reason, json.decodeFromString(LeaveReasonDto.serializer(), encoded).toDomain())
         }
-    }
-
-    @Test
-    fun `test GameUpdatePayload round-trip`() {
-        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
-            .toSnapshot(setOf(player.id))
-        val gamePayload = GameUpdatePayloadDto(
-            gameId = Uuid.random().toString(),
-            actorId = player.id.toString(),
-            action = GameAction.Draw.toDto(registries),
-            snapshot = snapshot.toDto(registries),
-            revision = 42L,
-            aiPlayerIds = listOf(Uuid.random().toString()),
-            historyMatchId = Uuid.random().toString(),
-        )
-        val encodedGame = json.encodeToString(GameUpdatePayloadDto.serializer(), gamePayload)
-        assertEquals(gamePayload, json.decodeFromString(GameUpdatePayloadDto.serializer(), encodedGame))
     }
 
     @Test

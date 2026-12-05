@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
@@ -58,7 +57,6 @@ import kotlin.uuid.Uuid
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
  * @property snapshotSynchronizer 對局快照同步服務。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
  */
@@ -66,7 +64,6 @@ class DeclareKanUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
 ) {
@@ -203,7 +200,6 @@ class DeclareKanUseCase(
                         value = KanResult(
                             tableState = committed,
                             kanAction = kanAction,
-                            applied = true,
                             drawnTiles = applied.drawnTiles,
                             scoring = applied.scoring,
                             followUp = followUp,
@@ -216,34 +212,20 @@ class DeclareKanUseCase(
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        val newState = result.tableState
 
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
 
-        // 3. 廣播槓牌宣告；若無人可搶槓、副露已直接套用，依序再廣播補摸嶺上牌事件
-        val seatedPlayerIds = newState.players.map { it.id }
-        eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, result.kanAction)
-        result.followUp?.let { followUp ->
-            eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.Draw)
-            followUp.publishedActions.forEach { followUpAction ->
-                eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, followUpAction)
-            }
-        }
-
-        // 4. 依序呈現槓的成立、補牌與補牌後的自動處理
+        // 3. 依序呈現槓的成立、補牌與補牌後的自動處理
         presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), result.steps)
         return Outcome.Success(Unit)
     }
 
     /**
-     * 寫入區塊內部使用的中繼結果，讓 [kanAction]/[applied] 能跟著 [tableState] 一起帶出
-     * 寫入的作用域，供廣播事件時使用。[applied] 為 false 代表這次宣告開啟了搶槓反應視窗，
-     * 副露與嶺上摸牌皆尚未套用，不應廣播 [GameAction.Draw]。
+     * 寫入區塊內部使用的中繼結果，讓 [kanAction] 能跟著 [tableState] 一起帶出寫入的作用域，供牌譜與呈現使用。
      *
      * @property tableState 此次原子更新後的權威桌況。
      * @property kanAction 規則判定成立的槓動作。
-     * @property applied 槓是否已成立並套用。
      * @property drawnTiles 槓成立後補到的牌。沒有補牌時為空清單。
      * @property scoring 槓成立當下的點數收付。沒有成立或不收付時為 null。
      * @property followUp 補牌之後的自動處理。沒有補牌時為 null。
@@ -252,7 +234,6 @@ class DeclareKanUseCase(
     private data class KanResult(
         val tableState: TableState,
         val kanAction: GameAction.Kan,
-        val applied: Boolean = false,
         val drawnTiles: List<IdentifiedTile> = emptyList(),
         val scoring: AppliedActionScoring? = null,
         val followUp: DrawFollowUpApplier.Result? = null,

@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagn
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -56,7 +57,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponent
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
@@ -66,6 +66,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -174,7 +175,9 @@ class ExamplePairingPublicApiIntegrationTest {
         val snapshot = fixtures.store.snapshot()
         val encoded = fixtures.persistenceCodec.encode(snapshot.rooms.values, snapshot.games.values, snapshot.historyRecordingState)
         val restored = fixtures.persistenceCodec.decode(encoded)
-        assertEquals(snapshot.rooms, restored.rooms)
+        // 房間的終局結果不存檔，讀檔後為 null；其餘內容原樣還原。
+        assertEquals(snapshot.rooms.mapValues { (_, room) -> room.copy(lastMatchResult = null) }, restored.rooms)
+        assertNotNull(snapshot.rooms.getValue(roomId).lastMatchResult)
         val facts = restored.historyRecordingState.pendingEvents.map { it.fact }
         assertTrue(
             actual = facts.any { fact ->
@@ -298,9 +301,6 @@ class ExamplePairingPublicApiIntegrationTest {
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = componentRegistry),
         )
 
-        /** 接收測試期間產生的遊戲事件。 */
-        private val gameEvents = FakeGameEventPublisher()
-
         /** 接收測試期間產生的呈現更新。 */
         private val presentations = FakeGamePresentationPublisher()
 
@@ -325,7 +325,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
-                eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
             ),
@@ -407,18 +406,16 @@ class ExamplePairingPublicApiIntegrationTest {
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
-                eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
             )
-            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, gameEvents, presentations, componentRegistry = componentRegistry)
+            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, presentations, componentRegistry = componentRegistry)
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry)
             declareTsumoUseCase = DeclareTsumoUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 winPresentationHandoff = WinPresentationHandoff(),
                 winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl().apply { freeze() },
@@ -431,7 +428,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
-                eventPublisher = gameEvents,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
             )
@@ -439,7 +435,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = gameEvents,
                 abortGameHandler = GameAbortHandler { _, _, _ -> false },
                 failurePolicy = ExtensionFailurePolicy.Default,
             )
@@ -456,8 +451,8 @@ class ExamplePairingPublicApiIntegrationTest {
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
-                eventPublisher = gameEvents,
                 presentationPublisher = presentations,
+                matchResultAnnouncer = MatchResultAnnouncer.NONE,
                 componentRegistry = componentRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
                 abortGameHandler = GameAbortHandler { _, _, _ -> false },

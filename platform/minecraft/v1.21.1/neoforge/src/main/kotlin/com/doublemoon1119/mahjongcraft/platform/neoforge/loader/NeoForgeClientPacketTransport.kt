@@ -20,9 +20,10 @@ object NeoForgeClientPacketTransport : ClientPacketTransport {
     }
 
     override fun registerClientReceiver(channelId: ResourceLocation, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) {
-        NeoForgeChannelPayloads.registerClientReceiver(channelId) { buf ->
-            // 收到封包時一定在遊戲中，用戶端一定有連線。
-            receiver(checkNotNull(Minecraft.getInstance().connection), buf)
+        NeoForgeChannelPayloads.registerClientReceiver(channelId) { context, buf ->
+            // 以收到封包的連線為準，不從目前的用戶端反查，換線前送達的封包不會算到新連線。
+            val connection = context.listener() as? ClientPacketListener ?: return@registerClientReceiver
+            receiver(connection, buf)
         }
     }
 }

@@ -69,7 +69,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.showcaseWingCards
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PrivateHandOrderSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.RoundResultSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
@@ -194,7 +193,7 @@ import kotlin.uuid.toJavaUuid
  * @property tableOverlayCoordinator 桌級持久面板協調器。
  * @property tileAssetRegistry 牌面資產與材質註冊表。
  * @property gameActionSoundPresentationRegistry 動作聲音與宣告語音呈現註冊表。
- * @property roundResultSender 在和牌或流局結算當下把前後分數與名次送給入座的真人玩家。
+ * @property resultPublication 在和牌或流局結算呈現開始時揭曉局結算並送給結算排行中的真人。
  * @property privateHandOrderSender 把本人手牌排列的時間軸項目送給入座的真人玩家，與牌張動作同時生效。
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源送出。
  * @property scope 承接世界／方塊狀態查詢需要切回伺服器主執行緒的呈現工作。呈現可以捨棄，關服時直接取消。
@@ -236,7 +235,7 @@ class ServerThreadGamePresentationPublisher(
     private val tableOverlayCoordinator: PersistentTableOverlayCoordinator,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val gameActionSoundPresentationRegistry: GameActionSoundPresentationRegistry,
-    private val roundResultSender: RoundResultSender,
+    private val resultPublication: ObserverResultPublication,
     private val privateHandOrderSender: PrivateHandOrderSender,
     private val tableStateDelivery: TableStateDelivery,
     private val scope: SessionBackgroundScope,
@@ -371,8 +370,9 @@ class ServerThreadGamePresentationPublisher(
             },
         )
         val ticket = tableStateDelivery.capture(gameId)
+        val identity = resultPublication.capture(gameId, matchId)
         ownership.launch(gameId, matchId, "publishExhaustiveDrawSettlement", blocksTable = true) { game ->
-            ticket?.let { roundResultSender.sendDraw(it, game, request) }
+            ticket?.let { resultPublication.revealDraw(identity, it, game, request) }
             val resolved = resolveTableContext(gameId, "publishExhaustiveDrawSettlement") ?: return@launch
             val tableState = game.tableState
             val stageInputs = exhaustiveDrawSettlementStageInputs(
@@ -1317,12 +1317,13 @@ class ServerThreadGamePresentationPublisher(
 
     /** 通知平台顯示逐位贏家詳情與共用分數排行。 */
     override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) {
+        val identity = resultPublication.capture(gameId, matchId)
         publish(
             gameId = gameId,
             matchId = matchId,
             operation = "publishWinSettlement",
             blocksTable = true,
-            onOwned = { ticket, game -> roundResultSender.sendWin(ticket, game, request, roundContinues = false) },
+            onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request, roundContinues = false) },
         ) { resolved, state, startAt ->
             runSettlement(gameId, resolved, state, request, startAt)?.also { resolved.tableState.extendPresentationUntil(it) }
         }
@@ -1347,12 +1348,13 @@ class ServerThreadGamePresentationPublisher(
         val effectiveRequest = request.copy(celebration = winCelebrationAdjusters.adjust(gameId, request.celebration))
         val pausesContinuingRound = showcaseScheduler.pausesContinuingRound(effectiveRequest.celebration)
         val blocksTable = !effectiveRequest.roundContinues || pausesContinuingRound
+        val identity = resultPublication.capture(gameId, matchId)
         publish(
             gameId = gameId,
             matchId = matchId,
             operation = "publishWinPresentation",
             blocksTable = blocksTable,
-            onOwned = { ticket, game -> roundResultSender.sendWin(ticket, game, request.settlement, request.roundContinues) },
+            onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request.settlement, request.roundContinues) },
         ) { resolved, state, startAt ->
             var cursor = startAt
             val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, cursor)
@@ -1383,7 +1385,7 @@ class ServerThreadGamePresentationPublisher(
      * @param matchId 演出所屬場次。
      * @param operation 診斷記錄與忙碌標記使用的操作名稱。
      * @param blocksTable 是否在工作排程至完成期間阻止整桌操作。
-     * @param onOwned 確認是這一場之後、解析桌子之前執行，例如送出結算結果。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
+     * @param onOwned 確認是這一場之後、解析桌子之前執行，例如揭曉局結算。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
      * @param block 接收桌子情境、確認過的桌況與最早開始時間的呈現工作。回傳值不由此函式使用。
      */
     private fun publish(

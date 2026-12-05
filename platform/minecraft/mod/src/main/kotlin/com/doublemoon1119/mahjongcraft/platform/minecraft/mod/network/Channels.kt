@@ -10,6 +10,7 @@ import io.netty.buffer.Unpooled
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
@@ -19,13 +20,33 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** JSON 字串走 [FriendlyByteBuf] 內建的 varint 長度前綴字串編碼，上限字元數。 */
-private const val MAX_PAYLOAD_LENGTH = 1 shl 20
+internal const val MAX_PAYLOAD_LENGTH = 1 shl 20
 
 /** FriendlyByteBuf 字串 varint 長度前綴的最大位元組數。 */
 private const val MAX_STRING_PREFIX_BYTES = 5
 
 /** 未指定頻道位元組上限時，沿用 Minecraft 字串上限所允許的最大 UTF-8 位元組數。 */
 private const val DEFAULT_MAX_PAYLOAD_BYTES = MAX_PAYLOAD_LENGTH * 3
+
+/** 伺服器→客戶端自訂資料封包內容的位元組上限，各載入器在建構封包時檢查。 */
+internal const val MAX_CUSTOM_PAYLOAD_BYTES = 1 shl 20
+
+/**
+ * 依序寫入固定欄位與 JSON 字串，確認字串與整個封包內容都在上限內。
+ *
+ * @param encoded JSON 字串。
+ * @param maxPayloadBytes JSON 的 UTF-8 位元組上限。null 只檢查字串字元上限與封包上限。
+ * @param writeHeader 寫在 JSON 之前的固定欄位。
+ * @return 封包內容。超過任一上限時為 null。
+ */
+internal fun boundedPayload(encoded: String, maxPayloadBytes: Int?, writeHeader: (FriendlyByteBuf) -> Unit = {}): FriendlyByteBuf? {
+    if (encoded.length > MAX_PAYLOAD_LENGTH) return null
+    if (maxPayloadBytes != null && encoded.toByteArray(Charsets.UTF_8).size > maxPayloadBytes) return null
+    val buf = FriendlyByteBuf(Unpooled.buffer())
+    writeHeader(buf)
+    buf.writeUtf(encoded, MAX_PAYLOAD_LENGTH)
+    return buf.takeIf { it.readableBytes() <= MAX_CUSTOM_PAYLOAD_BYTES }
+}
 
 /**
  * 以相容的字元與位元組上限安全解碼一份 C2S payload。
@@ -136,12 +157,39 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
     }
 
     /**
+     * 編碼一份資料，確認符合頻道上限與封包上限，供呼叫端在同一段工作中與其他封包一起排出。
+     *
+     * @param json 線路序列化設定。
+     * @param value 要傳送的線路資料。
+     * @return 封包內容。超過任一上限時為 null。
+     */
+    fun encode(json: NetworkJson, value: T): FriendlyByteBuf? = boundedPayload(json.encodeToString(serializer, value), maxPayloadBytes)
+
+    /**
+     * 傳送以 [encode] 編碼的內容。
+     *
+     * @param player 收件玩家。
+     * @param payload 封包內容。只能傳送一次。
+     */
+    fun send(player: ServerPlayer, payload: FriendlyByteBuf) {
+        ModPackets.transport.sendToPlayer(player, channelId, payload)
+    }
+
+    /**
      * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，連線已切換時不套用舊回覆。
      *
      * @param json 線路序列化設定。
      * @param handler 主執行緒上的接收處理。
      */
-    fun registerClientReceiver(json: NetworkJson, handler: (T) -> Unit) = registerClientReceiver(json = json, onRejected = null, handler = handler)
+    fun registerClientReceiver(json: NetworkJson, handler: (T) -> Unit) = registerReceiver(json = json, onRejected = null) { _, value -> handler(value) }
+
+    /**
+     * 註冊客戶端接收器，處理時一併收到收包的連線。同步讀取 buffer 後交回主執行緒，只在收包的連線仍是目前的連線時處理。
+     *
+     * @param json 線路序列化設定。
+     * @param handler 主執行緒上的接收處理，收到收包的連線與資料。
+     */
+    fun registerConnectionReceiver(json: NetworkJson, handler: (ClientPacketListener, T) -> Unit) = registerReceiver(json = json, onRejected = null, handler = handler)
 
     /**
      * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，連線已切換時不套用舊回覆。
@@ -156,7 +204,16 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
      * @param onRejected 回覆被丟棄時，在主執行緒上的處理。參數是回覆的最上層欄位，讀不出來時為 null。
      * @param handler 主執行緒上的接收處理。
      */
-    internal fun registerClientReceiver(json: NetworkJson, onRejected: ((reply: RejectedReply?) -> Unit)?, handler: (T) -> Unit) {
+    internal fun registerClientReceiver(json: NetworkJson, onRejected: ((reply: RejectedReply?) -> Unit)?, handler: (T) -> Unit) = registerReceiver(json = json, onRejected = onRejected) { _, value -> handler(value) }
+
+    /**
+     * 註冊客戶端接收器，處理時一併收到收包的連線。丟棄規則同 [registerClientReceiver]。
+     *
+     * @param json 線路序列化設定。
+     * @param onRejected 回覆被丟棄時，在主執行緒上的處理。
+     * @param handler 主執行緒上的接收處理，收到收包的連線與資料。
+     */
+    private fun registerReceiver(json: NetworkJson, onRejected: ((reply: RejectedReply?) -> Unit)?, handler: (ClientPacketListener, T) -> Unit) {
         ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
             val client = Minecraft.getInstance()
 
@@ -197,7 +254,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
                     onRejected(RejectedReply.parse(raw = raw, format = json))
                     return@execute
                 }
-                handler(value)
+                handler(connection, value)
             }
         }
     }

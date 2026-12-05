@@ -155,9 +155,6 @@ class HistoryOutboxWriter(
     @Volatile var lastError: String? = null
         private set
 
-    /** 近期已結束場次的最小查詢證據。避免歷史狀態查詢依賴仍存在的 Game。 */
-    private val recentMatchEvidence = LinkedHashMap<String, RecentHistoryMatchEvidence>()
-
     /** 最近一次對帳已知的序號缺口。 */
     @Volatile private var knownGaps: Map<String, Long> = emptyMap()
 
@@ -306,30 +303,6 @@ class HistoryOutboxWriter(
      * 呼叫時可能持有保留政策的鎖，不持有發布鎖。
      */
     internal var beforeDiskLimitPublish: (Uuid) -> Unit = {}
-
-    /**
-     * 記住已結束場次的參與者與固定記錄決策，供保存尚未建立 SQL 參與者列時授權狀態查詢。
-     *
-     * @param matchId 已結束場次識別碼。
-     * @param participantIds 場次參與者 UUID。
-     * @param decision 該場權威記錄決策。已無決策證據時為 null。
-     */
-    internal fun rememberEndedMatch(matchId: Uuid, participantIds: Set<Uuid>, decision: HistoryRecordingDecision?) {
-        synchronized(recentMatchEvidence) {
-            recentMatchEvidence[matchId.toString()] = RecentHistoryMatchEvidence(participantIds, decision)
-            while (recentMatchEvidence.size > RECENT_MATCH_EVIDENCE_LIMIT) recentMatchEvidence.remove(recentMatchEvidence.keys.first())
-        }
-    }
-
-    /**
-     * 取得最近結束場次的參與者與記錄決策。
-     *
-     * @param matchId 已結束場次識別碼。
-     * @return 記住的證據。未記住或已被較新場次擠出時為 null。
-     */
-    internal fun recentEndedMatch(matchId: Uuid): RecentHistoryMatchEvidence? = synchronized(recentMatchEvidence) {
-        recentMatchEvidence[matchId.toString()]
-    }
 
     /**
      * 在同一 session 與正式資格政策下建立隔離歷史轉移。
@@ -736,20 +709,20 @@ class HistoryOutboxWriter(
         val evidence = activeDatabase.readArchiveStatusEvidence(id)
         val queryPolicy = configState.current.history
         val activeGame = snapshot.games.values.firstOrNull { it.matchId == matchId }
-        val recent = recentEndedMatch(matchId)
+        val ended = recording.endedMatches[matchId]
         val activeParticipant = activeGame?.tableState?.players?.any { it.id == access.principalId } == true
-        val recentParticipant = access.principalId in (recent?.participantIds ?: emptySet())
+        val endedParticipant = access.principalId in (ended?.participantIds ?: emptySet())
         val authorized = access.isAdministrator &&
             queryPolicy.allowAdminQuery ||
             access.principalId.toString() in evidence.participantIds ||
             activeParticipant ||
-            recentParticipant
+            endedParticipant
         val pendingOutbox = recording.pendingEvents.any { it.matchId == matchId } ||
             matchId in recording.transfersByMatchId ||
             activeGame != null &&
             recording.decisionsByMatchId[matchId] == HistoryRecordingDecision.RECORDING
         evidence.toDto(
-            decision = recording.decisionsByMatchId[matchId] ?: recent?.decision,
+            decision = recording.decisionsByMatchId[matchId] ?: ended?.decision,
             pendingOutbox = pendingOutbox,
             queryEnabled = queryPolicy.queryEnabled,
             authorized = authorized,
@@ -974,7 +947,6 @@ class HistoryOutboxWriter(
             }
         }
         if (!started) return@withLock false
-        synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
         attachedServer = server
         store.applyHistoryStorageAvailability(true) { currentSessionId == sessionId }
         retentionCoordinator.apply(configState.current.history.retentionPolicy())
@@ -1200,7 +1172,6 @@ class HistoryOutboxWriter(
                 clearStatistics()
                 Triple(id, worker, managementJob)
             }
-            synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
             attachedServer = null
             oldWorker?.cancelAndJoin()
             oldManagement?.cancelAndJoin()
@@ -1266,8 +1237,6 @@ class HistoryOutboxWriter(
             detachingSessionId = null
             attachedServer = null
             clearStatistics()
-            // 已結束場次的證據和 session 一起交接，之後接上的 session 記下的證據不會被晚到的撤銷清掉。
-            synchronized(recentMatchEvidence) { recentMatchEvidence.clear() }
             Triple(worker, managementJob, database).also {
                 worker = null
                 managementJob = null
@@ -1591,9 +1560,6 @@ class HistoryOutboxWriter(
 
         /** 即使沒有新事件，也定期評估到期政策及可回收空間。 */
         val MAINTENANCE_INTERVAL = 1.minutes
-
-        /** 近期場次授權證據的有界數量。 */
-        const val RECENT_MATCH_EVIDENCE_LIMIT = 256
     }
 }
 

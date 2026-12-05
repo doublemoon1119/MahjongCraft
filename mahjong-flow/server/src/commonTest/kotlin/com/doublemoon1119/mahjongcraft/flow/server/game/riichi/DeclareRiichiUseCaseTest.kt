@@ -36,7 +36,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -77,7 +76,6 @@ class DeclareRiichiUseCaseTest {
      * @property snapshotSynchronizer 更新各觀察者可見快照的服務。
      * @property handSortPreferenceStore 保存玩家理牌偏好的儲存區。
      * @property postActionExhaustiveDrawResolverRegistry 判定立直捨牌後途中流局的解析器。
-     * @property eventPublisher 收集遊戲動作通知的測試發佈器。
      * @property presentationPublisher 收集呈現請求的測試發佈器。
      * @property useCase 受測的立直宣告用例。
      */
@@ -91,7 +89,6 @@ class DeclareRiichiUseCaseTest {
             BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
             freeze()
         }
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val context = DefaultExtensionGameCommandContext(
             gameRepository = gameRepo,
@@ -99,7 +96,6 @@ class DeclareRiichiUseCaseTest {
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
@@ -295,11 +291,10 @@ class DeclareRiichiUseCaseTest {
     }
 
     /**
-     * 驗證捨牌後兩位玩家的快照存在、另一位玩家先收到立直再收到捨牌通知，
-     * 並發出一次規則狀態更新請求。
+     * 驗證捨牌後兩位玩家的快照存在，並發出一次立直宣告的桌面演出。
      */
     @Test
-    fun `test declare riichi syncs snapshot and notifies riichi then discard`() = runTest {
+    fun `test declare riichi syncs snapshot and publishes the declaration`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
@@ -318,10 +313,6 @@ class DeclareRiichiUseCaseTest {
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, currentPlayerId))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
-        assertEquals(
-            expected = listOf(RIICHI_GAME_ACTION, GameAction.Discard(drawnTile.id)),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, otherPlayerId, currentPlayerId),
-        )
         assertEquals(
             expected = listOf<TableStepEvent>(TableStepEvent.ActionDeclared(currentPlayerId, RIICHI_GAME_ACTION)),
             actual = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single().events,

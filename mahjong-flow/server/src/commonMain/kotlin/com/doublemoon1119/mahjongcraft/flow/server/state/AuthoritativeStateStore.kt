@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.EndedMatchEvidence
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryPruningConfirmation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
@@ -868,7 +869,7 @@ class AuthoritativeStateStore(
                     }
                     val active = update.state.games.values.mapTo(mutableSetOf()) { it.matchId } + recordingState.transfersByMatchId.keys
                     update.state.copy(
-                        historyRecordingState = recordingState.copy(
+                        historyRecordingState = recordingState.withEndedMatches(previous = currentState, next = update.state).copy(
                             decisionsByMatchId = recordingState.decisionsByMatchId.filter { (matchId, decision) ->
                                 matchId in active ||
                                     decision == HistoryRecordingDecision.RECORDING ||
@@ -980,3 +981,22 @@ class AuthoritativeStateStore(
         return HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.TilePresentationChanged(changes))
     }
 }
+
+/**
+ * 記下這次提交中正式終局的場次：對局在提交後已結束，提交前不是同一場的已結束狀態。
+ *
+ * @param previous 提交前的權威狀態。
+ * @param next 提交後的權威狀態。
+ * @return 加入終局證據後的記錄狀態。
+ */
+private fun HistoryRecordingState.withEndedMatches(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): HistoryRecordingState = next.games.values
+    .filter { game -> game.isMatchOver && previous.games[game.id]?.let { old -> old.matchId == game.matchId && old.isMatchOver } != true }
+    .fold(this) { recording, game ->
+        recording.recordEndedMatch(
+            matchId = game.matchId,
+            evidence = EndedMatchEvidence(
+                participantIds = game.tableState.players.mapTo(mutableSetOf()) { it.id },
+                decision = recording.decisionsByMatchId[game.matchId],
+            ),
+        )
+    }

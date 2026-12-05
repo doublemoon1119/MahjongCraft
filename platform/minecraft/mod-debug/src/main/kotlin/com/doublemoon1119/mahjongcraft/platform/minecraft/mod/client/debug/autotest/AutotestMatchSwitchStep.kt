@@ -160,12 +160,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * @param original 房間原本的設定。
      * @return 房間已套用時為 true。
      */
-    private suspend fun AutotestContext.restoreSettings(tableId: Uuid, original: GameConfig): Boolean {
-        val playerId = checkNotNull(client.player).uuid
-        onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), original) }
-        val applied = waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == original }
-        return check("The room uses its original settings", applied)
-    }
+    private suspend fun AutotestContext.restoreSettings(tableId: Uuid, original: GameConfig): Boolean = applyRoomSettings(tableId, original, "The room uses its original settings")
 
     /**
      * 以房主身分把房間換成砌牌牆與否符合 [buildsWall] 的第一個日麻玩法。

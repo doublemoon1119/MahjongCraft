@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
@@ -19,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyE
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
@@ -36,13 +34,12 @@ import kotlin.uuid.Uuid
  * - 驗證房間狀態、初始化桌況。
  * - 在 [AuthoritativeStateStore] 的單次交易內把識別碼從 Room 移到 Game，並在同一筆交易開啟規則的局前選擇視窗：
  *   新局一提交就帶著局前流程，自動推進不會在局前流程之前行動。
- * - 交易之前預備開局呈現，同步快照、廣播開局事件並排入開局呈現後才釋放。
+ * - 交易之前預備開局呈現，同步快照並排入開局呈現後才釋放。
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property moduleRegistry 麻將規則模組註冊中心，用於依房間配置解析對應的規則模組。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
  * @property resolverRegistry 取得規則提供的局前選擇流程。
@@ -53,7 +50,6 @@ class StartGameUseCase(
     private val moduleRegistry: MahjongModuleRegistry,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
@@ -219,11 +215,7 @@ class StartGameUseCase(
             snapshotSynchronizer.sync(roomId, player.id)
         }
 
-        // 3. 廣播「對局已開始」事件
-        val seatedPlayerIds = tableState.players.map { it.id }
-        eventPublisher.publishToAllObservers(roomId, seatedPlayerIds, operatorId, GameAction.GameStarted)
-
-        // 4. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲——真實麻將
+        // 3. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲——真實麻將
         // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序（先牌牆、後擲骰），這裡不能對調。
         val dealerSeatIndex = tableState.dealerIndex
         initializationResult.initialPhysicalWallLayout?.let { layout ->
@@ -247,9 +239,6 @@ class StartGameUseCase(
                 matchId = matchId,
                 rolls = tableState.openingDiceRolls,
             )
-            tableState.openingDiceRolls.forEach { roll ->
-                eventPublisher.publishToAllObservers(roomId, seatedPlayerIds, roll.playerId, GameAction.DiceRolled(roll))
-            }
         }
         // tableState 的立牌已是整理後的最終牌序，與發牌順序 startOutcome.dealOrderHandTileIdsBySeatIndex 分開。
         presentationPublisher.publishInitialDeal(

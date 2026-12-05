@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControl
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
@@ -23,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamesPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableRemovedPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
@@ -199,11 +200,17 @@ object MahjongChannels {
     /** 回覆玩家送出的操作選擇是否被伺服器接受。 */
     val decisionSubmissionResult = S2CChannel("decision_submission_result", PlayerDecisionSubmissionResultDto.serializer())
 
-    /** 同步單一遊戲動作及其更新後的遊戲快照。 */
-    val gameUpdate = S2CChannel("game_update", GameUpdatePayloadDto.serializer())
+    /** 一筆局結算的身分，緊接著由 [roundResult] 送出正文。 */
+    val roundResultIdentity = S2CRoundResultIdentityChannel("round_result_identity")
 
-    /** 和牌或流局結算的前後分數與名次，只送給入座的真人玩家。 */
+    /** 和牌或流局結算的前後分數與名次，只送給結算排行中的真人玩家。前面一定先有 [roundResultIdentity]。 */
     val roundResult = S2CChannel("round_result", RoundResultPayloadDto.serializer())
+
+    /** 一場對局的終局名次，只送給該場的真人參與者。 */
+    val matchResult = S2CResultChannel("match_result", MatchResultPayloadDto.serializer(), MatchResultPayloadDto.MAX_BYTES)
+
+    /** 解析一場對局結果聊天名稱所需的資料，在該場第一筆結果之前送出。 */
+    val resultNames = S2CResultChannel("result_names", ResultNamesPayload.serializer(), ResultNamesPayload.MAX_BYTES)
 
     /** 本人手牌排列的時間軸項目，只送給該手牌的主人。 */
     val privateHandOrder = S2CChannel("private_hand_order", PrivateHandOrderPayloadDto.serializer())

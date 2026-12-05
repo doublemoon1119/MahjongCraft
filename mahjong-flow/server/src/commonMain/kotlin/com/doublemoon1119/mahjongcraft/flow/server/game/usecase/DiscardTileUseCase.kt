@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
@@ -41,7 +40,6 @@ import kotlin.uuid.Uuid
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
  * @property postActionExhaustiveDrawResolverRegistry 捨牌完成後主動觸發途中流局的判定 registry。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
  */
@@ -51,7 +49,6 @@ class DiscardTileUseCase(
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
 ) {
@@ -198,14 +195,7 @@ class DiscardTileUseCase(
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
 
-        // 3. 通知在場玩家與旁觀者；流局有觸發時，先廣播捨牌事件、再接著廣播流局事件
-        val seatedPlayerIds = newState.players.map { it.id }
-        eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.Discard(tileId))
-        result.abortiveDrawReason?.let { reason ->
-            eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.ExhaustiveDraw(reason))
-        }
-
-        // 4. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
+        // 3. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
         presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), listOf(TableStep(newState, emptyList())))
 
         return Outcome.Success(Unit)

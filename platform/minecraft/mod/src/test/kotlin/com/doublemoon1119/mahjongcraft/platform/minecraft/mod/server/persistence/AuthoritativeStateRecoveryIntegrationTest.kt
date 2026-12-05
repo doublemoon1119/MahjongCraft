@@ -77,7 +77,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistory
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
@@ -617,7 +616,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )(gameId, playerId)
@@ -634,7 +632,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = HandSortPreferenceStore(),
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -662,7 +659,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),

@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
@@ -31,7 +30,6 @@ import kotlin.uuid.Uuid
  * @property snapshotSynchronizer 對局快照同步服務。
  * @param handSortPreferenceStore 查詢玩家是否啟用自動整理手牌。
  * @param postActionExhaustiveDrawResolverRegistry 動作完成後主動觸發途中流局的判定 registry。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局呈現通知服務。
  * @param componentRegistry 本環境已凍結的組件與效果來源。
  */
@@ -41,7 +39,6 @@ class DefaultExtensionGameCommandContext(
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     handSortPreferenceStore: HandSortPreferenceStore,
     postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     componentRegistry: ComponentRegistry,
 ) : ExtensionGameCommandContext {
@@ -52,7 +49,6 @@ class DefaultExtensionGameCommandContext(
         snapshotSynchronizer = snapshotSynchronizer,
         handSortPreferenceStore = handSortPreferenceStore,
         postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-        eventPublisher = eventPublisher,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
     )
@@ -62,7 +58,6 @@ class DefaultExtensionGameCommandContext(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         snapshotSynchronizer = snapshotSynchronizer,
-        eventPublisher = eventPublisher,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
     )
@@ -96,12 +91,6 @@ class DefaultExtensionGameCommandContext(
         }
         val tableState = applied.tableState
         snapshotSynchronizer.syncAll(gameId)
-        eventPublisher.publishToAllObservers(
-            gameId = gameId,
-            seatedPlayerIds = tableState.players.map { it.id },
-            actorId = playerId,
-            action = action,
-        )
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = applied.matchId,

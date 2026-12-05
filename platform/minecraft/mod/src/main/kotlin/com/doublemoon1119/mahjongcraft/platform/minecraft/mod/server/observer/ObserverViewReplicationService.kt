@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverResultPacketSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import kotlinx.coroutines.launch
 
@@ -22,6 +25,9 @@ import kotlinx.coroutines.launch
  * @property connections 玩家目前的連線。
  * @property holders 剛直接操作過麻將桌的玩家。
  * @property delivery 舊通道的收件記錄。
+ * @property results 局結算與終局結果的交付。連線登記時建立帳本，每次 tick 結束時重試送不完的結果。
+ * @property resultSender 結果封包的送出管道，保存各連線已收過的名稱描述。
+ * @property resultNames 各場的名稱描述。
  */
 class ObserverViewReplicationService(
     private val scope: SessionBackgroundScope,
@@ -30,6 +36,9 @@ class ObserverViewReplicationService(
     private val connections: ObserverConnectionRegistry,
     private val holders: TableInteractionHolders,
     private val delivery: TableStateDelivery,
+    private val results: ObserverResultDelivery,
+    private val resultSender: ObserverResultPacketSender,
+    private val resultNames: ResultNameDescriptors,
 ) {
     /** 記錄同步失敗。 */
     private val logger = mahjongCraftLogger(ObserverViewReplicationService::class)
@@ -43,8 +52,23 @@ class ObserverViewReplicationService(
      * @param events 登記事件用的伺服器事件來源。
      */
     fun registerEvents(events: ServerEvents) {
+        connections.addListener(
+            listener = object : ObserverConnectionListener {
+                override fun connected(connection: MinecraftObserverConnection) = results.register(connection)
+
+                override fun disconnected(connection: MinecraftObserverConnection) = results.unregister(connection)
+            },
+        )
         connections.registerEvents(events)
         delivery.registerEvents(events)
+        resultSender.registerEvents(events)
+        events.onServerTickEnd {
+            try {
+                results.tick()
+            } catch (failure: Exception) {
+                logger.error("Observer result delivery failed", failure)
+            }
+        }
         events.onServerTickEnd {
             if (tickRoundInProgress) return@onServerTickEnd
             tickRoundInProgress = true
@@ -63,9 +87,12 @@ class ObserverViewReplicationService(
         scope.launch(dispatchers.main) { replicator.run { failure -> logger.error("Observer view replication round failed", failure) } }
     }
 
-    /** 清除同步狀態、連線、點擊記錄與舊通道收件記錄，讓下一個工作階段從頭同步。 */
+    /** 清除同步狀態、結果交付、連線、點擊記錄與舊通道收件記錄，讓下一個工作階段從頭同步。 */
     suspend fun stopSession() {
         replicator.clearAll()
+        results.clear()
+        resultSender.clear()
+        resultNames.clear()
         connections.clear()
         holders.clear()
         delivery.clearRecordedRecipients()

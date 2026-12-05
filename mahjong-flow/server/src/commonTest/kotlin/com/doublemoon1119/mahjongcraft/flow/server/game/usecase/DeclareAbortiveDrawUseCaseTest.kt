@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -53,7 +52,6 @@ class DeclareAbortiveDrawUseCaseTest {
      * @property moduleRegistry 已註冊內建規則的中心。
      * @property snapshotRepo 保存玩家可見快照的替身。
      * @property snapshotSynchronizer 更新快照的元件。
-     * @property eventPublisher 記錄動作通知的替身。
      * @property useCase 受測宣告用例。
      */
     private class Fixtures {
@@ -61,8 +59,7 @@ class DeclareAbortiveDrawUseCaseTest {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val snapshotRepo = FakeGameSnapshotRepository()
         val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val eventPublisher = FakeGameEventPublisher()
-        val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher)
+        val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer)
     }
 
     // 手牌（13 張，含 8 種么九牌 + 5 張非么九牌），供九種九牌測試共用
@@ -278,10 +275,10 @@ class DeclareAbortiveDrawUseCaseTest {
     }
 
     /**
-     * 驗證宣告成功後所有觀察者的快照皆同步更新，且所有玩家皆收到事件通知（actor 為宣告者本人）。
+     * 驗證宣告成功後所有觀察者的快照皆同步更新。
      */
     @Test
-    fun `test declare kyuushu kyuuhai syncs snapshot and notifies all players`() = runTest {
+    fun `test declare kyuushu kyuuhai syncs snapshot to all observers`() = runTest {
         val fixtures = Fixtures()
         val declarer = FakeMahjongPlayerFactory.create(
             id = playerId,
@@ -300,8 +297,5 @@ class DeclareAbortiveDrawUseCaseTest {
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, playerId))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherId))
-        val expectedAction = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai)
-        assertEquals(expectedAction, fixtures.eventPublisher.getNotifiedAction(gameId, playerId, playerId))
-        assertEquals(expectedAction, fixtures.eventPublisher.getNotifiedAction(gameId, otherId, playerId))
     }
 }

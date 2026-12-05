@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -38,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import kotlinx.coroutines.test.runTest
@@ -58,7 +56,7 @@ import kotlin.uuid.Uuid
  * [StartGameUseCase] 的單元測試類別。
  *
  * 驗證開局的業務邏輯，包含房間驗證、桌況初始化、Room→Game 的識別碼搬家、
- * 快照同步與事件廣播行為。
+ * 快照同步行為。
  */
 class StartGameUseCaseTest {
 
@@ -115,9 +113,6 @@ class StartGameUseCaseTest {
         /** 測試用手牌排序偏好儲存。 */
         val handSortPreferenceStore = HandSortPreferenceStore()
 
-        /** 記錄遊戲事件的發布替身。 */
-        val eventPublisher = FakeGameEventPublisher()
-
         /** 記錄呈現要求的發布替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()
 
@@ -127,7 +122,6 @@ class StartGameUseCaseTest {
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = resolverRegistry,
@@ -184,7 +178,6 @@ class StartGameUseCaseTest {
         assertNull(fixtures.gameRepo.getGame(roomId))
         assertTrue(fixtures.store.snapshot().historyRecordingState.pendingEvents.isEmpty())
         assertNull(fixtures.snapshotRepo.getSnapshot(roomId, hostId))
-        assertTrue(fixtures.eventPublisher.getNotifiedActions(roomId, hostId, hostId).isEmpty())
         assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
         assertEquals(
             expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
@@ -237,9 +230,6 @@ class StartGameUseCaseTest {
         assertEquals(listOf(2, 3), fixtures.presentationPublisher.getPublishedInitialDeal(roomId)?.openingDiceCounts)
         table.players.forEach { observer ->
             assertEquals(rolls, fixtures.snapshotRepo.getSnapshot(roomId, observer.id)?.openingDiceRolls)
-            rolls.forEach { roll ->
-                assertTrue(GameAction.DiceRolled(roll) in fixtures.eventPublisher.getNotifiedActions(roomId, observer.id, roll.playerId))
-            }
         }
         val events = fixtures.store.snapshot().historyRecordingState.pendingEvents
         assertTrue(events.first().fact is HistoryFact.MatchStarted)
@@ -278,7 +268,6 @@ class StartGameUseCaseTest {
         assertNull(fixtures.gameRepo.getGame(roomId))
         assertTrue(fixtures.store.snapshot().historyRecordingState.pendingEvents.isEmpty())
         assertTrue(fixtures.presentationPublisher.getPublishedOpeningRolls(roomId).isEmpty())
-        assertTrue(fixtures.eventPublisher.getNotifiedActions(roomId, hostId, hostId).isEmpty())
     }
 
     /**
@@ -374,7 +363,6 @@ class StartGameUseCaseTest {
 
         (listOf(hostId) + guestIds).forEach { playerId ->
             assertNotNull(fixtures.snapshotRepo.getSnapshot(roomId, playerId), "Player $playerId should receive a game snapshot.")
-            assertTrue(GameAction.GameStarted in fixtures.eventPublisher.getNotifiedActions(roomId, playerId, hostId))
         }
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
         assertNotNull(fixtures.presentationPublisher.getPublishedGameStartedSeating(roomId))
@@ -397,21 +385,6 @@ class StartGameUseCaseTest {
             val snapshot = fixtures.snapshotRepo.getSnapshot(roomId, playerId)
             assertNotNull(snapshot, "Player $playerId should receive a game snapshot.")
             assertEquals(roomId, snapshot.id)
-        }
-    }
-
-    /**
-     * 驗證開局後每位玩家皆收到 GameStarted 事件通知。
-     */
-    @Test
-    fun `test start game notifies every player with GameStarted`() = runTest {
-        val fixtures = Fixtures()
-        fixtures.roomRepo.setRoom(readyRoom())
-
-        fixtures.useCase(roomId, hostId)
-
-        (listOf(hostId) + guestIds).forEach { playerId ->
-            assertTrue(GameAction.GameStarted in fixtures.eventPublisher.getNotifiedActions(roomId, playerId, hostId))
         }
     }
 

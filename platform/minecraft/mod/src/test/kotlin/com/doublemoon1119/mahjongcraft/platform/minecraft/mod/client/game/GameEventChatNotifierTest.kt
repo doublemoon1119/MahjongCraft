@@ -1,12 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawReasonDisplayNameDefinition
@@ -14,13 +8,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.RoundOu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
@@ -48,9 +42,6 @@ class GameEventChatNotifierTest {
 
     /** 測試流局原因用的顯示名稱 registry。 */
     private val exhaustiveDrawReasonDisplayNameRegistry = ExhaustiveDrawReasonDisplayNameRegistryImpl()
-
-    /** 對局結束排名使用的規則模組。沒有覆寫排名比較器，預設實作與規則無關。 */
-    private val module = RiichiRuleModule(id = "riichi", config = RiichiRuleConfig())
 
     /** 每位玩家一行，前後分數與名次原樣使用伺服器的值，依結算後名次排列，分數沒變的玩家也列出。 */
     @Test
@@ -215,28 +206,30 @@ class GameEventChatNotifierTest {
     private fun Component.hoverDetails(): Component? = style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT)
         ?: siblings.firstNotNullOfOrNull { it.hoverDetails() }
 
-    /** 非「對局結束」動作不建立 match-result 訊息。 */
-    @Test
-    fun `returns null for match result when the action is not match ended`() {
-        val snapshot = fakeSnapshot(scores = listOf(25000, 25000))
-
-        assertNull(buildMatchResultChatMessage(GameAction.Tsumo, snapshot, snapshot.allPlayerIds(), module))
-    }
-
-    /** 排名尚未完成時仍立即建立帶提示與歷史入口的訊息，且不修改原始排行。 */
+    /** 帶提示與歷史入口的終局訊息，每位玩家一行。 */
     @Test
     fun `test match result contains a stable history click and hint immediately`() {
         val command = "/mahjongcraft_client history chat_entry local-token"
-        val snapshot = fakeSnapshot(listOf(30000, 20000))
-        val message = requireNotNull(
-            buildMatchResultChatMessage(GameAction.MatchEnded, snapshot, snapshot.allPlayerIds(), module, historyCommand = command),
-        )
+        val message = buildMatchResultChatMessage(
+            result = matchResult(matchPlayer(rank = 1, score = 30000), matchPlayer(rank = 2, score = 20000)),
+            historyCommand = command,
+        ) { id, _ -> id.toString().take(4) }
         val label = message.siblings.last()
         assertEquals(command, label.style.clickEvent?.value)
         val details = requireNotNull(label.hoverDetails())
         val hintCount = details.descendants().count { (it.contents as? TranslatableContents)?.key == "mahjongcraft.history_screen.open_hint" }
         assertEquals(1, hintCount)
         assertEquals(2, details.siblings.count { (it.contents as? TranslatableContents)?.key == "mahjongcraft.message.ranking_line" })
+    }
+
+    /** 沒有歷史入口時不附提示與點擊命令。 */
+    @Test
+    fun `match result without a history command has no hint`() {
+        val message = buildMatchResultChatMessage(result = matchResult(matchPlayer(rank = 1, score = 25000)), historyCommand = null) { _, _ -> "name" }
+
+        assertNull(message.siblings.last().style.clickEvent)
+        val details = requireNotNull(message.hoverDetails())
+        assertEquals(0, details.descendants().count { (it.contents as? TranslatableContents)?.key == "mahjongcraft.history_screen.open_hint" })
     }
 
     /**
@@ -249,70 +242,49 @@ class GameEventChatNotifierTest {
         siblings.forEach { yieldAll(it.descendants()) }
     }
 
-    /** 終局同分時依起家座位順位決定名次，不受本局風位調整影響。 */
+    /** 名次、分數與是否為 AI 原樣使用伺服器的值，依名次排列，不依封包裡的順序。 */
     @Test
-    fun `breaks tied final scores by seat proximity to the original dealer`() {
-        val eastId = Uuid.random()
-        val southId = Uuid.random()
-        val westId = Uuid.random()
-        val northId = Uuid.random()
-        // 起家第二位跟第三位同分（25000），照固定起家順位第二位名次要在第三位前面；
-        // 同時刻意把兩人的本局風位反過來，確認終局同分判準不受 seatWind 影響。
-        val snapshot = FakeTableStateFactory.create(
-            players = listOf(
-                FakeMahjongPlayerFactory.create(id = eastId, initialSeat = Wind.EAST).copy(score = 30000),
-                FakeMahjongPlayerFactory.create(id = southId, initialSeat = Wind.SOUTH)
-                    .copy(score = 25000, seatWind = Wind.NORTH),
-                FakeMahjongPlayerFactory.create(id = northId, initialSeat = Wind.NORTH)
-                    .copy(score = 25000, seatWind = Wind.SOUTH),
-                FakeMahjongPlayerFactory.create(id = westId, initialSeat = Wind.WEST).copy(score = 20000),
-            ),
-        ).toSnapshot(visibleHandPlayerIds = emptySet())
+    fun `lists players by the server's rank with the server's scores`() {
+        val first = matchPlayer(rank = 1, score = 30000, isAi = true)
+        val second = matchPlayer(rank = 2, score = 25000)
+        val third = matchPlayer(rank = 3, score = 25000, isAi = true)
+        val fourth = matchPlayer(rank = 4, score = 20000)
+        val resolved = mutableListOf<Pair<String, Boolean>>()
 
-        val message = buildMatchResultChatMessage(
-            action = GameAction.MatchEnded,
-            newSnapshot = snapshot,
-            aiPlayerIds = snapshot.allPlayerIds(),
-            module = module,
-        ) { id, _ -> id.toString().take(4) }
+        val message = buildMatchResultChatMessage(result = matchResult(third, first, fourth, second), historyCommand = null) { id, isAi ->
+            resolved += id.toString() to isAi
+            id.toString().take(4)
+        }
 
-        assertEquals(false, message?.hoverDetails()?.string?.startsWith("\n"))
-        val rankingLines = message?.hoverDetails()?.siblings
-            .orEmpty()
+        val details = requireNotNull(message.hoverDetails())
+        assertEquals(false, details.string.startsWith("\n"))
+        val rankingLines = details.siblings
             .mapNotNull { it.contents as? TranslatableContents }
             .filter { it.key == "mahjongcraft.message.ranking_line" }
-        val orderedPlayerIdPrefixes = rankingLines.map { it.args[1].toString() }
-
-        assertEquals(
-            expected = listOf(eastId, southId, northId, westId).map { it.toString().take(4) },
-            actual = orderedPlayerIdPrefixes.map { it.removePrefix("AI-") },
-            message = "Expected the second initial seat before the third when their final scores are tied.",
-        )
+        val ordered = listOf(first, second, third, fourth)
+        assertEquals(ordered.map { it.rank.toString() }, rankingLines.map { it.args[0].toString() })
+        assertEquals(ordered.map { it.playerId.take(4) }, rankingLines.map { it.args[1].toString() })
+        assertEquals(ordered.map { it.finalScore.toString() }, rankingLines.map { it.args[2].toString() })
+        assertEquals(ordered.map { it.playerId to it.isAi }, resolved)
     }
 
     /**
-     * 測試把所有玩家都當成 AI，避免觸發需要真正 client 執行環境的名稱解析分支。
+     * 建立終局結果。
      *
-     * @receiver 對局快照。
-     * @return 快照中的玩家 ID 集合。
+     * @param players 玩家，順序就是封包裡的順序。
+     * @return 終局結果。
      */
-    private fun TableStateSnapshot.allPlayerIds(): Set<Uuid> = players.map { it.id }.toSet()
+    private fun matchResult(vararg players: MatchResultPlayerDto) = MatchResultPayloadDto(gameId = Uuid.random().toString(), players = players.toList())
 
     /**
-     * 建立指定分數的測試對局快照。
+     * 建立終局結果中的一位玩家。
      *
-     * @param scores 玩家分數，順序對應玩家 ID。
-     * @param ids 玩家 ID。未指定時為每位玩家產生隨機 ID。
-     * @return 隱藏手牌與留置牌皆為空的快照。
+     * @param rank 最終名次。
+     * @param score 最終分數。
+     * @param isAi 是否由 AI 操控。
+     * @return 隨機 ID 的玩家。
      */
-    private fun fakeSnapshot(
-        scores: List<Int>,
-        ids: List<Uuid> = scores.map { Uuid.random() },
-    ) = FakeTableStateFactory.create(
-        players = ids.zip(scores).map { (id, score) ->
-            FakeMahjongPlayerFactory.create(id = id).copy(score = score)
-        },
-    ).toSnapshot(visibleHandPlayerIds = emptySet())
+    private fun matchPlayer(rank: Int, score: Int, isAi: Boolean = false) = MatchResultPlayerDto(playerId = Uuid.random().toString(), isAi = isAi, finalScore = score, rank = rank)
 
     /** 測試結果識別值。 */
     private companion object {

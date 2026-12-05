@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.MeldPresentation
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
@@ -9,44 +8,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.base.Meld
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
-import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import kotlin.uuid.Uuid
-/**
- * 剝除 [Meld] 的牌面，只保留 [MeldPresentation] 需要的資訊。
- *
- * 牌 ID 保留副露成立時的穩定順序。[MeldType.AddedKan] 補上的第四張（[Meld.tiles] 的最後一張）維持在最後。
- * 鳴取的牌由 [MeldPresentation.calledTileId] 指出，不靠位置辨識。
- *
- * @param revealsClosedKanTiles 該規則是否公開暗槓的牌（[MahjongRuleConfig.revealsClosedKanTiles]），
- * 只影響暗槓的逐牌朝向，非暗槓時傳入的值不影響結果。
- * @return 保留已保存牌序及逐牌朝向、不包含牌面的呈現描述。
- */
-fun Meld.toPresentation(revealsClosedKanTiles: Boolean): MeldPresentation {
-    val orderedIds = tiles.map { it.id }
-    val faceDownTileIds = when {
-        type == MeldType.ClosedKan && !revealsClosedKanTiles -> orderedIds.toSet()
-        else -> faceDownTileIds.intersect(orderedIds.toSet())
-    }
-    return MeldPresentation(
-        type = type,
-        tileIds = orderedIds,
-        calledTileId = sourceTile?.id,
-        sourceDirection = sourceDirection,
-        allTilesFaceDown = faceDownTileIds.size == orderedIds.size,
-        faceDownTileIds = faceDownTileIds,
-    )
-}
 
 /**
  * 把對局中發生的事通知平台呈現層的出口：flow 決定通知的時機與語意內容，平台決定如何呈現。
  *
- * - [GameEventPublisher] 把權威事件通知玩家。此介面提供呈現所需的桌況步驟、牌牆布局、已提交的擲骰結果與各種結算內容。
+ * - 此介面提供呈現所需的桌況步驟、牌牆布局、已提交的擲骰結果與各種結算內容。
  * - 實作必須是 best-effort。沒有平台實作、該對局不支援呈現，或呈現本身失敗時都不得拋例外，
  *   呼叫端的權威狀態變更不受影響。
  * - 新局呈現依序發布牌牆、完整擲骰記錄，最後發布初次發牌。初次發牌的呈現也包含這一局的桌上物件、局況與玩家資訊。

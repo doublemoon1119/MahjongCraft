@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPrese
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -65,7 +64,6 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
  * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
@@ -78,7 +76,6 @@ class RespondToDiscardUseCase(
     private val moduleRegistry: MahjongModuleRegistry,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry,
@@ -293,42 +290,7 @@ class RespondToDiscardUseCase(
 
         snapshotSynchronizer.syncAll(gameId)
 
-        val seatedPlayerIds = newState.players.map { it.id }
-        val abortiveDrawReason = result.abortiveDrawReason
-        val ronWinningTileId = result.ronWinningTileId
         val resolvedAction = result.resolvedAction
-        when {
-            abortiveDrawReason != null -> eventPublisher.publishToAllObservers(
-                gameId = gameId,
-                seatedPlayerIds = seatedPlayerIds,
-                actorId = requireNotNull(result.abortiveDrawActorId),
-                action = GameAction.ExhaustiveDraw(abortiveDrawReason),
-            )
-
-            ronWinningTileId != null -> result.ronWinnerIds.forEach { winnerId ->
-                eventPublisher.publishToAllObservers(
-                    gameId = gameId,
-                    seatedPlayerIds = seatedPlayerIds,
-                    actorId = winnerId,
-                    action = GameAction.Ron(ronWinningTileId),
-                )
-            }
-
-            resolvedAction != null -> eventPublisher.publishToAllObservers(
-                gameId = gameId,
-                seatedPlayerIds = seatedPlayerIds,
-                actorId = requireNotNull(result.winnerId),
-                action = resolvedAction,
-            )
-        }
-        result.followUp?.let { followUp ->
-            val winnerId = requireNotNull(result.winnerId)
-            eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, winnerId, GameAction.Draw)
-            followUp.publishedActions.forEach { followUpAction ->
-                eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, winnerId, followUpAction)
-            }
-        }
-
         // 呈現回應的結果：鳴牌時牌從牌河移入副露，明槓再接著補牌與補牌後的自動處理；榮和時宣告和牌。
         val steps = result.steps ?: listOf(
             element = TableStep(
@@ -384,10 +346,9 @@ class RespondToDiscardUseCase(
     }
 
     /**
-     * 寫入區塊內部使用的中繼結果，把這些值跟著 [tableState] 一起帶出 寫入的作用域，
-     * 供廣播事件與觸發呈現使用。
+     * 寫入區塊內部使用的中繼結果，把這些值跟著 [tableState] 一起帶出寫入的作用域，供牌譜與觸發呈現使用。
      *
-     * - [followUp] 不為 null 代表明槓得標後規則成功補牌，需要額外廣播 [GameAction.Draw] 與後續的自動處理。
+     * - [followUp] 不為 null 代表明槓得標後規則成功補牌，接著補牌與後續的自動處理。
      * - [discarderId] 只在吃／碰／明槓得標、實際對丟牌者的 `discardPile` 呼叫過 `takeLast()` 時才有值，
      *   供呼叫端重新呈現該玩家的牌河。全員過牌與榮和都不會呼叫 `takeLast()`。
      * - [winnerId] 與 [discarderId] 同時有值，供呼叫端重新呈現得標玩家的副露。

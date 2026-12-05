@@ -6,10 +6,10 @@ import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionPromptProjector
@@ -61,8 +62,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Enti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventPublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RoomEventPublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
@@ -102,10 +103,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.Str
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverResultPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PrivateHandOrderSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.RoundResultSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.GameConfigTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ChunkTrackingObserverAudienceSource
@@ -249,7 +251,7 @@ val modServerModule = module {
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
         scoped<GameEventExclusions>()
-        scoped<GameEventPublisherImpl>() bind GameEventPublisher::class
+        scoped<ObserverResultPublication>() bind MatchResultAnnouncer::class
         scoped<RoomEventPublisherImpl>() bind RoomEventPublisher::class
         scoped<TableOpeningPresentationOperationTracker>()
         scoped<TablePresentationBusyTracker>()
@@ -312,7 +314,8 @@ val modServerModule = module {
         scoped<AutomaticControlResyncReplySender>()
         scoped<ObserverViewPacketSender>() bind ObserverViewSender::class
         scoped<PlayerIdentitySender>()
-        scoped<RoundResultSender>()
+        scoped<ObserverResultPacketSender>() bind ObserverResultSender::class
+        scoped { ResultNameDescriptors(get<AuthoritativeStatePersistence>()) }
         scoped<PrivateHandOrderSender>()
 
         scoped<GameConfigTextFormatter>()

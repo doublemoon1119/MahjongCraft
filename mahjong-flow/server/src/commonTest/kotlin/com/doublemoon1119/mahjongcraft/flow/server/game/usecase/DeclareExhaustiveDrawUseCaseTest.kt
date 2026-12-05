@@ -29,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -61,7 +60,6 @@ class DeclareExhaustiveDrawUseCaseTest {
      * @property moduleRegistry 已註冊內建規則的中心。
      * @property snapshotRepo 保存玩家可見快照的替身。
      * @property snapshotSynchronizer 更新快照的元件。
-     * @property eventPublisher 記錄動作通知的替身。
      * @property aborts 要求中止時指定的對局與原因。
      * @property abortAdopted 中止是否被採用。
      * @property useCase 受測流局用例。
@@ -71,14 +69,12 @@ class DeclareExhaustiveDrawUseCaseTest {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val snapshotRepo = FakeGameSnapshotRepository()
         val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val eventPublisher = FakeGameEventPublisher()
         val aborts = mutableListOf<Pair<Game, String>>()
         var abortAdopted = true
         val useCase = DeclareExhaustiveDrawUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
             abortGameHandler = GameAbortHandler { expectedGame, reasonId, _ ->
                 aborts += expectedGame to reasonId
                 abortAdopted
@@ -369,10 +365,10 @@ class DeclareExhaustiveDrawUseCaseTest {
     }
 
     /**
-     * 驗證流局結算後所有觀察者的快照皆同步更新，且所有玩家皆收到 `ExhaustiveDraw` 事件通知。
+     * 驗證流局結算後所有觀察者的快照皆同步更新。
      */
     @Test
-    fun `test declare exhaustive draw syncs snapshot and notifies all players`() = runTest {
+    fun `test declare exhaustive draw syncs snapshot to all observers`() = runTest {
         val fixtures = Fixtures()
         val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, hand = tenpaiHand())
         val southId = Uuid.random()
@@ -386,9 +382,6 @@ class DeclareExhaustiveDrawUseCaseTest {
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealer.id))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, southId))
-        val expectedAction = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal)
-        assertEquals(expectedAction, fixtures.eventPublisher.getNotifiedAction(gameId, dealer.id, dealer.id))
-        assertEquals(expectedAction, fixtures.eventPublisher.getNotifiedAction(gameId, southId, dealer.id))
     }
 
     /** 一般流局後聽牌者的手牌對其他觀察者公開，不聽者的手牌仍然不公開。 */

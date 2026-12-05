@@ -105,7 +105,7 @@ class RoomPersistenceDtoTest {
     }
 
     /**
-     * 建立同時包含真人、AI 與準備狀態的測試房間。
+     * 建立同時包含真人、AI、準備狀態與上一場對局的測試房間。
      *
      * @param config 房間使用的規則配置。
      * @return 帶有房主、另一位真人與 AI 的房間。
@@ -121,6 +121,7 @@ class RoomPersistenceDtoTest {
             playerIds = listOf(hostId, humanId, aiId),
             readyPlayerIds = listOf(humanId, aiId),
             aiPlayerStrategyKeys = mapOf(aiId to "mahjongcraft:random"),
+            lastMatchId = Uuid.random(),
         )
     }
 }

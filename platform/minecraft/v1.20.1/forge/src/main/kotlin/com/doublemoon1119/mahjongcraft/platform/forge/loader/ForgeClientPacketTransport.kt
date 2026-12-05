@@ -28,14 +28,14 @@ object ForgeClientPacketTransport : ClientPacketTransport {
  */
 private class ClientPayloadListener(private val receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) {
     /**
-     * 在網路執行緒上把封包交給 [receiver]。沒有連線時略過。
+     * 在網路執行緒上把封包交給 [receiver]，附上收到封包的連線，不從目前的用戶端反查。連線不在遊戲階段時略過。
      *
      * @param event 伺服器送來的封包。
      */
     @SubscribeEvent
     fun onPayload(event: NetworkEvent.ServerCustomPayloadEvent) {
         val context = event.source.get()
-        val connection = Minecraft.getInstance().connection ?: return
+        val connection = context.networkManager.packetListener as? ClientPacketListener ?: return
         receiver(connection, event.payload)
         context.packetHandled = true
     }

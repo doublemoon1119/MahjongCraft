@@ -1,7 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.EndedMatchEvidence
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
@@ -156,15 +162,50 @@ class HistoryManagementTest {
         }
     }
 
+    /** 已終局但還沒寫進資料庫的場次，依終局證據授權參與者，並採用證據裡的記錄資格。 */
+    @Test
+    fun `ended match evidence authorizes its participants`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = AuthoritativeStateStore()
+        val writer = writer(dispatcher, HistoryRetentionCoordinator(), store)
+        val matchId = Uuid.random()
+        val participant = Uuid.random()
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                historyRecordingState = HistoryRecordingState(
+                    endedMatches = mapOf(matchId to EndedMatchEvidence(setOf(participant), HistoryRecordingDecision.EXCLUDED_AI)),
+                ),
+            ),
+        )
+        try {
+            writer.attach(createTempDirectory("history-management-ended-").resolve("history.sqlite"))
+            runCurrent()
+            val session = writer.currentSessionId
+
+            val participantStatus = writer.archiveStatus(HistoryQueryAccess(participant, isAdministrator = false), matchId, session)
+            val strangerStatus = writer.archiveStatus(HistoryQueryAccess(Uuid.random(), isAdministrator = false), matchId, session)
+
+            assertEquals(HistoryArchiveStatusDto.EXCLUDED, assertIs<HistoryManagementResult.Success<HistoryArchiveStatusDto>>(participantStatus).value)
+            assertEquals(HistoryArchiveStatusDto.DENIED, assertIs<HistoryManagementResult.Success<HistoryArchiveStatusDto>>(strangerStatus).value)
+        } finally {
+            writer.detach()
+        }
+    }
+
     /**
      * 建立使用可控制 dispatcher 的正式 writer，不替換資料庫或維護服務。
      *
      * @param dispatcher 測試排程器，避免背景輪詢與管理要求競速。
      * @param coordinator 共用政策 lease。
+     * @param store 權威狀態。
      * @return 尚未綁定 session 的 writer。
      */
-    private fun writer(dispatcher: CoroutineDispatcher, coordinator: HistoryRetentionCoordinator): HistoryOutboxWriter = HistoryOutboxWriter(
-        store = AuthoritativeStateStore(),
+    private fun writer(
+        dispatcher: CoroutineDispatcher,
+        coordinator: HistoryRetentionCoordinator,
+        store: AuthoritativeStateStore = AuthoritativeStateStore(),
+    ): HistoryOutboxWriter = HistoryOutboxWriter(
+        store = store,
         registries = bundledPersistenceRegistries(),
         moduleRegistry = MahjongModuleRegistryImpl(),
         locations = TableLocationRegistry(),

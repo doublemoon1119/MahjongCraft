@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -30,9 +29,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證擴充自訂動作由 MahjongCraft 統一寫入、記錄與通知，並在不能行動時直接拒絕。 */
+/** 驗證擴充自訂動作由 MahjongCraft 統一寫入、記錄與呈現，並在不能行動時直接拒絕。 */
 class DefaultExtensionGameCommandContextTest {
-    /** 動作成功時寫入新的牌桌狀態、記錄牌譜，並通知觀察者與呈現這次宣告。 */
+    /** 動作成功時寫入新的牌桌狀態、記錄牌譜，並呈現這次宣告。 */
     @Test
     fun `applied action is written recorded and announced`() = runTest {
         val fixture = Fixture()
@@ -44,7 +43,6 @@ class DefaultExtensionGameCommandContextTest {
         assertEquals(fixture.table.roundSerial + 1, fixture.repository.getGame(fixture.table.id)?.tableState?.roundSerial)
         val accepted = fixture.repository.historyDrafts.map { it.fact }.filterIsInstance<HistoryFact.ActionAccepted>()
         assertEquals(listOf<GameAction>(ACTION), accepted.map { it.action })
-        assertEquals(ACTION, fixture.events.getNotifiedAction(fixture.table.id, fixture.table.players.last().id, actor))
         val step = fixture.presentation.getPublishedTableSteps(fixture.table.id).single()
         assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(actor, ACTION)), step.events)
     }
@@ -105,9 +103,6 @@ class DefaultExtensionGameCommandContextTest {
         /** 權威對局倉庫。 */
         val repository = FakeGameRepository()
 
-        /** 對局事件發布器。 */
-        val events = FakeGameEventPublisher()
-
         /** 對局呈現發布器。 */
         val presentation = FakeGamePresentationPublisher()
 
@@ -128,7 +123,6 @@ class DefaultExtensionGameCommandContextTest {
                 ),
                 handSortPreferenceStore = HandSortPreferenceStore(),
                 postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry(),
-                eventPublisher = events,
                 presentationPublisher = presentation,
                 componentRegistry = componentRegistry,
             )

@@ -51,7 +51,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebratio
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.DeclaredGameActionContext
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -92,7 +91,6 @@ class DeclareTsumoUseCaseTest {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val snapshotRepo = FakeGameSnapshotRepository()
         val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
@@ -120,7 +118,6 @@ class DeclareTsumoUseCaseTest {
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
@@ -411,10 +408,10 @@ class DeclareTsumoUseCaseTest {
     }
 
     /**
-     * 驗證自摸成功後所有觀察者的快照皆同步更新，且所有玩家皆收到 Tsumo 事件通知。
+     * 驗證自摸成功後所有觀察者的快照皆同步更新。
      */
     @Test
-    fun `test declare tsumo syncs snapshot and notifies all players`() = runTest {
+    fun `test declare tsumo syncs snapshot to all observers`() = runTest {
         val fixtures = Fixtures()
         val winner = FakeMahjongPlayerFactory.create(
             id = winnerId,
@@ -439,8 +436,6 @@ class DeclareTsumoUseCaseTest {
 
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, winnerId))
         assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
-        assertEquals(GameAction.Tsumo, fixtures.eventPublisher.getNotifiedAction(gameId, winnerId, winnerId))
-        assertEquals(GameAction.Tsumo, fixtures.eventPublisher.getNotifiedAction(gameId, otherPlayerId, winnerId))
     }
 
     /**

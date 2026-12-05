@@ -77,6 +77,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueInvalidations
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
@@ -206,6 +208,8 @@ val worldScopeModule: Module = module {
 
         scoped<DefaultObserverViewProjector>() bind ObserverViewProjector::class
         scoped<ObserverViewReplicator>() bind ObserverViewRequester::class
+        scoped<ObserverVenueInvalidations> { get<ObserverViewReplicator>() }
+        scoped<ObserverResultDelivery>()
         scoped<ObserverDecisionProjector>()
 
         scoped<RoomRepositoryImpl>() bind RoomRepository::class

@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
@@ -37,6 +39,7 @@ fun Game.toRuntimeStatePersistenceDto(registries: PersistenceRegistries): GameRu
     },
     roundCompletion = roundCompletion?.toPersistenceDto(),
     matchEndReasonId = matchEndReasonId,
+    matchResult = matchResult?.toPersistenceDto(),
     pendingRuleDecision = pendingRuleDecision?.toPersistenceDto(),
     ruleDecisionWin = ruleDecisionWin?.toPersistenceDto(),
     hostId = hostId.toString(),
@@ -144,3 +147,39 @@ fun GameRuntimeStatePersistenceDto.toRoundActivity(): RoundPlayerActivity = Roun
     activePlayerIds = activePlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
     timedOutPlayerIds = timedOutPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
 )
+
+/**
+ * 將終局結果轉換成 persistence DTO。
+ *
+ * @return 轉換後的結果。
+ */
+private fun MatchResult.toPersistenceDto(): MatchResultPersistenceDto = MatchResultPersistenceDto(
+    matchId = matchId.toString(),
+    players = players.map { player ->
+        MatchResultPlayerPersistenceDto(
+            playerId = player.playerId.toString(),
+            isAi = player.isAi,
+            finalScore = player.finalScore,
+            rank = player.rank,
+        )
+    },
+)
+
+/**
+ * 將 persistence DTO 中的終局結果還原成領域模型。
+ *
+ * @return 存檔記錄的結果。尚未終局時為 null。
+ */
+fun GameRuntimeStatePersistenceDto.toMatchResult(): MatchResult? = matchResult?.let { saved ->
+    MatchResult(
+        matchId = parseCanonicalUuid(saved.matchId),
+        players = saved.players.map { player ->
+            MatchResultPlayer(
+                playerId = parseCanonicalUuid(player.playerId),
+                isAi = player.isAi,
+                finalScore = player.finalScore,
+                rank = player.rank,
+            )
+        },
+    )
+}

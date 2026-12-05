@@ -16,6 +16,7 @@ import kotlin.time.Duration
  * @property pendingTransition 呈現結束後尚待完成的權威流程，見 [Game.pendingTransition]。
  * @property roundCompletion 最近一次本局結算的權威摘要。
  * @property matchEndReasonId 整場終局的完整 namespaced 原因。尚未終局時為 null。
+ * @property matchResult 終局提交時固定的結果，見 [Game.matchResult]。尚未終局時為 null。
  * @property pendingRuleDecision 尚未完成的規則選擇流程。沒有時為 null。
  * @property ruleDecisionWin 規則選擇流程剛成立、尚待結束本局流程取用的和牌結果。沒有時為 null。
  * @property hostId 開局時的房主 UUID 字串，見 [Game.hostId]。
@@ -42,6 +43,7 @@ data class GameRuntimeStatePersistenceDto(
     val pendingTransition: PendingGameTransitionPersistenceDto?,
     val roundCompletion: RoundCompletionSummaryPersistenceDto?,
     val matchEndReasonId: String?,
+    val matchResult: MatchResultPersistenceDto?,
     val pendingRuleDecision: PendingRuleDecisionPersistenceDto?,
     val ruleDecisionWin: RuleDecisionWinOutcomePersistenceDto?,
     val hostId: String,

@@ -52,7 +52,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -149,9 +148,6 @@ class DeclareAndDiscardUseCaseTest {
             freeze()
         }
 
-        /** 接收正式流程事件的替身。 */
-        val eventPublisher = FakeGameEventPublisher()
-
         /** 接收正式呈現要求的替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()
 
@@ -175,7 +171,6 @@ class DeclareAndDiscardUseCaseTest {
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = HandSortPreferenceStore(),
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = componentRegistry,
         )
@@ -209,7 +204,6 @@ class DeclareAndDiscardUseCaseTest {
         assertEquals(fixture.tile.id, fixture.repository.getTableState(fixture.gameId)?.lastDiscardTileId)
         val actions = fixture.repository.historyDrafts.map { assertIs<HistoryFact.ActionAccepted>(it.fact).action }
         assertEquals(updated.actionHistory, actions)
-        assertEquals(actions, fixture.eventPublisher.getNotifiedActions(fixture.gameId, fixture.playerId, fixture.playerId))
         assertNotNull(fixture.snapshots.getSnapshot(fixture.gameId, fixture.playerId))
         val step = fixture.presentationPublisher.getPublishedTableStepBatches(fixture.gameId).single().single()
         assertEquals(fixture.repository.getTableState(fixture.gameId), step.tableState)
@@ -234,7 +228,6 @@ class DeclareAndDiscardUseCaseTest {
         assertEquals(fixture.table, fixture.repository.getTableState(fixture.gameId))
         assertEquals(listOf(WallRevealCheckpoint.AFTER_DISCARD_REACTIONS), fixture.wallRevealCheckpoints)
         assertTrue(fixture.repository.historyDrafts.isEmpty())
-        assertTrue(fixture.eventPublisher.getNotifiedActions(fixture.gameId, fixture.playerId, fixture.playerId).isEmpty())
         assertNull(fixture.snapshots.getSnapshot(fixture.gameId, fixture.playerId))
         assertTrue(fixture.presentationPublisher.getDeclaredGameActions(fixture.gameId).isEmpty())
     }
@@ -313,7 +306,6 @@ class DeclareAndDiscardUseCaseTest {
         }
         assertEquals(fixture.table, fixture.repository.getTableState(fixture.gameId))
         assertTrue(fixture.repository.historyDrafts.isEmpty())
-        assertTrue(fixture.eventPublisher.getNotifiedActions(fixture.gameId, fixture.playerId, fixture.playerId).isEmpty())
         assertNull(fixture.snapshots.getSnapshot(fixture.gameId, fixture.playerId))
         assertTrue(fixture.presentationPublisher.getDeclaredGameActions(fixture.gameId).isEmpty())
     }

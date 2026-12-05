@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagn
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
@@ -75,7 +76,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServi
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
@@ -115,7 +115,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
      * @property roomSnapshotRepo 房間快照儲存庫。
      * @property roomEventPublisher 收集房間通知的測試發佈器。
      * @property gameSnapshotRepo 遊戲快照儲存庫；測試可換成在指定時刻停住寫入的版本。
-     * @property gameEventPublisher 收集遊戲通知的測試發佈器。
      * @property presentationPublisher 收集呈現請求的測試發佈器。
      * @property winPresentationHandoff 保存和牌呈現交接資料的元件。
      * @property presentationBusyGate 控制呈現忙碌狀態的測試閘門。
@@ -151,7 +150,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val membershipRepo = PlayerMembershipRepositoryImpl()
         val roomSnapshotRepo = FakeRoomSnapshotRepository()
         val roomEventPublisher = FakeRoomEventPublisher()
-        val gameEventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val presentationBusyGate = FakeGamePresentationBusyGate()
@@ -185,7 +183,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = gameEventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisions.resolverRegistry,
@@ -206,21 +203,19 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )
 
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
@@ -228,20 +223,18 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             respondToDiscardUseCase = RespondToDiscardUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -253,14 +246,13 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher),
+            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer),
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = ruleDecisions.submit,
         )
@@ -290,8 +282,8 @@ class RoomToRoomFullLifecycleIntegrationTest {
             moduleRegistry = moduleRegistry,
             snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = gameEventPublisher,
             presentationPublisher = presentationPublisher,
+            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisions.resolverRegistry,
             abortGameHandler = ruleDecisions.abortGameHandler,
@@ -310,7 +302,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
                     snapshotSynchronizer = snapshotSynchronizer,
-                    eventPublisher = gameEventPublisher,
                     abortGameHandler = ruleDecisions.abortGameHandler,
                     failurePolicy = ExtensionFailurePolicy.Default,
                 ),
