@@ -381,11 +381,12 @@ Each kind of run in detail:
 - When a change touches code that runs in Minecraft, including `mahjong-flow`, rule modules and the
   Minecraft modules, run the client and server tests of every affected target before committing. CI runs
   the same two kinds of test, in separate workflows (see [Continuous Integration](#continuous-integration)).
-  Run each target in its own build, with `-PmahjongcraftExample=true` for targets that declare example
-  modules:
+  List every affected target in one build, so their games run side by side (see
+  [Running Every Target](#running-every-target)), and pass `-PmahjongcraftExample=true` so targets that
+  declare example modules test them too:
 
   ```shell
-  ./gradlew autotest "-PmahjongcraftTarget=<target>" "-PmahjongcraftExample=true" "-PmahjongcraftAutotest=true"
+  ./gradlew autotest "-PmahjongcraftTarget=<target>,<target>" "-PmahjongcraftExample=true" "-PmahjongcraftAutotest=true"
   ```
 
 - As an exception, a change that only adds or changes test steps needs a run on one target, but that run
