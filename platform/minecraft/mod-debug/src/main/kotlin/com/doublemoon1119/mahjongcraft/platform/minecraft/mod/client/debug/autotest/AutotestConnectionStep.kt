@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -28,6 +29,7 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 在真實的載入器回呼上確認連線身分與破壞否決。
  *
+ * - 開始前中止本機玩家還坐在其中的對局，讓它回到房間：前面的步驟可能留下進行中的對局，玩家同時只能屬於一個場地。
  * - 同一條連線上死亡並重生：伺服器上的玩家物件換了，連線處理器不變。
  * - 重生後送出真的開房封包：伺服器照常處理，房間有這位玩家。
  * - 就緒時破壞有房間的麻將桌：伺服器記下這位玩家在這個位置的破壞判斷為拒絕，方塊仍在；破壞一般方塊的判斷為允許，方塊移除。
@@ -45,6 +47,7 @@ internal object AutotestConnectionStep : AutotestStep {
         val before = context.onServer { server -> server.playerList.getPlayer(playerUuid)?.let { it to it.connection } }
         if (!context.check("The player is on the server", before != null)) return
         val (playerBefore, connectionBefore) = checkNotNull(before)
+        if (!endMatchesWithPlayer(context)) return
 
         if (!context.runCheckedCommand("kill @s")) return
         if (!context.check("The player died", context.waitUntil(SYNC_TIMEOUT) { client.player?.isDeadOrDying == true })) return
@@ -90,14 +93,44 @@ internal object AutotestConnectionStep : AutotestStep {
         val koin = GlobalContext.get()
         val json = koin.get<NetworkJson>()
         val playerId = player.uuid.toKotlinUuid()
-        context.onServer { server -> roomsWith(server, playerId) }.forEach { venue -> MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Leave(venue.toString())) }
-        val left = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
-        if (!context.check("A real leave packet after respawning leaves the earlier room", left, "${context.onServer { server -> roomsWith(server, playerId) }}")) return null
+        val earlier = context.onServer { server -> roomsWith(server, playerId) }
+        if (earlier.isEmpty()) {
+            context.check("The player has no earlier room to leave", passed = true)
+        } else {
+            earlier.forEach { venue -> MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Leave(venue.toString())) }
+            val left = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
+            if (!context.check("A real leave packet after respawning leaves the earlier room", left, "${context.onServer { server -> roomsWith(server, playerId) }}")) return null
+        }
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(tableId.toString()))
         val inRoom = context.waitUntil(SYNC_TIMEOUT) { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
         val detail = context.onServer { server -> "rooms with the player ${roomsWith(server, playerId)}, room at $tableId ${AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.playerIds}" }
         return tableId.takeIf { context.check("A real room packet after respawning creates a room with the player", inRoom, detail) }
     }
+
+    /**
+     * 中止本機玩家還坐在其中的對局，等它們回到房間，見 [endMatchAt]。
+     *
+     * @param context 自動測試的環境。
+     * @return 沒有這樣的對局，或每一場都已回到房間時為 true。
+     */
+    private suspend fun endMatchesWithPlayer(context: AutotestContext): Boolean {
+        val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
+        val games = context.onServer { server -> gamesWith(server, playerId) }
+        for (game in games) {
+            val inRoom = context.endMatchAt(game.id, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the player for a new room")
+            if (!context.check("An earlier match with the player returns to its room", inRoom, "venue ${game.id}, match ${game.matchId}")) return false
+        }
+        return true
+    }
+
+    /**
+     * 找出權威狀態中有這位玩家的對局。
+     *
+     * @param server 整合伺服器。
+     * @param playerId 玩家。
+     * @return 對局。
+     */
+    private fun gamesWith(server: MinecraftServer, playerId: Uuid): List<Game> = AutotestWorldServices.services(server).authoritativeStore.state.value.games.values.filter { game -> game.tableState.players.any { it.id == playerId } }
 
     /**
      * 找出權威狀態中有這位玩家的房間。
@@ -179,6 +212,9 @@ internal object AutotestConnectionStep : AutotestStep {
 
     /** 木製麻將桌的物品與方塊 ID。 */
     private const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"
+
+    /** 中止前面步驟留下的對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
+    private const val ABORT_REASON_ID = "mahjongcraft:autotest_connection"
 
     /** 等伺服器與客戶端同步的上限。 */
     private val SYNC_TIMEOUT = 30.seconds

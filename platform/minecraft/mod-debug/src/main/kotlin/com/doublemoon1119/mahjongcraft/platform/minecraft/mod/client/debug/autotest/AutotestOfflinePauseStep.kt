@@ -24,7 +24,7 @@ import kotlin.uuid.Uuid
  *
  * - 局況顯示應加上「所有玩家離線，對局暫停中」，截圖確認文字與紅色的「暫停中」。
  * - 之後把離線暫停時限縮短，確認這一場因此中止，再恢復原本的設定。
- * - 牌桌、房間與離線的機器人留在世界中，所以放在最後一個步驟。
+ * - 牌桌、房間與離線的機器人留在世界中，所以排在用到共用牌桌的步驟之後；之後的步驟不依賴這些留下的東西。
  */
 internal object AutotestOfflinePauseStep : AutotestStep {
     override val id: String = "offline-pause"
