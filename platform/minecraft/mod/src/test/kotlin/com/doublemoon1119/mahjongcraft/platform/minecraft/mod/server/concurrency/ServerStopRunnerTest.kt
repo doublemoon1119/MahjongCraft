@@ -2,14 +2,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrenc
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.NoTimerSampleSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ZeroMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.promptlessDecisionProjector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -81,6 +87,9 @@ class ServerStopRunnerTest {
         val replicator = ObserverViewReplicator(
             store = store,
             projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            decisionProjector = promptlessDecisionProjector(),
+            timerSource = NoTimerSampleSource(),
+            clock = ZeroMonotonicClock,
             audience = object : ObserverAudienceSource {
                 override fun trackingObserversById(): Map<Uuid, Set<Uuid>> = emptyMap()
 
@@ -95,7 +104,17 @@ class ServerStopRunnerTest {
             sender = object : ObserverViewSender {
                 override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean = true
 
-                override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, view: ObserverView, source: Any?): Boolean = true
+                override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean = true
+
+                override fun captureSource(venueId: Uuid): ObserverVenueSource = object : ObserverVenueSource {}
+
+                override fun sendDecision(
+                    connection: ObserverConnection,
+                    venueId: Uuid,
+                    epoch: Long,
+                    decision: ObserverDecisionDelivery,
+                    source: ObserverVenueSource,
+                ): Boolean = true
 
                 override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean {
                     store.update { state -> AuthoritativeStateUpdate(state = state, result = Unit) }

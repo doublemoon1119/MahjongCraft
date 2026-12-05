@@ -2,9 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
@@ -13,18 +10,21 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -58,25 +58,58 @@ class GameDecisionAvailabilityServiceTest {
             timerFactory = PlayerDecisionTimerFactory(clock),
             clock = clock,
         )
-        val publisher = FakeDecisionTimerUpdatePublisher()
+        val synchronizer = RecordingObserverVenueSynchronizer()
         val busyGate = FakeGamePresentationBusyGate()
         val service = GameDecisionAvailabilityService(
             busyGate = busyGate,
             timerManager = timerManager,
-            synchronizationService = DecisionTimerSynchronizationService(timerManager, repository, publisher),
+            synchronizer = synchronizer,
         )
         assertTrue(service.reconcile(game.id))
         clock.now = 2_000.milliseconds
         busyGate.setBusy(game.id, true)
 
         assertFalse(service.reconcile(game.id))
-        assertIs<DecisionTimerUpdate.Stopped>(publisher.updates.last().second)
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
 
         clock.now = 12_000.milliseconds
         busyGate.setBusy(game.id, false)
         assertTrue(service.reconcile(game.id))
-        val active = assertIs<DecisionTimerUpdate.Active>(publisher.updates.last().second)
-        assertEquals(3_000.milliseconds, active.baseRemaining)
+        val active = assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
+        assertEquals(3_000.milliseconds, active.timer.statusAt(clock.now).baseRemaining)
+        assertEquals(List(3) { RecordingObserverVenueSynchronizer.Synchronization(game.id, false) }, synchronizer.synchronizations)
+    }
+
+    /** 同一場地的呼叫依序持有場地鎖；最後一位使用者離開後鎖被移除，不隨場地數量累積。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `test venue locks serialize callers and are removed once unused`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val synchronizer = RecordingObserverVenueSynchronizer()
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock),
+            synchronizer = synchronizer,
+        )
+        val venueId = Uuid.random()
+        val release = CompletableDeferred<Unit>()
+        synchronizer.onSynchronize = {
+            synchronizer.onSynchronize = null
+            release.await()
+        }
+        val first = launch { service.reconcile(venueId) }
+        val second = launch { service.reconcile(venueId) }
+        runCurrent()
+
+        assertEquals(1, synchronizer.synchronizations.size, "The second caller waits for the venue lock")
+        assertEquals(2, service.venueLocks.getValue(venueId).users)
+        release.complete(Unit)
+        first.join()
+        second.join()
+
+        assertEquals(2, synchronizer.synchronizations.size)
+        assertEquals(emptyMap(), service.venueLocks)
     }
 
     /** 驗證所有真人離線時停止計時並累計暫停時間，有人回來後從原剩餘時間繼續，並回報目前是否暫停。 */
@@ -103,13 +136,12 @@ class GameDecisionAvailabilityServiceTest {
             timerFactory = PlayerDecisionTimerFactory(clock),
             clock = clock,
         )
-        val publisher = FakeDecisionTimerUpdatePublisher()
         var isOnline = true
         val pause = OfflineMatchPause(repository, { isOnline }, clock)
         val service = GameDecisionAvailabilityService(
             busyGate = FakeGamePresentationBusyGate(),
             timerManager = timerManager,
-            synchronizationService = DecisionTimerSynchronizationService(timerManager, repository, publisher),
+            synchronizer = RecordingObserverVenueSynchronizer(),
             offlinePause = pause,
         )
         assertTrue(service.reconcile(game.id))
@@ -117,7 +149,7 @@ class GameDecisionAvailabilityServiceTest {
         isOnline = false
 
         assertFalse(service.reconcile(game.id))
-        assertIs<DecisionTimerUpdate.Stopped>(publisher.updates.last().second)
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
         assertTrue(pause.isPaused(game.id))
         clock.now = 7_000.milliseconds
         assertFalse(service.reconcile(game.id))
@@ -128,8 +160,8 @@ class GameDecisionAvailabilityServiceTest {
         clock.now = 15_000.milliseconds
         isOnline = true
         assertTrue(service.reconcile(game.id))
-        val active = assertIs<DecisionTimerUpdate.Active>(publisher.updates.last().second)
-        assertEquals(3_000.milliseconds, active.baseRemaining)
+        val active = assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
+        assertEquals(3_000.milliseconds, active.timer.statusAt(clock.now).baseRemaining)
         // 重新上線時，最後一段（10 秒到 15 秒）也算進暫停時間。
         assertEquals(13_000.milliseconds, repository.getGame(game.id)?.offlinePauseElapsed)
         assertFalse(pause.isPaused(game.id))
@@ -205,7 +237,7 @@ class GameDecisionAvailabilityServiceTest {
         assertEquals(1_000.milliseconds, repository.getGame(next.id)?.offlinePauseElapsed)
     }
 
-    /** 驗證已被取代那一場的校正在呈現忙碌、沒有計時器而只暫停時，不以新一場的身分同步，不停止新一場已顯示的計時。 */
+    /** 驗證已被取代那一場的校正在呈現忙碌而只暫停時，不同步場地，也不停止新一場正在計時的決策。 */
     @Test
     fun `test a paused reconcile for a replaced match does not stop the timers of the next match`() = runTest {
         val repository = FakeGameRepository()
@@ -223,17 +255,19 @@ class GameDecisionAvailabilityServiceTest {
             timerFactory = PlayerDecisionTimerFactory(clock),
             clock = clock,
         )
-        val publisher = FakeDecisionTimerUpdatePublisher()
-        val synchronization = DecisionTimerSynchronizationService(timerManager, repository, publisher)
-        val busyGate = FakeGamePresentationBusyGate().apply { setBusy(next.id, true) }
-        val service = GameDecisionAvailabilityService(busyGate = busyGate, timerManager = timerManager, synchronizationService = synchronization)
-        val shown = ActivePlayerDecisionStatus(playerId, PlayerDecisionPhase.OWN_TURN, DecisionTimeStatus(4_000.milliseconds, 20_000.milliseconds, false))
-        synchronization.synchronize(next.id, mapOf(playerId to shown), next.matchId)
-        publisher.updates.clear()
+        val synchronizer = RecordingObserverVenueSynchronizer()
+        val busyGate = FakeGamePresentationBusyGate()
+        val service = GameDecisionAvailabilityService(busyGate = busyGate, timerManager = timerManager, synchronizer = synchronizer)
+        assertTrue(service.reconcile(next.id))
+        val shown = timerManager.samples.value
+        assertNotNull(shown.timersOf(next.id)[playerId])
+        busyGate.setBusy(next.id, true)
+        synchronizer.synchronizations.clear()
 
         assertFailsWith<MatchReplacedException> { withExpectedMatch(replaced.id, replaced.matchId) { service.reconcile(replaced.id) } }
 
-        assertEquals(emptyList(), publisher.updates)
+        assertEquals(shown, timerManager.samples.value)
+        assertEquals(emptyList(), synchronizer.synchronizations)
     }
 
     /** 驗證替已被取代的那一場判斷時，不移動新一場已在計算的暫停時刻。 */

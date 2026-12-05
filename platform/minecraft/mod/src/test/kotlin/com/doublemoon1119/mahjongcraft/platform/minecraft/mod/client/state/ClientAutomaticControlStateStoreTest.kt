@@ -47,6 +47,7 @@ class ClientAutomaticControlStateStoreTest {
         val store = ClientAutomaticControlStateStore()
         val first = request("first")
         val second = request("second")
+        assertTrue(store.applySnapshot(snapshot(first.gameId, 1L, emptySet())))
         assertTrue(store.trySetPendingRequest(first))
         assertFalse(store.trySetPendingRequest(second))
 
@@ -56,6 +57,25 @@ class ClientAutomaticControlStateStoreTest {
         assertTrue(store.applyResult(result(first.requestId, first.gameId, snapshot(first.gameId, 2L, setOf("auto:accepted")))))
         assertNull(store.pendingRequest())
         assertEquals(setOf("auto:accepted"), store.snapshot()?.enabledControlIds)
+    }
+
+    /** 回覆帶來的快照只更新同一場已知的快照，不開始新的生命週期。 */
+    @Test
+    fun `a reply snapshot only advances the known snapshot of the same match`() {
+        val store = ClientAutomaticControlStateStore()
+        val gameId = Uuid.random().toString()
+
+        assertFalse(store.applyReplySnapshot(snapshot(gameId, 2L, setOf("auto:a"))))
+        assertNull(store.snapshot())
+        val known = snapshot(gameId, 2L, emptySet())
+        assertTrue(store.applySnapshot(known))
+        assertFalse(store.applyReplySnapshot(snapshot(gameId, 3L, setOf("auto:a"), matchId = Uuid.random().toString())))
+        assertFalse(store.applyReplySnapshot(snapshot(Uuid.random().toString(), 3L, setOf("auto:a"))))
+        assertFalse(store.applyReplySnapshot(snapshot(gameId, 2L, setOf("auto:a"))))
+        assertEquals(known, store.snapshot())
+
+        assertTrue(store.applyReplySnapshot(snapshot(gameId, 3L, setOf("auto:a"))))
+        assertEquals(setOf("auto:a"), store.snapshot()?.enabledControlIds)
     }
 
     /** 不同對局即使要求識別碼相同，也不能清除待處理要求。 */
@@ -130,6 +150,7 @@ class ClientAutomaticControlStateStoreTest {
     private fun request(id: String): AutomaticControlUpdateRequestDto = AutomaticControlUpdateRequestDto(
         requestId = id,
         gameId = Uuid.random().toString(),
+        matchId = MATCH_ID,
         expectedRevision = 0L,
         enabledControlIds = emptySet(),
     )
@@ -140,10 +161,12 @@ class ClientAutomaticControlStateStoreTest {
      * @param gameId 對局識別碼。
      * @param revision 快照修訂。
      * @param enabled 已啟用控制識別碼。
+     * @param matchId 快照所屬的場次。
      * @return 支援及啟用集合相同的快照。
      */
-    private fun snapshot(gameId: String, revision: Long, enabled: Set<String>): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(
+    private fun snapshot(gameId: String, revision: Long, enabled: Set<String>, matchId: String = MATCH_ID): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(
         gameId = gameId,
+        matchId = matchId,
         ruleModuleId = "mahjongcraft:riichi",
         revision = revision,
         supportedControlIds = enabled,
@@ -168,4 +191,9 @@ class ClientAutomaticControlStateStoreTest {
         result = AutomaticControlUpdateResultKindDto.ACCEPTED,
         snapshot = snapshot,
     )
+
+    private companion object {
+        /** 測試預設使用的場次識別碼。 */
+        const val MATCH_ID = "match-1"
+    }
 }

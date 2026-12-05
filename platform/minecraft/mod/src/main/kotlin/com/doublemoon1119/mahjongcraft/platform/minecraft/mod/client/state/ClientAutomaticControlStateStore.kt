@@ -57,9 +57,10 @@ class ClientAutomaticControlStateStore {
     }
 
     /**
-     * 套用伺服器提供的權威快照。
+     * 套用觀察者視圖帶來的權威快照。
      *
-     * 同一局只接受較新的 revision。不同局代表新的生命週期，可以取代舊局，即使 revision 較小也一樣。
+     * 同一桌同一場只接受較新的 revision。不同桌或不同場代表新的生命週期，取代舊快照並丟棄不屬於它的等待中請求，
+     * 即使 revision 較小也一樣。
      * 回傳值表示快照是否真的改變了 store。
      *
      * @param snapshot 新收到的權威快照。
@@ -67,10 +68,25 @@ class ClientAutomaticControlStateStore {
      */
     fun applySnapshot(snapshot: AutomaticControlSnapshotDto): Boolean {
         val previous = currentSnapshot
-        if (previous != null && previous.gameId == snapshot.gameId && snapshot.revision <= previous.revision) {
+        if (previous != null && previous.isSameMatch(snapshot) && snapshot.revision <= previous.revision) {
             return false
         }
-        if (currentPendingRequest?.gameId != snapshot.gameId) currentPendingRequest = null
+        val pending = currentPendingRequest
+        if (pending != null && (pending.gameId != snapshot.gameId || pending.matchId != snapshot.matchId)) currentPendingRequest = null
+        currentSnapshot = snapshot
+        notificationRevision += 1L
+        return true
+    }
+
+    /**
+     * 套用請求回覆附帶的權威快照。只在它與目前快照屬於同一桌同一場、而且 revision 較新時套用；生命週期只由觀察者視圖切換。
+     *
+     * @param snapshot 回覆附帶的快照。
+     * @return 快照被接受並更新暫存狀態時為 true。
+     */
+    fun applyReplySnapshot(snapshot: AutomaticControlSnapshotDto): Boolean {
+        val previous = currentSnapshot ?: return false
+        if (!previous.isSameMatch(snapshot) || snapshot.revision <= previous.revision) return false
         currentSnapshot = snapshot
         notificationRevision += 1L
         return true
@@ -78,7 +94,7 @@ class ClientAutomaticControlStateStore {
 
     /**
      * 套用更新結果。只有結果的請求識別碼與對局識別碼都符合等待中請求時，才會清除該請求。
-     * 若結果附帶快照，仍遵守 [applySnapshot] 的對局與 revision 規則。
+     * 若結果附帶快照，依 [applyReplySnapshot] 的規則套用。
      *
      * @param result 伺服器回覆的更新結果。
      * @return 結果與等待中請求相符並完成處理時為 true。
@@ -87,7 +103,7 @@ class ClientAutomaticControlStateStore {
         val pending = currentPendingRequest
         if (pending?.requestId != result.requestId || pending.gameId != result.gameId) return false
         currentPendingRequest = null
-        result.snapshot?.let(::applySnapshot)
+        result.snapshot?.let(::applyReplySnapshot)
         notificationRevision += 1L
         return true
     }
@@ -113,4 +129,7 @@ class ClientAutomaticControlStateStore {
         if (currentPendingRequest?.gameId == tableIdText) currentPendingRequest = null
         notificationRevision += 1L
     }
+
+    /** 兩份快照是否屬於同一桌的同一場。 */
+    private fun AutomaticControlSnapshotDto.isSameMatch(other: AutomaticControlSnapshotDto): Boolean = gameId == other.gameId && matchId == other.matchId
 }

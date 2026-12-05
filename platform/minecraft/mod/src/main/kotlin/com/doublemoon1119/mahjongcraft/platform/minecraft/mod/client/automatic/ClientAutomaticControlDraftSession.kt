@@ -101,7 +101,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
     /**
      * 接收新的權威快照。
      *
-     * 未修改的草稿直接刷新。已修改或等待 ACK 時保留輸入，並在快照與原依據不相容時標記 stale。
+     * 不同桌或不同場的快照開始新的草稿。同一場時，未修改的草稿直接刷新；已修改或等待 ACK 時保留輸入，並在快照與原依據不相容時標記 stale。
      *
      * @param snapshot 新權威快照。null 表示目前不可編輯，會清除草稿狀態。
      */
@@ -111,7 +111,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
             return
         }
         val baseline = currentBaseline
-        if (baseline == null || baseline.gameId != snapshot.gameId) {
+        if (baseline == null || baseline.gameId != snapshot.gameId || baseline.matchId != snapshot.matchId) {
             replaceLifecycle(snapshot)
             return
         }

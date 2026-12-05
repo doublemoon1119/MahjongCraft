@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
@@ -59,7 +60,7 @@ class ClientMahjongStateStoreTest {
     fun `views outside the current epoch are ignored`() {
         val store = ClientMahjongStateStore(registries)
         val room = roomSnapshot(Uuid.random(), isInRoom = true)
-        val payload = ObserverViewPayloadDto(room.id.toString(), epoch = 3L, base = ObserverBaseDto.Room(room.toDto(registries)))
+        val payload = ObserverViewPayloadDto(room.id.toString(), epoch = 3L, base = ObserverBaseDto.Room(room.toDto(registries)), automaticControl = ObserverAutomaticControlDto.None)
 
         assertFalse(store.apply(payload))
         store.beginEpoch(2L)
@@ -79,12 +80,27 @@ class ClientMahjongStateStoreTest {
         store.applyRoomView(room, registries)
         val generation = store.accessGeneration(room.id)
 
-        assertEquals(emptySet(), store.beginEpoch(TEST_EPOCH))
-        assertEquals(emptySet(), store.beginEpoch(TEST_EPOCH - 1))
+        assertNull(store.beginEpoch(TEST_EPOCH))
+        assertNull(store.beginEpoch(TEST_EPOCH - 1))
 
         assertEquals(room, store.roomSnapshot(room.id))
         assertEquals(generation, store.accessGeneration(room.id))
         assertEquals(TEST_EPOCH, store.currentEpoch)
+    }
+
+    /** 只帶自動操作元件的視圖只確認同步輪次，不改動桌子內容與存取世代。 */
+    @Test
+    fun `a view without a table component keeps the table`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+        store.applyRoomView(room, registries)
+        val generation = store.accessGeneration(room.id)
+
+        assertTrue(store.apply(ObserverViewPayloadDto(room.id.toString(), TEST_EPOCH, base = null, automaticControl = ObserverAutomaticControlDto.None)))
+        assertFalse(store.apply(ObserverViewPayloadDto(room.id.toString(), TEST_EPOCH + 1, base = null, automaticControl = ObserverAutomaticControlDto.None)))
+
+        assertEquals(room, store.roomSnapshot(room.id))
+        assertEquals(generation, store.accessGeneration(room.id))
     }
 
     /** 開始新的同步輪次時清掉所有桌子，讓它們的畫面失效，並回報清掉的桌子。 */
@@ -327,7 +343,7 @@ class ClientMahjongStateStoreTest {
         assertNull(store.roomSnapshot(room.id))
         assertNotEquals(generation, store.accessGeneration(room.id))
         assertNull(store.currentEpoch)
-        assertFalse(store.apply(ObserverViewPayloadDto(room.id.toString(), TEST_EPOCH, ObserverBaseDto.Room(room.toDto(registries)))))
+        assertFalse(store.apply(ObserverViewPayloadDto(room.id.toString(), TEST_EPOCH, ObserverBaseDto.Room(room.toDto(registries)), ObserverAutomaticControlDto.None)))
     }
 
     /** 移出手牌、公開擺在桌上的牌也查得到牌面，不會畫成未知牌。 */

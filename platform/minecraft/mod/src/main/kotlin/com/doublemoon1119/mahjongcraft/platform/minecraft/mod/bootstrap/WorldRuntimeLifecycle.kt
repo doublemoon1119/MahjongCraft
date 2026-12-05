@@ -382,8 +382,11 @@ class WorldRuntimeLifecycle(
                 }
             }
         }
-        packets.on(MahjongChannels.requestAutomaticControlSnapshot) { _, player, _ ->
-            if (services.dataStatus.isMahjongAvailable) services.playerConnections.onAutomaticControlSnapshotRequested(services.replyGate.replyTo(player))
+        packets.on(MahjongChannels.requestAutomaticControlSnapshot) { _, player, request ->
+            if (services.dataStatus.isMahjongAvailable) {
+                val reply = services.replyGate.replyTo(player)
+                services.coroutineScope.launch { services.automaticControlResync.reply(reply, request) }
+            }
         }
     }
 

@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverViewReplicationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
@@ -120,6 +121,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property gameActionService 對局操作。
  * @property setHandSortPreference 手牌自動整理偏好的設定。
  * @property automaticControlUpdates 自動操作的更新。
+ * @property automaticControlResync 自動操作重新同步請求的回覆。
  * @property stoolSeatService 凳子座位。
  * @property feedbackPublisher 玩家回饋訊息。
  * @property spectatorObservation 觀戰狀態。
@@ -182,6 +184,7 @@ class WorldEntryServices internal constructor(
     val gameActionService: MahjongTableGameActionService,
     val setHandSortPreference: SetHandSortPreferenceUseCase,
     val automaticControlUpdates: AutomaticControlUpdateService,
+    val automaticControlResync: AutomaticControlResyncReplySender,
     val stoolSeatService: MahjongStoolSeatService,
     val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
     val spectatorObservation: SpectatorObservationService,

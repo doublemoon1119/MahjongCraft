@@ -14,6 +14,7 @@ class AutomaticControlDtosTest {
         val expected = AutomaticControlUpdateRequestDto(
             requestId = "request-1",
             gameId = Uuid.random().toString(),
+            matchId = Uuid.random().toString(),
             expectedRevision = 7L,
             enabledControlIds = setOf("example:auto_one", "example:auto_two"),
         )
@@ -33,6 +34,7 @@ class AutomaticControlDtosTest {
                 result = result,
                 snapshot = AutomaticControlSnapshotDto(
                     gameId = "game-1",
+                    matchId = "match-1",
                     ruleModuleId = "mahjongcraft:riichi",
                     revision = 8L,
                     supportedControlIds = setOf("example:auto_one"),
@@ -50,6 +52,7 @@ class AutomaticControlDtosTest {
     fun `automatic control snapshot maps between domain and dto`() {
         val expected = PlayerAutomaticControlSnapshot(
             gameId = Uuid.random(),
+            matchId = Uuid.random(),
             ruleModuleId = "mahjongcraft:riichi",
             revision = 9L,
             supportedControlIds = setOf("example:auto_one", "example:auto_two"),
@@ -57,5 +60,27 @@ class AutomaticControlDtosTest {
         )
 
         assertEquals(expected, expected.toDto().toDomain())
+    }
+
+    /** 重新同步的請求與回覆，以及觀察者視圖帶的自動操作元件都必須無損通過 JSON。 */
+    @Test
+    fun `automatic control resync messages and view components round-trip`() {
+        val snapshot = AutomaticControlSnapshotDto(
+            gameId = "game-1",
+            matchId = "match-1",
+            ruleModuleId = "mahjongcraft:riichi",
+            revision = 8L,
+            supportedControlIds = setOf("example:auto_one"),
+            enabledControlIds = emptySet(),
+        )
+        val request = AutomaticControlResyncRequestDto(requestId = "request-1", gameId = "game-1", matchId = "match-1")
+        assertEquals(request, Json.decodeFromString(AutomaticControlResyncRequestDto.serializer(), Json.encodeToString(AutomaticControlResyncRequestDto.serializer(), request)))
+        listOf(AutomaticControlResyncReplyDto("request-1", snapshot), AutomaticControlResyncReplyDto("request-1", null)).forEach { reply ->
+            assertEquals(reply, Json.decodeFromString(AutomaticControlResyncReplyDto.serializer(), Json.encodeToString(AutomaticControlResyncReplyDto.serializer(), reply)))
+        }
+        listOf(ObserverAutomaticControlDto.Active(snapshot), ObserverAutomaticControlDto.None).forEach { component ->
+            val encoded = Json.encodeToString(ObserverAutomaticControlDto.serializer(), component)
+            assertEquals(component, Json.decodeFromString(ObserverAutomaticControlDto.serializer(), encoded))
+        }
     }
 }

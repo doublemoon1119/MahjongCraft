@@ -24,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
@@ -173,7 +172,6 @@ class PlayerConnectionLifecycleServiceTest {
         advanceUntilIdle()
 
         assertNotNull(fixture.roomSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
-        assertEquals(listOf(fixture.playerId), fixture.automaticControlSnapshots.clearedPlayerIds)
         assertEquals(listOf(fixture.playerId), fixture.resendRequests)
     }
 
@@ -204,10 +202,7 @@ class PlayerConnectionLifecycleServiceTest {
         advanceUntilIdle()
 
         assertNotNull(fixture.gameSnapshotRepository.getSnapshot(fixture.tableId, fixture.playerId))
-        assertEquals(
-            expected = listOf(fixture.tableId to fixture.playerId),
-            actual = fixture.automaticControlSnapshots.sentSnapshots,
-        )
+        assertEquals(listOf(fixture.playerId), fixture.resendRequests, "The automatic control settings arrive with the restarted views")
     }
 
     /** 進行中的 Game 不受斷線離開政策影響。 */
@@ -318,7 +313,6 @@ class PlayerConnectionLifecycleServiceTest {
                 disconnectedPlayerTimeout = timeout,
             ),
         )
-        val automaticControlSnapshots = RecordingAutomaticControlSnapshotSender()
         val resendRequests = mutableListOf<Uuid>()
         val listener = WorldRuntimeTestSupport.listener(WorldRuntimeTestSupport.player(playerId))
         val connections = ObserverConnectionRegistry().apply { connect(MinecraftObserverConnection(listener, playerId)) }
@@ -334,7 +328,6 @@ class PlayerConnectionLifecycleServiceTest {
             leaveRoom = leaveRoom,
             syncRoom = SyncRoomSnapshotUseCase(roomRepository, roomSnapshotRepository),
             syncGame = SyncGameSnapshotUseCase(GameSnapshotSynchronizer(gameRepository, gameSnapshotRepository, GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))),
-            automaticControlSnapshotSender = automaticControlSnapshots,
             playerIdentityStore = ServerPlayerIdentityStore(ServerHolder()),
             observerViews = object : ObserverViewRequester {
                 override fun requestInitialization(connection: ObserverConnection) {
@@ -353,7 +346,6 @@ class PlayerConnectionLifecycleServiceTest {
             memberships = memberships,
             roomSnapshotRepository = roomSnapshotRepository,
             gameSnapshotRepository = gameSnapshotRepository,
-            automaticControlSnapshots = automaticControlSnapshots,
             tableId = tableId,
             playerId = playerId,
             players = players,
@@ -386,7 +378,6 @@ class PlayerConnectionLifecycleServiceTest {
      * @property memberships 玩家唯一桌子歸屬 repository。
      * @property roomSnapshotRepository 房間快照 read-side repository，用來驗證重連是否補送快照。
      * @property gameSnapshotRepository 對局快照 read-side repository，用來驗證重連是否補送快照。
-     * @property automaticControlSnapshots 記錄重連時送出或清除的自動操作快照。
      * @property tableId 測試麻將桌 UUID。
      * @property playerId 測試玩家 UUID。
      * @property players 測試房主與測試玩家組成的固定玩家清單，供對局測試建立 [FakeTableStateFactory] 用。
@@ -403,7 +394,6 @@ class PlayerConnectionLifecycleServiceTest {
         val memberships: PlayerMembershipRepositoryImpl,
         val roomSnapshotRepository: FakeRoomSnapshotRepository,
         val gameSnapshotRepository: FakeGameSnapshotRepository,
-        val automaticControlSnapshots: RecordingAutomaticControlSnapshotSender,
         val tableId: Uuid,
         val playerId: Uuid,
         val players: List<MahjongPlayer>,
@@ -412,29 +402,4 @@ class PlayerConnectionLifecycleServiceTest {
         val connections: ObserverConnectionRegistry,
         val timeoutScope: SessionBackgroundScope,
     )
-
-    /** 記錄重連流程要求送出或清除的個人自動操作快照。 */
-    private class RecordingAutomaticControlSnapshotSender : AutomaticControlSnapshotSender {
-        /** 已記錄送出的對局與玩家快照要求。 */
-        val sentSnapshots = mutableListOf<Pair<Uuid, Uuid>>()
-
-        /** 已記錄清除自動操作狀態的玩家。 */
-        val clearedPlayerIds = mutableListOf<Uuid>()
-
-        override suspend fun send(gameId: Uuid, playerId: Uuid) {
-            sentSnapshots += gameId to playerId
-        }
-
-        override fun clear(playerId: Uuid) {
-            clearedPlayerIds += playerId
-        }
-
-        override suspend fun sendTo(reply: PlayerReplyTarget, gameId: Uuid) {
-            sentSnapshots += gameId to reply.playerId
-        }
-
-        override suspend fun clearFor(reply: PlayerReplyTarget) {
-            clearedPlayerIds += reply.playerId
-        }
-    }
 }

@@ -5,9 +5,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -19,15 +22,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.NoTimerSampleSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ZeroMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.promptlessDecisionProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -224,6 +232,22 @@ class TableStateDeliveryTest {
         assertEquals(listOf("marker"), sent)
         assertEquals(setOf(connection), fixture.delivery.takeRecordedRecipients(ticket))
         assertEquals(emptySet(), fixture.delivery.takeRecordedRecipients(ticket))
+    }
+
+    /** 玩家離線時立即捨棄那條連線的收件記錄，其他連線的記錄保留。 */
+    @Test
+    fun `a disconnected connection is dropped from the recorded recipients`() = runTest {
+        val fixture = Fixture(this)
+        val ticket = fixture.capture()
+        val leaving = fixture.connect(Uuid.random())
+        val staying = fixture.connect(Uuid.random())
+        assertTrue(fixture.delivery.sendRecorded(ticket, leaving) {})
+        assertTrue(fixture.delivery.sendRecorded(ticket, staying) {})
+
+        fixture.delivery.forgetConnectionOf(leaving.listener.player)
+        assertTrue(fixture.delivery.beginRemoval(ticket))
+
+        assertEquals(setOf(staying), fixture.delivery.takeRecordedRecipients(ticket))
     }
 
     /** 位置條目修正後，舊條目的收件記錄留給同桌新條目的移除，不論新條目之後有沒有再送過內容。 */
@@ -423,6 +447,9 @@ class TableStateDeliveryTest {
         val replicator = ObserverViewReplicator(
             store = store,
             projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            decisionProjector = promptlessDecisionProjector(),
+            timerSource = NoTimerSampleSource(),
+            clock = ZeroMonotonicClock,
             audience = EmptyObserverAudienceSource(connections),
             sender = sender,
         )
@@ -497,6 +524,9 @@ class TableStateDeliveryTest {
         val replicator = ObserverViewReplicator(
             store = AuthoritativeStateStore(),
             projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            decisionProjector = promptlessDecisionProjector(),
+            timerSource = NoTimerSampleSource(),
+            clock = ZeroMonotonicClock,
             audience = EmptyObserverAudienceSource(connections),
             sender = sender,
         )
@@ -545,6 +575,9 @@ class TableStateDeliveryTest {
         val replicator = ObserverViewReplicator(
             store = AuthoritativeStateStore(),
             projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            decisionProjector = promptlessDecisionProjector(),
+            timerSource = NoTimerSampleSource(),
+            clock = ZeroMonotonicClock,
             audience = EmptyObserverAudienceSource(connections),
             sender = sender,
         )
@@ -576,6 +609,132 @@ class TableStateDeliveryTest {
 
         assertEquals(listOf<Pair<Uuid, ObserverConnection>>(tableId to recorded), sender.invalidated)
         assertEquals(listOf("old", "removed"), sender.queued.map { it.first })
+    }
+
+    /** 另一輪同步先取出移除通知時，通知者自己的那一輪沒有可交付的內容；票據仍保留到那一輪交付完成。 */
+    @Test
+    fun `the removal ticket waits for a round that claimed the notice first`() = runTest {
+        val fixture = RemovalFixture(this)
+        val notification = fixture.beginRemovalOfRecordedTable()
+
+        fixture.notifier.completeRemoval(notification, removedPlayerIds = emptySet())
+        // 這一輪立即取出通知，在主執行緒上排在通知者那一輪之後才交付。
+        val claimedFirst = async(start = CoroutineStart.UNDISPATCHED) { fixture.replicator.replicate() }
+        advanceUntilIdle()
+        claimedFirst.await()
+        fixture.scope.cancel()
+
+        assertEquals(listOf<Pair<Uuid, ObserverConnection>>(fixture.tableId to fixture.recorded), fixture.sender.invalidated)
+        assertNull(fixture.delivery.removalTicket(fixture.tableId, notification.ticket.requestId))
+    }
+
+    /** 通知者那一輪交付失敗時保留票據，等一段時間後自己以原票據重新送出移除通知。 */
+    @Test
+    fun `a failed removal round keeps the ticket and the notifier retries it later`() = runTest {
+        val fixture = RemovalFixture(this)
+        val notification = fixture.beginRemovalOfRecordedTable()
+        fixture.sender.failNextInvalidation = true
+
+        fixture.notifier.completeRemoval(notification, removedPlayerIds = emptySet())
+        runCurrent()
+        assertEquals(emptyList(), fixture.sender.invalidated)
+        assertNotNull(fixture.delivery.removalTicket(fixture.tableId, notification.ticket.requestId))
+        advanceUntilIdle()
+        fixture.scope.cancel()
+
+        assertEquals(listOf<Pair<Uuid, ObserverConnection>>(fixture.tableId to fixture.recorded), fixture.sender.invalidated)
+        assertNull(fixture.delivery.removalTicket(fixture.tableId, notification.ticket.requestId))
+    }
+
+    /** 取出通知的另一輪被取消（例如關服時取消背景工作）時，通知者自己重新交付，不必等其他輪。 */
+    @Test
+    fun `the notifier delivers a removal that a cancelled round claimed`() = runTest {
+        val fixture = RemovalFixture(this)
+        val notification = fixture.beginRemovalOfRecordedTable()
+        val otherTableId = Uuid.random().also(fixture.environment::addTable)
+        // 替身只有一個權威來源旗標；另一張桌子只用來佔住交付鎖，移除的桌子仍沒有權威來源。
+        fixture.environment.sourceExists = false
+        val otherTicket = fixture.delivery.capture(otherTableId) ?: error("table ticket missing")
+        val releaseDeliveryLock = CompletableDeferred<Unit>()
+        val holder = async {
+            fixture.delivery.prepareAndSend(ticket = otherTicket, prepare = { releaseDeliveryLock.await() }, send = {})
+        }
+        runCurrent()
+
+        fixture.notifier.completeRemoval(notification, removedPlayerIds = emptySet())
+        val background = launch(start = CoroutineStart.UNDISPATCHED) { fixture.replicator.replicate() }
+        runCurrent()
+        background.cancel()
+        runCurrent()
+        releaseDeliveryLock.complete(Unit)
+        advanceUntilIdle()
+        holder.await()
+        fixture.scope.cancel()
+
+        assertEquals(listOf<Pair<Uuid, ObserverConnection>>(fixture.tableId to fixture.recorded), fixture.sender.invalidated)
+        assertNull(fixture.delivery.removalTicket(fixture.tableId, notification.ticket.requestId))
+    }
+
+    /**
+     * 移除通知測試的環境：一張桌子、一位收過桌級資料的玩家、真實的同步與通知者。
+     *
+     * @property testScope 控制交付排程的測試作用域。
+     */
+    private class RemovalFixture(private val testScope: TestScope) {
+        /** 主執行緒排程。 */
+        val dispatchers = TestDispatchers(testScope)
+
+        /** 桌子來源。 */
+        val environment = FakeTableStateDeliveryEnvironment().also { it.sourceExists = false }
+
+        /** 要移除的桌子。 */
+        val tableId = Uuid.random().also(environment::addTable)
+
+        /** 玩家目前的連線。 */
+        val connections = ObserverConnectionRegistry()
+
+        /** 收過這張桌子桌級資料的連線。 */
+        val recorded = connectObserver(connections, Uuid.random())
+
+        /** 桌況交付。 */
+        val delivery = TableStateDelivery(dispatchers, environment, connections)
+
+        /** 記錄移除通知的送出器。 */
+        val sender = RecordingObserverViewSender(delivery)
+
+        /** 觀察者同步。 */
+        val replicator = ObserverViewReplicator(
+            store = AuthoritativeStateStore(),
+            projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            decisionProjector = promptlessDecisionProjector(),
+            timerSource = NoTimerSampleSource(),
+            clock = ZeroMonotonicClock,
+            audience = EmptyObserverAudienceSource(connections),
+            sender = sender,
+        )
+
+        /** 通知者的工作作用域。 */
+        val scope = AppCoroutineScopeImpl(dispatchers)
+
+        /** 受測的通知者。 */
+        val notifier = BroadcastTableRemovalNotifier(
+            delivery = delivery,
+            environment = environment,
+            replicator = replicator,
+            connections = connections,
+            holders = TableInteractionHolders(ServerHolder(), connections, delivery),
+            scope = scope,
+            dispatchers = dispatchers,
+        )
+
+        /** 捕捉通知、讓 [recorded] 收過一次桌級資料，再開始移除並清掉桌子來源。 */
+        suspend fun beginRemovalOfRecordedTable(): TableRemovalNotification {
+            val notification = testScope.async { notifier.capture(tableId) }.also { testScope.advanceUntilIdle() }.await() ?: error("notification missing")
+            assertTrue(delivery.sendRecorded(notification.ticket, recorded) {})
+            assertTrue(notifier.beginRemoval(notification))
+            environment.removeTable(tableId)
+            return notification
+        }
     }
 
     /**
@@ -638,14 +797,31 @@ class TableStateDeliveryTest {
         /** 已交付的場地與連線。 */
         val invalidated = mutableListOf<Pair<Uuid, ObserverConnection>>()
 
+        /** 下一次交付移除通知時丟出例外。 */
+        var failNextInvalidation = false
+
         /** 依排入順序記錄的封包種類與收件連線，包含測試自行排入的舊通道內容。 */
         val queued = mutableListOf<Pair<String, ObserverConnection>>()
 
         override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean = true
 
-        override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, view: ObserverView, source: Any?): Boolean = true
+        override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean = true
+
+        override fun captureSource(venueId: Uuid): ObserverVenueSource? = delivery.capture(venueId)
+
+        override fun sendDecision(
+            connection: ObserverConnection,
+            venueId: Uuid,
+            epoch: Long,
+            decision: ObserverDecisionDelivery,
+            source: ObserverVenueSource,
+        ): Boolean = true
 
         override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean {
+            if (failNextInvalidation) {
+                failNextInvalidation = false
+                throw IllegalStateException("invalidation")
+            }
             val ticket = delivery.removalTicket(venueId, requestId) ?: return false
             return delivery.sendRemoval(ticket) {
                 (connections + delivery.takeRecordedRecipients(ticket)).forEach { connection ->

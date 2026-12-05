@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncReplyDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
@@ -22,7 +23,8 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerUpdatePayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload
@@ -32,7 +34,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableRemovedPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderPayloadDto
-import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 
 /** `mahjongcraft:` 命名空間下實際使用的命令、事件更新與主動快照同步頻道。 */
@@ -184,13 +185,16 @@ object MahjongChannels {
     /** 自動操作更新等不到回覆時，要求伺服器重新送出本人目前的自動操作狀態。 */
     val requestAutomaticControlSnapshot = C2SChannel(
         id = "request_automatic_control_snapshot",
-        serializer = Unit.serializer(),
+        serializer = AutomaticControlResyncRequestDto.serializer(),
         rateLimit = C2SRateLimits.snapshotRequest,
-        maxPayloadBytes = C2SRateLimits.SIGNAL_BYTES,
+        maxPayloadBytes = C2SRateLimits.AUTOMATIC_CONTROL_RESYNC_BYTES,
     )
 
-    /** 同步目前決策階段的倒數與操作提示。 */
-    val decisionTimerUpdate = S2CChannel("decision_timer_update", DecisionTimerUpdatePayloadDto.serializer())
+    /** 同步一張桌子目前決策階段的倒數與操作提示。與觀察者視圖使用同一組同步輪次。 */
+    val observerDecision = S2CChannel("observer_decision", ObserverDecisionPayloadDto.serializer())
+
+    /** 開發用：不經對局，直接在客戶端顯示固定的決策提示。 */
+    val decisionPreview = S2CChannel("decision_preview", DecisionPreviewPayloadDto.serializer())
 
     /** 回覆玩家送出的操作選擇是否被伺服器接受。 */
     val decisionSubmissionResult = S2CChannel("decision_submission_result", PlayerDecisionSubmissionResultDto.serializer())
@@ -225,9 +229,9 @@ object MahjongChannels {
         serializer = AutomaticControlUpdateResultDto.serializer(),
     )
 
-    /** 同步目前自動操作集合。`null` 表示清除。 */
-    val automaticControlSnapshot = S2CChannel(
-        id = "automatic_control_snapshot",
-        serializer = AutomaticControlSnapshotDto.serializer().nullable,
+    /** 回覆自動操作的重新同步請求。 */
+    val automaticControlResyncReply = S2CChannel(
+        id = "automatic_control_resync_reply",
+        serializer = AutomaticControlResyncReplyDto.serializer(),
     )
 }

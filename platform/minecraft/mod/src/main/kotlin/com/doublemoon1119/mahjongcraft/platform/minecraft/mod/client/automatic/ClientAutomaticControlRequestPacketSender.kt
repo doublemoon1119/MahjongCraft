@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -18,7 +19,7 @@ class ClientAutomaticControlRequestPacketSender(
     }
 
     /** 送出重新同步自動操作狀態的要求。 */
-    override fun requestSnapshot() {
-        MahjongChannels.requestAutomaticControlSnapshot.sendToServer(json, Unit)
+    override fun requestResync(request: AutomaticControlResyncRequestDto) {
+        MahjongChannels.requestAutomaticControlSnapshot.sendToServer(json, request)
     }
 }

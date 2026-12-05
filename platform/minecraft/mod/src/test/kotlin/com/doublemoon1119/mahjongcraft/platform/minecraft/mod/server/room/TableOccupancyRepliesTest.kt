@@ -6,9 +6,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
@@ -25,8 +28,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTrans
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.NoTimerSampleSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ZeroMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.promptlessDecisionProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
@@ -86,7 +92,10 @@ class TableOccupancyRepliesTest {
     /** 受測的同步。可見範圍只有互動記錄；看得到的桌子一律投影成同一份視圖，只用來確認送出順序。 */
     private val replicator = ObserverViewReplicator(
         store = store,
-        projector = { _, _, _, role -> if (role == ObserverRole.NONE) ObserverView.HIDDEN else ObserverView(base = ObserverBase.Vacant) },
+        projector = { _, _, _, role -> if (role == ObserverRole.NONE) ObserverView.HIDDEN else ObserverView(base = ObserverBase.Vacant, automaticControl = null) },
+        decisionProjector = promptlessDecisionProjector(),
+        timerSource = NoTimerSampleSource(),
+        clock = ZeroMonotonicClock,
         audience = HolderAudience(),
         sender = RecordingViewSender(),
     )
@@ -265,10 +274,20 @@ class TableOccupancyRepliesTest {
     private inner class RecordingViewSender : ObserverViewSender {
         override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean = true
 
-        override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, view: ObserverView, source: Any?): Boolean {
+        override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean {
             events += "view"
             return true
         }
+
+        override fun captureSource(venueId: Uuid): ObserverVenueSource = object : ObserverVenueSource {}
+
+        override fun sendDecision(
+            connection: ObserverConnection,
+            venueId: Uuid,
+            epoch: Long,
+            decision: ObserverDecisionDelivery,
+            source: ObserverVenueSource,
+        ): Boolean = true
 
         override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean = true
     }

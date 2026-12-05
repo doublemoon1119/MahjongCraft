@@ -11,8 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdate
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
@@ -45,7 +43,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
@@ -79,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundCon
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
@@ -215,8 +213,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             )
             val clock = MonotonicClockImpl()
             val timers = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
-            val timerSync = DecisionTimerSynchronizationService(timers, gameRepository, NoOpTimerUpdates())
-            val availability = GameDecisionAvailabilityService(busy, timers, timerSync)
+            val availability = GameDecisionAvailabilityService(busy, timers, NoOpVenueSynchronizer())
             val abort = AbortGameUseCase(
                 store = store,
                 gameSnapshots = gameSnapshots,
@@ -553,10 +550,13 @@ private class NoOpBusyGate : GamePresentationBusyGate {
     override fun isBusy(gameId: Uuid) = false
 }
 
-/** 丟棄計時器更新的無頭 adapter。 */
-private class NoOpTimerUpdates : DecisionTimerUpdatePublisher {
-    /** 丟棄計時器更新。 */
-    override suspend fun publish(targetPlayerId: Uuid, update: DecisionTimerUpdate) = Unit
+/** 沒有觀察者連線的無頭同步。 */
+private class NoOpVenueSynchronizer : ObserverVenueSynchronizer {
+    /** 沒有觀察者，不需要同步。 */
+    override suspend fun synchronize(venueId: Uuid, correctDecision: Boolean) = Unit
+
+    /** 沒有觀察者，不需要校正。 */
+    override suspend fun correctAll() = Unit
 }
 
 /**

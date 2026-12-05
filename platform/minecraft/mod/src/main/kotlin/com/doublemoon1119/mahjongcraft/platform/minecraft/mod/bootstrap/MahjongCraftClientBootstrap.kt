@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDomain
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
@@ -17,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ClientSessionLifecycleOwner
@@ -116,6 +119,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
 import net.minecraft.client.Minecraft
 import org.koin.core.Koin
+import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -301,16 +305,33 @@ class MahjongCraftClientBootstrap(
             }
         }
         MahjongChannels.beginEpoch.registerClientReceiver(json) { payload ->
-            stateStore.beginEpoch(payload.epoch).forEach { tableId ->
-                characterState.remove(tableId)
-                automaticControlUpdateCoordinator.clearTable(tableId)
-            }
+            if (stateStore.beginEpoch(payload.epoch) == null) return@registerClientReceiver
+            characterState.clear()
+            automaticControlUpdateCoordinator.clear()
+            decisionTimerStore.clear()
+            decisionPromptStore.clear()
+            decisionHudController.clear()
         }
         MahjongChannels.observerView.registerClientReceiver(json) { payload ->
             if (!stateStore.apply(payload)) return@registerClientReceiver
             val tableId = parseCanonicalUuid(payload.venueId)
             if (payload.base == ObserverBaseDto.Hidden || payload.base == ObserverBaseDto.Vacant) characterState.remove(tableId)
-            if (payload.base !is ObserverBaseDto.Game) automaticControlUpdateCoordinator.clearTable(tableId)
+            when (val automaticControl = payload.automaticControl) {
+                null -> Unit
+                ObserverAutomaticControlDto.None -> automaticControlUpdateCoordinator.clearTable(tableId)
+                is ObserverAutomaticControlDto.Active -> automaticControlUpdateCoordinator.applyViewSnapshot(automaticControl.snapshot)
+            }
+        }
+        MahjongChannels.observerDecision.registerClientReceiver(json) { payload ->
+            if (payload.epoch != stateStore.currentEpoch) return@registerClientReceiver
+            val tableId = parseCanonicalUuid(payload.venueId)
+            when (val decision = payload.decision) {
+                ObserverDecisionDto.None -> {
+                    decisionTimerStore.stop(tableId)
+                    decisionPromptStore.stop(tableId)
+                }
+                is ObserverDecisionDto.Active -> applyDecisionStatus(decisionTimerStore, decisionPromptStore, tableId, decision.status)
+            }
         }
         MahjongChannels.gameUpdate.registerClientReceiver(json) { payload ->
             val gameId = parseCanonicalUuid(payload.gameId)
@@ -385,12 +406,8 @@ class MahjongCraftClientBootstrap(
             }
         }
         MahjongChannels.privateHandOrder.registerClientReceiver(json, handTileLayoutController::receive)
-        MahjongChannels.automaticControlSnapshot.registerClientReceiver(json) { snapshot ->
-            if (snapshot == null) {
-                automaticControlUpdateCoordinator.clear()
-            } else {
-                automaticControlUpdateCoordinator.applySnapshot(snapshot)
-            }
+        MahjongChannels.automaticControlResyncReply.registerClientReceiver(json) { reply ->
+            automaticControlUpdateCoordinator.applyResyncReply(reply)
         }
         MahjongChannels.automaticControlUpdateResult.registerClientReceiver(
             json = json,
@@ -451,20 +468,14 @@ class MahjongCraftClientBootstrap(
                 handTileLayoutController = handTileLayoutController,
             )
         }
-        MahjongChannels.decisionTimerUpdate.registerClientReceiver(json) { payload ->
-            val gameId = parseCanonicalUuid(payload.gameId)
+        MahjongChannels.decisionPreview.registerClientReceiver(json) { payload ->
+            val previewId = parseCanonicalUuid(payload.previewId)
             val status = payload.status
             if (status == null) {
-                decisionTimerStore.stop(gameId)
-                decisionPromptStore.stop(gameId)
+                decisionTimerStore.stop(previewId)
+                decisionPromptStore.stop(previewId)
             } else {
-                decisionTimerStore.apply(
-                    gameId = gameId,
-                    phase = status.phase.toDomain(),
-                    baseRemaining = status.baseRemaining,
-                    reserveRemaining = status.reserveRemaining,
-                )
-                decisionPromptStore.apply(gameId, status.prompt)
+                applyDecisionStatus(decisionTimerStore, decisionPromptStore, previewId, status)
             }
         }
         MahjongChannels.decisionSubmissionResult.registerClientReceiver(json, decisionHudController::handleSubmissionResult)
@@ -478,6 +489,29 @@ class MahjongCraftClientBootstrap(
         events.onClientDisconnect {
             sessionLifecycle.endSession()
         }
+    }
+
+    /**
+     * 以伺服器送來的決策狀態更新一個場地的倒數與提示。
+     *
+     * @param timerStore 倒數狀態儲存。
+     * @param promptStore 決策提示儲存。
+     * @param venueId 狀態所屬的場地。
+     * @param status 送出當下的剩餘時間與提示。
+     */
+    private fun applyDecisionStatus(
+        timerStore: ClientDecisionTimerStateStore,
+        promptStore: ClientDecisionPromptStore,
+        venueId: Uuid,
+        status: DecisionTimerStatusDto,
+    ) {
+        timerStore.apply(
+            gameId = venueId,
+            phase = status.phase.toDomain(),
+            baseRemaining = status.baseRemaining,
+            reserveRemaining = status.reserveRemaining,
+        )
+        promptStore.apply(venueId, status.prompt)
     }
 
     /**

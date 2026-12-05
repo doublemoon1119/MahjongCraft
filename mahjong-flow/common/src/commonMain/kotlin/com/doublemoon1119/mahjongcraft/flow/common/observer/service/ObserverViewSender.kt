@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.flow.common.observer.service
 
-import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import kotlin.uuid.Uuid
 
 /**
  * 把觀察者視圖送到客戶端連線。
  *
- * 由平台層實作，只負責資料同步，不攜帶動作語意。[beginEpoch] 與 [send] 在平台主執行緒呼叫，不得掛起，
+ * 由平台層實作，只負責資料同步，不攜帶動作語意。除了 [invalidateVenue]，所有方法都在平台主執行緒呼叫，不得掛起，
  * 呼叫端在同一段不中斷的工作中完成授權檢查與送出。
  */
 interface ObserverViewSender {
@@ -25,12 +27,33 @@ interface ObserverViewSender {
      * @param connection 收件連線。
      * @param venueId 場地。
      * @param epoch 收件連線目前的同步輪次。
-     * @param view 要整份替換的視圖。
-     * @param source 算出 [view] 時場地的權威對局或房間，兩者都不存在時為 `null`。平台以物件身分確認一起送出的附帶資料
+     * @param update 要替換的元件。
+     * @param source 算出視圖時場地的權威對局或房間，兩者都不存在時為 `null`。平台以物件身分確認一起送出的附帶資料
      *   （例如角色外觀）也是依同一份內容產生的。
      * @return 已送出時為 true。連線已不是玩家目前的連線，平台判定場地來源已失效，或附帶資料與 [source] 不一致時為 false。
+     *   只送 [ObserverBase.Hidden] 時不需要場地來源。
      */
-    fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, view: ObserverView, source: Any?): Boolean
+    fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean
+
+    /**
+     * 捕捉場地目前的來源，供之後的 [sendDecision] 確認來源沒有換過。
+     *
+     * @param venueId 場地。
+     * @return 目前的來源。場地沒有來源或已開始移除時為 `null`。
+     */
+    fun captureSource(venueId: Uuid): ObserverVenueSource?
+
+    /**
+     * 送出一個場地的決策元件。
+     *
+     * @param connection 收件連線。
+     * @param venueId 場地。
+     * @param epoch 收件連線目前的同步輪次。
+     * @param decision 要替換的決策元件。
+     * @param source 算出 [decision] 之前以 [captureSource] 捕捉的來源。
+     * @return 已送出時為 true。連線已不是玩家目前的連線，或 [source] 已不是場地目前的來源時為 false。
+     */
+    fun sendDecision(connection: ObserverConnection, venueId: Uuid, epoch: Long, decision: ObserverDecisionDelivery, source: ObserverVenueSource): Boolean
 
     /**
      * 通知一批連線指定場地已經不再提供原本的狀態，例如物理場地已移除。

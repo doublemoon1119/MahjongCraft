@@ -7,7 +7,7 @@ import kotlin.uuid.Uuid
 
 /** 驗證決策計時排程每個 tick 的接線：busy 與推進中略過、逾時去重、全域處理的順序與頻率。 */
 class DecisionTickProcessorTest {
-    /** 全域處理先暫停所有 busy 桌、再判定逾時，請求推進輪到的對局後最後同步倒數。請求不等待推進完成。 */
+    /** 全域處理先暫停所有 busy 桌、再判定逾時，請求推進輪到的對局後最後校正倒數。請求不等待推進完成。 */
     @Test
     fun `global work wraps the advance requests in order`() = runBlocking {
         val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
@@ -16,7 +16,7 @@ class DecisionTickProcessorTest {
         fixture.tick()
 
         assertEquals(
-            expected = listOf("reconcile $first", "reconcile $second", "timeouts", "request $first", "request $second", "synchronize"),
+            expected = listOf("reconcile $first", "reconcile $second", "timeouts", "request $first", "request $second", "correct"),
             actual = fixture.events,
         )
     }
@@ -57,6 +57,21 @@ class DecisionTickProcessorTest {
         assertEquals(listOf("request $other"), fixture.requests())
     }
 
+    /** 逾時被認領的對局在請求推進其他對局之前先同步，讓客戶端立即收到新的決策狀態。 */
+    @Test
+    fun `games with claimed timeouts are synchronized right after the claim`() = runBlocking {
+        val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
+        val (timedOut, other) = fixture.games
+        fixture.timedOut += timedOut
+
+        fixture.tick()
+
+        assertEquals(
+            expected = listOf("reconcile $timedOut", "reconcile $other", "timeouts", "synchronize $timedOut", "request $other", "correct"),
+            actual = fixture.events,
+        )
+    }
+
     /** 一個週期內全域處理只做一次，每局只請求一次，請求分散在不同 tick。 */
     @Test
     fun `global work runs once per cycle while games are requested on their own ticks`() = runBlocking {
@@ -65,11 +80,11 @@ class DecisionTickProcessorTest {
         val requestsPerTick = List(20) {
             fixture.events.clear()
             fixture.tick()
-            fixture.requests().size to fixture.events.count { it == "synchronize" }
+            fixture.requests().size to fixture.events.count { it == "correct" }
         }
 
         assertEquals(listOf(1, 1), requestsPerTick.map { it.first }.filter { it > 0 }, "Each game is requested once, on its own tick.")
-        assertEquals(1, requestsPerTick.sumOf { it.second }, "Timers are synchronized once per cycle.")
+        assertEquals(1, requestsPerTick.sumOf { it.second }, "Timers are corrected once per cycle.")
     }
 
     /** 記錄每個呼叫的假資料。 */
@@ -87,10 +102,11 @@ class DecisionTickProcessorTest {
                 events += "timeouts"
                 timedOut.toList()
             },
+            synchronize = { gameId -> events += "synchronize $gameId" },
             isBusy = { gameId -> gameId in busy },
             isAdvancing = { gameId -> gameId in advancing },
             requestAdvance = { gameId -> events += "request $gameId" },
-            synchronizeAll = { events += "synchronize" },
+            correctAll = { events += "correct" },
         )
 
         /** 前進一個 tick 並執行這個 tick 的處理。 */

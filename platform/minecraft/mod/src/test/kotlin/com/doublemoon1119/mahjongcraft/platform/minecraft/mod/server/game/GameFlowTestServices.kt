@@ -25,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConcl
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -65,7 +64,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStr
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
@@ -73,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeR
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.RuleDecisionTestUseCases
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import kotlin.test.fail
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -228,11 +227,7 @@ internal open class GameFlowTestServices(
     val decisionAvailabilityService = GameDecisionAvailabilityService(
         busyGate = observedBusyGate,
         timerManager = decisionTimerManager,
-        synchronizationService = DecisionTimerSynchronizationService(
-            timerManager = decisionTimerManager,
-            gameRepository = gameRepo,
-            publisher = FakeDecisionTimerUpdatePublisher(),
-        ),
+        synchronizer = RecordingObserverVenueSynchronizer(),
         offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
     )
     val roundConclusionClaims = RoundConclusionClaims()

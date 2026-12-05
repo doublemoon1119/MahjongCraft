@@ -64,7 +64,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
@@ -144,7 +143,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebratio
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
@@ -153,6 +151,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -229,6 +228,7 @@ class GameFlowCoordinatorTest {
      * @property aiTurnDriver 解析下一個 AI 命令的元件。
      * @property clock 可手動設定時間的測試時鐘。
      * @property decisionTimerManager 管理決策剩餘時間的元件。
+     * @property venueSynchronizer 記下決策計時校正後場地同步請求的同步服務。
      * @property decisionAvailabilityService 依呈現與在線狀態暫停或恢復決策計時的元件。
      * @property coordinator 受測流程協調器。
      */
@@ -406,14 +406,11 @@ class GameFlowCoordinatorTest {
             timerFactory = PlayerDecisionTimerFactory(clock),
             clock = clock,
         )
+        val venueSynchronizer = RecordingObserverVenueSynchronizer()
         val decisionAvailabilityService = GameDecisionAvailabilityService(
             busyGate = busyGate ?: presentationBusyGate,
             timerManager = decisionTimerManager,
-            synchronizationService = DecisionTimerSynchronizationService(
-                timerManager = decisionTimerManager,
-                gameRepository = gameRepo,
-                publisher = FakeDecisionTimerUpdatePublisher(),
-            ),
+            synchronizer = venueSynchronizer,
             offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
         )
         var abortReason: String? = null
@@ -3409,7 +3406,7 @@ class GameFlowCoordinatorTest {
     }
 
     /**
-     * 最後一次進展之後同一步還有自己的純校正（命令之後讀取時寫入）時，上限中止以校正之後的鏈尾為依據，
+     * 最後一次進展之後同一步還有自己的純校正（命令之後同步場地時寫入）時，上限中止以校正之後的鏈尾為依據，
      * 診斷附最後一次進展的決策修訂。
      */
     @Test
@@ -3423,17 +3420,17 @@ class GameFlowCoordinatorTest {
             }
         }
         val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
-        fixtures.gameRepo.afterGetGame = {
+        fixtures.venueSynchronizer.onSynchronize = {
             val current = fixtures.gameRepo.peekGame(gameId)
             if (currentCoroutineContext()[ExpectedGameScope] == null && current != null && current.decisionRevision > seeded.decisionRevision) {
-                fixtures.gameRepo.afterGetGame = null
+                fixtures.venueSynchronizer.onSynchronize = null
                 fixtures.gameRepo.updateGame(gameId) { game -> game!!.copy(offlinePauseElapsed = game.offlinePauseElapsed + 1.seconds) to Unit }
             }
         }
 
         fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 1)
 
-        assertNull(fixtures.gameRepo.afterGetGame, "The correction should have been written after the command.")
+        assertNull(fixtures.venueSynchronizer.onSynchronize, "The correction should have been written after the command.")
         assertEquals(GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, fixtures.abortReason)
         val aborted = assertNotNull(fixtures.abortedGame)
         assertEquals(assertNotNull(gameBeforeAbort), aborted)
@@ -7922,8 +7919,8 @@ class GameFlowCoordinatorTest {
 
     /** 測試使用的策略識別碼與固定訊息。 */
     private companion object {
-        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、計時校正、計時送出後的換場確認、校正後與恢復流程各一次。 */
-        const val READS_BEFORE_RESUME = 6
+        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、校正後與恢復流程各一次。 */
+        const val READS_BEFORE_RESUME = 4
 
         /** [WinBeforeDrawResolver] 成立的和牌點數。 */
         const val WIN_BEFORE_DRAW_POINTS = 8

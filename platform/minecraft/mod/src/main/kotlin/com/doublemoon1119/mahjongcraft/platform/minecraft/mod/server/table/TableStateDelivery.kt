@@ -1,12 +1,18 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import net.minecraft.server.level.ServerPlayer
 import java.util.IdentityHashMap
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -24,7 +30,7 @@ import kotlin.uuid.Uuid
  * 收件記錄以位置條目保存。客戶端以桌子識別碼存放這些資料，位置條目修正後仍留著，因此同桌已被取代的舊條目的記錄會併入
  * 新條目：新條目第一次記錄時，以及移除新條目、取出記錄時（即使新條目從未送出）。正在移除的舊條目保留自己的記錄，
  * 留給它的移除通知取出；那次通知若因同 ID 的新來源而作廢或被拒，記錄不取出，之後隨新條目的移除通知。
- * 已不是玩家目前連線的記錄在下次記錄時捨棄；換線後的新連線會重新開始同步，舊連線不需要通知。
+ * 已不是玩家目前連線的記錄在下次記錄時捨棄，玩家離線時也立即捨棄；換線後的新連線會重新開始同步，舊連線不需要通知。
  *
  * @property dispatchers 伺服器主執行緒排程器。
  * @property environment 目前有效的桌級來源。
@@ -47,6 +53,25 @@ class TableStateDelivery(
 
     /** 已開始移除的原來源。新條目即使 revision 相同也不會被舊標記阻擋。 */
     private val removals = AtomicReference<Map<Uuid, TableStateTicket>>(emptyMap())
+
+    /**
+     * 登記離線時捨棄該連線的收件記錄。
+     *
+     * @param events 登記事件用的伺服器事件來源。
+     */
+    fun registerEvents(events: ServerEvents) {
+        events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect(::forgetConnectionOf)
+    }
+
+    /**
+     * 捨棄玩家這條連線的收件記錄。離線的連線收不到之後的移除通知。
+     *
+     * @param player 離線的玩家。
+     */
+    internal fun forgetConnectionOf(player: ServerPlayer) = synchronized(gate) {
+        recipients.values.forEach { recorded -> recorded.removeAll { it.listener === player.connection } }
+        recipients.values.removeAll { it.isEmpty() }
+    }
 
     /**
      * 取得工作建立時的來源，不存取原生世界物件。
@@ -128,6 +153,19 @@ class TableStateDelivery(
     fun takeRecordedRecipients(ticket: TableStateTicket): Set<MinecraftObserverConnection> = synchronized(gate) {
         if (environment.sessionId != ticket.sessionId) return emptySet()
         mergeReplacedRecords(ticket) + recipients.remove(ticket.entry).orEmpty()
+    }
+
+    /**
+     * 放回 [takeRecordedRecipients] 取出、但移除通知沒送到的連線，留給同一張票據重試時取出。在 [sendRemoval] 的送出動作內呼叫。
+     *
+     * @param ticket 被移除的來源。
+     * @param connections 沒送到的連線。
+     */
+    fun restoreRecordedRecipients(ticket: TableStateTicket, connections: Set<MinecraftObserverConnection>) {
+        if (connections.isEmpty()) return
+        synchronized(gate) {
+            if (environment.sessionId == ticket.sessionId) recipients.getOrPut(ticket.entry) { mutableSetOf() } += connections
+        }
     }
 
     /**

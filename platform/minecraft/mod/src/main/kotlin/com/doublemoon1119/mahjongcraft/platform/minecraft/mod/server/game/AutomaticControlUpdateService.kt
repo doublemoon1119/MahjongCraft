@@ -51,6 +51,8 @@ class AutomaticControlUpdateService(
         if (!dataStatus.isMahjongAvailable) return request.result(AutomaticControlUpdateResultKindDto.UNAVAILABLE)
         val gameId = parseCanonicalUuidOrNull(request.gameId)
             ?: return request.result(AutomaticControlUpdateResultKindDto.UNAVAILABLE)
+        val matchId = parseCanonicalUuidOrNull(request.matchId)
+            ?: return request.result(AutomaticControlUpdateResultKindDto.UNAVAILABLE)
         val result = updateIsolatingFailures(
             failurePolicy = failurePolicy,
             onFailure = { throwable -> logger.error("Failed to update automatic controls for player {}", playerId, throwable) },
@@ -58,6 +60,7 @@ class AutomaticControlUpdateService(
             updateControls(
                 gameId = gameId,
                 playerId = playerId,
+                expectedMatchId = matchId,
                 expectedRevision = request.expectedRevision,
                 enabledControlIds = request.enabledControlIds,
             )

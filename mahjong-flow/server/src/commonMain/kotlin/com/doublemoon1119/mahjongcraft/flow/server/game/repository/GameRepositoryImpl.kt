@@ -48,6 +48,8 @@ class GameRepositoryImpl(
 
     override suspend fun getAllGameIds(): Set<Uuid> = store.snapshot().games.keys
 
+    override fun loadGeneration(): Long = store.published.value.loadGeneration
+
     override suspend fun getTableState(gameId: Uuid): TableState? = store.getGame(gameId)?.tableState
 
     override suspend fun setTableState(state: TableState) = expectedWrite(expectedGameScopeFor(state.id)) {

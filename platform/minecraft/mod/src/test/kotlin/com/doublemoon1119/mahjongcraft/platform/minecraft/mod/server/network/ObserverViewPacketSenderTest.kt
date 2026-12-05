@@ -2,12 +2,23 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
-import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPhaseDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
@@ -17,8 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.Readin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
@@ -39,8 +48,10 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證視圖送出器只送給玩家目前的連線、只送仍有效的桌子，並在清掉桌子內容時忘記已送過的角色資料。 */
@@ -73,9 +84,6 @@ class ObserverViewPacketSenderTest {
         analysisDtoMapper = ReadinessAnalysisDtoMapper(),
         playerIdentities = PlayerIdentitySender(ServerPlayerIdentityStore(serverHolder), serverHolder, ImmediateDispatchers, bundledNetworkJson()),
         characterSnapshots = characters,
-        automaticControlSnapshotSender = UnusedAutomaticControl,
-        replyGate = WorldRuntimeTestSupport.allocate(WorldReplyGate::class.java),
-        scope = AppCoroutineScopeImpl(ImmediateDispatchers),
         json = bundledNetworkJson(),
         networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
     )
@@ -108,7 +116,7 @@ class ObserverViewPacketSenderTest {
         join()
 
         assertFalse(sender.beginEpoch(old, epoch = 3L))
-        assertFalse(sender.send(old, tableId, epoch = 3L, view = ObserverView(ObserverBase.Vacant), source = null))
+        assertFalse(sender.send(old, tableId, epoch = 3L, update = full(ObserverView(ObserverBase.Vacant, automaticControl = null)), source = null))
         assertTrue(transport.sent.isEmpty())
     }
 
@@ -116,8 +124,8 @@ class ObserverViewPacketSenderTest {
     fun `an empty table view forgets the table's characters so they are sent again later`() {
         val connection = join()
 
-        assertTrue(sender.send(connection, tableId, epoch = 3L, view = ObserverView(ObserverBase.Vacant), source = null))
-        assertTrue(sender.send(connection, tableId, epoch = 3L, view = ObserverView.HIDDEN, source = null))
+        assertTrue(sender.send(connection, tableId, epoch = 3L, update = full(ObserverView(ObserverBase.Vacant, automaticControl = null)), source = null))
+        assertTrue(sender.send(connection, tableId, epoch = 3L, update = full(ObserverView.HIDDEN), source = null))
 
         assertEquals(List(2) { connection.player() to MahjongChannels.observerView.channelId }, transport.sent)
         assertEquals(List(2) { connection.player() to tableId }, characters.forgotten)
@@ -128,8 +136,8 @@ class ObserverViewPacketSenderTest {
         val connection = join()
         environment.removeTable(tableId)
 
-        assertFalse(sender.send(connection, tableId, epoch = 3L, view = ObserverView(ObserverBase.Vacant), source = null))
-        assertTrue(sender.send(connection, tableId, epoch = 3L, view = ObserverView.HIDDEN, source = null))
+        assertFalse(sender.send(connection, tableId, epoch = 3L, update = full(ObserverView(ObserverBase.Vacant, automaticControl = null)), source = null))
+        assertTrue(sender.send(connection, tableId, epoch = 3L, update = full(ObserverView.HIDDEN), source = null))
 
         assertEquals(listOf(connection.player() to MahjongChannels.observerView.channelId), transport.sent)
     }
@@ -212,11 +220,89 @@ class ObserverViewPacketSenderTest {
         assertEquals(listOf(recipient.player() to MahjongChannels.tableRemoved.channelId), transport.sent)
     }
 
+    @Test
+    fun `an automatic control update alone carries no table content and keeps the characters`() {
+        val connection = join()
+        val snapshot = PlayerAutomaticControlSnapshot(
+            gameId = tableId,
+            matchId = Uuid.random(),
+            ruleModuleId = "mahjongcraft:riichi",
+            revision = 2L,
+            supportedControlIds = setOf("mahjongcraft:auto_win"),
+            enabledControlIds = emptySet(),
+        )
+        val view = ObserverView(ObserverBase.Vacant, automaticControl = snapshot)
+
+        assertTrue(sender.send(connection, tableId, epoch = 3L, update = ObserverViewUpdate(view, includesBase = false, includesAutomaticControl = true), source = null))
+
+        val payload = bundledNetworkJson().decodeFromString(ObserverViewPayloadDto.serializer(), transport.payloads.single())
+        assertEquals(ObserverViewPayloadDto(tableId.toString(), 3L, base = null, automaticControl = ObserverAutomaticControlDto.Active(snapshot.toDto())), payload)
+        assertEquals(emptyList(), characters.forgotten)
+    }
+
+    @Test
+    fun `a decision is sent with its source and its recipient receives the later removal`() {
+        val connection = join()
+        val source = sender.captureSource(tableId) ?: error("table ticket missing")
+        val remaining = DecisionTimeStatus(baseRemaining = 4.seconds, reserveRemaining = 20.seconds, isTimedOut = false)
+
+        assertTrue(sender.sendDecision(connection, tableId, epoch = 3L, decision = ObserverDecisionDelivery.Active(PlayerDecisionPhase.OWN_TURN, remaining, prompt = null), source = source))
+
+        val payload = bundledNetworkJson().decodeFromString(ObserverDecisionPayloadDto.serializer(), transport.payloads.single())
+        val expected = ObserverDecisionDto.Active(DecisionTimerStatusDto(PlayerDecisionPhaseDto.OWN_TURN, 4.seconds, 20.seconds, prompt = null))
+        assertEquals(ObserverDecisionPayloadDto(tableId.toString(), 3L, expected), payload)
+        val ticket = delivery.capture(tableId) ?: error("table ticket missing")
+        assertTrue(delivery.beginRemoval(ticket))
+        environment.removeTable(tableId)
+        assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, ticket.requestId) })
+        assertEquals(
+            expected = listOf(MahjongChannels.observerDecision.channelId, MahjongChannels.tableRemoved.channelId).map { connection.player() to it },
+            actual = transport.sent,
+        )
+    }
+
+    @Test
+    fun `a removal that fails before a recorded recipient reaches it on the retry`() {
+        val recorded = join()
+        val captured = join(Uuid.random())
+        val source = sender.captureSource(tableId) ?: error("table ticket missing")
+        assertTrue(sender.sendDecision(recorded, tableId, epoch = 3L, decision = ObserverDecisionDelivery.None, source = source))
+        val ticket = delivery.capture(tableId) ?: error("table ticket missing")
+        assertTrue(delivery.beginRemoval(ticket))
+        environment.removeTable(tableId)
+        transport.sent.clear()
+        transport.failNextTo = captured.player()
+
+        assertFailsWith<IllegalStateException> { runBlocking { sender.invalidateVenue(setOf(captured), tableId, ticket.requestId) } }
+        assertTrue(runBlocking { sender.invalidateVenue(setOf(captured), tableId, ticket.requestId) })
+
+        // 測試用玩家的實體編號相同，以身分比較收件者。
+        val removedTo = transport.sent.filter { it.second == MahjongChannels.tableRemoved.channelId }.map { it.first }
+        assertEquals(listOf(true, true), listOf(captured, recorded).map { connection -> removedTo.any { it === connection.player() } })
+    }
+
+    @Test
+    fun `a decision for a replaced source or connection is not sent`() {
+        val old = join()
+        val stale = sender.captureSource(tableId) ?: error("table ticket missing")
+        environment.removeTable(tableId)
+        environment.addTable(tableId)
+        val current = join()
+
+        assertFalse(sender.sendDecision(current, tableId, epoch = 3L, decision = ObserverDecisionDelivery.None, source = stale))
+        val fresh = sender.captureSource(tableId) ?: error("table ticket missing")
+        assertFalse(sender.sendDecision(old, tableId, epoch = 3L, decision = ObserverDecisionDelivery.None, source = fresh))
+        assertTrue(transport.sent.isEmpty())
+    }
+
+    /** 送出全部元件的視圖。 */
+    private fun full(view: ObserverView): ObserverViewUpdate = ObserverViewUpdate(view, includesBase = true, includesAutomaticControl = true)
+
     /** 讓玩家以新的連線加入，取代先前的連線。 */
-    private fun join(): MinecraftObserverConnection {
-        val player = WorldRuntimeTestSupport.player(playerId, server)
+    private fun join(id: Uuid = playerId): MinecraftObserverConnection {
+        val player = WorldRuntimeTestSupport.player(id, server)
         val listener = WorldRuntimeTestSupport.connect(player, server)
-        return MinecraftObserverConnection(listener, playerId).also(connections::connect)
+        return MinecraftObserverConnection(listener, id).also(connections::connect)
     }
 
     /** 連線建立時的玩家。 */
@@ -241,17 +327,6 @@ class ObserverViewPacketSenderTest {
         }
     }
 
-    /** 這些測試不送對局視圖，因此不會用到自動操作。 */
-    private object UnusedAutomaticControl : AutomaticControlSnapshotSender {
-        override suspend fun send(gameId: Uuid, playerId: Uuid) = error("Not used in these tests")
-
-        override fun clear(playerId: Uuid) = error("Not used in these tests")
-
-        override suspend fun sendTo(reply: PlayerReplyTarget, gameId: Uuid) = error("Not used in these tests")
-
-        override suspend fun clearFor(reply: PlayerReplyTarget) = error("Not used in these tests")
-    }
-
     /** 在呼叫端直接執行的排程器。 */
     private object ImmediateDispatchers : CoroutineDispatchers {
         override val default: CoroutineDispatcher = Dispatchers.Unconfined
@@ -266,10 +341,21 @@ class ObserverViewPacketSenderTest {
         /** 依送出順序記錄的收件玩家與頻道。 */
         val sent = mutableListOf<Pair<ServerPlayer, ResourceLocation>>()
 
+        /** 依送出順序記錄的封包內容。 */
+        val payloads = mutableListOf<String>()
+
+        /** 下一次送給這位玩家時丟出例外。 */
+        var failNextTo: ServerPlayer? = null
+
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
         override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+            if (failNextTo === player) {
+                failNextTo = null
+                throw IllegalStateException("send")
+            }
             sent += player to channelId
+            payloads += buf.readUtf()
         }
 
         override fun registerServerReceiver(

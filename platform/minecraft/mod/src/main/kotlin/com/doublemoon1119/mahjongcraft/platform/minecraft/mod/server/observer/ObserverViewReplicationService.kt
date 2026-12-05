@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import kotlinx.coroutines.launch
@@ -30,6 +31,9 @@ class ObserverViewReplicationService(
     private val holders: TableInteractionHolders,
     private val delivery: TableStateDelivery,
 ) {
+    /** 記錄同步失敗。 */
+    private val logger = mahjongCraftLogger(ObserverViewReplicationService::class)
+
     /** 是否已有一次 tick 觸發的同步尚未結束。 */
     private var tickRoundInProgress = false
 
@@ -40,6 +44,7 @@ class ObserverViewReplicationService(
      */
     fun registerEvents(events: ServerEvents) {
         connections.registerEvents(events)
+        delivery.registerEvents(events)
         events.onServerTickEnd {
             if (tickRoundInProgress) return@onServerTickEnd
             tickRoundInProgress = true
@@ -53,9 +58,9 @@ class ObserverViewReplicationService(
         }
     }
 
-    /** 開始同步。協程隨伺服器工作階段的作用域一起結束。 */
+    /** 開始同步。協程隨伺服器工作階段的作用域一起結束；一輪失敗時記錄下來，之後的變更照常觸發下一輪。 */
     fun startSession() {
-        scope.launch(dispatchers.main) { replicator.run() }
+        scope.launch(dispatchers.main) { replicator.run { failure -> logger.error("Observer view replication round failed", failure) } }
     }
 
     /** 清除同步狀態、連線、點擊記錄與舊通道收件記錄，讓下一個工作階段從頭同步。 */

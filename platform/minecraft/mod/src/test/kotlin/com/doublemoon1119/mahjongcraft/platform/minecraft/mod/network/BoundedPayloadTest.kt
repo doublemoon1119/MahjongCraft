@@ -46,7 +46,7 @@ class BoundedPayloadTest {
     /** 合法的長度前綴 JSON 應能完整解碼。 */
     @Test
     fun `valid dto decodes`() {
-        val expected = AutomaticControlUpdateRequestDto("request", Uuid.random().toString(), 1L, emptySet())
+        val expected = AutomaticControlUpdateRequestDto("request", Uuid.random().toString(), Uuid.random().toString(), 1L, emptySet())
         val buffer = bufferFor(Json.encodeToString(AutomaticControlUpdateRequestDto.serializer(), expected))
 
         assertEquals(

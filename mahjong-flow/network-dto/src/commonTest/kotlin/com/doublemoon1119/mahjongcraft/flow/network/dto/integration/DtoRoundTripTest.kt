@@ -17,10 +17,12 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
@@ -448,8 +450,20 @@ class DtoRoundTripTest {
                 ),
             ),
         )
-        bases.forEach { base ->
-            val payload = ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = base)
+        val automaticControl = ObserverAutomaticControlDto.Active(
+            snapshot = AutomaticControlSnapshotDto(
+                gameId = Uuid.random().toString(),
+                matchId = Uuid.random().toString(),
+                ruleModuleId = "mahjongcraft:riichi",
+                revision = 3L,
+                supportedControlIds = setOf("example:auto_one"),
+                enabledControlIds = setOf("example:auto_one"),
+            ),
+        )
+        val payloads = bases.map { base -> ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = base, automaticControl = ObserverAutomaticControlDto.None) } +
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = null, automaticControl = automaticControl) +
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = ObserverBaseDto.Vacant, automaticControl = null)
+        payloads.forEach { payload ->
             val encoded = json.encodeToString(ObserverViewPayloadDto.serializer(), payload)
             assertEquals(payload, json.decodeFromString(ObserverViewPayloadDto.serializer(), encoded))
         }

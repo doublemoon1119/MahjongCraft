@@ -10,8 +10,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.conservativeSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.facelessSnapshot
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
 /**
@@ -19,7 +21,7 @@ import kotlin.uuid.Uuid
  *
  * 對局依身分裁切：
  *
- * - [ObserverRole.SEATED]：參與者本人的內容，附帶規則選擇與手牌分析。
+ * - [ObserverRole.SEATED]：參與者本人的內容，附帶規則選擇與手牌分析；對局尚未結束時另附本人的自動操作設定。
  * - [ObserverRole.SPECTATOR]：依對局的旁觀設定裁切。
  * - [ObserverRole.PUBLIC]：只有公開內容，不論對局的旁觀設定。
  *
@@ -28,15 +30,18 @@ import kotlin.uuid.Uuid
  * - 桌況裁切失敗：改用只含本人牌面與公開證據的保守桌況，規則選擇與手牌分析都不提供。[ObserverRole.PUBLIC] 改用沒有任何牌面的桌況。
  * - 規則選擇失敗：不提供規則選擇。
  * - 手牌分析失敗：不提供手牌分析。
+ * - 自動操作設定失敗：不提供自動操作設定。
  *
  * @property visibilityPolicy 依觀察者裁切對局。
  * @property handReadinessVisibilityPolicy 以同一份裁切結果產生參與者本人的手牌分析。
+ * @property moduleRegistry 取得對局規則支援的自動操作。
  * @property failurePolicy 判斷規則程式碼的失敗能否隔離。
  * @property failureListener 降級時的通知。
  */
 class DefaultObserverViewProjector(
     private val visibilityPolicy: GameVisibilityPolicy,
     private val handReadinessVisibilityPolicy: HandReadinessVisibilityPolicy,
+    private val moduleRegistry: MahjongModuleRegistry,
     private val failurePolicy: ExtensionFailurePolicy,
     private val failureListener: ObserverViewProjectionFailureListener,
 ) : ObserverViewProjector {
@@ -47,7 +52,10 @@ class DefaultObserverViewProjector(
             is Room -> ObserverBase.Room(venue.toSnapshot(observerId))
             else -> ObserverBase.Vacant
         }
-        return ObserverView(base = base)
+        val automaticControl = (venue as? Game)?.takeIf { role == ObserverRole.SEATED && !it.isMatchOver }?.let { game ->
+            isolated(game, observerId) { game.automaticControlSnapshotFor(observerId, moduleRegistry) }
+        }
+        return ObserverView(base = base, automaticControl = automaticControl)
     }
 
     /** 依身分裁切對局，各部分失敗時分別降級。只有參與者本人才取得規則選擇與手牌分析。 */

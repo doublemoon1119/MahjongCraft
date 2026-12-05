@@ -30,8 +30,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPhaseDto
@@ -149,11 +149,11 @@ class DebugDecisionCommand(
         } else {
             null
         }
-        MahjongChannels.decisionTimerUpdate.sendTo(
+        MahjongChannels.decisionPreview.sendTo(
             player = player,
             json = json,
-            value = DecisionTimerUpdatePayloadDto(
-                gameId = gameId,
+            value = DecisionPreviewPayloadDto(
+                previewId = gameId,
                 status = DecisionTimerStatusDto(
                     phase = preview.phase,
                     baseRemaining = 8.seconds,
@@ -175,10 +175,10 @@ class DebugDecisionCommand(
     private fun clearDecisionHud(source: CommandSourceStack): Int {
         val player = source.player ?: return COMMAND_FAILURE
         val gameId = debugDecisionGameIds.remove(player.uuid) ?: return COMMAND_SUCCESS
-        MahjongChannels.decisionTimerUpdate.sendTo(
+        MahjongChannels.decisionPreview.sendTo(
             player = player,
             json = json,
-            value = DecisionTimerUpdatePayloadDto(gameId, null),
+            value = DecisionPreviewPayloadDto(gameId, null),
         )
         return COMMAND_SUCCESS
     }

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotR
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
@@ -23,8 +22,8 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -62,11 +61,7 @@ class ServerSessionStateRestorerTest {
             decisionAvailabilityService = GameDecisionAvailabilityService(
                 busyGate = FakeGamePresentationBusyGate(),
                 timerManager = decisionTimerManager,
-                synchronizationService = DecisionTimerSynchronizationService(
-                    timerManager = decisionTimerManager,
-                    gameRepository = gameRepository,
-                    publisher = FakeDecisionTimerUpdatePublisher(),
-                ),
+                synchronizer = RecordingObserverVenueSynchronizer(),
             ),
             moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -136,11 +131,7 @@ class ServerSessionStateRestorerTest {
             decisionAvailabilityService = GameDecisionAvailabilityService(
                 busyGate = FakeGamePresentationBusyGate(),
                 timerManager = decisionTimerManager,
-                synchronizationService = DecisionTimerSynchronizationService(
-                    timerManager = decisionTimerManager,
-                    gameRepository = gameRepository,
-                    publisher = FakeDecisionTimerUpdatePublisher(),
-                ),
+                synchronizer = RecordingObserverVenueSynchronizer(),
             ),
             moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
             failurePolicy = ExtensionFailurePolicy.Default,

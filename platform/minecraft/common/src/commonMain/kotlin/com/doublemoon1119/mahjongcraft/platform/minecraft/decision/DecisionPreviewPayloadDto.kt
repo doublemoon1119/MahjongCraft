@@ -22,15 +22,15 @@ fun PlayerDecisionPhaseDto.toDomain(): PlayerDecisionPhase = when (this) {
 }
 
 /**
- * `mahjongcraft:decision_timer_update` S2C 頻道的權威計時 payload。
+ * `mahjongcraft:decision_preview` S2C 頻道的開發預覽 payload：不經對局，直接在客戶端顯示固定的決策提示。
  *
- * [status] 為 null 表示玩家已失去該遊戲的決策權，客戶端必須停止顯示舊倒數。
+ * 預覽不屬於任何同步輪次，客戶端開始新的輪次時一併清除。
  *
- * @property gameId 計時狀態所屬遊戲的 UUID 字串。
- * @property status 目前有效的計時狀態。停止計時時為 null。
+ * @property previewId 預覽的識別碼，客戶端當作場地存放。
+ * @property status 要顯示的提示與倒數。`null` 表示結束預覽。
  */
 @Serializable
-data class DecisionTimerUpdatePayloadDto(
-    val gameId: String,
+data class DecisionPreviewPayloadDto(
+    val previewId: String,
     val status: DecisionTimerStatusDto?,
 )

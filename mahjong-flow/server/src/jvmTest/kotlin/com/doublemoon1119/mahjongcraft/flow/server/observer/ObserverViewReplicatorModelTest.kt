@@ -1,13 +1,22 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActiveDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSamples
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.VenueDecisionTimers
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlinx.coroutines.test.runTest
@@ -18,6 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -25,17 +35,21 @@ import kotlin.uuid.Uuid
  *
  * - 每次送出的視圖等於送出當下的樣本與身分投影出的結果，而且送到玩家目前的連線；
  * - 互動回覆送出時，客戶端已持有以回覆樣本投影出的視圖；
+ * - 每次送出的決策元件等於送出當下的權威樣本、計時樣本與時間判斷出的結果，而且送到玩家目前的連線；
  * - 停止變動並連跑數輪後，每條已初始化連線的每個場地都等於目前的投影（沒收到等於 [ObserverView.HIDDEN]），
- *   客戶端保存的占用也與視圖一致。
+ *   客戶端保存的占用也與視圖一致；客戶端持有的決策等於目前計時中的決策與伺服器時間的剩餘時間，沒有決策時不持有。
  *
  * 權威變更除了隨機寫入，也包含加入與離開房間、踢出成員後立即開局、由房間開局、回到房間、對局收緊旁觀、
  * 以同識別碼的新來源重新載入，以及同一場地換成新的來源或清空。可見範圍另有同一條連線整批換掉追蹤場地（例如換維度）。
+ * 計時另有開始、停止與換上新計時器、清除全部計時器、時間前進、場地同步與全域校正、決策送不出去，以及在捕捉場地來源時換上新
+ * 計時器。
  */
 class ObserverViewReplicatorModelTest {
     /** 以多組固定種子各跑一段隨機動作。失敗訊息帶種子，可重現。 */
     @Test
     fun `random interleavings converge to the current projection`() = runTest {
-        repeat(SEEDS) { seed -> Scenario(Random(seed), seed).run() }
+        val activeDecisionsSent = (0 until SEEDS).sumOf { seed -> Scenario(Random(seed), seed).run() }
+        assertTrue(activeDecisionsSent > 0, "The scenarios send active decisions")
     }
 
     /**
@@ -72,19 +86,42 @@ class ObserverViewReplicatorModelTest {
         /** 檢查每次送出、再交給客戶端模型的送出器。 */
         private val sender = CheckingSender()
 
-        /** 受測的同步。 */
-        private val replicator = ObserverViewReplicator(store = store, projector = projector, audience = audience, sender = sender)
+        /** 計時樣本。 */
+        private val timers = TestTimerSource()
 
-        /** 跑完隨機動作後收斂並檢查。 */
-        suspend fun run() {
+        /** 計算剩餘時間的時間來源。 */
+        private val clock = TestMonotonicClock()
+
+        /** 用來計算預期決策的投影。 */
+        private val decisionOracle = testDecisionProjector()
+
+        /** 下一個配發給場地計時內容的版本。 */
+        private var nextTimerVersion = 1L
+
+        /** 受測的同步。 */
+        private val replicator = testReplicator(store = store, projector = projector, audience = audience, sender = sender, timerSource = timers, clock = clock)
+
+        /** 送出過的計時中決策數。 */
+        private var activeDecisionsSent = 0
+
+        /**
+         * 跑完隨機動作後收斂並檢查。
+         *
+         * @return 送出過的計時中決策數。
+         */
+        suspend fun run(): Int {
             repeat(STEPS) { step(it) }
             sender.acceptEpochs = true
             sender.acceptViews = true
             projector.onNextProject = null
             audience.onNextIsTracking = null
             sender.onNextSend = null
+            sender.acceptDecisions = true
+            sender.onNextCapture = null
             repeat(CONVERGENCE_ROUNDS) { replicator.replicate() }
+            replicator.correctAll()
             assertConverged()
+            return activeDecisionsSent
         }
 
         /** 執行一個隨機動作。 */
@@ -116,6 +153,14 @@ class ObserverViewReplicatorModelTest {
                 20 -> reloadWithReusedId()
                 21 -> kickThenStart()
                 22 -> changeDimension(playerIds.random(random))
+                23 -> startTimers()
+                24 -> stopTimers(venueIds.random(random))
+                25 -> timers.samples.value = DecisionTimerSamples(clearGeneration = timers.samples.value.clearGeneration + 1, venues = emptyMap(), removedVersions = emptyMap(), absentVersion = 0L)
+                26 -> clock.now += random.nextInt(1, 5).seconds
+                27 -> replicator.synchronize(venueIds.random(random), correctDecision = random.nextBoolean())
+                28 -> replicator.correctAll()
+                29 -> sender.acceptDecisions = random.nextInt(4) != 0
+                30 -> sender.onNextCapture = { startTimers() }
                 else -> replicator.replicate()
             }
             if (index % 3 == 0) replicator.replicate()
@@ -137,6 +182,28 @@ class ObserverViewReplicatorModelTest {
                 1 -> audience.onNextIsTracking = commit
                 else -> sender.onNextSend = commit
             }
+        }
+
+        /** 依目前的權威狀態替一場對局所有要做決策的玩家換上新的計時器。沒有對局或沒有人要做決策時不做事。 */
+        private fun startTimers() {
+            val published = store.published.value
+            val game = published.snapshot.games.values.randomOrNull(random) ?: return
+            val started = GameDecisionAuthorityResolver().resolve(game).mapValues { (playerId, decision) ->
+                ActiveDecisionTimer(
+                    decision = decision,
+                    timer = PlayerDecisionTimer(playerId = playerId, startedAt = clock.now, baseDuration = 10.seconds, reserveAtStart = 20.seconds),
+                    loadGeneration = published.loadGeneration,
+                )
+            }
+            if (started.isEmpty()) return
+            val samples = timers.samples.value
+            timers.samples.value = samples.copy(venues = samples.venues + (game.id to VenueDecisionTimers(nextTimerVersion++, started)), removedVersions = samples.removedVersions - game.id)
+        }
+
+        /** 移除場地的計時器。 */
+        private fun stopTimers(venueId: Uuid) {
+            val samples = timers.samples.value
+            timers.samples.value = samples.copy(venues = samples.venues - venueId, removedVersions = samples.removedVersions + (venueId to nextTimerVersion++))
         }
 
         /** 有房間時讓一位真人加入，或讓房主以外的一位成員離開。 */
@@ -270,6 +337,16 @@ class ObserverViewReplicatorModelTest {
                     } else if (occupancy != null) {
                         assertEquals(Occupancy.of(expected.base), occupancy, "seed $seed: the stored occupancy follows the view")
                     }
+                    val held = client.decisions[venueId]
+                    when (val resolution = resolveDecision(venueId, connection.observerId, held)) {
+                        DecisionResolution.Unsettled -> Unit
+                        DecisionResolution.None -> assertEquals(null, held, "seed $seed: no decision is held without a current timer")
+                        is DecisionResolution.Active -> assertEquals(
+                            expected = HeldDecision(resolution.timer.decision, deliveryOf(resolution)),
+                            actual = held,
+                            message = "seed $seed: the held decision is the current one with the server time left",
+                        )
+                    }
                 }
             }
         }
@@ -286,6 +363,20 @@ class ObserverViewReplicatorModelTest {
             return oracle.project(venue, sample.gameRevisions[venueId], observerId, role)
         }
 
+        /** 以目前的權威樣本與計時樣本判斷玩家在場地的決策；[held] 是客戶端持有的決策。 */
+        private fun resolveDecision(venueId: Uuid, observerId: Uuid, held: HeldDecision?): DecisionResolution {
+            val published = store.published.value
+            val game = published.snapshot.games[venueId]
+            return decisionOracle.resolve(game, observerId, timers.samples.value.timersOf(venueId), published.loadGeneration, held?.identity)
+        }
+
+        /** 計時中的決策在目前時間送出的內容。 */
+        private fun deliveryOf(resolution: DecisionResolution.Active): ObserverDecisionDelivery.Active = ObserverDecisionDelivery.Active(
+            phase = resolution.timer.decision.phase,
+            remaining = resolution.timer.timer.statusAt(clock.now),
+            prompt = TestDecisionPrompt,
+        )
+
         /** 樣本中場地的占用種類。 */
         private fun occupancyOf(sample: AuthoritativeStateSnapshot, venueId: Uuid): Occupancy = when {
             venueId in sample.games -> Occupancy.GAME
@@ -299,12 +390,14 @@ class ObserverViewReplicatorModelTest {
             return testRoom(id = venueId, hostId = hostId, members = playerIds.filter { it != hostId && random.nextBoolean() })
         }
 
-        /** 隨機對局：一位真人與一位真人或 AI。 */
+        /** 隨機對局：一位真人與一位真人或 AI；一半是東家已摸牌、等他出牌的對局。 */
         private fun randomGame(): Game {
             val hostId = playerIds.random(random)
             val secondIsAi = random.nextBoolean()
             val secondId = if (secondIsAi) Uuid.random() else playerIds.filter { it != hostId }.random(random)
-            return testGame(id = venueIds.random(random), hostId = hostId, secondId = secondId, secondIsAi = secondIsAi)
+            val id = venueIds.random(random)
+            val game = testGame(id = id, hostId = hostId, secondId = secondId, secondIsAi = secondIsAi)
+            return if (random.nextBoolean()) game.copy(tableState = timedGame(id, hostId, secondId).tableState) else game
         }
 
         /** 檢查送出內容後交給客戶端模型的送出器。 */
@@ -318,17 +411,23 @@ class ObserverViewReplicatorModelTest {
             /** 下一次 [send] 開始時執行一次的動作。 */
             var onNextSend: (() -> Unit)? = null
 
+            /** 決策元件是否送得出。 */
+            var acceptDecisions = true
+
+            /** 下一次 [captureSource] 開始時執行一次的動作。 */
+            var onNextCapture: (() -> Unit)? = null
+
             override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean {
                 if (!acceptEpochs) return false
                 clients.getOrPut(connection) { ClientModel() }.beginEpoch(epoch)
                 return true
             }
 
-            override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, view: ObserverView, source: Any?): Boolean {
+            override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean {
                 assertSame(audience.connections[connection.observerId], connection, "seed $seed: views go to the current connection")
                 assertEquals(
                     expected = expectedView(store.published.value.snapshot, venueId, connection.observerId),
-                    actual = view,
+                    actual = update.view,
                     message = "seed $seed: a sent view equals the projection of the checked sample",
                 )
                 onNextSend?.let { action ->
@@ -336,14 +435,48 @@ class ObserverViewReplicatorModelTest {
                     action()
                 }
                 if (!acceptViews) return false
-                clients.getOrPut(connection) { ClientModel() }.apply(epoch, venueId, view)
+                clients.getOrPut(connection) { ClientModel() }.apply(epoch, venueId, update)
+                return true
+            }
+
+            override fun captureSource(venueId: Uuid): ObserverVenueSource {
+                onNextCapture?.let { action ->
+                    onNextCapture = null
+                    action()
+                }
+                return TestVenueSource(venueId)
+            }
+
+            override fun sendDecision(
+                connection: ObserverConnection,
+                venueId: Uuid,
+                epoch: Long,
+                decision: ObserverDecisionDelivery,
+                source: ObserverVenueSource,
+            ): Boolean {
+                assertSame(audience.connections[connection.observerId], connection, "seed $seed: decisions go to the current connection")
+                val client = clients.getOrPut(connection) { ClientModel() }
+                val held = client.decisions[venueId]?.takeIf { epoch == client.epoch }
+                val next = when (val resolution = resolveDecision(venueId, connection.observerId, held)) {
+                    DecisionResolution.Unsettled -> fail("seed $seed: an unsettled decision is not sent")
+                    DecisionResolution.None -> null
+                    is DecisionResolution.Active -> HeldDecision(resolution.timer.decision, deliveryOf(resolution))
+                }
+                assertEquals(
+                    expected = next?.delivery ?: ObserverDecisionDelivery.None,
+                    actual = decision,
+                    message = "seed $seed: a sent decision equals the current authority, timer and time",
+                )
+                if (!acceptDecisions) return false
+                if (next != null) activeDecisionsSent++
+                client.applyDecision(epoch, venueId, next)
                 return true
             }
 
             override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean {
                 connections.forEach { connection ->
                     val client = clients[connection] ?: fail("seed $seed: invalidation to an unknown connection")
-                    client.removeVenue(venueId)
+                    client.removeVenueWithDecision(venueId)
                 }
                 return true
             }
@@ -365,6 +498,9 @@ class ObserverViewReplicatorModelTest {
         /** 以場地索引的占用種類。 */
         val occupancy = mutableMapOf<Uuid, Occupancy>()
 
+        /** 以場地索引、持有的決策提示與倒數。 */
+        val decisions = mutableMapOf<Uuid, HeldDecision>()
+
         /** 開始新的同步輪次。 */
         fun beginEpoch(newEpoch: Long) {
             val current = epoch
@@ -372,15 +508,27 @@ class ObserverViewReplicatorModelTest {
             epoch = newEpoch
             views.clear()
             occupancy.clear()
+            decisions.clear()
         }
 
-        /** 套用一份視圖。 */
-        fun apply(viewEpoch: Long, venueId: Uuid, view: ObserverView) {
+        /** 套用一份決策元件。輪次不符時丟棄；[decision] 為 null 時清除。 */
+        fun applyDecision(decisionEpoch: Long, venueId: Uuid, decision: HeldDecision?) {
+            if (decisionEpoch != epoch) return
+            if (decision == null) decisions.remove(venueId) else decisions[venueId] = decision
+        }
+
+        /** 套用一份視圖更新。沒有帶來的元件沿用已持有的內容。 */
+        fun apply(viewEpoch: Long, venueId: Uuid, update: ObserverViewUpdate) {
             if (viewEpoch != epoch) return
-            if (view == ObserverView.HIDDEN) {
+            if (update.view == ObserverView.HIDDEN) {
                 removeVenue(venueId)
                 return
             }
+            val held = views[venueId] ?: ObserverView.HIDDEN
+            val view = ObserverView(
+                base = if (update.includesBase) update.view.base else held.base,
+                automaticControl = if (update.includesAutomaticControl) update.view.automaticControl else held.automaticControl,
+            )
             views[venueId] = view
             if (venueId in occupancy) occupancy[venueId] = Occupancy.of(view.base)
         }
@@ -395,7 +543,21 @@ class ObserverViewReplicatorModelTest {
             views.remove(venueId)
             occupancy.remove(venueId)
         }
+
+        /** 場地被移除：連同決策一起清掉。 */
+        fun removeVenueWithDecision(venueId: Uuid) {
+            removeVenue(venueId)
+            decisions.remove(venueId)
+        }
     }
+
+    /**
+     * 客戶端持有的決策。
+     *
+     * @property identity 送出時伺服器判斷的決策。
+     * @property delivery 收到的提示與倒數。
+     */
+    private data class HeldDecision(val identity: PlayerDecisionIdentity, val delivery: ObserverDecisionDelivery.Active)
 
     /** 客戶端保存的占用種類。 */
     private enum class Occupancy {
@@ -428,7 +590,7 @@ class ObserverViewReplicatorModelTest {
         const val SEEDS = 40
 
         /** 隨機動作的種類數。 */
-        const val ACTIONS = 24
+        const val ACTIONS = 32
 
         /** 每組種子的動作數。 */
         const val STEPS = 150

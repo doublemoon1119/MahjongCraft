@@ -195,10 +195,10 @@ class ClientMahjongStateStore(
      * 輪次不大於目前輪次時不做任何事。
      *
      * @param newEpoch 新的同步輪次。
-     * @return 清掉內容的桌子。
+     * @return 清掉內容的桌子。輪次被拒絕時為 null。
      */
-    fun beginEpoch(newEpoch: Long): Set<Uuid> {
-        currentEpoch?.let { current -> if (newEpoch <= current) return emptySet() }
+    fun beginEpoch(newEpoch: Long): Set<Uuid>? {
+        currentEpoch?.let { current -> if (newEpoch <= current) return null }
         currentEpoch = newEpoch
         val cleared = tables.keys.toSet()
         cleared.forEach(::loseAccess)
@@ -212,6 +212,7 @@ class ClientMahjongStateStore(
      * - 看不到：移除這張桌子的內容與占用，並讓畫面失效。
      * - 空桌：清掉房間與對局，已保存的占用改為空桌。
      * - 房間或對局：取代內容。已保存的占用隨之更新，但不會因此建立占用；占用只由占用回覆建立。
+     * - 沒有帶桌子內容：只確認同步輪次，桌子內容不變。
      *
      * @param payload 一張桌子的視圖。
      * @return 已套用時為 true。
@@ -220,6 +221,7 @@ class ClientMahjongStateStore(
         if (payload.epoch != currentEpoch) return false
         val tableId = parseCanonicalUuid(payload.venueId)
         when (val base = payload.base) {
+            null -> Unit
             ObserverBaseDto.Hidden -> {
                 loseAccess(tableId)
                 tables.remove(tableId)

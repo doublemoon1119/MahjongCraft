@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncReplyDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
@@ -25,7 +27,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `submit sends a complete replacement based on authoritative snapshot`() {
         val fixture = fixture()
         val snapshot = snapshot(revision = 7L, supported = setOf("test:auto_a", "test:auto_b"))
-        fixture.coordinator.applySnapshot(snapshot)
+        fixture.coordinator.applyViewSnapshot(snapshot)
 
         val submitted = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(setOf("test:auto_b")),
@@ -43,7 +45,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `submit rejects unavailable unsupported and concurrent updates without sending`() {
         val fixture = fixture()
         assertIs<ClientAutomaticControlSubmitResult.Unavailable>(fixture.coordinator.submit(emptySet()))
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_a")))
         val unsupported = assertIs<ClientAutomaticControlSubmitResult.Unsupported>(
             value = fixture.coordinator.submit(setOf("test:unknown")),
         )
@@ -60,7 +62,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `send failure restores pending state`() {
         val failure = IllegalStateException("network unavailable")
         val fixture = fixture(failure)
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_a")))
 
         val result = assertIs<ClientAutomaticControlSubmitResult.SendFailed>(
             value = fixture.coordinator.submit(setOf("test:auto_a")),
@@ -74,7 +76,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     @Test
     fun `only matching result creates a request scoped completion`() {
         val fixture = fixture()
-        fixture.coordinator.applySnapshot(snapshot(revision = 2L, supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(revision = 2L, supported = setOf("test:auto_a")))
         val request = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(setOf("test:auto_a")),
         ).request
@@ -104,13 +106,13 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     @Test
     fun `clear removes authority pending and completion`() {
         val fixture = fixture()
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_a")))
         val request = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(setOf("test:auto_a")),
         ).request
         fixture.coordinator.applyResult(result(request, AutomaticControlUpdateResultKindDto.REJECTED))
         assertNotNull(fixture.coordinator.takeCompletion(request.requestId))
-        fixture.coordinator.applySnapshot(snapshot(gameId = request.gameId, revision = 2L, supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(gameId = request.gameId, revision = 2L, supported = setOf("test:auto_a")))
         val nextRequest = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(emptySet()),
         ).request
@@ -128,7 +130,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `clear table rejects delayed ack and preserves another table`() {
         val fixture = fixture()
         val firstSnapshot = snapshot(supported = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(firstSnapshot)
+        fixture.coordinator.applyViewSnapshot(firstSnapshot)
         val firstRequest = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(setOf("test:auto_a")),
         ).request
@@ -141,7 +143,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
         assertNull(fixture.coordinator.takeCompletion(firstRequest.requestId))
 
         val secondSnapshot = snapshot(supported = setOf("test:auto_b"))
-        fixture.coordinator.applySnapshot(secondSnapshot)
+        fixture.coordinator.applyViewSnapshot(secondSnapshot)
         val secondRequest = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(setOf("test:auto_b")),
         ).request
@@ -157,13 +159,13 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     @Test
     fun `old game result cannot complete a request after a new game snapshot`() {
         val fixture = fixture()
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_a")))
         val oldRequest = assertIs<ClientAutomaticControlSubmitResult.Submitted>(
             value = fixture.coordinator.submit(setOf("test:auto_a")),
         ).request
         val newGame = snapshot(supported = setOf("test:auto_b"))
 
-        fixture.coordinator.applySnapshot(newGame)
+        fixture.coordinator.applyViewSnapshot(newGame)
 
         assertNull(fixture.coordinator.pendingRequest())
         assertEquals(newGame, fixture.coordinator.snapshot())
@@ -175,7 +177,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     @Test
     fun `a reply before the timeout needs no resync`() {
         val fixture = fixture()
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_a")))
         val request = submitted(fixture, setOf("test:auto_a"))
 
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds - 1)
@@ -184,7 +186,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
         fixture.advance(TIMEOUT_AND_RESYNC_MILLIS)
         fixture.coordinator.checkTimeout()
 
-        assertEquals(0, fixture.sender.snapshotRequests)
+        assertEquals(0, fixture.sender.resyncRequests.size)
         assertEquals(ClientAutomaticControlResultKind.ACCEPTED, fixture.coordinator.takeCompletion(request.requestId)?.result)
     }
 
@@ -193,15 +195,15 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `dropped update resyncs and reports not applied so it can be resubmitted`() {
         val fixture = fixture()
         val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(authority)
+        fixture.coordinator.applyViewSnapshot(authority)
         val request = submitted(fixture, setOf("test:auto_a"))
 
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
         fixture.coordinator.checkTimeout()
 
-        assertEquals(1, fixture.sender.snapshotRequests)
+        assertEquals(listOf(AutomaticControlResyncRequestDto(request.requestId, request.gameId, request.matchId)), fixture.sender.resyncRequests)
         assertTrue(fixture.coordinator.isResyncing(request.requestId))
-        fixture.coordinator.applySnapshot(authority)
+        assertTrue(fixture.coordinator.applyResyncReply(reply(request, authority)))
         val completion = assertNotNull(fixture.coordinator.takeCompletion(request.requestId))
         assertEquals(ClientAutomaticControlResultKind.NOT_APPLIED, completion.result)
         assertNull(fixture.coordinator.pendingRequest())
@@ -214,17 +216,18 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `update applied without a reply is accepted after resync`() {
         val fixture = fixture()
         val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(authority)
+        fixture.coordinator.applyViewSnapshot(authority)
         val request = submitted(fixture, setOf("test:auto_a"))
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
         fixture.coordinator.checkTimeout()
 
         val applied = authority.copy(revision = 5L, enabledControlIds = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(applied)
+        assertTrue(fixture.coordinator.applyResyncReply(reply(request, applied)))
 
         val completion = assertNotNull(fixture.coordinator.takeCompletion(request.requestId))
         assertEquals(ClientAutomaticControlResultKind.ACCEPTED, completion.result)
         assertEquals(applied, completion.authoritativeSnapshot)
+        assertEquals(applied, fixture.coordinator.snapshot())
         assertEquals(listOf(request), fixture.sender.requests)
         assertFalse(fixture.coordinator.applyResult(result(request, AutomaticControlUpdateResultKindDto.ACCEPTED, applied)))
         assertNull(fixture.coordinator.takeCompletion(request.requestId))
@@ -235,33 +238,33 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `resync that finds other changes reports stale`() {
         val fixture = fixture()
         val authority = snapshot(revision = 4L, supported = setOf("test:auto_a", "test:auto_b"))
-        fixture.coordinator.applySnapshot(authority)
+        fixture.coordinator.applyViewSnapshot(authority)
         val request = submitted(fixture, setOf("test:auto_a"))
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
         fixture.coordinator.checkTimeout()
 
-        fixture.coordinator.applySnapshot(authority.copy(revision = 5L, enabledControlIds = setOf("test:auto_b")))
+        assertTrue(fixture.coordinator.applyResyncReply(reply(request, authority.copy(revision = 5L, enabledControlIds = setOf("test:auto_b")))))
 
         assertEquals(ClientAutomaticControlResultKind.STALE, fixture.coordinator.takeCompletion(request.requestId)?.result)
     }
 
-    /** 重新同步期間晚到的較舊快照不結束等待。之後收到的回應以最新權威狀態判斷，完成結果附上同一份狀態。 */
+    /** 重新同步的回覆比已知狀態舊時不結束等待。之後收到的回覆以最新權威狀態判斷，完成結果附上同一份狀態。 */
     @Test
-    fun `older snapshot during resync is ignored and the response is judged by the latest authority`() {
+    fun `an older resync reply is ignored and the next reply is judged by the latest authority`() {
         val fixture = fixture()
         val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(authority)
+        fixture.coordinator.applyViewSnapshot(authority)
         val request = submitted(fixture, setOf("test:auto_a"))
         val applied = authority.copy(revision = 5L, enabledControlIds = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(applied)
+        fixture.coordinator.applyViewSnapshot(applied)
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
         fixture.coordinator.checkTimeout()
 
-        fixture.coordinator.applySnapshot(authority)
+        assertFalse(fixture.coordinator.applyResyncReply(reply(request, authority)))
 
         assertEquals(request, fixture.coordinator.pendingRequest())
         assertNull(fixture.coordinator.takeCompletion(request.requestId))
-        fixture.coordinator.applySnapshot(applied)
+        assertTrue(fixture.coordinator.applyResyncReply(reply(request, applied)))
         val completion = assertNotNull(fixture.coordinator.takeCompletion(request.requestId))
         assertEquals(ClientAutomaticControlResultKind.ACCEPTED, completion.result)
         assertEquals(applied, completion.authoritativeSnapshot)
@@ -271,7 +274,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     @Test
     fun `resync without any snapshot ends the wait as unconfirmed`() {
         val fixture = fixture()
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_a")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_a")))
         val request = submitted(fixture, setOf("test:auto_a"))
 
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
@@ -284,7 +287,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
         fixture.advance(TIMEOUT_AND_RESYNC_MILLIS)
         fixture.coordinator.checkTimeout()
 
-        assertEquals(1, fixture.sender.snapshotRequests)
+        assertEquals(1, fixture.sender.resyncRequests.size)
         assertNull(fixture.coordinator.pendingRequest())
         assertEquals(ClientAutomaticControlResultKind.UNCONFIRMED, fixture.coordinator.takeCompletion(request.requestId)?.result)
     }
@@ -294,11 +297,11 @@ class ClientAutomaticControlUpdateCoordinatorTest {
     fun `late reply to an earlier request does not affect a newer request`() {
         val fixture = fixture()
         val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
-        fixture.coordinator.applySnapshot(authority)
+        fixture.coordinator.applyViewSnapshot(authority)
         val first = submitted(fixture, setOf("test:auto_a"))
         fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
         fixture.coordinator.checkTimeout()
-        fixture.coordinator.applySnapshot(authority)
+        assertTrue(fixture.coordinator.applyResyncReply(reply(first, authority)))
         val second = submitted(fixture, setOf("test:auto_a"))
 
         assertFalse(fixture.coordinator.applyResult(result(first, AutomaticControlUpdateResultKindDto.REJECTED)))
@@ -307,8 +310,103 @@ class ClientAutomaticControlUpdateCoordinatorTest {
 
         assertEquals(second, fixture.coordinator.pendingRequest())
         assertFalse(fixture.coordinator.isResyncing(second.requestId))
-        assertEquals(1, fixture.sender.snapshotRequests)
+        assertEquals(1, fixture.sender.resyncRequests.size)
     }
+
+    /** 觀察者視圖帶來的快照只更新狀態，不結束重新同步中的請求。 */
+    @Test
+    fun `a view snapshot during resync does not end the wait`() {
+        val fixture = fixture()
+        val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(authority)
+        val request = submitted(fixture, setOf("test:auto_a"))
+        fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
+        fixture.coordinator.checkTimeout()
+
+        val applied = authority.copy(revision = 5L, enabledControlIds = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(applied)
+
+        assertEquals(applied, fixture.coordinator.snapshot())
+        assertEquals(request, fixture.coordinator.pendingRequest())
+        assertTrue(fixture.coordinator.isResyncing(request.requestId))
+    }
+
+    /** 回覆沒有快照，或快照屬於另一場時，以過期結束請求，不改動已知狀態。 */
+    @Test
+    fun `a resync reply without a snapshot of the requested match ends the request as stale`() {
+        val otherMatch = { authority: AutomaticControlSnapshotDto -> authority.copy(matchId = Uuid.random().toString(), revision = 9L) }
+        listOf<(AutomaticControlSnapshotDto) -> AutomaticControlSnapshotDto?>({ null }, otherMatch).forEach { replySnapshot ->
+            val fixture = fixture()
+            val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+            fixture.coordinator.applyViewSnapshot(authority)
+            val request = submitted(fixture, setOf("test:auto_a"))
+            fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
+            fixture.coordinator.checkTimeout()
+
+            assertTrue(fixture.coordinator.applyResyncReply(AutomaticControlResyncReplyDto(request.requestId, replySnapshot(authority))))
+
+            assertEquals(ClientAutomaticControlResultKind.STALE, fixture.coordinator.takeCompletion(request.requestId)?.result)
+            assertEquals(authority, fixture.coordinator.snapshot())
+            assertNull(fixture.coordinator.pendingRequest())
+        }
+    }
+
+    /** 不是在等重新同步的請求，或識別碼不符的回覆都不處理。 */
+    @Test
+    fun `a resync reply that does not match the resyncing request is ignored`() {
+        val fixture = fixture()
+        val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(authority)
+        val request = submitted(fixture, setOf("test:auto_a"))
+        val applied = authority.copy(revision = 5L, enabledControlIds = setOf("test:auto_a"))
+
+        assertFalse(fixture.coordinator.applyResyncReply(reply(request, applied)), "The request is not resyncing yet")
+        fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
+        fixture.coordinator.checkTimeout()
+        assertFalse(fixture.coordinator.applyResyncReply(AutomaticControlResyncReplyDto("another-request", applied)))
+
+        assertEquals(request, fixture.coordinator.pendingRequest())
+        assertEquals(authority, fixture.coordinator.snapshot())
+    }
+
+    /** 同一桌換成另一場時，視圖的快照取代舊場，舊場的等待與完成結果都丟棄。 */
+    @Test
+    fun `a view snapshot of the next match on the same table drops the previous match`() {
+        val fixture = fixture()
+        val first = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(first)
+        val finished = submitted(fixture, setOf("test:auto_a"))
+        fixture.coordinator.applyResult(result(finished, AutomaticControlUpdateResultKindDto.REJECTED))
+        val pending = submitted(fixture, setOf("test:auto_a"))
+        val next = first.copy(matchId = Uuid.random().toString(), revision = 0L)
+
+        assertTrue(fixture.coordinator.applyViewSnapshot(next))
+
+        assertEquals(next, fixture.coordinator.snapshot())
+        assertNull(fixture.coordinator.pendingRequest())
+        assertNull(fixture.coordinator.takeCompletion(finished.requestId))
+        assertFalse(fixture.coordinator.applyResult(result(pending, AutomaticControlUpdateResultKindDto.ACCEPTED)))
+    }
+
+    /** 同一場只接受較新的版本。 */
+    @Test
+    fun `a view snapshot of the same match must be newer`() {
+        val fixture = fixture()
+        val authority = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(authority)
+
+        assertFalse(fixture.coordinator.applyViewSnapshot(authority.copy(enabledControlIds = setOf("test:auto_a"))))
+        assertEquals(authority, fixture.coordinator.snapshot())
+    }
+
+    /**
+     * 建立對 [request] 重新同步要求的回覆。
+     *
+     * @param request 等待中的請求。
+     * @param snapshot 回覆附帶的快照。
+     * @return 以請求識別碼配對的回覆。
+     */
+    private fun reply(request: AutomaticControlUpdateRequestDto, snapshot: AutomaticControlSnapshotDto?): AutomaticControlResyncReplyDto = AutomaticControlResyncReplyDto(requestId = request.requestId, snapshot = snapshot)
 
     /**
      * 送出並取回成功送出的請求。
@@ -339,6 +437,7 @@ class ClientAutomaticControlUpdateCoordinatorTest {
      * 建立測試權威快照。
      *
      * @param gameId 快照所屬對局 ID。
+     * @param matchId 快照所屬場次 ID。
      * @param revision 對局內的快照版本。
      * @param supported 伺服器支援的控制項 ID。
      * @param enabled 伺服器已啟用的控制項 ID。
@@ -346,10 +445,11 @@ class ClientAutomaticControlUpdateCoordinatorTest {
      */
     private fun snapshot(
         gameId: String = Uuid.random().toString(),
+        matchId: String = "match-1",
         revision: Long = 1L,
         supported: Set<String> = emptySet(),
         enabled: Set<String> = emptySet(),
-    ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(gameId, "mahjongcraft:riichi", revision, supported, enabled)
+    ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(gameId, matchId, "mahjongcraft:riichi", revision, supported, enabled)
 
     /**
      * 建立對應 [request] 的權威結果。
@@ -409,8 +509,8 @@ class ClientAutomaticControlUpdateCoordinatorTest {
         /** 已成功交給 sender 的請求。 */
         val requests = mutableListOf<AutomaticControlUpdateRequestDto>()
 
-        /** 要求重新同步的次數。 */
-        var snapshotRequests = 0
+        /** 依順序記錄的重新同步要求。 */
+        val resyncRequests = mutableListOf<AutomaticControlResyncRequestDto>()
 
         /** 記錄 [request]，或拋出測試指定的錯誤。 */
         override fun send(request: AutomaticControlUpdateRequestDto) {
@@ -418,8 +518,8 @@ class ClientAutomaticControlUpdateCoordinatorTest {
             requests += request
         }
 
-        override fun requestSnapshot() {
-            snapshotRequests += 1
+        override fun requestResync(request: AutomaticControlResyncRequestDto) {
+            resyncRequests += request
         }
     }
 

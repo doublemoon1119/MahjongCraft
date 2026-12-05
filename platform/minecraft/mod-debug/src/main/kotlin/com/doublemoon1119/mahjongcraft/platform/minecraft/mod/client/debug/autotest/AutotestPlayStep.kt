@@ -15,6 +15,7 @@ import kotlin.uuid.toKotlinUuid
  * 替本機玩家開啟自動操作，讓這一局在沒有人操作的情況下打到結束，截圖並檢查摸打牌的聲音。
  *
  * - 需要前面步驟開好的牌局。
+ * - 在座玩家的自動操作狀態隨觀察者視圖送達，開啟前先確認已收到。
  * - 四家都自動操作時，每一局一定以和牌或流局結束。
  */
 internal object AutotestPlayStep : AutotestStep {
@@ -26,6 +27,8 @@ internal object AutotestPlayStep : AutotestStep {
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val discardsBefore = localDiscardCount(tableId, playerId)
         val controls = GlobalContext.get().get<ClientAutomaticControlStateStore>()
+        val received = context.waitUntil(SYNC_TIMEOUT) { controls.snapshot()?.gameId == tableId.toString() }
+        if (!context.check("The seated player receives the table's automatic controls with the view", received)) return
         for (control in AUTOMATIC_CONTROLS) {
             // 同一時間只能有一個更新要求在等伺服器回覆，等前一個生效再送下一個。
             context.runClientCommand("mahjongcraft_client automatic_control $control on")

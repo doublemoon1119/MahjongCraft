@@ -30,7 +30,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
@@ -76,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateR
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
@@ -160,12 +161,11 @@ val worldScopeModule: Module = module {
         scoped<DeclareRiichiUseCase>()
         scoped<DeclareAndDiscardUseCase>()
         scoped<AutomaticDecisionEvaluator>()
-        scoped<DecisionTimerSynchronizationService>()
         scoped<ExhaustiveDrawSettlementPresentationService>()
         scoped<GameDecisionAuthorityResolver>()
         scoped<GameDecisionAvailabilityService>()
         scoped<GameDecisionTimeoutService>()
-        scoped<GameDecisionTimerManager>()
+        scoped<GameDecisionTimerManager>() bind DecisionTimerSampleSource::class
         scoped<GameSnapshotSynchronizer>()
         scoped<HandSortPreferenceStore>()
         scoped<OfflineMatchPause>()
@@ -206,6 +206,7 @@ val worldScopeModule: Module = module {
 
         scoped<DefaultObserverViewProjector>() bind ObserverViewProjector::class
         scoped<ObserverViewReplicator>() bind ObserverViewRequester::class
+        scoped<ObserverDecisionProjector>()
 
         scoped<RoomRepositoryImpl>() bind RoomRepository::class
         scoped<JoinExternalRoomParticipantUseCase>()

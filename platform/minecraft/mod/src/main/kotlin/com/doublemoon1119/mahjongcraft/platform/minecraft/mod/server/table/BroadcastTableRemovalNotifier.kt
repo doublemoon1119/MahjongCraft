@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
@@ -23,7 +22,8 @@ import kotlin.uuid.Uuid
  * - 交付當下仍追蹤原位置、或仍持有原來源點擊記錄的連線；
  * - 舊通道曾對這張桌子送出內容的連線，由送出端在通過最後來源確認的同一段交付中取出。
  *
- * 實際只送給仍是玩家目前連線的對象。同 ID 的新來源讓通知作廢或在最後確認時被拒時，舊通道的收件記錄不取出，留給之後移除新來源時
+ * 實際只送給仍是玩家目前連線的對象。原票據保留到這筆通知結束（交付、拒送、被同桌新通知取代或同步狀態清除）才釋放，所以交付中
+ * 的那一輪不會因票據被提早釋放而拒送。同 ID 的新來源讓通知作廢或在最後確認時被拒時，舊通道的收件記錄不取出，留給之後移除新來源時
  * 通知。
  *
  * @property delivery 桌況與移除通知的交付來源檢查。
@@ -57,7 +57,7 @@ internal class BroadcastTableRemovalNotifier(
 
     override fun completeRemoval(notification: TableRemovalNotification, removedPlayerIds: Set<Uuid>) {
         val ticket = notification.ticket
-        replicator.requestVenueInvalidation(
+        val completion = replicator.requestVenueInvalidation(
             id = ticket.tableId,
             capturedConnections = notification.connections + removedPlayerIds.mapNotNullTo(mutableSetOf(), connections::current),
             requestId = ticket.requestId,
@@ -65,11 +65,7 @@ internal class BroadcastTableRemovalNotifier(
             qualifiedConnections = { trackingConnections(ticket) + holders.takeConnectionsHolding(ticket) },
         )
         val job = scope.launch(dispatchers.main) {
-            try {
-                replicator.replicate()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
+            replicator.replicateUntilFinished(completion) { failure ->
                 logger.error("Table removal delivery failed for table {} request {}", ticket.tableId, ticket.requestId, failure)
             }
         }

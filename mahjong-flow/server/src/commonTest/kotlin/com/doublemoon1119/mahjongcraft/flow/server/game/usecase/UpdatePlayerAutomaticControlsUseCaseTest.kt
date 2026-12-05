@@ -78,6 +78,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val result = fixtures.useCase(
             gameId = game.id,
             playerId = playerId,
+            expectedMatchId = game.matchId,
             expectedRevision = 4L,
             enabledControlIds = enabledIds,
         )
@@ -101,6 +102,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
             fixtures.useCase(
                 gameId = game.id,
                 playerId = playerId,
+                expectedMatchId = game.matchId,
                 expectedRevision = Long.MAX_VALUE,
                 enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN),
             )
@@ -118,6 +120,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val result = fixtures.useCase(
             gameId = game.id,
             playerId = playerId,
+            expectedMatchId = game.matchId,
             expectedRevision = 3L,
             enabledControlIds = enabledIds,
         )
@@ -138,6 +141,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val result = fixtures.useCase(
             gameId = game.id,
             playerId = playerId,
+            expectedMatchId = game.matchId,
             expectedRevision = 6L,
             enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI),
         )
@@ -148,13 +152,35 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         assertEquals(currentIds, fixtures.gameRepository.getGame(game.id)?.enabledAutomaticControlIdsByPlayerId?.get(playerId))
     }
 
+    /** 請求的那一場已被另一場取代時，回傳目前這一場的快照且不修改權威狀態。 */
+    @Test
+    fun `a request for another match returns the current snapshot without update`() = runTest {
+        val fixtures = Fixtures()
+        val currentIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN)
+        val (game, playerId) = fixtures.createGame(7L, currentIds)
+
+        val result = fixtures.useCase(
+            gameId = game.id,
+            playerId = playerId,
+            expectedMatchId = Uuid.random(),
+            expectedRevision = 7L,
+            enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI),
+        )
+
+        val stale = assertIs<UpdatePlayerAutomaticControlsResult.Stale>(result)
+        assertEquals(game.matchId, stale.snapshot.matchId)
+        assertEquals(7L, stale.snapshot.revision)
+        assertEquals(currentIds, stale.snapshot.enabledControlIds)
+        assertEquals(game, fixtures.gameRepository.getGame(game.id))
+    }
+
     /** 目前規則未支援的合法 ID 應整批拒絕。 */
     @Test
     fun `unsupported control rejects entire update`() = runTest {
         val fixtures = Fixtures()
         val (game, playerId) = fixtures.createGame()
 
-        val result = fixtures.useCase(game.id, playerId, 0L, setOf("example:auto_action"))
+        val result = fixtures.useCase(game.id, playerId, game.matchId, 0L, setOf("example:auto_action"))
 
         val rejected = assertIs<UpdatePlayerAutomaticControlsResult.Rejected>(result)
         assertEquals(AutomaticControlUpdateRejection.UNSUPPORTED_CONTROL_ID, rejected.reason)
@@ -167,7 +193,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val fixtures = Fixtures()
         val (game, playerId) = fixtures.createGame()
 
-        val result = fixtures.useCase(game.id, playerId, 0L, setOf("auto_win"))
+        val result = fixtures.useCase(game.id, playerId, game.matchId, 0L, setOf("auto_win"))
 
         val rejected = assertIs<UpdatePlayerAutomaticControlsResult.Rejected>(result)
         assertEquals(AutomaticControlUpdateRejection.INVALID_CONTROL_ID, rejected.reason)
@@ -180,7 +206,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val fixtures = Fixtures()
         val (game, _) = fixtures.createGame()
 
-        val result = fixtures.useCase(game.id, Uuid.random(), 0L, emptySet())
+        val result = fixtures.useCase(game.id, Uuid.random(), game.matchId, 0L, emptySet())
 
         val rejected = assertIs<UpdatePlayerAutomaticControlsResult.Rejected>(result)
         assertEquals(AutomaticControlUpdateRejection.PLAYER_NOT_IN_GAME, rejected.reason)
@@ -195,13 +221,13 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val secondPlayerId = game.tableState.players.first { it.id != firstPlayerId }.id
 
         val first = assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(
-            value = fixtures.useCase(game.id, firstPlayerId, 0L, setOf(BuiltInAutomaticControlIds.AUTO_WIN)),
+            value = fixtures.useCase(game.id, firstPlayerId, game.matchId, 0L, setOf(BuiltInAutomaticControlIds.AUTO_WIN)),
         )
         val second = assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(
-            value = fixtures.useCase(game.id, secondPlayerId, 1L, setOf(BuiltInAutomaticControlIds.DECLINE_CALLS)),
+            value = fixtures.useCase(game.id, secondPlayerId, game.matchId, 1L, setOf(BuiltInAutomaticControlIds.DECLINE_CALLS)),
         )
         val firstNoOp = assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(
-            value = fixtures.useCase(game.id, firstPlayerId, 2L, setOf(BuiltInAutomaticControlIds.AUTO_WIN)),
+            value = fixtures.useCase(game.id, firstPlayerId, game.matchId, 2L, setOf(BuiltInAutomaticControlIds.AUTO_WIN)),
         )
 
         assertEquals(setOf(BuiltInAutomaticControlIds.AUTO_WIN), first.snapshot.enabledControlIds)
@@ -214,14 +240,14 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
     @Test
     fun `unavailable games reject updates`() = runTest {
         val fixtures = Fixtures()
-        val missing = fixtures.useCase(Uuid.random(), Uuid.random(), 0L, emptySet())
+        val missing = fixtures.useCase(Uuid.random(), Uuid.random(), Uuid.random(), 0L, emptySet())
         assertEquals(
             expected = AutomaticControlUpdateUnavailableReason.GAME_NOT_FOUND,
             actual = assertIs<UpdatePlayerAutomaticControlsResult.Unavailable>(missing).reason,
         )
 
         val (finishedGame, playerId) = fixtures.createGame(isMatchOver = true)
-        val finished = fixtures.useCase(finishedGame.id, playerId, 0L, emptySet())
+        val finished = fixtures.useCase(finishedGame.id, playerId, finishedGame.matchId, 0L, emptySet())
         assertEquals(
             expected = AutomaticControlUpdateUnavailableReason.MATCH_OVER,
             actual = assertIs<UpdatePlayerAutomaticControlsResult.Unavailable>(finished).reason,

@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
  */
 fun PlayerAutomaticControlSnapshot.toDto(): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(
     gameId = gameId.toString(),
+    matchId = matchId.toString(),
     ruleModuleId = ruleModuleId,
     revision = revision,
     supportedControlIds = supportedControlIds,
@@ -22,6 +23,7 @@ fun PlayerAutomaticControlSnapshot.toDto(): AutomaticControlSnapshotDto = Automa
  */
 fun AutomaticControlSnapshotDto.toDomain(): PlayerAutomaticControlSnapshot = PlayerAutomaticControlSnapshot(
     gameId = parseCanonicalUuid(gameId),
+    matchId = parseCanonicalUuid(matchId),
     ruleModuleId = ruleModuleId,
     revision = revision,
     supportedControlIds = supportedControlIds,

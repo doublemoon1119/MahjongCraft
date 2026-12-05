@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
@@ -32,7 +33,7 @@ internal fun bundledClientRegistries(): NetworkDtoRegistries = DefaultNetworkDto
  */
 internal fun ClientMahjongStateStore.applyView(tableId: Uuid, base: ObserverBaseDto): Boolean {
     val epoch = currentEpoch ?: TEST_EPOCH.also { beginEpoch(it) }
-    return apply(ObserverViewPayloadDto(venueId = tableId.toString(), epoch = epoch, base = base))
+    return apply(ObserverViewPayloadDto(venueId = tableId.toString(), epoch = epoch, base = base, automaticControl = ObserverAutomaticControlDto.None))
 }
 
 /**

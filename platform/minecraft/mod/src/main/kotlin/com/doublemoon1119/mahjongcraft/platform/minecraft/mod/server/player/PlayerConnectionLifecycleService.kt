@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import kotlinx.coroutines.Job
@@ -41,7 +40,6 @@ import kotlin.uuid.Uuid
  * @property leaveRoom 執行等待室離開操作。
  * @property syncRoom 重建房間快照。
  * @property syncGame 重建對局快照。
- * @property automaticControlSnapshotSender 同步玩家自動操作設定。
  * @property playerIdentityStore 保存玩家最後已知普通名稱。
  * @property observerViews 快照請求時要求對請求所在的連線重新開始同步。
  * @property connections 玩家目前的連線。
@@ -57,7 +55,6 @@ class PlayerConnectionLifecycleService(
     private val leaveRoom: LeaveRoomUseCase,
     private val syncRoom: SyncRoomSnapshotUseCase,
     private val syncGame: SyncGameSnapshotUseCase,
-    private val automaticControlSnapshotSender: AutomaticControlSnapshotSender,
     private val playerIdentityStore: ServerPlayerIdentityStore,
     private val observerViews: ObserverViewRequester,
     private val connections: ObserverConnectionRegistry,
@@ -101,36 +98,12 @@ class PlayerConnectionLifecycleService(
      * - 這條連線第一次請求時開始新的同步輪次：客戶端先清掉所有桌子，再收到它目前看得到的完整內容。
      * - 同一條連線再次請求時不清掉桌子，只把已送過的桌子整份重送一次。
      * - 同時依玩家目前的房間歸屬更新讀取用的對局或房間快照倉庫。
-     * - 附帶的自動操作狀態只送回原請求的連線。
      *
      * @param reply 原請求的回覆對象。
      */
     fun onSnapshotRequested(reply: PlayerReplyTarget) {
         connections.of(reply)?.let(observerViews::requestInitialization)
         scope.launch { resyncSnapshot(reply) }
-    }
-
-    /**
-     * 重新送出玩家目前的自動操作狀態。玩家不在對局中時送出清除，讓等待回覆的客戶端都能收到結果。只送回原請求的連線。
-     *
-     * @param reply 原請求的回覆對象。
-     */
-    fun onAutomaticControlSnapshotRequested(reply: PlayerReplyTarget) {
-        scope.launch { resendAutomaticControls(reply) }
-    }
-
-    /**
-     * 依玩家目前是否在對局中，把自動操作狀態或清除送回原請求的連線。
-     *
-     * @param reply 原請求的回覆對象。
-     */
-    private suspend fun resendAutomaticControls(reply: PlayerReplyTarget) {
-        val tableId = membershipRepository.getVenueId(reply.playerId)
-        if (tableId != null && gameRepository.getTableState(tableId) != null) {
-            automaticControlSnapshotSender.sendTo(reply, tableId)
-        } else {
-            automaticControlSnapshotSender.clearFor(reply)
-        }
     }
 
     /**
@@ -149,13 +122,11 @@ class PlayerConnectionLifecycleService(
         }
         if (gameRepository.getTableState(tableId) != null) {
             syncGame(tableId, playerId)
-            automaticControlSnapshotSender.sendTo(reply, tableId)
             logger.debug("Resynced game snapshot for player {} in table {} after reconnect", playerId, tableId)
             return
         }
         if (roomRepository.getRoom(tableId) != null) {
             syncRoom(tableId, playerId)
-            automaticControlSnapshotSender.clearFor(reply)
             logger.debug("Resynced room snapshot for player {} in table {} after reconnect", playerId, tableId)
         }
     }

@@ -8,6 +8,7 @@ import kotlin.uuid.Uuid
  * 可公開給單一玩家的本局自動操作權威狀態。
  *
  * @property gameId 所屬對局識別碼。
+ * @property matchId 所屬的場次。同一個場地換場之後不同，revision 只在同一場內比較。
  * @property ruleModuleId 所屬對局採用的規則模組 ID，供呈現端選擇規則用語。
  * @property revision 建立快照時的 [Game.automaticControlRevision]。
  * @property supportedControlIds 當前規則允許玩家啟用的完整控制 ID。
@@ -15,6 +16,7 @@ import kotlin.uuid.Uuid
  */
 data class PlayerAutomaticControlSnapshot(
     val gameId: Uuid,
+    val matchId: Uuid,
     val ruleModuleId: String,
     val revision: Long,
     val supportedControlIds: Set<String>,

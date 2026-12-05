@@ -5,7 +5,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.DecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
@@ -22,7 +21,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionPromptProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjectionFailureListener
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
@@ -58,7 +60,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.Entity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.DecisionTimerUpdatePublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventPublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
@@ -84,6 +85,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.Loggin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongAutoDrawService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MinecraftObserverDecisionPromptProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
@@ -99,8 +101,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.Log
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.StressTestHistorySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotPacketSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PrivateHandOrderSender
@@ -109,6 +110,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notificatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ChunkTrackingObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.LoggingObserverViewProjectionFailureListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MainThreadObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverViewReplicationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
@@ -242,7 +244,6 @@ val modServerModule = module {
         scoped<MahjongTileCollisionService>()
 
         scoped<CommittedFactsDispatcher>()
-        scoped<DecisionTimerUpdatePublisherImpl>() bind DecisionTimerUpdatePublisher::class
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
         scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
@@ -281,6 +282,7 @@ val modServerModule = module {
             }
         }
         scoped<PlayerDecisionPromptFactory>()
+        scoped<MinecraftObserverDecisionPromptProjector>() bind ObserverDecisionPromptProjector::class
         scoped<ReadinessAnalysisDtoMapper>()
         scoped<SpectatorObservationService>()
         scoped<TableEndListeners>()
@@ -307,7 +309,7 @@ val modServerModule = module {
         scoped<HistoryRetentionCoordinator>()
         scoped<StressTestHistorySource>()
 
-        scoped<AutomaticControlSnapshotPacketSender>() bind AutomaticControlSnapshotSender::class
+        scoped<AutomaticControlResyncReplySender>()
         scoped<ObserverViewPacketSender>() bind ObserverViewSender::class
         scoped<PlayerIdentitySender>()
         scoped<RoundResultSender>()
@@ -318,6 +320,12 @@ val modServerModule = module {
 
         scoped<ChunkTrackingObserverAudienceSource>() bind ObserverAudienceSource::class
         scoped<ObserverViewReplicationService>()
+        // 決策計時經由這個服務依賴同步服務，而同步服務經由封包傳送間接依賴保存與還原，建構時取得會形成循環；延後到組裝結束時取得。
+        scoped<ObserverVenueSynchronizer> {
+            val replicator = lazy { get<ObserverViewReplicator>() }
+            checkNotNull(getSource<WorldScopeSource>()).afterAssembly { replicator.value }
+            MainThreadObserverVenueSynchronizer(dispatchers = get(), replicator = replicator)
+        }
         scoped<LoggingObserverViewProjectionFailureListener>() bind ObserverViewProjectionFailureListener::class
         scoped<ObserverConnectionRegistry>()
         scoped<TableInteractionHolders>()

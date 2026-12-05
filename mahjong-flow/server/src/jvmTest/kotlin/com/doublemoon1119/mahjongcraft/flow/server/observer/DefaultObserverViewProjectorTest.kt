@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapsho
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.conservativeSnapshotFor
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -23,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -98,6 +100,7 @@ class DefaultObserverViewProjectorTest {
             moduleRegistry = analysisModules,
             visibilityPolicy = visibility,
         ),
+        moduleRegistry = analysisModules,
         failurePolicy = ExtensionFailurePolicy.Default,
         failureListener = { _, _, failure -> degraded += failure },
     )
@@ -129,6 +132,23 @@ class DefaultObserverViewProjectorTest {
         assertEquals(game.matchId, base.matchId)
         assertEquals(revision, base.revision)
         assertEquals(listOf("observer", "ruleDecision"), calls, "The hand analysis reuses the same cut")
+    }
+
+    @Test
+    fun `a seated player gets their own automatic control settings of this match`() {
+        val view = projector.project(game, revision, hostId, ObserverRole.SEATED)
+
+        val automaticControl = assertNotNull(view.automaticControl)
+        assertEquals(game.automaticControlSnapshotFor(hostId, analysisModules), automaticControl)
+        assertEquals(game.matchId, automaticControl.matchId)
+    }
+
+    @Test
+    fun `only a seated player of a running match gets automatic control settings`() {
+        assertNull(projector.project(game, revision, Uuid.random(), ObserverRole.SPECTATOR).automaticControl)
+        assertNull(projector.project(game, revision, Uuid.random(), ObserverRole.PUBLIC).automaticControl)
+        assertNull(projector.project(testRoom(venueId, hostId), null, hostId, ObserverRole.ROOM_MEMBER).automaticControl)
+        assertNull(projector.project(game.copy(isMatchOver = true), revision, hostId, ObserverRole.SEATED).automaticControl)
     }
 
     @Test

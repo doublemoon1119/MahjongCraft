@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
@@ -25,7 +26,7 @@ class ClientAutomaticControlCommandServiceTest {
     /** 可用控制項合併永久偏好與伺服器支援的本局控制項。 */
     @Test
     fun `available controls combine permanent preference and authoritative round controls`() = withFixture { fixture ->
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_win", "test:no_calls")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_win", "test:no_calls")))
 
         assertEquals(
             expected = setOf(BuiltInMinecraftAutomaticControlIds.AUTO_SORT_HAND, "test:auto_win", "test:no_calls"),
@@ -36,7 +37,7 @@ class ClientAutomaticControlCommandServiceTest {
     /** 更新單一本局控制項時保留其他已確認的啟用項目。 */
     @Test
     fun `round control update preserves every other confirmed control`() = withFixture { fixture ->
-        fixture.coordinator.applySnapshot(
+        fixture.coordinator.applyViewSnapshot(
             snapshot = snapshot(
                 revision = 4L,
                 supported = setOf("test:auto_win", "test:no_calls", "test:auto_discard"),
@@ -59,7 +60,7 @@ class ClientAutomaticControlCommandServiceTest {
     /** OFF 與切換依已確認狀態計算，送出期間不樂觀修改快照。 */
     @Test
     fun `off and toggle use confirmed state without optimistic mutation`() = withFixture { fixture ->
-        fixture.coordinator.applySnapshot(
+        fixture.coordinator.applyViewSnapshot(
             snapshot = snapshot(
                 supported = setOf("test:auto_win", "test:no_calls"),
                 enabled = setOf("test:auto_win", "test:no_calls"),
@@ -85,7 +86,7 @@ class ClientAutomaticControlCommandServiceTest {
         assertIs<ClientAutomaticControlCommandResult.Unavailable>(
             value = fixture.service.execute("test:auto_win", AutomaticControlCommandMode.ON),
         )
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_win")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_win")))
         assertIs<ClientAutomaticControlCommandResult.Unsupported>(
             value = fixture.service.execute("test:unknown", AutomaticControlCommandMode.ON),
         )
@@ -102,7 +103,7 @@ class ClientAutomaticControlCommandServiceTest {
     fun `round control send failure clears pending request`() = withFixture(
         roundFailure = IllegalStateException("offline"),
     ) { fixture ->
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_win")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_win")))
 
         assertIs<ClientAutomaticControlCommandResult.RoundControlSendFailed>(
             value = fixture.service.execute("test:auto_win", AutomaticControlCommandMode.ON),
@@ -114,7 +115,7 @@ class ClientAutomaticControlCommandServiceTest {
     /** 完成結果依 request 配對，並提供權威最終狀態。 */
     @Test
     fun `completion is request scoped and exposes authoritative final state`() = withFixture { fixture ->
-        fixture.coordinator.applySnapshot(snapshot(supported = setOf("test:auto_win")))
+        fixture.coordinator.applyViewSnapshot(snapshot(supported = setOf("test:auto_win")))
         val submitted = assertIs<ClientAutomaticControlCommandResult.Submitted>(
             value = fixture.service.execute("test:auto_win", AutomaticControlCommandMode.ON),
         )
@@ -194,7 +195,7 @@ class ClientAutomaticControlCommandServiceTest {
         revision: Long = 1L,
         supported: Set<String> = emptySet(),
         enabled: Set<String> = emptySet(),
-    ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(gameId, "mahjongcraft:riichi", revision, supported, enabled)
+    ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(gameId, "00000000-0000-0000-0000-00000000000a", "mahjongcraft:riichi", revision, supported, enabled)
 
     /** 刪除測試暫存目錄。 */
     private fun deleteRecursively(path: Path) {
@@ -249,6 +250,6 @@ class ClientAutomaticControlCommandServiceTest {
             requests += request
         }
 
-        override fun requestSnapshot() = Unit
+        override fun requestResync(request: AutomaticControlResyncRequestDto) = Unit
     }
 }
