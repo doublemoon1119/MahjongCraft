@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipAttempt
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
@@ -151,6 +153,10 @@ class DebugDecisionSuggestionTest {
 
         override suspend fun claim(playerId: Uuid, venueId: Uuid): Boolean = error("Unused")
 
+        override suspend fun <T> attemptWithClaim(playerId: Uuid, venueId: Uuid, keepClaim: () -> Boolean, attempt: suspend () -> T): MembershipAttempt<T> = error("Unused")
+
+        override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult = error("Unused")
+
         override suspend fun release(playerId: Uuid, venueId: Uuid) = error("Unused")
 
         override suspend fun releaseIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): Boolean = error("Unused")
@@ -165,6 +171,10 @@ class DebugDecisionSuggestionTest {
         override suspend fun getVenueId(playerId: Uuid): Uuid? = error("Query failed")
 
         override suspend fun claim(playerId: Uuid, venueId: Uuid): Boolean = error("Unused")
+
+        override suspend fun <T> attemptWithClaim(playerId: Uuid, venueId: Uuid, keepClaim: () -> Boolean, attempt: suspend () -> T): MembershipAttempt<T> = error("Unused")
+
+        override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult = error("Unused")
 
         override suspend fun release(playerId: Uuid, venueId: Uuid) = error("Unused")
 

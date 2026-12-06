@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCa
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.revealHandsOf
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -46,14 +45,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property abortGameHandler 規則違反契約時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷規則計算丟出的失敗能否當成規則違反契約處理。
  */
 class DeclareExhaustiveDrawUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val abortGameHandler: GameAbortHandler,
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
@@ -71,7 +68,7 @@ class DeclareExhaustiveDrawUseCase(
      */
     suspend operator fun invoke(round: Game): Outcome<DeclaredExhaustiveDraw, GameError> {
         val gameId = round.id
-        // 1. 以原子方式讀取桌況、計算流局結算並寫回
+        // 以原子方式讀取桌況、計算流局結算並寫回
         val ruleFailures = RuleFailureLedger.open()
         val outcome = try {
             ruleFailures.track {
@@ -88,9 +85,6 @@ class DeclareExhaustiveDrawUseCase(
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-
-        // 2. 同步快照給所有正在觀察的玩家
-        snapshotSynchronizer.syncAll(gameId)
 
         return Outcome.Success(
             value = DeclaredExhaustiveDraw(

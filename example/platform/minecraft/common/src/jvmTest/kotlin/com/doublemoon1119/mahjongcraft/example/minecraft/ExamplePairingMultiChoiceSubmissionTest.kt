@@ -23,8 +23,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmission
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.test.Test
@@ -70,7 +68,7 @@ class ExamplePairingMultiChoiceSubmissionTest {
         val players = List(2) { Uuid.random() }
         val room = Room(id = Uuid.random(), hostId = players.first(), playerIds = players, gameConfig = current)
         rooms.setRoom(room)
-        val update = UpdateConfigUseCase(rooms, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val update = UpdateConfigUseCase(rooms)
         assertIs<Outcome.Success<*>>(update(room.id, room.hostId, accepted.config))
         val updated = assertNotNull(rooms.getRoom(room.id))
         assertEquals(selectedIds, (field.read(updated.gameConfig) as GameConfigPresentationValue.MultiChoiceValue).optionIds)
@@ -98,7 +96,7 @@ class ExamplePairingMultiChoiceSubmissionTest {
             )
             val rooms = RoomRepositoryImpl(AuthoritativeStateStore())
             rooms.setRoom(room)
-            val update = UpdateConfigUseCase(rooms, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+            val update = UpdateConfigUseCase(rooms)
             val result = update(room.id, room.hostId, GameConfig(ExamplePairingRuleConfig(wallTileValues = selectedValues)))
             assertEquals(Outcome.Error(RoomError.RoomPlayerCountInvalid(room.id)), result)
             assertEquals(room, rooms.getRoom(room.id))

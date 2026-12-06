@@ -19,10 +19,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionRes
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase.Result
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
@@ -41,16 +39,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -168,9 +163,6 @@ class ConcludeRoundUseCaseTest {
         val game = concludedWinGame().withRuleDecisionWin()
         val (winner, next) = game.tableState.players
         repository.setGame(game)
-        val snapshots = FakeGameSnapshotRepository()
-        synchronizer(repository, snapshots).sync(testGameId, winner.id)
-        val snapshotBefore = snapshots.getSnapshot(testGameId, winner.id)
         val directive = WinRoundDirective.ContinueRound(
             newlyFinishedPlayerIds = setOf(winner.id),
             nextPlayerId = next.id,
@@ -178,7 +170,7 @@ class ConcludeRoundUseCaseTest {
         )
 
         val result = assertIs<Result.Continued>(
-            value = invoke(repository, game, resolution = resolvers(directive), windows = RuleDecisionResolverRegistry().apply { register(AutoResolver) }, snapshots = snapshots),
+            value = invoke(repository, game, resolution = resolvers(directive), windows = RuleDecisionResolverRegistry().apply { register(AutoResolver) }),
         )
 
         assertEquals(directive, result.directive)
@@ -187,7 +179,6 @@ class ConcludeRoundUseCaseTest {
         assertEquals(result.wait, continued.pendingTransition)
         assertNull(continued.roundCompletion)
         assertNull(continued.ruleDecisionWin)
-        assertNotEquals(snapshotBefore, snapshots.getSnapshot(testGameId, winner.id), "The observer snapshot must follow the continued round.")
         assertEquals(setOf(winner.id), continued.tableState.finishedPlayerIds)
         assertTrue(continued.tableState.turnPhase !is TurnPhase.RoundOver)
         assertEquals(RuleDecisionTiming.WIN_CONTINUES, continued.pendingRuleDecision?.timing)
@@ -378,7 +369,6 @@ class ConcludeRoundUseCaseTest {
      * @param windows 規則選擇流程。
      * @param abortHandler 契約違反時接收中止請求的處理器。
      * @param modules 提供規則模組的註冊中心。
-     * @param snapshots 保存同步後觀看者快照的 repository。
      * @return 接手的結果。
      */
     private suspend fun invoke(
@@ -388,28 +378,13 @@ class ConcludeRoundUseCaseTest {
         windows: RuleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
         abortHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> true },
         modules: MahjongModuleRegistry = moduleRegistry,
-        snapshots: FakeGameSnapshotRepository = FakeGameSnapshotRepository(),
     ): Result = ConcludeRoundUseCase(
         gameRepository = repository,
         moduleRegistry = modules,
         resolution = resolution,
         ruleDecisionResolverRegistry = windows,
-        snapshotSynchronizer = synchronizer(repository, snapshots),
         abortGameHandler = abortHandler,
     )(round, assertIs<PendingGameTransition.ConcludeRound>(round.pendingTransition))
-
-    /**
-     * 建立寫入 [snapshots] 的快照同步。
-     *
-     * @param repository 權威對局來源。
-     * @param snapshots 觀看者快照。
-     * @return 快照同步。
-     */
-    private fun synchronizer(repository: FakeGameRepository, snapshots: FakeGameSnapshotRepository) = GameSnapshotSynchronizer(
-        gameRepository = repository,
-        snapshotRepository = snapshots,
-        visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-    )
 
     /**
      * 只註冊一個日麻模組，它的換局指示把莊家交給不在桌上的玩家。

@@ -21,7 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
@@ -31,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.KickPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ToggleReadyUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -87,8 +86,6 @@ import kotlin.uuid.toKotlinUuid
  * @property changeAiStrategy 變更 AI 策略的權威操作。
  * @property kickPlayer 移除房間成員的權威操作。
  * @property updateConfig 更新房間設定的權威操作。
- * @property syncRoom 寫入等待室快照。
- * @property syncGame 寫入對局快照。
  * @property feedbackPublisher 發布玩家回饋。
  * @property tableLocationRegistry 查詢麻將桌座標。
  * @property reachableTableResolver 驗證玩家能否互動桌子。
@@ -124,8 +121,6 @@ class MahjongTableRoomService internal constructor(
     private val changeAiStrategy: ChangeAiStrategyUseCase,
     private val kickPlayer: KickPlayerUseCase,
     private val updateConfig: UpdateConfigUseCase,
-    private val syncRoom: SyncRoomSnapshotUseCase,
-    private val syncGame: SyncGameSnapshotUseCase,
     private val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
     private val tableLocationRegistry: TableLocationRegistry,
     private val reachableTableResolver: ReachableMahjongTableResolver,
@@ -312,7 +307,9 @@ class MahjongTableRoomService internal constructor(
     }
 
     /**
-     * 依麻將桌目前處於空桌、等待室或遊戲階段，建立、加入或重新同步玩家狀態。
+     * 依麻將桌目前處於空桌、等待室或遊戲階段，建立、加入房間，或讓已在桌上的玩家重新認領這張桌子。
+     *
+     * 畫面資料由觀察者同步依權威狀態送達，這裡不另外推送。
      *
      * @param table 玩家互動的麻將桌。
      * @param player 發起互動的玩家。
@@ -328,11 +325,7 @@ class MahjongTableRoomService internal constructor(
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameAlreadyStarted)
                     return@launch
                 }
-                if (!membershipRepository.claim(playerId, tableId)) {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerAlreadyInGame)
-                    return@launch
-                }
-                syncGame(tableId, playerId)
+                reclaim(playerId, tableId)
                 return@launch
             }
 
@@ -349,11 +342,7 @@ class MahjongTableRoomService internal constructor(
             }
 
             if (playerId in room.playerIds) {
-                if (!membershipRepository.claim(playerId, tableId)) {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerAlreadyInGame)
-                    return@launch
-                }
-                syncRoom(tableId, playerId)
+                reclaim(playerId, tableId)
                 return@launch
             }
 
@@ -362,6 +351,19 @@ class MahjongTableRoomService internal constructor(
                 is Outcome.Error -> publishRoomError(playerId, result.error)
             }
         }
+    }
+
+    /**
+     * 讓已在桌上的玩家重新認領這張桌子，已屬於其他桌子時回覆。
+     *
+     * 認領在歸屬倉庫的鎖內以已發布的場地重驗，玩家已離開或被移出時不認領也不回覆。
+     *
+     * @param playerId 右鍵桌子的玩家。
+     * @param tableId 玩家所在的桌子。
+     */
+    private suspend fun reclaim(playerId: Uuid, tableId: Uuid) {
+        val result = membershipRepository.claimIf(playerId, tableId) { roomRepository.getPublishedVenue(tableId).isParticipant(playerId) }
+        if (result == MembershipClaimResult.HELD_ELSEWHERE) feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerAlreadyInGame)
     }
 
     /**

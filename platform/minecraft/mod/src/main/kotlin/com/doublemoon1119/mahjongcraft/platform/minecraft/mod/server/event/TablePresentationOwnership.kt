@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
@@ -93,14 +92,6 @@ class TablePresentationOwnership(
     fun currentGame(venueId: Uuid): Game? = matchLookup.currentGame(venueId)
 
     /**
-     * [room] 是否仍是場地目前的狀態，見 [PresentationMatchLookup.isRoomCurrent]。
-     *
-     * @param room 回房時提交的房間。
-     * @return 仍是目前狀態時為 true。
-     */
-    fun isRoomCurrent(room: Room): Boolean = matchLookup.isRoomCurrent(room)
-
-    /**
      * 將屬於 [matchId] 的工作排到主執行緒。開始時場地已不是這一場就略過。
      *
      * - [blocksTable] 為 true 時，呼叫當下同步取得忙碌標記，工作完成、取消、略過或啟動失敗時釋放。
@@ -143,6 +134,22 @@ class TablePresentationOwnership(
         blocksTable: Boolean,
         block: suspend (Game) -> Unit,
     ): Job = launchOwned(venueId, matchId, operation, blocksTable, owned = { ownedGame(venueId, matchId, openingGeneration) }, block = block)
+
+    /**
+     * 將不屬於任何一場的工作（例如回房清桌）排到主執行緒。開始時場地已有對局（例如已開新場）就略過。
+     *
+     * @param venueId 場地。
+     * @param operation 診斷記錄使用的名稱。
+     * @param block 要在主執行緒執行的工作。
+     * @return 已建立的協程工作。
+     */
+    fun launchWithoutGame(venueId: Uuid, operation: String, block: () -> Unit): Job = scope.launch(dispatchers.main) {
+        if (currentGame(venueId) != null) {
+            logger.debug("Skipped a presentation for a venue that has a match again: venueId={} operation={}", venueId, operation)
+            return@launch
+        }
+        block()
+    }
 
     /**
      * [launch] 的共用實作。

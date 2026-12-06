@@ -20,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -38,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -77,7 +75,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolvers,
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             presentationPublisher = presentationPublisher,
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -122,7 +119,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = RuleDecisionResolverRegistry().apply { register(ConfirmationResolver) },
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -169,7 +165,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = RuleDecisionResolverRegistry().apply { register(TableChangingResolver) },
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -214,7 +209,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = RuleDecisionResolverRegistry().apply { register(SameStepResolver) },
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -245,7 +239,6 @@ class SubmitRuleDecisionUseCaseTest {
     fun `completed tile exchange publishes updated hands only after all submissions`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepository = FakeGameSnapshotRepository()
         val presentationPublisher = FakeGamePresentationPublisher()
         val resolvers = RuleDecisionResolverRegistry().apply { register(TileExchangeResolver) }
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
@@ -280,18 +273,10 @@ class SubmitRuleDecisionUseCaseTest {
             ),
         )
         repository.setGame(game)
-        val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = repository,
-            snapshotRepository = snapshotRepository,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-        )
-        snapshotSynchronizer.sync(table.id, firstPlayerId)
-        snapshotSynchronizer.sync(table.id, secondPlayerId)
         val useCase = SubmitRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolvers,
-            snapshotSynchronizer = snapshotSynchronizer,
             presentationPublisher = presentationPublisher,
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -320,8 +305,9 @@ class SubmitRuleDecisionUseCaseTest {
             actual = presentationPublisher.getLastPresentedTableState(table.id)?.players?.get(1)?.hand?.tiles?.single()?.id,
         )
         assertNull(presentationPublisher.getPublishedInitialDeal(table.id))
-        val firstObserverSnapshot = snapshotRepository.getSnapshot(table.id, firstPlayerId)!!
-        val secondObserverSnapshot = snapshotRepository.getSnapshot(table.id, secondPlayerId)!!
+        val visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+        val firstObserverSnapshot = visibilityPolicy.snapshotFor(repository.getGame(table.id)!!, firstPlayerId)
+        val secondObserverSnapshot = visibilityPolicy.snapshotFor(repository.getGame(table.id)!!, secondPlayerId)
         assertEquals(
             expected = listOf(secondTile.id),
             actual = firstObserverSnapshot.players.first { it.id == firstPlayerId }.hand.standingTiles.map { it.id },
@@ -385,11 +371,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolver,
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = FakeGameSnapshotRepository(),
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             presentationPublisher = presentationPublisher,
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -407,7 +388,6 @@ class SubmitRuleDecisionUseCaseTest {
     fun `invalid tile exchange submission has no side effects`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepository = FakeGameSnapshotRepository()
         val presentationPublisher = FakeGamePresentationPublisher()
         val firstPlayerId = Uuid.random()
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
@@ -436,11 +416,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = RuleDecisionResolverRegistry(),
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = snapshotRepository,
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             presentationPublisher = presentationPublisher,
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -490,11 +465,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolverRegistry,
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = FakeGameSnapshotRepository(),
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -534,11 +504,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolverRegistry,
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = FakeGameSnapshotRepository(),
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -578,11 +543,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolverRegistry,
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = FakeGameSnapshotRepository(),
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -619,11 +579,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = RuleDecisionResolverRegistry().apply { register(ConfirmationResolver) },
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = FakeGameSnapshotRepository(),
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -707,7 +662,6 @@ class SubmitRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = RuleDecisionResolverRegistry().apply { register(ScoreChangingResolver) },
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),

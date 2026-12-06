@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -25,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
  *
  * @param gameRepository 對局存取。
  * @param moduleRegistry 規則模組。
- * @param snapshotSynchronizer 快照同步。
  * @param presentationPublisher 呈現發布。
  * @param handSortPreferenceStore 手牌排序偏好。
  * @param winPresentationHandoff 胡牌呈現交接。
@@ -43,7 +41,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 class RuleDecisionTestUseCases(
     gameRepository: GameRepository,
     moduleRegistry: MahjongModuleRegistry,
-    snapshotSynchronizer: GameSnapshotSynchronizer,
     presentationPublisher: GamePresentationPublisher,
     handSortPreferenceStore: HandSortPreferenceStore,
     winPresentationHandoff: WinPresentationHandoff,
@@ -60,7 +57,6 @@ class RuleDecisionTestUseCases(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         abortGameHandler = abortGameHandler,
     )
 
@@ -68,7 +64,6 @@ class RuleDecisionTestUseCases(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         abortGameHandler = abortGameHandler,
         failurePolicy = ExtensionFailurePolicy.Default,
     )
@@ -77,7 +72,6 @@ class RuleDecisionTestUseCases(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         presentationPublisher = presentationPublisher,
         winPresentationStager = winPresentationStager,
         handSortPreferenceStore = handSortPreferenceStore,
@@ -87,7 +81,6 @@ class RuleDecisionTestUseCases(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolverRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         presentationPublisher = presentationPublisher,
         winPresentationStager = winPresentationStager,
         handSortPreferenceStore = handSortPreferenceStore,

@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import kotlin.uuid.Uuid
 
@@ -13,13 +11,9 @@ import kotlin.uuid.Uuid
  * 負責處理房間內非房主玩家的準備狀態變更。變更後會向所有相關觀察者同步最新的房間快照。
  *
  * @property roomRepository 權威房間數據倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
  */
 class ToggleReadyUseCase(
     private val roomRepository: RoomRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
 ) {
     /**
      * 執行準備狀態切換邏輯。
@@ -33,12 +27,12 @@ class ToggleReadyUseCase(
         playerId: Uuid,
     ): Outcome<Boolean, RoomError> {
         // 1. 以原子方式讀取房間、切換準備狀態並寫回，避免並發切換請求互相覆蓋。
-        //    房主不參與準備狀態切換，此情境下回傳 Success(null) 代表無需任何後續處理。
+        //    房主不參與準備狀態切換，一律視為未準備。
         val outcome = roomRepository.update(roomId) { room ->
             when {
                 room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
                 !room.playerIds.contains(playerId) -> room to Outcome.Error(RoomError.PlayerNotInRoom(playerId, roomId))
-                playerId == room.hostId -> room to Outcome.Success(null)
+                playerId == room.hostId -> room to Outcome.Success(false)
                 else -> {
                     val newReadyPlayerIds = if (room.readyPlayerIds.contains(playerId)) {
                         room.readyPlayerIds - playerId
@@ -46,33 +40,11 @@ class ToggleReadyUseCase(
                         room.readyPlayerIds + playerId
                     }
                     val updatedRoom = room.copy(readyPlayerIds = newReadyPlayerIds)
-                    updatedRoom to Outcome.Success(updatedRoom)
+                    updatedRoom to Outcome.Success(playerId in newReadyPlayerIds)
                 }
             }
         }
 
-        return when (outcome) {
-            is Outcome.Error -> outcome
-            is Outcome.Success -> {
-                // 房主不參與準備狀態切換，room 為 null 代表命中上方的房主分支，一律視為未準備。
-                val updatedRoom = outcome.value ?: return Outcome.Success(false)
-                val isNowReady = updatedRoom.readyPlayerIds.contains(playerId)
-
-                // 2. 確認房間仍是這次的結果，替成員與既有觀察者寫入快照，事件只發給寫入快照的成員
-                val written = RoomSnapshotPublication.write(updatedRoom, snapshotRepository, roomRepository::getPublishedRoom)
-
-                // 3. 通知房間內的所有成員
-                written.forEach { memberId ->
-                    eventPublisher.publishReady(
-                        roomId = roomId,
-                        targetPlayerId = memberId,
-                        readyPlayerId = playerId,
-                        isReady = isNowReady,
-                    )
-                }
-
-                Outcome.Success(isNowReady)
-            }
-        }
+        return outcome
     }
 }

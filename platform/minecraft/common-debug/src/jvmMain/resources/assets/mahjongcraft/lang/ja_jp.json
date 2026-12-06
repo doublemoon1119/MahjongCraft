@@ -83,7 +83,6 @@
   "mahjongcraft.debug.stress.report.step_stage.ai_context": "AI 視点の作成",
   "mahjongcraft.debug.stress.report.step_stage.ai_decision": "AI の思考（バックグラウンド）",
   "mahjongcraft.debug.stress.report.step_stage.rules_and_state": "ルールと状態",
-  "mahjongcraft.debug.stress.report.step_stage.snapshot_sync": "スナップショットの同期",
   "mahjongcraft.debug.stress.report.stop_reason": "停止理由",
   "mahjongcraft.debug.stress.report.strategy_calls": "未終了の戦略処理（現在／最大／上限）",
   "mahjongcraft.debug.stress.report.stutter": "カクつき始めた卓数（tick 間隔が %s ms 超）",

@@ -2,17 +2,13 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -34,16 +30,16 @@ class KickPlayerUseCaseTest {
     private val config: MahjongRuleConfig = FakeMahjongRuleConfig()
 
     /**
-     * 測試房主成功將玩家剔除，並驗證通知服務是否收到 Kicked 原因。
+     * 測試房主成功將玩家剔除，並釋放被踢玩家的桌子歸屬。
      */
     @Test
     fun `test host kicks player successfully`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = KickPlayerUseCase(roomRepo, memberships)
 
         val targetId = Uuid.random()
+        assertTrue(memberships.claim(targetId, roomId))
         val room = Room(
             id = roomId,
             hostId = hostId,
@@ -62,15 +58,7 @@ class KickPlayerUseCaseTest {
         assertNotNull(updatedRoom)
         assertFalse(updatedRoom.playerIds.contains(targetId), "Target should be removed from playerIds.")
         assertFalse(updatedRoom.readyPlayerIds.contains(targetId), "Target should be removed from readyPlayerIds.")
-
-        // Assert: 檢查通知服務
-        assertEquals(
-            expected = listOf(FakeRoomEventPublisher.Departure(roomId, targetId, room.admission.instanceId, LeaveReason.Kicked)),
-            actual = service.departures,
-            message = "The kicked player should receive a final view with the Kicked reason.",
-        )
-        assertEquals(LeaveReason.Kicked, service.getLeaveReason(roomId, hostId, targetId))
-        assertNull(service.getLeaveReason(roomId, targetId, targetId))
+        assertNull(memberships.getVenueId(targetId), "The kicked player should no longer belong to the table.")
     }
 
     /**
@@ -80,9 +68,7 @@ class KickPlayerUseCaseTest {
     @Test
     fun `test kicking ai player also removes its strategy key`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl())
 
         val aiId = Uuid.random()
         val room = Room(
@@ -112,9 +98,7 @@ class KickPlayerUseCaseTest {
     @Test
     fun `test host cannot kick themselves`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl())
 
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
@@ -129,9 +113,7 @@ class KickPlayerUseCaseTest {
     @Test
     fun `test non host cannot kick player`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl())
 
         val guestId = Uuid.random()
         val targetId = Uuid.random()

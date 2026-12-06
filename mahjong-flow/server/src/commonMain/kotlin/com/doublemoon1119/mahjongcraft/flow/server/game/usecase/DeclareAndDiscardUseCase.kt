@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -33,7 +32,6 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局資料倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 玩家手牌排序偏好。
  * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局判定。
  * @property presentationPublisher 對局呈現發布器。
@@ -42,7 +40,6 @@ import kotlin.uuid.Uuid
 class DeclareAndDiscardUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
@@ -205,7 +202,6 @@ class DeclareAndDiscardUseCase(
         }
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        snapshotSynchronizer.syncAll(gameId)
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = checkNotNull(matchId),

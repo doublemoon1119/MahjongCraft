@@ -4,10 +4,8 @@ import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -38,11 +36,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -72,7 +68,7 @@ class DiscardTileUseCaseTest {
     private val otherPlayerId = Uuid.random()
 
     /**
-     * 提供捨牌測試共用的規則模組、遊戲 repository 與快照同步器。
+     * 提供捨牌測試共用的規則模組、遊戲 repository 與呈現替身。
      *
      * @property moduleRegistry 測試使用的規則模組註冊表。
      */
@@ -80,8 +76,6 @@ class DiscardTileUseCaseTest {
         val moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
     ) {
         val gameRepo = FakeGameRepository()
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
             BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
@@ -91,7 +85,6 @@ class DiscardTileUseCaseTest {
         val useCase = DiscardTileUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             presentationPublisher = presentationPublisher,
@@ -834,35 +827,6 @@ class DiscardTileUseCaseTest {
         val pendingReaction = newState.pendingReaction
         assertNotNull(pendingReaction)
         assertEquals(setOf(southId, westId, northId), pendingReaction.ronPlayerIds)
-    }
-
-    /**
-     * 驗證捨牌後所有觀察者的快照皆同步更新。
-     */
-    @Test
-    fun `test discard tile syncs snapshot to all observers`() = runTest {
-        val fixtures = Fixtures()
-        val currentPlayer = FakeMahjongPlayerFactory.create(
-            id = currentPlayerId,
-            initialSeat = Wind.EAST,
-            hand = Hand(lastDrawn = drawnTile),
-        )
-        val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(currentPlayer, otherPlayer),
-            config = RiichiRuleConfig(),
-            tileWall = TileWall(emptyList()),
-            currentPlayerIndex = 0,
-        )
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(currentPlayerId, table.toSnapshot(setOf(currentPlayerId)))
-        fixtures.snapshotRepo.setSnapshot(otherPlayerId, table.toSnapshot(setOf(otherPlayerId)))
-
-        fixtures.useCase(gameId, currentPlayerId, drawnTile.id)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, currentPlayerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
     }
 
     /**

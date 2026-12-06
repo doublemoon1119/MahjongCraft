@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailur
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -33,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property gameRepository 權威對局狀態的交易來源。
  * @property moduleRegistry 目前對局規則模組的解析來源。
  * @property resolverRegistry 反應裁定後特殊結果的解析器。
- * @property snapshotSynchronizer 已提交結果的快照同步服務。
  * @property winSettlementDetailResolverRegistry 胡牌等價特殊結果的公開詳情解析器。
  * @property abortGameHandler 規則違反契約時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷規則的特殊結果解析器丟出的失敗能否當成規則違反契約處理。
@@ -42,7 +40,6 @@ class ResolvePostReactionRoundOutcomeUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolverRegistry: PostReactionRoundOutcomeResolverRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val winSettlementDetailResolverRegistry: WinSettlementDetailResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
     private val failurePolicy: ExtensionFailurePolicy,
@@ -101,7 +98,6 @@ class ResolvePostReactionRoundOutcomeUseCase(
             val evidence = ruleFailures.claim(violation, basis.gameId) ?: throw violation
             return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
         }
-        if (result is Result.Applied) snapshotSynchronizer.syncAll(basis.gameId)
         return result
     }
 

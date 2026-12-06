@@ -4,7 +4,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
@@ -12,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudi
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -473,8 +471,6 @@ class TableStateDeliveryTest {
         val service = OrphanedTableCleanupService(
             store = store,
             memberships = PlayerMembershipRepositoryImpl(),
-            roomSnapshots = RoomSnapshotRepositoryImpl(),
-            gameSnapshots = GameSnapshotRepositoryImpl(),
             locations = environment.locations,
             configState = MinecraftServerConfigState(
                 initialConfig = MinecraftServerConfig(orphanedTablePolicy = OrphanedTablePolicy.REMOVE_ALL),

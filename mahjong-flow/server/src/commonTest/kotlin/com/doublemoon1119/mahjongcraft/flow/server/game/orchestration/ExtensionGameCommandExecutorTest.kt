@@ -6,14 +6,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -110,14 +107,12 @@ class ExtensionGameCommandExecutorTest {
     private fun context(): ExtensionGameCommandContext {
         val gameRepository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
         val resolverRegistry = PostActionExhaustiveDrawResolverRegistry()
         val presentationPublisher = FakeGamePresentationPublisher()
         return DefaultExtensionGameCommandContext(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = resolverRegistry,
             presentationPublisher = presentationPublisher,

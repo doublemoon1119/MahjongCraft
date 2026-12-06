@@ -21,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailur
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
@@ -59,17 +58,16 @@ import kotlin.uuid.Uuid
  * - 把終局事實與完整 reason ID 寫回 [Game]，並記下 `isMatchOver`。`AiTurnDriver` 與 `ForcedAutoPlayDriver` 靠它跳過已結束的
  *   對局，否則牌山已空的桌況會被反覆摸牌、反覆觸發流局結算。
  * - 同一次寫回固定終局結果（[Game.matchResult]），名次與終局呈現使用同一份。
- * - 同步最終桌況快照，再以 [MatchResultAnnouncer] 公告終局結果，之後才排定終局呈現。
+ * - 寫回後先以 [MatchResultAnnouncer] 公告終局結果，之後才排定終局呈現。
  * - 不開新的一局。`TableState` 只依規則分配桌上未收下的供託（見 `MahjongRuleModule.allocateSettlementExtras`），其餘維持呼叫前
  *   的樣子。
  * - 不處理房間清理。把場地從 Game 轉回 Room 由呼叫端接著呼叫 `ReturnToRoomUseCase`。
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
- * @property matchResultAnnouncer 同步最終桌況之後公告終局結果。
+ * @property matchResultAnnouncer 在排定終局呈現之前公告終局結果。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
  * @property resolverRegistry 取得規則提供的局前選擇流程。新局在寫入的同一筆交易開啟局前選擇視窗。
  * @property abortGameHandler 換局時規則違反契約，以交易讀到的對局版本為條件中止它。
@@ -80,7 +78,6 @@ import kotlin.uuid.Uuid
 class AdvanceRoundUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val presentationPublisher: GamePresentationPublisher,
     private val matchResultAnnouncer: MatchResultAnnouncer,
@@ -313,8 +310,7 @@ class AdvanceRoundUseCase(
         val newState = result.tableState
 
         if (result.isMatchOver) {
-            // 對局已結束：同步最終快照後公告終局結果，再排定終局演出；不做開下一局才需要的擲骰與牌牆呈現。
-            snapshotSynchronizer.syncAll(gameId)
+            // 對局已結束：先公告終局結果，再排定終局演出；不做開下一局才需要的擲骰與牌牆呈現。
             matchResultAnnouncer.announce(gameId, round.matchId)
             val presentationModule = moduleRegistry.getModule(newState.config)
             val aiPlayerIds = advanceOutcome.aiPlayerIds
@@ -339,16 +335,14 @@ class AdvanceRoundUseCase(
             return Outcome.Success(result)
         }
 
-        // 2. 同步快照給所有正在觀察的玩家
-        snapshotSynchronizer.syncAll(gameId)
         val openingGeneration = checkNotNull(advanceOutcome.openingGeneration)
 
         val newDealerId = newState.dealerPlayerId
         val seatedPlayerIds = newState.players.map { it.id }
-        // 3. 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
+        // 2. 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
         if (advanceOutcome.seatOrderChanged) presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, seatedPlayerIds)
 
-        // 4. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲，理由同
+        // 3. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲，理由同
         // StartGameUseCase，這裡不能對調呼叫順序。
         val dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId }
         advanceOutcome.initialPhysicalWallLayout?.let { layout ->

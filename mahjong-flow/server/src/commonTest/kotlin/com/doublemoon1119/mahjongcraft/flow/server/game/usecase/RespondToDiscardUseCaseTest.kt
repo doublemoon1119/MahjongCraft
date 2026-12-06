@@ -10,10 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
@@ -56,7 +54,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
@@ -108,12 +105,6 @@ class RespondToDiscardUseCaseTest {
         /** 已註冊內建規則的模組註冊中心。 */
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
-        /** 記錄同步快照的測試倉庫。 */
-        val snapshotRepo = FakeGameSnapshotRepository()
-
-        /** 依觀看政策同步對局快照的元件。 */
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-
         /** 保存手牌排序偏好的元件。 */
         val handSortPreferenceStore = HandSortPreferenceStore()
 
@@ -133,7 +124,6 @@ class RespondToDiscardUseCaseTest {
         private val useCaseDelegate = RespondToDiscardUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,

@@ -3,20 +3,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.internal.WinRoundContinuationChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -151,7 +147,7 @@ abstract class WorldRuntimeAssemblyContract {
 
     /**
      * 兩個存檔的 scope 互相隔離：同一個 scope 內取得同一個物件，不同 scope 各自一份；根層的定義兩邊相同。
-     * 快照庫一邊寫入，另一邊看不到。
+     * 玩家歸屬一邊寫入，另一邊看不到。
      */
     @Test
     fun `two world scopes keep their own objects`() {
@@ -163,17 +159,18 @@ abstract class WorldRuntimeAssemblyContract {
         assertNotSame(first.get<AuthoritativeStateStore>(), second.get<AuthoritativeStateStore>())
         assertNotSame(first.get<WorldEntryServices>(), second.get<WorldEntryServices>())
         assertSame(first.get<MahjongModuleRegistry>(), second.get<MahjongModuleRegistry>())
-        assertNotSame(first.get<RoomSnapshotRepository>(), second.get<RoomSnapshotRepository>())
-        assertSame(first.get<RoomSnapshotRepository>(), first.get<RoomSnapshotRepositoryImpl>())
-        val roomId = Uuid.random()
-        val observerId = Uuid.random()
+        assertNotSame(first.get<PlayerMembershipRepository>(), second.get<PlayerMembershipRepository>())
+        assertSame(first.get<PlayerMembershipRepository>(), first.get<PlayerMembershipRepositoryImpl>())
+        val firstTableId = Uuid.random()
+        val secondTableId = Uuid.random()
+        val playerId = Uuid.random()
         runBlocking {
-            first.get<RoomSnapshotRepository>().setSnapshot(observerId, roomSnapshot(roomId, observerId, canStart = false))
-            second.get<RoomSnapshotRepository>().setSnapshot(observerId, roomSnapshot(roomId, observerId, canStart = true))
-            first.get<RoomSnapshotRepository>().clearAll()
+            assertTrue(first.get<PlayerMembershipRepository>().claim(playerId, firstTableId))
+            assertTrue(second.get<PlayerMembershipRepository>().claim(playerId, secondTableId))
+            first.get<PlayerMembershipRepository>().clearAll()
 
-            assertNull(first.get<RoomSnapshotRepository>().getSnapshot(roomId, observerId))
-            assertEquals(true, second.get<RoomSnapshotRepository>().getSnapshot(roomId, observerId)?.canStart)
+            assertNull(first.get<PlayerMembershipRepository>().getVenueId(playerId))
+            assertEquals(secondTableId, second.get<PlayerMembershipRepository>().getVenueId(playerId))
         }
     }
 
@@ -264,26 +261,6 @@ abstract class WorldRuntimeAssemblyContract {
         assertEquals(emptyList(), tool.observed)
         assertTrue(runtime.resources.isReleased, "the world that never started was not cleaned up")
     }
-
-    /**
-     * 建立一份房間觀察者快照。
-     *
-     * @param roomId 房間。
-     * @param observerId 主持人與觀察者。
-     * @param canStart 用來分辨兩份快照的欄位。
-     * @return 快照。
-     */
-    private fun roomSnapshot(roomId: Uuid, observerId: Uuid, canStart: Boolean) = RoomSnapshot(
-        id = roomId,
-        hostId = observerId,
-        gameConfig = GameConfig(RiichiRuleConfig()),
-        playerIds = listOf(observerId),
-        readyPlayerIds = emptyList(),
-        aiPlayerIds = emptyList(),
-        canStart = canStart,
-        isHost = true,
-        isInRoom = true,
-    )
 
     /** Koin 把麻將凳 provider 與 [SeatProvider] 綁定到同一個物件，它的建構參數只有 [StoolSeatServiceLookup]，不含存檔的服務。 */
     @Test
@@ -843,8 +820,6 @@ abstract class WorldRuntimeAssemblyContract {
             WorldEntryServices::class,
             AuthoritativeStateStore::class,
             GameRepository::class,
-            GameSnapshotRepository::class,
-            RoomSnapshotRepository::class,
             ServerSessionStateCleaner::class,
             MinecraftServerConfigState::class,
             TableLocationRegistry::class,

@@ -6,10 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -42,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -76,8 +73,6 @@ class GameActionRouterTest {
      *
      * @property gameRepo 保存受測對局的資料倉庫。
      * @property moduleRegistry 內建規則註冊中心。
-     * @property snapshotRepo 記錄同步結果的快照倉庫。
-     * @property snapshotSynchronizer 依觀看政策同步快照的元件。
      * @property handSortPreferenceStore 保存玩家手牌排序偏好的元件。
      * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局解析器註冊中心。
      * @property winSettlementDetailResolverRegistry 和牌明細解析器註冊中心。
@@ -89,8 +84,6 @@ class GameActionRouterTest {
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
             BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
@@ -110,7 +103,6 @@ class GameActionRouterTest {
             context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
                 presentationPublisher = presentationPublisher,
@@ -118,11 +110,10 @@ class GameActionRouterTest {
             ),
         )
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
                 presentationPublisher = presentationPublisher,
@@ -131,18 +122,16 @@ class GameActionRouterTest {
             declareTsumoUseCase = DeclareTsumoUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             respondToDiscardUseCase = RespondToDiscardUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
@@ -154,20 +143,18 @@ class GameActionRouterTest {
             respondToRobbingUseCase = RespondToRobbingUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer),
+            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry),
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
-                snapshotSynchronizer = snapshotSynchronizer,
                 presentationPublisher = presentationPublisher,
                 winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry),
                 handSortPreferenceStore = handSortPreferenceStore,

@@ -6,11 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -22,7 +19,7 @@ import kotlin.uuid.Uuid
 /**
  * [UpdateConfigUseCase] 的單元測試類別。
  *
- * 驗證房間配置更新的業務邏輯，包含權限校驗、快照同步以及異步通知的發送。
+ * 驗證房間配置更新的業務邏輯，包含權限校驗與設定的寫入。
  */
 class UpdateConfigUseCaseTest {
 
@@ -39,14 +36,12 @@ class UpdateConfigUseCaseTest {
     private val newConfig: MahjongRuleConfig = FakeMahjongRuleConfig()
 
     /**
-     * 測試房主成功更新配置，並驗證持久化數據、快照同步以及所有成員收到的通知。
+     * 測試房主成功更新配置，並驗證房間資料寫入新的設定。
      */
     @Test
     fun `test host updates config successfully`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val notificationService = FakeRoomEventPublisher()
-        val useCase = UpdateConfigUseCase(roomRepo, snapshotRepo, notificationService)
+        val useCase = UpdateConfigUseCase(roomRepo)
 
         val guestId = Uuid.random()
         val room = Room(
@@ -57,10 +52,6 @@ class UpdateConfigUseCaseTest {
         )
         roomRepo.setRoom(room)
 
-        // 模擬房主與客場玩家正在觀察房間
-        snapshotRepo.setSnapshot(hostId, room.toSnapshot(hostId))
-        snapshotRepo.setSnapshot(guestId, room.toSnapshot(guestId))
-
         // Act: 房主發起配置更新
         val result = useCase(roomId, hostId, GameConfig(newConfig))
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
@@ -70,23 +61,6 @@ class UpdateConfigUseCaseTest {
         val updatedRoom = roomRepo.getRoom(roomId)
         assertNotNull(updatedRoom)
         assertEquals(newConfig, updatedRoom.gameConfig.ruleConfig, "Room config in repository should be updated.")
-
-        // Assert: 檢查快照是否同步更新（以客場玩家為例）
-        val guestSnapshot = snapshotRepo.getSnapshot(roomId, guestId)
-        assertNotNull(guestSnapshot)
-        assertEquals(newConfig, guestSnapshot.gameConfig.ruleConfig, "Guest snapshot should reflect the new config.")
-
-        // Assert: 檢查房間成員是否都收到配置變更通知
-        assertEquals(
-            expected = newConfig,
-            actual = notificationService.getConfigChangedNotification(roomId, hostId),
-            message = "Host should receive config changed notification.",
-        )
-        assertEquals(
-            expected = newConfig,
-            actual = notificationService.getConfigChangedNotification(roomId, guestId),
-            message = "Guest should receive config changed notification.",
-        )
     }
 
     /**
@@ -95,9 +69,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `test update config fails when operator is not host`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val notificationService = FakeRoomEventPublisher()
-        val useCase = UpdateConfigUseCase(roomRepo, snapshotRepo, notificationService)
+        val useCase = UpdateConfigUseCase(roomRepo)
 
         val guestId = Uuid.random()
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(initialConfig), playerIds = listOf(hostId, guestId))
@@ -118,9 +90,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `test update config fails when room does not exist`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val notificationService = FakeRoomEventPublisher()
-        val useCase = UpdateConfigUseCase(roomRepo, snapshotRepo, notificationService)
+        val useCase = UpdateConfigUseCase(roomRepo)
 
         // Act & Assert
         val result = useCase(roomId, hostId, GameConfig(newConfig))
@@ -131,8 +101,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `changed config clears human ready state but preserves AI ready state`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val useCase = UpdateConfigUseCase(roomRepo, snapshotRepo, FakeRoomEventPublisher())
+        val useCase = UpdateConfigUseCase(roomRepo)
         val humanId = Uuid.random()
         val aiId = Uuid.random()
         roomRepo.setRoom(
@@ -155,7 +124,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `config with smaller maximum player count is rejected atomically`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val useCase = UpdateConfigUseCase(roomRepo)
         val original = Room(
             id = roomId,
             hostId = hostId,
@@ -174,7 +143,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `disabling spectating also hides spectator hands`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val useCase = UpdateConfigUseCase(roomRepo)
         roomRepo.setRoom(Room(roomId, hostId, GameConfig(initialConfig), listOf(hostId)))
         val contradictory = GameConfig(
             ruleConfig = newConfig,

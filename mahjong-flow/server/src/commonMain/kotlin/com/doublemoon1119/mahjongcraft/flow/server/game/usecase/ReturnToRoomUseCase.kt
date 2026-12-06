@@ -8,10 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
@@ -43,16 +40,12 @@ import kotlin.uuid.Uuid
  * - 提交通知與收尾丟出的嚴重錯誤在收尾完成後才丟出，見 [deferringCommitFailures]。
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
- * @property roomSnapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
  * @property presentationPublisher 平台呈現層觸發介面，用來清除本局牌牆用牌。
  * @property diagnostics 接收收尾步驟的失敗。
  * @property failurePolicy 判斷收尾失敗能否隔離。
  */
 class ReturnToRoomUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
-    private val roomSnapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val diagnostics: GameFailureDiagnosticsReporter,
     private val failurePolicy: ExtensionFailurePolicy,
@@ -108,12 +101,9 @@ class ReturnToRoomUseCase(
         val newRoom = (outcome as Outcome.Success).value
 
         val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
-        GameRoomRestoration.publish(
+        GameRoomRestoration.clearPresentation(
             store = authoritativeStateStore,
-            room = newRoom,
-            reason = JoinReason.MatchEnded,
-            snapshots = roomSnapshotRepository,
-            events = eventPublisher,
+            venueId = newRoom.id,
             presentation = presentationPublisher,
             steps = steps,
         )

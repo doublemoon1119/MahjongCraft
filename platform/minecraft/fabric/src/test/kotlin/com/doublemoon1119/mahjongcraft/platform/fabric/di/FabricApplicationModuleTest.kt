@@ -21,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
@@ -389,7 +388,6 @@ class FabricApplicationModuleTest {
         world.get<DecisionTimerSampleSource>()
         world.get<ObserverDecisionProjector>()
         world.get<AutomaticControlResyncReplySender>()
-        world.get<RoomEventPublisher>()
         assertTrue(world.get<DefaultGameConfigProvider>() is BuiltInDefaultGameConfigProvider)
         world.get<MahjongTableRoomService>()
         world.get<ServerSessionStateCleaner>()

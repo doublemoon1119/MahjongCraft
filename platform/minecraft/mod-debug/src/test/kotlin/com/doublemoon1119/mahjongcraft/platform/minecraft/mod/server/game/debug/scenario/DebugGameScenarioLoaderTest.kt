@@ -4,20 +4,17 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
@@ -29,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
@@ -37,7 +33,6 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -47,7 +42,7 @@ import kotlin.uuid.Uuid
 
 /** [DebugGameScenarioLoader] 走權威儲存載入完整開局情境，被別的情境取代時整個指令停止。 */
 class DebugGameScenarioLoaderTest {
-    /** 單獨載入莊家起手有花的情境：權威儲存指派身分後仍以重讀的局面開啟局首選擇，載入器再交接計時並同步快照。 */
+    /** 單獨載入莊家起手有花的情境：權威儲存指派身分後仍以重讀的局面開啟局首選擇，載入器再交接計時並同步場地。 */
     @Test
     fun `a dealer flower load opens the round-start decision`() = runBlocking {
         val fixture = Fixture()
@@ -57,7 +52,6 @@ class DebugGameScenarioLoaderTest {
         assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
         val decision = assertNotNull(fixture.storedGame().pendingRuleDecision)
         assertEquals(RuleDecisionTiming.ROUND_START, decision.timing)
-        assertNotEquals(fixture.initialSnapshot, fixture.currentSnapshot())
         assertEquals(listOf(RecordingObserverVenueSynchronizer.Synchronization(fixture.tableId, correctDecision = false)), fixture.venueSynchronizer.synchronizations)
     }
 
@@ -74,7 +68,6 @@ class DebugGameScenarioLoaderTest {
         assertEquals(2, fixture.presenter.calls)
         assertEquals(listOf(DebugGameScenarioSynchronization.PRESENTED, DebugGameScenarioSynchronization.SUPERSEDED), fixture.presenter.results)
         assertEquals(replacement, fixture.storedGame())
-        assertEquals(fixture.initialSnapshot, fixture.currentSnapshot())
         assertTrue(fixture.venueSynchronizer.synchronizations.isEmpty())
     }
 
@@ -90,7 +83,6 @@ class DebugGameScenarioLoaderTest {
         assertEquals(DebugGameScenarioLoadResult.Rejected("The table moved on before the round-start decision opened"), result)
         assertNull(fixture.storedGame().pendingRuleDecision)
         assertEquals(replacement, fixture.storedGame())
-        assertEquals(fixture.initialSnapshot, fixture.currentSnapshot())
         assertTrue(fixture.venueSynchronizer.synchronizations.isEmpty())
     }
 
@@ -103,7 +95,6 @@ class DebugGameScenarioLoaderTest {
         val result = fixture.loader.load(fixture.invokerId, DEALER_FLOWER)
 
         assertEquals(DebugGameScenarioLoadResult.Rejected("The game was removed before the round-start decision opened"), result)
-        assertEquals(fixture.initialSnapshot, fixture.currentSnapshot())
         assertTrue(fixture.venueSynchronizer.synchronizations.isEmpty())
     }
 
@@ -157,15 +148,6 @@ class DebugGameScenarioLoaderTest {
             override suspend fun getGame(gameId: Uuid): Game? = gameRepository.getGame(gameId).also { afterReRead() }
         }
 
-        /** 載入器同步的快照。 */
-        private val snapshots = FakeGameSnapshotRepository()
-
-        /** 開窗用例同步的快照，與 [snapshots] 分開，讓載入器自己的同步可以單獨觀察。 */
-        private val decisionSnapshots = FakeGameSnapshotRepository()
-
-        /** 載入前呼叫者已有的快照。載入器同步時會換成新局面的快照。 */
-        val initialSnapshot: TableStateSnapshot
-
         /** 記錄載入器交接計時時的場地同步。 */
         val venueSynchronizer = RecordingObserverVenueSynchronizer()
 
@@ -183,24 +165,10 @@ class DebugGameScenarioLoaderTest {
 
         init {
             val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
-            val visibilityPolicy = GameVisibilityPolicyImpl(scenarioModuleRegistry, componentRegistry = componentRegistry)
-            initialSnapshot = visibilityPolicy.snapshotFor(context.currentGame, invokerId)
             runBlocking {
                 store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to context.currentGame)))
-                snapshots.setSnapshot(invokerId, initialSnapshot)
-                decisionSnapshots.setSnapshot(invokerId, initialSnapshot)
                 PlayerMembershipRepositoryImpl().also { it.claim(invokerId, tableId) }
             }.let { membership ->
-                val snapshotSynchronizer = GameSnapshotSynchronizer(
-                    gameRepository = gameRepository,
-                    snapshotRepository = snapshots,
-                    visibilityPolicy = visibilityPolicy,
-                )
-                val decisionSnapshotSynchronizer = GameSnapshotSynchronizer(
-                    gameRepository = gameRepository,
-                    snapshotRepository = decisionSnapshots,
-                    visibilityPolicy = visibilityPolicy,
-                )
                 val clock = object : MonotonicClock {
                     override fun now(): Duration = Duration.ZERO
                 }
@@ -219,7 +187,6 @@ class DebugGameScenarioLoaderTest {
                         timerManager = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock),
                         synchronizer = venueSynchronizer,
                     ),
-                    snapshotSynchronizer = snapshotSynchronizer,
                     exclusions = GameEventExclusions(),
                     stateStore = store,
                     dispatchers = TestCoroutineDispatchers(),
@@ -229,20 +196,12 @@ class DebugGameScenarioLoaderTest {
                         gameRepository = gameRepository,
                         moduleRegistry = scenarioModuleRegistry,
                         resolverRegistry = resolverRegistry,
-                        snapshotSynchronizer = decisionSnapshotSynchronizer,
                         abortGameHandler = GameAbortHandler { _, reasonId, diagnostic -> fail("Unexpected match abort $reasonId: $diagnostic") },
                     ),
                     componentRegistry = componentRegistry,
                 )
             }
         }
-
-        /**
-         * 呼叫者目前的快照。
-         *
-         * @return 快照儲存中呼叫者的快照。
-         */
-        suspend fun currentSnapshot(): TableStateSnapshot? = snapshots.getSnapshot(tableId, invokerId)
 
         /**
          * 場地目前的對局。

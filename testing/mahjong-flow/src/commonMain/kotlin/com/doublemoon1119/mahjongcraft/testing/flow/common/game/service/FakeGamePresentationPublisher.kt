@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
@@ -28,7 +27,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     private val presentedMatches = mutableListOf<PresentedMatch>()
 
     /** 依呼叫順序記錄每次回房清桌的房間。 */
-    private val roomClears = mutableListOf<Room>()
+    private val roomClears = mutableListOf<Uuid>()
 
     /**
      * 對局呈現的一次呼叫。
@@ -81,17 +80,17 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         presentedOpenings += PresentedOpening(operation, gameId, matchId, openingGeneration)
     }
 
-    override fun clearForRoom(roomId: Uuid, room: Room) {
-        roomClears += room
+    override fun clearForRoom(roomId: Uuid) {
+        roomClears += roomId
     }
 
     /**
-     * 取得場地收到的回房清桌，依呼叫順序排列。
+     * 取得場地收到的回房清桌次數。
      *
      * @param roomId 房間所在的場地。
-     * @return 清桌時帶的房間。
+     * @return 清桌次數。
      */
-    fun getRoomClears(roomId: Uuid): List<Room> = roomClears.filter { it.id == roomId }
+    fun getRoomClearCount(roomId: Uuid): Int = roomClears.count { it == roomId }
 
     /** 依對局 Uuid 依序紀錄開局呈現預備的取得與釋放。 */
     private val openingReservationEvents = mutableMapOf<Uuid, MutableList<String>>()

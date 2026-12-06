@@ -1,0 +1,258 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
+
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import net.minecraft.world.level.block.entity.ChestBlockEntity
+import java.lang.reflect.Proxy
+import kotlin.coroutines.CoroutineContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Duration
+import kotlin.uuid.Uuid
+
+/** 驗證已在桌上的玩家右鍵麻將桌時重新認領這張桌子，以及認領衝突時的回覆。 */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MahjongTableRoomServiceInteractTest {
+    /** 對局中與等待室中已入座的玩家右鍵桌子時取回這張桌子的歸屬，不另外收到回覆。 */
+    @Test
+    fun `a seated player reclaims the table`() = runTest {
+        VenueKind.entries.forEach { kind ->
+            val fixture = Fixture(this, kind)
+
+            fixture.interact()
+
+            assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId), "venue=$kind")
+            assertEquals(emptyList(), fixture.feedback, "venue=$kind")
+        }
+    }
+
+    /** 對局中與等待室中已入座的玩家仍屬於另一張桌子時，收到已在其他牌局中的回覆，歸屬維持不變。 */
+    @Test
+    fun `a seated player held by another table is told so`() = runTest {
+        VenueKind.entries.forEach { kind ->
+            val fixture = Fixture(this, kind)
+            val otherVenueId = Uuid.random()
+            fixture.memberships.claim(fixture.playerId, otherVenueId)
+
+            fixture.interact()
+
+            assertEquals(otherVenueId, fixture.memberships.getVenueId(fixture.playerId), "venue=$kind")
+            assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.PlayerAlreadyInGame), fixture.feedback, "venue=$kind")
+        }
+    }
+
+    /** 讀到玩家在桌上之後、認領之前玩家已被移出時，不認領這張桌子，也不回覆。 */
+    @Test
+    fun `a player removed before the claim does not reclaim the table`() = runTest {
+        VenueKind.entries.forEach { kind ->
+            val fixture = Fixture(this, kind)
+            fixture.beforeClaim = { fixture.removePlayer() }
+
+            fixture.interact()
+
+            assertNull(fixture.memberships.getVenueId(fixture.playerId), "venue=$kind")
+            assertEquals(emptyList(), fixture.feedback, "venue=$kind")
+        }
+    }
+
+    /** 讀到玩家在桌上之後、認領之前玩家已離開並加入另一張桌子時，不回覆已在其他牌局中，歸屬維持另一張桌子。 */
+    @Test
+    fun `a player who moved to another table before the claim gets no conflict reply`() = runTest {
+        VenueKind.entries.forEach { kind ->
+            val fixture = Fixture(this, kind)
+            val otherVenueId = Uuid.random()
+            fixture.beforeClaim = {
+                fixture.removePlayer()
+                fixture.memberships.claim(fixture.playerId, otherVenueId)
+            }
+
+            fixture.interact()
+
+            assertEquals(otherVenueId, fixture.memberships.getVenueId(fixture.playerId), "venue=$kind")
+            assertEquals(emptyList(), fixture.feedback, "venue=$kind")
+        }
+    }
+
+    /** 玩家所在桌子的階段。 */
+    private enum class VenueKind {
+        /** 進行中的對局。 */
+        GAME,
+
+        /** 等待室。 */
+        ROOM,
+    }
+
+    /**
+     * 玩家已入座 [kind] 的麻將桌，以及只接上認領路徑所需依賴的房間服務。
+     *
+     * @property testScope 執行互動工作的測試範圍。
+     * @property kind 桌子目前的階段。
+     */
+    private class Fixture(private val testScope: TestScope, private val kind: VenueKind) {
+        /** 右鍵桌子的玩家。 */
+        val playerId: Uuid = Uuid.random()
+
+        /** 玩家所在的桌子。 */
+        private val tableState = MahjongTableControllerState {}
+
+        /** 桌子的識別碼。 */
+        val tableId: Uuid = tableState.tableId
+
+        /** 玩家歸屬。 */
+        val memberships = PlayerMembershipRepositoryImpl()
+
+        /** 玩家依序收到的回覆。 */
+        val feedback = mutableListOf<MinecraftPlayerFeedback>()
+
+        /** 權威狀態。 */
+        private val store = AuthoritativeStateStore()
+
+        /** 與玩家同桌的另一位玩家。 */
+        private val otherPlayerId: Uuid = Uuid.random()
+
+        /** 房間服務認領桌子之前要做的變更。 */
+        var beforeClaim: suspend () -> Unit = {}
+
+        /** 受測的房間服務。 */
+        private val service = MahjongTableRoomService(
+            scope = TestAppScope(testScope),
+            persistence = allocate(),
+            roomRepository = RoomRepositoryImpl(store),
+            gameRepository = componentValidatedGameRepository(store),
+            membershipRepository = object : PlayerMembershipRepository by memberships {
+                override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult {
+                    beforeClaim()
+                    return memberships.claimIf(playerId, venueId, isStillValid)
+                }
+            },
+            defaultGameConfigProvider = { error("A seated player does not create a room") },
+            createRoom = allocate(),
+            joinRoom = allocate(),
+            leaveRoom = allocate(),
+            toggleReady = allocate(),
+            startGame = allocate(),
+            addAiPlayer = allocate(),
+            changeAiStrategy = allocate(),
+            kickPlayer = allocate(),
+            updateConfig = allocate(),
+            feedbackPublisher = object : MinecraftPlayerFeedbackPublisher {
+                override fun publish(playerId: Uuid, feedback: MinecraftPlayerFeedback) {
+                    this@Fixture.feedback += feedback
+                }
+            },
+            tableLocationRegistry = TableLocationRegistry(),
+            reachableTableResolver = allocate(),
+            memberCandidateResolver = allocate(),
+            advanceManager = allocate(),
+            serverHolder = ServerHolder(),
+            tableStateDelivery = allocate(),
+            authoritativeStateStore = store,
+            dispatchers = unused(),
+            json = allocate(),
+            networkRegistries = unused(),
+            dataStatus = MahjongDataStatus(),
+            presentations = unused(),
+            moduleRegistry = MahjongModuleRegistryImpl(),
+            seatedParticipants = allocate(),
+            allowParticipant = allocate(),
+            actionContextResolver = allocate(),
+            occupancyReplies = allocate(),
+        )
+
+        /** 寫入玩家已入座的權威狀態，讓玩家右鍵桌子並執行完排入的工作。 */
+        suspend fun interact() {
+            val players = listOf(playerId, otherPlayerId)
+            store.load(
+                state = when (kind) {
+                    VenueKind.GAME -> AuthoritativeStateSnapshot(
+                        games = mapOf(
+                            pair = tableId to Game(
+                                tableState = FakeTableStateFactory.create(id = tableId, players = players.map { FakeMahjongPlayerFactory.create(id = it) }),
+                                flowConfig = GameFlowConfig(),
+                            ),
+                        ),
+                    )
+                    VenueKind.ROOM -> AuthoritativeStateSnapshot(
+                        rooms = mapOf(tableId to Room(tableId, players.last(), GameConfig(FakeMahjongRuleConfig()), players)),
+                    )
+                },
+            )
+            val table = LocatedMahjongTable(
+                blockEntity = allocate<ChestBlockEntity>(),
+                controller = object : MahjongTableController {
+                    override val mahjongTableState = tableState
+                    override val mahjongTableFacing = MahjongTableFacing.NORTH
+                },
+            )
+            service.interact(table, WorldRuntimeTestSupport.player(playerId))
+            testScope.advanceUntilIdle()
+        }
+
+        /** 把玩家移出桌子：對局已結束、房間只剩另一位玩家。 */
+        suspend fun removePlayer() {
+            store.load(
+                state = when (kind) {
+                    VenueKind.GAME -> AuthoritativeStateSnapshot()
+                    VenueKind.ROOM -> AuthoritativeStateSnapshot(
+                        rooms = mapOf(tableId to Room(tableId, otherPlayerId, GameConfig(FakeMahjongRuleConfig()), listOf(otherPlayerId))),
+                    )
+                },
+            )
+        }
+    }
+
+    /**
+     * 以測試排程執行工作的應用作用域。
+     *
+     * @param testScope 提供測試排程的範圍。
+     */
+    private class TestAppScope(testScope: TestScope) : AppCoroutineScope {
+        override val coroutineContext: CoroutineContext = SupervisorJob() + StandardTestDispatcher(testScope.testScheduler)
+
+        override fun cancel() = coroutineContext.cancel()
+
+        override suspend fun shutdown(timeout: Duration) = coroutineContext.cancel()
+    }
+
+    private companion object {
+        /** 配置一個不執行建構子的物件，給認領路徑不會用到的依賴。 */
+        inline fun <reified T> allocate(): T = WorldRuntimeTestSupport.allocate(T::class.java)
+
+        /** 建立一個呼叫任何方法都會失敗的介面實作，給認領路徑不會用到的依賴。 */
+        inline fun <reified T> unused(): T = T::class.java.cast(
+            Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("${method.name} is not used") },
+        )
+    }
+}

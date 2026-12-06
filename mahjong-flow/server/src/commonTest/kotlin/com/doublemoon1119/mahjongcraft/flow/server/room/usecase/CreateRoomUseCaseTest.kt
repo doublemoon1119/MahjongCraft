@@ -2,17 +2,13 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
@@ -25,7 +21,7 @@ import kotlin.uuid.Uuid
 /**
  * [CreateRoomUseCase] 的單元測試類別。
  *
- * 驗證創建房間的業務邏輯，包含資料持久化與觀察者快照的同步行為。
+ * 驗證創建房間的業務邏輯，包含資料持久化與房主的桌子歸屬。
  */
 class CreateRoomUseCaseTest {
 
@@ -38,17 +34,13 @@ class CreateRoomUseCaseTest {
     /** 測試房間使用的規則設定。 */
     private val config: MahjongRuleConfig = FakeMahjongRuleConfig()
 
-    /** 測試創建房間是否能正確持久化資料，並向包含房主在內的觀察者同步快照。 */
+    /** 測試創建房間是否能正確持久化資料，並讓房主歸屬這張桌子。 */
     @Test
-    fun `test create room and sync snapshots to observers`() = runTest {
+    fun `test create room persists the room and claims the host`() = runTest {
         val store = AuthoritativeStateStore()
         val roomRepo = RoomRepositoryImpl(store)
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
-
-        val roomSnapshot = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config)).toSnapshot(hostId)
-        snapshotRepo.setSnapshot(hostId, roomSnapshot)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = CreateRoomUseCase(store, memberships)
 
         val result = useCase(roomId, hostId, GameConfig(config))
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
@@ -59,8 +51,7 @@ class CreateRoomUseCaseTest {
         assertTrue(savedRoom.aiPlayerStrategyKeys.isEmpty(), "A regular host must remain human.")
         assertTrue(savedRoom.readyPlayerIds.isEmpty(), "A regular host must remain unready.")
 
-        val savedSnapshot = snapshotRepo.getSnapshot(roomId, hostId)
-        assertNotNull(savedSnapshot, "Observers should receive a room snapshot.")
+        assertEquals(roomId, memberships.getVenueId(hostId), "The host should belong to the created table.")
     }
 
     /** 驗證明確指定的 AI 房主在建立房間時保存策略與準備狀態。 */
@@ -70,8 +61,6 @@ class CreateRoomUseCaseTest {
         val useCase = CreateRoomUseCase(
             authoritativeStateStore = store,
             membershipRepository = PlayerMembershipRepositoryImpl(),
-            snapshotRepository = FakeRoomSnapshotRepository(),
-            eventPublisher = FakeRoomEventPublisher(),
         )
         val strategyKey = "test:host_ai"
         val result = useCase(roomId, hostId, GameConfig(config), hostAiStrategyKey = strategyKey)
@@ -87,9 +76,7 @@ class CreateRoomUseCaseTest {
     fun `test create room fails when room id already exists`() = runTest {
         val store = AuthoritativeStateStore()
         val roomRepo = RoomRepositoryImpl(store)
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl())
 
         val existingRoom = Room(
             id = roomId,
@@ -103,35 +90,13 @@ class CreateRoomUseCaseTest {
         assertEquals(RoomError.RoomAlreadyExists(roomId), result.error)
     }
 
-    /** 測試創建房間時，房主應收到 Created 的加入通知。 */
-    @Test
-    fun `test create room notifies host with created reason`() = runTest {
-        val store = AuthoritativeStateStore()
-        val roomRepo = RoomRepositoryImpl(store)
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
-
-        val result = useCase(roomId, hostId, GameConfig(config))
-        assertTrue(result is Outcome.Success, "Expected Success but got $result")
-
-        assertNotNull(roomRepo.getRoom(roomId))
-        assertEquals(
-            expected = JoinReason.Created,
-            actual = service.getJoinReason(roomId, hostId, hostId),
-            message = "Host should be notified with Created reason when opening a room.",
-        )
-    }
-
     /** 測試當該識別碼已有進行中的對局時，應回傳 [RoomError.GameAlreadyInProgress]，且不應建立房間。 */
     @Test
     fun `test create room fails when game already in progress`() = runTest {
         val store = AuthoritativeStateStore()
         val roomRepo = RoomRepositoryImpl(store)
         val gameRepo = componentValidatedGameRepository(store)
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl())
 
         gameRepo.setTableState(FakeTableStateFactory.create(id = roomId))
 
@@ -153,8 +118,6 @@ class CreateRoomUseCaseTest {
         val useCase = CreateRoomUseCase(
             authoritativeStateStore = store,
             membershipRepository = memberships,
-            snapshotRepository = FakeRoomSnapshotRepository(),
-            eventPublisher = FakeRoomEventPublisher(),
         )
 
         val result = useCase(roomId, hostId, GameConfig(config))
@@ -162,5 +125,23 @@ class CreateRoomUseCaseTest {
         assertEquals(Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(hostId, otherVenueId)), result)
         assertEquals(null, roomRepo.getRoom(roomId))
         assertEquals(otherVenueId, memberships.getVenueId(hostId))
+    }
+
+    /** 同一玩家的另一個建立請求已讓他成為房主時，這次建立失敗不釋放他的歸屬。 */
+    @Test
+    fun `a failed duplicate create keeps the membership of the create that succeeded`() = runTest {
+        val store = AuthoritativeStateStore()
+        RoomRepositoryImpl(store).setRoom(Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId)))
+        val memberships = PlayerMembershipRepositoryImpl()
+        memberships.claim(hostId, roomId)
+        val useCase = CreateRoomUseCase(
+            authoritativeStateStore = store,
+            membershipRepository = memberships,
+        )
+
+        val result = useCase(roomId, hostId, GameConfig(config))
+
+        assertEquals(Outcome.Error(RoomError.RoomAlreadyExists(roomId)), result)
+        assertEquals(roomId, memberships.getVenueId(hostId))
     }
 }

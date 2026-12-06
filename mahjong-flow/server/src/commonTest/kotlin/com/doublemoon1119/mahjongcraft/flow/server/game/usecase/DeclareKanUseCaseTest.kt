@@ -4,10 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -29,11 +27,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
@@ -69,18 +65,14 @@ class DeclareKanUseCaseTest {
      *
      * @property gameRepo 保存權威對局的測試倉庫。
      * @property moduleRegistry 已註冊內建規則的中心。
-     * @property snapshotRepo 保存玩家可見快照的替身。
-     * @property snapshotSynchronizer 更新快照的元件。
      * @property presentationPublisher 記錄呈現要求的替身。
      * @property useCase 受測槓牌用例。
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val presentationPublisher = FakeGamePresentationPublisher()
-        val useCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+        val useCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     }
 
     /** 槓牌成立後補摸的實體一筒。 */
@@ -561,41 +553,6 @@ class DeclareKanUseCaseTest {
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)
-    }
-
-    /**
-     * 驗證宣告成功後所有觀察者的快照皆同步更新。
-     */
-    @Test
-    fun `test declare kan syncs snapshot to all observers`() = runTest {
-        val fixtures = Fixtures()
-        val east1 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val east2 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val east3 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val east4 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val declarer = FakeMahjongPlayerFactory.create(
-            id = playerId,
-            initialSeat = Wind.EAST,
-            hand = Hand(tiles = listOf(east1, east2, east3), lastDrawn = east4),
-        )
-        val otherId = Uuid.random()
-        val other = FakeMahjongPlayerFactory.create(id = otherId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(declarer, other),
-            config = RiichiRuleConfig(),
-            reservedWallTiles = completeDeadWall(rinshanTile),
-            currentPlayerIndex = 0,
-            components = riichiTableComponents(potPoints = 0),
-        )
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(playerId, table.toSnapshot(setOf(playerId)))
-        fixtures.snapshotRepo.setSnapshot(otherId, table.toSnapshot(setOf(otherId)))
-
-        fixtures.useCase(gameId, playerId, GameAction.KanType.CLOSED_KAN, east4.id)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, playerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherId))
     }
 
     /**

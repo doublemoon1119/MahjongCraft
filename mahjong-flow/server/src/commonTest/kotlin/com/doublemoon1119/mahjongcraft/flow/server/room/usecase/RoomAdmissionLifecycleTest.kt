@@ -10,8 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapsho
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,7 +36,7 @@ class RoomAdmissionLifecycleTest {
         )
         val rooms = RoomRepositoryImpl(AuthoritativeStateStore())
         rooms.setRoom(room)
-        val allow = AllowRoomParticipantUseCase(rooms, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val allow = AllowRoomParticipantUseCase(rooms)
         assertIs<Outcome.Error<RoomError>>(allow(room.id, ids.first(), null))
         assertEquals(room, rooms.getRoom(room.id))
         assertIs<Outcome.Success<Unit>>(allow(room.id, host, null))
@@ -57,7 +55,7 @@ class RoomAdmissionLifecycleTest {
         val room = Room(Uuid.random(), host, GameConfig(FakeMahjongRuleConfig()), listOf(host, guest), admission = RoomAdmissionState(excludedParticipants = excluded))
         val rooms = RoomRepositoryImpl(AuthoritativeStateStore())
         rooms.setRoom(room)
-        val kick = KickPlayerUseCase(rooms, PlayerMembershipRepositoryImpl(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val kick = KickPlayerUseCase(rooms, PlayerMembershipRepositoryImpl())
         assertEquals(RoomError.ExclusionListFull(room.id), assertIs<Outcome.Error<RoomError>>(kick(room.id, host, guest)).error)
         assertEquals(room, rooms.getRoom(room.id))
     }
@@ -71,7 +69,7 @@ class RoomAdmissionLifecycleTest {
         val expected = Room(Uuid.random(), host, GameConfig(FakeMahjongRuleConfig()), listOf(host, guest))
         val current = expected.copy(admission = RoomAdmissionState())
         rooms.setRoom(current)
-        val leave = LeaveRoomUseCase(rooms, PlayerMembershipRepositoryImpl(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val leave = LeaveRoomUseCase(rooms, PlayerMembershipRepositoryImpl())
         assertIs<Outcome.Error<RoomError>>(leave(current.id, guest, expectedRoom = expected))
         assertEquals(current, rooms.getRoom(current.id))
         assertIs<Outcome.Success<Unit>>(leave(current.id, guest, expectedRoom = current))
@@ -86,7 +84,7 @@ class RoomAdmissionLifecycleTest {
         val ai = Uuid.random()
         val room = Room(Uuid.random(), host, GameConfig(FakeMahjongRuleConfig()), listOf(host, ai), aiPlayerStrategyKeys = mapOf(ai to "test:strategy"))
         rooms.setRoom(room)
-        val kick = KickPlayerUseCase(rooms, PlayerMembershipRepositoryImpl(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val kick = KickPlayerUseCase(rooms, PlayerMembershipRepositoryImpl())
         assertIs<Outcome.Success<Unit>>(kick(room.id, host, ai))
         assertTrue(rooms.getRoom(room.id)!!.admission.excludedParticipants.isEmpty())
     }
@@ -96,15 +94,13 @@ class RoomAdmissionLifecycleTest {
     fun `kicked player remains excluded until host allows rejoining`() = runTest {
         val rooms = RoomRepositoryImpl(AuthoritativeStateStore())
         val memberships = PlayerMembershipRepositoryImpl()
-        val snapshots = FakeRoomSnapshotRepository()
-        val events = FakeRoomEventPublisher()
         val host = Uuid.random()
         val guest = Uuid.random()
         val room = Room(Uuid.random(), host, GameConfig(FakeMahjongRuleConfig()), listOf(host, guest))
         rooms.setRoom(room)
-        val kick = KickPlayerUseCase(rooms, memberships, snapshots, events)
-        val join = JoinRoomUseCase(rooms, memberships, snapshots, events)
-        val allow = AllowRoomParticipantUseCase(rooms, snapshots, FakeRoomEventPublisher())
+        val kick = KickPlayerUseCase(rooms, memberships)
+        val join = JoinRoomUseCase(rooms, memberships)
+        val allow = AllowRoomParticipantUseCase(rooms)
         assertIs<Outcome.Success<Unit>>(kick(room.id, host, guest))
         assertEquals(RoomError.ParticipantExcluded(room.id), assertIs<Outcome.Error<RoomError>>(join(room.id, guest)).error)
         assertIs<Outcome.Error<RoomError>>(allow(room.id, guest, guest))
@@ -130,7 +126,7 @@ class RoomAdmissionLifecycleTest {
         )
         val rooms = RoomRepositoryImpl(AuthoritativeStateStore())
         rooms.setRoom(room)
-        val kick = KickPlayerUseCase(rooms, PlayerMembershipRepositoryImpl(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val kick = KickPlayerUseCase(rooms, PlayerMembershipRepositoryImpl())
         assertIs<Outcome.Success<Unit>>(kick(room.id, host, actor))
         val next = rooms.getRoom(room.id)!!
         assertEquals(mapOf(identity to actor), next.admission.excludedParticipants)
@@ -163,7 +159,7 @@ class RoomAdmissionLifecycleTest {
             ),
         )
         rooms.setRoom(room)
-        val leave = LeaveRoomUseCase(rooms, PlayerMembershipRepositoryImpl(), FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val leave = LeaveRoomUseCase(rooms, PlayerMembershipRepositoryImpl())
         assertIs<Outcome.Success<Unit>>(leave(room.id, guest, expectedRoom = room))
         assertEquals(listOf(host, actor), rooms.getRoom(room.id)!!.playerIds)
         assertEquals(room.admission.memberIdentities, rooms.getRoom(room.id)!!.admission.memberIdentities)

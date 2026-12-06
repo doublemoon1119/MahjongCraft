@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionPresentationUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
@@ -22,7 +21,6 @@ import kotlin.uuid.Uuid
  * @property gameRepository 讀取與更新權威遊戲。
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
- * @property snapshotSynchronizer 更新選擇流程變更後的觀看者快照。
  * @property presentationPublisher 更新規則選擇結果改變的牌區與局況。
  * @property winPresentationStager 將規則選擇步驟直接成立的和牌交給共用胡牌演出與結算呈現。
  * @property handSortPreferenceStore 規則選擇過程中玩家整理手牌時，查詢是否依規則牌序整理。
@@ -31,7 +29,6 @@ class AdvanceAutomaticRuleDecisionUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationStager: RuleDecisionWinPresentationStager,
     private val handSortPreferenceStore: HandSortPreferenceStore,
@@ -113,7 +110,6 @@ class AdvanceAutomaticRuleDecisionUseCase(
                     credential?.let { winPresentationStager.stage(it, presentation.current, win, settlement) }
                 }
             }
-            snapshotSynchronizer.syncAll(gameId)
         }
         return update.changed
     }

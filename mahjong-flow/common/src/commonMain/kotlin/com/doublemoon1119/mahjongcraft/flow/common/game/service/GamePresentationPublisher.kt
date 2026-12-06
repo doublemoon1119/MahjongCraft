@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSett
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
@@ -26,7 +25,7 @@ import kotlin.uuid.Uuid
  *   不是就略過。已確認過的一段工作照常完成，之後新場的開局重設桌面。
  * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
  *   對局仍是這個開局，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
- * - 回到房間後的清桌用 [clearForRoom]，以房間確認，不屬於任何一場。
+ * - 回到房間後的清桌用 [clearForRoom]，以場地沒有對局確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
     /**
@@ -196,14 +195,13 @@ interface GamePresentationPublisher {
     fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long)
 
     /**
-     * 對局結束、回到 [room] 之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。
+     * 對局結束、回到房間之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。
      *
-     * 平台在實際清除前確認場地仍是 [room] 這個房間實例、且沒有對局，否則略過，不清掉之後開的新場。
+     * 平台在實際清除前確認場地沒有對局，否則略過，不清掉之後開的新場。
      *
      * @param roomId 房間所在的場地。
-     * @param room 回到的房間。
      */
-    fun clearForRoom(roomId: Uuid, room: Room)
+    fun clearForRoom(roomId: Uuid)
 
     /**
      * 通知平台本場對局開局的座位安排。只在開局時呼叫一次。之後連莊、過莊開新局不會再次呼叫，風位輪轉是規則概念。

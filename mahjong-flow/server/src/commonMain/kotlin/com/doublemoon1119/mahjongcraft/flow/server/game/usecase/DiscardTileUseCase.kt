@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHi
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -37,7 +36,6 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
  * @property postActionExhaustiveDrawResolverRegistry 捨牌完成後主動觸發途中流局的判定 registry。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
@@ -46,7 +44,6 @@ import kotlin.uuid.Uuid
 class DiscardTileUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
@@ -192,10 +189,7 @@ class DiscardTileUseCase(
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
 
-        // 2. 同步快照給所有正在觀察的玩家
-        snapshotSynchronizer.syncAll(gameId)
-
-        // 3. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
+        // 2. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = checkNotNull(matchId),

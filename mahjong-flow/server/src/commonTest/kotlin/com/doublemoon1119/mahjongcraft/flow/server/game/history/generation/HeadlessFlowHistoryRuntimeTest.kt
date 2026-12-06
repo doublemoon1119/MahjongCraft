@@ -87,7 +87,7 @@ class HeadlessFlowHistoryRuntimeTest {
         assertEquals(TaiwanGameLength.FourWinds, (HeadlessHistoryScenario.TAIWAN_FOUR_WINDS.ruleConfig as TaiwanRuleConfig).gameLength)
     }
 
-    /** 驗證計時器量到 AI 決策、快照同步與歷史記錄，歸零後重新累計。 */
+    /** 驗證計時器量到 AI 決策與歷史記錄，歸零後重新累計。 */
     @Test
     fun `step timer measures each stage`() = runTest {
         val timer = HeadlessStepTimer()
@@ -96,12 +96,11 @@ class HeadlessFlowHistoryRuntimeTest {
         assertTrue(timer.historyEvents > 0, "Opening the match must record history events.")
 
         timer.reset()
-        assertEquals(Duration.ZERO, timer.aiDecision + timer.snapshotSync + timer.historyRecording)
+        assertEquals(Duration.ZERO, timer.aiDecision + timer.historyRecording)
         assertEquals(0, timer.historyEvents)
         repeat(STEPS_TO_MEASURE) { runtime.step() }
 
         assertTrue(timer.aiDecision > Duration.ZERO, "AI turns must be timed.")
-        assertTrue(timer.snapshotSync > Duration.ZERO, "Snapshot synchronization must be timed.")
         assertTrue(timer.historyRecording > Duration.ZERO, "History recording must be timed.")
         assertTrue(timer.historyEvents > 0)
         assertNotNull(timer.slowestAiDecision, "The slowest AI decision must be kept for diagnosis.")

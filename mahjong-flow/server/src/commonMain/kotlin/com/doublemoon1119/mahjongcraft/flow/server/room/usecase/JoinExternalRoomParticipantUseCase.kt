@@ -3,11 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -19,15 +16,11 @@ import kotlin.uuid.Uuid
  *
  * @property store 同時驗證各房間與對局的唯一來源。
  * @property strategies 已登記的決策策略。
- * @property snapshots 房間觀察者快照。
- * @property events 加入通知。
  * @property rosterPolicy 不讀取外部狀態的完整名冊檢查。
  */
 class JoinExternalRoomParticipantUseCase(
     private val store: AuthoritativeStateStore,
     private val strategies: MahjongAiStrategyRegistry,
-    private val snapshots: RoomSnapshotRepository,
-    private val events: RoomEventPublisher,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
     /**
@@ -86,12 +79,7 @@ class JoinExternalRoomParticipantUseCase(
         }
         return when (result) {
             is Outcome.Error -> result
-            is Outcome.Success -> {
-                val room = result.value
-                val written = RoomSnapshotPublication.write(room, snapshots, publishedRoom = { store.state.value.rooms[it] })
-                written.forEach { events.publishJoin(room.id, it, playerId, JoinReason.Joined) }
-                Outcome.Success(Unit)
-            }
+            is Outcome.Success -> Outcome.Success(Unit)
         }
     }
 }

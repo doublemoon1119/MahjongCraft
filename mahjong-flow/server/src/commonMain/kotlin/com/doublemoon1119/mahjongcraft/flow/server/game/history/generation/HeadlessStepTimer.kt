@@ -25,7 +25,6 @@ import kotlin.uuid.Uuid
  *
  * - 建立 AI 視角快照（[aiContext]）。
  * - 策略思考（[aiDecision]），可能在背景執行緒上。
- * - 快照同步：為每位觀察者裁切可見快照。
  * - 歷史記錄：權威交易中比對桌況並加入待寫佇列。作為權威來源的觀察者時才有。
  *
  * 另外記錄的項目：
@@ -57,10 +56,6 @@ class HeadlessStepTimer : HistoryRecordingObserver {
     var staleDecisions: Int = 0
         private set
 
-    /** 本區間快照同步的累計耗時。 */
-    var snapshotSync: Duration = Duration.ZERO
-        private set
-
     /** 本區間歷史記錄的累計耗時。 */
     var historyRecording: Duration = Duration.ZERO
         private set
@@ -83,7 +78,6 @@ class HeadlessStepTimer : HistoryRecordingObserver {
         aiContext = Duration.ZERO
         aiWait = Duration.ZERO
         staleDecisions = 0
-        snapshotSync = Duration.ZERO
         historyRecording = Duration.ZERO
         historyEvents = 0
         slowestAiDecision = null
@@ -139,15 +133,6 @@ class HeadlessStepTimer : HistoryRecordingObserver {
     /** 記下一次因權威遊戲已改變而沒有套用的 AI 決策。 */
     internal fun addStaleDecision() {
         staleDecisions++
-    }
-
-    /**
-     * 累計一次快照同步耗時。
-     *
-     * @param duration 此次快照同步的耗時。
-     */
-    internal fun addSnapshotSync(duration: Duration) {
-        snapshotSync += duration
     }
 
     override fun onHistoryRecorded(duration: Duration, appendedEvents: Int) {

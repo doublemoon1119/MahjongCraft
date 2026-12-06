@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -34,11 +33,10 @@ import kotlin.uuid.Uuid
  * - 驗證房間狀態、初始化桌況。
  * - 在 [AuthoritativeStateStore] 的單次交易內把識別碼從 Room 移到 Game，並在同一筆交易開啟規則的局前選擇視窗：
  *   新局一提交就帶著局前流程，自動推進不會在局前流程之前行動。
- * - 交易之前預備開局呈現，同步快照並排入開局呈現後才釋放。
+ * - 交易之前預備開局呈現，排入開局呈現後才釋放。
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property moduleRegistry 麻將規則模組註冊中心，用於依房間配置解析對應的規則模組。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
@@ -48,7 +46,6 @@ import kotlin.uuid.Uuid
 class StartGameUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
@@ -71,8 +68,8 @@ class StartGameUseCase(
      *   - 必須剛好包含房間的每位玩家各一次，否則拒絕開局。
      *   - 有 [preparedStart] 時座位已決定，不可再指定。
      * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]；開局時規則違反契約為
-     *   [RoomError.StartRejectedByRule]，沒有開局。提交通知丟出的嚴重錯誤在快照同步、
-     *   開局事件與發牌呈現完成後才丟出，見 [deferringCommitFailures]。
+     *   [RoomError.StartRejectedByRule]，沒有開局。提交通知丟出的嚴重錯誤在座位與發牌呈現
+     *   排入後才丟出，見 [deferringCommitFailures]。
      */
     suspend operator fun invoke(
         roomId: Uuid,
@@ -210,12 +207,7 @@ class StartGameUseCase(
         val initializationResult = startOutcome.initializationResult
         val tableState = initializationResult.tableState
 
-        // 2. 為每位玩家同步一份對局快照
-        tableState.players.forEach { player ->
-            snapshotSynchronizer.sync(roomId, player.id)
-        }
-
-        // 3. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲——真實麻將
+        // 2. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲——真實麻將
         // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序（先牌牆、後擲骰），這裡不能對調。
         val dealerSeatIndex = tableState.dealerIndex
         initializationResult.initialPhysicalWallLayout?.let { layout ->

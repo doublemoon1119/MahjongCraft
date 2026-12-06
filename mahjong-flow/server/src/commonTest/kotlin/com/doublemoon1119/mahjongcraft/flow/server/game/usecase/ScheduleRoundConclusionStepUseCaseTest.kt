@@ -14,10 +14,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase.Result
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase.Step
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
@@ -29,11 +27,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -42,9 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNotSame
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -52,22 +45,19 @@ import kotlin.uuid.Uuid
 class ScheduleRoundConclusionStepUseCaseTest {
     private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
-    /** 規則需要選擇時，每一步都在同一筆寫入開啟該時間點的視窗、排定步驟並記錄開啟事實，接著同步觀看者快照。 */
+    /** 規則需要選擇時，每一步都在同一筆寫入開啟該時間點的視窗、排定步驟並記錄開啟事實。 */
     @Test
     fun `each step opens its window together with the scheduled transition`() = runTest {
         steps.forEach { step ->
             val repository = FakeGameRepository()
-            val snapshots = FakeGameSnapshotRepository()
             val game = waitingGame(step)
             repository.setGame(game)
-            val seeded = seedObserverSnapshot(repository, snapshots)
 
             val result = invoke(
                 repository = repository,
                 resolvers = RuleDecisionResolverRegistry().apply { register(AutoResolver) },
                 round = game,
                 step = step,
-                snapshotRepository = snapshots,
             )
 
             assertEquals(Result.Opened, result, "step $step")
@@ -77,28 +67,24 @@ class ScheduleRoundConclusionStepUseCaseTest {
             assertEquals(1, repository.writeCount, "step $step")
             val started = assertIs<HistoryFact.RuleDecisionStarted>(repository.historyDrafts.single().fact)
             assertEquals(step.sample.timing, started.timing, "step $step")
-            assertNotSame(seeded, snapshots.getSnapshot(testGameId, observerId), "step $step")
         }
     }
 
-    /** 規則不需要選擇時直接排定步驟，不開視窗、不記錄事實，也不同步觀看者快照。 */
+    /** 規則不需要選擇時直接排定步驟，不開視窗，也不記錄事實。 */
     @Test
     fun `each step is scheduled directly when the rule needs no choice`() = runTest {
         steps.forEach { step ->
             val repository = FakeGameRepository()
-            val snapshots = FakeGameSnapshotRepository()
             val game = waitingGame(step)
             repository.setGame(game)
-            val seeded = seedObserverSnapshot(repository, snapshots)
 
-            val result = invoke(repository = repository, resolvers = RuleDecisionResolverRegistry(), round = game, step = step, snapshotRepository = snapshots)
+            val result = invoke(repository = repository, resolvers = RuleDecisionResolverRegistry(), round = game, step = step)
 
             val scheduled = assertNotNull(repository.getGame(testGameId))
             assertEquals(Result.Scheduled(scheduled), result, "step $step")
             assertNull(scheduled.pendingRuleDecision, "step $step")
             assertEquals(game.copy(pendingTransition = step.sample.scheduled, decisionRevision = scheduled.decisionRevision), scheduled, "step $step")
             assertTrue(repository.historyDrafts.isEmpty(), "step $step")
-            assertSame(seeded, snapshots.getSnapshot(testGameId, observerId), "step $step")
         }
     }
 
@@ -334,7 +320,6 @@ class ScheduleRoundConclusionStepUseCaseTest {
      * @param round 決定進行這一步時讀到的對局。
      * @param step 要排定的步驟種類，依 [round] 建立步驟。
      * @param abortHandler 契約違反時接收中止請求的處理器。
-     * @param snapshotRepository 保存同步後觀看者快照的 repository。
      * @param failurePolicy 判斷開窗時規則丟出的失敗能否隔離。
      * @return 排定的結果。
      */
@@ -344,41 +329,14 @@ class ScheduleRoundConclusionStepUseCaseTest {
         round: Game,
         step: StepKind,
         abortHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> true },
-        snapshotRepository: FakeGameSnapshotRepository = FakeGameSnapshotRepository(),
         failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
     ): Result = ScheduleRoundConclusionStepUseCase(
         gameRepository = repository,
         moduleRegistry = moduleRegistry,
         resolverRegistry = resolvers,
-        snapshotSynchronizer = synchronizer(repository, snapshotRepository),
         abortGameHandler = abortHandler,
         failurePolicy = failurePolicy,
     )(round.id, step.at(round))
-
-    /**
-     * 為第一位玩家登記一份目前對局的觀看者快照。
-     *
-     * @param repository 保存測試對局的 repository。
-     * @param snapshotRepository 保存觀看者快照的 repository。
-     * @return 登記的快照；之後再同步時會換成新的物件。
-     */
-    private suspend fun seedObserverSnapshot(repository: FakeGameRepository, snapshotRepository: FakeGameSnapshotRepository): TableStateSnapshot {
-        assertTrue(synchronizer(repository, snapshotRepository).sync(testGameId, observerId))
-        return assertNotNull(snapshotRepository.getSnapshot(testGameId, observerId))
-    }
-
-    /**
-     * 建立寫入 [snapshotRepository] 的快照同步器。
-     *
-     * @param repository 保存測試對局的 repository。
-     * @param snapshotRepository 保存觀看者快照的 repository。
-     * @return 快照同步器。
-     */
-    private fun synchronizer(repository: FakeGameRepository, snapshotRepository: FakeGameSnapshotRepository): GameSnapshotSynchronizer = GameSnapshotSynchronizer(
-        gameRepository = repository,
-        snapshotRepository = snapshotRepository,
-        visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-    )
 
     /**
      * 建立掛著 [step] 排定前待完成流程的日麻對局。
@@ -434,9 +392,6 @@ class ScheduleRoundConclusionStepUseCaseTest {
 
         /** 測試對局共用的桌面識別碼。 */
         val testGameId: Uuid = Uuid.random()
-
-        /** 登記觀看者快照的測試觀看者。 */
-        val observerId: Uuid = Uuid.random()
 
         /** 在任何時間點都只建立自動步驟的測試解析器。 */
         object AutoResolver : RuleDecisionResolver {

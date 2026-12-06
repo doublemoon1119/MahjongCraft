@@ -16,10 +16,8 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.Network
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -76,7 +74,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
@@ -683,23 +680,19 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         /** 規則與組件共用同一份登記。 */
         private val modules = registries.moduleRegistry
 
-        /** 共用的快照同步。 */
-        private val snapshots = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(modules, componentRegistry = registries.componentRegistry))
-
         /** 正式摸牌用例。 */
-        val draw = DrawTileUseCase(repository, modules, snapshots, presentation, componentRegistry = registries.componentRegistry)
+        val draw = DrawTileUseCase(repository, modules, presentation, componentRegistry = registries.componentRegistry)
 
         /** 正式暗槓與加槓用例。 */
-        val kan = DeclareKanUseCase(repository, modules, snapshots, presentation, componentRegistry = registries.componentRegistry)
+        val kan = DeclareKanUseCase(repository, modules, presentation, componentRegistry = registries.componentRegistry)
 
         /** 正式宣告移出用例。 */
-        val declareSetAside = DeclareTileSetAsideUseCase(repository, modules, snapshots, presentation, componentRegistry = registries.componentRegistry)
+        val declareSetAside = DeclareTileSetAsideUseCase(repository, modules, presentation, componentRegistry = registries.componentRegistry)
 
         /** 正式搶和回應用例。 */
         private val respondToRobbingUseCase = RespondToRobbingUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = snapshots,
             presentationPublisher = presentation,
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -726,7 +719,6 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val respondToDiscard = RespondToDiscardUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = snapshots,
             handSortPreferenceStore = HandSortPreferenceStore(),
             presentationPublisher = presentation,
             winPresentationHandoff = WinPresentationHandoff(),

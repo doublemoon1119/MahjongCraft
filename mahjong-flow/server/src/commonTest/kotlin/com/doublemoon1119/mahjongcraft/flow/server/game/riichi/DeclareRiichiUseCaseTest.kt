@@ -6,10 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -32,10 +30,8 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -72,8 +68,6 @@ class DeclareRiichiUseCaseTest {
      *
      * @property gameRepo 保存測試對局及寫入次數的儲存庫。
      * @property moduleRegistry 提供內建規則的模組登錄表。
-     * @property snapshotRepo 保存觀察者快照的儲存庫。
-     * @property snapshotSynchronizer 更新各觀察者可見快照的服務。
      * @property handSortPreferenceStore 保存玩家理牌偏好的儲存區。
      * @property postActionExhaustiveDrawResolverRegistry 判定立直捨牌後途中流局的解析器。
      * @property presentationPublisher 收集呈現請求的測試發佈器。
@@ -82,8 +76,6 @@ class DeclareRiichiUseCaseTest {
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
             BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
@@ -93,7 +85,6 @@ class DeclareRiichiUseCaseTest {
         val context = DefaultExtensionGameCommandContext(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             presentationPublisher = presentationPublisher,
@@ -291,10 +282,10 @@ class DeclareRiichiUseCaseTest {
     }
 
     /**
-     * 驗證捨牌後兩位玩家的快照存在，並發出一次立直宣告的桌面演出。
+     * 驗證立直捨牌後發出一次立直宣告的桌面演出。
      */
     @Test
-    fun `test declare riichi syncs snapshot and publishes the declaration`() = runTest {
+    fun `test declare riichi publishes the declaration`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
@@ -306,13 +297,9 @@ class DeclareRiichiUseCaseTest {
             currentPlayerIndex = 0,
         )
         fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(currentPlayerId, table.toSnapshot(setOf(currentPlayerId)))
-        fixtures.snapshotRepo.setSnapshot(otherPlayerId, table.toSnapshot(setOf(otherPlayerId)))
 
         fixtures.useCase(gameId, currentPlayerId, drawnTile.id)
 
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, currentPlayerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
         assertEquals(
             expected = listOf<TableStepEvent>(TableStepEvent.ActionDeclared(currentPlayerId, RIICHI_GAME_ACTION)),
             actual = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single().events,

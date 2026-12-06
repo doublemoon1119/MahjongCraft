@@ -12,10 +12,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -45,11 +43,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.DeclaredGameActionContext
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -89,8 +85,6 @@ class DeclareTsumoUseCaseTest {
     ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
@@ -117,7 +111,6 @@ class DeclareTsumoUseCaseTest {
         val useCase = DeclareTsumoUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
@@ -405,37 +398,6 @@ class DeclareTsumoUseCaseTest {
         assertEquals(25000 - 16000 - 200, scores.getValue(dealer.id))
         assertEquals(25000 - 8000 - 200, scores.getValue(west.id))
         assertEquals(25000 - 8000 - 200, scores.getValue(north.id))
-    }
-
-    /**
-     * 驗證自摸成功後所有觀察者的快照皆同步更新。
-     */
-    @Test
-    fun `test declare tsumo syncs snapshot to all observers`() = runTest {
-        val fixtures = Fixtures()
-        val winner = FakeMahjongPlayerFactory.create(
-            id = winnerId,
-            initialSeat = Wind.EAST,
-            hand = daisangenHand(),
-            discardPile = priorDiscardPile(),
-            components = riichiDeclarationComponents(),
-        )
-        val otherPlayerId = Uuid.random()
-        val other = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(winner, other) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
-            config = RiichiRuleConfig(),
-            currentPlayerIndex = 0,
-        )
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(winnerId, table.toSnapshot(setOf(winnerId)))
-        fixtures.snapshotRepo.setSnapshot(otherPlayerId, table.toSnapshot(setOf(otherPlayerId)))
-
-        fixtures.useCase(gameId, winnerId)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, winnerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
     }
 
     /**

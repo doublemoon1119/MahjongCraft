@@ -759,10 +759,9 @@ class StressTestController(
          */
         private fun logSlowStep(total: Duration, timer: HeadlessStepTimer) {
             logger.warn(
-                "Stress test step took {} ms on the server thread (aiContext={} ms, snapshotSync={} ms, aiWait={} ms, aiDecision={} ms); slowest AI decision: {} ms, {}",
+                "Stress test step took {} ms on the server thread (aiContext={} ms, aiWait={} ms, aiDecision={} ms); slowest AI decision: {} ms, {}",
                 total.inWholeMilliseconds,
                 timer.aiContext.inWholeMilliseconds,
-                timer.snapshotSync.inWholeMilliseconds,
                 timer.aiWait.inWholeMilliseconds,
                 timer.aiDecision.inWholeMilliseconds,
                 timer.slowestAiDecision?.duration?.inWholeMilliseconds,
@@ -802,8 +801,7 @@ class StressTestController(
         private fun recordStep(total: Duration, timer: HeadlessStepTimer) {
             val stages = mapOf(
                 StressStepStage.AI_CONTEXT to timer.aiContext,
-                StressStepStage.RULES_AND_STATE to (total - timer.aiContext - timer.snapshotSync).coerceAtLeast(Duration.ZERO),
-                StressStepStage.SNAPSHOT_SYNC to timer.snapshotSync,
+                StressStepStage.RULES_AND_STATE to (total - timer.aiContext).coerceAtLeast(Duration.ZERO),
                 StressStepStage.AI_DECISION to timer.aiDecision,
             )
             tickSteps++

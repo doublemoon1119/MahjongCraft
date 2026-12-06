@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.GameActionDto
@@ -28,8 +26,6 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvail
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.decodeHistoryRuleSettingsResponse
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.encode
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.JoinReasonDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.LeaveReasonDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
@@ -377,18 +373,6 @@ class DtoRoundTripTest {
         val encoded = json.encodeToString(RoomSnapshotDto.serializer(), snapshot.toDto(registries))
         val decoded = json.decodeFromString(RoomSnapshotDto.serializer(), encoded).toDomain(registries)
         assertEquals(snapshot, decoded)
-    }
-
-    @Test
-    fun `test JoinReason and LeaveReason round-trip`() {
-        listOf(JoinReason.Created, JoinReason.Joined).forEach { reason ->
-            val encoded = json.encodeToString(JoinReasonDto.serializer(), reason.toDto())
-            assertEquals(reason, json.decodeFromString(JoinReasonDto.serializer(), encoded).toDomain())
-        }
-        listOf(LeaveReason.Voluntary, LeaveReason.Dissolved, LeaveReason.Kicked).forEach { reason ->
-            val encoded = json.encodeToString(LeaveReasonDto.serializer(), reason.toDto())
-            assertEquals(reason, json.decodeFromString(LeaveReasonDto.serializer(), encoded).toDomain())
-        }
     }
 
     @Test

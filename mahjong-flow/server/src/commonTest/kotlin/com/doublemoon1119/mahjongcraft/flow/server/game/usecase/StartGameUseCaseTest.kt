@@ -10,8 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -35,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningStep
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
@@ -55,8 +52,7 @@ import kotlin.uuid.Uuid
 /**
  * [StartGameUseCase] 的單元測試類別。
  *
- * 驗證開局的業務邏輯，包含房間驗證、桌況初始化、Room→Game 的識別碼搬家、
- * 快照同步行為。
+ * 驗證開局的業務邏輯，包含房間驗證、桌況初始化、Room→Game 的識別碼搬家與開局呈現。
  */
 class StartGameUseCaseTest {
 
@@ -104,12 +100,6 @@ class StartGameUseCaseTest {
         /** 測試用對局資料倉庫。 */
         val gameRepo = componentValidatedGameRepository(store)
 
-        /** 記錄同步快照的倉庫。 */
-        val snapshotRepo = FakeGameSnapshotRepository()
-
-        /** 根據觀看政策同步玩家快照的元件。 */
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-
         /** 測試用手牌排序偏好儲存。 */
         val handSortPreferenceStore = HandSortPreferenceStore()
 
@@ -120,7 +110,6 @@ class StartGameUseCaseTest {
         val useCase = StartGameUseCase(
             authoritativeStateStore = store,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
@@ -177,7 +166,6 @@ class StartGameUseCaseTest {
         assertEquals(room, fixtures.roomRepo.getRoom(roomId))
         assertNull(fixtures.gameRepo.getGame(roomId))
         assertTrue(fixtures.store.snapshot().historyRecordingState.pendingEvents.isEmpty())
-        assertNull(fixtures.snapshotRepo.getSnapshot(roomId, hostId))
         assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
         assertEquals(
             expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
@@ -185,7 +173,7 @@ class StartGameUseCaseTest {
         )
     }
 
-    /** 驗證第三方多輪程序的結果只計算一次，並由同一份記錄同步、呈現及保存牌譜。 */
+    /** 驗證第三方多輪程序的結果只計算一次，並由同一份記錄呈現及保存牌譜。 */
     @Test
     fun `multi roll opening records actors and results in one authoritative transaction`() = runTest {
         val registry = MahjongModuleRegistryImpl().apply {
@@ -228,9 +216,6 @@ class StartGameUseCaseTest {
         assertEquals(0, table.players[1].initialSeatIndex)
         assertEquals(rolls, fixtures.presentationPublisher.getPublishedOpeningRolls(roomId))
         assertEquals(listOf(2, 3), fixtures.presentationPublisher.getPublishedInitialDeal(roomId)?.openingDiceCounts)
-        table.players.forEach { observer ->
-            assertEquals(rolls, fixtures.snapshotRepo.getSnapshot(roomId, observer.id)?.openingDiceRolls)
-        }
         val events = fixtures.store.snapshot().historyRecordingState.pendingEvents
         assertTrue(events.first().fact is HistoryFact.MatchStarted)
         assertEquals(rolls, events.mapNotNull { (it.fact as? HistoryFact.DiceRolled)?.roll })
@@ -346,7 +331,7 @@ class StartGameUseCaseTest {
         assertEquals(mapOf(aiId to "mahjongcraft:random"), game.aiPlayerStrategyKeys)
     }
 
-    /** 開局的提交通知丟出嚴重錯誤時，快照同步、開局事件與發牌呈現仍完成，錯誤在收尾後才往外丟。 */
+    /** 開局的提交通知丟出嚴重錯誤時，座位與發牌呈現仍完成，錯誤在收尾後才往外丟。 */
     @Test
     fun `a fatal commit notification is rethrown after the opening finishes`() = runTest {
         val fixtures = Fixtures()
@@ -361,32 +346,12 @@ class StartGameUseCaseTest {
 
         assertFailsWith<StartFatalError> { fixtures.useCase(roomId, hostId) }
 
-        (listOf(hostId) + guestIds).forEach { playerId ->
-            assertNotNull(fixtures.snapshotRepo.getSnapshot(roomId, playerId), "Player $playerId should receive a game snapshot.")
-        }
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
         assertNotNull(fixtures.presentationPublisher.getPublishedGameStartedSeating(roomId))
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
     private class StartFatalError : Error("start fatal error")
-
-    /**
-     * 驗證開局後每位玩家皆收到一份對局快照，且快照內容對應正確的對局 id。
-     */
-    @Test
-    fun `test start game syncs snapshot to every player`() = runTest {
-        val fixtures = Fixtures()
-        fixtures.roomRepo.setRoom(readyRoom())
-
-        fixtures.useCase(roomId, hostId)
-
-        (listOf(hostId) + guestIds).forEach { playerId ->
-            val snapshot = fixtures.snapshotRepo.getSnapshot(roomId, playerId)
-            assertNotNull(snapshot, "Player $playerId should receive a game snapshot.")
-            assertEquals(roomId, snapshot.id)
-        }
-    }
 
     /**
      * 驗證開局後座位傳送呈現收到依 `TableState.players` 固定座位順序排列的完整玩家清單。

@@ -142,7 +142,7 @@ class GameFlowCoordinator(
      *   [GameError.Superseded]，見 [dispatchCommand]。null 時依送出當下的局面執行。
      * @return 命令結果，見 [GameCommandResult]。
      * @throws IllegalStateException [adoption] 已用於另一次呼叫。
-     * @throws Throwable 交易提交之後通知接收者時發生的不可隔離錯誤。命令的收尾（快照同步、結算呈現交接與局間銜接）
+     * @throws Throwable 交易提交之後通知接收者時發生的不可隔離錯誤。命令的收尾（結算呈現交接與局間銜接）
      *   完成後才丟出，見 [deferringCommitFailures]。
      */
     suspend fun dispatch(

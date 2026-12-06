@@ -8,10 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.Network
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
@@ -45,13 +43,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealDecision
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileComponentDescription
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -62,8 +58,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -151,24 +145,13 @@ class DeclareAndDiscardUseCaseTest {
         /** 接收正式呈現要求的替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()
 
-        /** 保存同步快照的替身。 */
-        val snapshots = FakeGameSnapshotRepository()
-
         /** 掛勾與牌牆公開使用同一份組件登記。 */
         private val componentRegistry = bundledCoreExtensionRegistries(additionalExtensions = listOf(hookExtension)).componentRegistry
-
-        /** 使用正式可見性投影的同步服務。 */
-        private val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = repository,
-            snapshotRepository = snapshots,
-            visibilityPolicy = GameVisibilityPolicyImpl(modules, componentRegistry = componentRegistry),
-        )
 
         /** 受測的共用宣告用例。 */
         val useCase = DeclareAndDiscardUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = HandSortPreferenceStore(),
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
             presentationPublisher = presentationPublisher,
@@ -181,10 +164,6 @@ class DeclareAndDiscardUseCaseTest {
     fun `third party declaration succeeds through shared flow`() = runTest {
         val fixture = Fixture(cost = 15)
         fixture.repository.setTableState(fixture.table)
-        fixture.snapshots.setSnapshot(
-            observerId = fixture.playerId,
-            snapshot = fixture.table.toSnapshot(setOf(fixture.playerId)),
-        )
 
         val result = fixture.repository.runAsSingleWrite(fixture.gameId) {
             fixture.useCase(
@@ -204,7 +183,6 @@ class DeclareAndDiscardUseCaseTest {
         assertEquals(fixture.tile.id, fixture.repository.getTableState(fixture.gameId)?.lastDiscardTileId)
         val actions = fixture.repository.historyDrafts.map { assertIs<HistoryFact.ActionAccepted>(it.fact).action }
         assertEquals(updated.actionHistory, actions)
-        assertNotNull(fixture.snapshots.getSnapshot(fixture.gameId, fixture.playerId))
         val step = fixture.presentationPublisher.getPublishedTableStepBatches(fixture.gameId).single().single()
         assertEquals(fixture.repository.getTableState(fixture.gameId), step.tableState)
         assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(fixture.playerId, GameAction.Extension(DeclarationAction))), step.events)
@@ -228,7 +206,6 @@ class DeclareAndDiscardUseCaseTest {
         assertEquals(fixture.table, fixture.repository.getTableState(fixture.gameId))
         assertEquals(listOf(WallRevealCheckpoint.AFTER_DISCARD_REACTIONS), fixture.wallRevealCheckpoints)
         assertTrue(fixture.repository.historyDrafts.isEmpty())
-        assertNull(fixture.snapshots.getSnapshot(fixture.gameId, fixture.playerId))
         assertTrue(fixture.presentationPublisher.getDeclaredGameActions(fixture.gameId).isEmpty())
     }
 
@@ -306,7 +283,6 @@ class DeclareAndDiscardUseCaseTest {
         }
         assertEquals(fixture.table, fixture.repository.getTableState(fixture.gameId))
         assertTrue(fixture.repository.historyDrafts.isEmpty())
-        assertNull(fixture.snapshots.getSnapshot(fixture.gameId, fixture.playerId))
         assertTrue(fixture.presentationPublisher.getDeclaredGameActions(fixture.gameId).isEmpty())
     }
 

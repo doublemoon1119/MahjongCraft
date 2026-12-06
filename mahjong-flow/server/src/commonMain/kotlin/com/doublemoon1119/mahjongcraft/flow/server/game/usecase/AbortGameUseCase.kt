@@ -4,12 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.abortDiagnostic
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.fallbackAbortDiagnostic
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
@@ -42,15 +38,11 @@ import kotlin.uuid.Uuid
  * - 權威資料先完成轉移，再處理診斷、呈現與通知。
  * - 提交後的收尾逐步執行，見 [CleanupSteps]。一步失敗或呼叫端被取消都不會跳過其餘收尾，也不改變已提交的結果。
  * - 管理診斷在其他收尾之前回報。
- * - 觀察者在提交之後取得，取得失敗時只通知交易讀到的對局的房間玩家。
- * - 按場地進行的清理與通知只在提交的房間仍是場地目前的狀態時執行，不清掉後來的新場次。
+ * - 按場地進行的清理與通知只在場地沒有對局時執行，不清掉後來的新場次。
  * - 不移除場地，也不釋放仍屬於該房間的參與關係。
  * - 提交通知與收尾丟出的嚴重錯誤在本場的收尾完成後才丟出，見 [deferringCommitFailures]。每次呼叫只涵蓋這一場。
  *
  * @property store 房間與對局共用的權威交易來源。
- * @property gameSnapshots 清除舊場次的觀察者快照。
- * @property roomSnapshots 寫入恢復後的房間快照。
- * @property roomEvents 通知參與者已返回房間。
  * @property presentation 清除舊牌張與呈現。
  * @property availability 清除已不存在對局的決策計時。
  * @property winHandoff 丟棄尚未交付的和牌呈現。
@@ -61,9 +53,6 @@ import kotlin.uuid.Uuid
  */
 class AbortGameUseCase(
     private val store: AuthoritativeStateStore,
-    private val gameSnapshots: GameSnapshotRepository,
-    private val roomSnapshots: RoomSnapshotRepository,
-    private val roomEvents: RoomEventPublisher,
     private val presentation: GamePresentationPublisher,
     private val availability: GameDecisionAvailabilityService,
     private val winHandoff: WinPresentationHandoff,
@@ -328,36 +317,24 @@ class AbortGameUseCase(
                 diagnostic = diagnosticText,
             )
         }
-        var observers = game.roomPlayerIds.toSet()
-        steps.step("collect-observers") { observers = gameSnapshots.getAllObservers(gameId) + game.roomPlayerIds }
         steps.step("discard-win-handoff") { winHandoff.discard(gameId, game.matchId) }
         steps.step("retire-decisions") { availability.retireRemovedMatch(gameId, game.matchId) }
-        val isCurrent = { GameRoomRestoration.isCurrent(store, room) }
-        if (isCurrent()) {
+        if (GameRoomRestoration.hasNoGame(store, gameId)) {
             steps.step("abort-effects") {
                 effects.apply(
                     game = game,
                     room = room,
-                    observerIds = observers,
                     reasonId = reasonId,
                     steps = steps,
                 )
             }
         }
-        observers.forEach { observerId ->
-            steps.step("remove-game-snapshot", observerId) { gameSnapshots.removeSnapshotIf(gameId, observerId, isCurrent) }
-        }
-        if (isCurrent()) {
-            GameRoomRestoration.publish(
-                store = store,
-                room = room,
-                reason = JoinReason.MatchAborted,
-                snapshots = roomSnapshots,
-                events = roomEvents,
-                presentation = presentation,
-                steps = steps,
-            )
-        }
+        GameRoomRestoration.clearPresentation(
+            store = store,
+            venueId = gameId,
+            presentation = presentation,
+            steps = steps,
+        )
         steps.finish()
     }
 

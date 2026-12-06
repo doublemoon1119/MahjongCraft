@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -50,7 +49,6 @@ import kotlin.uuid.Uuid
  * @property busyTracker 查詢牌桌呈現是否仍在執行。
  * @property presentationSynchronizer 同步情境的桌面呈現。
  * @property decisionAvailabilityService 更新可操作狀態與計時。
- * @property snapshotSynchronizer 廣播更新後的對局快照。
  * @property exclusions 成就與事件掛勾共用的 debug 場次排除名單。
  * @property stateStore 停止情境場次的歷史記錄。
  * @property dispatchers 提供平台呈現使用的執行緒。
@@ -68,7 +66,6 @@ class DebugGameScenarioLoader(
     private val busyTracker: TablePresentationBusyTracker,
     private val presentationSynchronizer: DebugGameScenarioPresenter,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val exclusions: GameEventExclusions,
     private val stateStore: AuthoritativeStateStore,
     private val dispatchers: CoroutineDispatchers,
@@ -157,7 +154,6 @@ class DebugGameScenarioLoader(
             return DebugGameScenarioLoadResult.Rejected(error.message ?: "Scenario presentation failed")
         }
         decisionAvailabilityService.reconcile(tableId)
-        snapshotSynchronizer.syncAll(tableId)
         return DebugGameScenarioLoadResult.Success(scenarioId, presentationCount)
     }
 

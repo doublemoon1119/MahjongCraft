@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFailureReporter
@@ -65,7 +64,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RoomEventPublisherImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
@@ -89,7 +87,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MinecraftObserverDecisionPromptProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.TablePresentationGameAbortEffects
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
@@ -151,6 +148,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Broad
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongTileSelectionConfirmPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.LocatedTablePresentationClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.OrphanedTableCleanupService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
@@ -165,6 +163,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDeliveryEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldLocatedTablePresentationClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.EntityTablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
@@ -253,7 +252,6 @@ val modServerModule = module {
         scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>() bind MatchResultAnnouncer::class
-        scoped<RoomEventPublisherImpl>() bind RoomEventPublisher::class
         scoped<TableOpeningPresentationOperationTracker>()
         scoped<TablePresentationBusyTracker>()
         scoped<StorePresentationMatchLookup>() bind PresentationMatchLookup::class
@@ -265,6 +263,7 @@ val modServerModule = module {
         scoped<LoggingAuthoritativeStateFailureReporter>() bind AuthoritativeStateFailureReporter::class
         scoped<AutoDrawAutomatedAdvanceFollowUp>() bind AutomatedAdvanceFollowUp::class
         scoped<TablePresentationGameAbortEffects>() bind GameAbortEffects::class
+        scoped<WorldLocatedTablePresentationClearer>() bind LocatedTablePresentationClearer::class
         scoped<LoggingGameFailureDiagnosticsReporter>() bind GameFailureDiagnosticsReporter::class
         scoped<DecisionTimerScheduler>()
         scoped<ExhaustiveDrawSettlementPresentationScheduler>()
@@ -287,7 +286,6 @@ val modServerModule = module {
         scoped<PlayerDecisionPromptFactory>()
         scoped<MinecraftObserverDecisionPromptProjector>() bind ObserverDecisionPromptProjector::class
         scoped<ReadinessAnalysisDtoMapper>()
-        scoped<SpectatorObservationService>()
         scoped<TableEndListeners>()
         scoped<TablePresentationHolds>()
         scoped<WinCelebrationRequestAdjusters>()

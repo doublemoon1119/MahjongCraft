@@ -26,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DiscardReactionOptionsResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -62,7 +61,6 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
@@ -74,7 +72,6 @@ import kotlin.uuid.Uuid
 class RespondToDiscardUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationHandoff: WinPresentationHandoff,
@@ -287,8 +284,6 @@ class RespondToDiscardUseCase(
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
-
-        snapshotSynchronizer.syncAll(gameId)
 
         val resolvedAction = result.resolvedAction
         // 呈現回應的結果：鳴牌時牌從牌河移入副露，明槓再接著補牌與補牌後的自動處理；榮和時宣告和牌。

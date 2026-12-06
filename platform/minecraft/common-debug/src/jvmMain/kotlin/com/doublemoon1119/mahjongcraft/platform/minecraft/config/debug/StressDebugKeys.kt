@@ -155,9 +155,6 @@ object StressDebugKeys {
     /** 單步環節：規則與狀態。 */
     const val STEP_STAGE_RULES_AND_STATE: String = "mahjongcraft.debug.stress.report.step_stage.rules_and_state"
 
-    /** 單步環節：快照同步。 */
-    const val STEP_STAGE_SNAPSHOT_SYNC: String = "mahjongcraft.debug.stress.report.step_stage.snapshot_sync"
-
     /** 單步環節：AI 思考。 */
     const val STEP_STAGE_AI_DECISION: String = "mahjongcraft.debug.stress.report.step_stage.ai_decision"
 

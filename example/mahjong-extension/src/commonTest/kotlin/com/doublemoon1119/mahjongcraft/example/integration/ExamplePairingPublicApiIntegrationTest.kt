@@ -22,11 +22,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExt
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
@@ -56,11 +54,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -291,16 +286,6 @@ class ExamplePairingPublicApiIntegrationTest {
         /** 使用本範例正式組件驗證器的權威對局 repository。 */
         val gameRepository = GameRepositoryImpl(store, AuthoritativeComponentValidatorImpl(moduleRegistry, componentRegistry))
 
-        /** 保存測試觀察者快照的替身。 */
-        private val snapshotRepository = FakeGameSnapshotRepository()
-
-        /** 依範例規則的可見性同步遊戲快照。 */
-        private val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = gameRepository,
-            snapshotRepository = snapshotRepository,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = componentRegistry),
-        )
-
         /** 接收測試期間產生的呈現更新。 */
         private val presentations = FakeGamePresentationPublisher()
 
@@ -322,7 +307,6 @@ class ExamplePairingPublicApiIntegrationTest {
             context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                 presentationPublisher = presentations,
@@ -404,18 +388,16 @@ class ExamplePairingPublicApiIntegrationTest {
             startGameUseCase = StartGameUseCase(
                 authoritativeStateStore = store,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
             )
-            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, presentations, componentRegistry = componentRegistry)
+            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentations, componentRegistry = componentRegistry)
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry)
             declareTsumoUseCase = DeclareTsumoUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 presentationPublisher = presentations,
                 winPresentationHandoff = WinPresentationHandoff(),
                 winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl().apply { freeze() },
@@ -425,7 +407,6 @@ class ExamplePairingPublicApiIntegrationTest {
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
                 postActionExhaustiveDrawResolverRegistry = postActionResolvers,
                 presentationPublisher = presentations,
@@ -434,7 +415,6 @@ class ExamplePairingPublicApiIntegrationTest {
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 abortGameHandler = GameAbortHandler { _, _, _ -> false },
                 failurePolicy = ExtensionFailurePolicy.Default,
             )
@@ -442,14 +422,12 @@ class ExamplePairingPublicApiIntegrationTest {
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
-                snapshotSynchronizer = snapshotSynchronizer,
                 abortGameHandler = GameAbortHandler { _, _, _ -> false },
                 failurePolicy = ExtensionFailurePolicy.Default,
             )
             advanceRoundUseCase = AdvanceRoundUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSort,
                 presentationPublisher = presentations,
                 matchResultAnnouncer = MatchResultAnnouncer.NONE,
@@ -461,8 +439,6 @@ class ExamplePairingPublicApiIntegrationTest {
             )
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = store,
-                roomSnapshotRepository = FakeRoomSnapshotRepository(),
-                eventPublisher = FakeRoomEventPublisher(),
                 presentationPublisher = presentations,
                 diagnostics = GameFailureDiagnosticsReporter.NONE,
                 failurePolicy = ExtensionFailurePolicy.Default,

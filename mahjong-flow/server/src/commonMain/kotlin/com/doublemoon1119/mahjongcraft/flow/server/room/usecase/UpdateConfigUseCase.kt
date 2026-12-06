@@ -5,8 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import kotlin.uuid.Uuid
@@ -14,17 +12,13 @@ import kotlin.uuid.Uuid
 /**
  * 更新房間配置的應用層用例。
  *
- * 僅允許房主修改房間規則配置。變更後會同步快照給所有觀察者，並通知所有房間成員。
+ * 僅允許房主修改房間規則配置。
  *
  * @property roomRepository 權威房間數據倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
  * @property rosterPolicy 不讀取外部狀態的名冊位置限制。
  */
 class UpdateConfigUseCase(
     private val roomRepository: RoomRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
     /**
@@ -74,23 +68,7 @@ class UpdateConfigUseCase(
 
         return when (outcome) {
             is Outcome.Error -> outcome
-            is Outcome.Success -> {
-                val updatedRoom = outcome.value
-
-                // 2. 確認房間仍是這次的結果，替成員與既有觀察者寫入快照，事件只發給寫入快照的成員
-                val written = RoomSnapshotPublication.write(updatedRoom, snapshotRepository, roomRepository::getPublishedRoom)
-
-                // 3. 通知房間內的所有成員（用於顯示系統訊息或提示）
-                written.forEach { memberId ->
-                    eventPublisher.publishConfigChanged(
-                        roomId = roomId,
-                        targetPlayerId = memberId,
-                        newConfig = updatedRoom.gameConfig.ruleConfig,
-                    )
-                }
-
-                Outcome.Success(updatedRoom.gameConfig)
-            }
+            is Outcome.Success -> Outcome.Success(outcome.value.gameConfig)
         }
     }
 

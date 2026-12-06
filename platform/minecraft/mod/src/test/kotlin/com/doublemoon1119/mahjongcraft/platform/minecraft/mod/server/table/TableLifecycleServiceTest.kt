@@ -4,9 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -204,12 +202,6 @@ class TableLifecycleServiceTest {
         /** 玩家 membership。 */
         val memberships = PlayerMembershipRepositoryImpl()
 
-        /** Room snapshot repository。 */
-        private val roomSnapshots = RoomSnapshotRepositoryImpl()
-
-        /** Game snapshot repository。 */
-        private val gameSnapshots = GameSnapshotRepositoryImpl()
-
         /** 桌子位置索引。 */
         val locations = TableLocationRegistry()
 
@@ -231,8 +223,6 @@ class TableLifecycleServiceTest {
         val cleanupService = OrphanedTableCleanupService(
             store = store,
             memberships = memberships,
-            roomSnapshots = roomSnapshots,
-            gameSnapshots = gameSnapshots,
             locations = locations,
             configState = configState,
             removalNotifier = removalNotifier,

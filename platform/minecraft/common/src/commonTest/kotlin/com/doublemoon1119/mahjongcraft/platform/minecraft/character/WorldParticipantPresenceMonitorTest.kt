@@ -25,12 +25,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
@@ -284,9 +281,6 @@ class WorldParticipantPresenceMonitorTest {
         val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
         return AbortGameUseCase(
             store = store,
-            gameSnapshots = FakeGameSnapshotRepository(),
-            roomSnapshots = FakeRoomSnapshotRepository(),
-            roomEvents = FakeRoomEventPublisher(),
             presentation = FakeGamePresentationPublisher(),
             availability = GameDecisionAvailabilityService(
                 busyGate = FakeGamePresentationBusyGate(),

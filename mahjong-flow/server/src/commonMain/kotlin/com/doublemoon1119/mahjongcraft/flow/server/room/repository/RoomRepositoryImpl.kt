@@ -17,10 +17,7 @@ class RoomRepositoryImpl(
 
     override fun getPublishedRoom(id: Uuid): Room? = store.state.value.rooms[id]
 
-    override fun getPublishedVenue(venueId: Uuid): PublishedVenue {
-        val state = store.state.value
-        return PublishedVenue(room = state.rooms[venueId], gameParticipantIds = state.games[venueId]?.roomPlayerIds)
-    }
+    override fun getPublishedVenue(venueId: Uuid): PublishedVenue = store.state.value.publishedVenue(venueId)
 
     override suspend fun setRoom(room: Room) = store.update { state ->
         AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit)

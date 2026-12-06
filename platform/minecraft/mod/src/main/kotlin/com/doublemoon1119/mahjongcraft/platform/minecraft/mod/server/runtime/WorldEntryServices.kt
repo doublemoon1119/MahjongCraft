@@ -32,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
@@ -124,7 +123,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property automaticControlResync 自動操作重新同步請求的回覆。
  * @property stoolSeatService 凳子座位。
  * @property feedbackPublisher 玩家回饋訊息。
- * @property spectatorObservation 觀戰狀態。
  * @property seatingSessionFactory 入座工作階段。
  * @property decisionPromptFactory 決策提示。
  * @property roomCommand 房間指令的處理。
@@ -187,7 +185,6 @@ class WorldEntryServices internal constructor(
     val automaticControlResync: AutomaticControlResyncReplySender,
     val stoolSeatService: MahjongStoolSeatService,
     val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
-    val spectatorObservation: SpectatorObservationService,
     val seatingSessionFactory: SeatingSessionFactory,
     val decisionPromptFactory: PlayerDecisionPromptFactory,
     val roomCommand: RoomCommand,

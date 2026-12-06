@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -23,12 +22,11 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawRe
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -58,8 +56,6 @@ class DeclareExhaustiveDrawUseCaseTest {
      *
      * @property gameRepo 保存權威對局的測試倉庫。
      * @property moduleRegistry 已註冊內建規則的中心。
-     * @property snapshotRepo 保存玩家可見快照的替身。
-     * @property snapshotSynchronizer 更新快照的元件。
      * @property aborts 要求中止時指定的對局與原因。
      * @property abortAdopted 中止是否被採用。
      * @property useCase 受測流局用例。
@@ -67,20 +63,21 @@ class DeclareExhaustiveDrawUseCaseTest {
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val aborts = mutableListOf<Pair<Game, String>>()
         var abortAdopted = true
         val useCase = DeclareExhaustiveDrawUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             abortGameHandler = GameAbortHandler { expectedGame, reasonId, _ ->
                 aborts += expectedGame to reasonId
                 abortAdopted
             },
             failurePolicy = ExtensionFailurePolicy.Default,
         )
+
+        /** 依正式可見性規則，回傳 [observerId] 目前看到的 [gameId] 桌況。 */
+        fun viewOf(gameId: Uuid, observerId: Uuid): TableStateSnapshot = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+            .snapshotFor(checkNotNull(gameRepo.peekGame(gameId)), observerId)
 
         /**
          * 為倉庫目前的對局排定一般流局結算，再以它作為讀到的對局執行結算。
@@ -364,26 +361,6 @@ class DeclareExhaustiveDrawUseCaseTest {
         }
     }
 
-    /**
-     * 驗證流局結算後所有觀察者的快照皆同步更新。
-     */
-    @Test
-    fun `test declare exhaustive draw syncs snapshot to all observers`() = runTest {
-        val fixtures = Fixtures()
-        val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, hand = tenpaiHand())
-        val southId = Uuid.random()
-        val south = FakeMahjongPlayerFactory.create(id = southId, initialSeat = Wind.SOUTH, hand = notTenpaiHand())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(dealer, south), config = RiichiRuleConfig())
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(dealer.id, table.toSnapshot(setOf(dealer.id)))
-        fixtures.snapshotRepo.setSnapshot(southId, table.toSnapshot(setOf(southId)))
-
-        fixtures.settleScheduled(gameId)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealer.id))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, southId))
-    }
-
     /** 一般流局後聽牌者的手牌對其他觀察者公開，不聽者的手牌仍然不公開。 */
     @Test
     fun `test declare exhaustive draw reveals tenpai hands but not noten hands`() = runTest {
@@ -392,17 +369,14 @@ class DeclareExhaustiveDrawUseCaseTest {
         val south = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, hand = notTenpaiHand())
         val table = FakeTableStateFactory.create(id = gameId, players = listOf(dealer, south), config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
-        listOf(dealer, south).forEach { player ->
-            fixtures.snapshotRepo.setSnapshot(player.id, table.toSnapshot(setOf(player.id)))
-        }
 
         fixtures.settleScheduled(gameId)
 
         val dealerTileIds = dealer.hand.standingTiles.map { it.id }.toSet()
         assertEquals(dealerTileIds, fixtures.gameRepo.getTableState(gameId)!!.publicTileEvidenceIds)
-        val southView = assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, south.id))
+        val southView = fixtures.viewOf(gameId, south.id)
         assertEquals(dealerTileIds, southView.publicTileIds.intersect(southView.players.flatMap { it.hand.standingTiles }.map { it.id }.toSet()))
-        val dealerView = assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealer.id))
+        val dealerView = fixtures.viewOf(gameId, dealer.id)
         assertEquals(dealerTileIds, dealerView.publicTileIds.intersect(dealerView.players.flatMap { it.hand.standingTiles }.map { it.id }.toSet()))
     }
 

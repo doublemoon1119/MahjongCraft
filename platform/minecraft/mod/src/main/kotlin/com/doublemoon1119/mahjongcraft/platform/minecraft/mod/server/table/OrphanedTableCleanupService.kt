@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -21,8 +19,6 @@ import kotlin.uuid.Uuid
  *
  * @property store Room、Game 與歷史事實的權威交易儲存。
  * @property memberships 玩家與桌子之間的佔用關係儲存。
- * @property roomSnapshots 等待中房間的觀察者快照儲存。
- * @property gameSnapshots 進行中對局的觀察者快照儲存。
  * @property locations 桌子位置與 revision 的索引。
  * @property configState 提供目前缺失桌子清理政策的伺服器設定狀態。
  * @property removalNotifier 清理前捕捉接收者，清理後安排桌級失效通知。
@@ -30,8 +26,6 @@ import kotlin.uuid.Uuid
 class OrphanedTableCleanupService(
     private val store: AuthoritativeStateStore,
     private val memberships: PlayerMembershipRepository,
-    private val roomSnapshots: RoomSnapshotRepository,
-    private val gameSnapshots: GameSnapshotRepository,
     private val locations: TableLocationRegistry,
     private val configState: MinecraftServerConfigState,
     private val removalNotifier: TableRemovalNotifier,
@@ -72,7 +66,7 @@ class OrphanedTableCleanupService(
      * @param entry 清理請求建立時觀察到的位置索引項目。
      * @param policy 本次清理採用的 orphan table 政策。
      * @param abortReasonId 移除未完成對局時寫入的中途終止原因 ID。
-     * @return 實際採取的清理結果。移除對局時提交通知丟出的嚴重錯誤，在位置、成員與觀察者清理完成後才丟出，
+     * @return 實際採取的清理結果。移除對局時提交通知丟出的嚴重錯誤，在位置與成員清理完成後才丟出，
      *   見 [deferringCommitFailures]。
      */
     private suspend fun cleanup(
@@ -161,15 +155,6 @@ class OrphanedTableCleanupService(
         }
         var notificationScheduled = false
         try {
-            val roomObserverIds = roomSnapshots.getAllObservers(tableId).toSet()
-            val gameObserverIds = gameSnapshots.getAllObservers(tableId).toSet()
-
-            if (locations.get(tableId) !== entry ||
-                (notification != null && !removalNotifier.isCurrent(notification))
-            ) {
-                return OrphanedTableCleanupResult.STALE_REQUEST
-            }
-
             val isStillValid = {
                 val current = store.state.value
                 locations.get(tableId) === entry &&
@@ -179,12 +164,6 @@ class OrphanedTableCleanupService(
             }
             decision.playerIds.forEach { playerId ->
                 if (!memberships.releaseIf(playerId, tableId, isStillValid)) return OrphanedTableCleanupResult.STALE_REQUEST
-            }
-            (roomObserverIds + decision.playerIds).forEach { playerId ->
-                if (!roomSnapshots.removeSnapshotIf(tableId, playerId, isStillValid)) return OrphanedTableCleanupResult.STALE_REQUEST
-            }
-            (gameObserverIds + decision.playerIds).forEach { playerId ->
-                if (!gameSnapshots.removeSnapshotIf(tableId, playerId, isStillValid)) return OrphanedTableCleanupResult.STALE_REQUEST
             }
             if (!isStillValid()) return OrphanedTableCleanupResult.STALE_REQUEST
             if (locations.get(tableId) === entry) locations.remove(tableId, entry.revision)
@@ -210,7 +189,7 @@ class OrphanedTableCleanupService(
      * 權威狀態交易後需要清除的衍生資料。
      *
      * @property result 對外回報的清理結果。
-     * @property playerIds 需要清除 membership 與 observer snapshot 的玩家。
+     * @property playerIds 需要釋放 membership 的玩家。
      * @property humanPlayerIds 交易移除的房間或對局中的真人，也是移除通知的額外收件者。
      */
     private data class CleanupDecision(
@@ -232,7 +211,7 @@ class OrphanedTableCleanupService(
             /**
              * 移除 Room 與指定玩家的衍生狀態。
              *
-             * @param playerIds 需清除 membership 與快照的玩家 UUID。
+             * @param playerIds 需釋放 membership 的玩家 UUID。
              * @param humanPlayerIds 房間中的真人。
              */
             fun removeRoom(playerIds: Set<Uuid>, humanPlayerIds: Set<Uuid>): CleanupDecision = CleanupDecision(
@@ -244,7 +223,7 @@ class OrphanedTableCleanupService(
             /**
              * 移除 Game 與指定玩家的衍生狀態。
              *
-             * @param playerIds 需清除 membership 與快照的玩家 UUID。
+             * @param playerIds 需釋放 membership 的玩家 UUID。
              * @param humanPlayerIds 對局中的真人。
              */
             fun removeGame(playerIds: Set<Uuid>, humanPlayerIds: Set<Uuid>): CleanupDecision = CleanupDecision(

@@ -51,6 +51,21 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /** 不屬於任何一場的工作在場地仍沒有對局時執行，排入後已開新場時略過。 */
+    @Test
+    fun `work for a venue without a match is skipped once a match starts`() {
+        val fixture = Fixture()
+        val runs = mutableListOf<String>()
+
+        fixture.ownership.launchWithoutGame(fixture.venueId, "clear") { runs += "before" }
+        fixture.main.drain()
+        fixture.ownership.launchWithoutGame(fixture.venueId, "clear") { runs += "after" }
+        fixture.lookup.host(fixture.venueId)
+        fixture.main.drain()
+
+        assertEquals(listOf("before"), runs)
+    }
+
     /** 開局註冊依發布順序執行一次，不論哪一次排空先輪到。 */
     @Test
     fun `opening registrations run once in publish order`() {

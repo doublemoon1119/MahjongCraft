@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPrese
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -161,7 +160,7 @@ import kotlin.uuid.toJavaUuid
  * - 開局的牌牆、擲骰與發牌依發布順序在主執行緒註冊，共用同一張開局批次與牌牆狀態。
  * - 新的一場第一次開局註冊時重設桌子：清除兩條呈現時間軸、舊場的擲骰、桌中央預約與呈現暫存，見 [beginMatchIfNew]。
  *   同一場換局不重設。
- * - 回房清桌以 [clearForRoom] 確認提交的房間仍是場地目前的狀態後才清。
+ * - 回房清桌以 [clearForRoom] 確認場地沒有對局後才清。
  *
  * @property characters 世界角色的名冊收斂入口。
  * @property aiDisplayNames 以當場角色描述及房間順序解析 AI 名稱。
@@ -1321,23 +1320,19 @@ class ServerThreadGamePresentationPublisher(
     /**
      * 回房清桌：清除牌牆、所有玩家的牌、規則桌面物件、局況與玩家資訊，並丟棄開局暫存。
      *
-     * - 在主執行緒確認 [room] 仍是場地目前的狀態（同一個房間實例且沒有對局）才清，已開新場或房間之後又有修改時略過。
+     * - 在主執行緒確認場地沒有對局才清，已開新場時略過。房間之後的修改（例如有人離開）不影響清桌。
      * - 每項清除各自執行，一項失敗不影響其他項。
      */
-    override fun clearForRoom(roomId: Uuid, room: Room) {
+    override fun clearForRoom(roomId: Uuid) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for room {} because the server is not running (step: clearForRoom)", roomId)
             return
         }
-        scope.launch(dispatchers.main) {
-            if (!ownership.isRoomCurrent(room)) {
-                logger.debug("Skipped clearing the table of room {} because the room is no longer current", roomId)
-                return@launch
-            }
+        ownership.launchWithoutGame(roomId, "clearForRoom") {
             val location = tableLocationRegistry.get(roomId)?.location
             if (location == null) {
                 logger.warn("Skipped clearing the table of room {} because the table location is not recorded", roomId)
-                return@launch
+                return@launchWithoutGame
             }
             clearStep(roomId, "wall") {
                 openingState.clear(roomId)

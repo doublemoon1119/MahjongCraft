@@ -25,7 +25,6 @@ internal val STRESS_TIME_SERIES_HEADER: String = listOf(
     "stepAvgMs",
     "aiContextMs",
     "rulesAndStateMs",
-    "snapshotSyncMs",
     "aiDecisionMs",
     "historyRecordingMs",
     "aiDecisions",

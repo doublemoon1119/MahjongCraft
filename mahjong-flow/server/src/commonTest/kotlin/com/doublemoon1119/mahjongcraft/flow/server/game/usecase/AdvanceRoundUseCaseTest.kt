@@ -18,13 +18,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandCompletionMark
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
@@ -43,10 +41,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
@@ -108,8 +104,6 @@ class AdvanceRoundUseCaseTest {
      *
      * @property gameRepo 保存測試對局的權威倉庫。
      * @property moduleRegistry 內建規則模組註冊中心。
-     * @property snapshotRepo 保存觀察者快照的替身。
-     * @property snapshotSynchronizer 依可見性政策產生同步快照的元件。
      * @property handSortPreferenceStore 玩家手牌排序偏好。
      * @property presentationPublisher 記錄呈現要求的替身。
      * @property announcements 依序記錄的終局公告。
@@ -125,8 +119,6 @@ class AdvanceRoundUseCaseTest {
     ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
         val presentationPublisher = FakeGamePresentationPublisher()
         val announcements = mutableListOf<Announcement>()
@@ -141,7 +133,6 @@ class AdvanceRoundUseCaseTest {
         val useCase = AdvanceRoundUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
             matchResultAnnouncer = matchResultAnnouncer,
@@ -386,9 +377,6 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 驗證下一局的牌山由對局種子與下一局的局序號衍生，讓每一局都使用不同的亂數。
-     */
-    /**
      * 建立一局已結算、下一局繼續的對局。
      *
      * @param fixtures 測試環境。
@@ -503,6 +491,9 @@ class AdvanceRoundUseCaseTest {
         assertIs<GameError.GameNotFound>((result as Outcome.Error).error)
     }
 
+    /**
+     * 驗證下一局的牌山由對局種子與下一局的局序號衍生，讓每一局都使用不同的亂數。
+     */
     @Test
     fun `test advance round deals the next round from the match seed`() = runTest {
         val fixtures = Fixtures()
@@ -1086,10 +1077,10 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 驗證開新的一局後，兩名已登記玩家的快照皆同步更新，且平台收到新一局的配牌演出。
+     * 驗證開新的一局後，平台收到新一局的配牌演出。
      */
     @Test
-    fun `test advance round syncs snapshot and publishes the deal`() = runTest {
+    fun `test advance round publishes the deal`() = runTest {
         val fixtures = Fixtures()
         val dealerId = Uuid.random()
         val dealer = FakeMahjongPlayerFactory.create(Wind.EAST, id = dealerId)
@@ -1100,18 +1091,14 @@ class AdvanceRoundUseCaseTest {
         val table = FakeTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
-            // 用 East（4 局）而非預設的 OneGame——這裡要驗證的是「開下一局後的快照同步」，
+            // 用 East（4 局）而非預設的 OneGame——這裡要驗證的是「開下一局後的配牌演出」，
             // 用 OneGame 會讓這局直接結束對局，走進完全不同（也不會開新局）的分支。
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
         )
         fixtures.setCompletedState(table)
-        fixtures.snapshotRepo.setSnapshot(dealerId, table.toSnapshot(setOf(dealerId)))
-        fixtures.snapshotRepo.setSnapshot(p2.id, table.toSnapshot(setOf(p2.id)))
 
         fixtures.advance(gameId)
 
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, p2.id))
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(gameId))
         assertTrue(fixtures.announcements.isEmpty())
     }

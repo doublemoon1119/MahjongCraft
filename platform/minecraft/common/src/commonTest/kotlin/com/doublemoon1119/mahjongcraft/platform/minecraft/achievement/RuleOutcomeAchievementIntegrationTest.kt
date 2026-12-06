@@ -15,10 +15,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
@@ -42,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRii
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.achievement.RiichiAchievementIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
@@ -65,11 +62,6 @@ class RuleOutcomeAchievementIntegrationTest {
         val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val repository = componentValidatedGameRepository(store)
-        val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = repository,
-            snapshotRepository = FakeGameSnapshotRepository(),
-            visibilityPolicy = GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-        )
         val outcomeResolvers = PostReactionRoundOutcomeResolverRegistry().apply {
             BundledRiichiExtension.registerPostReactionRoundOutcomeResolvers(this)
             freeze()
@@ -82,7 +74,6 @@ class RuleOutcomeAchievementIntegrationTest {
             gameRepository = repository,
             moduleRegistry = modules,
             resolverRegistry = outcomeResolvers,
-            snapshotSynchronizer = snapshotSynchronizer,
             winSettlementDetailResolverRegistry = detailResolvers,
             abortGameHandler = GameAbortHandler { _, reasonId, diagnostic -> error("Unexpected match abort $reasonId: $diagnostic") },
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -126,11 +117,9 @@ class RuleOutcomeAchievementIntegrationTest {
         val repository = componentValidatedGameRepository(store)
         val submitted = captureCommittedFacts(store)
         repository.updateGame(game.id, history = { _, _, _ -> emptyList() }) { game to Unit }
-        val synchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val useCase = AdvanceRoundUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = synchronizer,
             handSortPreferenceStore = HandSortPreferenceStore(),
             presentationPublisher = FakeGamePresentationPublisher(),
             matchResultAnnouncer = MatchResultAnnouncer.NONE,

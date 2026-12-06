@@ -6,13 +6,10 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -41,9 +38,7 @@ class AddAiPlayerUseCaseTest {
     @Test
     fun `test host adds ai successfully`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = AddAiPlayerUseCase(roomRepo, snapshotRepo, service, strategyRegistry())
+        val useCase = AddAiPlayerUseCase(roomRepo, strategyRegistry())
 
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
@@ -59,12 +54,6 @@ class AddAiPlayerUseCaseTest {
         assertTrue(updatedRoom.playerIds.contains(aiId), "AI should be in player list.")
         assertTrue(updatedRoom.aiPlayerIds.contains(aiId), "AI should be marked as AI.")
         assertTrue(updatedRoom.readyPlayerIds.contains(aiId), "AI should be ready by default.")
-
-        // 驗證通知
-        assertEquals(
-            expected = JoinReason.Joined,
-            actual = service.getJoinReason(roomId, hostId, aiId),
-        )
     }
 
     /**
@@ -73,9 +62,7 @@ class AddAiPlayerUseCaseTest {
     @Test
     fun `test add ai without strategyKey defaults to the beginner strategy`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = AddAiPlayerUseCase(roomRepo, snapshotRepo, service, strategyRegistry())
+        val useCase = AddAiPlayerUseCase(roomRepo, strategyRegistry())
 
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
@@ -97,7 +84,7 @@ class AddAiPlayerUseCaseTest {
     fun `test add ai rejects strategy keys that are not registered`() = runTest {
         listOf("mymod:unknown", "", "x".repeat(100_000)).forEach { key ->
             val roomRepo = FakeRoomRepository()
-            val useCase = AddAiPlayerUseCase(roomRepo, FakeRoomSnapshotRepository(), FakeRoomEventPublisher(), strategyRegistry())
+            val useCase = AddAiPlayerUseCase(roomRepo, strategyRegistry())
             val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
             roomRepo.setRoom(room)
 
@@ -114,9 +101,7 @@ class AddAiPlayerUseCaseTest {
     @Test
     fun `test add ai with explicit strategyKey stores it as-is`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = AddAiPlayerUseCase(roomRepo, snapshotRepo, service, strategyRegistry())
+        val useCase = AddAiPlayerUseCase(roomRepo, strategyRegistry())
 
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
@@ -137,9 +122,7 @@ class AddAiPlayerUseCaseTest {
     @Test
     fun `test add ai fails when room is full`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = AddAiPlayerUseCase(roomRepo, snapshotRepo, service, strategyRegistry())
+        val useCase = AddAiPlayerUseCase(roomRepo, strategyRegistry())
 
         // 創建一個只有 1 人的房間配置，並填滿它
         val fullConfig = FakeMahjongRuleConfig(maxPlayers = 1)
@@ -156,9 +139,7 @@ class AddAiPlayerUseCaseTest {
     @Test
     fun `test add ai fails when operator is not host`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = AddAiPlayerUseCase(roomRepo, snapshotRepo, service, strategyRegistry())
+        val useCase = AddAiPlayerUseCase(roomRepo, strategyRegistry())
 
         val guestId = Uuid.random()
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId, guestId))

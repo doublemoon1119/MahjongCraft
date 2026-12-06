@@ -2,10 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
@@ -18,19 +15,15 @@ import kotlin.uuid.Uuid
  *
  * @property roomRepository 權威房間數據倉庫。
  * @param membershipRepository 玩家唯一場地歸屬倉庫。
- * @param snapshotRepository 房間快照數據倉庫。
- * @param eventPublisher 房間通知服務。
  * @property rosterPolicy 不讀取外部狀態的名冊位置限制。
  */
 class KickPlayerUseCase(
     private val roomRepository: RoomRepository,
     membershipRepository: PlayerMembershipRepository,
-    snapshotRepository: RoomSnapshotRepository,
-    eventPublisher: RoomEventPublisher,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
     /** 移出成員提交後的收尾。 */
-    private val departures = RoomDeparturePublication(roomRepository, membershipRepository, snapshotRepository, eventPublisher)
+    private val departures = RoomDepartureMemberships(roomRepository, membershipRepository)
 
     /**
      * 執行剔除玩家邏輯。
@@ -68,7 +61,7 @@ class KickPlayerUseCase(
                     if (!rosterPolicy.allows(room, updatedRoom)) {
                         return@update room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
                     }
-                    updatedRoom to Outcome.Success(updatedRoom)
+                    updatedRoom to Outcome.Success(Unit)
                 }
             }
         }
@@ -76,8 +69,8 @@ class KickPlayerUseCase(
         return when (outcome) {
             is Outcome.Error -> outcome
             is Outcome.Success -> {
-                departures.memberDeparted(outcome.value, targetPlayerId, LeaveReason.Kicked)
-                Outcome.Success(Unit)
+                departures.memberDeparted(roomId, targetPlayerId)
+                outcome
             }
         }
     }

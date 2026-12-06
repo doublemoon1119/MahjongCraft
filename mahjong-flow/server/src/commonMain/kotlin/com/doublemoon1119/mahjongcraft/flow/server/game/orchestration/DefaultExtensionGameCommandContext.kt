@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHi
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTileSetAsideUseCase
@@ -27,7 +26,6 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @param moduleRegistry 依對局設定取得規則模組。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @param handSortPreferenceStore 查詢玩家是否啟用自動整理手牌。
  * @param postActionExhaustiveDrawResolverRegistry 動作完成後主動觸發途中流局的判定 registry。
  * @property presentationPublisher 對局呈現通知服務。
@@ -36,7 +34,6 @@ import kotlin.uuid.Uuid
 class DefaultExtensionGameCommandContext(
     private val gameRepository: GameRepository,
     moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     handSortPreferenceStore: HandSortPreferenceStore,
     postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
@@ -46,7 +43,6 @@ class DefaultExtensionGameCommandContext(
     private val declareAndDiscardUseCase = DeclareAndDiscardUseCase(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         handSortPreferenceStore = handSortPreferenceStore,
         postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
         presentationPublisher = presentationPublisher,
@@ -57,7 +53,6 @@ class DefaultExtensionGameCommandContext(
     private val declareTileSetAsideUseCase = DeclareTileSetAsideUseCase(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
     )
@@ -90,7 +85,6 @@ class DefaultExtensionGameCommandContext(
             is Outcome.Success -> outcome.value
         }
         val tableState = applied.tableState
-        snapshotSynchronizer.syncAll(gameId)
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = applied.matchId,
