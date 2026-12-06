@@ -94,6 +94,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.TableP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
@@ -106,7 +108,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverResultPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PrivateHandOrderSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.GameConfigTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
@@ -316,7 +317,8 @@ val modServerModule = module {
         scoped<PlayerIdentitySender>()
         scoped<ObserverResultPacketSender>() bind ObserverResultSender::class
         scoped { ResultNameDescriptors(get<AuthoritativeStatePersistence>()) }
-        scoped<PrivateHandOrderSender>()
+        scoped<HandOrderLogs>()
+        scoped<HandOrderDelivery>()
 
         scoped<GameConfigTextFormatter>()
         scoped<PlayerFeedbackPublisher>() bind MinecraftPlayerFeedbackPublisher::class

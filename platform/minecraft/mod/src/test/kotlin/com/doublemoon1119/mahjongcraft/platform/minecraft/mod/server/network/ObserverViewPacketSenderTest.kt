@@ -3,6 +3,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
@@ -14,6 +16,10 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomati
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
@@ -25,14 +31,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTrans
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -77,6 +89,12 @@ class ObserverViewPacketSenderTest {
     /** 記錄忘記角色資料的呼叫。 */
     private val characters = RecordingCharacterDelivery()
 
+    /** 權威狀態。 */
+    private val store = AuthoritativeStateStore()
+
+    /** 手牌排列紀錄的交付。 */
+    private val handOrders = HandOrderDelivery(HandOrderLogs(), store, delivery, connections, serverHolder, bundledNetworkJson()).also(connections::addListener)
+
     /** 受測的送出器。 */
     private val sender = ObserverViewPacketSender(
         serverHolder = serverHolder,
@@ -86,6 +104,7 @@ class ObserverViewPacketSenderTest {
         characterSnapshots = characters,
         json = bundledNetworkJson(),
         networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+        handOrders = handOrders,
     )
 
     /** 測試桌。 */
@@ -108,6 +127,35 @@ class ObserverViewPacketSenderTest {
 
         assertEquals(listOf(connection.player() to MahjongChannels.beginEpoch.channelId), transport.sent)
         assertEquals(listOf(connection.player()), characters.forgottenAll)
+    }
+
+    /** 宣告同步輪次時，手牌排列的 reset 與補送項目排在輪次封包之後、之後的視圖之前。 */
+    @Test
+    fun `hand order backfill follows the epoch and precedes later views`() {
+        val matchId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                id = tableId,
+                players = listOf(
+                    FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
+                    FakeMahjongPlayerFactory.create(id = Uuid.random(), initialSeat = Wind.SOUTH),
+                ),
+                config = RiichiRuleConfig(),
+            ),
+            flowConfig = GameFlowConfig(),
+            matchId = matchId,
+        )
+        runBlocking { store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to game))) }
+        val connection = join()
+        val source = checkNotNull(handOrders.capture(delivery.capture(tableId), matchId, openingGeneration = 0L))
+        val entry = PrivateHandOrderEntry(effectiveAt = 0L, order = PrivateHandOrder(standing = listOf(Uuid.random()), drawnId = null, unsortedIds = emptyList()))
+        handOrders.write(source, roundSerial = 0, entriesByPlayer = mapOf(playerId to listOf(entry)))
+
+        assertTrue(sender.beginEpoch(connection, epoch = 3L))
+        assertTrue(sender.send(connection, tableId, epoch = 3L, update = full(ObserverView(ObserverBase.Vacant, automaticControl = null)), source = null))
+
+        val channels = listOf(MahjongChannels.beginEpoch, MahjongChannels.handOrderReset, MahjongChannels.handOrderEntry, MahjongChannels.observerView)
+        assertEquals(channels.map { connection.player() to it.channelId }, transport.sent)
     }
 
     @Test

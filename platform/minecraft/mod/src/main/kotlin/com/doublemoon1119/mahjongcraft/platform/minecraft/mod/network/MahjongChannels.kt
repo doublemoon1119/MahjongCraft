@@ -34,7 +34,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableRemovedPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
 import kotlinx.serialization.builtins.serializer
 
 /** `mahjongcraft:` 命名空間下實際使用的命令、事件更新與主動快照同步頻道。 */
@@ -212,8 +213,11 @@ object MahjongChannels {
     /** 解析一場對局結果聊天名稱所需的資料，在該場第一筆結果之前送出。 */
     val resultNames = S2CResultChannel("result_names", ResultNamesPayload.serializer(), ResultNamesPayload.MAX_BYTES)
 
-    /** 本人手牌排列的時間軸項目，只送給該手牌的主人。 */
-    val privateHandOrder = S2CChannel("private_hand_order", PrivateHandOrderPayloadDto.serializer())
+    /** 開始接收一份本人手牌排列紀錄，只送給該手牌的主人。之後的項目以 [handOrderEntry] 送出。 */
+    val handOrderReset = S2CChannel("hand_order_reset", HandOrderResetPayloadDto.serializer())
+
+    /** 本人手牌排列紀錄的一個項目，只送給該手牌的主人。前面一定先有同一份紀錄的 [handOrderReset]。 */
+    val handOrderEntry = S2CChannel("hand_order_entry", HandOrderEntryPayloadDto.serializer())
 
     /** 開始一輪新的視圖同步：客戶端清掉所有桌子的視圖，之後只接受同一輪的視圖。 */
     val beginEpoch = S2CChannel("begin_epoch", BeginEpochPayloadDto.serializer())

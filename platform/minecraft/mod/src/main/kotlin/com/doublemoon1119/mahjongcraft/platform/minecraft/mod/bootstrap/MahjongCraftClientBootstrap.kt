@@ -311,6 +311,7 @@ class MahjongCraftClientBootstrap(
             decisionTimerStore.clear()
             decisionPromptStore.clear()
             decisionHudController.clear()
+            handTileLayoutController.beginEpoch()
         }
         MahjongChannels.observerView.registerClientReceiver(json) { payload ->
             if (!stateStore.apply(payload)) return@registerClientReceiver
@@ -397,13 +398,13 @@ class MahjongCraftClientBootstrap(
             automaticControlUpdateCoordinator.clearTable(tableId)
             decisionTimerStore.stop(tableId)
             decisionPromptStore.stop(tableId)
-            handTileLayoutController.removeTable(tableId)
             val client = Minecraft.getInstance()
             if (isShowingRoomForTable(client.screen, tableId)) {
                 client.setScreen(null)
             }
         }
-        MahjongChannels.privateHandOrder.registerClientReceiver(json, handTileLayoutController::receive)
+        MahjongChannels.handOrderReset.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
+        MahjongChannels.handOrderEntry.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
         MahjongChannels.automaticControlResyncReply.registerClientReceiver(json) { reply ->
             automaticControlUpdateCoordinator.applyResyncReply(reply)
         }

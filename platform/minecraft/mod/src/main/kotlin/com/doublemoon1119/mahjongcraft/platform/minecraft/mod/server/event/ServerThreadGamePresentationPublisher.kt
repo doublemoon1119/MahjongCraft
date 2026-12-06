@@ -68,7 +68,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.showcaseWingCards
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PrivateHandOrderSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
@@ -120,6 +121,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PlannedTileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PlannedTileMotionSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableStepMotionPlanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangementInput
@@ -194,8 +198,8 @@ import kotlin.uuid.toJavaUuid
  * @property tileAssetRegistry 牌面資產與材質註冊表。
  * @property gameActionSoundPresentationRegistry 動作聲音與宣告語音呈現註冊表。
  * @property resultPublication 在和牌或流局結算呈現開始時揭曉局結算並送給結算排行中的真人。
- * @property privateHandOrderSender 把本人手牌排列的時間軸項目送給入座的真人玩家，與牌張動作同時生效。
- * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源送出。
+ * @property handOrders 記錄並交付本人手牌排列，與牌張動作同時生效。
+ * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
  * @property scope 承接世界／方塊狀態查詢需要切回伺服器主執行緒的呈現工作。呈現可以捨棄，關服時直接取消。
  * @property dispatchers 切回伺服器主執行緒用的 dispatcher。
  * @property worldTickWaiter 等待指定世界時間的工具。
@@ -236,7 +240,7 @@ class ServerThreadGamePresentationPublisher(
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val gameActionSoundPresentationRegistry: GameActionSoundPresentationRegistry,
     private val resultPublication: ObserverResultPublication,
-    private val privateHandOrderSender: PrivateHandOrderSender,
+    private val handOrders: HandOrderDelivery,
     private val tableStateDelivery: TableStateDelivery,
     private val scope: SessionBackgroundScope,
     private val dispatchers: CoroutineDispatchers,
@@ -776,7 +780,7 @@ class ServerThreadGamePresentationPublisher(
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishTableSteps)", gameId)
             return
         }
-        val ticket = tableStateDelivery.capture(gameId)
+        val handOrderSource = handOrders.capture(tableStateDelivery.capture(gameId), matchId, openingGeneration)
         ownership.launch(gameId, matchId, openingGeneration, "publishTableSteps", blocksTable = true) {
             ownership.drainOpeningRegistrations(gameId)
             ownership.initialDealFor(gameId, matchId, openingGeneration)?.join()
@@ -787,7 +791,7 @@ class ServerThreadGamePresentationPublisher(
                 b = resolved.tableState.presentationBusyUntilGameTime,
                 c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
             )
-            steps.forEach { step -> cursor = presentStep(gameId, matchId, openingGeneration, ticket, resolved, step, cursor) }
+            steps.forEach { step -> cursor = presentStep(gameId, matchId, openingGeneration, handOrderSource, resolved, step, cursor) }
             resolved.tableState.extendPresentationUntil(cursor)
         }
     }
@@ -801,7 +805,7 @@ class ServerThreadGamePresentationPublisher(
      * @param gameId 桌子識別碼。
      * @param matchId 步驟所屬場次。
      * @param openingGeneration 步驟所屬的開局世代。
-     * @param ticket 排定這些步驟時的桌子來源。沒有來源時不送手牌排列。
+     * @param handOrderSource 排定這些步驟時捕捉的身分，手牌排列以它寫入。沒有桌子來源時為 null，不寫入。
      * @param resolved 已解析的桌子與世界。
      * @param step 要呈現的步驟。
      * @param startGameTime 這一步開始的遊戲時間。
@@ -811,7 +815,7 @@ class ServerThreadGamePresentationPublisher(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
-        ticket: TableStateTicket?,
+        handOrderSource: HandOrderSource?,
         resolved: ResolvedTableContext,
         step: TableStep,
         startGameTime: Long,
@@ -847,15 +851,19 @@ class ServerThreadGamePresentationPublisher(
             tile.assignToTable(gameId)
             TileAnimationSteps.schedule(tile, tileSteps.getValue(motion.tileId))
         }
-        if (ticket != null) {
-            privateHandOrderSender.sendStep(
-                ticket = ticket,
-                before = presented?.tableState,
-                beforeArrangement = previous,
-                after = state,
-                afterArrangement = arrangement,
-                departAt = startGameTime + phaseStarts.getValue(TileMotionPhase.DEPART),
-                makeRoomAt = startGameTime + phaseStarts.getValue(TileMotionPhase.MAKE_ROOM),
+        if (handOrderSource != null) {
+            handOrders.write(
+                source = handOrderSource,
+                roundSerial = state.roundSerial,
+                entriesByPlayer = state.players.associate { player ->
+                    player.id to PrivateHandOrderSteps.of(
+                        before = presented?.tableState?.players?.firstOrNull { it.id == player.id }
+                            ?.let { PrivateHandOrderSteps.orderOf(it.id, it.hand, previous) },
+                        after = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement),
+                        departAt = startGameTime + phaseStarts.getValue(TileMotionPhase.DEPART),
+                        makeRoomAt = startGameTime + phaseStarts.getValue(TileMotionPhase.MAKE_ROOM),
+                    )
+                },
             )
         }
         var endGameTime = startGameTime + TableStepMotionPlanner.stepDurationTicks(motions)
@@ -1135,14 +1143,14 @@ class ServerThreadGamePresentationPublisher(
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishInitialDeal)", gameId)
             return
         }
-        val ticket = tableStateDelivery.capture(gameId)
+        val handOrderSource = handOrders.capture(tableStateDelivery.capture(gameId), matchId, openingGeneration)
         ownership.registerOpening(gameId, matchId, openingGeneration, "publishInitialDeal") {
             beginMatchIfNew(gameId, matchId)
             registerInitialDeal(
                 gameId = gameId,
                 matchId = matchId,
                 openingGeneration = openingGeneration,
-                ticket = ticket,
+                handOrderSource = handOrderSource,
                 tableState = tableState,
                 handTileIdsBySeatIndex = handTileIdsBySeatIndex,
                 dealBatchSizes = dealBatchSizes,
@@ -1158,7 +1166,7 @@ class ServerThreadGamePresentationPublisher(
      * @param gameId 桌子識別碼。
      * @param matchId 發牌所屬場次。
      * @param openingGeneration 發牌所屬的開局世代。
-     * @param ticket 發牌排入時捕捉的桌子來源，手牌排列以它送出。排入時沒有有效來源為 null。
+     * @param handOrderSource 發牌排入時捕捉的身分，手牌排列以它寫入。排入時沒有有效桌子來源為 null。
      * @param tableState 發牌完成後的桌況。
      * @param handTileIdsBySeatIndex 各座位依發牌順序的手牌。
      * @param dealBatchSizes 每輪發牌的張數。
@@ -1168,7 +1176,7 @@ class ServerThreadGamePresentationPublisher(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
-        ticket: TableStateTicket?,
+        handOrderSource: HandOrderSource?,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
@@ -1243,12 +1251,18 @@ class ServerThreadGamePresentationPublisher(
                 }
             }
             val totalTurnCount = dealBatchSizes.size * tableState.players.size
-            if (ticket != null) {
-                privateHandOrderSender.sendDeal(
-                    ticket = ticket,
-                    state = tableState,
-                    dealStartAt = resolved.world.gameTime,
-                    flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount),
+            if (handOrderSource != null) {
+                val flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount)
+                // 發牌開始時沒有本人排列，由共享呈現發牌；翻牌開始時換成發完的排列。
+                handOrders.write(
+                    source = handOrderSource,
+                    roundSerial = tableState.roundSerial,
+                    entriesByPlayer = tableState.players.associate { player ->
+                        player.id to listOf(
+                            PrivateHandOrderEntry(effectiveAt = resolved.world.gameTime, order = PrivateHandOrder(standing = emptyList(), drawnId = null, unsortedIds = emptyList())),
+                            PrivateHandOrderEntry(effectiveAt = flipAt, order = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement = null)),
+                        )
+                    },
                 )
             }
             val handFlipEndGameTime = resolved.world.gameTime + presentation.extraLeadDelayTicks +

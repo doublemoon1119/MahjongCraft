@@ -21,6 +21,7 @@ import kotlin.uuid.Uuid
  * @property gameSnapshot 對局快照。
  * @property gameAiPlayerIds 由 AI 操控的玩家 UUID。
  * @property matchId 目前對局所屬的場次。沒有對局時為 null。
+ * @property openingGeneration 目前對局所屬的開局世代。沒有對局時為 null。
  * @property handReadinessAnalysis 只提供給該桌參與者的手牌分析，與 [gameSnapshot] 來自同一份視圖。
  * @property managedTileSnapshotsByTileId 依牌 entity UUID 索引的管理中牌快照。
  */
@@ -30,15 +31,18 @@ private data class ClientTableState(
     val gameSnapshot: TableStateSnapshot? = null,
     val gameAiPlayerIds: Set<Uuid> = emptySet(),
     val matchId: Uuid? = null,
+    val openingGeneration: Long? = null,
     val handReadinessAnalysis: HandReadinessAnalysisDto? = null,
     val managedTileSnapshotsByTileId: Map<Uuid, IdentifiedTileSnapshot> = emptyMap(),
 ) {
     /**
-     * 更新 [gameSnapshot] 時一併更新 [gameAiPlayerIds]、[matchId]、[handReadinessAnalysis] 並重建 [managedTileSnapshotsByTileId]，五者不會不同步。
+     * 更新 [gameSnapshot] 時一併更新 [gameAiPlayerIds]、[matchId]、[openingGeneration]、[handReadinessAnalysis] 並重建
+     * [managedTileSnapshotsByTileId]，六者不會不同步。
      *
      * @param snapshot 新的對局快照。`null` 代表清除對局資料。
      * @param aiPlayerIds 由 AI 操控的玩家 UUID。清除快照時會一併清空。
      * @param matchId [snapshot] 所屬的場次。清除快照時忽略。
+     * @param openingGeneration [snapshot] 所屬的開局世代。清除快照時忽略。
      * @param analysis 與 [snapshot] 同一份視圖的手牌分析。清除快照時忽略。
      * @return 更新後的桌子狀態。
      */
@@ -46,11 +50,13 @@ private data class ClientTableState(
         snapshot: TableStateSnapshot?,
         aiPlayerIds: Set<Uuid> = emptySet(),
         matchId: Uuid? = null,
+        openingGeneration: Long? = null,
         analysis: HandReadinessAnalysisDto? = null,
     ): ClientTableState = copy(
         gameSnapshot = snapshot,
         gameAiPlayerIds = if (snapshot == null) emptySet() else aiPlayerIds,
         matchId = if (snapshot == null) null else matchId,
+        openingGeneration = if (snapshot == null) null else openingGeneration,
         handReadinessAnalysis = if (snapshot == null) null else analysis,
         managedTileSnapshotsByTileId = buildManagedTileIndex(snapshot),
     )
@@ -128,6 +134,14 @@ class ClientMahjongStateStore(
      * @return 目前對局的場次。沒有對局時為 null。
      */
     fun matchId(tableId: Uuid): Uuid? = tables[tableId]?.matchId
+
+    /**
+     * 取得桌子目前對局所屬的開局世代。
+     *
+     * @param tableId 桌子 UUID。
+     * @return 目前對局的開局世代。沒有對局時為 null。
+     */
+    fun openingGeneration(tableId: Uuid): Long? = tables[tableId]?.openingGeneration
 
     /**
      * 查詢指定桌子的大廳占用狀態。
@@ -261,6 +275,7 @@ class ClientMahjongStateStore(
                         snapshot = snapshot,
                         aiPlayerIds = aiPlayerIds,
                         matchId = parseCanonicalUuid(base.matchId),
+                        openingGeneration = base.openingGeneration,
                         analysis = base.handReadinessAnalysis,
                     ).copy(
                         tableOccupancy = current.tableOccupancy?.copy(

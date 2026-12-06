@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverResultPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
  * @property results 局結算與終局結果的交付。連線登記時建立帳本，每次 tick 結束時重試送不完的結果。
  * @property resultSender 結果封包的送出管道，保存各連線已收過的名稱描述。
  * @property resultNames 各場的名稱描述。
+ * @property handOrders 本人手牌排列的交付。連線登記時建立交付狀態，每次 tick 結束時回收紀錄並補送落後的連線。
  */
 class ObserverViewReplicationService(
     private val scope: SessionBackgroundScope,
@@ -39,6 +41,7 @@ class ObserverViewReplicationService(
     private val results: ObserverResultDelivery,
     private val resultSender: ObserverResultPacketSender,
     private val resultNames: ResultNameDescriptors,
+    private val handOrders: HandOrderDelivery,
 ) {
     /** 記錄同步失敗。 */
     private val logger = mahjongCraftLogger(ObserverViewReplicationService::class)
@@ -59,6 +62,7 @@ class ObserverViewReplicationService(
                 override fun disconnected(connection: MinecraftObserverConnection) = results.unregister(connection)
             },
         )
+        connections.addListener(handOrders)
         connections.registerEvents(events)
         delivery.registerEvents(events)
         resultSender.registerEvents(events)
@@ -67,6 +71,13 @@ class ObserverViewReplicationService(
                 results.tick()
             } catch (failure: Exception) {
                 logger.error("Observer result delivery failed", failure)
+            }
+        }
+        events.onServerTickEnd {
+            try {
+                handOrders.tick()
+            } catch (failure: Exception) {
+                logger.error("Hand order delivery failed", failure)
             }
         }
         events.onServerTickEnd {
@@ -87,12 +98,13 @@ class ObserverViewReplicationService(
         scope.launch(dispatchers.main) { replicator.run { failure -> logger.error("Observer view replication round failed", failure) } }
     }
 
-    /** 清除同步狀態、結果交付、連線、點擊記錄與舊通道收件記錄，讓下一個工作階段從頭同步。 */
+    /** 清除同步狀態、結果交付、手牌排列紀錄、連線、點擊記錄與舊通道收件記錄，讓下一個工作階段從頭同步。 */
     suspend fun stopSession() {
         replicator.clearAll()
         results.clear()
         resultSender.clear()
         resultNames.clear()
+        handOrders.clearAll()
         connections.clear()
         holders.clear()
         delivery.clearRecordedRecipients()

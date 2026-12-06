@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
 import kotlinx.coroutines.launch
@@ -22,6 +23,8 @@ import kotlin.uuid.Uuid
  * - 交付當下仍追蹤原位置、或仍持有原來源點擊記錄的連線；
  * - 舊通道曾對這張桌子送出內容的連線，由送出端在通過最後來源確認的同一段交付中取出。
  *
+ * 同時刪除仍屬於被移除來源的本人手牌排列紀錄。
+ *
  * 實際只送給仍是玩家目前連線的對象。原票據保留到這筆通知結束（交付、拒送、被同桌新通知取代或同步狀態清除）才釋放，所以交付中
  * 的那一輪不會因票據被提早釋放而拒送。同 ID 的新來源讓通知作廢或在最後確認時被拒時，舊通道的收件記錄不取出，留給之後移除新來源時
  * 通知。
@@ -33,6 +36,7 @@ import kotlin.uuid.Uuid
  * @property holders 剛直接操作過麻將桌的玩家。
  * @property scope 目前 server session 的工作作用域。
  * @property dispatchers 伺服器主執行緒排程器。
+ * @property handOrders 本人手牌排列的紀錄與交付。
  */
 internal class BroadcastTableRemovalNotifier(
     private val delivery: TableStateDelivery,
@@ -42,6 +46,7 @@ internal class BroadcastTableRemovalNotifier(
     private val holders: TableInteractionHolders,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
+    private val handOrders: HandOrderDelivery,
 ) : TableRemovalNotifier {
     /** 記錄已完成權威清理但未能交付的通知，不回復已提交狀態。 */
     private val logger = mahjongCraftLogger(BroadcastTableRemovalNotifier::class)
@@ -65,6 +70,7 @@ internal class BroadcastTableRemovalNotifier(
             qualifiedConnections = { trackingConnections(ticket) + holders.takeConnectionsHolding(ticket) },
         )
         val job = scope.launch(dispatchers.main) {
+            handOrders.clear(ticket)
             replicator.replicateUntilFinished(completion) { failure ->
                 logger.error("Table removal delivery failed for table {} request {}", ticket.tableId, ticket.requestId, failure)
             }

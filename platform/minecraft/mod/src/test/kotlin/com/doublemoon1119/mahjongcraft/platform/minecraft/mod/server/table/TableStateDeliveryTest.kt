@@ -21,6 +21,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.NoTimerSampleSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
@@ -29,6 +32,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ze
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.promptlessDecisionProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -462,6 +468,7 @@ class TableStateDeliveryTest {
             holders = TableInteractionHolders(ServerHolder(), connections, delivery),
             scope = scope,
             dispatchers = dispatchers,
+            handOrders = HandOrderDelivery(HandOrderLogs(), AuthoritativeStateStore(), delivery, connections, ServerHolder(), bundledNetworkJson()),
         )
         val service = OrphanedTableCleanupService(
             store = store,
@@ -503,7 +510,7 @@ class TableStateDeliveryTest {
 
     /**
      * 移除通知送給追蹤者、收過桌級資料的連線與額外捕捉的玩家；已換掉的連線改由新連線依自身資格收到。
-     * 同一條連線上，舊通道的內容排在移除通知之前，開始移除之後的舊內容不再排入。
+     * 同一條連線上，舊通道的內容排在移除通知之前，開始移除之後的舊內容不再排入。移除完成時刪除這個來源的手牌排列紀錄。
      */
     @Test
     fun `removal reaches trackers recorded recipients and extra players on their current connections`() = runTest {
@@ -520,6 +527,7 @@ class TableStateDeliveryTest {
         connectObserver(connections, Uuid.random())
         environment.trackingObserverIds = setOf(trackerId)
         val delivery = TableStateDelivery(dispatchers, environment, connections)
+        val handOrderLogs = HandOrderLogs()
         val sender = RecordingObserverViewSender(delivery)
         val replicator = ObserverViewReplicator(
             store = AuthoritativeStateStore(),
@@ -539,9 +547,13 @@ class TableStateDeliveryTest {
             holders = TableInteractionHolders(ServerHolder(), connections, delivery),
             scope = scope,
             dispatchers = dispatchers,
+            handOrders = HandOrderDelivery(handOrderLogs, AuthoritativeStateStore(), delivery, connections, ServerHolder(), bundledNetworkJson()),
         )
         val notification = async { notifier.capture(tableId) }.also { advanceUntilIdle() }.await() ?: error("notification missing")
         assertTrue(delivery.sendRecorded(notification.ticket, recorded) { sender.queued += "old" to recorded })
+        val handOrderEntry = PrivateHandOrderEntry(effectiveAt = 0L, order = PrivateHandOrder(standing = emptyList(), drawnId = null, unsortedIds = emptyList()))
+        val handOrderSource = HandOrderSource(ticket = notification.ticket, loadGeneration = 0L, matchId = Uuid.random(), openingGeneration = 0L)
+        assertNotNull(handOrderLogs.append(handOrderSource, roundSerial = 0, entriesByPlayer = mapOf(trackerId to listOf(handOrderEntry))))
 
         assertTrue(notifier.beginRemoval(notification))
         assertFalse(delivery.sendRecorded(notification.ticket, recorded) { sender.queued += "late" to recorded })
@@ -555,6 +567,7 @@ class TableStateDeliveryTest {
         assertEquals(3, sender.invalidated.size)
         assertFalse(sender.invalidated.any { it.second === oldTracker })
         assertEquals(listOf("old", "removed"), sender.queued.filter { it.second === recorded }.map { it.first })
+        assertNull(handOrderLogs[tableId])
     }
 
     /**
@@ -590,6 +603,7 @@ class TableStateDeliveryTest {
             holders = TableInteractionHolders(ServerHolder(), connections, delivery),
             scope = scope,
             dispatchers = dispatchers,
+            handOrders = HandOrderDelivery(HandOrderLogs(), AuthoritativeStateStore(), delivery, connections, ServerHolder(), bundledNetworkJson()),
         )
         val voided = async { notifier.capture(tableId) }.also { advanceUntilIdle() }.await() ?: error("notification missing")
         assertTrue(delivery.sendRecorded(voided.ticket, recorded) { sender.queued += "old" to recorded })
@@ -725,6 +739,7 @@ class TableStateDeliveryTest {
             holders = TableInteractionHolders(ServerHolder(), connections, delivery),
             scope = scope,
             dispatchers = dispatchers,
+            handOrders = HandOrderDelivery(HandOrderLogs(), AuthoritativeStateStore(), delivery, connections, ServerHolder(), bundledNetworkJson()),
         )
 
         /** 捕捉通知、讓 [recorded] 收過一次桌級資料，再開始移除並清掉桌子來源。 */

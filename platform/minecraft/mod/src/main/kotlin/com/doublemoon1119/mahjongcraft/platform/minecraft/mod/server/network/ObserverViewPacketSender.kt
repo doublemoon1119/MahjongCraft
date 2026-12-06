@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MinecraftDecisionPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
@@ -40,7 +41,8 @@ import kotlin.uuid.Uuid
  *   不一致時整份不送。只帶自動操作設定時不送名稱與角色外觀。[ObserverBase.Hidden] 不需要來源，一律可送。看不到或空桌的視圖送出後，
  *   讓這張桌子的角色外觀下次重送。
  * - 決策：[MahjongChannels.observerDecision]。以投影前捕捉的桌子來源送出，並記下收件連線供桌子移除通知使用。
- * - 同步輪次：[MahjongChannels.beginEpoch]。客戶端清掉所有桌子，角色外觀因此全部下次重送。
+ * - 同步輪次：[MahjongChannels.beginEpoch]。客戶端清掉所有桌子，角色外觀因此全部下次重送。之後由 [HandOrderDelivery.beginEpoch]
+ *   送出本人手牌排列。
  * - 物理移除：[MahjongChannels.tableRemoved]，只在原來源已移除時送出。
  *
  * @property serverHolder 目前伺服器。
@@ -50,6 +52,7 @@ import kotlin.uuid.Uuid
  * @property characterSnapshots 視圖涉及的角色外觀。
  * @property json 封包序列化設定。
  * @property networkRegistries 規則擴充資料的線路轉換註冊表。
+ * @property handOrders 同步輪次開始時送出本人手牌排列。
  */
 class ObserverViewPacketSender(
     private val serverHolder: ServerHolder,
@@ -59,11 +62,13 @@ class ObserverViewPacketSender(
     private val characterSnapshots: AiCharacterSnapshotDelivery,
     private val json: NetworkJson,
     private val networkRegistries: NetworkDtoRegistries,
+    private val handOrders: HandOrderDelivery,
 ) : ObserverViewSender {
     override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean {
         val player = currentPlayer(connection) ?: return false
         MahjongChannels.beginEpoch.sendTo(player, json, BeginEpochPayloadDto(epoch))
         characterSnapshots.forgetAll(player)
+        handOrders.beginEpoch(connection as MinecraftObserverConnection, epoch)
         return true
     }
 

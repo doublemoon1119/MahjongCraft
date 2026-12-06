@@ -12,6 +12,9 @@ class PrivateHandOrderTimeline {
     /** 是否還沒收到任何項目，例如剛重新連線時。 */
     val isEmpty: Boolean get() = entries.isEmpty()
 
+    /** 保留的項目中最晚的生效時間。沒有項目時為 null。 */
+    val lastEffectiveAt: Long? get() = entries.lastOrNull()?.effectiveAt
+
     /**
      * 加入一個項目。
      *
