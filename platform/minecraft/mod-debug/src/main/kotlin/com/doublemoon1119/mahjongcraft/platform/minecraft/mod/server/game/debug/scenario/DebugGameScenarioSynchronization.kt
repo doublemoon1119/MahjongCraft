@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-/** [DebugGameScenarioPresentationSynchronizer.synchronize] 的結果。 */
+/** [DebugGameScenarioPresenter.synchronize] 的結果。 */
 enum class DebugGameScenarioSynchronization {
     /** 已清除既有呈現並發布情境桌況。 */
     PRESENTED,

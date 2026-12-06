@@ -66,7 +66,7 @@ class DebugGameScenarioLoader(
     private val membershipRepository: PlayerMembershipRepository,
     private val gameRepository: GameRepository,
     private val busyTracker: TablePresentationBusyTracker,
-    private val presentationSynchronizer: DebugGameScenarioPresentationSynchronizer,
+    private val presentationSynchronizer: DebugGameScenarioPresenter,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
     private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val exclusions: GameEventExclusions,
@@ -110,7 +110,8 @@ class DebugGameScenarioLoader(
      * @param scenarioId 已登記的情境識別碼。
      * @param presentationCount 要重建的呈現次數。
      * @return 載入成功或拒絕原因。嘗試載入就排除原本的場次，失敗時也不回復；已提交的狀態不因後續失敗回復。
-     *   場地在某次呈現前已換成別的場次或開局時拒絕，不再做之後的呈現與局前選擇。
+     *   場地在某次呈現前已換成別的場次或開局時拒絕，不再做之後的呈現與局前選擇；呈現後場地已不是這一局，或局首選擇開窗失敗時拒絕，
+     *   不做之後的同步，見 [openRoundStartDecision]。
      */
     private suspend fun loadAndRepeatPresentation(
         playerId: Uuid,
@@ -142,7 +143,12 @@ class DebugGameScenarioLoader(
             }
             if (presentationCount > 1) awaitPresentationAvailable(tableId)
             if (loaded.presentation is DebugGameScenarioPresentation.InitialRound) {
-                beginRuleDecisionUseCase(tableId, RuleDecisionTiming.ROUND_START)
+                val rejection = openRoundStartDecision(
+                    loaded = loaded.game,
+                    currentGame = { gameRepository.getGame(tableId) },
+                    begin = { basis -> beginRuleDecisionUseCase(tableId, RuleDecisionTiming.ROUND_START, expectedBasis = basis) },
+                )
+                if (rejection != null) return DebugGameScenarioLoadResult.Rejected(rejection)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

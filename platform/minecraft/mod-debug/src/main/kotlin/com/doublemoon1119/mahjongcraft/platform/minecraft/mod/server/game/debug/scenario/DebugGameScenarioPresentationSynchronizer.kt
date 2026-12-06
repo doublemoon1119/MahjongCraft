@@ -26,18 +26,13 @@ class DebugGameScenarioPresentationSynchronizer(
     private val presentationCleaner: TablePresentationCleaner,
     private val presentationPublisher: DebugGameScenarioPresentationPublisher,
     private val matchLookup: PresentationMatchLookup,
-) {
+) : DebugGameScenarioPresenter {
     /**
-     * 清除既有呈現並從權威情境結果發布新桌況。
+     * 見 [DebugGameScenarioPresenter.synchronize]。
      *
-     * - 場地目前的對局仍是 [result] 的場次與開局世代時清除並發布。
-     * - 否則不清除也不發布，留給目前的對局自己的呈現。
-     *
-     * @param result 已通過驗證的對局與呈現資料。
-     * @return 是否已發布。
      * @throws IllegalArgumentException 牌桌位置、維度識別碼或所在世界不可用時拋出。
      */
-    fun synchronize(result: DebugGameScenarioResult): DebugGameScenarioSynchronization {
+    override fun synchronize(result: DebugGameScenarioResult): DebugGameScenarioSynchronization {
         val game = result.game
         val current = matchLookup.currentGame(game.id)
         if (current?.matchId != game.matchId || current.openingGeneration != game.openingGeneration) {

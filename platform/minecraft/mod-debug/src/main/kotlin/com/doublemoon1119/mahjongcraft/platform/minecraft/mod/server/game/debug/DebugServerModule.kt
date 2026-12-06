@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioLoader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioPresentationSynchronizer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioValidator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
@@ -36,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import org.koin.core.module.Module
+import org.koin.dsl.bind
 import org.koin.dsl.binds
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.scoped
@@ -69,7 +71,7 @@ val debugServerModule: Module = module {
         scoped<DebugRoomCommand>()
         scoped<DebugGameScenarioLoader>()
         scoped<DebugGameScenarioPresentationPublisher>()
-        scoped<DebugGameScenarioPresentationSynchronizer>()
+        scoped<DebugGameScenarioPresentationSynchronizer>() bind DebugGameScenarioPresenter::class
         scoped<DebugGameScenarioValidator>()
         scoped<DebugScenarioCommand>()
         scoped<DebugStressCommand>()
