@@ -181,6 +181,16 @@ class ClientHandTileLayoutController(
     }
 
     /**
+     * 供自動測試確認一張桌子目前保留哪些開局的手牌排列時間軸，包含只收到開頭、還沒有項目的時間軸。
+     *
+     * @param tableId 桌子。
+     * @param matchId 場次。
+     * @return 保留的時間軸的開局世代。
+     */
+    @MahjongCraftInternalApi
+    fun handOrderTimelineGenerations(tableId: Uuid, matchId: Uuid): Set<Long> = timelines.openingGenerations(tableId, matchId)
+
+    /**
      * 取得這一家的布局。換回合（包含連莊）時清除上一輪的暫存。
      *
      * @param key 桌子與玩家。

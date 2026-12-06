@@ -38,3 +38,42 @@ internal fun <T> findNearestHandTileTarget(
     if (distanceSquared >= occlusionDistanceSquared || distanceSquared > maximumDistanceSquared) return@mapNotNull null
     HandTileTarget(payload, position, distanceSquared)
 }.minByOrNull(HandTileTarget<T>::distanceSquared)
+
+/**
+ * 依本地顯示位置決定視線選取結果。
+ *
+ * - 退回結果：原版命中的是已移到本地顯示位置的牌時為方塊命中，牌的舊位置不再選得到它；其他情況為原版命中。
+ * - 射線上有沒被方塊擋住、不比退回結果遠的候選時，選最近的候選；沒有時採用退回結果。
+ *
+ * @param start 射線起點。
+ * @param end 射線終點。
+ * @param candidates 候選物件及其目前包圍盒。
+ * @param original 原版命中。
+ * @param blockTarget 方塊命中。
+ * @param originalMoved 原版命中的是已移到本地顯示位置的牌時為 true。
+ * @param occlusionDistanceSquared 方塊遮擋距離平方。
+ * @param distanceSquared 選取結果到射線起點的距離平方。沒有命中的結果為正無限大。
+ * @param toResult 把命中的候選轉成選取結果。
+ * @return 選取結果。
+ */
+internal fun <T, R : Any> resolveHandTileTarget(
+    start: Vec3,
+    end: Vec3,
+    candidates: Iterable<Pair<T, AABB>>,
+    original: R?,
+    blockTarget: R,
+    originalMoved: Boolean,
+    occlusionDistanceSquared: Double,
+    distanceSquared: (R) -> Double,
+    toResult: (HandTileTarget<T>) -> R,
+): R? {
+    val fallback = if (originalMoved) blockTarget else original
+    val candidate = findNearestHandTileTarget(
+        start = start,
+        end = end,
+        candidates = candidates,
+        occlusionDistanceSquared = occlusionDistanceSquared,
+        maximumDistanceSquared = fallback?.let(distanceSquared) ?: Double.POSITIVE_INFINITY,
+    )
+    return candidate?.let(toResult) ?: fallback
+}

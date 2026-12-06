@@ -28,11 +28,11 @@ import kotlin.uuid.toKotlinUuid
 internal suspend fun AutotestContext.checkHandOrderAtRest(label: String, requireTimeline: Boolean): Boolean {
     val tableId = AutotestTable.tableId ?: return check("A table is ready ($label)", passed = false)
     if (!check("The table is idle ($label)", waitUntilTableIdle())) return false
-    val settled = waitUntil(SETTLE_TIMEOUT) { sample(tableId)?.latestEffectiveAt.let { it == null || it <= worldTime() } }
-    if (!check("The hand order has no pending entry ($label)", settled, sample(tableId).toString())) return false
+    val settled = waitUntil(SETTLE_TIMEOUT) { handOrderSample(tableId)?.latestEffectiveAt.let { it == null || it <= worldTime() } }
+    if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return false
     // 再等一幀，讓擺放位置取自已生效的排列。
     waitTicks(1)
-    val sample = sample(tableId) ?: return check("The hand order is readable ($label)", passed = false)
+    val sample = handOrderSample(tableId) ?: return check("The hand order is readable ($label)", passed = false)
     val store = GlobalContext.get().get<ClientMahjongStateStore>()
     val localId = checkNotNull(client.player).uuid.toKotlinUuid()
     val hand = store.gameSnapshot(tableId)?.players?.firstOrNull { it.id == localId }?.hand ?: return check("The snapshot has the player's hand ($label)", passed = false)
@@ -60,7 +60,7 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(label: String, require
  * @param sample 本人手牌的排列。
  * @return 通過時為 true。失敗時已記錄。
  */
-private fun AutotestContext.checkTilePositions(label: String, sample: HandOrderSample): Boolean {
+internal fun AutotestContext.checkTilePositions(label: String, sample: HandOrderSample): Boolean {
     val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
     val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty().associateBy { it.uuid.toKotlinUuid() }
     val ids = sample.order.standing.filterNotNull() + listOfNotNull(sample.order.drawnId)
@@ -93,7 +93,7 @@ private fun AutotestContext.checkTilePositions(label: String, sample: HandOrderS
  * @param tableId 本人所坐的桌子。
  * @return 本人的手牌排列。沒有坐在這張桌子的對局時為 null。
  */
-private fun AutotestContext.sample(tableId: Uuid): HandOrderSample? {
+internal fun AutotestContext.handOrderSample(tableId: Uuid): HandOrderSample? {
     val world = client.level ?: return null
     return GlobalContext.get().get<ClientHandTileLayoutController>().seatedHandOrderSample(tableId, checkNotNull(client.player).uuid.toKotlinUuid(), world.gameTime.toDouble())
 }
@@ -103,7 +103,7 @@ private fun AutotestContext.sample(tableId: Uuid): HandOrderSample? {
  *
  * @return 世界時間。沒有世界時為 [Long.MAX_VALUE]。
  */
-private fun AutotestContext.worldTime(): Long = client.level?.gameTime ?: Long.MAX_VALUE
+internal fun AutotestContext.worldTime(): Long = client.level?.gameTime ?: Long.MAX_VALUE
 
 /** 比對牌位時允許的誤差（格）。 */
 private const val POSITION_TOLERANCE = 1.0e-3

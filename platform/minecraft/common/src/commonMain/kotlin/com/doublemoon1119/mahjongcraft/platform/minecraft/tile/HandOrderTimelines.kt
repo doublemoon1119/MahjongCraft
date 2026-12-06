@@ -108,6 +108,15 @@ class HandOrderTimelines {
         }
     }
 
+    /**
+     * 一張桌子目前保存的某一場時間軸，包含只收到開頭、還沒有項目的時間軸。
+     *
+     * @param venueId 桌子。
+     * @param matchId 場次。
+     * @return 保存的時間軸的開局世代。
+     */
+    fun openingGenerations(venueId: Uuid, matchId: Uuid): Set<Long> = tables[venueId].orEmpty().filter { it.key.matchId == matchId }.mapTo(mutableSetOf()) { it.key.openingGeneration }
+
     /** 清除所有桌子的時間軸。 */
     fun clear() {
         tables.clear()

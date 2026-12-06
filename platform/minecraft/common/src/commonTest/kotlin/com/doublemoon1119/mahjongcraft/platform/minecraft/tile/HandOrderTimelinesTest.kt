@@ -130,6 +130,17 @@ class HandOrderTimelinesTest {
         timelines.reset(venueId, matchId, openingGeneration, logId, firstSequence = 0L, backfill = backfill)
     }
 
+    /** 列出一張桌子某一場保存的時間軸，不含其他場次與其他桌子。 */
+    @Test
+    fun `opening generations list the kept timelines of one match`() {
+        reset(openingGeneration = 1L, backfill = false)
+        reset(openingGeneration = 2L, backfill = true)
+        timelines.reset(venueId, Uuid.random(), openingGeneration = 3L, logId = Uuid.random(), firstSequence = 0L, backfill = false)
+        timelines.reset(Uuid.random(), matchId, openingGeneration = 4L, logId = Uuid.random(), firstSequence = 0L, backfill = false)
+
+        assertEquals(setOf(1L, 2L), timelines.openingGenerations(venueId, matchId))
+    }
+
     /**
      * 選用本人排列。
      *
