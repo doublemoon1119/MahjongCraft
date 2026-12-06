@@ -173,12 +173,14 @@ class DrawTileUseCaseTest {
             currentPlayerIndex = 0,
         )
         fixtures.gameRepo.setTableState(table)
+        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openingGeneration = 4L))
 
         fixtures.useCase(gameId, currentPlayerId)
 
         val step = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(fixtures.gameRepo.getTableState(gameId), step.tableState)
         assertEquals(checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId, fixtures.presentationPublisher.getPresentedMatches(gameId).single().matchId)
+        assertEquals(4L, fixtures.presentationPublisher.getPresentedOpenings(gameId).single().openingGeneration)
         assertEquals(TileRegion.WALL, table.tileRegion(drawnTile.id))
         assertEquals(TileRegion.DRAWN, step.tableState.tileRegion(drawnTile.id))
     }

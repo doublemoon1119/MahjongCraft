@@ -184,7 +184,7 @@ class StartGameUseCase(
                                 rooms = state.rooms - roomId,
                                 games = state.games + (roomId to opened.game),
                             ),
-                            result = Outcome.Success(prepared),
+                            result = Outcome.Success(prepared to opened.game.openingGeneration),
                             historyDraftsByVenueId = mapOf(
                                 pair = roomId to listOf(
                                     element = HistoryEventDraft(
@@ -206,7 +206,7 @@ class StartGameUseCase(
         }
 
         if (outcome is Outcome.Error) return outcome
-        val startOutcome = (outcome as Outcome.Success).value
+        val (startOutcome, openingGeneration) = (outcome as Outcome.Success).value
         val initializationResult = startOutcome.initializationResult
         val tableState = initializationResult.tableState
 
@@ -225,6 +225,7 @@ class StartGameUseCase(
             presentationPublisher.publishWallStructure(
                 gameId = roomId,
                 matchId = matchId,
+                openingGeneration = openingGeneration,
                 assemblyStructure = requireNotNull(initializationResult.wallStructure),
                 layout = layout,
                 dealerSeatIndex = dealerSeatIndex,
@@ -237,6 +238,7 @@ class StartGameUseCase(
             presentationPublisher.publishOpeningRolls(
                 gameId = roomId,
                 matchId = matchId,
+                openingGeneration = openingGeneration,
                 rolls = tableState.openingDiceRolls,
             )
         }
@@ -244,6 +246,7 @@ class StartGameUseCase(
         presentationPublisher.publishInitialDeal(
             gameId = roomId,
             matchId = matchId,
+            openingGeneration = openingGeneration,
             tableState = tableState,
             handTileIdsBySeatIndex = startOutcome.dealOrderHandTileIdsBySeatIndex,
             dealBatchSizes = tableState.config.dealBatchSizes(),

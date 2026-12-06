@@ -77,7 +77,7 @@ class DeclareTsumoUseCase(
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId) = gameRepository.updateConcluding(
+        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -209,6 +209,7 @@ class DeclareTsumoUseCase(
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = checkNotNull(matchId),
+            openingGeneration = checkNotNull(openingGeneration),
             steps = listOf(TableStep(newState, listOf(TableStepEvent.ActionDeclared(playerId, GameAction.Tsumo)))),
         )
 

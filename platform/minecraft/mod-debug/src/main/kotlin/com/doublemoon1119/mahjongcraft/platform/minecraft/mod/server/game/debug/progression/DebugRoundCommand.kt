@@ -70,7 +70,7 @@ class DebugRoundCommand(
             next to next
         } ?: return@runSuspending "Game not found"
         snapshotSynchronizer.syncAll(tableId)
-        publishStickPresentation(tableId, updated.matchId, updated.tableState)
+        publishStickPresentation(tableId, updated.matchId, updated.openingGeneration, updated.tableState)
         "Set the combo count to $comboCount"
     }
 
@@ -79,10 +79,11 @@ class DebugRoundCommand(
      *
      * @param tableId 牌桌識別碼。
      * @param matchId 更新本場數的那一場。
+     * @param openingGeneration 更新本場數的那次開局世代。
      * @param state 本場數已更新的權威桌況。
      */
-    private fun publishStickPresentation(tableId: Uuid, matchId: Uuid, state: TableState) {
-        presentationPublisher.publishTableSteps(tableId, matchId, listOf(TableStep(state, emptyList())))
+    private fun publishStickPresentation(tableId: Uuid, matchId: Uuid, openingGeneration: Long, state: TableState) {
+        presentationPublisher.publishTableSteps(tableId, matchId, openingGeneration, listOf(TableStep(state, emptyList())))
     }
 
     /** 程序常駐的指令子樹、節點名稱與本場數範圍。 */

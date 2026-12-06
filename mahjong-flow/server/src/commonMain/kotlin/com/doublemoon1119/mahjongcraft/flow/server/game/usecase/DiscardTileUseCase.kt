@@ -62,7 +62,7 @@ class DiscardTileUseCase(
      */
     suspend operator fun invoke(gameId: Uuid, playerId: Uuid, tileId: Uuid): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
-        val (outcome, _, matchId) = gameRepository.updateConcluding(
+        val (outcome, _, matchId, openingGeneration) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -196,7 +196,12 @@ class DiscardTileUseCase(
         snapshotSynchronizer.syncAll(gameId)
 
         // 3. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), listOf(TableStep(newState, emptyList())))
+        presentationPublisher.publishTableSteps(
+            gameId = gameId,
+            matchId = checkNotNull(matchId),
+            openingGeneration = checkNotNull(openingGeneration),
+            steps = listOf(TableStep(newState, emptyList())),
+        )
 
         return Outcome.Success(Unit)
     }

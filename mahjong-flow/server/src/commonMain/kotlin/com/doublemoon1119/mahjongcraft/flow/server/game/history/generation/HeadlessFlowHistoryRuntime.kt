@@ -497,19 +497,38 @@ private class NoOpPresentation : GamePresentationPublisher {
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = Unit
 
     /** 丟棄骰子呈現。 */
-    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, rolls: List<OpeningDiceRoll>) = Unit
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, rolls: List<OpeningDiceRoll>) = Unit
 
     /** 丟棄牌牆呈現。 */
-    override fun publishWallStructure(gameId: Uuid, matchId: Uuid, assemblyStructure: Map<Uuid, TileWallPosition>, layout: TileWallPhysicalLayout, dealerSeatIndex: Int, reservedWallTileIds: Set<Uuid>, openingDiceCounts: List<Int>, isNewOpening: Boolean, revealedTileIds: Set<Uuid>) = Unit
+    override fun publishWallStructure(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        assemblyStructure: Map<Uuid, TileWallPosition>,
+        layout: TileWallPhysicalLayout,
+        dealerSeatIndex: Int,
+        reservedWallTileIds: Set<Uuid>,
+        openingDiceCounts: List<Int>,
+        isNewOpening: Boolean,
+        revealedTileIds: Set<Uuid>,
+    ) = Unit
 
     /** 丟棄桌況步驟。 */
-    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>) = Unit
+    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) = Unit
 
     /** 丟棄初始發牌通知。 */
-    override fun publishInitialDeal(gameId: Uuid, matchId: Uuid, tableState: TableState, handTileIdsBySeatIndex: Map<Int, List<Uuid>>, dealBatchSizes: List<Int>, openingDiceCounts: List<Int>) = Unit
+    override fun publishInitialDeal(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        tableState: TableState,
+        handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
+        dealBatchSizes: List<Int>,
+        openingDiceCounts: List<Int>,
+    ) = Unit
 
     /** 丟棄清除玩家區域呈現的要求。 */
-    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid) = Unit
+    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long) = Unit
 
     /** 丟棄回房清桌的要求。 */
     override fun clearForRoom(roomId: Uuid, room: Room) = Unit

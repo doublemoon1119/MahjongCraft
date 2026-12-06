@@ -293,7 +293,9 @@ class AdvanceRoundUseCase(
                                 )
                                 // 規則違反契約時例外離開交易，不寫入新局。
                                 val opened = RuleDecisionWindows.open(nextRound, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
-                                opened.game to Outcome.Success(advanceOutcome.copy(openingHistoryDrafts = opened.historyDrafts))
+                                opened.game to Outcome.Success(
+                                    value = advanceOutcome.copy(openingHistoryDrafts = opened.historyDrafts, openingGeneration = opened.game.openingGeneration),
+                                )
                             }
                         }
                     }
@@ -339,6 +341,7 @@ class AdvanceRoundUseCase(
 
         // 2. 同步快照給所有正在觀察的玩家
         snapshotSynchronizer.syncAll(gameId)
+        val openingGeneration = checkNotNull(advanceOutcome.openingGeneration)
 
         val newDealerId = newState.dealerPlayerId
         val seatedPlayerIds = newState.players.map { it.id }
@@ -355,6 +358,7 @@ class AdvanceRoundUseCase(
             presentationPublisher.publishWallStructure(
                 gameId = gameId,
                 matchId = round.matchId,
+                openingGeneration = openingGeneration,
                 assemblyStructure = requireNotNull(advanceOutcome.wallStructure),
                 layout = layout,
                 dealerSeatIndex = dealerSeatIndex,
@@ -367,6 +371,7 @@ class AdvanceRoundUseCase(
             presentationPublisher.publishOpeningRolls(
                 gameId = gameId,
                 matchId = round.matchId,
+                openingGeneration = openingGeneration,
                 rolls = newState.openingDiceRolls,
             )
         }
@@ -374,6 +379,7 @@ class AdvanceRoundUseCase(
         presentationPublisher.publishInitialDeal(
             gameId = gameId,
             matchId = round.matchId,
+            openingGeneration = openingGeneration,
             tableState = newState,
             handTileIdsBySeatIndex = advanceOutcome.dealOrderHandTileIdsBySeatIndex,
             dealBatchSizes = newState.config.dealBatchSizes(),
@@ -416,6 +422,7 @@ class AdvanceRoundUseCase(
      * @property dealOrderHandTileIdsBySeatIndex 按座位索引的發牌順序牌識別碼。沒有開新局時為空 map。
      * @property seatOrderChanged 新局是否因局間換位而改變座位順序。沒有開新局時為 false。
      * @property openingHistoryDrafts 新局開啟局前選擇視窗的事實。沒有開窗或沒有開新局時為空。
+     * @property openingGeneration 寫入的新局所屬的開局世代。沒有開新局時為 null。
      */
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
@@ -426,6 +433,7 @@ class AdvanceRoundUseCase(
         val dealOrderHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         val seatOrderChanged: Boolean,
         val openingHistoryDrafts: List<HistoryEventDraft> = emptyList(),
+        val openingGeneration: Long? = null,
     )
 
     /**

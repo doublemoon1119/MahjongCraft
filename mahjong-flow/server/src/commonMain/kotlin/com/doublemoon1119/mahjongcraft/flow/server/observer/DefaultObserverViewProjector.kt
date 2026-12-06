@@ -67,6 +67,7 @@ class DefaultObserverViewProjector(
         }
         return ObserverBase.Game(
             matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
             revision = revision,
             config = GameConfig(game.tableState.config, game.flowConfig),
             game = table ?: if (isPublic) game.facelessSnapshot() else game.conservativeSnapshotFor(observerId),

@@ -98,6 +98,7 @@ class AdvanceAutomaticRuleDecisionUseCase(
                 historyDrafts = drafts,
                 presentationUpdate = RuleDecisionPresentationUpdate(
                     matchId = currentGame.matchId,
+                    openingGeneration = updated.openingGeneration,
                     previous = currentGame.tableState,
                     current = updated.tableState,
                     steps = presentationSteps,

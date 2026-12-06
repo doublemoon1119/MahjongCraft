@@ -258,6 +258,15 @@ class ServerThreadGamePresentationPublisher(
      */
     private fun presentedTable(gameId: Uuid, matchId: Uuid): PresentedTable? = presentedTables[gameId]?.takeIf { it.matchId == matchId }
 
+    /**
+     * 桌子最後一次呈現的結果，只在屬於 [game] 這一場的這個開局時採用。
+     *
+     * @param gameId 桌子識別碼。
+     * @param game 查詢者確認過的對局。
+     * @return 同一個開局的呈現結果。沒有、屬於別場或另一個開局時為 null。
+     */
+    private fun presentedOpening(gameId: Uuid, game: Game): PresentedTable? = presentedTable(gameId, game.matchId)?.takeIf { it.openingGeneration == game.openingGeneration }
+
     /** 依共用契約驗證逐張描述，再取得不含授權名單的姿態。 */
     private fun tilePoseStates(tableState: TableState, module: MahjongRuleModule<*>): List<TilePoseState> = module.resolveTileComponents(tableState, componentRegistry).filter { it.area.region == TileRegion.HAND || it.area.region == TileRegion.DRAWN }.map { TilePoseState(it.area.tile.id, it.pose) }
 
@@ -456,17 +465,18 @@ class ServerThreadGamePresentationPublisher(
     override fun publishOpeningRolls(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         rolls: List<OpeningDiceRoll>,
     ) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishOpeningRolls)", gameId)
             return
         }
-        ownership.registerOpening(gameId, matchId, "publishOpeningRolls") {
+        ownership.registerOpening(gameId, matchId, openingGeneration, "publishOpeningRolls") {
             beginMatchIfNew(gameId, matchId)
             val openingOperation = openingOperations.joinOrBegin(gameId, matchId)
             if (rolls.isEmpty()) {
-                releaseCenter(gameId, matchId, openingOperation)
+                releaseCenter(gameId, matchId, openingGeneration, openingOperation)
                 return@registerOpening
             }
             val wallDropTicks = openingState.wallDropTicks(gameId)
@@ -474,9 +484,16 @@ class ServerThreadGamePresentationPublisher(
             val rollSequences = rolls.mapIndexed { index, roll -> openingState.openingRollSequence(gameId, roll.rollIndex) ?: index.toLong() }
             val released = AtomicBoolean(false)
             fun releaseOnce() {
-                if (released.compareAndSet(false, true)) releaseCenter(gameId, matchId, openingOperation)
+                if (released.compareAndSet(false, true)) releaseCenter(gameId, matchId, openingGeneration, openingOperation)
             }
-            val job = launchOpeningStage(gameId, matchId, "opening-dice-rolls", openingOperation, pendingOperation = "publishOpeningRolls") { game ->
+            val job = launchOpeningStage(
+                gameId = gameId,
+                matchId = matchId,
+                openingGeneration = openingGeneration,
+                stage = "opening-dice-rolls",
+                openingOperation = openingOperation,
+                pendingOperation = "publishOpeningRolls",
+            ) { game ->
                 var presentedDice = false
                 try {
                     val timeline = MahjongDiceRollTimeline.segments(rolls.map { it.dice.values.size }, wallDropTicks)
@@ -484,11 +501,11 @@ class ServerThreadGamePresentationPublisher(
                     val state = game.tableState
                     val seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size)
                     val timelineAnchor = wallStart?.await() ?: resolved.world.gameTime
-                    if (!mayContinue(gameId, matchId, openingOperation)) return@launchOpeningStage
+                    if (!mayContinue(gameId, matchId, openingGeneration, openingOperation)) return@launchOpeningStage
 
                     rolls.zip(timeline).forEachIndexed { index, (roll, segment) ->
                         worldTickWaiter.await(resolved.world, timelineAnchor + segment.startOffsetTicks)
-                        if (!mayContinue(gameId, matchId, openingOperation)) return@launchOpeningStage
+                        if (!mayContinue(gameId, matchId, openingGeneration, openingOperation)) return@launchOpeningStage
                         val actorSeatIndex = state.players.indexOfFirst { it.id == roll.playerId }
                         check(actorSeatIndex >= 0) { "Opening dice roll actor is not seated: ${roll.playerId}" }
                         val presentation = MahjongDiceRollPresentation(
@@ -511,10 +528,10 @@ class ServerThreadGamePresentationPublisher(
                             error("Dice roll presentation failed to spawn")
                         }
                         worldTickWaiter.await(resolved.world, timelineAnchor + segment.endOffsetTicks)
-                        if (!mayContinue(gameId, matchId, openingOperation)) return@launchOpeningStage
+                        if (!mayContinue(gameId, matchId, openingGeneration, openingOperation)) return@launchOpeningStage
                     }
                 } finally {
-                    if (presentedDice && mayContinue(gameId, matchId, openingOperation)) {
+                    if (presentedDice && mayContinue(gameId, matchId, openingGeneration, openingOperation)) {
                         tableLocationRegistry.get(gameId)?.let { entry ->
                             diceRollPresenter.clear(gameId, entry.location)
                         }
@@ -527,27 +544,40 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 開局工作在掛起後恢復時是否可以繼續：場地仍是這一場，且同批開局仍有效。
+     * 開局工作在掛起後恢復時是否可以繼續：場地仍是這一場的這個開局，且同批開局仍有效。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
      * @param openingOperation 工作捕捉到的開局批次。一般呈現為 null。
      * @return 可以繼續時為 true。
      */
-    private fun mayContinue(gameId: Uuid, matchId: Uuid, openingOperation: TableOpeningPresentationOperationTracker.Ticket?): Boolean = ownership.hosts(gameId, matchId) && openingOperations.mayRun(openingOperation)
+    private fun mayContinue(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        openingOperation: TableOpeningPresentationOperationTracker.Ticket?,
+    ): Boolean = ownership.hosts(gameId, matchId, openingGeneration) && openingOperations.mayRun(openingOperation)
 
     /**
-     * 在主執行緒釋放 [ticket] 這批的桌中央預約，確實釋放時依同一場目前的桌況重擺桌上物件。場地已換場時略過，由新場開局釋放。
+     * 在主執行緒釋放 [ticket] 這批的桌中央預約，確實釋放時依同一個開局目前的桌況重擺桌上物件。
+     * 場地已換場或換成另一個開局時略過，由新開局的呈現釋放。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 預約所屬場次。
+     * @param openingGeneration 預約所屬的開局世代。
      * @param ticket 取得預約的開局批次。
      */
-    private fun releaseCenter(gameId: Uuid, matchId: Uuid, ticket: TableOpeningPresentationOperationTracker.Ticket) {
+    private fun releaseCenter(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        ticket: TableOpeningPresentationOperationTracker.Ticket,
+    ) {
         if (serverHolder.current() == null) return
-        ownership.launch(gameId, matchId, "releaseCenter", blocksTable = false) { game ->
+        ownership.launch(gameId, matchId, openingGeneration, "releaseCenter", blocksTable = false) { game ->
             if (tablePropPresenter.releaseCenter(gameId, ticket.generation)) {
-                presentTableProps(gameId, presentedTable(gameId, matchId)?.tableState ?: game.tableState)
+                presentTableProps(gameId, presentedOpening(gameId, game)?.tableState ?: game.tableState)
             }
         }
     }
@@ -578,6 +608,7 @@ class ServerThreadGamePresentationPublisher(
     override fun publishWallStructure(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         assemblyStructure: Map<Uuid, TileWallPosition>,
         layout: TileWallPhysicalLayout,
         dealerSeatIndex: Int,
@@ -591,7 +622,7 @@ class ServerThreadGamePresentationPublisher(
             return
         }
         if (assemblyStructure.isEmpty() && layout.placements.isEmpty()) {
-            ownership.registerOpening(gameId, matchId, "clearWallStructure") {
+            ownership.registerOpening(gameId, matchId, openingGeneration, "clearWallStructure") {
                 openingState.clear(gameId)
                 openingOperations.invalidate(gameId, matchId)
                 resolveTableContext(gameId, "clearWallStructure")?.let { resolved -> tileWallPresenter.clear(gameId, resolved.location) }
@@ -602,7 +633,7 @@ class ServerThreadGamePresentationPublisher(
             .filter { position -> position.side == 0 }
             .maxOfOrNull { position -> position.stack + 1 } ?: 0
         val wallDropTicks = MahjongTileTableLayout.wallDropAnimationTicks(stacksPerSide)
-        ownership.registerOpening(gameId, matchId, "publishWallStructure") {
+        ownership.registerOpening(gameId, matchId, openingGeneration, "publishWallStructure") {
             beginMatchIfNew(gameId, matchId)
             val openingOperation = if (isNewOpening) openingOperations.begin(gameId, matchId) else null
             if (openingOperation != null && openingDiceCounts.isNotEmpty()) {
@@ -613,7 +644,14 @@ class ServerThreadGamePresentationPublisher(
                 wallDropTicks = wallDropTicks,
                 isNewOpening = isNewOpening,
             )
-            launchOpeningStage(gameId, matchId, "wall-structure", openingOperation, pendingOperation = "publishWallStructure") { game ->
+            launchOpeningStage(
+                gameId = gameId,
+                matchId = matchId,
+                openingGeneration = openingGeneration,
+                stage = "wall-structure",
+                openingOperation = openingOperation,
+                pendingOperation = "publishWallStructure",
+            ) { game ->
                 val resolved = checkNotNull(resolveTableContext(gameId, "publishWallStructure")) { "Opening table is unavailable" }
                 val state = game.tableState
                 val wallStartGameTime = resolved.world.gameTime
@@ -730,51 +768,64 @@ class ServerThreadGamePresentationPublisher(
      * - 桌上物件在這一步開始時依這一步的桌況擺放。宣告音效與點數提示在這一步開始時播放。
      * - 局況與玩家資訊在這一步結束時更新。
      * - 下一步等這一步的動作都完成才開始。
-     * - 開始前先執行同桌已發布的開局註冊，再等同一場的初次發牌排定。等待後場地已換場時停止。
+     * - 開始前先執行同桌已發布的開局註冊，再等同一個開局的初次發牌排定。等待後場地已換場或換成另一個開局時停止。
      */
-    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>) {
+    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) {
         if (steps.isEmpty()) return
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishTableSteps)", gameId)
             return
         }
         val ticket = tableStateDelivery.capture(gameId)
-        ownership.launch(gameId, matchId, "publishTableSteps", blocksTable = true) {
+        ownership.launch(gameId, matchId, openingGeneration, "publishTableSteps", blocksTable = true) {
             ownership.drainOpeningRegistrations(gameId)
-            ownership.initialDealFor(gameId, matchId)?.join()
-            if (!ownership.hosts(gameId, matchId)) return@launch
+            ownership.initialDealFor(gameId, matchId, openingGeneration)?.join()
+            if (!ownership.hosts(gameId, matchId, openingGeneration)) return@launch
             val resolved = resolveTableContext(gameId, "publishTableSteps") ?: return@launch
             var cursor = maxOf(
                 a = resolved.world.gameTime,
                 b = resolved.tableState.presentationBusyUntilGameTime,
                 c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
             )
-            steps.forEach { step -> cursor = presentStep(gameId, matchId, ticket, resolved, step, cursor) }
+            steps.forEach { step -> cursor = presentStep(gameId, matchId, openingGeneration, ticket, resolved, step, cursor) }
             resolved.tableState.extendPresentationUntil(cursor)
         }
     }
 
     /**
-     * 呈現一步，從 [startGameTime] 開始。
+     * 呈現一步，從 [startGameTime] 開始。以下情況整步略過，不排牌也不更新呈現結果：
+     *
+     * - 場地目前的對局已不是這一場的這個開局。權威狀態可能在同一批步驟之間由其他執行緒提交，因此每一步各自確認。
+     * - 這一步的（開局世代、局序）早於桌子上次呈現的紀錄，例如上一局的步驟在下一局發牌之後才執行。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 步驟所屬場次。
+     * @param openingGeneration 步驟所屬的開局世代。
      * @param ticket 排定這些步驟時的桌子來源。沒有來源時不送手牌排列。
      * @param resolved 已解析的桌子與世界。
      * @param step 要呈現的步驟。
      * @param startGameTime 這一步開始的遊戲時間。
-     * @return 這一步結束的遊戲時間。
+     * @return 這一步結束的遊戲時間。略過時為 [startGameTime]。
      */
     private fun presentStep(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         ticket: TableStateTicket?,
         resolved: ResolvedTableContext,
         step: TableStep,
         startGameTime: Long,
     ): Long {
         val state = step.tableState
+        if (!ownership.hosts(gameId, matchId, openingGeneration)) {
+            logger.debug("Skipped a table step of a replaced match or opening: gameId={} roundSerial={}", gameId, state.roundSerial)
+            return startGameTime
+        }
         val presented = presentedTable(gameId, matchId)
+        if (presented != null && presented.isLaterThan(openingGeneration, state.roundSerial)) {
+            logger.debug("Skipped a table step older than the presented one: gameId={} roundSerial={}", gameId, state.roundSerial)
+            return startGameTime
+        }
         val previous = presented?.let { it.arrangement ?: arrange(resolved, it.tableState, emptyList(), roundWallReach(it.tableState)) }
         val sortedPlayerIds = step.events.filterIsInstance<TableStepEvent.HandsSorted>().flatMapTo(mutableSetOf()) { it.playerIds }
         val arrangement = arrange(resolved, state, UnsortedHandTiles.after(previous, state, sortedPlayerIds), roundWallReach(state))
@@ -821,11 +872,11 @@ class ServerThreadGamePresentationPublisher(
                 is TableStepEvent.WallRearranged, is TableStepEvent.HandsSorted -> Unit
             }
         }
-        presentedTables[gameId] = PresentedTable(matchId, state, arrangement)
-        presentAt(resolved.world, startGameTime, gameId, matchId, "presentTableProps") { presentTableProps(gameId, state) }
+        presentedTables[gameId] = PresentedTable(matchId, openingGeneration, state, arrangement)
+        presentAt(resolved.world, startGameTime, gameId, matchId, openingGeneration, "presentTableProps") { presentTableProps(gameId, state) }
         // 胡牌那一步的分數由胡牌演出與結算呈現；局況與玩家資訊等下一局開局時更新。
         if ((state.turnPhase as? TurnPhase.RoundOver)?.conclusion !is RoundConclusion.Win) {
-            presentAt(resolved.world, endGameTime, gameId, matchId, "presentRoundAndPlayerInfo") { game ->
+            presentAt(resolved.world, endGameTime, gameId, matchId, openingGeneration, "presentRoundAndPlayerInfo") { game ->
                 resolveTableContext(gameId, "publishTableSteps")?.let { current -> presentRoundAndPlayerInfo(gameId, game, current, state) }
             }
         }
@@ -942,7 +993,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 依場地目前那一場最後呈現的桌況重新擺放桌上物件。那一場沒有呈現過時使用它目前的權威桌況，場地沒有對局時清除。
+     * 依場地目前那一場、那個開局最後呈現的桌況重新擺放桌上物件。那個開局沒有呈現過時使用它目前的權威桌況，場地沒有對局時清除。
      * 供桌子環境改變時重新整理使用，執行時才決定是哪一場。
      *
      * @param gameId 桌子識別碼。
@@ -951,7 +1002,7 @@ class ServerThreadGamePresentationPublisher(
         if (serverHolder.current() == null) return
         scope.launch(dispatchers.main) {
             val game = ownership.currentGame(gameId)
-            val state = game?.let { presentedTable(gameId, it.matchId)?.tableState ?: it.tableState }
+            val state = game?.let { presentedOpening(gameId, it)?.tableState ?: it.tableState }
             if (state == null) {
                 resolveTableContext(gameId, "refreshTableProps")?.let { resolved -> tablePropPresenter.clear(gameId, resolved.location) }
                 return@launch
@@ -961,12 +1012,14 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 在 [gameTime] 執行 [block]。時間已到時立即執行。開始與等待之後都確認場地仍是 [matchId] 這一場，不符就略過。
+     * 在 [gameTime] 執行 [block]。時間已到時立即執行。開始與等待之後都確認場地仍是 [matchId] 這一場的 [openingGeneration] 這個開局，
+     * 不符就略過。
      *
      * @param world 計時使用的世界。
      * @param gameTime 執行的遊戲時間。
      * @param gameId 桌子識別碼。
      * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
      * @param operation 診斷記錄使用的名稱。
      * @param block 收到確認過的對局，在主執行緒執行的工作。
      */
@@ -975,16 +1028,17 @@ class ServerThreadGamePresentationPublisher(
         gameTime: Long,
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         operation: String,
         block: suspend (Game) -> Unit,
     ) {
-        ownership.launch(gameId, matchId, operation, blocksTable = false) { started ->
+        ownership.launch(gameId, matchId, openingGeneration, operation, blocksTable = false) { started ->
             if (gameTime <= world.gameTime) {
                 block(started)
                 return@launch
             }
             worldTickWaiter.await(world, gameTime)
-            ownership.ownedGame(gameId, matchId)?.let { game -> block(game) }
+            ownership.ownedGame(gameId, matchId, openingGeneration)?.let { game -> block(game) }
         }
     }
 
@@ -1071,6 +1125,7 @@ class ServerThreadGamePresentationPublisher(
     override fun publishInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
@@ -1081,17 +1136,28 @@ class ServerThreadGamePresentationPublisher(
             return
         }
         val ticket = tableStateDelivery.capture(gameId)
-        ownership.registerOpening(gameId, matchId, "publishInitialDeal") {
+        ownership.registerOpening(gameId, matchId, openingGeneration, "publishInitialDeal") {
             beginMatchIfNew(gameId, matchId)
-            registerInitialDeal(gameId, matchId, ticket, tableState, handTileIdsBySeatIndex, dealBatchSizes, openingDiceCounts)
+            registerInitialDeal(
+                gameId = gameId,
+                matchId = matchId,
+                openingGeneration = openingGeneration,
+                ticket = ticket,
+                tableState = tableState,
+                handTileIdsBySeatIndex = handTileIdsBySeatIndex,
+                dealBatchSizes = dealBatchSizes,
+                openingDiceCounts = openingDiceCounts,
+            )
         }
     }
 
     /**
      * [publishInitialDeal] 在主執行緒的註冊段：記錄起點桌況、排定發牌，最後關閉同批開局的捕捉窗口。
+     * 這次發牌的（開局世代、局序）早於桌子上次呈現的紀錄時不註冊，例如上一局的發牌在下一局的步驟之後才執行。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 發牌所屬場次。
+     * @param openingGeneration 發牌所屬的開局世代。
      * @param ticket 發牌排入時捕捉的桌子來源，手牌排列以它送出。排入時沒有有效來源為 null。
      * @param tableState 發牌完成後的桌況。
      * @param handTileIdsBySeatIndex 各座位依發牌順序的手牌。
@@ -1101,20 +1167,32 @@ class ServerThreadGamePresentationPublisher(
     private fun registerInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         ticket: TableStateTicket?,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
         openingDiceCounts: List<Int>,
     ) {
-        presentedTables[gameId] = PresentedTable(matchId, tableState, arrangement = null)
+        if (presentedTable(gameId, matchId)?.isLaterThan(openingGeneration, tableState.roundSerial) == true) {
+            logger.debug("Skipped an initial deal older than the presented table: gameId={} roundSerial={}", gameId, tableState.roundSerial)
+            return
+        }
+        presentedTables[gameId] = PresentedTable(matchId, openingGeneration, tableState, arrangement = null)
         val wallDropTicks = openingState.wallDropTicks(gameId)
         val wallStart = openingState.wallStart(gameId)
         val openingOperation = openingOperations.joinOrBegin(gameId, matchId)
-        val job = launchOpeningStage(gameId, matchId, "initial-deal", openingOperation, pendingOperation = "publishInitialDeal") {
+        val job = launchOpeningStage(
+            gameId = gameId,
+            matchId = matchId,
+            openingGeneration = openingGeneration,
+            stage = "initial-deal",
+            openingOperation = openingOperation,
+            pendingOperation = "publishInitialDeal",
+        ) {
             val resolved = resolveTableContext(gameId, "publishInitialDeal") ?: return@launchOpeningStage
             val timelineAnchor = wallStart?.await() ?: resolved.world.gameTime
-            if (!mayContinue(gameId, matchId, openingOperation)) return@launchOpeningStage
+            if (!mayContinue(gameId, matchId, openingGeneration, openingOperation)) return@launchOpeningStage
             val openingEndGameTime = timelineAnchor + MahjongDiceRollTimeline.totalTicks(openingDiceCounts, wallDropTicks)
             val opening = openingState.consumeOpening(gameId)
             if (tableState.physicalWallLayout == null) playerAreaPresenter.clear(gameId, resolved.location)
@@ -1158,7 +1236,7 @@ class ServerThreadGamePresentationPublisher(
             // 之後的步驟從手牌實際擺放的位置接續比較，整排手牌才會一起滑到依這一局牌牆範圍排出的位置。
             val dealArrangement = arrange(resolved, tableState, emptyList(), dealWallReach)
             presentedTables.computeIfPresent(gameId) { _, presented ->
-                if (presented.matchId == matchId && presented.tableState === tableState && presented.arrangement == null) {
+                if (presented.matchId == matchId && presented.openingGeneration == openingGeneration && presented.tableState === tableState && presented.arrangement == null) {
                     presented.copy(arrangement = dealArrangement)
                 } else {
                     presented
@@ -1193,26 +1271,26 @@ class ServerThreadGamePresentationPublisher(
                 tableId = gameId,
                 controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
             )
-            presentAt(resolved.world, openingEndGameTime, gameId, matchId, "publishInitialDeal") { game ->
+            presentAt(resolved.world, openingEndGameTime, gameId, matchId, openingGeneration, "publishInitialDeal") { game ->
                 if (!openingOperations.mayRun(openingOperation)) return@presentAt
                 val current = resolveTableContext(gameId, "publishInitialDeal") ?: return@presentAt
                 presentRoundAndPlayerInfo(gameId, game, current, tableState)
             }
         }
-        ownership.recordInitialDeal(gameId, matchId, job)
+        ownership.recordInitialDeal(gameId, matchId, openingGeneration, job)
         openingOperations.finishRegistration(openingOperation)
     }
 
     /**
-     * 清除整桌所有玩家的手牌、摸牌位、副露、規則桌面物件、局況與玩家資訊呈現，場地已不是 [matchId] 這一場時略過。
-     * 以 `managedTableId` 範圍搜尋清除，不需要逐座位資料。
+     * 清除整桌所有玩家的手牌、摸牌位、副露、規則桌面物件、局況與玩家資訊呈現，場地已不是 [matchId] 這一場的 [openingGeneration]
+     * 這個開局時略過。以 `managedTableId` 範圍搜尋清除，不需要逐座位資料。
      */
-    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid) {
+    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: clearPlayerTiles)", gameId)
             return
         }
-        ownership.launch(gameId, matchId, "clearPlayerTiles", blocksTable = false) {
+        ownership.launch(gameId, matchId, openingGeneration, "clearPlayerTiles", blocksTable = false) {
             val location = tableLocationRegistry.get(gameId)?.location
             if (location == null) {
                 logger.warn("Skipped clearing player tiles for game {} because the table location is not recorded", gameId)
@@ -1420,7 +1498,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 將開局呈現工作排到主執行緒，開始時確認場地仍是這一場。
+     * 將開局呈現工作排到主執行緒，開始時確認場地仍是這一場的這個開局。
      *
      * - 同批開局已失敗時，不再執行尚未開始的工作。
      * - 取消向外傳遞。其他失敗會清除開局暫存資料，並標記該批開局失敗。
@@ -1428,6 +1506,7 @@ class ServerThreadGamePresentationPublisher(
      *
      * @param gameId 桌子識別碼。
      * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
      * @param stage 開局階段名稱，用於失敗診斷。
      * @param openingOperation 所屬開局操作。一般呈現工作可為 null。
      * @param pendingOperation 需要整桌忙碌標記時使用的操作名稱。null 表示不取得標記。
@@ -1437,11 +1516,12 @@ class ServerThreadGamePresentationPublisher(
     private fun launchOpeningStage(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         stage: String,
         openingOperation: TableOpeningPresentationOperationTracker.Ticket?,
         pendingOperation: String? = null,
         block: suspend (Game) -> Unit,
-    ): Job = ownership.launch(gameId, matchId, pendingOperation ?: stage, blocksTable = pendingOperation != null) { game ->
+    ): Job = ownership.launch(gameId, matchId, openingGeneration, pendingOperation ?: stage, blocksTable = pendingOperation != null) { game ->
         try {
             if (!openingOperations.mayRun(openingOperation)) {
                 logger.debug(
@@ -1876,14 +1956,26 @@ class ServerThreadGamePresentationPublisher(
      * 一張桌子最後一次呈現的結果。
      *
      * @property matchId 呈現所屬的場次。
+     * @property openingGeneration 呈現所屬的開局世代。
      * @property tableState 呈現的桌況。
      * @property arrangement 依 [tableState] 算出的擺放。還沒有在主執行緒算出時為 null。
      */
-    private data class PresentedTable(
+    internal data class PresentedTable(
         val matchId: Uuid,
+        val openingGeneration: Long,
         val tableState: TableState,
         val arrangement: Map<Uuid, ArrangedTile>?,
-    )
+    ) {
+        /**
+         * 這次呈現是否晚於同一場的（[openingGeneration]、[roundSerial]），依開局世代、再依局序比較。
+         *
+         * @param openingGeneration 要比較的開局世代。
+         * @param roundSerial 要比較的局序。
+         * @return 這次呈現較晚時為 true。
+         */
+        fun isLaterThan(openingGeneration: Long, roundSerial: Int): Boolean = this.openingGeneration > openingGeneration ||
+            (this.openingGeneration == openingGeneration && tableState.roundSerial > roundSerial)
+    }
 }
 
 /** 坐在標準座位上的人頭部相對於座位腳底的高度。 */

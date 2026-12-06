@@ -94,6 +94,7 @@ class DefaultExtensionGameCommandContext(
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = applied.matchId,
+            openingGeneration = applied.openingGeneration,
             steps = listOf(TableStep(tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))),
         )
         return Outcome.Success(Unit)
@@ -106,7 +107,7 @@ class DefaultExtensionGameCommandContext(
      * @param playerId 執行動作的玩家。
      * @param action 執行的動作。
      * @param transform 算出套用後的牌桌狀態。
-     * @return 寫入的對局（只用它的牌桌狀態與場次），或拒絕的原因。
+     * @return 寫入的對局（只用它的牌桌狀態、場次與開局世代），或拒絕的原因。
      */
     private suspend fun applyActionWrite(
         gameId: Uuid,

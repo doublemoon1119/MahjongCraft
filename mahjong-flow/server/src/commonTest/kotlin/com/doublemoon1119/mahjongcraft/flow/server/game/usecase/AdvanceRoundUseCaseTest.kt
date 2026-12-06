@@ -462,13 +462,27 @@ class AdvanceRoundUseCaseTest {
         )
     }
 
+    /** 下一局的牌牆、擲骰與發牌呈現都帶寫入的新局所屬的開局世代。 */
+    @Test
+    fun `the next round presents the opening generation of the written round`() = runTest {
+        val fixtures = Fixtures()
+        completedRoundThatContinues(fixtures)
+        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openingGeneration = 5L))
+
+        fixtures.advance(gameId)
+
+        val openings = fixtures.presentationPublisher.getPresentedOpenings(gameId)
+        assertTrue(openings.any { it.operation == "publishInitialDeal" })
+        assertEquals(setOf(5L), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+    }
+
     /** 同一桌之前的局已經發過牌：這次開窗違反契約、沒有發新的牌就釋放預備時，不記成發牌之後才釋放。 */
     @Test
     fun `an earlier deal does not count as dealt for a later reservation`() = runTest {
         val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
         completedRoundThatContinues(fixtures)
         val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId))
-        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier.matchId, earlier.tableState, emptyMap(), emptyList(), emptyList())
+        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier.matchId, earlier.openingGeneration, earlier.tableState, emptyMap(), emptyList(), emptyList())
 
         fixtures.advance(gameId)
 

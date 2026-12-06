@@ -29,6 +29,7 @@ sealed interface ObserverBaseDto {
      * 進行中的對局。
      *
      * @property matchId 對局所屬場次的 UUID 字串。
+     * @property openingGeneration 對局所屬的開局世代。
      * @property revision 這份內容所依據的權威對局版本，與對局動作更新使用同一組版本。
      * @property config 這一場的設定。
      * @property snapshot 依觀看政策裁切過的對局快照。
@@ -39,6 +40,7 @@ sealed interface ObserverBaseDto {
     @Serializable
     data class Game(
         val matchId: String,
+        val openingGeneration: Long,
         val revision: Long,
         val config: GameConfigDto,
         val snapshot: TableStateSnapshotDto,

@@ -109,7 +109,7 @@ class DefaultObserverViewProjectorTest {
     private val revision = 7L
 
     /** 測試對局。 */
-    private val game = testGame(venueId, hostId, secondId)
+    private val game = testGame(venueId, hostId, secondId).copy(openingGeneration = 2L)
 
     @Test
     fun `no role hides the venue and an empty venue is vacant`() {
@@ -130,6 +130,7 @@ class DefaultObserverViewProjectorTest {
 
         assertEquals(real.snapshotFor(game, hostId), base.game)
         assertEquals(game.matchId, base.matchId)
+        assertEquals(game.openingGeneration, base.openingGeneration)
         assertEquals(revision, base.revision)
         assertEquals(listOf("observer", "ruleDecision"), calls, "The hand analysis reuses the same cut")
     }

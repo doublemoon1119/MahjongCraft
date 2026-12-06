@@ -139,6 +139,7 @@ class SubmitRuleDecisionUseCase(
                 presentationUpdate = if (submitted.isComplete) {
                     RuleDecisionPresentationUpdate(
                         matchId = game.matchId,
+                        openingGeneration = updated.openingGeneration,
                         previous = game.tableState,
                         current = updated.tableState,
                         steps = completedResolution?.steps.orEmpty(),

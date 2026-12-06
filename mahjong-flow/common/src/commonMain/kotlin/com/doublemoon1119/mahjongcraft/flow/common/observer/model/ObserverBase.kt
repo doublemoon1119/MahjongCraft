@@ -30,6 +30,7 @@ sealed interface ObserverBase {
      * 進行中的對局。
      *
      * @property matchId 這份內容所屬的場次。同一個場地換場時不同，讓接收端分辨其他資料是否屬於目前這一場。
+     * @property openingGeneration 這份內容所屬的開局世代。同一場在原地換上另一個開局時不同，讓接收端分辨其他資料是否屬於目前這個開局。
      * @property revision 這份內容所依據的權威對局版本，與對局動作更新使用同一組版本，讓接收端丟棄較舊的內容。
      * @property config 這一場的設定。
      * @property game 依觀看政策裁切過的對局快照。
@@ -39,6 +40,7 @@ sealed interface ObserverBase {
      */
     data class Game(
         val matchId: Uuid,
+        val openingGeneration: Long,
         val revision: Long,
         val config: GameConfig,
         val game: TableStateSnapshot,

@@ -154,6 +154,7 @@ class ObserverViewPacketSender(
             } else {
                 ObserverBaseDto.Game(
                     matchId = base.matchId.toString(),
+                    openingGeneration = base.openingGeneration,
                     revision = base.revision,
                     config = base.config.toDto(networkRegistries),
                     snapshot = base.game.toDto(networkRegistries),

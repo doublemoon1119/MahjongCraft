@@ -47,6 +47,40 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      */
     fun getPresentedMatches(gameId: Uuid): List<PresentedMatch> = presentedMatches.filter { it.gameId == gameId }
 
+    /** 依呼叫順序記錄帶開局世代的呈現呼叫。 */
+    private val presentedOpenings = mutableListOf<PresentedOpening>()
+
+    /**
+     * 帶開局世代的一次呈現呼叫：牌牆、擲骰、發牌、桌況步驟與清牌。
+     *
+     * @property operation 方法名稱，例如 `publishTableSteps`。
+     * @property gameId 場地。
+     * @property matchId 呼叫端標明的場次。
+     * @property openingGeneration 呼叫端標明的開局世代。
+     */
+    data class PresentedOpening(val operation: String, val gameId: Uuid, val matchId: Uuid, val openingGeneration: Long)
+
+    /**
+     * 取得場地收到的帶開局世代的呈現呼叫，依呼叫順序排列。
+     *
+     * @param gameId 場地。
+     * @return 呼叫紀錄。
+     */
+    fun getPresentedOpenings(gameId: Uuid): List<PresentedOpening> = presentedOpenings.filter { it.gameId == gameId }
+
+    /**
+     * 記下一次帶開局世代的呈現呼叫。
+     *
+     * @param operation 方法名稱。
+     * @param gameId 場地。
+     * @param matchId 場次。
+     * @param openingGeneration 開局世代。
+     */
+    private fun recordOpening(operation: String, gameId: Uuid, matchId: Uuid, openingGeneration: Long) {
+        presentedMatches += PresentedMatch(operation, gameId, matchId)
+        presentedOpenings += PresentedOpening(operation, gameId, matchId, openingGeneration)
+    }
+
     override fun clearForRoom(roomId: Uuid, room: Room) {
         roomClears += room
     }
@@ -143,8 +177,8 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 依對局 Uuid 依序紀錄每次收到的桌況步驟。 */
     private val tableStepBatches = mutableMapOf<Uuid, MutableList<List<TableStep>>>()
 
-    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>) {
-        presentedMatches += PresentedMatch("publishTableSteps", gameId, matchId)
+    override fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) {
+        recordOpening("publishTableSteps", gameId, matchId, openingGeneration)
         tableStepBatches.getOrPut(gameId, ::mutableListOf).add(steps.toList())
     }
 
@@ -204,14 +238,15 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         matchSettlements[gameId] = request
     }
 
-    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, rolls: List<OpeningDiceRoll>) {
-        presentedMatches += PresentedMatch("publishOpeningRolls", gameId, matchId)
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, rolls: List<OpeningDiceRoll>) {
+        recordOpening("publishOpeningRolls", gameId, matchId, openingGeneration)
         diceRolls[gameId] = rolls.toList()
     }
 
     override fun publishWallStructure(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         assemblyStructure: Map<Uuid, TileWallPosition>,
         layout: TileWallPhysicalLayout,
         dealerSeatIndex: Int,
@@ -220,7 +255,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         isNewOpening: Boolean,
         revealedTileIds: Set<Uuid>,
     ) {
-        presentedMatches += PresentedMatch("publishWallStructure", gameId, matchId)
+        recordOpening("publishWallStructure", gameId, matchId, openingGeneration)
         wallStructures[gameId] = layout
         wallAssemblyStructures[gameId] = assemblyStructure
         wallStructureContexts[gameId] = WallStructureContext(
@@ -235,12 +270,13 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     override fun publishInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
         openingDiceCounts: List<Int>,
     ) {
-        presentedMatches += PresentedMatch("publishInitialDeal", gameId, matchId)
+        recordOpening("publishInitialDeal", gameId, matchId, openingGeneration)
         initialDealCounts[gameId] = (initialDealCounts[gameId] ?: 0) + 1
         initialDeals[gameId] = InitialDealContext(
             handTileIdsBySeatIndex = handTileIdsBySeatIndex,
@@ -251,8 +287,8 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         )
     }
 
-    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid) {
-        presentedMatches += PresentedMatch("clearPlayerTiles", gameId, matchId)
+    override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long) {
+        recordOpening("clearPlayerTiles", gameId, matchId, openingGeneration)
         clearedPlayerTiles += gameId
     }
 

@@ -97,7 +97,7 @@ class RespondToRobbingUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId) = gameRepository.updateTableStateWithBasis(
+        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -372,7 +372,7 @@ class RespondToRobbingUseCase(
                 }.orEmpty(),
             ),
         )
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), steps)
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), steps)
 
         // 建構胡牌演出內容並寫進交接槽——搶槓成功時 result.ronWinnerIds 可能不只一人，打包成同一筆；
         // winningTileId 對每位贏家來說都是同一張被搶的加槓/暗槓牌。刻意不直接發布，理由同 DeclareTsumoUseCase。

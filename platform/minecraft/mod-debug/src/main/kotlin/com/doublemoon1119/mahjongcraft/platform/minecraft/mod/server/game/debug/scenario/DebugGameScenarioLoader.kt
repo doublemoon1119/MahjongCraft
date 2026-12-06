@@ -110,6 +110,7 @@ class DebugGameScenarioLoader(
      * @param scenarioId 已登記的情境識別碼。
      * @param presentationCount 要重建的呈現次數。
      * @return 載入成功或拒絕原因。嘗試載入就排除原本的場次，失敗時也不回復；已提交的狀態不因後續失敗回復。
+     *   場地在某次呈現前已換成別的場次或開局時拒絕，不再做之後的呈現與局前選擇。
      */
     private suspend fun loadAndRepeatPresentation(
         playerId: Uuid,
@@ -134,7 +135,10 @@ class DebugGameScenarioLoader(
         try {
             repeat(presentationCount) { iteration ->
                 if (iteration > 0) awaitPresentationAvailable(tableId)
-                withContext(dispatchers.main) { presentationSynchronizer.synchronize(loaded) }
+                val synchronization = withContext(dispatchers.main) { presentationSynchronizer.synchronize(loaded) }
+                if (synchronization == DebugGameScenarioSynchronization.SUPERSEDED) {
+                    return DebugGameScenarioLoadResult.Rejected("The table moved on before the scenario was presented")
+                }
             }
             if (presentationCount > 1) awaitPresentationAvailable(tableId)
             if (loaded.presentation is DebugGameScenarioPresentation.InitialRound) {

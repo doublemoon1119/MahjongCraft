@@ -54,6 +54,7 @@ internal fun ClientMahjongStateStore.applyRoomView(snapshot: RoomSnapshot, regis
  * @param aiPlayerIds 由 AI 操控的玩家。
  * @param handReadinessAnalysis 本人的手牌分析。
  * @param matchId 場次。
+ * @param openingGeneration 開局世代。
  * @param config 這一場的設定。
  * @return 已套用時為 true。
  */
@@ -64,11 +65,13 @@ internal fun ClientMahjongStateStore.applyGameView(
     aiPlayerIds: Set<Uuid> = emptySet(),
     handReadinessAnalysis: HandReadinessAnalysisDto? = null,
     matchId: Uuid = TEST_MATCH_ID,
+    openingGeneration: Long = 0L,
     config: GameConfig = GameConfig(RiichiRuleConfig()),
 ): Boolean = applyView(
     tableId = snapshot.id,
     base = ObserverBaseDto.Game(
         matchId = matchId.toString(),
+        openingGeneration = openingGeneration,
         revision = revision,
         config = config.toDto(registries),
         snapshot = snapshot.toDto(registries),

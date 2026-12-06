@@ -413,6 +413,7 @@ class DtoRoundTripTest {
             ObserverBaseDto.Room(roomSnapshot.toDto(registries)),
             ObserverBaseDto.Game(
                 matchId = Uuid.random().toString(),
+                openingGeneration = 2L,
                 revision = 43L,
                 config = GameConfig(RiichiRuleConfig()).toDto(registries),
                 snapshot = gameSnapshot.toDto(registries),

@@ -11,5 +11,12 @@ import kotlin.uuid.Uuid
  * @property credential 這筆寫入被採用且新掛上帶實例的待完成流程時的憑據。沒有時為 null。
  * @property matchId 這筆寫入的對局所屬的場次：寫入後的對局，移除時為交易讀到的對局。讀寫都沒有對局時為 null。
  *   呈現這筆寫入的結果時用它標明場次，不另外按場地讀取。
+ * @property openingGeneration 與 [matchId] 取自同一份對局的開局世代。讀寫都沒有對局時為 null。
+ *   呈現這筆寫入的結果時用它標明開局。
  */
-data class ConcludingWrite<T>(val result: T, val credential: RoundConclusionCredential?, val matchId: Uuid?)
+data class ConcludingWrite<T>(
+    val result: T,
+    val credential: RoundConclusionCredential?,
+    val matchId: Uuid?,
+    val openingGeneration: Long?,
+)

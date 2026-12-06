@@ -200,12 +200,14 @@ class DiscardTileUseCaseTest {
             currentPlayerIndex = 0,
         )
         fixtures.gameRepo.setTableState(table)
+        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openingGeneration = 4L))
 
         fixtures.useCase(gameId, currentPlayerId, drawnTile.id)
 
         val step = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(fixtures.gameRepo.getTableState(gameId), step.tableState)
         assertEquals(checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId, fixtures.presentationPublisher.getPresentedMatches(gameId).single().matchId)
+        assertEquals(4L, fixtures.presentationPublisher.getPresentedOpenings(gameId).single().openingGeneration)
         assertTrue(step.events.isEmpty())
         assertEquals(TileRegion.DISCARD, step.tableState.tileRegion(drawnTile.id))
         assertEquals(TileRegion.HAND, step.tableState.tileRegion(handTile.id))

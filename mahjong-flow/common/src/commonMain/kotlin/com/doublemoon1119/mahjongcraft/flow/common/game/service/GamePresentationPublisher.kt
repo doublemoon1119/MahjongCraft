@@ -24,6 +24,8 @@ import kotlin.uuid.Uuid
  * - 平台在初次發牌收到前可收集同批請求，再依自己的時間線交付，不能以動畫回寫權威結果。
  * - 對局呈現都屬於一場：場地 `gameId` 加上場次 `matchId`。平台在實際改動桌面或送出封包前確認場地仍是這一場，
  *   不是就略過。已確認過的一段工作照常完成，之後新場的開局重設桌面。
+ * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
+ *   對局仍是這個開局，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
  * - 回到房間後的清桌用 [clearForRoom]，以房間確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
@@ -94,11 +96,13 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param rolls 依擲骰順序排列的記錄。每筆指定實際擲骰者與個別點數。
      */
     fun publishOpeningRolls(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         rolls: List<OpeningDiceRoll>,
     )
 
@@ -111,6 +115,7 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param assemblyStructure 本局牌牆完成組裝、尚未開門時的面／墩／層格位。牌張集合必須與 [layout]
      * 一致。空布局呼叫時傳空 map。
      * @param layout 本局牌牆所有牌（含一般摸牌區與規則保留區）的完整抽象位置。空布局代表這局結束，只需清除舊牌。
@@ -127,6 +132,7 @@ interface GamePresentationPublisher {
     fun publishWallStructure(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         assemblyStructure: Map<Uuid, TileWallPosition>,
         layout: TileWallPhysicalLayout,
         dealerSeatIndex: Int,
@@ -148,9 +154,10 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局識別碼。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param steps 依發生順序排列的步驟。最後一步通常是這次交易提交的權威桌況，等待搶和時是宣告完成的候選桌況。
      */
-    fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>)
+    fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>)
 
     /**
      * 通知平台本局開局（或換局）的初次發牌。
@@ -161,6 +168,7 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param tableState 發牌完成後的權威桌況。各座位立牌的順序是發牌完成後的最終牌序，莊家由它決定。
      * @param handTileIdsBySeatIndex 每個座位最終手牌的完整牌 Uuid 列表，依發牌順序排列，鍵為 `TableState.players` 的固定
      * 座位 index。決定每一批發到哪些牌。規則不支援開門流程（沒有牌牆／擲骰）時呼叫端不應呼叫這個方法。
@@ -171,6 +179,7 @@ interface GamePresentationPublisher {
     fun publishInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
@@ -182,8 +191,9 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      */
-    fun clearPlayerTiles(gameId: Uuid, matchId: Uuid)
+    fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long)
 
     /**
      * 對局結束、回到 [room] 之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。

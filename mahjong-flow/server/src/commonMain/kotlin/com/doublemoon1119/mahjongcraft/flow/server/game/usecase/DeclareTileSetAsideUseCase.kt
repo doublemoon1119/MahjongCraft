@@ -61,7 +61,7 @@ class DeclareTileSetAsideUseCase(
         playerId: Uuid,
         action: GameAction.Extension,
     ): Outcome<Unit, GameError> {
-        val (outcome, _, matchId) = gameRepository.updateTableStateWithBasis(
+        val (outcome, _, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -93,7 +93,7 @@ class DeclareTileSetAsideUseCase(
 
         snapshotSynchronizer.syncAll(gameId)
 
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), result.steps)
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), result.steps)
         return Outcome.Success(Unit)
     }
 
