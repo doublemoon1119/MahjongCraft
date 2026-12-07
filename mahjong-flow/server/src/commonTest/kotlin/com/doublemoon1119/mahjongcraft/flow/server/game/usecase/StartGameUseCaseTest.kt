@@ -409,10 +409,44 @@ class StartGameUseCaseTest {
         val matchId = checkNotNull(fixtures.gameRepo.getGame(roomId)).matchId
         val presented = fixtures.presentationPublisher.getPresentedMatches(roomId)
         assertEquals(
-            expected = listOf("reserveOpening", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal", "publishGameStarted"),
-            actual = presented.map { it.operation }.distinct(),
+            expected = listOf("reserveOpening", "publishGameStarted", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal"),
+            actual = presented.map { it.operation },
         )
         assertTrue(presented.all { it.matchId == matchId })
+    }
+
+    /** 入座與牌牆以下的開局呈現都帶提交的開局世代與開局的局。 */
+    @Test
+    fun `the seating carries the committed opening generation`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+
+        fixtures.useCase(roomId, hostId)
+
+        val game = checkNotNull(fixtures.gameRepo.getGame(roomId))
+        val openings = fixtures.presentationPublisher.getPresentedOpenings(roomId)
+        assertEquals("publishGameStarted", openings.first().operation)
+        assertEquals(setOf(game.openingGeneration), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+        val serial = game.tableState.roundSerial
+        assertEquals(
+            expected = listOf("publishGameStarted", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal").map { it to serial },
+            actual = openings.filter { it.operation != "publishTableSteps" }.map { it.operation to it.roundSerial },
+        )
+        assertEquals(serial, fixtures.presentationPublisher.getPublishedWallStructureContext(roomId)?.roundSerial)
+    }
+
+    /** 規則不砌實體牌牆時，仍在入座之後發布沒有牌牆的牌牆步驟。 */
+    @Test
+    fun `a wallless opening still publishes its wall step after the seating`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom(GameConfig(RiichiRuleConfig(buildsWall = false))))
+
+        fixtures.useCase(roomId, hostId)
+
+        val operations = fixtures.presentationPublisher.getPresentedOpenings(roomId).map { it.operation }
+        assertEquals(listOf("publishGameStarted", "publishWallStructure"), operations.take(2))
+        assertNull(fixtures.presentationPublisher.getPublishedWallStructure(roomId))
+        assertEquals(emptySet(), assertNotNull(fixtures.presentationPublisher.getPublishedWallStructureContext(roomId)).reservedWallTileIds)
     }
 
     /** 驗證開局發布完整 136 張初始布局，而不是已排除發牌張的目前牌牆布局。 */

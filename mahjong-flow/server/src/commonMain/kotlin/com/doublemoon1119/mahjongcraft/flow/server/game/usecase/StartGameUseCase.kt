@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
@@ -207,30 +208,34 @@ class StartGameUseCase(
         val initializationResult = startOutcome.initializationResult
         val tableState = initializationResult.tableState
 
-        // 2. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲——真實麻將
-        // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序（先牌牆、後擲骰），這裡不能對調。
-        val dealerSeatIndex = tableState.dealerIndex
-        initializationResult.initialPhysicalWallLayout?.let { layout ->
-            val reservedWallTileIds = tableState.reservedWallTiles.map { tile -> tile.id }.toSet()
-            val openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size }
-            val revealedTileIds = moduleRegistry.getModule(tableState.config).publicFaceUpWallTileIds(tableState, componentRegistry)
-            presentationPublisher.publishWallStructure(
-                gameId = roomId,
-                matchId = matchId,
-                openingGeneration = openingGeneration,
-                assemblyStructure = requireNotNull(initializationResult.wallStructure),
-                layout = layout,
-                dealerSeatIndex = dealerSeatIndex,
-                reservedWallTileIds = reservedWallTileIds,
-                openingDiceCounts = openingDiceCounts,
-                revealedTileIds = revealedTileIds,
-            )
+        // 2. 觸發平台呈現層：先讓玩家入座，再建牌牆、擲骰、發牌。牌牆先建、骰子後擲——真實麻將
+        // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序，這裡不能對調。
+        // 規則不砌實體牌牆時牌牆為 null，仍發布牌牆步驟，讓平台在入座之後清除既有的牌張呈現。
+        presentationPublisher.publishGameStarted(roomId, matchId, openingGeneration, tableState.roundSerial, tableState.players.map { it.id })
+        val wall = initializationResult.initialPhysicalWallLayout?.let { layout ->
+            OpeningWallStructure(assemblyStructure = requireNotNull(initializationResult.wallStructure), layout = layout)
         }
+        presentationPublisher.publishWallStructure(
+            gameId = roomId,
+            matchId = matchId,
+            openingGeneration = openingGeneration,
+            roundSerial = tableState.roundSerial,
+            wall = wall,
+            dealerSeatIndex = tableState.dealerIndex,
+            reservedWallTileIds = if (wall == null) emptySet() else tableState.reservedWallTiles.map { tile -> tile.id }.toSet(),
+            openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
+            revealedTileIds = if (wall == null) {
+                emptySet()
+            } else {
+                moduleRegistry.getModule(tableState.config).publicFaceUpWallTileIds(tableState, componentRegistry)
+            },
+        )
         if (tableState.openingDiceRolls.isNotEmpty()) {
             presentationPublisher.publishOpeningRolls(
                 gameId = roomId,
                 matchId = matchId,
                 openingGeneration = openingGeneration,
+                roundSerial = tableState.roundSerial,
                 rolls = tableState.openingDiceRolls,
             )
         }
@@ -244,7 +249,6 @@ class StartGameUseCase(
             dealBatchSizes = tableState.config.dealBatchSizes(),
             openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
         )
-        presentationPublisher.publishGameStarted(roomId, matchId, tableState.players.map { it.id })
 
         return Outcome.Success(roomId)
     }

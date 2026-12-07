@@ -1,0 +1,380 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
+
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import net.minecraft.core.BlockPos
+import net.minecraft.server.MinecraftServer
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.level.ChunkPos
+import net.minecraft.world.level.entity.Visibility
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+
+/**
+ * 一次性桌上表演（結算面板、和牌展示與特效、聲音時間線）只在桌子目前的表演識別碼仍有效時顯示與推進。
+ *
+ * - 聲音時間線在最後一個聲音的到期時間當 tick 仍會播放，播放後同一個 tick 移除；過了到期時間不播放，見 [checkLastTickSound]。
+ * - 同一個實體停止追蹤再重新追蹤時是未確認的，由伺服器重新決定，見 [checkRetrackedPresentations]。
+ * - 桌子經延遲確認已消失時，桌子的識別碼無效，到了播放時間的舊聲音也不播放，見 [checkMissingTable]。
+ * - 加入佇列後停下的工作在桌子清除暫時呈現後放行，不生成一次性表演；之後的工作照常生成，見 [checkHeldWorkAfterClear]。
+ * - 中止對局回到房間後，以及房間再清一次桌時，桌子的識別碼無效，見 [checkHeldWorkAfterClear]。
+ * - 不播放的檢查都在之後擺的對照聲音到達客戶端之後才判斷：伺服器依序送出聲音，對照到了表示之前的聲音若有播放也已到達。
+ * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間。
+ */
+internal object AutotestTablePresentationStep : AutotestStep {
+    override val id: String = "table-presentations"
+
+    override suspend fun run(context: AutotestContext) {
+        val tableId = AutotestTable.tableId
+        if (!context.check("The table is set up", tableId != null)) return
+        checkNotNull(tableId)
+        try {
+            context.checkLastTickSound(tableId)
+            context.checkRetrackedPresentations()
+            context.checkMissingTable(tableId)
+            context.checkHeldWorkAfterClear(tableId)
+        } finally {
+            withContext(NonCancellable) {
+                val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the table presentation step")
+                context.check("The table is a room at the end of the step", inRoom)
+            }
+        }
+    }
+
+    /**
+     * 在玩家旁邊依序擺兩個聲音時間線，各自在同一個伺服器工作內立刻執行第一次 tick，那時的世界時間就是擺放當下：
+     *
+     * - 到期時間是上一個 tick 的：已過截止時間，第一次 tick 就移除，聲音沒有播放。
+     * - 到期時間是擺放當下的：正好是到期時間，聲音播放後同一個 tick 移除。它也是前一個的對照。
+     *
+     * @param tableId 牌桌識別碼。
+     */
+    private suspend fun AutotestContext.checkLastTickSound(tableId: Uuid) {
+        val baseline = AutotestRuntime.peekSounds().size
+        val removed = onServer { server ->
+            val key = AutotestWorldServices.services(server).activeTablePresentations.current(tableId)
+            val expired = spawnSound(server, tableId, key, EXPIRED_SOUND_ID, expiresAfterTicks = -1)
+            val lastTick = spawnSound(server, tableId, key, CONTROL_SOUND_ID, expiresAfterTicks = 0)
+            expired.isRemoved to lastTick.isRemoved
+        }
+        check("A sound timeline past its last expiry is removed on its first tick", removed.first)
+        check("A sound timeline on its last expiry tick is removed after playing", removed.second)
+        val played = waitUntil(SYNC_TIMEOUT) { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
+        check("A sound timeline plays its sound on the last expiry tick", played)
+        check("A sound timeline past its last expiry plays nothing", played && soundsSince(baseline).none { it == EXPIRED_SOUND_ID })
+    }
+
+    /**
+     * 在玩家旁邊擺一個聲音時間線，只有一個聲音，並在同一個伺服器工作內立刻執行它的第一次 tick。在伺服器執行緒呼叫。
+     *
+     * @param server 伺服器。
+     * @param tableId 所屬桌子。
+     * @param key 寫入的表演識別碼。
+     * @param soundId 聲音。
+     * @param expiresAfterTicks 聲音的到期時間距離目前世界時間的遊戲刻數。到期時間之前 [SOUND_GRACE_TICKS] 是播放時間。
+     * @return 實體。
+     */
+    private fun spawnSound(server: MinecraftServer, tableId: Uuid, key: Uuid, soundId: String, expiresAfterTicks: Long): MahjongSoundTimelineEntity {
+        val level = server.overworld()
+        val position = server.playerList.players.first().position()
+        val entity = MahjongSoundTimelineEntity(world = level).apply {
+            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            configure(
+                tableId = tableId,
+                soundId = soundId,
+                volume = 1f,
+                pitch = 1f,
+                playAtGameTime = level.gameTime + expiresAfterTicks - SOUND_GRACE_TICKS,
+            )
+            bindPresentation(key)
+        }
+        check(level.addFreshEntity(entity)) { "The sound timeline was not added" }
+        entity.tick()
+        return entity
+    }
+
+    /**
+     * 停止追蹤再重新追蹤：在牌桌區塊旁邊的區塊擺兩個很久以後才播放的聲音時間線，各屬於一張合成的桌子。
+     *
+     * - 讓區塊的實體停止追蹤再恢復，同一個伺服器工作內完成，實體留在記憶體中。停止追蹤時把它們設回未確認。
+     * - 停止追蹤期間讓其中一張桌子的識別碼無效：重新配對後客戶端從未把它當成已確認的，隨後移除。
+     * - 另一個：重新配對後再次確認。
+     */
+    private suspend fun AutotestContext.checkRetrackedPresentations() {
+        val active = AutotestWorldServices.services().activeTablePresentations
+        val staleTable = Uuid.random()
+        val liveTable = Uuid.random()
+        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
+        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
+        val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
+        if (!check("The re-track chunk is loaded and ticking", ticking)) return
+        val spawned = onServer { server ->
+            val level = server.overworld()
+            listOf(staleTable, liveTable).associateWith { table ->
+                val offset = if (table == staleTable) 0.0 else 1.0
+                MahjongSoundTimelineEntity(world = level).apply {
+                    moveTo(origin.x + offset, origin.y, origin.z, 0f, 0f)
+                    configure(tableId = table, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
+                    bindPresentation(active.current(table))
+                    check(level.addFreshEntity(this)) { "The sound timeline was not added" }
+                }
+            }
+        }
+        val ids = spawned.mapValues { (_, entity) -> entity.uuid }
+        val shown = waitUntil(SYNC_TIMEOUT) { ids.values.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
+        if (!check("The client has the spawned sound timelines confirmed", shown)) return
+        val firstPairing = ids.values.associateWith { id -> checkNotNull(clientTablePresentation(id)) }
+
+        // 區塊設為隱藏後，下一個 tick 會把其中的實體存回區塊並移除，所以停止追蹤與恢復要在同一個伺服器工作內完成。
+        val retracked = onServer { server ->
+            val manager = entitySectionManager(server.overworld())
+            manager.updateChunkStatus(chunk, Visibility.HIDDEN)
+            active.invalidate(staleTable)
+            manager.updateChunkStatus(chunk, Visibility.TICKING)
+            spawned.values.none(Entity::isRemoved) to spawned.values.none { it.displayConfirmed }
+        }
+        check("Re-tracked sound timelines stay the same instances", retracked.first)
+        check("Stopping tracking resets their confirmation", retracked.second)
+
+        val stale = checkNotNull(ids[staleTable])
+        var staleConfirmed = false
+        val staleRemoved = waitUntil(SYNC_TIMEOUT) {
+            staleConfirmed = staleConfirmed || clientTablePresentation(stale)?.takeIf { it !== firstPairing[stale] }?.displayConfirmed == true
+            onServer { _ -> checkNotNull(spawned[staleTable]).isRemoved } && clientTablePresentation(stale) == null
+        }
+        check("A re-tracked sound timeline of an invalidated key is removed", staleRemoved)
+        check("The client never shows a re-tracked sound timeline of an invalidated key", !staleConfirmed)
+
+        val live = checkNotNull(ids[liveTable])
+        val reconfirmed = waitUntil(SYNC_TIMEOUT) { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
+        check("A re-tracked sound timeline of an active key is confirmed again", reconfirmed)
+        onServer { _ -> active.invalidate(liveTable) }
+        check("It is removed once its key is invalidated", waitUntilTablePresentationsRemoved(listOf(live)).removed)
+    }
+
+    /**
+     * 桌子經延遲確認已消失：在遠處沒有載入的區塊登記一張不存在的桌子，強制載入那個區塊。
+     *
+     * - 位置驗證在區塊載入後兩次確認桌子不在，清除桌子的暫時呈現，桌子的識別碼無效，位置索引移除這張桌子。
+     * - 之後以那個識別碼存下的聲音時間線重新載入：移除，客戶端從未把它當成已確認的。
+     * - 以那個識別碼擺一個已到播放時間的聲音時間線：第一次 tick 就移除，不播放。對照是之後擺在共用牌桌、以它目前識別碼播放的聲音。
+     *
+     * @param tableId 共用牌桌識別碼，對照聲音屬於它。
+     */
+    private suspend fun AutotestContext.checkMissingTable(tableId: Uuid) {
+        val services = AutotestWorldServices.services()
+        val missingTableId = Uuid.random()
+        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val chunk = ChunkPos(tableChunk.x + MISSING_TABLE_CHUNK_OFFSET, tableChunk.z)
+        val pos = BlockPos(chunk.middleBlockX, AutotestTable.POSITION.y, chunk.middleBlockZ)
+        val loadedBefore = onServer { server -> server.overworld().chunkSource.hasChunk(chunk.x, chunk.z) }
+        if (!check("The missing-table chunk is not loaded yet", !loadedBefore)) return
+        val (key, saved) = onServer { server ->
+            val level = server.overworld()
+            services.tableLocationRegistry.put(missingTableId, level.toTableLocation(pos))
+            val key = services.activeTablePresentations.current(missingTableId)
+            val position = server.playerList.players.first().position()
+            val template = MahjongSoundTimelineEntity(world = level).apply {
+                moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+                configure(tableId = missingTableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
+                bindPresentation(key)
+            }
+            level.setChunkForced(chunk.x, chunk.z, true)
+            key to saveTablePresentation(template)
+        }
+        try {
+            val invalidated = waitUntil(MISSING_TABLE_TIMEOUT) { onServer { _ -> !services.activeTablePresentations.isActive(missingTableId, key) } }
+            check("A table confirmed missing has its presentation key invalidated", invalidated)
+            val unindexed = waitUntil(SYNC_TIMEOUT) { onServer { _ -> services.tableLocationRegistry.get(missingTableId) == null } }
+            check("A table confirmed missing leaves the location index", unindexed)
+            checkReloadedTablePresentationsNeverShown(listOf(saved), "of a table confirmed missing")
+            val baseline = AutotestRuntime.peekSounds().size
+            val staleRemoved = onServer { server ->
+                val stale = spawnSound(server, missingTableId, key, STALE_SOUND_ID, expiresAfterTicks = SOUND_GRACE_TICKS)
+                spawnSound(server, tableId, AutotestWorldServices.services(server).activeTablePresentations.current(tableId), CONTROL_SOUND_ID, expiresAfterTicks = 0)
+                stale.isRemoved
+            }
+            check("A due sound timeline of a table confirmed missing is removed on its first tick", staleRemoved)
+            val controlled = waitUntil(SYNC_TIMEOUT) { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
+            check("The control sound after the missing table's sound plays", controlled)
+            check("A due sound timeline of a table confirmed missing plays nothing", controlled && soundsSince(baseline).none { it == STALE_SOUND_ID })
+        } finally {
+            withContext(NonCancellable) {
+                onServer { server ->
+                    server.overworld().setChunkForced(chunk.x, chunk.z, false)
+                    services.activeTablePresentations.invalidate(missingTableId)
+                }
+            }
+        }
+    }
+
+    /**
+     * 停下的工作在清除後放行：載入立直後自摸一發的場景，關上牌桌後宣告立直，立直的牌桌步驟在檢查之前停下。
+     *
+     * - 停下期間讓桌子的識別碼無效（與清除桌子暫時呈現時相同），再打開牌桌：立直步驟照常移動牌，但不生成立直語音的聲音時間線，
+     *   也不播立直的語音。這個場景在自摸之前只有立直會生成動作語音，以生成故障掛鉤記下這段期間的動作語音生成。
+     * - 之後自摸：自摸的語音照常播放，和牌結算以新的識別碼確認並顯示。
+     * - 存下和牌結算後中止對局回到房間，再載入它：移除，客戶端從未把它當成已確認的。
+     *
+     * @param tableId 牌桌識別碼。
+     */
+    private suspend fun AutotestContext.checkHeldWorkAfterClear(tableId: Uuid) {
+        if (!check("A game is ready before the held-work scenario", ensureGameRunning())) return
+        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
+        val answered = waitUntil(LOAD_TIMEOUT) { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        if (!check("The held-work scenario loads", answered && feedback.succeeded, detail)) return
+        if (!check("The held-work scenario presentation finishes", waitUntilTableIdle())) return
+        val riichi = waitForAction(RiichiGameAction.Riichi.id)
+        if (!check("Riichi is offered", riichi != null, offeredActions()) || riichi == null) return
+
+        val active = AutotestWorldServices.services().activeTablePresentations
+        val gate = AutotestWorldServices.debug().presentationGate
+        val spawnFault = AutotestWorldServices.debug().spawnFault
+        val actionSoundSpawns = AtomicInteger()
+        val baseline = AutotestRuntime.peekSounds().size
+        gate.close(tableId)
+        spawnFault.fail(tableId, ACTION_SOUND_SOURCE) { actionSoundSpawns.incrementAndGet() }
+        try {
+            if (!check("Riichi is accepted", submit(riichi))) return
+            val held = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.operation == TABLE_STEPS_OPERATION } }
+            if (!check("The riichi table steps wait before their check", held, gate.held(tableId).toString())) return
+            onServer { _ -> active.invalidate(tableId) }
+            gate.open(tableId)
+            if (!check("The held riichi presentation finishes", waitUntilTableIdle())) return
+        } finally {
+            gate.open(tableId)
+            spawnFault.restore(tableId, ACTION_SOUND_SOURCE)
+        }
+        check("The held riichi steps spawn no action voice after the clear", actionSoundSpawns.get() == 0, "${actionSoundSpawns.get()} spawn attempts")
+        check("The held riichi call is not voiced after the clear", soundsSince(baseline).none { it == RiichiGameActionVoiceSoundIds.RIICHI })
+
+        val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
+        if (!check("Tsumo is offered on the ippatsu draw", tsumo != null, offeredActions()) || tsumo == null) return
+        if (!check("Tsumo is accepted", submit(tsumo))) return
+        check("The tsumo call is voiced", waitUntil(SYNC_TIMEOUT) { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
+        val settled = waitUntil(SETTLEMENT_TIMEOUT) { clientWinSettlements(tableId).any { it.displayConfirmed } }
+        if (!check("The win settlement is confirmed and shown", settled)) return
+
+        val saved = onServer { server -> winSettlements(server, tableId).map(::saveTablePresentation) }
+        if (!check("The win settlement is on the server", saved.isNotEmpty())) return
+        if (!check("The table returns to its room", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest aborts during the win settlement"))) return
+        check("The win settlement is removed with the match", waitUntil(SYNC_TIMEOUT) { onServer { server -> winSettlements(server, tableId).isEmpty() } })
+        checkReloadedTablePresentationsNeverShown(saved, "of an aborted match")
+        checkRoomClear(tableId)
+    }
+
+    /**
+     * 房間清桌（回到房間時的同一個入口）讓桌子的識別碼無效：以目前的識別碼存下一個很久以後才播放的聲音時間線，房間清桌後重新載入，
+     * 移除，客戶端從未把它當成已確認的。
+     *
+     * @param tableId 牌桌識別碼。牌桌是房間。
+     */
+    private suspend fun AutotestContext.checkRoomClear(tableId: Uuid) {
+        val services = AutotestWorldServices.services()
+        val (key, saved) = onServer { server ->
+            val level = server.overworld()
+            val key = services.activeTablePresentations.current(tableId)
+            val position = server.playerList.players.first().position()
+            val template = MahjongSoundTimelineEntity(world = level).apply {
+                moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+                configure(tableId = tableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
+                bindPresentation(key)
+            }
+            key to saveTablePresentation(template)
+        }
+        services.gamePresentationPublisher.clearForRoom(tableId)
+        val invalidated = waitUntil(SYNC_TIMEOUT) { onServer { _ -> !services.activeTablePresentations.isActive(tableId, key) } }
+        check("Clearing the room's table invalidates its presentation key", invalidated)
+        checkReloadedTablePresentationsNeverShown(listOf(saved), "after the room's table was cleared")
+    }
+
+    /**
+     * 從 [baseline] 之後記錄的聲音播放要求。
+     *
+     * @param baseline 之前記錄的數量。
+     * @return 聲音識別碼，依發生順序。
+     */
+    private fun soundsSince(baseline: Int): List<String> = AutotestRuntime.peekSounds().drop(baseline).map(AutotestSoundRequest::soundId)
+
+    /**
+     * 伺服器上桌旁屬於這張牌桌的和牌結算。
+     *
+     * @param server 伺服器。
+     * @param tableId 牌桌識別碼。
+     * @return 和牌結算。
+     */
+    private fun winSettlements(server: MinecraftServer, tableId: Uuid): List<WinSettlementPresentationEntity> = server.overworld()
+        .getEntitiesOfClass(WinSettlementPresentationEntity::class.java, AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS)) { it.managedTableId == tableId }
+
+    /**
+     * 客戶端上這張牌桌的和牌結算。
+     *
+     * @param tableId 牌桌識別碼。
+     * @return 和牌結算。
+     */
+    private fun AutotestContext.clientWinSettlements(tableId: Uuid): List<WinSettlementPresentationEntity> = client.level?.entitiesForRendering()?.filterIsInstance<WinSettlementPresentationEntity>()?.filter { it.managedTableId == tableId }.orEmpty()
+
+    /** 這個步驟中止對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
+    private const val ABORT_REASON_ID = "mahjongcraft:autotest_table_presentations"
+
+    /** 立直後自摸一發的場景。 */
+    private const val SCENARIO_ID = "mahjongcraft:riichi/debug/ippatsu_tsumo"
+
+    /** 動作語音的聲音時間線的生成來源。 */
+    private const val ACTION_SOUND_SOURCE = "game-action-sound"
+
+    /** 牌桌步驟在等待點上的操作名稱。 */
+    private const val TABLE_STEPS_OPERATION = "publishTableSteps"
+
+    /** 已過到期時間、不該播放的聲音。這個步驟的牌桌是日麻對局，不會播放台麻的語音，以下檢查用的聲音都一樣。 */
+    private const val EXPIRED_SOUND_ID = "mahjongcraft:voice.taiwan.ready"
+
+    /** 識別碼已無效、不該播放的聲音。 */
+    private const val STALE_SOUND_ID = "mahjongcraft:voice.taiwan.chi"
+
+    /** 對照用、應該播放的聲音。 */
+    private const val CONTROL_SOUND_ID = "mahjongcraft:voice.taiwan.hu"
+
+    /** 聲音時間線的聲音在排程時間之後仍可播放的遊戲刻數，與聲音時間線相同。 */
+    private const val SOUND_GRACE_TICKS = 20L
+
+    /** 重新追蹤與桌子消失檢查的聲音時間線，播放時間距離目前世界時間的遊戲刻數，遠在檢查結束之後。 */
+    private const val RETRACK_PLAY_TICKS = 2_000L
+
+    /** 重新追蹤檢查的實體離所在區塊靠牌桌那一側邊界的距離。 */
+    private const val RETRACK_INSET = 1.5
+
+    /** 不存在的桌子所在區塊與牌桌區塊的距離，以區塊計，在玩家的載入範圍之外。 */
+    private const val MISSING_TABLE_CHUNK_OFFSET = 64
+
+    /** 找桌旁和牌結算的水平與垂直範圍。 */
+    private const val SEARCH_RADIUS = 16.0
+
+    /** 等伺服器處理與用戶端收到變化的最長時間。 */
+    private val SYNC_TIMEOUT = 10.seconds
+
+    /** 等位置驗證確認桌子消失的最長時間。 */
+    private val MISSING_TABLE_TIMEOUT = 30.seconds
+
+    /** 等場景載入結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
+    private val LOAD_TIMEOUT = 3.minutes
+
+    /** 自摸後等和牌結算出現的最長時間。 */
+    private val SETTLEMENT_TIMEOUT = 60.seconds
+}

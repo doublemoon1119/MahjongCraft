@@ -26,7 +26,7 @@ class MahjongDiceEntityRenderer(
     /** 共用 Vanilla item renderer，避免建立另一套 cube model loader。 */
     private val itemRenderer = context.itemRenderer
 
-    /** 依 entity yaw 與點數姿態旋轉模型，並讓骰子底面貼齊 entity 位置。 */
+    /** 依 entity yaw 與點數姿態旋轉模型，並讓骰子底面貼齊 entity 位置。伺服器尚未確認的遊戲管理骰子不繪製。 */
     override fun render(
         entity: MahjongDiceEntity,
         yaw: Float,
@@ -35,6 +35,7 @@ class MahjongDiceEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
+        if (!entity.displayable) return
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         // 沿用 vanilla Entity.isInvisible 當作「擲骰動畫尚未輪到、先隱形等待」的開關（骰子現在一
         // 生成就存在於世界，等 MahjongDiceEntity.startRoll 排定的動畫佇列 Wait step 到期才解除隱形，

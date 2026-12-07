@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -80,6 +82,22 @@ class OrphanedTableCleanupServiceTest {
         assertNotNull(fixture.gameRepository.getTableState(fixture.tableId))
         assertEquals(fixture.tableId, fixture.memberships.getVenueId(player.id))
         assertNotNull(fixture.locations.get(fixture.tableId))
+    }
+
+    /** 位置刪除時還清這張桌子欠的桌面物件重擺；保留位置時債務也保留。 */
+    @Test
+    fun `test removing the location settles the table prop restore debt`() = runTest {
+        val kept = Fixture(OrphanedTablePolicy.KEEP_AND_WARN)
+        kept.gameRepository.setTableState(FakeTableStateFactory.create(id = kept.tableId))
+        kept.restoreDebts.owe(kept.tableId)
+        val removed = Fixture(OrphanedTablePolicy.REMOVE_ALL)
+        removed.restoreDebts.owe(removed.tableId)
+
+        assertEquals(OrphanedTableCleanupResult.RETAINED, kept.service.cleanupMissing(kept.entry))
+        assertEquals(OrphanedTableCleanupResult.REMOVED_LOCATION, removed.service.cleanupMissing(removed.entry))
+
+        assertTrue(kept.restoreDebts.hasDebt())
+        assertFalse(removed.restoreDebts.hasDebt())
     }
 
     /** REMOVE_WAITING_ROOM 不得移除進行中的 Game。 */
@@ -420,6 +438,9 @@ class OrphanedTableCleanupServiceTest {
         /** 初始位置索引項目。 */
         val entry: TableLocationEntry = locations.put(tableId, location)
 
+        /** 欠桌面物件重擺的桌子。 */
+        val restoreDebts = TablePropRestoreDebts()
+
         /** 受測清理服務。 */
         val service = OrphanedTableCleanupService(
             store = store,
@@ -427,6 +448,7 @@ class OrphanedTableCleanupServiceTest {
             locations = locations,
             configState = configState,
             removalNotifier = removalNotifier,
+            restoreDebts = restoreDebts,
         )
 
         /** 已提交交易的事實通知。 */

@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.sce
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
 import kotlin.uuid.Uuid
@@ -30,19 +30,30 @@ class DebugGameScenarioPresentationPublisher(
     fun publish(result: DebugGameScenarioResult) {
         val game = result.game
         val state = game.tableState
-        val revealedTileIds = moduleRegistry.getModule(state.config).publicFaceUpWallTileIds(state, componentRegistry)
+        val wall = result.openingWall()
+        val reservedWallTileIds = if (wall == null) emptySet() else state.reservedWallTiles.mapTo(mutableSetOf()) { tile -> tile.id }
+        val revealedTileIds = if (wall == null) {
+            emptySet()
+        } else {
+            moduleRegistry.getModule(state.config).publicFaceUpWallTileIds(state, componentRegistry)
+        }
         publisher.clearPlayerTiles(game.id, game.matchId, game.openingGeneration)
         when (val presentation = result.presentation) {
-            DebugGameScenarioPresentation.StaticWall -> publishStaticTable(result, revealedTileIds)
+            DebugGameScenarioPresentation.StaticWall -> publishStaticTable(
+                result = result,
+                wall = wall,
+                reservedWallTileIds = reservedWallTileIds,
+                revealedTileIds = revealedTileIds,
+            )
             is DebugGameScenarioPresentation.InitialRound -> {
                 publisher.publishWallStructure(
                     gameId = game.id,
                     matchId = game.matchId,
                     openingGeneration = game.openingGeneration,
-                    assemblyStructure = result.wallStructure,
-                    layout = result.wallLayout ?: TileWallPhysicalLayout(emptyMap()),
+                    roundSerial = state.roundSerial,
+                    wall = wall,
                     dealerSeatIndex = state.dealerIndex,
-                    reservedWallTileIds = state.reservedWallTiles.mapTo(mutableSetOf()) { tile -> tile.id },
+                    reservedWallTileIds = reservedWallTileIds,
                     openingDiceCounts = listOfNotNull(presentation.diceRoll?.values?.size),
                     isNewOpening = true,
                     revealedTileIds = revealedTileIds,
@@ -52,6 +63,7 @@ class DebugGameScenarioPresentationPublisher(
                         gameId = game.id,
                         matchId = game.matchId,
                         openingGeneration = game.openingGeneration,
+                        roundSerial = state.roundSerial,
                         rolls = listOf(OpeningDiceRoll(0, state.players[state.dealerIndex].id, dice)),
                     )
                 }
@@ -74,19 +86,26 @@ class DebugGameScenarioPresentationPublisher(
      * 直接重建可操作情境的目前牌牆、手牌、副露、牌河與桌上物件。
      *
      * @param result 已驗證的情境資料。
-     * @param revealedTileIds 規則要求公開的牌張識別碼。
+     * @param wall 情境的實體牌牆。沒有實體牌牆時為 null。
+     * @param reservedWallTileIds [wall] 之中屬於規則保留區的牌張識別碼。沒有實體牌牆時為空集合。
+     * @param revealedTileIds [reservedWallTileIds] 之中規則要求公開的牌張識別碼。
      */
-    private fun publishStaticTable(result: DebugGameScenarioResult, revealedTileIds: Set<Uuid>) {
+    private fun publishStaticTable(
+        result: DebugGameScenarioResult,
+        wall: OpeningWallStructure?,
+        reservedWallTileIds: Set<Uuid>,
+        revealedTileIds: Set<Uuid>,
+    ) {
         val game = result.game
         val state = game.tableState
         publisher.publishWallStructure(
             gameId = game.id,
             matchId = game.matchId,
             openingGeneration = game.openingGeneration,
-            assemblyStructure = result.wallStructure,
-            layout = result.wallLayout ?: TileWallPhysicalLayout(emptyMap()),
+            roundSerial = state.roundSerial,
+            wall = wall,
             dealerSeatIndex = state.dealerIndex,
-            reservedWallTileIds = state.reservedWallTiles.mapTo(mutableSetOf()) { tile -> tile.id },
+            reservedWallTileIds = reservedWallTileIds,
             openingDiceCounts = emptyList(),
             isNewOpening = false,
             revealedTileIds = revealedTileIds,
@@ -99,4 +118,13 @@ class DebugGameScenarioPresentationPublisher(
             steps = listOf(TableStep(state, emptyList())),
         )
     }
+
+    /**
+     * 情境的實體牌牆。情境沒有牌牆布局或布局為空時為 null。
+     *
+     * @return 組裝格位與最終布局；沒有實體牌牆時為 null。
+     */
+    private fun DebugGameScenarioResult.openingWall(): OpeningWallStructure? = wallLayout
+        ?.takeIf { layout -> layout.placements.isNotEmpty() }
+        ?.let { layout -> OpeningWallStructure(assemblyStructure = wallStructure, layout = layout) }
 }

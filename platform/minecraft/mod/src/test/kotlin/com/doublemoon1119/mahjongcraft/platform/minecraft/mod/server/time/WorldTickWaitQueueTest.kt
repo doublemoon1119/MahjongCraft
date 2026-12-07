@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** 驗證世界 tick 等待佇列不依賴真實時間或 Minecraft 世界。 */
 class WorldTickWaitQueueTest {
@@ -13,7 +14,7 @@ class WorldTickWaitQueueTest {
         queue.register("world", 10, { results += "ready" }, { results += "cancelled" })
 
         val ready = queue.pollReady("world", 10)
-        queue.cancel("world").forEach { it() }
+        queue.close().forEach { it() }
         queue.pollReady("world", 11).forEach { it() }
         ready.forEach { it() }
 
@@ -27,8 +28,8 @@ class WorldTickWaitQueueTest {
         var readyCount = 0
         val callback = { readyCount += 1 }
         val cancel = {}
-        val first = queue.register("world", 10, callback, cancel)
-        val second = queue.register("world", 10, callback, cancel)
+        val first = checkNotNull(queue.register("world", 10, callback, cancel))
+        val second = checkNotNull(queue.register("world", 10, callback, cancel))
 
         second.dispose()
         first.dispose()
@@ -52,17 +53,20 @@ class WorldTickWaitQueueTest {
         assertEquals(listOf("ready", "later"), completed)
     }
 
-    /** 取消不會執行完成回呼，且只影響指定世界。 */
+    /** 關閉取出每個世界的等待並只執行取消回呼；之後的登記被拒絕，也不執行任何回呼。 */
     @Test
-    fun `cancels waits for one world`() {
+    fun `close cancels every wait and refuses later registrations`() {
         val queue = WorldTickWaitQueue<String>()
         val completed = mutableListOf<String>()
         queue.register("overworld", 10, { completed += "ready" }, { completed += "cancelled" })
         queue.register("nether", 10, { completed += "nether-ready" }, { completed += "nether-cancelled" })
 
-        queue.cancel("overworld").forEach { it() }
-        queue.pollReady("nether", 10).forEach { it() }
+        queue.close().forEach { it() }
+        val late = queue.register("overworld", 20, { completed += "late-ready" }, { completed += "late-cancelled" })
+        queue.pollReady("overworld", 20).forEach { it() }
+        queue.close().forEach { it() }
 
-        assertEquals(listOf("cancelled", "nether-ready"), completed)
+        assertEquals(listOf("cancelled", "nether-cancelled"), completed)
+        assertNull(late)
     }
 }

@@ -47,6 +47,13 @@ abstract class AnimatedMahjongEntity<C>(
         get() = queue.isNotEmpty()
 
     /**
+     * 佇列中還沒播放的聲音最晚的到期時間。
+     *
+     * @return 最晚的到期時間（含當 tick）。佇列沒有聲音時為 null。
+     */
+    protected fun latestQueuedSoundExpiry(): Long? = queue.filterIsInstance<AnimationStep.PlaySound>().maxOfOrNull { it.expiresAtGameTime }
+
+    /**
      * 查詢佇列尾端的自訂狀態，供附加動畫時確認其起始狀態。
      *
      * @param currentState 尚未排定自訂狀態時採用的目前值。

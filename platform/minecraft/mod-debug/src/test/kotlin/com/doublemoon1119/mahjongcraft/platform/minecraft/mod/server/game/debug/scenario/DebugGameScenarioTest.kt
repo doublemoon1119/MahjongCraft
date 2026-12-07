@@ -447,6 +447,29 @@ class DebugGameScenarioTest {
         assertEquals(DebugGameScenarioPresentation.StaticWall, kan.presentation)
     }
 
+    /** 不砌牌牆的開局與可操作情境都發布沒有實體牌牆的牌牆步驟，保留區與公開牌都是空集合。 */
+    @Test
+    fun `washizu scenarios publish a wall step without a physical wall`() {
+        val fixture = createFixture(RiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0))
+        val registry = DebugGameScenarioRegistry()
+        val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
+
+        for ((id, isNewOpening) in listOf("mahjongcraft:riichi/debug/washizu_opening" to true, "mahjongcraft:riichi/debug/before_ankan_1" to false)) {
+            val result = requireNotNull(registry.get(id)).build(fixture.context)
+            assertTrue(result.game.tableState.reservedWallTiles.isNotEmpty(), "$id keeps logical reserved tiles")
+            val publisher = FakeGamePresentationPublisher()
+
+            DebugGameScenarioPresentationPublisher(publisher, fixture.moduleRegistry, componentRegistry).publish(result)
+
+            val gameId = result.game.id
+            val wallContext = assertNotNull(publisher.getPublishedWallStructureContext(gameId), id)
+            assertNull(publisher.getPublishedWallStructure(gameId), id)
+            assertEquals(isNewOpening, wallContext.isNewOpening, id)
+            assertEquals(emptySet(), wallContext.reservedWallTileIds, id)
+            assertEquals(emptySet(), wallContext.revealedTileIds, id)
+        }
+    }
+
     /**
      * 建立測試所需的正式日麻遊戲、module registry 與 validator。
      *

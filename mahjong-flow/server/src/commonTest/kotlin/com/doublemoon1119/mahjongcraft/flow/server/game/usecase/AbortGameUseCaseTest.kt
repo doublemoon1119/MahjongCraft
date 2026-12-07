@@ -701,9 +701,9 @@ class AbortGameUseCaseTest {
         assertEquals(listOf(untouched.id), fixtures.diagnostics.abortedMatches.map { it.gameId })
     }
 
-    /** 提交後、額外收尾前場地已開始新場次時，略過額外清理與清桌，不清掉新場次。 */
+    /** 提交後、額外收尾前場地已開始新場次時，額外收尾照常呼叫（只清中止那一場的東西），清桌略過，不清掉新場次。 */
     @Test
-    fun `a new match after the commit skips the venue cleanup`() = runTest {
+    fun `a new match after the commit still runs the abort effects but skips clearing the table`() = runTest {
         var effectCalls = 0
         var reopened: Game? = null
         lateinit var fixtures: Fixtures
@@ -718,7 +718,7 @@ class AbortGameUseCaseTest {
 
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
-        assertEquals(0, effectCalls)
+        assertEquals(1, effectCalls)
         assertEquals(reopened, fixtures.store.getGame(game.id))
         assertEquals(0, fixtures.presentation.getRoomClearCount(game.id))
         assertEquals(1, fixtures.diagnostics.abortedMatches.size)

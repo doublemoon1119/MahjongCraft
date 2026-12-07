@@ -1,11 +1,17 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 /**
  * 依序觸發和牌、結算等演出的 debug 預覽並截圖。
@@ -13,6 +19,8 @@ import kotlin.time.Duration.Companion.seconds
  * - 播到固定的畫面時，從上方對準預覽截圖。
  * - 等每個預覽播完、清掉自己的實體後，才觸發下一個。
  * - 預覽不屬於任何牌局，在還沒有牌局的世界中執行，所以世界中本 mod 的實體只會因為預覽而增減。
+ * - 預覽的結算面板、和牌展示與特效第一次出現在客戶端時就已確認。截圖後檢查它們的存檔資料，見 [checkReloadedPresentations]；
+ *   預覽播完後再載入同一份資料，已過結束時間，第一次 tick 就移除，客戶端從未把它當成已確認的。
  */
 internal object AutotestPresentationsStep : AutotestStep {
     override val id: String = "presentations"
@@ -34,15 +42,76 @@ internal object AutotestPresentationsStep : AutotestStep {
         if (!context.runCheckedCommand(presentation.command)) return false
         val spawned = context.waitUntil(SPAWN_TIMEOUT) { (context.modEntityPositions().keys - before).isNotEmpty() }
         if (!context.check("Presentation ${presentation.name} spawns its entities", spawned)) return false
+        val firstSeen = mutableMapOf<UUID, Boolean>()
+        val paired = context.waitUntil(SPAWN_TIMEOUT) {
+            val serverIds = context.newTablePresentationIds(before)
+            serverIds.forEach { id -> context.clientTablePresentation(id)?.let { entity -> firstSeen.getOrPut(id) { entity.displayConfirmed } } }
+            serverIds.isNotEmpty() && firstSeen.keys.containsAll(serverIds)
+        }
+        if (!context.check("Presentation ${presentation.name} pairs its table presentations with the client", paired, "${firstSeen.size} seen")) return false
+        val hidden = firstSeen.filterValues { confirmed -> !confirmed }.keys
+        context.check("Presentation ${presentation.name} is confirmed when the client first sees it", hidden.isEmpty(), "${hidden.size} of ${firstSeen.size} unconfirmed")
         context.waitTicks(presentation.captureTicks)
         val positions = context.modEntityPositions().filterKeys { it !in before }.values
         if (!context.check("Presentation ${presentation.name} is still showing at the capture time", positions.isNotEmpty())) return false
         // 預覽依玩家的位置擺放，鏡頭對準預覽實體範圍的中心。
         val center = Vec3(positions.map { it.x }.average(), positions.minOf { it.y }, positions.map { it.z }.average())
         context.overheadScreenshot("presentation-${presentation.name}", center)
+        val saved = context.checkReloadedPresentations(presentation, before)
         val finished = context.waitUntil(FINISH_TIMEOUT) { (context.modEntityPositions().keys - before).isEmpty() }
-        return context.check("Presentation ${presentation.name} finishes and removes its entities", finished)
+        if (!context.check("Presentation ${presentation.name} finishes and removes its entities", finished)) return false
+        saved?.let { context.checkReloadedTablePresentationsNeverShown(it, "of ${presentation.name} past their end") }
+        return true
     }
+
+    /**
+     * 預覽仍在播放時，它的一次性桌上表演經過存檔再載入（換新的識別碼）：
+     *
+     * - 預覽的表演識別碼仍有效：載入的複本確認並顯示，與原本的實體一起播到結束時間後移除。
+     * - 存檔中的識別碼換成別的：第一次 tick 就移除，客戶端從未把它當成已確認的。
+     *
+     * 存下的資料留給預覽播完後再載入一次，那時已過結束時間，見 [runPresentation]。
+     *
+     * @param presentation 預覽。
+     * @param before 觸發預覽之前本 mod 的實體。
+     * @return 存下的資料。預覽沒有一次性桌上表演時為 null。
+     */
+    private suspend fun AutotestContext.checkReloadedPresentations(presentation: Presentation, before: Set<UUID>): List<SavedTablePresentation>? {
+        val name = presentation.name
+        val saved = onServer { server -> newTablePresentations(server, before).map(::saveTablePresentation) }
+        if (!check("Presentation $name has table presentations to reload", saved.isNotEmpty())) return null
+        val copies = onServer { server -> reloadTablePresentations(server, saved) }
+        val shown = waitUntil(SPAWN_TIMEOUT) { copies.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
+        check("Reloaded table presentations of $name are confirmed while their key is current", shown)
+        checkReloadedTablePresentationsNeverShown(saved.map { it.withKey(Uuid.random()) }, "of $name with another key")
+        return saved
+    }
+
+    /**
+     * 伺服器上觸發預覽之後才出現的一次性桌上表演實體。在伺服器執行緒呼叫。
+     *
+     * @param server 伺服器。
+     * @param before 觸發預覽之前本 mod 的實體。
+     * @return 實體。
+     */
+    private fun newTablePresentations(server: MinecraftServer, before: Set<UUID>): List<TablePresentationEntity> = server.allLevels.flatMap { level -> level.allEntities.filterIsInstance<TablePresentationEntity>().filter { it.uuid !in before } }
+
+    /**
+     * 伺服器上觸發預覽之後才出現的一次性桌上表演實體識別碼。在伺服器執行緒呼叫。
+     *
+     * @param server 伺服器。
+     * @param before 觸發預覽之前本 mod 的實體。
+     * @return 實體識別碼。
+     */
+    private fun newTablePresentationIds(server: MinecraftServer, before: Set<UUID>): Set<UUID> = newTablePresentations(server, before).map(TablePresentationEntity::getUUID).toSet()
+
+    /**
+     * 伺服器上觸發預覽之後才出現的一次性桌上表演實體識別碼。
+     *
+     * @param before 觸發預覽之前本 mod 的實體。
+     * @return 實體識別碼。
+     */
+    private suspend fun AutotestContext.newTablePresentationIds(before: Set<UUID>): Set<UUID> = onServer { server -> newTablePresentationIds(server, before) }
 
     /**
      * 伺服器上本 mod 所有實體的位置。

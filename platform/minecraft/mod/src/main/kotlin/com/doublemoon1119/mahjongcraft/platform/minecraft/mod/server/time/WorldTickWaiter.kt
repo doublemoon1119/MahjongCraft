@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import net.minecraft.server.MinecraftServer
@@ -11,7 +12,7 @@ import kotlin.coroutines.resume
  * 依指定世界的實際遊戲 tick 等待，不把 tick 換算成真實毫秒，也不依賴背景計時器。
  *
  * 每次伺服器 tick 都重新讀取目標世界的 [ServerLevel.getGameTime]。伺服器落後、世界暫停或切換時，等待
- * 不會誤提前。伺服器停止時所有等待中的協程會被取消。
+ * 不會誤提前。伺服器停止時所有等待中的協程會被取消，之後新的等待也立即取消。
  */
 class WorldTickWaiter {
     /** 尚待指定世界時間到達的等待項目。 */
@@ -24,7 +25,7 @@ class WorldTickWaiter {
      */
     fun registerEvents(events: ServerEvents) {
         events.onServerTickEnd(::onEndServerTick)
-        events.onServerStopping(::onServerStopping)
+        events.onServerStopping { stop() }
     }
 
     /**
@@ -34,6 +35,7 @@ class WorldTickWaiter {
      *
      * @param world 要觀察遊戲時間的世界。
      * @param targetWorldTime 要到達的絕對世界 tick。
+     * @throws CancellationException 伺服器已開始停止。
      */
     suspend fun await(world: ServerLevel, targetWorldTime: Long) {
         check(world.server.isSameThread) { "World tick waits must be registered on the server thread" }
@@ -43,13 +45,13 @@ class WorldTickWaiter {
                 key = world,
                 targetTick = targetWorldTime,
                 onReady = { if (continuation.isActive) continuation.resume(Unit) },
-                onCancelled = {
-                    if (continuation.isActive) {
-                        continuation.cancel(CancellationException("Minecraft server is stopping"))
-                    }
-                },
+                onCancelled = { cancelStopping(continuation) },
             )
-            continuation.invokeOnCancellation { handle.dispose() }
+            if (handle == null) {
+                cancelStopping(continuation)
+            } else {
+                continuation.invokeOnCancellation { handle.dispose() }
+            }
         }
     }
 
@@ -65,13 +67,18 @@ class WorldTickWaiter {
     }
 
     /**
-     * 停止指定伺服器各世界的等待，不交付尚未到期的完成回呼。
-     *
-     * @param server 正在關閉的伺服器。
+     * 伺服器停止時取消全部等待並不再接受新的等待，不交付尚未到期的完成回呼。
      */
-    private fun onServerStopping(server: MinecraftServer) {
-        server.allLevels.forEach { world ->
-            pending.cancel(world).forEach { cancel -> cancel() }
-        }
+    private fun stop() {
+        pending.close().forEach { cancel -> cancel() }
+    }
+
+    /**
+     * 以伺服器停止為原因取消一筆等待。
+     *
+     * @param continuation 等待中的協程。
+     */
+    private fun cancelStopping(continuation: CancellableContinuation<Unit>) {
+        if (continuation.isActive) continuation.cancel(CancellationException("Minecraft server is stopping"))
     }
 }

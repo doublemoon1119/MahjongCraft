@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
@@ -15,13 +16,16 @@ import kotlin.uuid.Uuid
 /**
  * 一次正式擲骰的聚合結果舞台。client 依絕對時間與最終點數繪製 3D 結果面板。
  *
+ * - 屬於一次投擲（[ServerConfirmedDisplayEntity]），伺服器確認那次投擲仍有效才顯示，否則移除。
+ *
  * @param type Minecraft entity 類型。
  * @param world 實體所屬世界。
  */
 class DiceRollPresentationEntity(
     type: EntityType<out DiceRollPresentationEntity> = ModEntities.diceRollPresentation,
     world: Level,
-) : MahjongEntity(type, world) {
+) : MahjongEntity(type, world),
+    ServerConfirmedDisplayEntity {
     /** 所屬麻將桌。未完成設定或資料損壞時為 `null`。 */
     val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
@@ -38,6 +42,13 @@ class DiceRollPresentationEntity(
     val endGameTime: Long
         get() = entityData[END_GAME_TIME]
 
+    /** 伺服器已確認所屬投擲仍有效。不寫入存檔，載入後為 false。 */
+    val displayConfirmed: Boolean
+        get() = entityData[DISPLAY_CONFIRMED]
+
+    /** 所屬投擲（伺服器端）。未完成設定或資料損壞時為 null。 */
+    private var rollKey: Uuid? = null
+
     init {
         setNoGravity(true)
     }
@@ -46,12 +57,14 @@ class DiceRollPresentationEntity(
      * 生成前設定完整且不可變的擲骰結果時間線。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls] 登記。
      * @param points 依投擲順序排列的骰子點數。
      * @param revealGameTime 最後一顆骰子停穩並開始揭示結果的絕對遊戲時間。
      * @param endGameTime 結果面板與桌面骰子共同結束的絕對遊戲時間。
      */
     fun configure(
         tableId: Uuid,
+        rollKey: Uuid,
         points: List<Int>,
         revealGameTime: Long,
         endGameTime: Long,
@@ -62,10 +75,21 @@ class DiceRollPresentationEntity(
         require(endGameTime - revealGameTime == DiceRollAnimationSpec.EXTRA_VIEWING_TICKS.toLong()) {
             "Dice result duration must match the shared presentation duration"
         }
+        this.rollKey = rollKey
         entityData.set(TABLE_ID, tableId.toString())
         entityData.set(POINTS, points.joinToString(","))
         entityData.set(REVEAL_GAME_TIME, revealGameTime)
         entityData.set(END_GAME_TIME, endGameTime)
+    }
+
+    /** 生成時由呈現者確認：呼叫者剛登記這次投擲。 */
+    fun confirmDisplay() {
+        check(!level().isClientSide) { "Dice roll presentation must be confirmed by the server" }
+        entityData.set(DISPLAY_CONFIRMED, true)
+    }
+
+    override fun resetDisplayConfirmation() {
+        entityData.set(DISPLAY_CONFIRMED, false)
     }
 
     /**
@@ -94,14 +118,25 @@ class DiceRollPresentationEntity(
         z + WIDTH / 2.0,
     )
 
-    /** 非法或到期的舞台由伺服器自行清除。 */
+    /**
+     * 伺服器每個 tick 先檢查舞台：
+     * - 資料不合法：移除。
+     * - 依 [DiceRollDisplay.verdict] 以 [endGameTime] 為截止時間確認所屬投擲：仍有效時確認，已無效或已到截止時間時移除，
+     *   世界執行期間的服務無法取得時不確認、等之後的 tick。
+     */
     override fun tick() {
-        super.tick()
-        if (level().isClientSide) return
+        if (level().isClientSide) return super.tick()
+        val level = level() as ServerLevel
         val valid = managedTableId != null &&
             points.size in SUPPORTED_DICE_COUNTS &&
             endGameTime - revealGameTime == DiceRollAnimationSpec.EXTRA_VIEWING_TICKS.toLong()
-        if (!valid || level().gameTime >= endGameTime) discard()
+        val verdict = if (valid) DiceRollDisplay.verdict(rollKey, endGameTime, level.gameTime, DiceRollDisplay.activeRolls(level)) else DisplayVerdict.Discard
+        when (verdict) {
+            DisplayVerdict.Confirm -> if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
+            DisplayVerdict.Discard -> return discard()
+            DisplayVerdict.Wait -> return
+        }
+        super.tick()
     }
 
     /** 初始化 client/server 同步欄位。 */
@@ -110,18 +145,22 @@ class DiceRollPresentationEntity(
         data.define(POINTS, "")
         data.define(REVEAL_GAME_TIME, 0L)
         data.define(END_GAME_TIME, 0L)
+        data.define(DISPLAY_CONFIRMED, false)
     }
 
-    /** 從世界存檔還原完整擲骰結果時間線。 */
+    /** 從世界存檔還原完整擲骰結果時間線與所屬投擲。確認不寫入存檔，載入後為未確認。 */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
+        rollKey = DiceRollDisplay.readRollKey(nbt)
+        entityData.set(DISPLAY_CONFIRMED, false)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
         entityData.set(POINTS, nbt.getString(NBT_KEY_POINTS))
         entityData.set(REVEAL_GAME_TIME, nbt.getLong(NBT_KEY_REVEAL_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
     }
 
-    /** 將完整擲骰結果時間線寫入世界存檔。 */
+    /** 將完整擲骰結果時間線與所屬投擲寫入世界存檔。 */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
+        DiceRollDisplay.writeRollKey(nbt, rollKey)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putString(NBT_KEY_POINTS, entityData[POINTS])
         nbt.putLong(NBT_KEY_REVEAL_GAME_TIME, revealGameTime)
@@ -170,6 +209,10 @@ class DiceRollPresentationEntity(
         /** 同步揭示時間。 */
         private val REVEAL_GAME_TIME: EntityDataAccessor<Long> =
             SynchedEntityData.defineId(DiceRollPresentationEntity::class.java, EntityDataSerializers.LONG)
+
+        /** 同步伺服器是否已確認所屬投擲。 */
+        private val DISPLAY_CONFIRMED: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(DiceRollPresentationEntity::class.java, EntityDataSerializers.BOOLEAN)
 
         /** 同步結束時間。 */
         private val END_GAME_TIME: EntityDataAccessor<Long> =

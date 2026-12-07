@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.historyRecordingPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAwareDrain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataLoadCause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
@@ -70,13 +72,14 @@ class WorldRuntimeLifecycle(
     private val holder: WorldRuntimeHolder = koin.get()
 
     /**
-     * 向載入器註冊建立執行環境的回呼、事件路由與封包路由。
+     * 向載入器註冊建立執行環境的回呼、事件路由、封包路由，以及需要伺服器確認的實體在停止追蹤時的確認重設（[ServerConfirmedDisplay]）。
      *
      * @param events 載入器的伺服器事件。
      */
     fun install(events: ServerEvents) {
         events.onServerAboutToStart(::open)
         koin.get<WorldEventRouter>().install(events)
+        ServerConfirmedDisplay.installTrackingReset(events)
         WorldPacketRoutes.install(koin.get<NetworkJson>(), holder)
     }
 
@@ -147,6 +150,9 @@ class WorldRuntimeLifecycle(
         )
         val services = scope.get<WorldEntryServices>()
         registerServiceCompensations(services, resources)
+        val presentationQueue = services.presentationQueue
+        resources.registerFence("retire presentation queue") { presentationQueue.dispose(clearSession = false) }
+        resources.registerCompensation("retire presentation queue") { presentationQueue.dispose(clearSession = false) }
         val runtime = WorldRuntime(server = server, services = services, resources = resources)
         onCreated(runtime)
         registerWorldEvents(runtime)
@@ -200,6 +206,7 @@ class WorldRuntimeLifecycle(
         services.decisionTimerScheduler.registerEvents(worldEvents)
         services.tickClock.registerEvents(worldEvents)
         services.tickWaiter.registerEvents(worldEvents)
+        worldEvents.onServerTickEnd { server -> services.presentationQueue.onTickEnd(server) }
         services.winCelebrationEffects.registerEvents(worldEvents)
         services.tileCollisionService.registerEvents(worldEvents)
         services.observerReplication.registerEvents(worldEvents)
@@ -266,6 +273,7 @@ class WorldRuntimeLifecycle(
         services.playerIdentityStore.refresh()
         services.appScope.startSession()
         services.backgroundScope.startSession()
+        services.presentationQueue.startSession(server)
         if (mahjongAvailable) {
             services.advanceManager.startSession()
             services.observerReplication.startSession()
@@ -289,18 +297,31 @@ class WorldRuntimeLifecycle(
      * - 每一步對沒有開始 session 或沒有接上的服務不做事或冪等，因此沒收到 started 的存檔也能安全執行。
      * - 組裝時附加的關服步驟在本體收尾之前、以自己的時限執行，最後步驟排在本體的最後步驟之前；主執行緒派送器沒有綁定伺服器
      *   時不執行。
+     * - 呈現佇列：
+     *   - 附加步驟那一組最後先等佇列閒置，讓開局等已排入的呈現正常播完；
+     *   - 同步停止時關閉佇列，等待期間的抽取同時處理佇列自己的工作與結算；
+     *   - 權威狀態的一般步驟之後，另一組以自己的時限等已認領的工作結算；
+     *   - 之後不論前面是否逾時都處置佇列並清除呈現狀態，再執行最後步驟。
      *
      * @param runtime 要停止的存檔執行環境。
      */
     private fun stopWorld(runtime: WorldRuntime) {
         val services = runtime.services
         val serverThread = services.dispatchers.main
-        val stopRunner = ServerStopRunner(mainDispatcher = serverThread, drain = serverThread)
+        val presentationQueue = services.presentationQueue
+        val stopRunner = ServerStopRunner(mainDispatcher = serverThread, drain = PresentationAwareDrain(serverThread, presentationQueue))
         val historyWriter = services.historyWriter
         val failures = WorldFailures()
         val serverBound = services.serverHolder.current() != null
         val extensionFinalSteps = if (serverBound) runtime.stopSteps.final else emptyList()
-        if (serverBound) failures.attempt { stopRunner.runReporting(steps = runtime.stopSteps.ordinary, onWaitFailure = failures::add) }
+        if (serverBound) {
+            failures.attempt {
+                stopRunner.runReporting(
+                    steps = runtime.stopSteps.ordinary + StopStep("drain presentation queue") { presentationQueue.awaitIdle() },
+                    onWaitFailure = failures::add,
+                )
+            }
+        }
         failures.attempt { services.characterSnapshots.clear() }
         failures.attempt { services.seatedParticipants.stopSession() }
         failures.attempt { services.participantPresence.stopSession() }
@@ -310,6 +331,8 @@ class WorldRuntimeLifecycle(
         failures.attempt { services.tableSpaceObstruction.stopSession() }
         // 不再開始新的自動推進，並直接捨棄不需要等待的背景工作（狀態訂閱、呈現、斷線倒數、歷史查詢）。
         failures.attempt { services.advanceManager.stopSession() }
+        // 呈現佇列先關閉：不再接受加入，排隊中的項目改為結算，已認領的工作被取消，之後由收尾等待結算。
+        failures.attempt { presentationQueue.close() }
         failures.attempt { services.backgroundScope.cancel() }
         // 收尾以主執行緒協程執行，等待期間主執行緒持續處理排入的工作：在途協程能完成，被取消的協程也能
         // 回到主執行緒釋放持有的鎖。超過時限時記錄停在哪一步並繼續關服。
@@ -326,12 +349,24 @@ class WorldRuntimeLifecycle(
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
                     StopStep("detach table locations") { services.tableLocationPersistence.detach() },
                     StopStep("stop lobby info") { services.lobbyInfoLifecycle.stopSession() },
-                    StopStep("clear presentation busy state") { services.presentationBusyTracker.clearAll() },
-                    StopStep("clear opening presentation operations") { services.openingPresentationOperations.clearAll() },
-                    StopStep("clear opening presentation state") { services.gamePresentationPublisher.clearOpeningSession() },
                     StopStep("settle decision timers") { services.decisionTimerManager.settleAll() },
                     StopStep("detach history writer") { historyWriter.detach() },
                 ),
+            )
+        }
+        // 呈現佇列已關閉，只等已認領的工作結算。自己一組、自己的時限，卡住時不影響權威狀態的收尾。
+        failures.attempt {
+            stopRunner.runReporting(
+                onWaitFailure = failures::add,
+                steps = listOf(StopStep("settle presentation queue") { presentationQueue.awaitClaimedSettled() }),
+            )
+        }
+        // 前一組逾時也一定執行：退休佇列並清除呈現狀態，與發布已處置在同一個處置交易內。
+        failures.attempt { presentationQueue.dispose(clearSession = true) }
+        failures.attempt {
+            stopRunner.runReporting(
+                onWaitFailure = failures::add,
+                steps = emptyList(),
                 // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
                 // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
                 finalSteps = extensionFinalSteps + listOf(

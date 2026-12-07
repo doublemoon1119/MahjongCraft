@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MatchSettle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
@@ -35,6 +36,7 @@ class MatchSettlementPresentationScheduler(
      *
      * @param world 生成舞台的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param placement 舞台的世界位置與朝向。
      * @param earliestStartGameTime 舞台可開始的最早絕對 game time。
@@ -44,6 +46,7 @@ class MatchSettlementPresentationScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        presentationKey: Uuid,
         controllerPos: BlockPos,
         placement: MahjongTileWallPlacement,
         earliestStartGameTime: Long,
@@ -67,6 +70,7 @@ class MatchSettlementPresentationScheduler(
             )
         }
         val stage = MatchSettlementPresentationEntity(world = world).apply {
+            bindPresentation(presentationKey)
             configure(tableId, startGameTime, snapshots, template)
             moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
         }

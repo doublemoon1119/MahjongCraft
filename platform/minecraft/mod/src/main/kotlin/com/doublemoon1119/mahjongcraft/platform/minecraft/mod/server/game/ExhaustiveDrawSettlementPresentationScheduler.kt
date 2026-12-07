@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
@@ -37,6 +38,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
      *
      * @param world 生成舞台與查找牌 entity 的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param tableFacing 牌桌朝向。
      * @param placement 舞台的世界位置與朝向。
@@ -49,6 +51,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        presentationKey: Uuid,
         controllerPos: BlockPos,
         tableFacing: MahjongTableFacing,
         placement: MahjongTileWallPlacement,
@@ -76,6 +79,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
             )
         }
         val stage = ExhaustiveDrawSettlementPresentationEntity(world = world).apply {
+            bindPresentation(presentationKey)
             configure(
                 tableId = tableId,
                 startGameTime = startGameTime,

@@ -8,8 +8,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import kotlin.uuid.Uuid
 
@@ -19,12 +17,15 @@ import kotlin.uuid.Uuid
  * - 此介面提供呈現所需的桌況步驟、牌牆布局、已提交的擲骰結果與各種結算內容。
  * - 實作必須是 best-effort。沒有平台實作、該對局不支援呈現，或呈現本身失敗時都不得拋例外，
  *   呼叫端的權威狀態變更不受影響。
- * - 新局呈現依序發布牌牆、完整擲骰記錄，最後發布初次發牌。初次發牌的呈現也包含這一局的桌上物件、局況與玩家資訊。
+ * - 新局呈現依序發布座位（有時）、牌牆、完整擲骰記錄，最後發布初次發牌。初次發牌的呈現也包含這一局的桌上物件、局況與玩家資訊。
+ *   一個開局的座位必須在牌牆之前發布，同一開局只發布一次座位；牌牆即使沒有實體牌牆也一律發布。
  * - 平台在初次發牌收到前可收集同批請求，再依自己的時間線交付，不能以動畫回寫權威結果。
  * - 對局呈現都屬於一場：場地 `gameId` 加上場次 `matchId`。平台在實際改動桌面或送出封包前確認場地仍是這一場，
  *   不是就略過。已確認過的一段工作照常完成，之後新場的開局重設桌面。
- * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
- *   對局仍是這個開局，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
+ * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局世代（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
+ *   對局仍是這個開局世代，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
+ * - 換局時開局世代不變，所以一個開局由開局世代加上局（`TableState.roundSerial`）識別：座位、牌牆與擲骰帶 `roundSerial`，
+ *   初次發牌以它的桌況的局為準。
  * - 回到房間後的清桌用 [clearForRoom]，以場地沒有對局確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
@@ -96,33 +97,37 @@ interface GamePresentationPublisher {
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
      * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 這次呈現所屬的局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param rolls 依擲骰順序排列的記錄。每筆指定實際擲骰者與個別點數。
      */
     fun publishOpeningRolls(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
+        roundSerial: Int,
         rolls: List<OpeningDiceRoll>,
     )
 
     /**
      * 通知平台本局牌牆結構。
      *
-     * - [assemblyStructure] 是牌牆剛完成組裝時的基本格位。
-     * - [layout] 是規則決定的開門後最終布局。平台可用兩者呈現開門過程，不必從保留區集合反推規則專有的位移。
+     * - [wall] 的組裝格位是牌牆剛完成組裝時的基本格位，最終布局是規則決定的開門後位置。平台可用兩者呈現開門過程，
+     *   不必從保留區集合反推規則專有的位移。
      * - [dealerSeatIndex] 讓平台以莊家座位為基準換算各面牌牆的位置。
+     * - 新開局（[isNewOpening] 為 `true`）時一律呼叫；[wall] 為 `null` 表示這個開局沒有實體牌牆，平台仍以它作為開局的牌牆步驟，
+     *   可在這一步清除桌上既有的牌張呈現。
+     * - 恢復既有桌況（[isNewOpening] 為 `false`）時，[wall] 不為 `null` 表示照它重建牌牆，`null` 表示清除桌上的牌牆。
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
      * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
-     * @param assemblyStructure 本局牌牆完成組裝、尚未開門時的面／墩／層格位。牌張集合必須與 [layout]
-     * 一致。空布局呼叫時傳空 map。
-     * @param layout 本局牌牆所有牌（含一般摸牌區與規則保留區）的完整抽象位置。空布局代表這局結束，只需清除舊牌。
+     * @param roundSerial 這次呈現所屬的局（`TableState.roundSerial`），與開局世代一起識別開局。
+     * @param wall 本局實體牌牆的組裝格位與最終布局。沒有實體牌牆時為 `null`。
      * @param dealerSeatIndex 目前莊家在 `TableState.players` 的固定座位 index。
-     * @param reservedWallTileIds [layout] 之中屬於規則保留區的牌 Uuid 子集合。空布局呼叫時可傳空集合。
+     * @param reservedWallTileIds [wall] 之中屬於規則保留區的牌 Uuid 子集合。沒有實體牌牆時傳空集合。
      * @param openingDiceCounts 各輪的骰子數量，供平台安排開門前的擲骰時間。沒有擲骰時傳空清單。
-     * @param isNewOpening 這次是否剛完成開門。恢復既有桌況時傳 `false`。平台可據此決定是否呈現從 [assemblyStructure] 到
-     * [layout] 的開門過程。
+     * @param isNewOpening 這次是新開局還是恢復既有桌況；恢復時傳 `false`。
+     *   有實體牌牆的新開局，平台可據此呈現從組裝格位到最終布局的開門過程。
      * @param revealedTileIds [reservedWallTileIds] 之中，牌牆建立當下就公開的牌 Uuid 子集合。
      *   - 例如日麻開局就翻開的第一張寶牌指示牌。呼叫端從組件結果挑出已公開且正面朝上的牌。
      *   - 不支援此概念的規則傳空集合。
@@ -132,8 +137,8 @@ interface GamePresentationPublisher {
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
-        assemblyStructure: Map<Uuid, TileWallPosition>,
-        layout: TileWallPhysicalLayout,
+        roundSerial: Int,
+        wall: OpeningWallStructure?,
         dealerSeatIndex: Int,
         reservedWallTileIds: Set<Uuid>,
         openingDiceCounts: List<Int>,
@@ -148,6 +153,7 @@ interface GamePresentationPublisher {
      *   姿態與公開狀態的改變，以及桌上物件、局況與玩家資訊。
      * - [TableStep.events] 只說明這一步發生的事。
      * - 平台依序呈現，前一步完成後才開始下一步，跨玩家也一樣。同一步的變化同時發生。
+     * - 一批步驟都屬於同一局。
      *
      * 開局與換局的初次發牌改用 [publishInitialDeal]。
      *
@@ -204,25 +210,29 @@ interface GamePresentationPublisher {
     fun clearForRoom(roomId: Uuid)
 
     /**
-     * 通知平台本場對局開局的座位安排。只在開局時呼叫一次。之後連莊、過莊開新局不會再次呼叫，風位輪轉是規則概念。
-     * 規則要求局間換位時改由 [publishSeatOrderChanged] 通知。
+     * 通知平台本場對局開局的座位安排。只在開局時呼叫一次，在這個開局的 [publishWallStructure] 之前。之後連莊、過莊開新局
+     * 不會再次呼叫，風位輪轉是規則概念。規則要求局間換位時改由 [publishSeatOrderChanged] 通知。
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 這次呈現所屬的局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param seatedPlayerIds 依 `TableState.players` 座位順序排列的玩家 Uuid 清單。
      */
-    fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>)
+    fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>)
 
     /**
-     * 通知平台規則在局與局之間讓玩家換了座位。在下一局開始、擺牌與桌上物件之前呼叫，每次換位一次。座位沒變時不呼叫。
+     * 通知平台規則在局與局之間讓玩家換了座位。在下一局的 [publishWallStructure] 之前呼叫，每次換位一次。座位沒變時不呼叫。
      *
      * 平台應讓座位改變的玩家移到新座位，即使他們正坐在這張桌子的舊座位上。
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 下一局的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 下一局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param seatedPlayerIds 依新的 `TableState.players` 座位順序排列的玩家 Uuid 清單。
      */
-    fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>)
+    fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>)
 
     /**
      * 通知平台這次胡牌成立的贏家，平台據此呈現胡牌演出。

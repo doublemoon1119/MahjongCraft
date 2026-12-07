@@ -21,11 +21,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
@@ -52,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
@@ -85,10 +88,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property tableLocationPersistence 牌桌位置索引的保存接線。
  * @property configManager 伺服器設定。
  * @property configState 目前的伺服器設定。
+ * @property activeDiceRolls 仍有效的投擲，骰子與點數面板依它確認顯示。
+ * @property activeTablePresentations 各張桌子目前的表演識別碼，一次性的桌上表演依它確認顯示。
  * @property tileCollisionService 牌的碰撞設定。
- * @property openingPresentationOperations 開局呈現的進行中操作。
+ * @property openingControls 各場地開局的呈現控制。
  * @property gamePresentationPublisher 對局呈現。
  * @property presentationBusyTracker 牌桌呈現是否忙碌。
+ * @property presentationQueue 牌桌呈現工作的佇列。
  * @property observerReplication 觀察者視圖同步。
  * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
@@ -148,10 +154,13 @@ class WorldEntryServices internal constructor(
     val tableLocationPersistence: TableLocationPersistence,
     val configManager: ServerConfigManager,
     val configState: MinecraftServerConfigState,
+    val activeDiceRolls: ActiveDiceRolls,
+    val activeTablePresentations: ActiveTablePresentations,
     val tileCollisionService: MahjongTileCollisionService,
-    val openingPresentationOperations: TableOpeningPresentationOperationTracker,
+    val openingControls: OpeningControls,
     val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
     val presentationBusyTracker: TablePresentationBusyTracker,
+    val presentationQueue: MinecraftTablePresentationQueue,
     val observerReplication: ObserverViewReplicationService,
     val observerViewSender: ObserverViewPacketSender,
     val committedFactsDispatcher: CommittedFactsDispatcher,

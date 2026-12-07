@@ -5,10 +5,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
@@ -76,7 +78,10 @@ class DebugGameScenarioPresentationSynchronizerTest {
         val synchronizer = DebugGameScenarioPresentationSynchronizer(
             serverHolder = ServerHolder(),
             tableLocationRegistry = TableLocationRegistry(),
-            presentationCleaner = TablePresentationCleaner(WinCelebrationEffectScheduler(EntitySpawnGateway())),
+            presentationCleaner = TablePresentationCleaner(
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals())),
+                activeTablePresentations = ActiveTablePresentations(),
+            ),
             presentationPublisher = DebugGameScenarioPresentationPublisher(
                 publisher = publisher,
                 moduleRegistry = MahjongModuleRegistryImpl(),

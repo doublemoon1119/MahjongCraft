@@ -102,6 +102,7 @@ class WinSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
+        if (!entity.displayConfirmed) return
         if (!configStore.current.presentationVisibility.winSettlementEnabled) return
         currentTableId = entity.managedTableId
         val appearance = tileAppearanceResolver.resolve(entity.managedTableId)

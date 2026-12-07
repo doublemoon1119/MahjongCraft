@@ -299,7 +299,8 @@ internal object AutotestTableReplacementStep : AutotestStep {
                     prompts().gameId == tableId &&
                     prompts().prompt?.decisionKey == old.promptKey &&
                     old.timer?.gameId == tableId &&
-                    timers().state == old.timer &&
+                    // 同一個決策的計時可能重新同步，只比對局與階段。
+                    timers().state?.let { it.gameId to it.phase } == old.timer.let { it.gameId to it.phase } &&
                     old.control?.gameId == tableId.toString() &&
                     automaticControl().snapshot() == old.control
                 val detail = "game ${states.gameSnapshot(tableId) != null}, prompt ${prompts().prompt?.decisionKey} (was ${old.promptKey}), " +

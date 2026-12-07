@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ShowcaseWin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationShowcaseEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongMeldTileGroup
@@ -101,6 +102,7 @@ class WinCelebrationShowcaseScheduler(
      *
      * @param world 生成舞台與查找真實牌 entity 的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param stagePlacement showcase 舞台位置與朝向。
      * @param startGameTime 展示時間軸的絕對起始 game time。
@@ -112,6 +114,7 @@ class WinCelebrationShowcaseScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        presentationKey: Uuid,
         controllerPos: BlockPos,
         stagePlacement: MahjongTileWallPlacement,
         startGameTime: Long,
@@ -177,6 +180,7 @@ class WinCelebrationShowcaseScheduler(
             .distinct()
             .map { ShowcaseSoundSnapshot(it.soundId, it.tickOffset, it.volume, it.pitch) }
         val stage = WinCelebrationShowcaseEntity(world = world).apply {
+            bindPresentation(presentationKey)
             configure(tableId, startGameTime, endGameTime, Random.nextLong(), winningTileSnapshot, snapshots, extraSounds)
             moveTo(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
         }

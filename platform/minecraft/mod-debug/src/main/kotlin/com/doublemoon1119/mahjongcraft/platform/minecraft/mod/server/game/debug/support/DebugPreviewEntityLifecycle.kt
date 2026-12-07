@@ -43,17 +43,22 @@ class DebugPreviewEntityLifecycle {
      * @param world 提供絕對 game time 的世界。
      * @param endGameTime 清除工作的到期 game time。
      * @param entities 到期時要清除的 entity。
+     * @param onExpired 到期移除 entity 之後執行，例如讓預覽登記的投擲無效。
      */
     fun schedule(
         world: ServerLevel,
         endGameTime: Long,
         entities: List<Entity>,
+        onExpired: () -> Unit = {},
     ) {
         entities.forEach { (it as? InstanceSaveExclusion)?.excludeFromSave() }
         cleanupQueue.schedule(
             endGameTime = endGameTime,
             currentGameTime = { world.gameTime },
-            discard = { entities.forEach(Entity::discard) },
+            discard = {
+                entities.forEach(Entity::discard)
+                onExpired()
+            },
         )
     }
 }

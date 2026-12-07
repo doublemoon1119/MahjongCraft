@@ -35,7 +35,7 @@ class PresentedTableTest {
      * @param roundSerial 呈現桌況的局序。
      * @return 沒有擺放的已呈現桌況。
      */
-    private fun presented(openingGeneration: Long, roundSerial: Int) = ServerThreadGamePresentationPublisher.PresentedTable(
+    private fun presented(openingGeneration: Long, roundSerial: Int) = PresentedTable(
         matchId = Uuid.random(),
         openingGeneration = openingGeneration,
         tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()).copy(roundSerial = roundSerial),

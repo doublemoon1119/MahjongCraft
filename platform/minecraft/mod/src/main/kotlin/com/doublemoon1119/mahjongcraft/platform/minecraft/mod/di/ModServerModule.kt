@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftServerModu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocationSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
@@ -56,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Load
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigPathProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.EntityMahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
@@ -64,13 +66,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationSessionState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutoDrawAutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
@@ -144,6 +155,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.BroadcastTableRemovalNotifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongRoundInfoPresenter
@@ -243,8 +255,11 @@ val modServerModule = module {
         scoped<ServerConfigManager>()
 
         scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
+        scoped<ActiveDiceRolls>()
+        scoped<ActiveTablePresentations>()
 
         scoped<EntitySpawnGateway>()
+        scoped<EntitySpawnRefusals>()
         scoped<MahjongTileCollisionService>()
 
         scoped<CommittedFactsDispatcher>()
@@ -254,10 +269,19 @@ val modServerModule = module {
         scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>() bind MatchResultAnnouncer::class
-        scoped<TableOpeningPresentationOperationTracker>()
+        scoped<OpeningControls>()
+        scoped<PresentedTables>()
+        scoped<TablePropRestoreDebts>()
+        scoped<TableContextResolver>()
+        scoped<TableTileArranger>()
+        scoped<TablePropRestoration>()
         scoped<TablePresentationBusyTracker>()
         scoped<StorePresentationMatchLookup>() bind PresentationMatchLookup::class
-        scoped<TablePresentationOwnership>()
+        scoped<TablePresentationOwnership<MinecraftPresentationServerThread>> {
+            TablePresentationOwnership(queue = get<MinecraftTablePresentationQueue>(), matchLookup = get(), busyTracker = get(), holds = get())
+        }
+        scoped<MinecraftTablePresentationSessionState>() bind TablePresentationSessionState::class
+        scoped<MinecraftTablePresentationQueue>()
 
         scoped<AutomaticControlUpdateService>()
         scoped<LoggingAiDecisionReporter>() bind AiDecisionReporter::class

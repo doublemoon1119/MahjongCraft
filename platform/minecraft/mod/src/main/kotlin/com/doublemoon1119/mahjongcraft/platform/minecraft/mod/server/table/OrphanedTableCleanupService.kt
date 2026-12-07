@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlin.uuid.Uuid
@@ -22,6 +24,7 @@ import kotlin.uuid.Uuid
  * @property locations 桌子位置與 revision 的索引。
  * @property configState 提供目前缺失桌子清理政策的伺服器設定狀態。
  * @property removalNotifier 清理前捕捉接收者，清理後安排桌級失效通知。
+ * @property restoreDebts 欠桌面物件重擺的桌子；位置刪除時還清這張桌子的債務。
  */
 class OrphanedTableCleanupService(
     private val store: AuthoritativeStateStore,
@@ -29,6 +32,7 @@ class OrphanedTableCleanupService(
     private val locations: TableLocationRegistry,
     private val configState: MinecraftServerConfigState,
     private val removalNotifier: TableRemovalNotifier,
+    private val restoreDebts: TablePropRestoreDebts,
 ) {
     /** 用於記錄缺失桌子與實際採取的清理政策。 */
     private val logger = mahjongCraftLogger(OrphanedTableCleanupService::class)
@@ -167,6 +171,7 @@ class OrphanedTableCleanupService(
             }
             // 刪除位置與確定移除在同一次主執行緒執行內完成；位置沒有實際刪除時不確定移除。
             if (!isStillValid() || !locations.remove(tableId, entry.revision)) return OrphanedTableCleanupResult.STALE_REQUEST
+            restoreDebts.record(tableId, TablePropRestoreOutcome.Settled)
             notification?.let { removalNotifier.completeRemoval(it, decision.humanPlayerIds) }
             notificationScheduled = true
             if (decision.result == OrphanedTableCleanupResult.REMOVED_LOCATION) {

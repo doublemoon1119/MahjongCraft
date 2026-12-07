@@ -23,8 +23,7 @@ import kotlin.uuid.Uuid
 class WinSettlementPresentationEntity(
     type: EntityType<out WinSettlementPresentationEntity> = ModEntities.winSettlementPresentation,
     world: Level,
-) : SimpleAnimatedMahjongEntity(type, world),
-    TableOwnedPresentationEntity,
+) : TablePresentationEntity(type, world),
     HiddenDebugHitboxEntity {
     /** 所屬麻將桌。資料未設定或損壞時為 `null`。 */
     override val managedTableId: Uuid? get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
@@ -260,7 +259,14 @@ class WinSettlementPresentationEntity(
     /** 結算舞台不能被選取。 */
     override fun isPickable() = false
 
-    override fun defineSyncedData(data: SyncedDataDefiner) {
+    /**
+     * 截止時間是演出的結束時間。結束時間不晚於開始時間時為 null，實體移除。
+     *
+     * @return 截止時間（不含）。
+     */
+    override fun presentationDeadlineGameTime(): Long? = endGameTime.takeIf { it > startGameTime }
+
+    override fun definePresentationData(data: SyncedDataDefiner) {
         data.define(TABLE_ID, "")
         data.define(START_GAME_TIME, 0L)
         data.define(END_GAME_TIME, 0L)
@@ -280,6 +286,7 @@ class WinSettlementPresentationEntity(
      * @param nbt 儲存此實體資料的 NBT 複合標籤。
      */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
+        readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
         entityData.set(START_GAME_TIME, nbt.getLong(NBT_KEY_START_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
@@ -300,6 +307,7 @@ class WinSettlementPresentationEntity(
      * @param nbt 接收此實體資料的 NBT 複合標籤。
      */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
+        writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putLong(NBT_KEY_START_GAME_TIME, startGameTime)
         nbt.putLong(NBT_KEY_END_GAME_TIME, endGameTime)

@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -27,10 +26,12 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 使用 Minecraft entity 呈現正式的手牌、摸牌位與副露。
@@ -40,11 +41,11 @@ import kotlin.uuid.toJavaUuid
  *   才算得出來，見 [MahjongPlayerAreaPresenter] 的 KDoc。
  *
  * @property spawnGateway 主執行緒實體生成閘道。
- * @property serverHolder 取得目前伺服器世界與既有麻將牌 entity。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  */
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
 ) : MahjongPlayerAreaPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
@@ -202,6 +203,8 @@ class EntityMahjongPlayerAreaPresenter(
      *   反過來對應 `tileIndex`。
      * - 全部座位的最後一次抓取都落地後，統一排定一次翻牌動畫。已領走的牌先趁牌背朝上瞬間換到整理後的格位，
      *   再同時原地翻起。觸發時機由 [MahjongTileTableLayout.dealFlipStartDelayTicks] 依總抓取次數算出。
+     * - 沒有實體牌牆時（[MahjongInitialDealPresentation.hasPhysicalWall] 為 false），先移除這張桌子上不屬於這次發牌的管理中牌，
+     *   例如上一局留下的牌牆、手牌、牌河與副露；這次發牌的牌已存在就沿用，缺的在手牌位置生成。
      *
      * @param presentation 莊家、各座位發牌批次與最終手牌順序。
      * @return 桌子無效時為 `TABLE_NOT_FOUND`。缺少既有牌時為 `SPAWN_FAILED`。否則為 `PRESENTED`。
@@ -213,6 +216,13 @@ class EntityMahjongPlayerAreaPresenter(
             ?: return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
         if (table.facing != presentation.tableFacing) {
             return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
+        }
+
+        if (!presentation.hasPhysicalWall) {
+            val dealTileIds = presentation.handTileIdsBySeatIndex.values.flatten().toSet()
+            findManagedTiles(world, presentation.tableId, controllerPos)
+                .filter { tile -> tile.uuid.toKotlinUuid() !in dealTileIds }
+                .forEach(MahjongTileEntity::discard)
         }
 
         var missingTileCount = 0
@@ -333,7 +343,7 @@ class EntityMahjongPlayerAreaPresenter(
     override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。
@@ -347,7 +357,7 @@ class EntityMahjongPlayerAreaPresenter(
     }
 
     /**
-     * 由版本無關 dimension ID 取得目前 server session 的世界。
+     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
      *
      * @param location 桌子位置。
      * @return 對應的已載入伺服器世界。無法解析時為 null。
@@ -355,7 +365,7 @@ class EntityMahjongPlayerAreaPresenter(
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
         val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return serverHolder.current()?.getLevel(worldKey)
+        return server.getLevel(worldKey)
     }
 
     /**

@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -20,23 +19,27 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 
 /**
  * 使用實體呈現擲骰與結果，成功建立後替換指定麻將桌的舊骰子。
  *
- * @property serverHolder 取得目前 server session 與世界。
+ * - 實體使用呼叫者指定的識別碼，屬於呼叫者已登記的投擲，生成時就設為已確認，所以正常擲骰沒有顯示延遲。
+ *
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property spawnGateway 執行並診斷正式 entity 生成。
  */
 class EntityMahjongDiceRollPresenter(
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
     private val spawnGateway: EntitySpawnGateway,
 ) : MahjongDiceRollPresenter,
     TableWorldEntityClearer {
     /**
-     * 驗證 controller 後先建立新骰子。全部成功才移除同桌舊骰子。
+     * 驗證 controller 後先建立新骰子。全部成功才移除同桌舊骰子。有開始前等待的骰子在加入世界前就設為隱藏。
      *
      * @param presentation 權威骰子結果、桌位與投擲時間資料。
      * @return 已呈現、找不到相符牌桌，或實體生成失敗的結果。
@@ -66,6 +69,7 @@ class EntityMahjongDiceRollPresenter(
         val endGameTime = revealGameTime + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
         val newDice = placements.zip(presentation.dice).map { (placement, dicePresentation) ->
             MahjongDiceEntity(world = world).apply {
+                setUUID(dicePresentation.entityId.toJavaUuid())
                 moveTo(
                     placement.finalPosition.x,
                     placement.finalPosition.y,
@@ -73,7 +77,8 @@ class EntityMahjongDiceRollPresenter(
                     world.random.nextFloat() * FULL_YAW_DEGREES,
                     0.0f,
                 )
-                assignToTable(presentation.tableId)
+                assignToTable(presentation.tableId, presentation.rollKey)
+                confirmDisplay()
                 startRoll(
                     finalPoint = MahjongDicePoint.fromValueOrDefault(dicePresentation.point),
                     seed = dicePresentation.animationSeed,
@@ -84,6 +89,7 @@ class EntityMahjongDiceRollPresenter(
             }
         }
         val stage = DiceRollPresentationEntity(world = world).apply {
+            setUUID(presentation.stageEntityId.toJavaUuid())
             moveTo(
                 controllerPos.x + BLOCK_CENTER,
                 controllerPos.y + TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
@@ -93,10 +99,12 @@ class EntityMahjongDiceRollPresenter(
             )
             configure(
                 tableId = presentation.tableId,
+                rollKey = presentation.rollKey,
                 points = presentation.dice.map { it.point },
                 revealGameTime = revealGameTime,
                 endGameTime = endGameTime,
             )
+            confirmDisplay()
         }
         val spawnedDice = mutableListOf<MahjongDiceEntity>()
         newDice.forEach { dice ->
@@ -126,7 +134,23 @@ class EntityMahjongDiceRollPresenter(
     override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     * 以識別碼移除桌子所在世界中已載入的骰子與結果舞台。只移除這兩種實體，識別碼屬於其他實體時不動。
+     *
+     * @param tableLocation 桌子所在 dimension 與方塊位置。
+     * @param entityIds 要移除的實體識別碼。
+     * @return 移除的實體數量。世界未載入時為 0。
+     */
+    override fun discard(tableLocation: TableLocation, entityIds: Collection<Uuid>): Int {
+        val world = resolveWorld(tableLocation) ?: return 0
+        return entityIds.count { entityId ->
+            val entity = world.getEntity(entityId.toJavaUuid())?.takeIf { it is MahjongDiceEntity || it is DiceRollPresentationEntity }
+            entity?.discard()
+            entity != null
+        }
+    }
+
+    /**
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。
@@ -142,15 +166,15 @@ class EntityMahjongDiceRollPresenter(
     }
 
     /**
-     * 依位置中的維度識別碼取得目前伺服器世界。
+     * 依位置中的維度識別碼取得這個世界的伺服器上的世界。
      *
      * @param location 包含維度識別碼的桌子位置。
-     * @return 相符世界。識別碼無效、伺服器不存在或世界未載入時為 null。
+     * @return 相符世界。識別碼無效或世界未載入時為 null。
      */
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
         val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return serverHolder.current()?.getLevel(worldKey)
+        return server.getLevel(worldKey)
     }
 
     /**

@@ -32,6 +32,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationSessionState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -175,6 +183,26 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
+     * 呈現佇列清理用的 session 呈現狀態不依賴呈現發布器：在新的 scope 先建立它，再建立發布器與桌面物件的服務。
+     * 這些服務同一個 scope 內是同一份，不同 scope 各自一份。
+     */
+    @Test
+    fun `the presentation session state builds before the publisher`() {
+        val koin = startProduction()
+        val first = openScope(koin, "session-state-first")
+        val second = openScope(koin, "session-state-second")
+
+        val state = first.get<TablePresentationSessionState<*>>()
+        first.get<ServerThreadGamePresentationPublisher>()
+
+        assertSame(state, first.get<MinecraftTablePresentationSessionState>())
+        assertSame(first.get<TablePropRestoration>(), first.get<TablePropRestoration>())
+        assertNotSame(first.get<TablePropRestoration>(), second.get<TablePropRestoration>())
+        assertNotSame(first.get<TableTileArranger>(), second.get<TableTileArranger>())
+        assertNotSame(first.get<TableContextResolver>(), second.get<TableContextResolver>())
+    }
+
+    /**
      * 經由事件路由關閉存檔：stopping 與 stopped 的監聽器執行時 scope 仍在、可以取得存檔的物件；清理完成的通知送出時 scope 已關閉。
      * 清理後，組裝時延後取得依賴的 AI 顯示名稱解析器仍可使用，不再向容器取物件。停止步驟失敗時後面的步驟照常執行，失敗平鋪合併。
      */
@@ -230,8 +258,7 @@ abstract class WorldRuntimeAssemblyContract {
         runtime.events.onServerStopping { tool.observed += "stopping listener: bound ${runtime.services.serverHolder.current() != null}" }
         runtime.services.serverHolder.set(server)
 
-        // 本體部分停止處理需要真實的世界，在略過建構的伺服器上會失敗；附加步驟與其餘收尾照常執行。
-        assertFailsWith<InvocationTargetException> { loader.fire("onServerStopped", server) }
+        loader.fire("onServerStopped", server)
 
         assertEquals(
             expected = listOf(
@@ -260,6 +287,45 @@ abstract class WorldRuntimeAssemblyContract {
 
         assertEquals(emptyList(), tool.observed)
         assertTrue(runtime.resources.isReleased, "the world that never started was not cleaned up")
+    }
+
+    /**
+     * 關服時，停止前已加入呈現佇列的項目由收尾抽取播完：
+     *
+     * - 本體經過背景執行緒後回到伺服器主執行緒繼續，這時存檔的協程範圍仍在執行；
+     * - 項目結算一次，之後佇列不再接受加入。
+     */
+    @Test
+    fun `stopping plays queued presentation work on the server thread before closing the queue`() {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val server = schedulingServer(ConcurrentLinkedQueue())
+        val serverThread = Thread.currentThread()
+        put(server, MinecraftServer::class.java, "serverThread", serverThread)
+        loader.fire("onServerAboutToStart", server)
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
+        val services = runtime.services
+        // started 需要真實的世界，這裡只開始呈現佇列的 session。
+        services.presentationQueue.startSession(server)
+        services.serverHolder.set(server)
+        val observed = Collections.synchronizedList(mutableListOf<String>())
+        val accepted = services.presentationQueue.submit("observe the entry") {
+            PresentationAdmission(
+                body = {
+                    withContext(Dispatchers.Default) { }
+                    observed += "body: server thread ${Thread.currentThread() === serverThread}, " +
+                        "app scope active ${services.appScope.coroutineContext[Job]?.isActive}"
+                },
+                settlement = listOf(PresentationSettlementAction(name = "observe the settlement", worldAffine = true) { observed += "settled" }),
+            )
+        }
+
+        loader.fire("onServerStopped", server)
+
+        assertTrue(accepted)
+        assertEquals(listOf("body: server thread true, app scope active true", "settled"), observed)
+        assertFalse(services.presentationQueue.submit("submitted after the stop") { PresentationAdmission(body = { }) })
     }
 
     /** Koin 把麻將凳 provider 與 [SeatProvider] 綁定到同一個物件，它的建構參數只有 [StoolSeatServiceLookup]，不含存檔的服務。 */

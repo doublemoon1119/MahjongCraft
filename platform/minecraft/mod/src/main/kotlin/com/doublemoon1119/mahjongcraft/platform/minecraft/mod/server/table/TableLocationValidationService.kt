@@ -35,6 +35,7 @@ import net.minecraft.server.level.ServerLevel
  * @property playerAreaPresenter 清理所有正式管理中的牌，包含手牌、副露與牌河。
  * @property tablePropPresenter 清理桌面規則物件。
  * @property tablePropRefreshQueue 桌子載入後排入重新建立桌面規則物件的請求。
+ * @property presentationClearer 清理暫時呈現與演出，並讓桌子的表演識別碼無效。
  */
 class TableLocationValidationService(
     private val locations: TableLocationRegistry,
@@ -45,6 +46,7 @@ class TableLocationValidationService(
     private val playerAreaPresenter: MahjongPlayerAreaPresenter,
     private val tablePropPresenter: TablePropPresenter,
     private val tablePropRefreshQueue: TablePropRefreshQueue,
+    private val presentationClearer: LocatedTablePresentationClearer,
 ) {
     /** 回報相同 UUID 移動與位置驗證結果。 */
     private val logger = mahjongCraftLogger(TableLocationValidationService::class)
@@ -119,7 +121,7 @@ class TableLocationValidationService(
             entriesForChunk = ::entriesForChunk,
             isEntryCurrent = { entry -> locations.get(entry.tableId) === entry },
             matchesExpectedTable = ::matchesExpectedTable,
-            cleanup = ::cleanupMissing,
+            cleanup = { entry -> cleanupMissing(server, entry) },
         )
 
         readyTableLoads = nextTableLoads.also { nextTableLoads = mutableListOf() }
@@ -192,11 +194,13 @@ class TableLocationValidationService(
      *   [TableLifecycleService.onBlockReplaced] 是兩條獨立的桌子消失偵測，都代表這張桌子的 3D 呈現不該再存在。
      * - 清除順序比照 `onBlockReplaced`：先清掉 presenter 管理的 entity（骰子、牌牆、手牌區含摸牌位與副露、規則桌面物件、牌河），
      *   再清權威 Room／Game 狀態。只清權威狀態會讓已經生成的麻將牌 entity 失去權威資料，永遠留在世界存檔裡。
+     * - 暫時呈現（結算面板、慶祝特效等）也在這裡清除，並讓桌子的表演識別碼無效，權威清理留下對局時也一樣。
      * - presenter 清除在主執行緒當場完成。權威清理排入 [cleanupQueue] 後立即返回，不在主執行緒等待權威狀態的鎖。
      *
+     * @param server 確認缺失的伺服器 session。
      * @param entry 第二次確認後仍缺失的位置索引項目。
      */
-    private fun cleanupMissing(entry: TableLocationEntry) {
+    private fun cleanupMissing(server: MinecraftServer, entry: TableLocationEntry) {
         logger.debug(
             "Confirmed missing Mahjong table {} at {}; applying orphan cleanup",
             entry.tableId,
@@ -206,6 +210,7 @@ class TableLocationValidationService(
         val removedWallTileCount = tileWallPresenter.clear(entry.tableId, entry.location)
         val removedPlayerAreaTileCount = playerAreaPresenter.clear(entry.tableId, entry.location)
         val removedTablePropCount = tablePropPresenter.clear(entry.tableId, entry.location)
+        presentationClearer.clear(server, entry.tableId, entry.location)
         logger.debug(
             "Removed {} managed dice, {} managed wall tiles, {} managed player area tiles and {} managed table props for missing Mahjong table {}",
             removedDiceCount,

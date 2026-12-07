@@ -319,15 +319,13 @@ class AbortGameUseCase(
         }
         steps.step("discard-win-handoff") { winHandoff.discard(gameId, game.matchId) }
         steps.step("retire-decisions") { availability.retireRemovedMatch(gameId, game.matchId) }
-        if (GameRoomRestoration.hasNoGame(store, gameId)) {
-            steps.step("abort-effects") {
-                effects.apply(
-                    game = game,
-                    room = room,
-                    reasonId = reasonId,
-                    steps = steps,
-                )
-            }
+        steps.step("abort-effects") {
+            effects.apply(
+                game = game,
+                room = room,
+                reasonId = reasonId,
+                steps = steps,
+            )
         }
         GameRoomRestoration.clearPresentation(
             store = store,

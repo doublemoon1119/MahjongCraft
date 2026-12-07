@@ -46,6 +46,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /**
@@ -302,6 +303,18 @@ class RoundTransitionFlowTest {
         assertEquals(reversed, next.players.map { it.id })
         assertEquals(table.players[1].id, next.dealerPlayerId)
         assertEquals(listOf(reversed), fixtures.presentationPublisher.getPublishedSeatOrderChanges(fixtures.gameId))
+        val committedGeneration = assertNotNull(fixtures.gameRepo.getGame(fixtures.gameId)).openingGeneration
+        val nextOpening = fixtures.presentationPublisher.getPresentedOpenings(fixtures.gameId)
+            .filter { it.operation == "publishSeatOrderChanged" || it.operation == "publishWallStructure" }
+            .map { Triple(it.operation, it.openingGeneration, it.roundSerial) }
+        assertTrue(next.roundSerial > table.roundSerial)
+        assertEquals(
+            expected = listOf(
+                Triple("publishSeatOrderChanged", committedGeneration, next.roundSerial),
+                Triple("publishWallStructure", committedGeneration, next.roundSerial),
+            ),
+            actual = nextOpening,
+        )
     }
 
     /** 換位順序缺人時視為賽程錯誤，不開下一局，也不通知平台換位，中止這一場一次。 */

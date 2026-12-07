@@ -19,12 +19,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongLobbyInfoPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresenter
@@ -226,6 +228,7 @@ class TableLifecycleServiceTest {
             locations = locations,
             configState = configState,
             removalNotifier = removalNotifier,
+            restoreDebts = TablePropRestoreDebts(),
         )
 
         /** 記錄清理呼叫的骰子 presenter fake。 */
@@ -272,9 +275,12 @@ class TableLifecycleServiceTest {
             tablePropPresenter = tablePropPresenter,
             roundInfoPresenter = roundInfoPresenter,
             playerInfoPresenter = playerInfoPresenter,
-            lobbyInfoPresenter = MahjongLobbyInfoPresenter(ServerHolder(), locations, EntitySpawnGateway(), MahjongModuleRegistryImpl()),
+            lobbyInfoPresenter = MahjongLobbyInfoPresenter(WorldRuntimeTestSupport.server(), locations, EntitySpawnGateway(EntitySpawnRefusals()), MahjongModuleRegistryImpl()),
             tileSelectionConfirmPresenter = tileSelectionConfirmPresenter,
-            presentationCleaner = TablePresentationCleaner(WinCelebrationEffectScheduler(EntitySpawnGateway())),
+            presentationCleaner = TablePresentationCleaner(
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals())),
+                activeTablePresentations = ActiveTablePresentations(),
+            ),
             dataStatus = dataStatus,
         )
 
@@ -316,6 +322,9 @@ class TableLifecycleServiceTest {
 
         /** 記錄清理請求並回報沒有已載入骰子。 */
         override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 此測試不以識別碼移除骰子。 */
+        override fun discard(tableLocation: TableLocation, entityIds: Collection<Uuid>): Int = 0
     }
 
     /** 只記錄正式牌牆清理參數的測試 presenter。 */

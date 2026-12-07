@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
@@ -26,6 +26,7 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
@@ -36,13 +37,13 @@ import kotlin.uuid.Uuid
  * - 每個物件由 [TablePropKindRegistry] 裡對應的種類負責生成與辨識。
  * - 內容或幾何無法完整呈現時，清除失效的顯示並回報，不留下部分成功或過時的物件。
  *
- * @property serverHolder 取得目前伺服器世界。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property spawnGateway 透過平台入口生成桌面物件 entity。
  * @property kindRegistry 查詢規則桌面物件種類實作。
  * @property refreshQueue 保存實體尚未載入時延後重新呈現。
  */
 class EntityTablePropPresenter(
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
     private val spawnGateway: EntitySpawnGateway,
     private val kindRegistry: TablePropKindRegistry,
     private val refreshQueue: TablePropRefreshQueue,
@@ -51,8 +52,8 @@ class EntityTablePropPresenter(
     /** 記錄種類、幾何與生成失敗的診斷。 */
     private val logger = mahjongCraftLogger(EntityTablePropPresenter::class)
 
-    /** 擲骰對中央區域的暫時保留，世代由開局呈現流程提供。 */
-    private val centerReservations = mutableMapOf<Uuid, Long>()
+    /** 各桌的桌中央預約，值為是否已生效。只有生效中的預約讓擺放避開桌中央。 */
+    private val centerReservations = mutableMapOf<Uuid, MutableMap<Long, Boolean>>()
 
     /** 最近一次有效描述，供擲骰開始時立即移除已占用中央的物件。 */
     private val scenes = mutableMapOf<Uuid, TablePropPresentation>()
@@ -66,8 +67,34 @@ class EntityTablePropPresenter(
         notifiedFailures.clear()
     }
 
-    override fun reserveCenter(tableId: Uuid, generation: Long) {
-        centerReservations[tableId] = generation
+    override fun reserveCenterPending(reservation: CenterReservation) {
+        centerReservations.getOrPut(reservation.tableId) { mutableMapOf() }.putIfAbsent(reservation.reservationId, false)
+    }
+
+    override fun activateCenter(reservation: CenterReservation): Boolean {
+        val entries = centerReservations[reservation.tableId] ?: return false
+        val active = entries[reservation.reservationId] ?: return false
+        if (active) return true
+        entries[reservation.reservationId] = true
+        clearCenter(reservation.tableId)
+        return true
+    }
+
+    override fun releaseCenter(reservation: CenterReservation): Boolean {
+        val entries = centerReservations[reservation.tableId] ?: return false
+        val wasActive = entries.remove(reservation.reservationId) ?: return false
+        if (entries.isEmpty()) centerReservations.remove(reservation.tableId)
+        return wasActive && !hasActiveCenterReservation(reservation.tableId)
+    }
+
+    override fun hasActiveCenterReservation(tableId: Uuid): Boolean = centerReservations[tableId]?.containsValue(true) == true
+
+    /**
+     * 依最近一次的場景移除已在桌中央的規則桌面物件。
+     *
+     * @param tableId 桌子 UUID。
+     */
+    private fun clearCenter(tableId: Uuid) {
         val scene = scenes[tableId] ?: return
         val world = resolveWorld(scene.tableLocation) ?: return
         findManagedProps(world, tableId, scene.tableLocation.toBlockPos()).forEach { prop ->
@@ -75,12 +102,6 @@ class EntityTablePropPresenter(
             val dimensions = kindRegistry.definitions[target.kind]?.dimensions ?: return@forEach
             if (intersectsTablePropCenter(scene.tableLocation, target, dimensions)) prop.entity.discard()
         }
-    }
-
-    override fun releaseCenter(tableId: Uuid, generation: Long): Boolean {
-        if (centerReservations[tableId] != generation) return false
-        centerReservations.remove(tableId)
-        return true
     }
 
     /**
@@ -116,7 +137,7 @@ class EntityTablePropPresenter(
                 return fail(presentation, world, existing, spawned, "Table prop is outside the supported search area")
             }
             val targets = plannedTargets.filterNot { target ->
-                centerReservations.containsKey(presentation.tableId) && intersectsTablePropCenter(presentation.tableLocation, target, kindRegistry.definitions.getValue(target.kind).dimensions)
+                hasActiveCenterReservation(presentation.tableId) && intersectsTablePropCenter(presentation.tableLocation, target, kindRegistry.definitions.getValue(target.kind).dimensions)
             }
             val applied = updateTablePropScene(
                 targets = targets,
@@ -194,7 +215,7 @@ class EntityTablePropPresenter(
     }
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。
@@ -209,12 +230,11 @@ class EntityTablePropPresenter(
     }
 
     /**
-     * 移除這張桌子在記憶體中的保留、失敗通知與場景紀錄。
+     * 移除這張桌子在記憶體中的失敗通知與場景紀錄。桌中央預約由持有者釋放，只在 session 結束時一起清除。
      *
      * @param tableId 桌子 UUID。
      */
     private fun forgetTable(tableId: Uuid) {
-        centerReservations.remove(tableId)
         notifiedFailures.remove(tableId)
         scenes.remove(tableId)
     }
@@ -235,7 +255,7 @@ class EntityTablePropPresenter(
     }
 
     /**
-     * 由版本無關 dimension ID 取得目前 server session 的世界。
+     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
      *
      * @param location 桌子位置。
      * @return 對應的已載入伺服器世界。無法解析時為 null。
@@ -243,7 +263,7 @@ class EntityTablePropPresenter(
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
         val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return serverHolder.current()?.getLevel(worldKey)
+        return server.getLevel(worldKey)
     }
 
     /**
