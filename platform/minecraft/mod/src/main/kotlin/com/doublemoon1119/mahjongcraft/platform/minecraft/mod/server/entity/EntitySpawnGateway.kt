@@ -36,7 +36,7 @@ class EntitySpawnGateway(private val refusals: EntitySpawnRefusals) {
             "uuid=${entity.uuid} thread=${Thread.currentThread().name} serverIsOnThread=$serverIsOnThread " +
             "world=${world.dimension().location()}"
         check(serverIsOnThread) { "Entity spawn attempted off server thread: $context" }
-        if (refusals.refuses(source, tableId)) {
+        if (refusals.refuses(source, tableId, entity)) {
             logger.warn("Entity spawn refused by a development hook: {}", context)
             return false
         }

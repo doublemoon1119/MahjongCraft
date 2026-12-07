@@ -1,17 +1,45 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusal
+import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
 
 /**
- * 開發工具用的生成故障：讓指定牌桌、指定來源的正式實體生成失敗，例如讓一張牌桌的牌牆生成失敗。
+ * 開發工具用的生成故障：讓指定牌桌、指定來源的正式實體生成失敗，例如讓一張牌桌的牌牆生成失敗；也可以只觀察生成。
  *
  * - [fail] 之後到達的生成失敗，每次拒絕前在伺服器執行緒呼叫登記的回呼，供測試記下失敗當下的世界；[restore] 之後恢復。
+ * - [observe] 之後到達的生成照常進行，加入世界之前在伺服器執行緒把實體交給登記的回呼；[stopObserving] 之後不再呼叫。
  * - 沒有指定的牌桌與來源不受影響。
  */
 internal class DebugEntitySpawnFault : EntitySpawnRefusal {
     /** 目前失敗的牌桌與生成來源，以及拒絕前的回呼。 */
     private val failing = mutableMapOf<Pair<Uuid, String>, () -> Unit>()
+
+    /** 目前觀察的牌桌與生成來源，以及加入世界之前的回呼。 */
+    private val observing = mutableMapOf<Pair<Uuid, String>, (Entity) -> Unit>()
+
+    /**
+     * 觀察牌桌之後來自 [source] 的生成，不讓它失敗。
+     *
+     * @param tableId 牌桌。
+     * @param source 生成來源識別，例如 `dice-roll-die`。
+     * @param onSpawn 每次生成加入世界之前在伺服器執行緒呼叫，收到還沒加入世界的實體。
+     */
+    @Synchronized
+    fun observe(tableId: Uuid, source: String, onSpawn: (Entity) -> Unit) {
+        observing[tableId to source] = onSpawn
+    }
+
+    /**
+     * 停止觀察牌桌來自 [source] 的生成。
+     *
+     * @param tableId 牌桌。
+     * @param source 生成來源識別。
+     */
+    @Synchronized
+    fun stopObserving(tableId: Uuid, source: String) {
+        observing -= tableId to source
+    }
 
     /**
      * 讓牌桌之後來自 [source] 的生成失敗。
@@ -36,8 +64,9 @@ internal class DebugEntitySpawnFault : EntitySpawnRefusal {
         failing -= tableId to source
     }
 
-    override fun refuses(source: String, tableId: Uuid?): Boolean {
+    override fun refuses(source: String, tableId: Uuid?, entity: Entity): Boolean {
         if (tableId == null) return false
+        synchronized(this) { observing[tableId to source] }?.invoke(entity)
         val onRefused = synchronized(this) { failing[tableId to source] } ?: return false
         onRefused()
         return true

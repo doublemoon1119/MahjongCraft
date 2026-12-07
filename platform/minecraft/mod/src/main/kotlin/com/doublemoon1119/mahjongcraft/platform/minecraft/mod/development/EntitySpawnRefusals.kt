@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
+import net.minecraft.world.entity.Entity
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
 
@@ -22,7 +23,8 @@ class EntitySpawnRefusals {
      *
      * @param source 生成來源識別。
      * @param tableId 實體所屬麻將桌。不屬於任何麻將桌時為 null。
+     * @param entity 要生成、還沒加入世界的實體。
      * @return 拒絕時為 true。
      */
-    fun refuses(source: String, tableId: Uuid?): Boolean = refusals.any { refusal -> refusal.refuses(source, tableId) }
+    fun refuses(source: String, tableId: Uuid?, entity: Entity): Boolean = refusals.any { refusal -> refusal.refuses(source, tableId, entity) }
 }

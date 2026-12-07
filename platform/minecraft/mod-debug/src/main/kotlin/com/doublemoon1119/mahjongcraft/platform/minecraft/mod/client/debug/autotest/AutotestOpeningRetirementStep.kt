@@ -16,6 +16,7 @@ import net.minecraft.world.level.entity.Visibility
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -64,16 +65,24 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         if (!check("The player sits in the current match", seat != null)) return null
         if (!check("The table returns to its room before the new match", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest prepares a new opening"))) return null
         if (!check("No dice of the table are left before the new match", onServer { server -> managedDice(server, tableId).isEmpty() })) return null
-        if (!runCheckedCommand("mahjongcraft debug room start $seat")) return null
-
-        val firstSeen = mutableMapOf<UUID, FirstSight>()
-        // 等到用戶端也收到全部骰子，才能判斷骰子第一次出現時是否隱藏。
-        val rolling = waitUntil(OPENING_TIMEOUT) {
-            recordFirstSight(tableId, firstSeen)
-            onServer { server -> managedDice(server, tableId).map(Entity::getUUID).takeIf { centerReserved(tableId) } }
-                ?.let { serverDice -> serverDice.isNotEmpty() && firstSeen.keys.containsAll(serverDice) } == true
+        val sightings = DiceSightings()
+        // 每顆骰子加入世界之前記下它是否已隱藏、還沒開始擲；觀察只在這次開局期間有效。
+        val spawnFault = AutotestWorldServices.debug().spawnFault
+        spawnFault.observe(tableId, DICE_SPAWN_SOURCE) { entity ->
+            (entity as? MahjongDiceEntity)?.let { dice -> sightings.atSpawn[dice.uuid] = dice.isInvisible && dice.animationStartGameTime == NOT_STARTED }
         }
-        if (!check("The new match rolls its dice with the table center reserved", rolling, "${firstSeen.size} dice on the client")) return null
+        val rolling = try {
+            if (!runCheckedCommand("mahjongcraft debug room start $seat")) return null
+            // 等到用戶端也收到全部骰子；期間每次檢查都記下客戶端是否在開始擲之前顯示骰子。
+            waitUntil(OPENING_TIMEOUT) {
+                recordClientDiceSightings(tableId, sightings)
+                onServer { server -> managedDice(server, tableId).map(Entity::getUUID).takeIf { centerReserved(tableId) } }
+                    ?.let { serverDice -> serverDice.isNotEmpty() && sightings.client.containsAll(serverDice) } == true
+            }
+        } finally {
+            spawnFault.stopObserving(tableId, DICE_SPAWN_SOURCE)
+        }
+        if (!check("The new match rolls its dice with the table center reserved", rolling, "${sightings.client.size} dice on the client")) return null
         val opened = onServer { server ->
             val dice = managedDice(server, tableId)
             OpenedOpening(
@@ -88,9 +97,14 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val matchId = checkNotNull(opened.matchId)
         val wall = onServer { server -> AutotestWorldServices.services(server).openingControls.wallState(tableId, matchId) }
         if (!check("The opening is still running when the match is aborted", wall != null, "wall $wall")) return null
-        // 骰子在牌牆落下之後才開始擲，所以在客戶端第一次出現時是隱藏的。
-        val shownEarly = firstSeen.values.filter { sight -> sight.visible }
-        check("The dice are hidden when the client first sees them", firstSeen.isNotEmpty() && shownEarly.isEmpty(), "${shownEarly.size} of ${firstSeen.size} shown at once: $shownEarly")
+        // 骰子在牌牆落下之後才開始擲，加入世界時就已隱藏，到開始擲才顯示。客戶端收到骰子的時間可能晚於開始擲，
+        // 只檢查它從未在開始擲之前顯示。
+        check(
+            name = "Every die is hidden and not yet rolling when it enters the world",
+            passed = sightings.atSpawn.keys.containsAll(opened.diceIds) && sightings.atSpawn.values.all { it },
+            detail = "at spawn ${sightings.atSpawn}, dice ${opened.diceIds}",
+        )
+        check("The client never shows a die before it rolls", sightings.clientShownEarly.isEmpty(), "shown early ${sightings.clientShownEarly}")
 
         if (!check("The table returns to its room", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest aborts the opening"))) return null
         return AbortedOpening(matchId = matchId, diceIds = opened.diceIds, savedDice = opened.savedDice, savedStage = checkNotNull(opened.savedStage))
@@ -374,14 +388,15 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     }
 
     /**
-     * 記下這張牌桌的骰子第一次出現在客戶端時是否看得到。
+     * 記下這張牌桌的骰子在客戶端上，開始擲之前是否看得到。還沒有開始時間的骰子就是還沒開始擲。
      *
      * @param tableId 牌桌識別碼。
-     * @param firstSeen 各骰子第一次出現時的狀態，依識別碼。
+     * @param sightings 累積的紀錄。
      */
-    private fun AutotestContext.recordFirstSight(tableId: Uuid, firstSeen: MutableMap<UUID, FirstSight>) {
+    private fun AutotestContext.recordClientDiceSightings(tableId: Uuid, sightings: DiceSightings) {
         clientDiceEntities(tableId).filterIsInstance<MahjongDiceEntity>().forEach { dice ->
-            firstSeen.getOrPut(dice.uuid) { FirstSight(visible = dice.displayable && !dice.isInvisible, rolling = dice.rolling) }
+            sightings.client += dice.uuid
+            if (dice.animationStartGameTime == NOT_STARTED && dice.displayable && !dice.isInvisible) sightings.clientShownEarly += dice.uuid
         }
     }
 
@@ -442,12 +457,17 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     private data class OpenedOpening(val matchId: Uuid?, val diceIds: List<UUID>, val savedDice: CompoundTag, val savedStage: CompoundTag?)
 
     /**
-     * 骰子第一次出現在用戶端時的狀態。
+     * 開局時骰子在開始擲之前是否看得到的累積紀錄。
      *
-     * @property visible 是否看得到。
-     * @property rolling 是否已在擲。
+     * @property atSpawn 各骰子加入世界之前是否已隱藏、還沒開始擲，在伺服器執行緒寫入。
+     * @property client 客戶端收到過的骰子。
+     * @property clientShownEarly 在客戶端上開始擲之前就看得到的骰子。
      */
-    private data class FirstSight(val visible: Boolean, val rolling: Boolean)
+    private class DiceSightings(
+        val atSpawn: MutableMap<UUID, Boolean> = ConcurrentHashMap(),
+        val client: MutableSet<UUID> = mutableSetOf(),
+        val clientShownEarly: MutableSet<UUID> = mutableSetOf(),
+    )
 
     /**
      * 中止的開局。
@@ -486,6 +506,12 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
 
     /** 這個步驟中止對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_opening_retirement"
+
+    /** 骰子的生成來源識別。 */
+    private const val DICE_SPAWN_SOURCE = "dice-roll-die"
+
+    /** 骰子還沒開始擲時的動畫開始時間，與骰子同步資料的預設值相同。 */
+    private const val NOT_STARTED = 0L
 
     /** 截止時間在之後的點數面板，距離目前世界時間的遊戲刻數。 */
     private const val FUTURE = 600L
