@@ -71,6 +71,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationSessionState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutoDrawAutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
@@ -258,6 +261,8 @@ val modServerModule = module {
         scoped<TablePresentationBusyTracker>()
         scoped<StorePresentationMatchLookup>() bind PresentationMatchLookup::class
         scoped<TablePresentationOwnership>()
+        scoped<MinecraftTablePresentationSessionState>() bind TablePresentationSessionState::class
+        scoped<MinecraftTablePresentationQueue>()
 
         scoped<AutomaticControlUpdateService>()
         scoped<LoggingAiDecisionReporter>() bind AiDecisionReporter::class

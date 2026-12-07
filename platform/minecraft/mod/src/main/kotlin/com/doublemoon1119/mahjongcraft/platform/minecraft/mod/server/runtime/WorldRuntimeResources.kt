@@ -26,6 +26,9 @@ class WorldRuntimeResources(private val koin: Koin?, private val scope: Scope?) 
     /** 依登記順序的補償。清理時依相反順序執行。 */
     private val compensations = CopyOnWriteArrayList<Pair<String, () -> Unit>>()
 
+    /** 依登記順序的柵欄。每次關閉時依相反順序執行。 */
+    private val fences = CopyOnWriteArrayList<Pair<String, () -> Unit>>()
+
     /** 清理完成的觀測者。 */
     private val observers = CopyOnWriteArrayList<(WorldRuntimeCleanupReport) -> Unit>()
 
@@ -50,6 +53,32 @@ class WorldRuntimeResources(private val koin: Koin?, private val scope: Scope?) 
             released.get()
         }
         if (runNow) runCatching(action).onFailure { logger.error("Late world compensation '{}' failed", name, it) }
+    }
+
+    /**
+     * 登記一個撤除前的柵欄。執行環境每次關閉時，在從發布槽撤除之前依相反順序執行全部柵欄。
+     *
+     * - 柵欄必須可以從任何執行緒呼叫、冪等，只做失效與取消，並在返回前確立自己的效果。
+     * - 柵欄不是只執行一次：每一個關閉呼叫者都自己執行，所以並行的關閉不會在柵欄確立前撤除發布槽。
+     *
+     * @param name 診斷用的名稱。
+     * @param action 柵欄動作。
+     */
+    fun registerFence(name: String, action: () -> Unit) {
+        fences += name to action
+    }
+
+    /**
+     * 依相反順序執行全部柵欄，各自隔離失敗。失敗連同柵欄名稱記錄，原始例外收集在 [failures]。
+     *
+     * @param failures 收集失敗的地方。
+     */
+    internal fun runFences(failures: WorldFailures) {
+        fences.reversed().forEach { (name, action) ->
+            failures.attempt {
+                runCatching(action).onFailure { logger.error("World fence '{}' failed", name, it) }.getOrThrow()
+            }
+        }
     }
 
     /**

@@ -14,6 +14,11 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateHolder
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -141,6 +146,87 @@ class WorldAdmissionTest {
         assertEquals(WorldAdmission.CLEANED, old.admission)
     }
 
+    /**
+     * 柵欄在撤除發布槽之前依登記的相反順序執行：
+     *
+     * - 每一次關閉都執行全部柵欄，包括資源已釋放之後的關閉；
+     * - 一個柵欄失敗不阻止其他柵欄與撤除，失敗記在呼叫端的收集裡。
+     */
+    @Test
+    fun `fences run before every removal from the holder`() {
+        val resources = WorldRuntimeResources.unmanaged()
+        val runtime = WorldRuntime(
+            server = WorldRuntimeTestSupport.server(),
+            services = WorldRuntimeTestSupport.allocate(WorldEntryServices::class.java),
+            resources = resources,
+        )
+        val observed = mutableListOf<String>()
+        val injected = IllegalStateException("Injected fence failure")
+        resources.registerFence("first") { observed += "first published ${holder.findOwnedBy(runtime.server) != null}" }
+        resources.registerFence("second") {
+            observed += "second admission ${runtime.admission}"
+            throw injected
+        }
+        holder.publish(runtime)
+
+        val firstFailures = WorldFailures()
+        runtime.close(holder, firstFailures)
+        holder.publish(runtime)
+        runtime.close(holder, WorldFailures())
+
+        assertEquals(
+            expected = List(2) { listOf("second admission ${WorldAdmission.CLEANED}", "first published true") }.flatten(),
+            actual = observed,
+        )
+        assertSame(injected, firstFailures.all.single())
+        assertNull(holder.findOwnedBy(runtime.server))
+        assertTrue(resources.isReleased)
+    }
+
+    /**
+     * 兩個執行緒同時關閉、柵欄暫停時：
+     *
+     * - 柵欄完成之前，兩個關閉都不撤除發布槽、不執行補償、不釋放資源；
+     * - 柵欄完成之後撤除發布槽，補償與釋放各只發生一次。
+     */
+    @Test
+    fun `concurrent closes wait for a paused fence before removal`() {
+        val resources = WorldRuntimeResources.unmanaged()
+        val runtime = WorldRuntime(
+            server = WorldRuntimeTestSupport.server(),
+            services = WorldRuntimeTestSupport.allocate(WorldEntryServices::class.java),
+            resources = resources,
+        )
+        val gate = ReentrantLock()
+        val compensations = AtomicInteger()
+        resources.registerFence("paused") { gate.withLock { } }
+        resources.registerCompensation("count") { compensations.incrementAndGet() }
+        holder.publish(runtime)
+        val failures = ConcurrentLinkedQueue<Throwable>()
+        gate.lock()
+        val closers = try {
+            List(2) { index ->
+                Thread({
+                    runCatching { runtime.close(holder, WorldFailures()) }.onFailure(failures::add)
+                }, "closer-$index").apply { start() }
+            }.also { closers ->
+                closers.forEach { awaitState(it, Thread.State.WAITING) }
+                assertSame(runtime, holder.findOwnedBy(runtime.server))
+                assertEquals(0, compensations.get())
+                assertFalse(resources.isReleased)
+            }
+        } finally {
+            gate.unlock()
+        }
+        closers.forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
+
+        assertTrue(closers.none(Thread::isAlive))
+        assertEquals(emptyList(), failures.toList())
+        assertNull(holder.findOwnedBy(runtime.server))
+        assertEquals(1, compensations.get())
+        assertTrue(resources.isReleased)
+    }
+
     /** 同一批監聽器中途觸發停止時，之後的業務監聽器不執行，清理監聽器照常。 */
     @Test
     fun `listeners after a synchronous stop follow the new admission`() {
@@ -211,6 +297,20 @@ class WorldAdmissionTest {
         val player = WorldRuntimeTestSupport.allocate(ServerPlayer::class.java)
 
         assertFalse(router.beforePlayerBreakBlock(level, player, BlockPos.ZERO, tablePart()))
+    }
+
+    /**
+     * 等一個執行緒進入指定狀態，最多 5 秒。
+     *
+     * @param thread 執行緒。
+     * @param state 狀態。
+     */
+    private fun awaitState(thread: Thread, state: Thread.State) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (thread.state != state) {
+            check(System.nanoTime() < deadline) { "${thread.name} never reached $state" }
+            Thread.onSpinWait()
+        }
     }
 
     /** 原版方塊註冊需要先初始化。 */

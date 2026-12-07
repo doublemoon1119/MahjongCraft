@@ -67,17 +67,19 @@ class WorldRuntime(
     }
 
     /**
-     * 清理這次開啟：先封閉准入，再從 [holder] 撤除自己，最後釋放 [resources]。
+     * 清理這次開啟：先封閉准入，執行 [resources] 的柵欄，再從 [holder] 撤除自己，最後釋放 [resources]。
      *
      * - 准入一律先設為 [WorldAdmission.CLEANED]，不論 [holder] 是否已換成別的執行環境、這次呼叫是否重入。
+     * - 每次呼叫都在撤除前執行全部柵欄，見 [WorldRuntimeResources.registerFence]。
      * - 每次呼叫都撤除：已清理的執行環境仍在 [holder] 時也撤除，不會一直佔著發布槽。已被取代時不撤除別人。
-     * - [resources] 只釋放一次；之後的呼叫只做撤除。
+     * - [resources] 只釋放一次；之後的呼叫只執行柵欄與撤除。
      *
      * @param holder 發布槽。
      * @param failures 收集失敗的地方；每一步的失敗都記在這裡，不中斷後面的步驟。
      */
     internal fun close(holder: WorldRuntimeHolder, failures: WorldFailures) {
         advanceAdmission(WorldAdmission.CLEANED)
+        resources.runFences(failures)
         var removed = false
         failures.attempt { removed = holder.clear(this) }
         if (resources.isReleased) return
