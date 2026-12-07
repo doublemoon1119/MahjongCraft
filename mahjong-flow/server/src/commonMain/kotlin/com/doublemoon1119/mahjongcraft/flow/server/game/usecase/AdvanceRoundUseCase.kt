@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
@@ -340,27 +341,29 @@ class AdvanceRoundUseCase(
         val newDealerId = newState.dealerPlayerId
         val seatedPlayerIds = newState.players.map { it.id }
         // 2. 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
-        if (advanceOutcome.seatOrderChanged) presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, seatedPlayerIds)
-
-        // 3. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲，理由同
-        // StartGameUseCase，這裡不能對調呼叫順序。
-        val dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId }
-        advanceOutcome.initialPhysicalWallLayout?.let { layout ->
-            val reservedWallTileIds = newState.reservedWallTiles.map { tile -> tile.id }.toSet()
-            val openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size }
-            val revealedTileIds = moduleRegistry.getModule(newState.config).publicFaceUpWallTileIds(newState, componentRegistry)
-            presentationPublisher.publishWallStructure(
-                gameId = gameId,
-                matchId = round.matchId,
-                openingGeneration = openingGeneration,
-                assemblyStructure = requireNotNull(advanceOutcome.wallStructure),
-                layout = layout,
-                dealerSeatIndex = dealerSeatIndex,
-                reservedWallTileIds = reservedWallTileIds,
-                openingDiceCounts = openingDiceCounts,
-                revealedTileIds = revealedTileIds,
-            )
+        if (advanceOutcome.seatOrderChanged) {
+            presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, openingGeneration, seatedPlayerIds)
         }
+
+        // 3. 觸發平台呈現層：牌牆先建、骰子後擲，理由同 StartGameUseCase，這裡不能對調呼叫順序。
+        // 規則不砌實體牌牆時牌牆為 null，仍發布牌牆步驟，讓平台在換位之後清除既有的牌張呈現。
+        val wall = advanceOutcome.initialPhysicalWallLayout?.let { layout ->
+            OpeningWallStructure(assemblyStructure = requireNotNull(advanceOutcome.wallStructure), layout = layout)
+        }
+        presentationPublisher.publishWallStructure(
+            gameId = gameId,
+            matchId = round.matchId,
+            openingGeneration = openingGeneration,
+            wall = wall,
+            dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId },
+            reservedWallTileIds = if (wall == null) emptySet() else newState.reservedWallTiles.map { tile -> tile.id }.toSet(),
+            openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size },
+            revealedTileIds = if (wall == null) {
+                emptySet()
+            } else {
+                moduleRegistry.getModule(newState.config).publicFaceUpWallTileIds(newState, componentRegistry)
+            },
+        )
         if (newState.openingDiceRolls.isNotEmpty()) {
             presentationPublisher.publishOpeningRolls(
                 gameId = gameId,

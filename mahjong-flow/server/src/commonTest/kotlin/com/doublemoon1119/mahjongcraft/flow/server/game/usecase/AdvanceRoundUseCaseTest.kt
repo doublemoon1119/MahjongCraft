@@ -380,14 +380,15 @@ class AdvanceRoundUseCaseTest {
      * 建立一局已結算、下一局繼續的對局。
      *
      * @param fixtures 測試環境。
+     * @param buildsWall 下一局是否砌實體牌牆。
      * @return 寫入的對局。
      */
-    private suspend fun completedRoundThatContinues(fixtures: Fixtures): Game {
+    private suspend fun completedRoundThatContinues(fixtures: Fixtures, buildsWall: Boolean = true): Game {
         val winner = FakeMahjongPlayerFactory.create(Wind.SOUTH).copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
         val table = FakeTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(Wind.EAST), winner, FakeMahjongPlayerFactory.create(Wind.WEST), FakeMahjongPlayerFactory.create(Wind.NORTH)),
-            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East, buildsWall = buildsWall),
             roundNumber = 1,
             prevalentWind = Wind.EAST,
         ).copy(roundSerial = 2)
@@ -462,6 +463,19 @@ class AdvanceRoundUseCaseTest {
         val openings = fixtures.presentationPublisher.getPresentedOpenings(gameId)
         assertTrue(openings.any { it.operation == "publishInitialDeal" })
         assertEquals(setOf(5L), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+    }
+
+    /** 規則不砌實體牌牆時，下一局仍發布沒有牌牆的牌牆步驟，排在發牌之前。 */
+    @Test
+    fun `a wallless next round still publishes its wall step`() = runTest {
+        val fixtures = Fixtures()
+        completedRoundThatContinues(fixtures, buildsWall = false)
+
+        assertTrue(fixtures.advance(gameId) is Outcome.Success)
+
+        val operations = fixtures.presentationPublisher.getPresentedOpenings(gameId).map { it.operation }
+        assertTrue(operations.indexOf("publishWallStructure") in 0 until operations.indexOf("publishInitialDeal"), operations.toString())
+        assertNull(fixtures.presentationPublisher.getPublishedWallStructure(gameId))
     }
 
     /** 同一桌之前的局已經發過牌：這次開窗違反契約、沒有發新的牌就釋放預備時，不記成發牌之後才釋放。 */

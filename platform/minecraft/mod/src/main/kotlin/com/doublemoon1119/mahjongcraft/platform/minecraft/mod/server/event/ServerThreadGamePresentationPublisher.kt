@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPre
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
@@ -25,9 +26,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionPhase
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
@@ -606,14 +605,14 @@ class ServerThreadGamePresentationPublisher(
      * - 新的一場時先重設桌子，見 [beginMatchIfNew]。
      * - 新開局建立同批的 ticket、桌中央預約與牌牆狀態，之後的擲骰與發牌在各自的註冊段取得同一批。
      * - 只有新開局且牌牆呈現成功時，才保留後續開門資料。生成失敗交由開局工作處理。
-     * - 沒有牌牆結構時清除桌上的牌牆，不視為開局。
+     * - 沒有實體牌牆時，新開局與恢復桌況都只清除桌上的牌牆與開局暫存資料。
+     *   這一段不建立牌牆動畫，也不建立同批開局的 ticket。
      */
     override fun publishWallStructure(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
-        assemblyStructure: Map<Uuid, TileWallPosition>,
-        layout: TileWallPhysicalLayout,
+        wall: OpeningWallStructure?,
         dealerSeatIndex: Int,
         reservedWallTileIds: Set<Uuid>,
         openingDiceCounts: List<Int>,
@@ -624,7 +623,7 @@ class ServerThreadGamePresentationPublisher(
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishWallStructure)", gameId)
             return
         }
-        if (assemblyStructure.isEmpty() && layout.placements.isEmpty()) {
+        if (wall == null) {
             ownership.registerOpening(gameId, matchId, openingGeneration, "clearWallStructure") {
                 openingState.clear(gameId)
                 openingOperations.invalidate(gameId, matchId)
@@ -632,6 +631,8 @@ class ServerThreadGamePresentationPublisher(
             }
             return
         }
+        val assemblyStructure = wall.assemblyStructure
+        val layout = wall.layout
         val stacksPerSide = assemblyStructure.values
             .filter { position -> position.side == 0 }
             .maxOfOrNull { position -> position.stack + 1 } ?: 0
@@ -1125,7 +1126,8 @@ class ServerThreadGamePresentationPublisher(
      * 依發牌完成時間銜接牌牆開門，並結束這一批開局工作的登記。桌上物件依 [tableState] 擺放，局況與玩家資訊在擲骰結束時
      * 更新。之後同一場的步驟從 [tableState] 接續比較，並等這次發牌排定後才開始。
      *
-     * - 以開局註冊執行，捕捉同批開局的 ticket、牌牆落地時長與牌牆開始時間。沒有實體牌牆時這是新開局的第一段註冊。
+     * - 以開局註冊執行，捕捉同批開局的 ticket、牌牆落地時長與牌牆開始時間。
+     *   清除牌牆的註冊不建立 ticket；先前的牌牆或擲骰還沒建立同批開局時，由這一段建立。
      * - 手牌排列使用的桌子來源在排入時捕捉，不在註冊執行時重新讀取。
      * - 等待牌牆開始時間之後，場地已換場或同批開局失效時停止。
      */
@@ -1367,7 +1369,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /** 座位傳送需要碰觸世界與實體，在主執行緒確認仍是這一場後執行。 */
-    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) {
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) {
         if (serverHolder.current() == null) return
         ownership.launch(gameId, matchId, "publishGameStarted", blocksTable = false) {
             seatingPresenter.present(gameId, seatedPlayerIds)
@@ -1376,7 +1378,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /** 局間換位同樣要移動玩家實體，在主執行緒確認仍是這一場後執行。 */
-    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) {
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) {
         if (serverHolder.current() == null) return
         ownership.launch(gameId, matchId, "publishSeatOrderChanged", blocksTable = false) {
             seatingPresenter.present(gameId, seatedPlayerIds)

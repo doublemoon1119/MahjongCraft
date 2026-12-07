@@ -302,6 +302,17 @@ class RoundTransitionFlowTest {
         assertEquals(reversed, next.players.map { it.id })
         assertEquals(table.players[1].id, next.dealerPlayerId)
         assertEquals(listOf(reversed), fixtures.presentationPublisher.getPublishedSeatOrderChanges(fixtures.gameId))
+        val committedGeneration = assertNotNull(fixtures.gameRepo.getGame(fixtures.gameId)).openingGeneration
+        val nextOpening = fixtures.presentationPublisher.getPresentedOpenings(fixtures.gameId)
+            .filter { it.operation == "publishSeatOrderChanged" || it.operation == "publishWallStructure" }
+            .map { it.operation to it.openingGeneration }
+        assertEquals(
+            expected = listOf(
+                "publishSeatOrderChanged" to committedGeneration,
+                "publishWallStructure" to committedGeneration,
+            ),
+            actual = nextOpening,
+        )
     }
 
     /** 換位順序缺人時視為賽程錯誤，不開下一局，也不通知平台換位，中止這一場一次。 */

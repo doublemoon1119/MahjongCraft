@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPre
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
@@ -190,10 +191,10 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 依對局 Uuid 紀錄最後一次收到的擲骰結果。 */
     private val diceRolls = mutableMapOf<Uuid, List<OpeningDiceRoll>>()
 
-    /** 依對局 Uuid 紀錄最後一次收到的牌牆結構座標。 */
+    /** 依對局 Uuid 紀錄最後一次收到的牌牆結構座標。最後一次是沒有實體牌牆時不存在。 */
     private val wallStructures = mutableMapOf<Uuid, TileWallPhysicalLayout>()
 
-    /** 依對局 Uuid 紀錄最後一次收到的牌牆組裝格位。 */
+    /** 依對局 Uuid 紀錄最後一次收到的牌牆組裝格位。最後一次是沒有實體牌牆時不存在。 */
     private val wallAssemblyStructures = mutableMapOf<Uuid, Map<Uuid, TileWallPosition>>()
 
     /** 依對局 Uuid 紀錄最後一次收到的牌牆結構隨附桌況資料。 */
@@ -246,8 +247,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
-        assemblyStructure: Map<Uuid, TileWallPosition>,
-        layout: TileWallPhysicalLayout,
+        wall: OpeningWallStructure?,
         dealerSeatIndex: Int,
         reservedWallTileIds: Set<Uuid>,
         openingDiceCounts: List<Int>,
@@ -255,8 +255,13 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         revealedTileIds: Set<Uuid>,
     ) {
         recordOpening("publishWallStructure", gameId, matchId, openingGeneration)
-        wallStructures[gameId] = layout
-        wallAssemblyStructures[gameId] = assemblyStructure
+        if (wall == null) {
+            wallStructures.remove(gameId)
+            wallAssemblyStructures.remove(gameId)
+        } else {
+            wallStructures[gameId] = wall.layout
+            wallAssemblyStructures[gameId] = wall.assemblyStructure
+        }
         wallStructureContexts[gameId] = WallStructureContext(
             dealerSeatIndex = dealerSeatIndex,
             reservedWallTileIds = reservedWallTileIds,
@@ -291,13 +296,13 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         clearedPlayerTiles += gameId
     }
 
-    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) {
-        presentedMatches += PresentedMatch("publishGameStarted", gameId, matchId)
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) {
+        recordOpening("publishGameStarted", gameId, matchId, openingGeneration)
         gameStartedSeatings[gameId] = seatedPlayerIds
     }
 
-    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, seatedPlayerIds: List<Uuid>) {
-        presentedMatches += PresentedMatch("publishSeatOrderChanged", gameId, matchId)
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) {
+        recordOpening("publishSeatOrderChanged", gameId, matchId, openingGeneration)
         seatOrderChanges.getOrPut(gameId) { mutableListOf() } += seatedPlayerIds
     }
 

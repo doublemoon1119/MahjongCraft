@@ -27,8 +27,8 @@ import kotlin.uuid.toKotlinUuid
  *
  * - 關上牌桌的呈現等待點，讓舊場的一份呈現工作停在確認場次之前，並把桌子的兩條呈現時間軸延到很久以後，代表舊場還在播的長演出。
  * - 中止舊場、回到房間後，在桌旁擺一個屬於這張桌子、很久以後才播放的演出實體，代表中止清理沒趕上而留下的舊場演出。
- * - 新的一場關掉砌牌牆，開局沒有牌牆段，由發牌段開啟同批開局。
- * - 新場的開局註冊完、第一份開局工作停下時，桌子應已改記新場，兩條時間軸都歸零，留下的演出實體已移除，最新的開局批次屬於新場。
+ * - 新的一場關掉砌牌牆，開局沒有牌牆動畫，由發牌段開啟同批開局。
+ * - 新場的發牌工作停在等待點時，桌子應已改記新場，兩條時間軸都歸零，留下的演出實體已移除，最新的開局批次屬於新場。
  * - 放行舊場的工作後它略過，時間軸與場次維持新場的樣子。最後放行新場，新場照常開局到可以操作。
  * - 新場開局後，本人手牌的排列取自屬於新場的時間軸，與實際牌位都符合快照，見 [checkHandOrderAtRest]。
  * - 結束前中止新場，還原房間原本的設定再開一場，確認照常開局。
@@ -96,9 +96,9 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!configureWalls(tableId, buildsWall = false)) return false
         val seat = startMatchAtSeatOf(current) ?: return false
 
-        val newHeld = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != old.matchId } }
-        if (!check("The first opening work of the new match waits before its check", newHeld, gate.held(tableId).toString())) return false
-        val newMatchId = gate.held(tableId).first { it.matchId != old.matchId }.matchId
+        val newHeld = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != old.matchId && it.operation == DEAL_OPERATION } }
+        if (!check("The deal of the new match waits before its check", newHeld, gate.held(tableId).toString())) return false
+        val newMatchId = gate.held(tableId).first { it.matchId != old.matchId && it.operation == DEAL_OPERATION }.matchId
         val committed = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
         if (!check("The waiting opening belongs to the committed match", committed == newMatchId, "committed $committed")) return false
         if (!checkTableResetFor(tableId, newMatchId, "after the new opening registers")) return false
@@ -106,8 +106,8 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The new opening removes the leftover presentation", leftoverRemoved)) return false
         if (!check("The new match keeps the table busy while its opening waits", isTableBusy())) return false
         val newOperations = gate.held(tableId).filter { it.matchId == newMatchId }.map { it.operation }
-        val wallless = "publishWallStructure" !in newOperations && "publishInitialDeal" in newOperations
-        if (!check("The new match opens without a wall stage", wallless, newOperations.toString())) return false
+        val wallless = "publishWallStructure" !in newOperations
+        if (!check("The new match opens without animated wall work", wallless, newOperations.toString())) return false
         val batch = AutotestWorldServices.services().openingPresentationOperations.latestTicket(tableId)
         if (!check("The deal opens the new match's opening batch", batch?.matchId == newMatchId, batch.toString())) return false
 
@@ -264,6 +264,9 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * @return 控制器狀態。找不到這張牌桌時為 null。
      */
     private fun tableState(server: MinecraftServer, tableId: Uuid): MahjongTableControllerState? = (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }
+
+    /** 新場發牌工作在等待點上的操作名稱。 */
+    private const val DEAL_OPERATION = "publishInitialDeal"
 
     /** 這個步驟中止舊場使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_match_switch"
