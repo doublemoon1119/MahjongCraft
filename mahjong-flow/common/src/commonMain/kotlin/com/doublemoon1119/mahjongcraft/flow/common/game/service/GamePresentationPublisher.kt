@@ -22,8 +22,10 @@ import kotlin.uuid.Uuid
  * - 平台在初次發牌收到前可收集同批請求，再依自己的時間線交付，不能以動畫回寫權威結果。
  * - 對局呈現都屬於一場：場地 `gameId` 加上場次 `matchId`。平台在實際改動桌面或送出封包前確認場地仍是這一場，
  *   不是就略過。已確認過的一段工作照常完成，之後新場的開局重設桌面。
- * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
- *   對局仍是這個開局，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
+ * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局世代（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
+ *   對局仍是這個開局世代，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
+ * - 換局時開局世代不變，所以一個開局由開局世代加上局（`TableState.roundSerial`）識別：座位、牌牆與擲骰帶 `roundSerial`，
+ *   初次發牌以它的桌況的局為準。
  * - 回到房間後的清桌用 [clearForRoom]，以場地沒有對局確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
@@ -95,12 +97,14 @@ interface GamePresentationPublisher {
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
      * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 這次呈現所屬的局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param rolls 依擲骰順序排列的記錄。每筆指定實際擲骰者與個別點數。
      */
     fun publishOpeningRolls(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
+        roundSerial: Int,
         rolls: List<OpeningDiceRoll>,
     )
 
@@ -117,6 +121,7 @@ interface GamePresentationPublisher {
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
      * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 這次呈現所屬的局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param wall 本局實體牌牆的組裝格位與最終布局。沒有實體牌牆時為 `null`。
      * @param dealerSeatIndex 目前莊家在 `TableState.players` 的固定座位 index。
      * @param reservedWallTileIds [wall] 之中屬於規則保留區的牌 Uuid 子集合。沒有實體牌牆時傳空集合。
@@ -132,6 +137,7 @@ interface GamePresentationPublisher {
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
+        roundSerial: Int,
         wall: OpeningWallStructure?,
         dealerSeatIndex: Int,
         reservedWallTileIds: Set<Uuid>,
@@ -147,6 +153,7 @@ interface GamePresentationPublisher {
      *   姿態與公開狀態的改變，以及桌上物件、局況與玩家資訊。
      * - [TableStep.events] 只說明這一步發生的事。
      * - 平台依序呈現，前一步完成後才開始下一步，跨玩家也一樣。同一步的變化同時發生。
+     * - 一批步驟都屬於同一局。
      *
      * 開局與換局的初次發牌改用 [publishInitialDeal]。
      *
@@ -209,9 +216,10 @@ interface GamePresentationPublisher {
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
      * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 這次呈現所屬的局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param seatedPlayerIds 依 `TableState.players` 座位順序排列的玩家 Uuid 清單。
      */
-    fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>)
+    fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>)
 
     /**
      * 通知平台規則在局與局之間讓玩家換了座位。在下一局的 [publishWallStructure] 之前呼叫，每次換位一次。座位沒變時不呼叫。
@@ -221,9 +229,10 @@ interface GamePresentationPublisher {
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
      * @param openingGeneration 下一局的開局世代，取自產生這次呈現的那次提交。
+     * @param roundSerial 下一局（`TableState.roundSerial`），與開局世代一起識別開局。
      * @param seatedPlayerIds 依新的 `TableState.players` 座位順序排列的玩家 Uuid 清單。
      */
-    fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>)
+    fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>)
 
     /**
      * 通知平台這次胡牌成立的贏家，平台據此呈現胡牌演出。

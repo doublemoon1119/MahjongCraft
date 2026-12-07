@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** [RetirementObligation] 的逐步履行與重試測試。 */
 class RetirementObligationTest {
@@ -14,6 +15,7 @@ class RetirementObligationTest {
         var failing = true
         val obligation = RetirementObligation(
             name = "reset",
+            matchId = Uuid.random(),
             steps = listOf(
                 "first" to { runs += "first" },
                 "flaky" to {

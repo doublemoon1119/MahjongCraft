@@ -415,7 +415,7 @@ class StartGameUseCaseTest {
         assertTrue(presented.all { it.matchId == matchId })
     }
 
-    /** 入座與牌牆以下的開局呈現都帶提交的開局世代。 */
+    /** 入座與牌牆以下的開局呈現都帶提交的開局世代與開局的局。 */
     @Test
     fun `the seating carries the committed opening generation`() = runTest {
         val fixtures = Fixtures()
@@ -423,10 +423,16 @@ class StartGameUseCaseTest {
 
         fixtures.useCase(roomId, hostId)
 
-        val generation = checkNotNull(fixtures.gameRepo.getGame(roomId)).openingGeneration
+        val game = checkNotNull(fixtures.gameRepo.getGame(roomId))
         val openings = fixtures.presentationPublisher.getPresentedOpenings(roomId)
         assertEquals("publishGameStarted", openings.first().operation)
-        assertEquals(setOf(generation), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+        assertEquals(setOf(game.openingGeneration), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+        val serial = game.tableState.roundSerial
+        assertEquals(
+            expected = listOf("publishGameStarted", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal").map { it to serial },
+            actual = openings.filter { it.operation != "publishTableSteps" }.map { it.operation to it.roundSerial },
+        )
+        assertEquals(serial, fixtures.presentationPublisher.getPublishedWallStructureContext(roomId)?.roundSerial)
     }
 
     /** 規則不砌實體牌牆時，仍在入座之後發布沒有牌牆的牌牆步驟。 */

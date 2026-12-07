@@ -346,13 +346,14 @@ private class NoOpPresentation : GamePresentationPublisher {
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = Unit
 
     /** 丟棄骰子呈現。 */
-    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, rolls: List<OpeningDiceRoll>) = Unit
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, rolls: List<OpeningDiceRoll>) = Unit
 
     /** 丟棄牌牆呈現。 */
     override fun publishWallStructure(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
+        roundSerial: Int,
         wall: OpeningWallStructure?,
         dealerSeatIndex: Int,
         reservedWallTileIds: Set<Uuid>,
@@ -382,10 +383,10 @@ private class NoOpPresentation : GamePresentationPublisher {
     override fun clearForRoom(roomId: Uuid) = Unit
 
     /** 丟棄開局通知。 */
-    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) = Unit
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄局間換位通知。 */
-    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) = Unit
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄胡牌慶祝通知。 */
     override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) = Unit

@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobbyInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -17,6 +16,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
@@ -24,13 +24,13 @@ import kotlin.uuid.Uuid
 /**
  * 建立、更新及清除一桌唯一的等待中遊戲提示。
  *
- * @property serverHolder 查詢目前伺服器與世界。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property locations 查詢麻將桌位置索引。
  * @property spawnGateway 透過平台入口生成提示實體。
  * @property moduleRegistry 解析遊戲規則所屬模組。
  */
 class MahjongLobbyInfoPresenter(
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
     private val locations: TableLocationRegistry,
     private val spawnGateway: EntitySpawnGateway,
     private val moduleRegistry: MahjongModuleRegistry,
@@ -97,13 +97,13 @@ class MahjongLobbyInfoPresenter(
     }
 
     /**
-     * 依位置中的維度 ID 解析目前伺服器世界。
+     * 依位置中的維度 ID 解析這個世界的伺服器上的世界。
      *
      * @param location 桌子所在位置。
-     * @return 對應的伺服器世界。維度 ID 無效、伺服器不存在或世界未載入時為 null。
+     * @return 對應的伺服器世界。維度 ID 無效或世界未載入時為 null。
      */
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        return serverHolder.current()?.getLevel(ResourceKey.create(Registries.DIMENSION, identifier))
+        return server.getLevel(ResourceKey.create(Registries.DIMENSION, identifier))
     }
 }

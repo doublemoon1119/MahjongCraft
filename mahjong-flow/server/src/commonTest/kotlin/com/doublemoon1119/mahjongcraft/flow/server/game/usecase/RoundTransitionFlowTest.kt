@@ -46,6 +46,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /**
@@ -305,11 +306,12 @@ class RoundTransitionFlowTest {
         val committedGeneration = assertNotNull(fixtures.gameRepo.getGame(fixtures.gameId)).openingGeneration
         val nextOpening = fixtures.presentationPublisher.getPresentedOpenings(fixtures.gameId)
             .filter { it.operation == "publishSeatOrderChanged" || it.operation == "publishWallStructure" }
-            .map { it.operation to it.openingGeneration }
+            .map { Triple(it.operation, it.openingGeneration, it.roundSerial) }
+        assertTrue(next.roundSerial > table.roundSerial)
         assertEquals(
             expected = listOf(
-                "publishSeatOrderChanged" to committedGeneration,
-                "publishWallStructure" to committedGeneration,
+                Triple("publishSeatOrderChanged", committedGeneration, next.roundSerial),
+                Triple("publishWallStructure", committedGeneration, next.roundSerial),
             ),
             actual = nextOpening,
         )

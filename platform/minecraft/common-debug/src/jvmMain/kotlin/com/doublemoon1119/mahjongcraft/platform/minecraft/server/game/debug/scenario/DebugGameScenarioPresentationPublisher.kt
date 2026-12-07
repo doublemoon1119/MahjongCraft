@@ -50,6 +50,7 @@ class DebugGameScenarioPresentationPublisher(
                     gameId = game.id,
                     matchId = game.matchId,
                     openingGeneration = game.openingGeneration,
+                    roundSerial = state.roundSerial,
                     wall = wall,
                     dealerSeatIndex = state.dealerIndex,
                     reservedWallTileIds = reservedWallTileIds,
@@ -62,6 +63,7 @@ class DebugGameScenarioPresentationPublisher(
                         gameId = game.id,
                         matchId = game.matchId,
                         openingGeneration = game.openingGeneration,
+                        roundSerial = state.roundSerial,
                         rolls = listOf(OpeningDiceRoll(0, state.players[state.dealerIndex].id, dice)),
                     )
                 }
@@ -100,6 +102,7 @@ class DebugGameScenarioPresentationPublisher(
             gameId = game.id,
             matchId = game.matchId,
             openingGeneration = game.openingGeneration,
+            roundSerial = state.roundSerial,
             wall = wall,
             dealerSeatIndex = state.dealerIndex,
             reservedWallTileIds = reservedWallTileIds,

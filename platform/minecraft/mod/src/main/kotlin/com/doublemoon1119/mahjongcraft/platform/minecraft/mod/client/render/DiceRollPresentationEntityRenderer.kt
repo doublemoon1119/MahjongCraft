@@ -36,7 +36,7 @@ class DiceRollPresentationEntityRenderer(
     /** 共用原版文字 renderer。 */
     private val textRenderer = context.font
 
-    /** 依絕對遊戲時間繪製結果面板。結果尚未揭示或已結束時不渲染。 */
+    /** 依絕對遊戲時間繪製結果面板。伺服器尚未確認、結果尚未揭示或已結束時不渲染。 */
     override fun render(
         entity: DiceRollPresentationEntity,
         yaw: Float,
@@ -45,6 +45,7 @@ class DiceRollPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
+        if (!entity.displayConfirmed) return
         if (!configStore.current.presentationVisibility.diceResultEnabled) return
         val elapsed = entity.elapsedResultTicks(tickDelta)
         val duration = (entity.endGameTime - entity.revealGameTime).toDouble()

@@ -1,23 +1,24 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSeatRiders
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 
 /**
  * 讓完整名冊中的在線玩家與已啟用角色共用入座流程。
  *
  * @property sessions 共用的標準席位建立入口。
- * @property serverHolder 查詢在線玩家。
+ * @property server 這個世界的伺服器，查詢在線玩家。
  * @property characters 查詢本場有效的世界角色。
  */
 internal class EntityMahjongSeatingPresenter(
     private val sessions: SeatingSessionFactory,
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
     private val characters: AiCharacterBindings,
 ) : MahjongSeatingPresenter {
     /**
@@ -32,7 +33,7 @@ internal class EntityMahjongSeatingPresenter(
         val riders = AiCharacterSeatRiders.resolve<Entity>(
             roster = seatedPlayerIds,
             includePlayers = true,
-            player = serverHolder::findPlayer,
+            player = { playerId -> server.playerList.getPlayer(playerId.toJavaUuid()) },
             character = { playerId -> characters.find(tableId, playerId)?.entity },
         )
         val tableRequests = sessions.prepareTable(tableId)?.requests ?: return

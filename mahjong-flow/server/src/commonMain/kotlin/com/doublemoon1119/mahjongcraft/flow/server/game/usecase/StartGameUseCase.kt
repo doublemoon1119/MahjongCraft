@@ -211,7 +211,7 @@ class StartGameUseCase(
         // 2. 觸發平台呈現層：先讓玩家入座，再建牌牆、擲骰、發牌。牌牆先建、骰子後擲——真實麻將
         // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序，這裡不能對調。
         // 規則不砌實體牌牆時牌牆為 null，仍發布牌牆步驟，讓平台在入座之後清除既有的牌張呈現。
-        presentationPublisher.publishGameStarted(roomId, matchId, openingGeneration, tableState.players.map { it.id })
+        presentationPublisher.publishGameStarted(roomId, matchId, openingGeneration, tableState.roundSerial, tableState.players.map { it.id })
         val wall = initializationResult.initialPhysicalWallLayout?.let { layout ->
             OpeningWallStructure(assemblyStructure = requireNotNull(initializationResult.wallStructure), layout = layout)
         }
@@ -219,6 +219,7 @@ class StartGameUseCase(
             gameId = roomId,
             matchId = matchId,
             openingGeneration = openingGeneration,
+            roundSerial = tableState.roundSerial,
             wall = wall,
             dealerSeatIndex = tableState.dealerIndex,
             reservedWallTileIds = if (wall == null) emptySet() else tableState.reservedWallTiles.map { tile -> tile.id }.toSet(),
@@ -234,6 +235,7 @@ class StartGameUseCase(
                 gameId = roomId,
                 matchId = matchId,
                 openingGeneration = openingGeneration,
+                roundSerial = tableState.roundSerial,
                 rolls = tableState.openingDiceRolls,
             )
         }

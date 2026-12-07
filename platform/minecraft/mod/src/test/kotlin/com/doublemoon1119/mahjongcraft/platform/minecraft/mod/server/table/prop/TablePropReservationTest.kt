@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import net.minecraft.server.MinecraftServer
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -85,12 +86,12 @@ class TablePropReservationTest {
     }
 
     /**
-     * 建立未綁定世界的呈現器，測試預約狀態不觸碰原生世界。
+     * 建立伺服器沒有任何已載入世界的呈現器，測試預約狀態不觸碰原生世界。
      *
      * @return 測試用的原生桌面呈現器。
      */
     private fun presenter(): EntityTablePropPresenter = EntityTablePropPresenter(
-        serverHolder = ServerHolder(),
+        server = WorldRuntimeTestSupport.server().also { WorldRuntimeTestSupport.put(it, MinecraftServer::class.java, "levels", emptyMap<Any, Any>()) },
         spawnGateway = EntitySpawnGateway(EntitySpawnRefusals()),
         kindRegistry = TablePropKindRegistryImpl(),
         refreshQueue = TablePropRefreshQueue(),

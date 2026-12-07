@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MeldActionPopupTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TileActionPopupKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
@@ -47,14 +48,20 @@ import kotlin.uuid.toKotlinUuid
  * @property tilePreviewSupport 解析牌面、生成臨時牌 entity 並提供 `tile` 引數節點。
  * @property layoutFactory 依呼叫者座標建立虛擬桌布局。
  * @property entityLifecycle 排定臨時 entity 的到期清除。
+ * @property activeDiceRolls 登記預覽的投擲，點數面板只在投擲有效時顯示。
  */
 class DebugAnimationCommand(
     private val tilePreviewSupport: DebugTilePreviewSupport,
     private val layoutFactory: DebugVirtualTableLayoutFactory,
     private val entityLifecycle: DebugPreviewEntityLifecycle,
+    private val activeDiceRolls: ActiveDiceRolls,
 ) {
     /**
      * `dice [2|3]`：臨時生成完整桌面骰子與聚合結果面板，結束後自行清除。
+     *
+     * - 點數面板屬於一次投擲：生成前登記這次預覽的投擲並設為已確認，到期清除時改為無效。每次投擲只讓自己的登記無效。
+     * - 設定或生成在排定清除之前失敗時，先移除這次登記再拋出例外。
+     * - 骰子在加入世界之前開始投擲，有開始前等待的骰子加入世界時已是隱藏。
      *
      * @param source 執行指令的玩家來源。
      * @param diceCount 要預覽的骰子數量。
@@ -93,39 +100,45 @@ class DebugAnimationCommand(
         val points = List(diceCount) { index -> MahjongDicePoint.entries[(index + DEBUG_DICE_POINT_OFFSET) % MahjongDicePoint.entries.size] }
         val revealGameTime = world.gameTime + startOffsetTicks + MahjongDiceTableLayout.maxStartDelayTicks(diceCount) + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS
         val endGameTime = revealGameTime + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
-        val dice = placements.map { placement ->
-            MahjongDiceEntity(world = world).apply {
+        activeDiceRolls.registerPreview { rollKey ->
+            val dice = placements.zip(points).map { (placement, point) ->
+                MahjongDiceEntity(world = world).apply {
+                    moveTo(
+                        placement.finalPosition.x,
+                        placement.finalPosition.y,
+                        placement.finalPosition.z,
+                        0.0f,
+                        0.0f,
+                    )
+                    startRoll(
+                        finalPoint = point,
+                        seed = Random.nextLong(),
+                        startDelayTicks = placement.startDelayTicks + startOffsetTicks,
+                        startOffset = placement.startOffset,
+                        sharedViewingEndGameTime = endGameTime,
+                    )
+                }.also(world::addFreshEntity)
+            }
+            val stage = DiceRollPresentationEntity(world = world).apply {
                 moveTo(
-                    placement.finalPosition.x,
-                    placement.finalPosition.y,
-                    placement.finalPosition.z,
+                    layout.controllerX + DEBUG_BLOCK_CENTER,
+                    layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
+                    layout.controllerZ + DEBUG_BLOCK_CENTER,
                     0.0f,
                     0.0f,
                 )
-            }.also(world::addFreshEntity)
+                configure(
+                    tableId = tableId,
+                    rollKey = rollKey,
+                    points = points.map(MahjongDicePoint::value),
+                    revealGameTime = revealGameTime,
+                    endGameTime = endGameTime,
+                )
+                confirmDisplay()
+            }
+            world.addFreshEntity(stage)
+            entityLifecycle.schedule(world, endGameTime, dice + stage) { activeDiceRolls.invalidate(rollKey) }
         }
-        dice.zip(placements).zip(points).forEach { (entityAndPlacement, point) ->
-            val (entity, placement) = entityAndPlacement
-            entity.startRoll(
-                finalPoint = point,
-                seed = Random.nextLong(),
-                startDelayTicks = placement.startDelayTicks + startOffsetTicks,
-                startOffset = placement.startOffset,
-                sharedViewingEndGameTime = endGameTime,
-            )
-        }
-        val stage = DiceRollPresentationEntity(world = world).apply {
-            moveTo(
-                layout.controllerX + DEBUG_BLOCK_CENTER,
-                layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
-                layout.controllerZ + DEBUG_BLOCK_CENTER,
-                0.0f,
-                0.0f,
-            )
-            configure(tableId, points.map(MahjongDicePoint::value), revealGameTime, endGameTime)
-        }
-        world.addFreshEntity(stage)
-        entityLifecycle.schedule(world, endGameTime, dice + stage)
         return COMMAND_SUCCESS
     }
 

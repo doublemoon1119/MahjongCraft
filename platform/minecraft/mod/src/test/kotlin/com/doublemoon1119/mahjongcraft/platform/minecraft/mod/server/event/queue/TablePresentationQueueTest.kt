@@ -233,6 +233,7 @@ class TablePresentationQueueTest {
 
         assertEquals(listOf("teardown"), fixture.state.events.filter { it == "teardown" })
         assertEquals(0, fixture.state.debt, "The tick-end repair runs once the queue retired after a fatal failure")
+        assertEquals(listOf(fixture.server), fixture.state.repairedWorlds, "The repair receives the server the session captured")
     }
 
     /** 致命錯誤後仍有已認領的工作時，期限到了才退休。 */
@@ -1084,7 +1085,7 @@ class TablePresentationQueueTest {
     }
 
     /** 記錄清理呼叫的 session 呈現狀態。 */
-    private class RecordingSessionState : TablePresentationSessionState {
+    private class RecordingSessionState : TablePresentationSessionState<FakeServerThread> {
         /** 依序記錄的呼叫。 */
         val events = mutableListOf<String>()
 
@@ -1113,7 +1114,11 @@ class TablePresentationQueueTest {
 
         override fun hasRepairDebt(): Boolean = debt > 0
 
-        override fun repair() {
+        /** 每次修復收到的伺服器。 */
+        val repairedWorlds = mutableListOf<FakeServerThread>()
+
+        override fun repair(world: FakeServerThread) {
+            repairedWorlds += world
             debt--
         }
     }

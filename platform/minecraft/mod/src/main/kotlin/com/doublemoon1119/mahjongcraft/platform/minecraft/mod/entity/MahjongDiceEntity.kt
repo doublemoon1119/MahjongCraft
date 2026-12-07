@@ -8,9 +8,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.Tag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -24,13 +26,17 @@ import kotlin.uuid.Uuid
 /**
  * 可自由放置並保存朝上點數的麻將骰子 entity。
  *
+ * - 遊戲管理的骰子屬於一次投擲（[DiceRollDisplayEntity]），伺服器確認那次投擲仍有效才顯示，否則移除。
+ * - 玩家自由放置的骰子不受確認影響。
+ *
  * @param type Minecraft entity 類型。
  * @param world 實體所屬世界。
  */
 class MahjongDiceEntity(
     type: EntityType<out MahjongDiceEntity> = ModEntities.mahjongDice,
     world: Level,
-) : AnimatedMahjongEntity<Nothing>(type, world) {
+) : AnimatedMahjongEntity<Nothing>(type, world),
+    DiceRollDisplayEntity {
     /** 目前朝上的點數。非法 tracked value 使用一點。 */
     var point: MahjongDicePoint
         get() = MahjongDicePoint.fromValueOrDefault(entityData[POINT])
@@ -52,6 +58,20 @@ class MahjongDiceEntity(
     var rolling: Boolean
         get() = entityData[ROLLING]
         private set(value) = entityData.set(ROLLING, value)
+
+    /** 伺服器已確認所屬投擲仍有效。不寫入存檔，載入後為 false。 */
+    val displayConfirmed: Boolean
+        get() = entityData[DISPLAY_CONFIRMED]
+
+    /** 可以顯示：自由放置，或遊戲管理且已確認。 */
+    val displayable: Boolean
+        get() = !managedByGame || displayConfirmed
+
+    /** 所屬投擲（伺服器端）。自由放置的骰子為 null。 */
+    private var rollKey: Uuid? = null
+
+    /** 這次投擲的觀看截止時間（伺服器端），由 [startRoll] 算出。沒有投擲時為 null。 */
+    private var viewingEndGameTime: Long? = null
 
     /** 用來確定性重建動畫路徑與翻滾軸的 seed。 */
     val animationSeed: Long
@@ -79,8 +99,13 @@ class MahjongDiceEntity(
     /** 骰子不參與一般 entity 推擠。 */
     override fun isPushable(): Boolean = false
 
-    /** 允許 raycast、右鍵互動與後續 HUD targeting 選取骰子。 */
-    override fun isPickable(): Boolean = !isRemoved
+    /**
+     * 看得到且停在落點的骰子才能被準星選取。
+     *
+     * - 不顯示（遊戲管理而未確認、隱藏中）或投擲中的骰子不能選取，點擊穿過它落到後面的方塊。投擲中的畫面沿飛行路徑移動，
+     *   實體卻停在落點。
+     */
+    override fun isPickable(): Boolean = !isRemoved && displayable && !isInvisible && !rolling
 
     /** 允許自由放置骰子成為左鍵回收目標。 */
     override fun isAttackable(): Boolean = !isRemoved && !managedByGame && !rolling
@@ -113,6 +138,8 @@ class MahjongDiceEntity(
      * - 動畫播完後在骰子自己的佇列尾端接一段 [DiceRollAnimationSpec.EXTRA_VIEWING_TICKS] 的等待。
      *   點數落定後佇列（[isAnimating]）仍維持忙碌一小段時間，讓玩家看清楚點數。
      * - 佇列播完（含這段緩衝）時，[tick] 讓骰子自我 [discard]，見該方法 KDoc。
+     * - 呼叫當下就設為隱藏，到開始擲的那個 tick 才由佇列顯示並同時開始擲。在加入世界之前呼叫時，骰子加入世界時已是隱藏，
+     *   沒有開始前的等待時也不會先停在落點上被看到。
      *
      * @param finalPoint 伺服器決定的最終朝上點數。
      * @param seed 重建確定性動畫所用的亂數種子。
@@ -138,6 +165,8 @@ class MahjongDiceEntity(
         val viewingEndGameTime = sharedViewingEndGameTime?.also { sharedEnd ->
             require(sharedEnd >= naturalViewingEndGameTime) { "Shared dice viewing end must not shorten the presentation" }
         } ?: naturalViewingEndGameTime
+        this.viewingEndGameTime = viewingEndGameTime
+        isInvisible = true
         enqueueAll(
             steps = buildList {
                 DiceRollAnimationSpec().landingSoundCues(seed).forEach { cue ->
@@ -192,14 +221,26 @@ class MahjongDiceEntity(
     override fun deserializeCustomStep(nbt: CompoundTag): Nothing = error("MahjongDiceEntity never enqueues AnimationStep.Custom")
 
     /**
-     * 將骰子標記為指定正式牌局桌子管理。
+     * 將骰子標記為指定正式牌局桌子的一次投擲管理。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls] 登記。
      */
-    fun assignToTable(tableId: Uuid) {
+    fun assignToTable(tableId: Uuid, rollKey: Uuid) {
         check(!level().isClientSide) { "Managed dice must be assigned by the server" }
         managedByGame = true
         managedTableId = tableId
+        this.rollKey = rollKey
+    }
+
+    /** 生成時由呈現者確認：呼叫者剛登記這次投擲。 */
+    fun confirmDisplay() {
+        check(!level().isClientSide) { "Dice display must be confirmed by the server" }
+        entityData.set(DISPLAY_CONFIRMED, true)
+    }
+
+    override fun resetDisplayConfirmation() {
+        entityData.set(DISPLAY_CONFIRMED, false)
     }
 
     /**
@@ -211,11 +252,37 @@ class MahjongDiceEntity(
      * [startRoll]），所以生成時間點不等於動畫開始播放的時間點。不能從生成那一刻起算固定 tick 數，否則
      * 等待會被算進存在時間，動畫（含尾端觀看緩衝）還沒播完就消失。以佇列是否還有東西判斷沒有這個落差，
      * 也沿用佇列跨世界重新載入的持久化，不必另外處理重新載入時一次補跑大量 tick 的情況。
+     *
+     * 管理中的骰子在推進佇列之前先依 [DiceRollDisplay.verdict] 確認所屬投擲：
+     * - 仍有效、未到截止時間：確認並照常推進。
+     * - 已無效、已到截止時間或資料不完整：移除，不推進。
+     * - 世界執行期間的服務無法取得：不確認也不推進。
      */
     override fun tick() {
+        if (!level().isClientSide && managedByGame && !confirmManagedRoll()) return
         super.tick()
         if (level().isClientSide) return
         if (managedByGame && !isAnimating) discard()
+    }
+
+    /**
+     * 確認所屬投擲。
+     *
+     * @return 可以照常推進時為 true。
+     */
+    private fun confirmManagedRoll(): Boolean {
+        val level = level() as ServerLevel
+        return when (DiceRollDisplay.verdict(rollKey, viewingEndGameTime, level.gameTime, DiceRollDisplay.activeRolls(level))) {
+            DiceRollVerdict.Confirm -> {
+                if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
+                true
+            }
+            DiceRollVerdict.Discard -> {
+                discard()
+                false
+            }
+            DiceRollVerdict.Wait -> false
+        }
     }
 
     /** 初始化 client/server 同步的點數與管理狀態。 */
@@ -224,6 +291,7 @@ class MahjongDiceEntity(
         data.define(MANAGED_BY_GAME, false)
         data.define(MANAGED_TABLE_ID, "")
         data.define(ROLLING, false)
+        data.define(DISPLAY_CONFIRMED, false)
         data.define(ANIMATION_SEED, 0L)
         data.define(ANIMATION_START_GAME_TIME, 0L)
         data.define(ANIMATION_START_OFFSET_X, 0.0f)
@@ -241,6 +309,8 @@ class MahjongDiceEntity(
      * 持久化，否則世界重新載入後骰子動畫恢復播放時會用到歸零的預設值，畫面會跳掉。[ANIMATION_START_GAME_TIME]／
      * [ROLLING] 不需要另外持久化——[readAnimationQueueFromNbt] 若發現佇列裡有已經啟動中的
      * [AnimationStep.PlayMotion] 會自動重新呼叫 [applyPlayMotion] 補回這兩者，見該方法 KDoc。
+     *
+     * 所屬投擲與觀看截止時間也寫入存檔；遊戲管理的骰子缺少任一項時，下一次 tick 移除。確認不寫入存檔，載入後為未確認。
      */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
         point = MahjongDicePoint.fromValueOrDefault(nbt.getInt(NBT_KEY_POINT))
@@ -251,6 +321,9 @@ class MahjongDiceEntity(
         entityData.set(ANIMATION_START_OFFSET_X, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_X))
         entityData.set(ANIMATION_START_OFFSET_Y, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_Y))
         entityData.set(ANIMATION_START_OFFSET_Z, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_Z))
+        rollKey = DiceRollDisplay.readRollKey(nbt)
+        viewingEndGameTime = if (nbt.contains(NBT_KEY_VIEWING_END_GAME_TIME, Tag.TAG_LONG.toInt())) nbt.getLong(NBT_KEY_VIEWING_END_GAME_TIME) else null
+        entityData.set(DISPLAY_CONFIRMED, false)
         rolling = false
         readAnimationQueueFromNbt(nbt)
     }
@@ -263,6 +336,8 @@ class MahjongDiceEntity(
         nbt.putFloat(NBT_KEY_ANIMATION_START_OFFSET_X, entityData[ANIMATION_START_OFFSET_X])
         nbt.putFloat(NBT_KEY_ANIMATION_START_OFFSET_Y, entityData[ANIMATION_START_OFFSET_Y])
         nbt.putFloat(NBT_KEY_ANIMATION_START_OFFSET_Z, entityData[ANIMATION_START_OFFSET_Z])
+        DiceRollDisplay.writeRollKey(nbt, rollKey)
+        viewingEndGameTime?.let { nbt.putLong(NBT_KEY_VIEWING_END_GAME_TIME, it) } ?: nbt.remove(NBT_KEY_VIEWING_END_GAME_TIME)
         writeAnimationQueueToNbt(nbt)
     }
 
@@ -285,6 +360,9 @@ class MahjongDiceEntity(
         /** 投擲動畫起點 Z 偏移世界存檔 key。 */
         private const val NBT_KEY_ANIMATION_START_OFFSET_Z = "AnimationStartOffsetZ"
 
+        /** 觀看截止時間世界存檔 key。 */
+        private const val NBT_KEY_VIEWING_END_GAME_TIME = "ViewingEndGameTime"
+
         /** 同步目前朝上的點數值。 */
         private val POINT: EntityDataAccessor<Int> =
             SynchedEntityData.defineId(MahjongDiceEntity::class.java, EntityDataSerializers.INT)
@@ -299,6 +377,10 @@ class MahjongDiceEntity(
 
         /** 同步目前是否正在播放投擲動畫。 */
         private val ROLLING: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(MahjongDiceEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        /** 同步伺服器是否已確認所屬投擲。 */
+        private val DISPLAY_CONFIRMED: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(MahjongDiceEntity::class.java, EntityDataSerializers.BOOLEAN)
 
         /** 同步確定性動畫 seed。 */

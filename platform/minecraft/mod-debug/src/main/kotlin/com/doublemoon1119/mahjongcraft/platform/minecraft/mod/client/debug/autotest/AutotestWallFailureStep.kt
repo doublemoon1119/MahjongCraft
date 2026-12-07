@@ -3,11 +3,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.AABB
 import java.util.UUID
@@ -19,12 +23,12 @@ import kotlin.uuid.toJavaUuid
 /**
  * 下一局的牌牆生成失敗時，上一局的牌不留在桌上，新的一局直接把牌發到手牌。
  *
- * - 牌桌玩日麻，上一局以實體牌牆開局。讓這張牌桌之後的牌牆生成失敗，以 `/mahjongcraft debug round next` 用流局結束這一局並開下一局。
- *   一場的第一局流局不會結束整場，所以一定會開下一局。
+ * - 先讓牌桌回到房間，把房間改成東風戰再開一場：一局戰在莊家沒聽牌的流局後就結束整場，東風戰的第一局流局不會。
+ * - 牌桌玩日麻，這一局以實體牌牆開局。讓這張牌桌之後的牌牆生成失敗，以 `/mahjongcraft debug round next` 用流局結束這一局並開下一局。
  * - 第一次拒絕牌牆生成時（新牌牆的牌都還沒有加入世界），記下桌上所有屬於這張牌桌的牌與這時的對局，也就是牌牆失敗的那個開局。
  * - 那個開局的牌牆結果是失敗，發牌之後它的手牌在桌上，記下的牌都已移除。
  * - 對局在等待中結束或換成別場時直接記錄失敗並說明，不等到時限。
- * - 步驟結束時（包括檢查失敗而提早結束時）恢復牌牆生成，中止牌桌上的對局讓共用牌桌回到房間。程式例外中斷時只恢復牌牆生成。
+ * - 步驟結束時（包括檢查失敗或程式例外而提早結束時）恢復牌牆生成，中止牌桌上的對局讓共用牌桌回到房間，再把房間改回原本的設定。
  */
 internal object AutotestWallFailureStep : AutotestStep {
     override val id: String = "wall-failure"
@@ -33,28 +37,51 @@ internal object AutotestWallFailureStep : AutotestStep {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
+        if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for an East match"))) return
+        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
+        if (!context.check("The room has settings", original != null)) return
+        checkNotNull(original)
         val fault = AutotestWorldServices.debug().spawnFault
         try {
-            context.checkFailedWallDeal(tableId, fault)
+            context.checkFailedWallDeal(tableId, original, fault)
         } finally {
             fault.restore(tableId, WALL_SOURCE)
+            withContext(NonCancellable) { context.restoreRoom(tableId, original) }
         }
-        val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the wall failure step")
-        context.check("The table is a room at the end of the step", inRoom)
+    }
+
+    /**
+     * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param original 房間原本的設定。
+     */
+    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
+        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the wall failure step")
+        if (!check("The table is a room at the end of the step", inRoom)) return
+        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
+            applyRoomSettings(tableId, original, "The room uses its original settings")
+        }
     }
 
     /**
      * 在實體牌牆的一局中讓之後的牌牆生成失敗，開下一局，檢查牌牆失敗的那個開局把牌直接發到手牌，上一局的牌都已移除。
      *
      * @param tableId 牌桌識別碼。
+     * @param original 房間原本的設定。
      * @param fault 讓牌牆生成失敗的故障。
      */
-    private suspend fun AutotestContext.checkFailedWallDeal(tableId: Uuid, fault: DebugEntitySpawnFault) {
+    private suspend fun AutotestContext.checkFailedWallDeal(tableId: Uuid, original: GameConfig, fault: DebugEntitySpawnFault) {
+        // 日麻在牌山還有牌時也可以用一般流局結束本局；其他規則可能拒絕，下一局就不會開。
+        val rule = original.ruleConfig
+        if (!check("The table plays riichi", rule is RiichiRuleConfig, rule::class.simpleName)) return
+        val east = original.copy(ruleConfig = (rule as RiichiRuleConfig).copy(gameLength = RiichiGameLength.East))
+        if (!applyRoomSettings(tableId, east, "The room plays an East match")) return
         if (!check("A match is ready at the table", ensureGameRunning())) return
         val started = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
-        // 日麻在牌山還有牌時也可以用一般流局結束本局；其他規則可能拒絕，下一局就不會開。
-        val rule = started.tableState.config
-        if (!check("The table plays riichi", rule is RiichiRuleConfig, rule::class.simpleName)) return
+        val length = (started.tableState.config as? RiichiRuleConfig)?.gameLength
+        if (!check("The started match is an East match", length == RiichiGameLength.East, "length $length")) return
+        if (!check("The match is still in its first hand", started.tableState.roundSerial == 0, "round ${started.tableState.roundSerial}")) return
         val wall = openingWall(tableId, started.matchId)
         if (!check("The current hand opened with a physical wall", wall == OpeningWallState.Started, "wall $wall")) return
         val server = onServer { it }

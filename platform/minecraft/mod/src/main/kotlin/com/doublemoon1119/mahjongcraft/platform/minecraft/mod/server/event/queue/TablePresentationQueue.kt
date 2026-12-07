@@ -48,7 +48,7 @@ import kotlin.time.TimeSource
  */
 open class TablePresentationQueue<W : PresentationServerThread>(
     private val tickScheduler: PresentationTickScheduler,
-    private val sessionState: TablePresentationSessionState,
+    private val sessionState: TablePresentationSessionState<W>,
     private val fenceWait: Duration = FENCE_WAIT,
     private val fatalSettleTimeout: Duration = FATAL_SETTLE_TIMEOUT,
 ) {
@@ -756,7 +756,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
         if (!owed || !tryLockOnServer(session)) return
         try {
             if (session.disposal != QueueDisposal.FatalRetired) return
-            containLive("repair table props") { sessionState.repair() }
+            containLive("repair table props") { sessionState.repair(session.world) }
         } finally {
             session.effectLock.unlock()
         }

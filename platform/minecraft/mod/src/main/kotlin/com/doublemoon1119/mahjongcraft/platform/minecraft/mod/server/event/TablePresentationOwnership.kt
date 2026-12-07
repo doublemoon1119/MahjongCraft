@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationEntryContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
@@ -16,11 +17,16 @@ import kotlin.uuid.Uuid
  *
  * - 每份工作屬於「場地 + 場次」，加入 [queue] 成為一個項目。項目依加入順序在伺服器執行緒開始，開始之後各自執行。
  * - 要阻擋整桌的工作在加入時同步取得忙碌標記，項目結算時釋放；沒有被接受時當場釋放。
- * - 工作開始時確認場地仍是這一場，不符就略過。牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局：帶開局世代的方法同時確認
+ * - 歸屬確認場地仍是這一場，不符就略過。牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局：帶開局世代的方法同時確認
  *   場地目前的對局仍是這個開局。
- * - 已在伺服器執行緒通過確認的一段工作照常完成。工作掛起後恢復時，由呼叫端以 [ownedGame] 再確認一次。
+ * - 寫入在佇列的效果區段內執行，區段的條件就是歸屬確認：
+ *   - 不掛起的工作整段一個區段，只在區段內確認歸屬。
+ *   - 中途要等待的工作（[launchSuspending]）開始時先確認一次，之後每一段寫入各自一個區段，各自再確認。
+ *   - 開局項目與不限定場次的工作自己包區段。
+ * - 佇列截止之後不再開始新的區段；有上限的放棄不等已在執行的區段，那個區段可能在放棄之後才結束。
  * - 開局的座位、牌牆、擲骰、發牌以 [submitOpening] 加入，自己決定何時等待 holds 與確認歸屬；佇列依加入順序開始項目，
  *   所以後發布的項目不會越過先發布的項目，即使後發布的呼叫本身就在伺服器執行緒上。
+ * - 帶擷取（`capture`）的加入在佇列的加入準備內擷取，與開局項目的安裝有先後順序，所以擷取到的是加入當下的確切狀態。
  *
  * @param W 呈現佇列擷取的伺服器執行緒型別。
  * @property queue 存檔的呈現佇列。
@@ -87,13 +93,13 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      * 加入屬於 [matchId] 的工作。開始時場地已不是這一場就略過。
      *
      * - [blocksTable] 為 true 時，加入當下同步取得忙碌標記，項目結算時釋放；沒有被接受時當場釋放。
-     * - [block] 收到開始時確認過的對局。
+     * - [block] 在一個效果區段內執行，區段的條件就是場地仍是這一場；收到確認時取得的對局。
      *
      * @param venueId 場地。
      * @param matchId 工作所屬場次。
      * @param operation 診斷記錄與忙碌標記使用的名稱。
      * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
-     * @param block 要在伺服器執行緒執行的工作。
+     * @param block 要在伺服器執行緒執行的不掛起工作，收到擷取的伺服器與確認過的對局。
      * @return 項目結算時完成的工作。沒有被接受時已完成。
      */
     fun launch(
@@ -101,11 +107,83 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         matchId: Uuid,
         operation: String,
         blocksTable: Boolean,
-        block: suspend (Game) -> Unit,
-    ): Job = submitOwned(venueId, matchId, operation, blocksTable, owned = { ownedGame(venueId, matchId) }, block = block)
+        block: (W, Game) -> Unit,
+    ): Job = submitOwned(
+        venueId = venueId,
+        matchId = matchId,
+        operation = operation,
+        blocksTable = blocksTable,
+        owned = { ownedGame(venueId, matchId) },
+        checkAtStart = false,
+        onStart = {},
+        capture = {},
+    ) { work, _ -> work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, game) } }
 
     /**
-     * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局的工作。開始時場地已不是這個開局就略過。其餘同 [launch]。
+     * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局的工作。開始時場地已不是這個開局就略過；區段的條件同時確認開局。
+     * 其餘同 [launch]。
+     *
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
+     * @param block 要在伺服器執行緒執行的不掛起工作，收到擷取的伺服器與確認過的對局。
+     * @return 項目結算時完成的工作。沒有被接受時已完成。
+     */
+    fun launch(
+        venueId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        operation: String,
+        blocksTable: Boolean,
+        block: (W, Game) -> Unit,
+    ): Job = launch(
+        venueId = venueId,
+        matchId = matchId,
+        openingGeneration = openingGeneration,
+        operation = operation,
+        blocksTable = blocksTable,
+        capture = {},
+    ) { world, _, game -> block(world, game) }
+
+    /**
+     * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局的工作，並在加入準備內擷取 [capture]。其餘同 [launch]。
+     *
+     * @param T 擷取的內容。
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
+     * @param capture 在佇列鎖內執行，只讀取狀態。
+     * @param block 要在伺服器執行緒執行的不掛起工作，收到擷取的伺服器、擷取的內容與確認過的對局。
+     * @return 項目結算時完成的工作。沒有被接受時已完成。
+     */
+    fun <T> launch(
+        venueId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        operation: String,
+        blocksTable: Boolean,
+        capture: () -> T,
+        block: (W, T, Game) -> Unit,
+    ): Job = submitOwned(
+        venueId = venueId,
+        matchId = matchId,
+        operation = operation,
+        blocksTable = blocksTable,
+        owned = { ownedGame(venueId, matchId, openingGeneration) },
+        checkAtStart = false,
+        onStart = {},
+        capture = capture,
+    ) { work, captured -> work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, captured, game) } }
+
+    /**
+     * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局、中途要等待的工作。開始時場地已不是這個開局就略過。
+     *
+     * - 每一段寫入經 [OwnedPresentationWork.effect]，在效果區段內再確認一次仍是這個開局。
+     * - 忙碌標記同 [launch]。
      *
      * @param venueId 場地。
      * @param matchId 工作所屬場次。
@@ -116,55 +194,50 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      * @param block 要在伺服器執行緒執行的工作。
      * @return 項目結算時完成的工作。沒有被接受時已完成。
      */
-    fun launch(
+    fun launchSuspending(
         venueId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
         operation: String,
         blocksTable: Boolean,
         onStart: () -> Unit = {},
-        block: suspend (Game) -> Unit,
+        block: suspend (OwnedPresentationWork<W>) -> Unit,
     ): Job = submitOwned(
         venueId = venueId,
         matchId = matchId,
         operation = operation,
         blocksTable = blocksTable,
         owned = { ownedGame(venueId, matchId, openingGeneration) },
+        checkAtStart = true,
         onStart = onStart,
-        block = block,
-    )
-
-    /**
-     * 加入不屬於任何一場的工作（例如回房清桌）。開始時場地已有對局（例如已開新場）就略過。
-     *
-     * @param venueId 場地。
-     * @param operation 診斷記錄使用的名稱。
-     * @param block 要在伺服器執行緒執行的工作。
-     */
-    fun launchWithoutGame(venueId: Uuid, operation: String, block: () -> Unit) {
-        val accepted = queue.submit(operation) {
-            PresentationAdmission(
-                body = {
-                    if (currentGame(venueId) != null) {
-                        logger.debug("Skipped a presentation for a venue that has a match again: venueId={} operation={}", venueId, operation)
-                    } else {
-                        block()
-                    }
-                },
-            )
-        }
-        if (!accepted) logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
-    }
+        capture = {},
+    ) { work, _ -> block(work) }
 
     /**
      * 加入不限定場次的工作，例如桌子環境改變後的重新整理。工作在伺服器執行緒開始時才自己決定要處理哪一場。
      *
      * @param venueId 場地。
      * @param operation 診斷記錄使用的名稱。
-     * @param block 要在伺服器執行緒執行的工作。
+     * @param block 要在伺服器執行緒執行的工作，收到項目的佇列環境，寫入自己經效果區段。
      */
-    fun launchForVenue(venueId: Uuid, operation: String, block: () -> Unit) {
-        val accepted = queue.submit(operation) { PresentationAdmission(body = { block() }) }
+    fun launchForVenue(venueId: Uuid, operation: String, block: (PresentationEntryContext<W>) -> Unit) {
+        launchForVenue(venueId, operation, capture = {}) { context, _ -> block(context) }
+    }
+
+    /**
+     * 加入不限定場次的工作，並在加入準備內擷取 [capture]，例如回房清桌擷取加入當下的開局控制。
+     *
+     * @param T 擷取的內容。
+     * @param venueId 場地。
+     * @param operation 診斷記錄使用的名稱。
+     * @param capture 在佇列鎖內執行，只讀取狀態。
+     * @param block 要在伺服器執行緒執行的工作，收到項目的佇列環境與擷取的內容，寫入自己經效果區段。
+     */
+    fun <T> launchForVenue(venueId: Uuid, operation: String, capture: () -> T, block: (PresentationEntryContext<W>, T) -> Unit) {
+        val accepted = queue.submit(operation) {
+            val captured = capture()
+            PresentationAdmission(body = { context -> block(context, captured) })
+        }
         if (!accepted) logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
     }
 
@@ -187,14 +260,14 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         matchId: Uuid,
         operation: String,
         blocksTable: Boolean,
-        prepare: () -> OpeningAdmission?,
+        prepare: () -> OpeningAdmission<W>?,
     ): Boolean {
         val accepted = queue.submit(operation) { preparation ->
             val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
             lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
             val opening = prepare() ?: return@submit null
             PresentationAdmission(
-                body = { opening.body { holds.await(venueId, matchId, operation) } },
+                body = { context -> opening.body(context) { holds.await(venueId, matchId, operation) } },
                 settlement = opening.settlement + listOfNotNull(
                     element = lease?.let { PresentationSettlementAction("release the busy lease of $operation", worldAffine = false) { it.complete() } },
                 ),
@@ -207,40 +280,59 @@ class TablePresentationOwnership<W : PresentationServerThread>(
     }
 
     /**
-     * [launch] 的共用實作。
+     * 以效果區段執行不掛起的工作；區段沒有執行時記錄略過。
      *
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param operation 診斷記錄使用的名稱。
+     * @param block 收到確認過的對局。
+     */
+    private fun OwnedPresentationWork<W>.effectOrSkip(venueId: Uuid, matchId: Uuid, operation: String, block: (Game) -> Unit) {
+        if (!effect(block)) {
+            logger.debug("Skipped a presentation of another match or opening, or one the queue no longer allows: venueId={} matchId={} operation={}", venueId, matchId, operation)
+        }
+    }
+
+    /**
+     * [launch] 與 [launchSuspending] 的共用實作。
+     *
+     * @param T 擷取的內容。
      * @param venueId 場地。
      * @param matchId 工作所屬場次，也是忙碌標記所屬的場次。
      * @param operation 診斷記錄與忙碌標記使用的名稱。
      * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
-     * @param owned 在伺服器執行緒開始時取得確認過的對局。不屬於這份工作時回傳 null。
+     * @param owned 取得確認過的對局。不屬於這份工作時回傳 null。每個效果區段內確認一次。
+     * @param checkAtStart 是否在 holds 之後、[block] 之前先確認一次，不符就略過。
      * @param onStart 項目開始時、等待 holds 之前執行。
-     * @param block 要在伺服器執行緒執行的工作。
+     * @param capture 在佇列鎖內執行，只讀取狀態。
+     * @param block 開始時確認過歸屬之後執行的工作。
      * @return 項目結算時完成的工作。沒有被接受時已完成。
      */
-    private fun submitOwned(
+    private fun <T> submitOwned(
         venueId: Uuid,
         matchId: Uuid,
         operation: String,
         blocksTable: Boolean,
         owned: () -> Game?,
-        onStart: () -> Unit = {},
-        block: suspend (Game) -> Unit,
+        checkAtStart: Boolean,
+        onStart: () -> Unit,
+        capture: () -> T,
+        block: suspend (OwnedPresentationWork<W>, T) -> Unit,
     ): Job {
         val settled = Job()
         val accepted = queue.submit(operation) { preparation ->
             preparation.onRollback("complete $operation") { settled.complete() }
             val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
             lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
+            val captured = capture()
             PresentationAdmission(
-                body = {
+                body = { context ->
                     onStart()
                     holds.await(venueId, matchId, operation)
-                    val game = owned()
-                    if (game == null) {
+                    if (checkAtStart && owned() == null) {
                         logger.debug("Skipped a presentation of another match or opening: venueId={} matchId={} operation={}", venueId, matchId, operation)
                     } else {
-                        block(game)
+                        block(OwnedPresentationWork(context, owned), captured)
                     }
                 },
                 settlement = listOfNotNull(

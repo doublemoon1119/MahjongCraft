@@ -11,7 +11,7 @@ import net.minecraft.server.MinecraftServer
  */
 class MinecraftTablePresentationQueue(
     tickClock: TickMonotonicClock,
-    sessionState: TablePresentationSessionState,
+    sessionState: TablePresentationSessionState<MinecraftPresentationServerThread>,
 ) : TablePresentationQueue<MinecraftPresentationServerThread>(
     tickScheduler = PresentationTickScheduler(tickClock::scheduleAfter),
     sessionState = sessionState,

@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAttachmentKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
 
 /**
  * 開發工具在一個存檔中使用的伺服器端服務，附加在 [WorldRuntime] 上。
@@ -45,6 +47,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
  * @property presentationGate 讓自動測試暫停與放行指定場地的呈現工作。
  * @property spawnFault 讓自動測試使指定牌桌的實體生成失敗。
  * @property gameAbort 讓自動測試中止對局。
+ * @property tablePropPresenter 讓自動測試查詢桌中央的預約。
+ * @property tablePropRestoreDebts 讓自動測試查詢桌上物件還沒重擺的牌桌。
  */
 internal class DebugWorldServices(
     val historyGeneration: HistoryGenerationController,
@@ -64,6 +68,8 @@ internal class DebugWorldServices(
     val presentationGate: DebugTablePresentationGate,
     val spawnFault: DebugEntitySpawnFault,
     val gameAbort: GameAbortHandler,
+    val tablePropPresenter: TablePropPresenter,
+    val tablePropRestoreDebts: TablePropRestoreDebts,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */
     companion object {

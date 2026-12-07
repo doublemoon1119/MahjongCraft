@@ -15,6 +15,7 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestResultChatStep)
     add(AutotestMatchSwitchStep)
     add(AutotestWallFailureStep)
+    add(AutotestOpeningRetirementStep)
     add(AutotestHandOrderArrivalStep)
     add(AutotestDealerFlowerStep)
     add(AutotestReplayStep)

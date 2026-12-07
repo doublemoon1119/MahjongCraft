@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -13,6 +12,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import kotlin.math.floor
@@ -22,13 +22,13 @@ import kotlin.uuid.Uuid
  * 為玩家與 AI 角色建立相同的標準席位與安全協調器。
  *
  * @property tableLocationRegistry 目前桌子的位置。
- * @property serverHolder 目前的伺服器。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property seatProviders 已凍結的座位來源。
  * @property failurePolicy 第三方失敗的隔離政策。
  */
 class SeatingSessionFactory internal constructor(
     private val tableLocationRegistry: TableLocationRegistry,
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
     private val seatProviders: SeatProviderRegistryImpl,
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
@@ -102,7 +102,7 @@ class SeatingSessionFactory internal constructor(
     }
 
     /**
-     * 由版本無關 dimension ID 取得目前 server session 的世界。
+     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
      *
      * @param location 含 dimension ID 的桌子位置。
      * @return 對應的已載入伺服器世界。無法解析時為 null。
@@ -110,6 +110,6 @@ class SeatingSessionFactory internal constructor(
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
         val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return serverHolder.current()?.getLevel(worldKey)
+        return server.getLevel(worldKey)
     }
 }

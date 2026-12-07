@@ -51,14 +51,15 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     private val presentedOpenings = mutableListOf<PresentedOpening>()
 
     /**
-     * 帶開局世代的一次呈現呼叫：牌牆、擲骰、發牌、桌況步驟與清牌。
+     * 帶開局世代的一次呈現呼叫：座位、牌牆、擲骰、發牌、桌況步驟與清牌。
      *
      * @property operation 方法名稱，例如 `publishTableSteps`。
      * @property gameId 場地。
      * @property matchId 呼叫端標明的場次。
      * @property openingGeneration 呼叫端標明的開局世代。
+     * @property roundSerial 呼叫端標明的局：座位、牌牆與擲骰的參數，初次發牌的桌況的局。桌況步驟與清牌不帶局，為 null。
      */
-    data class PresentedOpening(val operation: String, val gameId: Uuid, val matchId: Uuid, val openingGeneration: Long)
+    data class PresentedOpening(val operation: String, val gameId: Uuid, val matchId: Uuid, val openingGeneration: Long, val roundSerial: Int?)
 
     /**
      * 取得場地收到的帶開局世代的呈現呼叫，依呼叫順序排列。
@@ -75,10 +76,11 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      * @param gameId 場地。
      * @param matchId 場次。
      * @param openingGeneration 開局世代。
+     * @param roundSerial 局。呼叫不帶局時為 null。
      */
-    private fun recordOpening(operation: String, gameId: Uuid, matchId: Uuid, openingGeneration: Long) {
+    private fun recordOpening(operation: String, gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int? = null) {
         presentedMatches += PresentedMatch(operation, gameId, matchId)
-        presentedOpenings += PresentedOpening(operation, gameId, matchId, openingGeneration)
+        presentedOpenings += PresentedOpening(operation, gameId, matchId, openingGeneration, roundSerial)
     }
 
     override fun clearForRoom(roomId: Uuid) {
@@ -238,8 +240,8 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         matchSettlements[gameId] = request
     }
 
-    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, rolls: List<OpeningDiceRoll>) {
-        recordOpening("publishOpeningRolls", gameId, matchId, openingGeneration)
+    override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, rolls: List<OpeningDiceRoll>) {
+        recordOpening("publishOpeningRolls", gameId, matchId, openingGeneration, roundSerial)
         diceRolls[gameId] = rolls.toList()
     }
 
@@ -247,6 +249,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
+        roundSerial: Int,
         wall: OpeningWallStructure?,
         dealerSeatIndex: Int,
         reservedWallTileIds: Set<Uuid>,
@@ -254,7 +257,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         isNewOpening: Boolean,
         revealedTileIds: Set<Uuid>,
     ) {
-        recordOpening("publishWallStructure", gameId, matchId, openingGeneration)
+        recordOpening("publishWallStructure", gameId, matchId, openingGeneration, roundSerial)
         if (wall == null) {
             wallStructures.remove(gameId)
             wallAssemblyStructures.remove(gameId)
@@ -263,6 +266,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
             wallAssemblyStructures[gameId] = wall.assemblyStructure
         }
         wallStructureContexts[gameId] = WallStructureContext(
+            roundSerial = roundSerial,
             dealerSeatIndex = dealerSeatIndex,
             reservedWallTileIds = reservedWallTileIds,
             openingDiceCounts = openingDiceCounts,
@@ -280,7 +284,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         dealBatchSizes: List<Int>,
         openingDiceCounts: List<Int>,
     ) {
-        recordOpening("publishInitialDeal", gameId, matchId, openingGeneration)
+        recordOpening("publishInitialDeal", gameId, matchId, openingGeneration, tableState.roundSerial)
         initialDealCounts[gameId] = (initialDealCounts[gameId] ?: 0) + 1
         initialDeals[gameId] = InitialDealContext(
             handTileIdsBySeatIndex = handTileIdsBySeatIndex,
@@ -296,13 +300,13 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         clearedPlayerTiles += gameId
     }
 
-    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) {
-        recordOpening("publishGameStarted", gameId, matchId, openingGeneration)
+    override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) {
+        recordOpening("publishGameStarted", gameId, matchId, openingGeneration, roundSerial)
         gameStartedSeatings[gameId] = seatedPlayerIds
     }
 
-    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, seatedPlayerIds: List<Uuid>) {
-        recordOpening("publishSeatOrderChanged", gameId, matchId, openingGeneration)
+    override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) {
+        recordOpening("publishSeatOrderChanged", gameId, matchId, openingGeneration, roundSerial)
         seatOrderChanges.getOrPut(gameId) { mutableListOf() } += seatedPlayerIds
     }
 

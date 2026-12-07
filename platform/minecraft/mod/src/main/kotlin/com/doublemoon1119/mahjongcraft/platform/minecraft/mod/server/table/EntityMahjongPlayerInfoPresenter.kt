@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentationResult
@@ -17,6 +16,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
@@ -24,10 +24,10 @@ import kotlin.uuid.Uuid
 /**
  * Minecraft 的一桌一 entity 玩家公開資訊 presenter。
  *
- * @property serverHolder 取得目前伺服器世界。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property spawnGateway 透過平台入口生成玩家資訊 entity。
  */
-class EntityMahjongPlayerInfoPresenter(private val serverHolder: ServerHolder, private val spawnGateway: EntitySpawnGateway) :
+class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, private val spawnGateway: EntitySpawnGateway) :
     MahjongPlayerInfoPresenter,
     TableWorldEntityClearer {
     override fun present(
@@ -68,7 +68,7 @@ class EntityMahjongPlayerInfoPresenter(private val serverHolder: ServerHolder, p
     override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。
@@ -89,7 +89,7 @@ class EntityMahjongPlayerInfoPresenter(private val serverHolder: ServerHolder, p
      */
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        return serverHolder.current()?.getLevel(ResourceKey.create(Registries.DIMENSION, identifier))
+        return server.getLevel(ResourceKey.create(Registries.DIMENSION, identifier))
     }
 
     /**

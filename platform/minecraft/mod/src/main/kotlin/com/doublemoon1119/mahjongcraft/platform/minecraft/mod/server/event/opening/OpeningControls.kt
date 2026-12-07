@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import java.util.concurrent.atomic.AtomicLong
@@ -10,11 +11,15 @@ import kotlin.uuid.Uuid
  *
  * - 每個場地最多一個目前的控制。新的開局取代它時，新控制繼承它自己發布的資源與它尚未履行的義務，
  *   所以中間的開局在重設前就被取代時，更早的資源不會遺失。
- * - 失效（中止、回房）的控制留在場地上但不再被視為目前的開局，下一個開局照樣繼承它的義務。
+ * - 退休（中止、回房、靜態清牆）的控制留在場地上但不再被視為目前的開局。退休當下補上掛起項目在等的結果並履行它的資源與義務，
+ *   沒有完成的留給下一個開局繼承，見 [retire]。
  * - 資源發布、義務加入與取代都在同一把鎖內，所以取代時取出的清單是完整的。
  * - 一個伺服器 session 一份；session 結束時清空。
  */
 class OpeningControls {
+    /** 義務步驟失敗的診斷記錄。 */
+    private val logger = mahjongCraftLogger(OpeningControls::class)
+
     /** 控制鎖。 */
     private val lock = Any()
 
@@ -35,17 +40,18 @@ class OpeningControls {
      * @param venueId 場地。
      * @param matchId 開局所屬場次。
      * @param openingGeneration 開局世代。
+     * @param roundSerial 開局的局。
      * @param isLatest 這個開局是否仍是場地權威狀態中的開局。
      * @return 這個開局的控制。要建立新控制但開局已不是最新時為 null。
      */
-    internal fun joinOrInstall(venueId: Uuid, matchId: Uuid, openingGeneration: Long, isLatest: () -> Boolean): OpeningControl? = synchronized(lock) {
+    internal fun joinOrInstall(venueId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, isLatest: () -> Boolean): OpeningControl? = synchronized(lock) {
         val previous = byVenue[venueId]
-        if (previous != null && !previous.invalidated && previous.matchId == matchId && previous.openingGeneration == openingGeneration) {
+        if (previous != null && !previous.invalidated && previous.isOpening(matchId, openingGeneration, roundSerial)) {
             return previous
         }
         if (!isLatest()) return null
         check(nextControlId < Long.MAX_VALUE) { "Opening control identifiers exhausted" }
-        val control = OpeningControl(venueId, matchId, openingGeneration, nextControlId++)
+        val control = OpeningControl(venueId, matchId, openingGeneration, roundSerial, nextControlId++)
         if (previous != null) {
             previous.superseded = true
             control.inherited += previous.ownResources
@@ -63,14 +69,15 @@ class OpeningControls {
      * @param venueId 場地。
      * @param matchId 查詢者所屬場次。
      * @param openingGeneration 查詢者所屬的開局世代。
-     * @return 控制。沒有、屬於別的開局或已失效時為 null。
+     * @param roundSerial 查詢者所屬的局。
+     * @return 控制。沒有、屬於別的開局或已退休時為 null。
      */
-    internal fun find(venueId: Uuid, matchId: Uuid, openingGeneration: Long): OpeningControl? = synchronized(lock) {
-        byVenue[venueId]?.takeIf { it.matchId == matchId && it.openingGeneration == openingGeneration && !it.invalidated }
+    internal fun find(venueId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int): OpeningControl? = synchronized(lock) {
+        byVenue[venueId]?.takeIf { it.isOpening(matchId, openingGeneration, roundSerial) && !it.invalidated }
     }
 
     /**
-     * [control] 是否仍是場地目前的開局：沒有被取代也沒有失效。
+     * [control] 是否仍是場地目前的開局：沒有被取代也沒有退休。
      *
      * @param control 查詢的控制。
      * @return 仍是目前的開局時為 true。
@@ -88,7 +95,7 @@ class OpeningControls {
     }
 
     /**
-     * 發布 [control] 自己的一份資源。控制已被取代或失效時不發布，由呼叫者當場釋放。
+     * 發布 [control] 自己的一份資源。控制已被取代或退休時不發布，由呼叫者當場釋放。
      *
      * @param control 開局控制。
      * @param resource 釋放這份資源的義務。
@@ -172,6 +179,31 @@ class OpeningControls {
     }
 
     /**
+     * 擲骰項目在擺出一次投擲之前記下它。控制已不是目前的開局時不記，呼叫者不擺骰子。
+     *
+     * - 第一次記錄時一併發布 [diceResource]（清除這個開局的骰子），所以沒有桌中央預約的開局也會清除骰子。
+     *
+     * @param control 開局控制。
+     * @param roll 這次投擲。
+     * @param diceResource 建立清除這個開局骰子的資源。
+     * @return 已記下時為 true。
+     */
+    internal fun recordRoll(control: OpeningControl, roll: RolledDice, diceResource: () -> RetirementObligation): Boolean = synchronized(lock) {
+        if (!isCurrentLocked(control)) return false
+        if (control.rolledDice.isEmpty()) control.ownResources += diceResource()
+        control.rolledDice += roll
+        true
+    }
+
+    /**
+     * [control] 記下的投擲。
+     *
+     * @param control 開局控制。
+     * @return 投擲清單的複本。
+     */
+    internal fun rolledDice(control: OpeningControl): List<RolledDice> = synchronized(lock) { control.rolledDice.toList() }
+
+    /**
      * 發牌項目被認領：把它的完成結果設為控制目前的發牌屏障。
      *
      * @param control 開局控制。
@@ -187,10 +219,11 @@ class OpeningControls {
      * @param venueId 場地。
      * @param matchId 查詢者所屬場次。
      * @param openingGeneration 查詢者所屬的開局世代。
+     * @param roundSerial 查詢者所屬的局。
      * @return 最近被認領的發牌項目的完成結果。沒有時為 null。
      */
-    internal fun dealBarrier(venueId: Uuid, matchId: Uuid, openingGeneration: Long): CompletableDeferred<Unit>? = synchronized(lock) {
-        byVenue[venueId]?.takeIf { it.matchId == matchId && it.openingGeneration == openingGeneration }?.dealBarrier
+    internal fun dealBarrier(venueId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int): CompletableDeferred<Unit>? = synchronized(lock) {
+        byVenue[venueId]?.takeIf { it.isOpening(matchId, openingGeneration, roundSerial) }?.dealBarrier
     }
 
     /**
@@ -203,26 +236,67 @@ class OpeningControls {
     internal fun rollSequence(control: OpeningControl, rollIndex: Int): Long = control.rollSequences.computeIfAbsent(rollIndex) { nextRollSequence.getAndIncrement() }
 
     /**
-     * 讓場地目前的控制失效。它留在場地上，下一個開局取代它時照樣繼承它的資源與義務。
+     * 在伺服器執行緒履行 [obligation]，全部步驟完成後從 [control] 移除。失敗的步驟只記錄，留待之後的擁有者重試。
      *
-     * @param venueId 場地。
-     * @param matchId 只在控制屬於這一場時失效。null 時不論場次。
+     * @param control 目前持有義務的開局控制。
+     * @param obligation 要履行的義務。
+     * @return 全部步驟都已完成時為 true。
      */
-    fun invalidate(venueId: Uuid, matchId: Uuid?) {
-        synchronized(lock) {
-            val control = byVenue[venueId] ?: return
-            if (matchId != null && control.matchId != matchId) return
-            control.invalidated = true
-        }
+    internal fun fulfil(control: OpeningControl, obligation: RetirementObligation): Boolean {
+        val fulfilled = fulfilLogged(control, obligation)
+        if (fulfilled) remove(control, obligation)
+        return fulfilled
     }
 
     /**
-     * 讓 [control] 失效，只在它仍是場地目前的開局時。
+     * 場地上的控制，不論是否退休。只在呈現佇列的加入準備或伺服器執行緒呼叫，供確切擷取。
      *
-     * @param control 加入時擷取的控制。
+     * @param venueId 場地。
+     * @return 控制。場地沒有控制時為 null。
      */
-    internal fun invalidate(control: OpeningControl) {
-        synchronized(lock) { if (isCurrentLocked(control)) control.invalidated = true }
+    internal fun current(venueId: Uuid): OpeningControl? = synchronized(lock) { byVenue[venueId] }
+
+    /**
+     * 退休 [control]：中止、回房或靜態清牆時，結束這個開局並當場清理它留下的東西。只在伺服器執行緒呼叫。
+     *
+     * - 控制已被新開局取代時不做任何事：它的資源與義務已轉移給新控制。
+     * - 控制鎖內標成已退休、關閉桌中央預約槽，取出自己的資源（依發布的相反順序）與繼承的義務。已退休的控制可再退休，
+     *   只處理還留在控制上的。
+     * - 補上掛起項目在等的結果：座位取消、牌牆失敗、擲骰失敗（已有結果的不變）。等待者醒來後確認開局已不是目前的開局而放棄。
+     * - 依序履行取出的資源與義務，各步驟隔離失敗。沒有完成的放回場地上的控制（退休的控制本身或在履行期間安裝的新控制），
+     *   由下一個開局的重設重試。
+     *
+     * @param control 擷取的控制。
+     * @return 已退休時為 true；已被取代時為 false。
+     */
+    internal fun retire(control: OpeningControl): Boolean {
+        val obligations = synchronized(lock) { retireLocked(control) } ?: return false
+        settleRetired(control, obligations)
+        return true
+    }
+
+    /**
+     * 中止 [matchId] 這一場時，結束它在場地上的開局並清理它留下的東西。只在伺服器執行緒呼叫。
+     *
+     * - 場地上的控制屬於這一場：退休它，見 [retire]。
+     * - 場地上的控制屬於之後的場次：這一場的資源與義務可能已隨取代轉移給它。只取出並履行其中只清理這一場確切資源的，
+     *   見 [RetirementObligation.matchId]；作用於整個場地的清理留給新場次的開局，新場次自己的資源、義務與掛起項目也不受影響。
+     *   沒有完成的放回場地上的控制。
+     * - 選擇與取出在同一次鎖內完成，期間不會有新的開局取代場地上的控制。
+     *
+     * @param venueId 場地。
+     * @param matchId 中止的場次。
+     */
+    internal fun retireMatch(venueId: Uuid, matchId: Uuid) {
+        val (control, obligations, retiring) = synchronized(lock) {
+            val control = byVenue[venueId] ?: return
+            if (control.matchId == matchId) {
+                Triple(control, checkNotNull(retireLocked(control)), true)
+            } else {
+                Triple(control, control.ownResources.removeOfMatch(matchId).asReversed() + control.inherited.removeOfMatch(matchId), false)
+            }
+        }
+        if (retiring) settleRetired(control, obligations) else fulfilOrReturn(control, obligations)
     }
 
     /**
@@ -230,10 +304,10 @@ class OpeningControls {
      *
      * @param venueId 場地。
      * @param matchId 查詢的場次。
-     * @return 牌牆狀態。場地沒有控制或目前的控制屬於別場時為 null。
+     * @return 牌牆狀態。場地沒有目前的開局（沒有控制或控制已退休）或目前的開局屬於別場時為 null。
      */
     fun wallState(venueId: Uuid, matchId: Uuid): OpeningWallState? {
-        val control = synchronized(lock) { byVenue[venueId]?.takeIf { it.matchId == matchId } } ?: return null
+        val control = synchronized(lock) { byVenue[venueId]?.takeIf { it.matchId == matchId && !it.invalidated } } ?: return null
         if (!control.wall.isCompleted) return OpeningWallState.Pending
         @OptIn(ExperimentalCoroutinesApi::class)
         return when (control.wall.getCompleted()) {
@@ -247,6 +321,65 @@ class OpeningControls {
     fun clearAll() {
         synchronized(lock) { byVenue.clear() }
     }
+
+    /**
+     * 履行 [obligation]，記錄失敗的步驟。
+     *
+     * @param control 持有義務的開局控制，只用於診斷。
+     * @param obligation 要履行的義務。
+     * @return 全部步驟都已完成時為 true。
+     */
+    private fun fulfilLogged(control: OpeningControl, obligation: RetirementObligation): Boolean = obligation.fulfil { step, failure ->
+        logger.warn("Opening cleanup step failed: gameId={} obligation={} step={}", control.venueId, obligation.name, step, failure)
+    }
+
+    /**
+     * 在鎖內退休 [control]：標成已退休、關閉桌中央預約槽，取出自己的資源（依發布的相反順序）與繼承的義務。
+     *
+     * @param control 要退休的控制。
+     * @return 取出的資源與義務。控制已不在場地上或已被取代時為 null。
+     */
+    private fun retireLocked(control: OpeningControl): List<RetirementObligation>? {
+        if (byVenue[control.venueId] !== control || control.superseded) return null
+        control.invalidated = true
+        control.reservation = ReservationSlot.Closed
+        val obligations = control.ownResources.asReversed() + control.inherited
+        control.ownResources.clear()
+        control.inherited.clear()
+        return obligations
+    }
+
+    /**
+     * 在鎖外補上已退休控制的掛起項目在等的結果，再履行從它取出的資源與義務。
+     *
+     * @param control 已退休的控制。
+     * @param obligations 從它取出的資源與義務。
+     */
+    private fun settleRetired(control: OpeningControl, obligations: List<RetirementObligation>) {
+        control.seat.complete(SeatOutcome.Cancelled)
+        control.wall.complete(WallOutcome.Failed(time = null))
+        control.dice.compareAndSet(null, DiceOutcome.Failed)
+        fulfilOrReturn(control, obligations)
+    }
+
+    /**
+     * 依序履行取出的資源與義務，沒有完成的放回場地上當下的控制（可能是履行期間安裝的新控制）。
+     *
+     * @param control 取出時持有它們的控制，只用於診斷。
+     * @param obligations 取出的資源與義務。
+     */
+    private fun fulfilOrReturn(control: OpeningControl, obligations: List<RetirementObligation>) {
+        val unfinished = obligations.filterNot { obligation -> fulfilLogged(control, obligation) }
+        if (unfinished.isNotEmpty()) synchronized(lock) { byVenue[control.venueId]?.inherited?.addAll(unfinished) }
+    }
+
+    /**
+     * 在鎖內取出清單中屬於 [matchId] 的資源或義務，保持原本的順序。
+     *
+     * @param matchId 場次。
+     * @return 取出的資源或義務。
+     */
+    private fun MutableList<RetirementObligation>.removeOfMatch(matchId: Uuid): List<RetirementObligation> = filter { it.matchId == matchId }.also { removed -> removeAll(removed.toSet()) }
 
     /**
      * 在鎖內判斷 [control] 是否仍是場地目前的開局。

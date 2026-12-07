@@ -342,7 +342,7 @@ class AdvanceRoundUseCase(
         val seatedPlayerIds = newState.players.map { it.id }
         // 2. 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
         if (advanceOutcome.seatOrderChanged) {
-            presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, openingGeneration, seatedPlayerIds)
+            presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, openingGeneration, newState.roundSerial, seatedPlayerIds)
         }
 
         // 3. 觸發平台呈現層：牌牆先建、骰子後擲，理由同 StartGameUseCase，這裡不能對調呼叫順序。
@@ -354,6 +354,7 @@ class AdvanceRoundUseCase(
             gameId = gameId,
             matchId = round.matchId,
             openingGeneration = openingGeneration,
+            roundSerial = newState.roundSerial,
             wall = wall,
             dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId },
             reservedWallTileIds = if (wall == null) emptySet() else newState.reservedWallTiles.map { tile -> tile.id }.toSet(),
@@ -369,6 +370,7 @@ class AdvanceRoundUseCase(
                 gameId = gameId,
                 matchId = round.matchId,
                 openingGeneration = openingGeneration,
+                roundSerial = newState.roundSerial,
                 rolls = newState.openingDiceRolls,
             )
         }

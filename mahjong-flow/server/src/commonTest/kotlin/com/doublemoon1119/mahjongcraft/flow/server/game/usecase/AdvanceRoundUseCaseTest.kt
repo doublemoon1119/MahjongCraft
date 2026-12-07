@@ -451,7 +451,7 @@ class AdvanceRoundUseCaseTest {
         )
     }
 
-    /** 下一局的牌牆、擲骰與發牌呈現都帶寫入的新局所屬的開局世代。 */
+    /** 下一局的牌牆、擲骰與發牌呈現都帶寫入的新局所屬的開局世代與局。 */
     @Test
     fun `the next round presents the opening generation of the written round`() = runTest {
         val fixtures = Fixtures()
@@ -463,6 +463,12 @@ class AdvanceRoundUseCaseTest {
         val openings = fixtures.presentationPublisher.getPresentedOpenings(gameId)
         assertTrue(openings.any { it.operation == "publishInitialDeal" })
         assertEquals(setOf(5L), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+        val nextRound = checkNotNull(fixtures.gameRepo.getGame(gameId)).tableState.roundSerial
+        assertEquals(
+            expected = listOf("publishWallStructure", "publishOpeningRolls", "publishInitialDeal").map { it to nextRound },
+            actual = openings.filter { it.roundSerial != null }.map { it.operation to it.roundSerial },
+        )
+        assertTrue(nextRound > 0, "The next round has its own round serial")
     }
 
     /** 規則不砌實體牌牆時，下一局仍發布沒有牌牆的牌牆步驟，排在發牌之前。 */

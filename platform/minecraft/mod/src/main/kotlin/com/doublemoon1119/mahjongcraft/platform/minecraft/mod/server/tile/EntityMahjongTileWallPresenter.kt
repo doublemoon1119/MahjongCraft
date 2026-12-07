@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -33,6 +32,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
@@ -42,11 +42,11 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 使用 Minecraft entity 呈現並替換指定麻將桌的正式牌牆。
  *
- * @property serverHolder 取得目前伺服器工作階段及已載入世界。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property spawnGateway 將新牌 entity 加入指定伺服器世界。
  */
 class EntityMahjongTileWallPresenter(
-    private val serverHolder: ServerHolder,
+    private val server: MinecraftServer,
     private val spawnGateway: EntitySpawnGateway,
 ) : MahjongTileWallPresenter,
     TableWorldEntityClearer {
@@ -495,7 +495,7 @@ class EntityMahjongTileWallPresenter(
     override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引與目前伺服器已解除時使用。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。
@@ -509,7 +509,7 @@ class EntityMahjongTileWallPresenter(
     }
 
     /**
-     * 由版本無關 dimension ID 取得目前 server session 的世界。
+     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
      *
      * @param location 要解析世界的桌子位置。
      * @return 對應的已載入伺服器世界。ID 無效或未載入時為 null。
@@ -517,7 +517,7 @@ class EntityMahjongTileWallPresenter(
     private fun resolveWorld(location: TableLocation): ServerLevel? {
         val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
         val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return serverHolder.current()?.getLevel(worldKey)
+        return server.getLevel(worldKey)
     }
 
     /**

@@ -32,8 +32,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -174,6 +180,26 @@ abstract class WorldRuntimeAssemblyContract {
             assertNull(first.get<PlayerMembershipRepository>().getVenueId(playerId))
             assertEquals(secondTableId, second.get<PlayerMembershipRepository>().getVenueId(playerId))
         }
+    }
+
+    /**
+     * 呈現佇列清理用的 session 呈現狀態不依賴呈現發布器：在新的 scope 先建立它，再建立發布器與桌面物件的服務。
+     * 這些服務同一個 scope 內是同一份，不同 scope 各自一份。
+     */
+    @Test
+    fun `the presentation session state builds before the publisher`() {
+        val koin = startProduction()
+        val first = openScope(koin, "session-state-first")
+        val second = openScope(koin, "session-state-second")
+
+        val state = first.get<TablePresentationSessionState<*>>()
+        first.get<ServerThreadGamePresentationPublisher>()
+
+        assertSame(state, first.get<MinecraftTablePresentationSessionState>())
+        assertSame(first.get<TablePropRestoration>(), first.get<TablePropRestoration>())
+        assertNotSame(first.get<TablePropRestoration>(), second.get<TablePropRestoration>())
+        assertNotSame(first.get<TableTileArranger>(), second.get<TableTileArranger>())
+        assertNotSame(first.get<TableContextResolver>(), second.get<TableContextResolver>())
     }
 
     /**
