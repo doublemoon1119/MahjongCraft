@@ -69,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.H
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
@@ -175,12 +176,13 @@ import kotlin.uuid.toJavaUuid
  * @property openingControls 各場地開局的座位、牌牆、擲骰、發牌之間的依賴與共用資料。
  * @property presentedTables 各桌最後一次呈現的場次、桌況與擺放。
  * @property activeDiceRolls 仍有效的投擲。開局每次投擲擺出骰子之前登記。
+ * @property activeTablePresentations 各張桌子目前的表演識別碼。一次性的表演工作在加入佇列時擷取，生成前確認仍有效。
  * @property restoreDebts 桌中央預約移除物件後欠重擺的桌子。
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property winCelebrationAdjusters 和牌演出開始前調整展示請求。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
- * @property presentationCleaner 新的一場開局時清除桌上舊場留下的暫時舞台與慶祝特效。
+ * @property presentationCleaner 新的一場開局與回房清桌時清除桌上舊場留下的暫時舞台與慶祝特效，並讓表演識別碼無效。
  * @property moduleRegistry 解析對局採用的規則模組，取得 [publishWinCelebration] 算牌序需要的 `tileOrder`。
  * @property effectScheduler 胡牌慶祝演出降臨特效（粒子聚合光柱）的排程器。
  * @property showcaseScheduler 胡牌手牌展示排程器。
@@ -218,6 +220,7 @@ class ServerThreadGamePresentationPublisher(
     private val openingControls: OpeningControls,
     private val presentedTables: PresentedTables,
     private val activeDiceRolls: ActiveDiceRolls,
+    private val activeTablePresentations: ActiveTablePresentations,
     private val restoreDebts: TablePropRestoreDebts,
     private val spawnGateway: EntitySpawnGateway,
     private val winCelebrationAdjusters: WinCelebrationRequestAdjusters,
@@ -257,6 +260,20 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
+     * 加入佇列時擷取的表演識別碼是否仍有效。桌子在工作等待期間清除過暫時呈現時無效，工作不生成一次性的表演。
+     *
+     * @param gameId 桌子識別碼。
+     * @param presentationKey 加入佇列時擷取的表演識別碼。
+     * @param operation 診斷記錄使用的名稱。
+     * @return 仍有效時為 true。
+     */
+    private fun presentationStillActive(gameId: Uuid, presentationKey: Uuid, operation: String): Boolean {
+        val active = activeTablePresentations.isActive(gameId, presentationKey)
+        if (!active) logger.debug("Skipped a table presentation cleared after it was queued: gameId={} operation={}", gameId, operation)
+        return active
+    }
+
+    /**
      * 在動作者座位旁排定一次規則登記的動作音效。沒有登記音效的動作不播放。
      *
      * @param gameId 對局識別碼。
@@ -265,6 +282,7 @@ class ServerThreadGamePresentationPublisher(
      * @param actorId 執行動作的玩家。
      * @param action 已成立的動作。
      * @param playAtGameTime 播放的遊戲時間。
+     * @param presentationKey 加入佇列時擷取的表演識別碼。已無效時不生成。
      */
     private fun spawnActionSound(
         gameId: Uuid,
@@ -273,7 +291,9 @@ class ServerThreadGamePresentationPublisher(
         actorId: Uuid,
         action: GameAction,
         playAtGameTime: Long,
+        presentationKey: Uuid,
     ) {
+        if (!presentationStillActive(gameId, presentationKey, "game-action-sound")) return
         val actorSeatIndex = state.players.indexOfFirst { player -> player.id == actorId }
         if (actorSeatIndex < 0) return
         val ruleModuleId = moduleRegistry.getModule(state.config).id
@@ -289,6 +309,7 @@ class ServerThreadGamePresentationPublisher(
         val entity = MahjongSoundTimelineEntity(world = resolved.world).apply {
             moveTo(seat.x, seat.y + SEATED_HEAD_HEIGHT, seat.z, seat.yaw, 0.0f)
             configure(gameId, sound.soundId, sound.volume, sound.pitch, playAtGameTime)
+            bindPresentation(presentationKey)
         }
         if (!spawnGateway.spawn(resolved.world, entity, "game-action-sound", gameId)) {
             logger.warn("Action sound gameId={} actorId={} failed to spawn sound timeline", gameId, actorId)
@@ -344,8 +365,15 @@ class ServerThreadGamePresentationPublisher(
         )
         val ticket = tableStateDelivery.capture(gameId)
         val identity = resultPublication.capture(gameId, matchId)
-        ownership.launch(gameId, matchId, "publishExhaustiveDrawSettlement", blocksTable = true) { world, game ->
+        ownership.launch(
+            venueId = gameId,
+            matchId = matchId,
+            operation = "publishExhaustiveDrawSettlement",
+            blocksTable = true,
+            capture = { activeTablePresentations.current(gameId) },
+        ) { world, presentationKey, game ->
             ticket?.let { resultPublication.revealDraw(identity, it, game, request) }
+            if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launch
             val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launch
             val tableState = game.tableState
             val stageInputs = exhaustiveDrawSettlementStageInputs(
@@ -360,6 +388,7 @@ class ServerThreadGamePresentationPublisher(
             val endGameTime = exhaustiveDrawSettlementScheduler.schedule(
                 world = resolved.world,
                 tableId = gameId,
+                presentationKey = presentationKey,
                 controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
                 tableFacing = resolved.facing,
                 placement = MahjongTileTableLayout.showcaseStagePlacement(
@@ -397,14 +426,22 @@ class ServerThreadGamePresentationPublisher(
             },
         )
         if (serverHolder.current() == null) return
-        ownership.launch(gameId, matchId, "publishMatchSettlement", blocksTable = true) { world, _ ->
+        ownership.launch(
+            venueId = gameId,
+            matchId = matchId,
+            operation = "publishMatchSettlement",
+            blocksTable = true,
+            capture = { activeTablePresentations.current(gameId) },
+        ) { world, presentationKey, _ ->
             // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
             tableEndListeners.notifyTableEnded(gameId)
+            if (!presentationStillActive(gameId, presentationKey, "publishMatchSettlement")) return@launch
             try {
                 val resolved = tableContexts.resolve(world.server, gameId, "publishMatchSettlement") ?: return@launch
                 val end = matchSettlementScheduler.schedule(
                     world = resolved.world,
                     tableId = gameId,
+                    presentationKey = presentationKey,
                     controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
                     placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
                     earliestStartGameTime = resolved.tableState.presentationBusyUntilGameTime,
@@ -915,6 +952,7 @@ class ServerThreadGamePresentationPublisher(
      * 換場時桌子的重設，各步驟只作用於擷取的桌子位置與世界：
      *
      * - 清除舊場的骰子。
+     * - 讓桌子的表演識別碼無效，舊場的一次性表演之後不再顯示；這一項完成後重試不再執行。
      * - 清除舊場的結算舞台等暫時呈現與尚未完成的慶祝特效。舊場仍在動的牌由新場的開局重新擺放或移除。
      * - 丟棄不屬於新場的呈現結果。
      *
@@ -931,7 +969,8 @@ class ServerThreadGamePresentationPublisher(
             matchId = null,
             steps = listOf(
                 "clear dice" to { diceRollPresenter.clear(gameId, location) },
-                "clear temporary presentation" to { presentationCleaner.clear(world, gameId, BlockPos(location.x, location.y, location.z)) },
+                "invalidate presentation key" to { presentationCleaner.invalidate(gameId) },
+                "clear temporary presentation" to { presentationCleaner.removeLoaded(world, gameId, BlockPos(location.x, location.y, location.z)) },
                 "discard presentation of other matches" to { presentedTables.keepMatch(gameId, matchId) },
             ),
         )
@@ -1067,7 +1106,8 @@ class ServerThreadGamePresentationPublisher(
             operation = "publishTableSteps",
             blocksTable = true,
             onStart = { dealBarrier = openingControls.dealBarrier(gameId, matchId, openingGeneration, steps.first().tableState.roundSerial) },
-        ) { work ->
+            capture = { activeTablePresentations.current(gameId) },
+        ) { work, presentationKey ->
             dealBarrier?.join()
             val server = work.world.server
             work.effect {
@@ -1077,7 +1117,7 @@ class ServerThreadGamePresentationPublisher(
                     b = resolved.tableState.presentationBusyUntilGameTime,
                     c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
                 )
-                steps.forEach { step -> cursor = presentStep(server, gameId, matchId, openingGeneration, handOrderSource, resolved, step, cursor) }
+                steps.forEach { step -> cursor = presentStep(server, gameId, matchId, openingGeneration, handOrderSource, resolved, step, cursor, presentationKey) }
                 resolved.tableState.extendPresentationUntil(cursor)
             }
         }
@@ -1097,6 +1137,7 @@ class ServerThreadGamePresentationPublisher(
      * @param resolved 已解析的桌子與世界。
      * @param step 要呈現的步驟。
      * @param startGameTime 這一步開始的遊戲時間。
+     * @param presentationKey 加入佇列時擷取的表演識別碼，動作音效以它生成。
      * @return 這一步結束的遊戲時間。略過時為 [startGameTime]。
      */
     private fun presentStep(
@@ -1108,6 +1149,7 @@ class ServerThreadGamePresentationPublisher(
         resolved: ResolvedTableContext,
         step: TableStep,
         startGameTime: Long,
+        presentationKey: Uuid,
     ): Long {
         val state = step.tableState
         if (!ownership.hosts(gameId, matchId, openingGeneration)) {
@@ -1164,7 +1206,7 @@ class ServerThreadGamePresentationPublisher(
         presentLandings(server, gameId, state, motions, startGameTime)
         step.events.forEach { event ->
             when (event) {
-                is TableStepEvent.ActionDeclared -> spawnActionSound(gameId, resolved, state, event.actorId, event.action, startGameTime)
+                is TableStepEvent.ActionDeclared -> spawnActionSound(gameId, resolved, state, event.actorId, event.action, startGameTime, presentationKey)
                 is TableStepEvent.ActionScored -> showScoreChanges(gameId, resolved, state, event.scoring, startGameTime)
                 is TableStepEvent.WallRearranged, is TableStepEvent.HandsSorted -> Unit
             }
@@ -1587,8 +1629,8 @@ class ServerThreadGamePresentationPublisher(
      *
      * - 加入時擷取場地上的開局控制與呈現結果（佇列的加入準備內）。
      * - 在主執行緒確認場地沒有對局才清，已開新場時略過。房間之後的修改（例如有人離開）不影響清桌。
-     * - 邏輯清理與位置索引無關：退休擷取的控制（清除這個開局的骰子、補上掛起項目的結果、釋放桌中央預約並重擺），
-     *   只移除擷取的那一份呈現結果。
+     * - 邏輯清理與位置索引無關：讓桌子的表演識別碼無效（結算面板等一次性表演之後不再顯示），
+     *   退休擷取的控制（清除這個開局的骰子、補上掛起項目的結果、釋放桌中央預約並重擺），只移除擷取的那一份呈現結果。
      * - 世界清除需要位置，位置索引沒有這張桌子時略過。每一項清除之前再確認場地沒有對局，有就略過剩下的。
      * - 每項清除各自執行，一項失敗不影響其他項。
      */
@@ -1602,19 +1644,21 @@ class ServerThreadGamePresentationPublisher(
             operation = "clearForRoom",
             capture = { openingControls.current(roomId) to presentedTables[roomId] },
         ) { context, (capturedControl, capturedPresented) ->
-            context.effect { clearRoom(roomId, capturedControl, capturedPresented) }
+            context.effect { clearRoom(context.world.server, roomId, capturedControl, capturedPresented) }
         }
     }
 
     /**
      * 回房清桌在效果區段內的工作，見 [clearForRoom]。
      *
+     * @param server 項目擷取的伺服器。
      * @param roomId 房間所在的場地。
      * @param capturedControl 加入時擷取的開局控制。
      * @param capturedPresented 加入時擷取的呈現結果。
      */
-    private fun clearRoom(roomId: Uuid, capturedControl: OpeningControl?, capturedPresented: PresentedTable?) {
+    private fun clearRoom(server: MinecraftServer, roomId: Uuid, capturedControl: OpeningControl?, capturedPresented: PresentedTable?) {
         if (venueHasGame(roomId)) return
+        clearStep(roomId, "presentation key") { presentationCleaner.invalidate(roomId) }
         capturedControl?.let { control -> clearStep(roomId, "opening") { openingControls.retire(control) } }
         capturedPresented?.let { presented -> clearStep(roomId, "presentation cache") { presentedTables.removeIfSame(roomId, presented) } }
         val location = tableLocationRegistry.get(roomId)?.location
@@ -1628,6 +1672,11 @@ class ServerThreadGamePresentationPublisher(
             "table-props" to { tablePropPresenter.clear(roomId, location) },
             "round-info" to { roundInfoPresenter.clear(roomId, location) },
             "player-info" to { playerInfoPresenter.clear(roomId, location) },
+            "temporary presentation" to {
+                tableContexts.resolveWorld(server, location)?.let { world ->
+                    presentationCleaner.removeLoaded(world, roomId, BlockPos(location.x, location.y, location.z))
+                }
+            },
         )
         for ((step, clear) in worldSteps) {
             if (venueHasGame(roomId)) return
@@ -1733,8 +1782,8 @@ class ServerThreadGamePresentationPublisher(
      * - 一炮多響的贏家共用 [WinCelebrationRequest.winningTileId] 指定的和牌張。
      */
     override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) {
-        publish(gameId, matchId, "publishWinCelebration", blocksTable = true) { resolved, state, startAt ->
-            runCelebration(gameId, matchId, resolved, state, request, startAt)?.endGameTime
+        publish(gameId, matchId, "publishWinCelebration", blocksTable = true) { resolved, state, startAt, presentationKey ->
+            runCelebration(gameId, matchId, resolved, state, request, startAt, presentationKey)?.endGameTime
                 ?.also { resolved.tableState.extendPresentationUntil(it) }
         }
     }
@@ -1748,8 +1797,8 @@ class ServerThreadGamePresentationPublisher(
             operation = "publishWinSettlement",
             blocksTable = true,
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request, roundContinues = false) },
-        ) { resolved, state, startAt ->
-            runSettlement(gameId, resolved, state, request, startAt)?.also { resolved.tableState.extendPresentationUntil(it) }
+        ) { resolved, state, startAt, presentationKey ->
+            runSettlement(gameId, resolved, state, request, startAt, presentationKey)?.also { resolved.tableState.extendPresentationUntil(it) }
         }
     }
 
@@ -1779,11 +1828,11 @@ class ServerThreadGamePresentationPublisher(
             operation = "publishWinPresentation",
             blocksTable = blocksTable,
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request.settlement, request.roundContinues) },
-        ) { resolved, state, startAt ->
+        ) { resolved, state, startAt, presentationKey ->
             var cursor = startAt
-            val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, cursor)
+            val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, cursor, presentationKey)
             celebration?.let { cursor = it.endGameTime }
-            val settlementEnd = runSettlement(gameId, resolved, state, effectiveRequest.settlement, cursor)
+            val settlementEnd = runSettlement(gameId, resolved, state, effectiveRequest.settlement, cursor, presentationKey)
             settlementEnd?.let { cursor = it }
 
             if (effectiveRequest.roundContinues) {
@@ -1810,7 +1859,8 @@ class ServerThreadGamePresentationPublisher(
      * @param operation 診斷記錄與忙碌標記使用的操作名稱。
      * @param blocksTable 是否在工作排程至完成期間阻止整桌操作。
      * @param onOwned 確認是這一場之後、解析桌子之前執行，例如揭曉局結算。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
-     * @param block 接收桌子情境、確認過的桌況與最早開始時間的呈現工作。回傳值不由此函式使用。
+     * @param block 接收桌子情境、確認過的桌況、最早開始時間與加入佇列時擷取的表演識別碼的呈現工作。識別碼已無效時不執行。
+     *   回傳值不由此函式使用。
      */
     private fun publish(
         gameId: Uuid,
@@ -1818,23 +1868,30 @@ class ServerThreadGamePresentationPublisher(
         operation: String,
         blocksTable: Boolean,
         onOwned: (TableStateTicket, Game) -> Unit = { _, _ -> },
-        block: (ResolvedTableContext, TableState, Long) -> Long?,
+        block: (ResolvedTableContext, TableState, Long, Uuid) -> Long?,
     ) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: {})", gameId, operation)
             return
         }
         val ticket = tableStateDelivery.capture(gameId)
-        ownership.launch(gameId, matchId, operation, blocksTable) { world, game ->
+        ownership.launch(
+            venueId = gameId,
+            matchId = matchId,
+            operation = operation,
+            blocksTable = blocksTable,
+            capture = { activeTablePresentations.current(gameId) },
+        ) { world, presentationKey, game ->
             try {
                 ticket?.let { onOwned(it, game) }
+                if (!presentationStillActive(gameId, presentationKey, operation)) return@launch
                 val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launch
                 val startAt = maxOf(
                     a = resolved.world.gameTime,
                     b = resolved.tableState.presentationBusyUntilGameTime,
                     c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
                 )
-                block(resolved, game.tableState, startAt)
+                block(resolved, game.tableState, startAt, presentationKey)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cause: Exception) {
@@ -1867,6 +1924,7 @@ class ServerThreadGamePresentationPublisher(
      * @param state 用來取得贏家手牌、牌面與規則的桌況。
      * @param request 贏家、和牌張及展示提示。
      * @param earliestStartGameTime 演出最早可開始的絕對世界遊戲時間。
+     * @param presentationKey 加入佇列時擷取的表演識別碼，特效與展示以它生成。
      * @return 各段結束時間與展示隱藏的牌。贏家座位無效或未取得倒牌結束時間時為 null。
      */
     private fun runCelebration(
@@ -1876,6 +1934,7 @@ class ServerThreadGamePresentationPublisher(
         state: TableState,
         request: WinCelebrationRequest,
         earliestStartGameTime: Long,
+        presentationKey: Uuid,
     ): CelebrationSegment? {
         if (request.winners.any { state.players.getOrNull(it.seatIndex) == null }) {
             logger.warn("Skipped the win celebration for game {} because a winner's seat was not found", gameId)
@@ -1930,6 +1989,7 @@ class ServerThreadGamePresentationPublisher(
             effectScheduler.schedule(
                 world = resolved.world,
                 tableId = gameId,
+                presentationKey = presentationKey,
                 targetTileId = request.winningTileId,
                 startGameTime = effectStartGameTime,
                 endGameTime = effectEndGameTime,
@@ -1963,6 +2023,7 @@ class ServerThreadGamePresentationPublisher(
                 showcaseScheduler.schedule(
                     world = resolved.world,
                     tableId = gameId,
+                    presentationKey = presentationKey,
                     controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
                     stagePlacement = MahjongTileTableLayout.showcaseStagePlacement(
                         controllerX = resolved.location.x,
@@ -2000,6 +2061,7 @@ class ServerThreadGamePresentationPublisher(
      * @param state 用來查詢牌面資產的桌況。
      * @param request 贏家詳情與分數排行。
      * @param earliestStartGameTime 面板最早可開始的絕對世界遊戲時間。
+     * @param presentationKey 加入佇列時擷取的表演識別碼，面板以它生成。
      * @return 面板結束時間。排程器未建立面板時為 null。
      */
     private fun runSettlement(
@@ -2008,6 +2070,7 @@ class ServerThreadGamePresentationPublisher(
         state: TableState,
         request: WinSettlementPresentationRequest,
         earliestStartGameTime: Long,
+        presentationKey: Uuid,
     ): Long? {
         val tileIds = buildSet {
             request.winners.forEach { winner ->
@@ -2020,6 +2083,7 @@ class ServerThreadGamePresentationPublisher(
         val end = winSettlementScheduler.schedule(
             world = resolved.world,
             tableId = gameId,
+            presentationKey = presentationKey,
             controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
             placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
             earliestStartGameTime = earliestStartGameTime,

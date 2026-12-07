@@ -22,7 +22,7 @@ class WinCelebrationEffectEntityRenderer(
     /** 特效本身的畫法。 */
     private val geometry = WinCelebrationEffectGeometry(TridentModel(context.bakeLayer(ModelLayers.TRIDENT)))
 
-    /** 依同步的絕對時間畫出特效。不是胡牌特效或不在播放時間內時不畫。 */
+    /** 依同步的絕對時間畫出特效。伺服器尚未確認、不是胡牌特效或不在播放時間內時不畫。 */
     override fun render(
         entity: WinCelebrationEffectEntity,
         yaw: Float,
@@ -31,6 +31,7 @@ class WinCelebrationEffectEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
+        if (!entity.displayConfirmed) return
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         if (entity.effectKey != MahjongVisualEffectKeys.WIN_CELEBRATION || !entity.isActive(tickDelta)) return
         geometry.render(

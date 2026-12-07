@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationEffectSteps
 import net.minecraft.server.level.ServerLevel
 import java.util.concurrent.ConcurrentHashMap
@@ -39,6 +40,7 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
      *
      * @param world 胡牌張所在的世界。
      * @param tableId 觸發慶祝效果的牌桌識別碼。
+     * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param targetTileId 效果跟隨的胡牌張識別碼。
      * @param startGameTime 效果時間軸的絕對起始 game time。
      * @param endGameTime 效果到期的絕對 game time，必須晚於起始時間。
@@ -47,6 +49,7 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        presentationKey: Uuid,
         targetTileId: Uuid,
         startGameTime: Long,
         endGameTime: Long,
@@ -59,6 +62,7 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
             return
         }
         val effect = WinCelebrationEffectEntity(world = world).apply {
+            bindPresentation(presentationKey)
             configure(
                 tableId = tableId,
                 effectKey = MahjongVisualEffectKeys.WIN_CELEBRATION,

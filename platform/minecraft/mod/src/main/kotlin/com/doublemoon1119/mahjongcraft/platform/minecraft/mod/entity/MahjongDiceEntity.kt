@@ -26,7 +26,7 @@ import kotlin.uuid.Uuid
 /**
  * 可自由放置並保存朝上點數的麻將骰子 entity。
  *
- * - 遊戲管理的骰子屬於一次投擲（[DiceRollDisplayEntity]），伺服器確認那次投擲仍有效才顯示，否則移除。
+ * - 遊戲管理的骰子屬於一次投擲（[ServerConfirmedDisplayEntity]），伺服器確認那次投擲仍有效才顯示，否則移除。
  * - 玩家自由放置的骰子不受確認影響。
  *
  * @param type Minecraft entity 類型。
@@ -36,7 +36,7 @@ class MahjongDiceEntity(
     type: EntityType<out MahjongDiceEntity> = ModEntities.mahjongDice,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    DiceRollDisplayEntity {
+    ServerConfirmedDisplayEntity {
     /** 目前朝上的點數。非法 tracked value 使用一點。 */
     var point: MahjongDicePoint
         get() = MahjongDicePoint.fromValueOrDefault(entityData[POINT])
@@ -273,15 +273,15 @@ class MahjongDiceEntity(
     private fun confirmManagedRoll(): Boolean {
         val level = level() as ServerLevel
         return when (DiceRollDisplay.verdict(rollKey, viewingEndGameTime, level.gameTime, DiceRollDisplay.activeRolls(level))) {
-            DiceRollVerdict.Confirm -> {
+            DisplayVerdict.Confirm -> {
                 if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
                 true
             }
-            DiceRollVerdict.Discard -> {
+            DisplayVerdict.Discard -> {
                 discard()
                 false
             }
-            DiceRollVerdict.Wait -> false
+            DisplayVerdict.Wait -> false
         }
     }
 

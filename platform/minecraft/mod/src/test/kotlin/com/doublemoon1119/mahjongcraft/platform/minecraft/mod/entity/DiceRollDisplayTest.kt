@@ -15,7 +15,7 @@ class DiceRollDisplayTest {
         val rolls = ActiveDiceRolls()
         val rollKey = Uuid.random().also(rolls::registerFormal)
 
-        assertEquals(DiceRollVerdict.Confirm, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 99L, activeRolls = rolls))
+        assertEquals(DisplayVerdict.Confirm, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 99L, activeRolls = rolls))
     }
 
     /** 投擲已無效、剛好到截止時間或已過截止時間：移除。 */
@@ -24,9 +24,9 @@ class DiceRollDisplayTest {
         val rolls = ActiveDiceRolls()
         val active = Uuid.random().also(rolls::registerFormal)
 
-        assertEquals(DiceRollVerdict.Discard, DiceRollDisplay.verdict(Uuid.random(), deadlineGameTime = 100L, gameTime = 0L, activeRolls = rolls))
-        assertEquals(DiceRollVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = 100L, gameTime = 100L, activeRolls = rolls))
-        assertEquals(DiceRollVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = 100L, gameTime = 150L, activeRolls = rolls))
+        assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(Uuid.random(), deadlineGameTime = 100L, gameTime = 0L, activeRolls = rolls))
+        assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = 100L, gameTime = 100L, activeRolls = rolls))
+        assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = 100L, gameTime = 150L, activeRolls = rolls))
     }
 
     /** 缺少投擲識別碼或截止時間的遊戲管理實體一律移除。 */
@@ -35,8 +35,8 @@ class DiceRollDisplayTest {
         val rolls = ActiveDiceRolls()
         val active = Uuid.random().also(rolls::registerFormal)
 
-        assertEquals(DiceRollVerdict.Discard, DiceRollDisplay.verdict(null, deadlineGameTime = 100L, gameTime = 0L, activeRolls = rolls))
-        assertEquals(DiceRollVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = null, gameTime = 0L, activeRolls = rolls))
+        assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(null, deadlineGameTime = 100L, gameTime = 0L, activeRolls = rolls))
+        assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = null, gameTime = 0L, activeRolls = rolls))
     }
 
     /** 世界服務無法取得時等待；到了截止時間照樣移除。 */
@@ -44,8 +44,8 @@ class DiceRollDisplayTest {
     fun `without world services the entity waits until its deadline`() {
         val rollKey = Uuid.random()
 
-        assertEquals(DiceRollVerdict.Wait, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 50L, activeRolls = null))
-        assertEquals(DiceRollVerdict.Discard, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 100L, activeRolls = null))
+        assertEquals(DisplayVerdict.Wait, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 50L, activeRolls = null))
+        assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 100L, activeRolls = null))
     }
 
     /** 投擲識別碼寫入後讀回同一個；沒有、清除或損壞時讀到 null。 */

@@ -155,6 +155,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.BroadcastTableRemovalNotifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongRoundInfoPresenter
@@ -255,6 +256,7 @@ val modServerModule = module {
 
         scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
         scoped<ActiveDiceRolls>()
+        scoped<ActiveTablePresentations>()
 
         scoped<EntitySpawnGateway>()
         scoped<EntitySpawnRefusals>()

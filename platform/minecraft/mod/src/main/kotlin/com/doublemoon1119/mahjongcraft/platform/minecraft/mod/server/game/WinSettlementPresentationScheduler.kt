@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettleme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementSoundCueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementWinnerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTemplateKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
@@ -48,6 +49,7 @@ class WinSettlementPresentationScheduler(
      *
      * @param world 生成舞台的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param placement 舞台的位置與朝向。
      * @param earliestStartGameTime 舞台可開始的最早絕對 game time。
@@ -58,6 +60,7 @@ class WinSettlementPresentationScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        presentationKey: Uuid,
         controllerPos: BlockPos,
         placement: MahjongTileWallPlacement,
         earliestStartGameTime: Long,
@@ -122,6 +125,7 @@ class WinSettlementPresentationScheduler(
         )
         val soundCues = buildSoundCues(winners, reveal, timing, scoreRevealDelayTicks)
         val stage = WinSettlementPresentationEntity(world = world).apply {
+            bindPresentation(presentationKey)
             configure(
                 tableId = tableId,
                 startGameTime = start,

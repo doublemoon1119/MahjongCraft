@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DiceRollDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -72,14 +72,14 @@ class WorldRuntimeLifecycle(
     private val holder: WorldRuntimeHolder = koin.get()
 
     /**
-     * 向載入器註冊建立執行環境的回呼、事件路由、封包路由，以及投擲實體在停止追蹤時的確認重設（[DiceRollDisplay]）。
+     * 向載入器註冊建立執行環境的回呼、事件路由、封包路由，以及需要伺服器確認的實體在停止追蹤時的確認重設（[ServerConfirmedDisplay]）。
      *
      * @param events 載入器的伺服器事件。
      */
     fun install(events: ServerEvents) {
         events.onServerAboutToStart(::open)
         koin.get<WorldEventRouter>().install(events)
-        DiceRollDisplay.installTrackingReset(events)
+        ServerConfirmedDisplay.installTrackingReset(events)
         WorldPacketRoutes.install(koin.get<NetworkJson>(), holder)
     }
 

@@ -10,10 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.ChunkPos
-import net.minecraft.world.level.entity.PersistentEntitySectionManager
 import net.minecraft.world.level.entity.Visibility
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -329,7 +327,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
         val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
         val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
-        val ticking = onServer { server -> entityManager(server.overworld()).canPositionTick(chunk) }
+        val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
         if (!check("The re-track chunk is loaded and ticking", ticking)) return
         val spawned = onServer { server ->
             rolls.registerFormal(staleKey)
@@ -349,7 +347,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
 
         // 區塊設為隱藏後，下一個 tick 會把其中的實體存回區塊並移除，所以停止追蹤與恢復要在同一個伺服器工作內完成。
         val retracked = onServer { server ->
-            val manager = entityManager(server.overworld())
+            val manager = entitySectionManager(server.overworld())
             manager.updateChunkStatus(chunk, Visibility.HIDDEN)
             rolls.invalidate(staleKey)
             manager.updateChunkStatus(chunk, Visibility.TICKING)
@@ -374,18 +372,6 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         onServer { _ -> rolls.invalidate(liveKey) }
         check("They are removed once their roll is no longer active", waitUntilRemoved(live).removed)
     }
-
-    /**
-     * 伺服器世界的實體區段管理。原版沒有公開取得的方法，依型別取得欄位，不依賴欄位名稱。
-     *
-     * @param level 伺服器世界。
-     * @return 實體區段管理。
-     */
-    @Suppress("UNCHECKED_CAST")
-    private fun entityManager(level: ServerLevel): PersistentEntitySectionManager<Entity> = ServerLevel::class.java.declaredFields
-        .single { field -> PersistentEntitySectionManager::class.java.isAssignableFrom(field.type) }
-        .apply { isAccessible = true }
-        .get(level) as PersistentEntitySectionManager<Entity>
 
     /**
      * 記下這張牌桌的骰子第一次出現在客戶端時是否看得到。

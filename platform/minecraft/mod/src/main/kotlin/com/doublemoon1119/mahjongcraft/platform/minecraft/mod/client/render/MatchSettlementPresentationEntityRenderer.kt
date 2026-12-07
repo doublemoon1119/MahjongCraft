@@ -61,6 +61,7 @@ class MatchSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
+        if (!entity.displayConfirmed) return
         if (!configStore.current.presentationVisibility.matchSettlementEnabled) return
         currentTableId = entity.managedTableId
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)

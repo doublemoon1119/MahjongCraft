@@ -108,6 +108,33 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         operation: String,
         blocksTable: Boolean,
         block: (W, Game) -> Unit,
+    ): Job = launch(
+        venueId = venueId,
+        matchId = matchId,
+        operation = operation,
+        blocksTable = blocksTable,
+        capture = {},
+    ) { world, _, game -> block(world, game) }
+
+    /**
+     * 加入屬於 [matchId] 的工作，並在加入準備內（等待 holds 之前）擷取 [capture]。其餘同 [launch]。
+     *
+     * @param T 擷取的內容。
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
+     * @param capture 在佇列鎖內執行，不存取世界，例如取得桌子目前的表演識別碼（沒有時建立）。
+     * @param block 要在伺服器執行緒執行的不掛起工作，收到擷取的伺服器、擷取的內容與確認過的對局。
+     * @return 項目結算時完成的工作。沒有被接受時已完成。
+     */
+    fun <T> launch(
+        venueId: Uuid,
+        matchId: Uuid,
+        operation: String,
+        blocksTable: Boolean,
+        capture: () -> T,
+        block: (W, T, Game) -> Unit,
     ): Job = submitOwned(
         venueId = venueId,
         matchId = matchId,
@@ -116,8 +143,8 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         owned = { ownedGame(venueId, matchId) },
         checkAtStart = false,
         onStart = {},
-        capture = {},
-    ) { work, _ -> work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, game) } }
+        capture = capture,
+    ) { work, captured -> work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, captured, game) } }
 
     /**
      * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局的工作。開始時場地已不是這個開局就略過；區段的條件同時確認開局。
@@ -202,6 +229,39 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         blocksTable: Boolean,
         onStart: () -> Unit = {},
         block: suspend (OwnedPresentationWork<W>) -> Unit,
+    ): Job = launchSuspending(
+        venueId = venueId,
+        matchId = matchId,
+        openingGeneration = openingGeneration,
+        operation = operation,
+        blocksTable = blocksTable,
+        onStart = onStart,
+        capture = {},
+    ) { work, _ -> block(work) }
+
+    /**
+     * 同 [launchSuspending]，另外在加入準備內（等待 holds 之前）擷取 [capture]。
+     *
+     * @param T 擷取的內容。
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
+     * @param onStart 項目開始時、等待 holds 之前執行，例如擷取這時已存在的依賴。
+     * @param capture 在佇列鎖內執行，不存取世界，例如取得桌子目前的表演識別碼（沒有時建立）。
+     * @param block 要在伺服器執行緒執行的工作，收到擷取的內容。
+     * @return 項目結算時完成的工作。沒有被接受時已完成。
+     */
+    fun <T> launchSuspending(
+        venueId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        operation: String,
+        blocksTable: Boolean,
+        onStart: () -> Unit = {},
+        capture: () -> T,
+        block: suspend (OwnedPresentationWork<W>, T) -> Unit,
     ): Job = submitOwned(
         venueId = venueId,
         matchId = matchId,
@@ -210,8 +270,8 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         owned = { ownedGame(venueId, matchId, openingGeneration) },
         checkAtStart = true,
         onStart = onStart,
-        capture = {},
-    ) { work, _ -> block(work) }
+        capture = capture,
+    ) { work, captured -> block(work, captured) }
 
     /**
      * 加入不限定場次的工作，例如桌子環境改變後的重新整理。工作在伺服器執行緒開始時才自己決定要處理哪一場。

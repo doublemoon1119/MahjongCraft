@@ -16,7 +16,7 @@ import kotlin.uuid.Uuid
 /**
  * 一次正式擲骰的聚合結果舞台。client 依絕對時間與最終點數繪製 3D 結果面板。
  *
- * - 屬於一次投擲（[DiceRollDisplayEntity]），伺服器確認那次投擲仍有效才顯示，否則移除。
+ * - 屬於一次投擲（[ServerConfirmedDisplayEntity]），伺服器確認那次投擲仍有效才顯示，否則移除。
  *
  * @param type Minecraft entity 類型。
  * @param world 實體所屬世界。
@@ -25,7 +25,7 @@ class DiceRollPresentationEntity(
     type: EntityType<out DiceRollPresentationEntity> = ModEntities.diceRollPresentation,
     world: Level,
 ) : MahjongEntity(type, world),
-    DiceRollDisplayEntity {
+    ServerConfirmedDisplayEntity {
     /** 所屬麻將桌。未完成設定或資料損壞時為 `null`。 */
     val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
@@ -130,11 +130,11 @@ class DiceRollPresentationEntity(
         val valid = managedTableId != null &&
             points.size in SUPPORTED_DICE_COUNTS &&
             endGameTime - revealGameTime == DiceRollAnimationSpec.EXTRA_VIEWING_TICKS.toLong()
-        val verdict = if (valid) DiceRollDisplay.verdict(rollKey, endGameTime, level.gameTime, DiceRollDisplay.activeRolls(level)) else DiceRollVerdict.Discard
+        val verdict = if (valid) DiceRollDisplay.verdict(rollKey, endGameTime, level.gameTime, DiceRollDisplay.activeRolls(level)) else DisplayVerdict.Discard
         when (verdict) {
-            DiceRollVerdict.Confirm -> if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
-            DiceRollVerdict.Discard -> return discard()
-            DiceRollVerdict.Wait -> return
+            DisplayVerdict.Confirm -> if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
+            DisplayVerdict.Discard -> return discard()
+            DisplayVerdict.Wait -> return
         }
         super.tick()
     }

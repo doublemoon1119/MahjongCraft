@@ -311,6 +311,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
             val position = Vec3.atCenterOf(AutotestTable.POSITION)
             moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = tableId, soundId = LEFTOVER_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + STRETCHED_TICKS)
+            bindPresentation(AutotestWorldServices.services(server).activeTablePresentations.current(tableId))
         }
         return entity.uuid.takeIf { level.addFreshEntity(entity) }
     }

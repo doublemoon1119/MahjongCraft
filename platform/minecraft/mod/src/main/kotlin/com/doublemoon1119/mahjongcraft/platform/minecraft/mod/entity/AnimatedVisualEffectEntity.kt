@@ -22,8 +22,7 @@ import kotlin.uuid.toJavaUuid
 abstract class AnimatedVisualEffectEntity(
     type: EntityType<out AnimatedVisualEffectEntity>,
     world: Level,
-) : SimpleAnimatedMahjongEntity(type, world),
-    TableOwnedPresentationEntity {
+) : TablePresentationEntity(type, world) {
     /** 所屬麻將桌。 */
     override val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
@@ -115,12 +114,12 @@ abstract class AnimatedVisualEffectEntity(
     override fun isPickable(): Boolean = false
 
     /**
-     * 伺服器端持續跟隨目標的實際位置，讓排程當下就能生成並保存等待中的效果。兩端到期後都主動移除，
-     * client 不必等待額外移除封包才停止渲染。
+     * 伺服器端在已確認時持續跟隨目標的實際位置，讓排程當下就能生成並保存等待中的效果；未確認或已移除時不移動。
+     * 兩端到期後都主動移除，client 不必等待額外移除封包才停止渲染。
      */
     override fun tick() {
         super.tick()
-        if (!level().isClientSide) followTarget()
+        if (!level().isClientSide && displayConfirmed && !isRemoved) followTarget()
         if (endGameTime > startGameTime && level().gameTime >= endGameTime) discard()
     }
 
@@ -132,8 +131,15 @@ abstract class AnimatedVisualEffectEntity(
         moveTo(target.x, target.y, target.z, 0.0f, 0.0f)
     }
 
+    /**
+     * 截止時間是演出的結束時間。結束時間不晚於開始時間時為 null，實體移除。
+     *
+     * @return 截止時間（不含）。
+     */
+    override fun presentationDeadlineGameTime(): Long? = endGameTime.takeIf { it > startGameTime }
+
     /** 初始化所有視覺效果共用的 tracked data。 */
-    override fun defineSyncedData(data: SyncedDataDefiner) {
+    override fun definePresentationData(data: SyncedDataDefiner) {
         data.define(TABLE_ID, "")
         data.define(EFFECT_KEY, "")
         data.define(TARGET_ENTITY_ID, "")
@@ -144,6 +150,7 @@ abstract class AnimatedVisualEffectEntity(
 
     /** 從世界存檔還原效果描述與絕對時間軸。 */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
+        readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
         entityData.set(EFFECT_KEY, nbt.getString(NBT_KEY_EFFECT_KEY))
         entityData.set(TARGET_ENTITY_ID, nbt.getString(NBT_KEY_TARGET_ENTITY_ID))
@@ -155,6 +162,7 @@ abstract class AnimatedVisualEffectEntity(
 
     /** 將效果描述與絕對時間軸寫入世界存檔。位置與 entity UUID 由原版 entity 序列化負責。 */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
+        writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putString(NBT_KEY_EFFECT_KEY, effectKey)
         nbt.putString(NBT_KEY_TARGET_ENTITY_ID, targetEntityId?.toString().orEmpty())

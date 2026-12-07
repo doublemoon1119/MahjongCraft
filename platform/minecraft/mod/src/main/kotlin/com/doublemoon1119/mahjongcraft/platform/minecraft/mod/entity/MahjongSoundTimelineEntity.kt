@@ -20,8 +20,7 @@ import kotlin.uuid.Uuid
 class MahjongSoundTimelineEntity(
     type: EntityType<out MahjongSoundTimelineEntity> = ModEntities.mahjongSoundTimeline,
     world: Level,
-) : SimpleAnimatedMahjongEntity(type, world),
-    TableOwnedPresentationEntity {
+) : TablePresentationEntity(type, world) {
     /** 所屬麻將桌。 */
     override val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
@@ -59,7 +58,14 @@ class MahjongSoundTimelineEntity(
         if (!level().isClientSide && !isAnimating) discard()
     }
 
-    override fun defineSyncedData(data: SyncedDataDefiner) {
+    /**
+     * 截止時間是佇列中最後一個聲音的到期時間的下一個 tick（到期時間當 tick 仍可播放）。佇列沒有聲音時為 null，實體移除。
+     *
+     * @return 截止時間（不含）。
+     */
+    override fun presentationDeadlineGameTime(): Long? = latestQueuedSoundExpiry()?.plus(1)
+
+    override fun definePresentationData(data: SyncedDataDefiner) {
         data.define(TABLE_ID, "")
     }
 
@@ -69,6 +75,7 @@ class MahjongSoundTimelineEntity(
      * @param nbt entity 的持久化資料。
      */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
+        readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
         readAnimationQueueFromNbt(nbt)
     }
@@ -79,6 +86,7 @@ class MahjongSoundTimelineEntity(
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
+        writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         writeAnimationQueueToNbt(nbt)
     }

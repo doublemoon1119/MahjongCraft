@@ -52,6 +52,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.showcaseWingCards
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
@@ -101,6 +102,7 @@ import kotlin.uuid.toKotlinUuid
  * @property debugWinRoundContinuationState 保存本桌胡牌後本局繼續的判定覆寫模式，不是莊家連莊設定。
  * @property debugWinShowcaseOverride 保存本桌下一次胡牌演出的 cue 覆寫。
  * @property effectScheduler 排定 `win` 胡牌慶祝演出的降臨特效。
+ * @property activeTablePresentations 預覽舞台以合成的桌子識別碼取得表演識別碼。
  * @property showcaseScheduler 排定 `showcase` 的鞘翅煙火演出。
  * @property showcaseRegistry 解析與列舉可用的 showcase cue。
  * @property exhaustiveDrawSettlementScheduler 排定流局結算演出。
@@ -115,6 +117,7 @@ class DebugPresentationCommand(
     private val debugWinRoundContinuationState: DebugWinRoundContinuationState,
     private val debugWinShowcaseOverride: DebugWinShowcaseOverride,
     private val effectScheduler: WinCelebrationEffectScheduler,
+    private val activeTablePresentations: ActiveTablePresentations,
     private val showcaseScheduler: WinCelebrationShowcaseScheduler,
     private val showcaseRegistry: WinCelebrationShowcaseRegistry,
     private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
@@ -221,6 +224,7 @@ class DebugPresentationCommand(
         showcaseScheduler.schedule(
             world = world,
             tableId = tableId,
+            presentationKey = activeTablePresentations.current(tableId),
             controllerPos = controllerPos,
             stagePlacement = layout.showcaseStagePlacement(),
             startGameTime = world.gameTime - initialElapsedTicks,
@@ -322,9 +326,11 @@ class DebugPresentationCommand(
         }
         val winningPlacement = if (isTsumo) layout.drawnTilePlacement(standingAssets.size) else layout.discardPlacement(0)
         val winningTile = tilePreviewSupport.spawnFreeTile(world, winningPlacement, MahjongTilePose.FACE_UP, MELD_SHOWCASE_WAIT_ASSET)
+        val previewTableId = Uuid.random()
         showcaseScheduler.schedule(
             world = world,
-            tableId = Uuid.random(),
+            tableId = previewTableId,
+            presentationKey = activeTablePresentations.current(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             stagePlacement = layout.showcaseStagePlacement(),
             startGameTime = world.gameTime,
@@ -499,9 +505,11 @@ class DebugPresentationCommand(
                 },
             )
         }
+        val previewTableId = Uuid.random()
         val end = exhaustiveDrawSettlementScheduler.schedule(
             world = player.serverLevel(),
-            tableId = Uuid.random(),
+            tableId = previewTableId,
+            presentationKey = activeTablePresentations.current(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             tableFacing = layout.tableFacing,
             placement = layout.showcaseStagePlacement(),
@@ -552,9 +560,11 @@ class DebugPresentationCommand(
                 )
             },
         )
+        val previewTableId = Uuid.random()
         val end = matchSettlementScheduler.schedule(
             world = world,
-            tableId = Uuid.random(),
+            tableId = previewTableId,
+            presentationKey = activeTablePresentations.current(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             placement = layout.showcaseStagePlacement(),
             earliestStartGameTime = world.gameTime,
@@ -711,10 +721,12 @@ class DebugPresentationCommand(
                 emptyMap()
             },
         )
+        val previewTableId = Uuid.random()
         return if (
             winSettlementScheduler.schedule(
                 world = world,
-                tableId = Uuid.random(),
+                tableId = previewTableId,
+                presentationKey = activeTablePresentations.current(previewTableId),
                 controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
                 placement = layout.showcaseStagePlacement(),
                 earliestStartGameTime = world.gameTime,
@@ -839,10 +851,12 @@ class DebugPresentationCommand(
             ),
             paymentReasonIdsByPlayerId = emptyMap(),
         )
+        val previewTableId = Uuid.random()
         return if (
             winSettlementScheduler.schedule(
                 world = world,
-                tableId = Uuid.random(),
+                tableId = previewTableId,
+                presentationKey = activeTablePresentations.current(previewTableId),
                 controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
                 placement = layout.showcaseStagePlacement(),
                 earliestStartGameTime = world.gameTime,
@@ -918,9 +932,11 @@ class DebugPresentationCommand(
         val effectStartGameTime = handLaydownEndGameTime + MahjongTileTableLayout.WIN_PRE_EFFECT_DELAY_TICKS
         val effectEndGameTime = effectStartGameTime + MahjongTileTableLayout.WIN_EFFECT_DURATION_TICKS
         val allSpawnedTiles = if (isTsumo) handTiles else handTiles + winningTile
+        val previewTableId = Uuid.random()
         effectScheduler.schedule(
             world = world,
-            tableId = Uuid.random(),
+            tableId = previewTableId,
+            presentationKey = activeTablePresentations.current(previewTableId),
             targetTileId = winningTile.uuid.toKotlinUuid(),
             startGameTime = effectStartGameTime,
             endGameTime = effectEndGameTime,

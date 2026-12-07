@@ -54,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
@@ -88,6 +89,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property configManager 伺服器設定。
  * @property configState 目前的伺服器設定。
  * @property activeDiceRolls 仍有效的投擲，骰子與點數面板依它確認顯示。
+ * @property activeTablePresentations 各張桌子目前的表演識別碼，一次性的桌上表演依它確認顯示。
  * @property tileCollisionService 牌的碰撞設定。
  * @property openingControls 各場地開局的呈現控制。
  * @property gamePresentationPublisher 對局呈現。
@@ -153,6 +155,7 @@ class WorldEntryServices internal constructor(
     val configManager: ServerConfigManager,
     val configState: MinecraftServerConfigState,
     val activeDiceRolls: ActiveDiceRolls,
+    val activeTablePresentations: ActiveTablePresentations,
     val tileCollisionService: MahjongTileCollisionService,
     val openingControls: OpeningControls,
     val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
