@@ -2,10 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
@@ -30,14 +26,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
@@ -69,14 +64,18 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundCon
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SetHandSortPreferenceUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.UpdatePlayerAutomaticControlsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResendRequester
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
+import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueInvalidations
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
@@ -87,7 +86,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinExternalRoom
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.KickPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ToggleReadyUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -117,8 +115,6 @@ import org.koin.plugin.module.dsl.scoped
  */
 val worldScopeModule: Module = module {
     scope<WorldScope> {
-        scoped<GameSnapshotRepositoryImpl>() bind GameSnapshotRepository::class
-        scoped<RoomSnapshotRepositoryImpl>() bind RoomSnapshotRepository::class
         scoped<AiDecisionObservers>()
         scoped {
             val dispatchers = get<CoroutineDispatchers>()
@@ -158,13 +154,11 @@ val worldScopeModule: Module = module {
         scoped<DeclareRiichiUseCase>()
         scoped<DeclareAndDiscardUseCase>()
         scoped<AutomaticDecisionEvaluator>()
-        scoped<DecisionTimerSynchronizationService>()
         scoped<ExhaustiveDrawSettlementPresentationService>()
         scoped<GameDecisionAuthorityResolver>()
         scoped<GameDecisionAvailabilityService>()
         scoped<GameDecisionTimeoutService>()
-        scoped<GameDecisionTimerManager>()
-        scoped<GameSnapshotSynchronizer>()
+        scoped<GameDecisionTimerManager>() bind DecisionTimerSampleSource::class
         scoped<HandSortPreferenceStore>()
         scoped<OfflineMatchPause>()
         scoped<OfflinePauseExpiryService>()
@@ -194,7 +188,6 @@ val worldScopeModule: Module = module {
         scoped<SetHandSortPreferenceUseCase>()
         scoped<StartGameUseCase>()
         scoped<SubmitRuleDecisionUseCase>()
-        scoped<SyncGameSnapshotUseCase>()
         scoped<UpdatePlayerAutomaticControlsUseCase>()
 
         scoped<ServerSessionStateCleaner>()
@@ -202,7 +195,11 @@ val worldScopeModule: Module = module {
 
         scoped<PlayerMembershipRepositoryImpl>() bind PlayerMembershipRepository::class
 
-        scoped<ObserverSnapshotBroadcaster>() bind ObserverResendRequester::class
+        scoped<DefaultObserverViewProjector>() bind ObserverViewProjector::class
+        scoped<ObserverViewReplicator>() bind ObserverViewRequester::class
+        scoped<ObserverVenueInvalidations> { get<ObserverViewReplicator>() }
+        scoped<ObserverResultDelivery>()
+        scoped<ObserverDecisionProjector>()
 
         scoped<RoomRepositoryImpl>() bind RoomRepository::class
         scoped<JoinExternalRoomParticipantUseCase>()
@@ -213,7 +210,6 @@ val worldScopeModule: Module = module {
         scoped<JoinRoomUseCase>()
         scoped<KickPlayerUseCase>()
         scoped<LeaveRoomUseCase>()
-        scoped<SyncRoomSnapshotUseCase>()
         scoped<ToggleReadyUseCase>()
         scoped<UpdateConfigUseCase>()
 

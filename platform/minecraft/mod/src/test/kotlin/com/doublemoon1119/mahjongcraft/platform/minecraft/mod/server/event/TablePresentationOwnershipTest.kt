@@ -51,6 +51,21 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /** 不屬於任何一場的工作在場地仍沒有對局時執行，排入後已開新場時略過。 */
+    @Test
+    fun `work for a venue without a match is skipped once a match starts`() {
+        val fixture = Fixture()
+        val runs = mutableListOf<String>()
+
+        fixture.ownership.launchWithoutGame(fixture.venueId, "clear") { runs += "before" }
+        fixture.main.drain()
+        fixture.ownership.launchWithoutGame(fixture.venueId, "clear") { runs += "after" }
+        fixture.lookup.host(fixture.venueId)
+        fixture.main.drain()
+
+        assertEquals(listOf("before"), runs)
+    }
+
     /** 開局註冊依發布順序執行一次，不論哪一次排空先輪到。 */
     @Test
     fun `opening registrations run once in publish order`() {
@@ -58,7 +73,7 @@ class TablePresentationOwnershipTest {
         val matchId = fixture.lookup.host(fixture.venueId).matchId
         val order = mutableListOf<String>()
 
-        listOf("wall", "dice", "deal").forEach { stage -> fixture.ownership.registerOpening(fixture.venueId, matchId, stage) { order += stage } }
+        listOf("wall", "dice", "deal").forEach { stage -> fixture.ownership.registerOpening(fixture.venueId, matchId, 0L, stage) { order += stage } }
         fixture.ownership.drainOpeningRegistrations(fixture.venueId)
         fixture.main.drain()
 
@@ -71,7 +86,7 @@ class TablePresentationOwnershipTest {
         val fixture = Fixture()
         val matchId = Uuid.random()
 
-        fixture.ownership.registerOpening(fixture.venueId, matchId, "wall") {}
+        fixture.ownership.registerOpening(fixture.venueId, matchId, 0L, "wall") {}
 
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
         fixture.lookup.host(fixture.venueId, matchId)
@@ -86,11 +101,11 @@ class TablePresentationOwnershipTest {
         val fixture = Fixture()
         val oldMatchId = fixture.lookup.host(fixture.venueId).matchId
         val order = mutableListOf<String>()
-        fixture.ownership.registerOpening(fixture.venueId, oldMatchId, "old wall") { order += "old wall" }
+        fixture.ownership.registerOpening(fixture.venueId, oldMatchId, 0L, "old wall") { order += "old wall" }
         val newMatchId = fixture.lookup.host(fixture.venueId).matchId
 
-        fixture.ownership.registerOpening(fixture.venueId, newMatchId, "wall") { error("wall failed") }
-        fixture.ownership.registerOpening(fixture.venueId, newMatchId, "deal") { order += "deal" }
+        fixture.ownership.registerOpening(fixture.venueId, newMatchId, 0L, "wall") { error("wall failed") }
+        fixture.ownership.registerOpening(fixture.venueId, newMatchId, 0L, "deal") { order += "deal" }
         fixture.main.drain()
 
         assertEquals(listOf("deal"), order)
@@ -110,7 +125,7 @@ class TablePresentationOwnershipTest {
         fixture.main.drain()
 
         val newMatchId = fixture.lookup.host(fixture.venueId).matchId
-        fixture.ownership.registerOpening(fixture.venueId, newMatchId, "wall") { order += "wall" }
+        fixture.ownership.registerOpening(fixture.venueId, newMatchId, 0L, "wall") { order += "wall" }
         fixture.main.drain()
         val newWork = fixture.ownership.launch(fixture.venueId, newMatchId, "new deal", blocksTable = true) { release.await() }
         fixture.main.drain()
@@ -123,27 +138,48 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
-    /** 初次發牌只交給同一場的查詢，換場時丟棄舊場紀錄，工作完成時只移除自己。 */
+    /** 帶開局世代的工作只交給同一個開局：同場換成下一個開局時略過，並釋放標記。 */
+    @Test
+    fun `opening work of a replaced opening in the same match is skipped`() {
+        val fixture = Fixture()
+        val first = fixture.lookup.host(fixture.venueId)
+        val received = mutableListOf<Game>()
+        fixture.ownership.launch(fixture.venueId, first.matchId, first.openingGeneration, "old step", blocksTable = true) { received += it }
+        fixture.ownership.registerOpening(fixture.venueId, first.matchId, first.openingGeneration, "old wall") { received += it }
+
+        val next = fixture.lookup.host(fixture.venueId, first.matchId, openingGeneration = first.openingGeneration + 1)
+        fixture.ownership.launch(fixture.venueId, next.matchId, next.openingGeneration, "new step", blocksTable = true) { received += it }
+        fixture.main.drain()
+
+        assertEquals(listOf(next), received)
+        assertFalse(fixture.ownership.hosts(fixture.venueId, first.matchId, first.openingGeneration))
+        assertTrue(fixture.ownership.hosts(fixture.venueId, next.matchId, next.openingGeneration))
+        assertSame(next, fixture.ownership.ownedGame(fixture.venueId, next.matchId))
+        assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
+    /** 初次發牌只交給同一場同一個開局的查詢，換場時丟棄舊場紀錄，工作完成時只移除自己。 */
     @Test
     fun `initial deal is visible only to its own match`() {
         val fixture = Fixture()
         val oldMatchId = Uuid.random()
         val newMatchId = Uuid.random()
         val oldDeal = Job()
-        fixture.ownership.recordInitialDeal(fixture.venueId, oldMatchId, oldDeal)
+        fixture.ownership.recordInitialDeal(fixture.venueId, oldMatchId, 0L, oldDeal)
 
-        assertSame(oldDeal, fixture.ownership.initialDealFor(fixture.venueId, oldMatchId))
-        assertNull(fixture.ownership.initialDealFor(fixture.venueId, newMatchId))
+        assertSame(oldDeal, fixture.ownership.initialDealFor(fixture.venueId, oldMatchId, 0L))
+        assertNull(fixture.ownership.initialDealFor(fixture.venueId, newMatchId, 0L))
         fixture.ownership.forgetOtherMatches(fixture.venueId, newMatchId)
-        assertNull(fixture.ownership.initialDealFor(fixture.venueId, oldMatchId))
+        assertNull(fixture.ownership.initialDealFor(fixture.venueId, oldMatchId, 0L))
 
         val newDeal = Job()
-        fixture.ownership.recordInitialDeal(fixture.venueId, newMatchId, newDeal)
+        fixture.ownership.recordInitialDeal(fixture.venueId, newMatchId, 0L, newDeal)
         fixture.ownership.forgetOtherMatches(fixture.venueId, newMatchId)
         oldDeal.complete()
-        assertSame(newDeal, fixture.ownership.initialDealFor(fixture.venueId, newMatchId))
+        assertSame(newDeal, fixture.ownership.initialDealFor(fixture.venueId, newMatchId, 0L))
+        assertNull(fixture.ownership.initialDealFor(fixture.venueId, newMatchId, 1L))
         newDeal.complete()
-        assertNull(fixture.ownership.initialDealFor(fixture.venueId, newMatchId))
+        assertNull(fixture.ownership.initialDealFor(fixture.venueId, newMatchId, 0L))
     }
 
     /**

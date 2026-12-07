@@ -345,10 +345,14 @@ class PlayerDecisionHudController(
         }
     }
 
-    /** 世界離線時同步清除提交鎖與選牌資料。 */
+    /** 世界離線或開始新的同步輪次時，清除提交鎖、選牌資料與提示畫面的開關記錄，並關閉決策畫面。 */
     fun clear() {
         submissionTracker.clear()
+        dismissedDecisionKey = null
+        openedDecisionKey = null
         clearLocalDecisionState()
+        val client = Minecraft.getInstance()
+        if (client.screen is PlayerDecisionScreen) client.setScreen(null)
     }
 
     /**

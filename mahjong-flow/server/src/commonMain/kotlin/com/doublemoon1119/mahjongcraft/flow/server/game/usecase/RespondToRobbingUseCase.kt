@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinn
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -22,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementPresentationRequestFactory
@@ -64,8 +62,6 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與規則特有邏輯。
- * @property snapshotSynchronizer 對局快照同步服務。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
@@ -75,8 +71,6 @@ import kotlin.uuid.Uuid
 class RespondToRobbingUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry,
@@ -100,7 +94,7 @@ class RespondToRobbingUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId) = gameRepository.updateTableStateWithBasis(
+        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -364,36 +358,6 @@ class RespondToRobbingUseCase(
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
 
-        snapshotSynchronizer.syncAll(gameId)
-
-        val seatedPlayerIds = newState.players.map { it.id }
-        val ronWinningTileId = result.ronWinningTileId
-        val abortiveDrawReason = result.abortiveDrawReason
-        when {
-            abortiveDrawReason != null -> eventPublisher.publishToAllObservers(
-                gameId = gameId,
-                seatedPlayerIds = seatedPlayerIds,
-                actorId = requireNotNull(result.abortiveDrawActorId),
-                action = GameAction.ExhaustiveDraw(abortiveDrawReason),
-            )
-            ronWinningTileId != null -> result.ronWinnerIds.forEach { winnerId ->
-                eventPublisher.publishToAllObservers(
-                    gameId = gameId,
-                    seatedPlayerIds = seatedPlayerIds,
-                    actorId = winnerId,
-                    action = GameAction.Ron(ronWinningTileId),
-                )
-            }
-        }
-        result.declarerId?.let { declarerId ->
-            result.followUp?.let { followUp ->
-                eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, declarerId, GameAction.Draw)
-                followUp.publishedActions.forEach { followUpAction ->
-                    eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, declarerId, followUpAction)
-                }
-            }
-        }
-
         // 呈現回應的結果：全員放過時接續收付、補牌與補牌後的自動處理；搶和成立時宣告和牌。
         val steps = result.steps ?: listOf(
             element = TableStep(
@@ -403,7 +367,7 @@ class RespondToRobbingUseCase(
                 }.orEmpty(),
             ),
         )
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), steps)
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), steps)
 
         // 建構胡牌演出內容並寫進交接槽——搶槓成功時 result.ronWinnerIds 可能不只一人，打包成同一筆；
         // winningTileId 對每位贏家來說都是同一張被搶的加槓/暗槓牌。刻意不直接發布，理由同 DeclareTsumoUseCase。

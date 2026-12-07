@@ -1,0 +1,46 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.Registries
+import net.minecraft.resources.ResourceKey
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
+import kotlin.uuid.Uuid
+
+/**
+ * 由位置解析世界後，以 [TablePresentationCleaner] 清除桌子的暫時呈現。
+ *
+ * - 世界無法解析時只記錄警告。
+ * - 控制方塊已屬於別張桌子時不清除。桌子已消失時照常清除舊呈現。
+ *
+ * @property presentationCleaner 清除暫時性演出實體與慶祝特效。
+ */
+class WorldLocatedTablePresentationClearer(
+    private val presentationCleaner: TablePresentationCleaner,
+) : LocatedTablePresentationClearer {
+    /** 記錄略過的清除與清除數量。 */
+    private val logger = mahjongCraftLogger(WorldLocatedTablePresentationClearer::class)
+
+    override fun clear(server: MinecraftServer, tableId: Uuid, location: TableLocation) {
+        val dimension = ResourceLocation.tryParse(location.dimensionId)
+        if (dimension == null) {
+            logger.warn("Could not clear the presentation of table {}: invalid dimension {}", tableId, location.dimensionId)
+            return
+        }
+        val world = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension)) ?: run {
+            logger.warn("Could not clear the presentation of table {}: world is unavailable", tableId)
+            return
+        }
+        val controllerPos = BlockPos(location.x, location.y, location.z)
+        val table = MahjongTableLookup.find(world, controllerPos)
+        if (table != null && table.tableId != tableId) {
+            logger.debug("Skipped clearing the presentation of table {}: the controller belongs to another table", tableId)
+            return
+        }
+        val removed = presentationCleaner.clear(world, tableId, controllerPos)
+        logger.debug("Cleared the presentation of table {} entityCount={}", tableId, removed)
+    }
+}

@@ -35,16 +35,32 @@ class GameVisibilityPolicyImpl(
     private val moduleRegistry: MahjongModuleRegistry,
     private val componentRegistry: ComponentRegistry,
 ) : GameVisibilityPolicy {
-    override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot {
+    override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot = cut(game, observerId, canSpectate = game.canSpectate())
+
+    override fun publicSnapshotFor(game: Game): TableStateSnapshot = cut(game, observerId = null, canSpectate = false)
+
+    /**
+     * 依讀取者裁切對局。
+     *
+     * @param game 權威遊戲。
+     * @param observerId 讀取者。不是參與者時視為旁觀者。null 代表不屬於任何人的公開內容，不會被當成參與者。
+     * @param canSpectate 非參與者是否取得旁觀內容。為 false 時非參與者只得到公開內容。
+     * @return 讀取者可取得的遊戲快照。
+     */
+    private fun cut(game: Game, observerId: Uuid?, canSpectate: Boolean): TableStateSnapshot {
         val playerIds = game.tableState.players.mapTo(linkedSetOf()) { it.id }
         val winnerIds = game.tableState.winnerPlayerIds()
-        val visibleHandPlayerIds = visibleHandPlayerIds(game, observerId)
+        val visibleHandPlayerIds = observerId?.let { visibleHandPlayerIds(game, it, canSpectate) }.orEmpty()
         val module = moduleRegistry.getModule(game.tableState.config)
         val snapshot = game.tableState.toSnapshot(visibleHandPlayerIds)
         val authoritativePlayers = game.tableState.players.associateBy { it.id }
-        val canObserve = observerId in playerIds || game.flowConfig.spectatingPolicy == SpectatingPolicy.ENABLED
-        val reader = if (observerId in playerIds) ComponentReadContext.Player(observerId) else ComponentReadContext.Spectator(observerId)
-        val tableViews = if (canObserve) {
+        val reader = when {
+            observerId == null -> null
+            observerId in playerIds -> ComponentReadContext.Player(observerId)
+            canSpectate -> ComponentReadContext.Spectator(observerId)
+            else -> null
+        }
+        val tableViews = if (reader != null) {
             componentRegistry.project(
                 context = ComponentProjectionContext(
                     ruleModuleId = module.id,
@@ -58,11 +74,11 @@ class GameVisibilityPolicyImpl(
         } else {
             ComponentViewSet.EMPTY
         }
-        val tiles = if (canObserve) resolveTiles(game.tableState) else emptyList()
+        val tiles = if (reader != null) resolveTiles(game.tableState) else emptyList()
         val byId = tiles.associateBy { it.area.tile.id }
-        val tileReader = tileReadContext(game, observerId)
+        val tileReader = if (reader != null && observerId != null) tileReadContext(game, observerId, canSpectate) else null
         fun projectTile(tile: IdentifiedTileSnapshot): IdentifiedTileSnapshot = tile.copy(
-            face = byId[tile.id]?.faceViewFor(tileReader, module.id, game.tableState, componentRegistry),
+            face = tileReader?.let { byId[tile.id]?.faceViewFor(it, module.id, game.tableState, componentRegistry) },
         )
         val projected = snapshot.mapTiles(::projectTile)
         return projected.copy(
@@ -73,7 +89,7 @@ class GameVisibilityPolicyImpl(
             }.map { TilePoseState(it.area.tile.id, it.pose) }.sortedBy { it.tileId.toString() },
             players = projected.players.map { playerSnapshot ->
                 val player = checkNotNull(authoritativePlayers[playerSnapshot.id])
-                val playerViews = if (canObserve) {
+                val playerViews = if (reader != null) {
                     componentRegistry.project(
                         context = ComponentProjectionContext(
                             ruleModuleId = module.id,
@@ -92,7 +108,7 @@ class GameVisibilityPolicyImpl(
                     hand = playerSnapshot.hand.copy(
                         melds = playerSnapshot.hand.melds.map { meldSnapshot ->
                             val meld = player.hand.melds.single { it.id == meldSnapshot.id }
-                            val views = if (canObserve) {
+                            val views = if (reader != null) {
                                 componentRegistry.project(
                                     context = ComponentProjectionContext(
                                         ruleModuleId = module.id,
@@ -119,9 +135,9 @@ class GameVisibilityPolicyImpl(
         observerId: Uuid,
         tileIds: Collection<Uuid>,
     ): Map<Uuid, TileFaceView> {
-        val canObserve = game.tableState.players.any { it.id == observerId } || game.flowConfig.spectatingPolicy == SpectatingPolicy.ENABLED
+        val canObserve = game.tableState.players.any { it.id == observerId } || game.canSpectate()
         if (!canObserve) return emptyMap()
-        return readableFaces(game.tableState, tileReadContext(game, observerId), tileIds)
+        return readableFaces(game.tableState, tileReadContext(game, observerId, game.canSpectate()), tileIds)
     }
 
     override fun publicTileFaces(tableState: TableState, tileIds: Collection<Uuid>): Map<Uuid, TileFaceView> = readableFaces(tableState, TileReadContext.Public(tableState.winnerPlayerIds()), tileIds)
@@ -165,33 +181,35 @@ class GameVisibilityPolicyImpl(
      *
      * @param game 權威遊戲。
      * @param observerId 讀取者識別碼。
+     * @param canSpectate 非參與者是否取得旁觀內容。
      * @return 手牌可讀的玩家識別碼。
      */
-    private fun visibleHandPlayerIds(game: Game, observerId: Uuid): Set<Uuid> {
+    private fun visibleHandPlayerIds(game: Game, observerId: Uuid, canSpectate: Boolean): Set<Uuid> {
         val playerIds = game.tableState.players.mapTo(linkedSetOf()) { it.id }
         val winnerIds = game.tableState.winnerPlayerIds()
         if (observerId in playerIds) return winnerIds + observerId
-        val canRevealSpectatorHands =
-            game.flowConfig.spectatingPolicy == SpectatingPolicy.ENABLED &&
-                game.flowConfig.spectatorHandVisibility == SpectatorHandVisibility.REVEALED
         return when {
-            canRevealSpectatorHands -> playerIds
-            game.flowConfig.spectatingPolicy == SpectatingPolicy.ENABLED -> winnerIds
-            else -> emptySet()
+            !canSpectate -> emptySet()
+            game.flowConfig.spectatorHandVisibility == SpectatorHandVisibility.REVEALED -> playerIds
+            else -> winnerIds
         }
     }
+
+    /** 對局是否允許非參與者旁觀。 */
+    private fun Game.canSpectate(): Boolean = flowConfig.spectatingPolicy == SpectatingPolicy.ENABLED
 
     /**
      * 建立參與者或旁觀者的牌張讀取情境。
      *
      * @param game 權威遊戲。
      * @param observerId 讀取者識別碼。
+     * @param canSpectate 非參與者是否取得旁觀內容。
      * @return 對應的讀取情境。
      */
-    private fun tileReadContext(game: Game, observerId: Uuid): TileReadContext = if (game.tableState.players.any { it.id == observerId }) {
+    private fun tileReadContext(game: Game, observerId: Uuid, canSpectate: Boolean): TileReadContext = if (game.tableState.players.any { it.id == observerId }) {
         TileReadContext.Player(observerId, game.tableState.winnerPlayerIds())
     } else {
-        TileReadContext.Spectator(observerId, visibleHandPlayerIds(game, observerId))
+        TileReadContext.Spectator(observerId, visibleHandPlayerIds(game, observerId, canSpectate))
     }
 
     /** 以規則契約錯誤中止投影，避免輸出錯誤的公開範圍。 */

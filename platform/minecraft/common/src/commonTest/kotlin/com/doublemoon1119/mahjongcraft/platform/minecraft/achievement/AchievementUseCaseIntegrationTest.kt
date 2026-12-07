@@ -9,9 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -33,9 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.achievemen
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -69,8 +65,6 @@ class AchievementUseCaseIntegrationTest {
         val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val repository = componentValidatedGameRepository(store)
-        val snapshotRepository = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(repository, snapshotRepository, GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
             freeze()
@@ -78,8 +72,6 @@ class AchievementUseCaseIntegrationTest {
         val useCase = DeclareTsumoUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),

@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
@@ -277,6 +279,22 @@ class AuthoritativeStatePersistenceDtoTest {
         ).getValue(game.id)
 
         assertEquals(seed, restored.matchSeed)
+    }
+
+    /** 驗證終局結果會隨權威遊戲保存及恢復，名次、分數與 AI 標記都不變。 */
+    @Test
+    fun `match result round-trips`() {
+        val table = createGame()
+        val game = Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = MatchSeed.fromByteArray(ByteArray(MatchSeed.SIZE_BYTES)))
+        val result = MatchResult(
+            matchId = game.matchId,
+            players = table.players.mapIndexed { index, player ->
+                MatchResultPlayer(playerId = player.id, isAi = index % 2 == 1, finalScore = 1000 * (4 - index) - 500, rank = index + 1)
+            },
+        )
+        val ended = game.copy(isMatchOver = true, matchResult = result)
+
+        assertEquals(result, restore(ended).matchResult)
     }
 
     /** 驗證本局自動操作控制會隨權威遊戲保存及恢復。 */

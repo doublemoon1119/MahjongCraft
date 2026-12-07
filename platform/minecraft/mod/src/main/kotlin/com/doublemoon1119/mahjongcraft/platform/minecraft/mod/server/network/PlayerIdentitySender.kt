@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Pla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
 import kotlinx.coroutines.withContext
+import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 
 /**
@@ -37,6 +38,20 @@ class PlayerIdentitySender(
      */
     suspend fun send(targetId: Uuid, playerIds: Collection<Uuid>) = withContext(dispatchers.main) {
         val player = serverHolder.findPlayer(targetId) ?: return@withContext
+        val entries = playerIds.distinct().mapNotNull { id -> names.resolveKnownName(id)?.let { PlayerIdentityEntry(id.toString(), it) } }
+        entries.chunked(PlayerIdentityPayload.MAX_ENTRIES).forEach { batch ->
+            MahjongChannels.playerIdentity.sendTo(player, json, PlayerIdentityPayload(batch))
+        }
+    }
+
+    /**
+     * 立即把已授權內容涉及的真人名稱送給已驗證的收件者。必須在伺服器主執行緒呼叫，供同一段不中斷的交付在使用名稱的內容之前送出。
+     *
+     * @param player 已驗證的收件者。
+     * @param playerIds 已授權內容中的真人 UUID，不得傳入全伺服器名單。
+     */
+    fun sendNow(player: ServerPlayer, playerIds: Collection<Uuid>) {
+        check(player.server.isSameThread) { "Player identity delivery requires the server thread" }
         val entries = playerIds.distinct().mapNotNull { id -> names.resolveKnownName(id)?.let { PlayerIdentityEntry(id.toString(), it) } }
         entries.chunked(PlayerIdentityPayload.MAX_ENTRIES).forEach { batch ->
             MahjongChannels.playerIdentity.sendTo(player, json, PlayerIdentityPayload(batch))

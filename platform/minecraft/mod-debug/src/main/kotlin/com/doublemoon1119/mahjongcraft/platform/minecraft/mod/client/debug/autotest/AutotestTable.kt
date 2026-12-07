@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
@@ -303,6 +304,21 @@ internal suspend fun AutotestContext.endMatchAt(venueId: Uuid, reasonId: String,
         if (AutotestWorldServices.debug().gameAbort.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)) break
     }
     return waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(venueId) != null }
+}
+
+/**
+ * 以房主身分把房間改成 [config]，等伺服器套用。
+ *
+ * @param tableId 牌桌識別碼。
+ * @param config 新的設定。
+ * @param name 檢查名稱。
+ * @return 房間已套用時為 true。逾時時已記錄失敗。
+ */
+internal suspend fun AutotestContext.applyRoomSettings(tableId: Uuid, config: GameConfig, name: String): Boolean {
+    val playerId = checkNotNull(client.player).uuid
+    onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), config) }
+    val applied = waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == config }
+    return check(name, applied)
 }
 
 /**

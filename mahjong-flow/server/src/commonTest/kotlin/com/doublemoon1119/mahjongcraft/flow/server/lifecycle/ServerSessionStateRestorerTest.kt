@@ -1,14 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.lifecycle
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
@@ -18,31 +14,28 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
-/** [ServerSessionStateRestorer] 的 membership 與 observer snapshot 恢復測試。 */
+/** [ServerSessionStateRestorer] 的 membership 與決策排程恢復測試，以及重新排定失敗時的還原失敗。 */
 class ServerSessionStateRestorerTest {
-    /** 已載入的 Room／Game 應完整重建玩家歸屬與各自視角快照。 */
+    /** 已載入的 Room／Game 應完整重建玩家歸屬與決策排程。 */
     @Test
-    fun `test restore rebuilds memberships and observer snapshots`() = runTest {
-        val roomSnapshots = RoomSnapshotRepositoryImpl()
-        val gameSnapshots = GameSnapshotRepositoryImpl()
+    fun `test restore rebuilds memberships and decision timers`() = runTest {
         val memberships = PlayerMembershipRepositoryImpl()
         val store = AuthoritativeStateStore()
         val gameRepository = componentValidatedGameRepository(store)
@@ -54,22 +47,13 @@ class ServerSessionStateRestorerTest {
             clock = clock,
         )
         val restorer = ServerSessionStateRestorer(
-            roomSnapshots = roomSnapshots,
-            gameSnapshots = gameSnapshots,
             memberships = memberships,
-            gameVisibilityPolicy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             decisionTimerManager = decisionTimerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
                 busyGate = FakeGamePresentationBusyGate(),
                 timerManager = decisionTimerManager,
-                synchronizationService = DecisionTimerSynchronizationService(
-                    timerManager = decisionTimerManager,
-                    gameRepository = gameRepository,
-                    publisher = FakeDecisionTimerUpdatePublisher(),
-                ),
+                synchronizer = RecordingObserverVenueSynchronizer(),
             ),
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
-            failurePolicy = ExtensionFailurePolicy.Default,
         )
         val roomPlayerId = Uuid.random()
         val gamePlayerId = Uuid.random()
@@ -105,18 +89,12 @@ class ServerSessionStateRestorerTest {
         assertEquals(room.id, memberships.getVenueId(roomPlayerId))
         assertEquals(game.id, memberships.getVenueId(gamePlayerId))
         assertEquals(game.id, memberships.getVenueId(otherGamePlayerId))
-        assertNotNull(roomSnapshots.getSnapshot(room.id, roomPlayerId))
-        val gamePlayerSnapshot = assertNotNull(gameSnapshots.getSnapshot(game.id, gamePlayerId))
-        assertNotNull(gamePlayerSnapshot.players.single { it.id == gamePlayerId }.hand.standingTiles.single().tile)
-        assertNull(gamePlayerSnapshot.players.single { it.id == otherGamePlayerId }.hand.standingTiles.single().tile)
         assertEquals(setOf(gamePlayerId), decisionTimerManager.getStatuses(game.id).keys)
     }
 
-    /** 同一玩家跨桌重複時應回報衝突、略過 membership，並保留各桌 observer snapshot。 */
+    /** 同一玩家跨桌重複時應回報衝突並略過 membership，各桌的權威資料照常保留。 */
     @Test
     fun `test restore reports conflicting membership without discarding saved tables`() = runTest {
-        val roomSnapshots = RoomSnapshotRepositoryImpl()
-        val gameSnapshots = GameSnapshotRepositoryImpl()
         val memberships = PlayerMembershipRepositoryImpl()
         val store = AuthoritativeStateStore()
         val gameRepository = componentValidatedGameRepository(store)
@@ -128,22 +106,13 @@ class ServerSessionStateRestorerTest {
             clock = clock,
         )
         val restorer = ServerSessionStateRestorer(
-            roomSnapshots = roomSnapshots,
-            gameSnapshots = gameSnapshots,
             memberships = memberships,
-            gameVisibilityPolicy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             decisionTimerManager = decisionTimerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
                 busyGate = FakeGamePresentationBusyGate(),
                 timerManager = decisionTimerManager,
-                synchronizationService = DecisionTimerSynchronizationService(
-                    timerManager = decisionTimerManager,
-                    gameRepository = gameRepository,
-                    publisher = FakeDecisionTimerUpdatePublisher(),
-                ),
+                synchronizer = RecordingObserverVenueSynchronizer(),
             ),
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
-            failurePolicy = ExtensionFailurePolicy.Default,
         )
         val playerId = Uuid.random()
         val existingVenueId = Uuid.random()
@@ -163,7 +132,45 @@ class ServerSessionStateRestorerTest {
             actual = result.membershipConflicts,
         )
         assertNull(memberships.getVenueId(playerId))
-        assertNotNull(roomSnapshots.getSnapshot(firstRoom.id, playerId))
-        assertNotNull(roomSnapshots.getSnapshot(secondRoom.id, playerId))
+        assertEquals(state.rooms, store.snapshot().rooms)
+    }
+
+    /** 重新排定時的可隔離失敗、不可隔離錯誤與取消，都讓還原失敗並原樣往外傳。 */
+    @Test
+    fun `any reschedule failure fails the restore`() = runTest {
+        listOf(IllegalStateException("Presentation state unavailable"), Error("Fatal"), CancellationException("Cancelled")).forEach { failure ->
+            val store = AuthoritativeStateStore()
+            val clock = MonotonicClockImpl()
+            val decisionTimerManager = GameDecisionTimerManager(
+                gameRepository = componentValidatedGameRepository(store),
+                authorityResolver = GameDecisionAuthorityResolver(),
+                timerFactory = PlayerDecisionTimerFactory(clock),
+                clock = clock,
+            )
+            val game = Game(
+                tableState = FakeTableStateFactory.create(
+                    players = List(2) { FakeMahjongPlayerFactory.create(hand = FakeHandFactory.create(listOf(Tile.Honor.East), lastDrawn = Tile.Honor.South)) },
+                    config = RiichiRuleConfig(),
+                ),
+                flowConfig = GameFlowConfig(),
+            )
+            val restorer = ServerSessionStateRestorer(
+                memberships = PlayerMembershipRepositoryImpl(),
+                decisionTimerManager = decisionTimerManager,
+                decisionAvailabilityService = GameDecisionAvailabilityService(
+                    busyGate = object : GamePresentationBusyGate {
+                        override fun isBusy(gameId: Uuid): Boolean = throw failure
+                    },
+                    timerManager = decisionTimerManager,
+                    synchronizer = RecordingObserverVenueSynchronizer(),
+                ),
+            )
+            val state = AuthoritativeStateSnapshot(games = mapOf(game.id to game))
+            store.load(state)
+
+            val actual = assertFailsWith<Throwable> { restorer.restore(state) }
+
+            assertSame(failure, actual)
+        }
     }
 }

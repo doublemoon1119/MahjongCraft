@@ -16,21 +16,17 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -225,11 +221,6 @@ class BeginRuleDecisionUseCaseTest {
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolvers,
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = FakeGameSnapshotRepository(),
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
             abortGameHandler = abortHandler,
         )(repository.getGame(testGameId)!!.tableState.id, timing, expectedBasis)
     }

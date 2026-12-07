@@ -83,7 +83,6 @@
   "mahjongcraft.debug.stress.report.step_stage.ai_context": "AI view",
   "mahjongcraft.debug.stress.report.step_stage.ai_decision": "AI thinking (background)",
   "mahjongcraft.debug.stress.report.step_stage.rules_and_state": "Rules and state",
-  "mahjongcraft.debug.stress.report.step_stage.snapshot_sync": "Snapshot sync",
   "mahjongcraft.debug.stress.report.stop_reason": "Stop reason",
   "mahjongcraft.debug.stress.report.strategy_calls": "Unfinished strategy calls (now / peak / limit)",
   "mahjongcraft.debug.stress.report.stutter": "Tables when stutter began (tick intervals over %s ms)",

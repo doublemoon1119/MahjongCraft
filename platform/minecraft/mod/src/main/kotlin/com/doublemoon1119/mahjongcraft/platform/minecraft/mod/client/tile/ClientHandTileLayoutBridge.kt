@@ -67,11 +67,7 @@ object ClientHandTileLayoutBridge {
         val blockDistance = if (blockTarget.type == HitResult.Type.BLOCK) blockTarget.location.distanceToSqr(start) else Double.POSITIVE_INFINITY
         val originalEntity = (original as? EntityHitResult)?.entity
         val originalMoved = originalEntity is MahjongTileEntity && active.display(originalEntity) != null
-        // 非手牌的原版命中仍是基準；舊格位上的手牌則必須重做射線，不能在沒有新命中時退回舊格位。
-        val fallback = if (originalMoved) blockTarget else original
-        val fallbackDistance = fallback?.takeIf { it.type != HitResult.Type.MISS }?.location?.distanceToSqr(start)
-            ?: Double.POSITIVE_INFINITY
-        val candidate = findNearestHandTileTarget(
+        return resolveHandTileTarget(
             start = start,
             end = end,
             candidates = world.entitiesForRendering().filter { entity ->
@@ -80,9 +76,12 @@ object ClientHandTileLayoutBridge {
                 val box = if (entity is MahjongTileEntity) active.adjustedBox(entity) else entity.boundingBox
                 entity to box
             },
+            original = original,
+            blockTarget = blockTarget,
+            originalMoved = originalMoved,
             occlusionDistanceSquared = blockDistance,
-            maximumDistanceSquared = fallbackDistance,
-        ) ?: return fallback
-        return EntityHitResult(candidate.payload, candidate.position)
+            distanceSquared = { hit -> if (hit.type == HitResult.Type.MISS) Double.POSITIVE_INFINITY else hit.location.distanceToSqr(start) },
+            toResult = { target -> EntityHitResult(target.payload, target.position) },
+        )
     }
 }

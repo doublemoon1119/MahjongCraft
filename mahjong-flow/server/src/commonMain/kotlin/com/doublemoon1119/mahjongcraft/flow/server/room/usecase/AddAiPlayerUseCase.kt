@@ -3,10 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import kotlin.uuid.Uuid
@@ -18,15 +15,11 @@ import kotlin.uuid.Uuid
  * 並將其加入房間的成員清單與 AI 清單中，同時預設 AI 為已準備狀態。
  *
  * @property roomRepository 權威房間數據倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
  * @property strategyRegistry 確認 AI 策略已登記。未登記的 key 不會寫入房間。
  * @property rosterPolicy 不讀取外部狀態的名冊位置限制。
  */
 class AddAiPlayerUseCase(
     private val roomRepository: RoomRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
     private val strategyRegistry: MahjongAiStrategyRegistry,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
@@ -65,31 +58,14 @@ class AddAiPlayerUseCase(
                     if (!rosterPolicy.allows(room, updatedRoom)) {
                         return@update room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
                     }
-                    updatedRoom to Outcome.Success(aiId to updatedRoom)
+                    updatedRoom to Outcome.Success(aiId)
                 }
             }
         }
 
         return when (outcome) {
             is Outcome.Error -> outcome
-            is Outcome.Success -> {
-                val (aiId, updatedRoom) = outcome.value
-
-                // 2. 確認房間仍是這次的結果，替成員與既有觀察者寫入快照，事件只發給寫入快照的成員
-                val written = RoomSnapshotPublication.write(updatedRoom, snapshotRepository, roomRepository::getPublishedRoom)
-
-                // 3. 通知房間內所有成員
-                written.forEach { memberId ->
-                    eventPublisher.publishJoin(
-                        roomId = roomId,
-                        targetPlayerId = memberId,
-                        joinedPlayerId = aiId,
-                        reason = JoinReason.Joined,
-                    )
-                }
-
-                Outcome.Success(AddAiPlayerResult(aiId, resolvedStrategyKey))
-            }
+            is Outcome.Success -> Outcome.Success(AddAiPlayerResult(outcome.value, resolvedStrategyKey))
         }
     }
 }

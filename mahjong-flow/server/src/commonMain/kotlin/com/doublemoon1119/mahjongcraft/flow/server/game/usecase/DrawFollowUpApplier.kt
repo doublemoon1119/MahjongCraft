@@ -96,15 +96,6 @@ internal object DrawFollowUpApplier {
         val isEmpty: Boolean
             get() = steps.isEmpty() && ending == Ending.PlayerTurn
 
-        /** 依序完成的動作，供通知觀察者。包含暫停的移出與結束本局的流局。 */
-        val publishedActions: List<GameAction>
-            get() = steps.flatMap { step -> listOf(step.action, GameAction.Draw) } + when (val end = ending) {
-                Ending.PlayerTurn -> emptyList()
-                is Ending.RobbingWindowOpened -> listOf(end.action)
-                is Ending.RuleDecisionRequired -> listOf(end.action)
-                is Ending.RoundEnded -> listOf(GameAction.ExhaustiveDraw(end.reason))
-            }
-
         /**
          * 依實際順序產生這串處理的牌譜事件：每一步依序是移出、收付與補牌，最後是暫停的移出或結束本局的流局。
          *

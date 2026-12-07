@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailur
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlin.uuid.Uuid
@@ -27,7 +26,6 @@ import kotlin.uuid.Uuid
  * @property gameRepository 讀取與更新權威遊戲。
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
- * @property snapshotSynchronizer 開啟規則選擇後更新觀看者快照。只排定時不同步，由之後執行排定步驟的寫入同步。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷開窗時規則丟出的失敗能否當成違反契約處理。
  */
@@ -35,7 +33,6 @@ class ScheduleRoundConclusionStepUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val abortGameHandler: GameAbortHandler,
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
@@ -75,7 +72,6 @@ class ScheduleRoundConclusionStepUseCase(
             val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
             return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.NotApplicable
         }
-        if (result.outcome == Result.Opened) snapshotSynchronizer.syncAll(gameId)
         return result.outcome
     }
 

@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionPresentationUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
@@ -29,7 +28,6 @@ import kotlin.uuid.Uuid
  * @property gameRepository 權威對局資料倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心。
  * @property resolverRegistry 規則選擇步驟解析器註冊中心。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property presentationPublisher 更新規則選擇結果改變的牌區與局況。
  * @property winPresentationStager 將規則選擇步驟直接成立的和牌交給共用胡牌演出與結算呈現。
  * @property handSortPreferenceStore 規則選擇過程中玩家整理手牌時，查詢是否依規則牌序整理。
@@ -38,7 +36,6 @@ class SubmitRuleDecisionUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationStager: RuleDecisionWinPresentationStager,
     private val handSortPreferenceStore: HandSortPreferenceStore,
@@ -139,6 +136,7 @@ class SubmitRuleDecisionUseCase(
                 presentationUpdate = if (submitted.isComplete) {
                     RuleDecisionPresentationUpdate(
                         matchId = game.matchId,
+                        openingGeneration = updated.openingGeneration,
                         previous = game.tableState,
                         current = updated.tableState,
                         steps = completedResolution?.steps.orEmpty(),
@@ -158,7 +156,6 @@ class SubmitRuleDecisionUseCase(
                     credential?.let { winPresentationStager.stage(it, update.current, win, checkNotNull(result.winSettlement)) }
                 }
             }
-            snapshotSynchronizer.syncAll(gameId)
         }
         return outcome
     }

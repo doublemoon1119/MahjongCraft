@@ -31,13 +31,14 @@ class DebugGameScenarioPresentationPublisher(
         val game = result.game
         val state = game.tableState
         val revealedTileIds = moduleRegistry.getModule(state.config).publicFaceUpWallTileIds(state, componentRegistry)
-        publisher.clearPlayerTiles(game.id, game.matchId)
+        publisher.clearPlayerTiles(game.id, game.matchId, game.openingGeneration)
         when (val presentation = result.presentation) {
             DebugGameScenarioPresentation.StaticWall -> publishStaticTable(result, revealedTileIds)
             is DebugGameScenarioPresentation.InitialRound -> {
                 publisher.publishWallStructure(
                     gameId = game.id,
                     matchId = game.matchId,
+                    openingGeneration = game.openingGeneration,
                     assemblyStructure = result.wallStructure,
                     layout = result.wallLayout ?: TileWallPhysicalLayout(emptyMap()),
                     dealerSeatIndex = state.dealerIndex,
@@ -50,6 +51,7 @@ class DebugGameScenarioPresentationPublisher(
                     publisher.publishOpeningRolls(
                         gameId = game.id,
                         matchId = game.matchId,
+                        openingGeneration = game.openingGeneration,
                         rolls = listOf(OpeningDiceRoll(0, state.players[state.dealerIndex].id, dice)),
                     )
                 }
@@ -59,6 +61,7 @@ class DebugGameScenarioPresentationPublisher(
             publisher.publishInitialDeal(
                 gameId = game.id,
                 matchId = game.matchId,
+                openingGeneration = game.openingGeneration,
                 tableState = state,
                 handTileIdsBySeatIndex = presentation.dealOrderHandTileIdsBySeatIndex,
                 dealBatchSizes = state.config.dealBatchSizes(),
@@ -79,6 +82,7 @@ class DebugGameScenarioPresentationPublisher(
         publisher.publishWallStructure(
             gameId = game.id,
             matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
             assemblyStructure = result.wallStructure,
             layout = result.wallLayout ?: TileWallPhysicalLayout(emptyMap()),
             dealerSeatIndex = state.dealerIndex,
@@ -88,6 +92,11 @@ class DebugGameScenarioPresentationPublisher(
             revealedTileIds = revealedTileIds,
         )
         // 清除後沒有先前的呈現，牌、桌上物件、局況與玩家資訊直接擺成情境的桌況。
-        publisher.publishTableSteps(game.id, game.matchId, listOf(TableStep(state, emptyList())))
+        publisher.publishTableSteps(
+            gameId = game.id,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            steps = listOf(TableStep(state, emptyList())),
+        )
     }
 }

@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property readyPlayerIds 已準備玩家 UUID。
  * @property aiPlayerStrategyKeys AI 玩家 UUID 與策略登記 key。
  * @property admission 房間加入限制及生命週期。
+ * @property lastMatchId 這個場地最近一場對局的 UUID 字串，見 `Room.lastMatchId`。新建房間為 null。
  */
 @Serializable
 data class RoomPersistenceDto(
@@ -26,4 +27,5 @@ data class RoomPersistenceDto(
     val readyPlayerIds: List<String>,
     val aiPlayerStrategyKeys: Map<String, String>,
     val admission: RoomAdmissionPersistenceDto,
+    val lastMatchId: String?,
 )

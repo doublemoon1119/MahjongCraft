@@ -129,6 +129,21 @@ class MahjongTableGameActionServiceTest {
         assertTrue(fixture.advanced.isEmpty())
     }
 
+    /** 決策提示的投影只替對局正在等的決策產生提示，同一位玩家的其他決策沒有提示。 */
+    @Test
+    fun `the decision prompt projection only covers the current decision`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val game = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val dealerId = fixture.dealerId(gameId)
+        val resolved = assertNotNull(fixture.promptFactory.resolve(game, dealerId))
+        val projector = MinecraftObserverDecisionPromptProjector(fixture.promptFactory)
+
+        assertEquals(MinecraftDecisionPrompt(resolved.prompt), projector.project(game, dealerId, resolved.decision))
+        assertNull(projector.project(game, dealerId, resolved.decision.copy(occasionId = Uuid.random())))
+        assertNull(projector.project(game, Uuid.random(), resolved.decision))
+    }
+
     /** 對照：決策沒有換掉時，同一筆立直被採用、發布選牌結束並請求一次推進。 */
     @Test
     fun `an action whose decision stays is accepted`() = runBlocking {

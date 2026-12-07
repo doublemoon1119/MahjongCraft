@@ -2,15 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -36,74 +32,51 @@ class LeaveRoomUseCaseTest {
     private val config: MahjongRuleConfig = FakeMahjongRuleConfig()
 
     /**
-     * 測試普通玩家離開房間，驗證房間狀態更新與 Voluntary 通知。
+     * 測試普通玩家離開房間：房間移除這位玩家，並釋放他的桌子歸屬，房主仍歸屬這張桌子。
      */
     @Test
-    fun `test guest player leaves with voluntary reason`() = runTest {
+    fun `test guest player leaves and releases the table`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = LeaveRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = LeaveRoomUseCase(roomRepo, memberships)
 
         val guestId = Uuid.random()
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId, guestId))
         roomRepo.setRoom(room)
+        assertTrue(memberships.claim(hostId, roomId))
+        assertTrue(memberships.claim(guestId, roomId))
 
-        // 模擬兩位玩家都在觀察
-        snapshotRepo.setSnapshot(hostId, room.toSnapshot(hostId))
-        snapshotRepo.setSnapshot(guestId, room.toSnapshot(guestId))
-
-        // Act
         val result = useCase(roomId, guestId)
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
 
-        // Assert: 檢查通知
-        assertEquals(
-            expected = listOf(FakeRoomEventPublisher.Departure(roomId, guestId, room.admission.instanceId, LeaveReason.Voluntary)),
-            actual = service.departures,
-            message = "The leaving guest should receive a final view with the Voluntary reason.",
-        )
-        assertEquals(false, snapshotRepo.getSnapshot(roomId, guestId)?.isInRoom, "The leaving guest should keep a non-member view.")
-        assertEquals(LeaveReason.Voluntary, service.getLeaveReason(roomId, hostId, guestId))
-
-        // Assert: 檢查快照更新（房主應看到玩家已離開）
-        val hostSnapshot = snapshotRepo.getSnapshot(roomId, hostId)
-        assertNotNull(hostSnapshot)
-        assertFalse(hostSnapshot.playerIds.contains(guestId), "Host snapshot should reflect guest left.")
+        val updatedRoom = roomRepo.getRoom(roomId)
+        assertNotNull(updatedRoom)
+        assertFalse(updatedRoom.playerIds.contains(guestId), "The room should no longer contain the guest.")
+        assertNull(memberships.getVenueId(guestId), "The leaving guest should no longer belong to the table.")
+        assertEquals(roomId, memberships.getVenueId(hostId), "The host should still belong to the table.")
     }
 
     /**
-     * 測試房主離開時，驗證房間解散且所有成員收到一次解散通知。
+     * 測試房主離開時，房間解散，所有成員的桌子歸屬都被釋放。
      */
     @Test
-    fun `test all observers get dissolved reason when host leaves`() = runTest {
+    fun `test host leaving dissolves the room and releases every member`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = LeaveRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = LeaveRoomUseCase(roomRepo, memberships)
 
         val guestId = Uuid.random()
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId, guestId))
         roomRepo.setRoom(room)
+        assertTrue(memberships.claim(hostId, roomId))
+        assertTrue(memberships.claim(guestId, roomId))
 
-        // 模擬房主與客場玩家都在觀察該房間
-        snapshotRepo.setSnapshot(hostId, room.toSnapshot(hostId))
-        snapshotRepo.setSnapshot(guestId, room.toSnapshot(guestId))
-
-        // Act: 房主解散房間
         val dissolveResult = useCase(roomId, hostId)
         assertTrue(dissolveResult is Outcome.Success, "Expected Success but got $dissolveResult")
 
-        // Assert: 檢查解散通知
-        assertEquals(
-            expected = listOf(roomId to hostId, roomId to guestId),
-            actual = service.dissolvedNotifications,
-            message = "Every member should be notified of dissolution once.",
-        )
-
-        // Assert: 檢查快照是否已移除
-        assertNull(snapshotRepo.getSnapshot(roomId, hostId), "Host snapshot should be removed.")
-        assertNull(snapshotRepo.getSnapshot(roomId, guestId), "Guest snapshot should be removed.")
+        assertNull(roomRepo.getRoom(roomId), "The room should be dissolved.")
+        assertNull(memberships.getVenueId(hostId), "The host should no longer belong to the table.")
+        assertNull(memberships.getVenueId(guestId), "The guest should no longer belong to the table.")
     }
 
     /**
@@ -112,9 +85,7 @@ class LeaveRoomUseCaseTest {
     @Test
     fun `test leave room fails when room does not exist`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = LeaveRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = LeaveRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl())
 
         val result = useCase(roomId, hostId)
         assertTrue(result is Outcome.Error, "Expected Error but got $result")
@@ -132,8 +103,6 @@ class LeaveRoomUseCaseTest {
         val useCase = LeaveRoomUseCase(
             roomRepository = roomRepo,
             membershipRepository = memberships,
-            snapshotRepository = FakeRoomSnapshotRepository(),
-            eventPublisher = FakeRoomEventPublisher(),
         )
 
         val result = useCase(roomId, guestId)

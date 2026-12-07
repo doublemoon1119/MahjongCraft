@@ -26,6 +26,7 @@ fun Room.toPersistenceDto(
     readyPlayerIds = readyPlayerIds.map(Uuid::toString),
     aiPlayerStrategyKeys = aiPlayerStrategyKeys.mapKeys { it.key.toString() },
     admission = admission.toPersistenceDto(),
+    lastMatchId = lastMatchId?.toString(),
 )
 
 /**
@@ -47,4 +48,5 @@ fun RoomPersistenceDto.toDomain(
     readyPlayerIds = readyPlayerIds.map(::parseCanonicalUuid),
     aiPlayerStrategyKeys = aiPlayerStrategyKeys.mapKeys { parseCanonicalUuid(it.key) },
     admission = admission.toDomain(),
+    lastMatchId = lastMatchId?.let(::parseCanonicalUuid),
 )

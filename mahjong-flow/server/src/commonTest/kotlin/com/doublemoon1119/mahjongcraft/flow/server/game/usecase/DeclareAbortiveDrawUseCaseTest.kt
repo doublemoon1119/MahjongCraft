@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -14,12 +13,10 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -27,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -51,18 +47,16 @@ class DeclareAbortiveDrawUseCaseTest {
      *
      * @property gameRepo 保存權威對局的測試倉庫。
      * @property moduleRegistry 已註冊內建規則的中心。
-     * @property snapshotRepo 保存玩家可見快照的替身。
-     * @property snapshotSynchronizer 更新快照的元件。
-     * @property eventPublisher 記錄動作通知的替身。
      * @property useCase 受測宣告用例。
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val eventPublisher = FakeGameEventPublisher()
-        val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher)
+        val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry)
+
+        /** 依正式可見性規則，回傳 [observerId] 目前看到的 [gameId] 桌況。 */
+        fun viewOf(gameId: Uuid, observerId: Uuid): TableStateSnapshot = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+            .snapshotFor(checkNotNull(gameRepo.peekGame(gameId)), observerId)
     }
 
     // 手牌（13 張，含 8 種么九牌 + 5 張非么九牌），供九種九牌測試共用
@@ -151,11 +145,10 @@ class DeclareAbortiveDrawUseCaseTest {
             currentPlayerIndex = 0,
         )
         fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(other.id, table.toSnapshot(setOf(other.id)))
 
         fixtures.gameRepo.runAsSingleWrite(gameId) { fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai) }
 
-        val otherView = assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, other.id))
+        val otherView = fixtures.viewOf(gameId, other.id)
         val revealedIds = otherView.publicTileIds.intersect(otherView.players.flatMap { it.hand.standingTiles }.map { it.id }.toSet())
         assertEquals(declarer.hand.standingTiles.map { it.id }.toSet(), revealedIds)
         assertEquals(14, revealedIds.size)
@@ -275,33 +268,5 @@ class DeclareAbortiveDrawUseCaseTest {
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)
-    }
-
-    /**
-     * 驗證宣告成功後所有觀察者的快照皆同步更新，且所有玩家皆收到事件通知（actor 為宣告者本人）。
-     */
-    @Test
-    fun `test declare kyuushu kyuuhai syncs snapshot and notifies all players`() = runTest {
-        val fixtures = Fixtures()
-        val declarer = FakeMahjongPlayerFactory.create(
-            id = playerId,
-            initialSeat = Wind.EAST,
-            hand = handWithDrawnTile(ninthYaochuuTile),
-            discardPile = RiichiDiscardPile(),
-        )
-        val otherId = Uuid.random()
-        val other = FakeMahjongPlayerFactory.create(id = otherId, initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer, other), config = RiichiRuleConfig(), currentPlayerIndex = 0)
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(playerId, table.toSnapshot(setOf(playerId)))
-        fixtures.snapshotRepo.setSnapshot(otherId, table.toSnapshot(setOf(otherId)))
-
-        fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, playerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherId))
-        val expectedAction = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai)
-        assertEquals(expectedAction, fixtures.eventPublisher.getNotifiedAction(gameId, playerId, playerId))
-        assertEquals(expectedAction, fixtures.eventPublisher.getNotifiedAction(gameId, otherId, playerId))
     }
 }

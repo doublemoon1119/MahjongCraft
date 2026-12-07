@@ -14,8 +14,8 @@ object FabricClientPacketTransport : ClientPacketTransport {
 
     override fun registerClientReceiver(channelId: ResourceLocation, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) {
         ClientPlayNetworking.registerGlobalReceiver(FabricChannelPayloads.type(channelId)) { payload, context ->
-            // 收到封包時一定在遊戲中，用戶端一定有連線。
-            receiver(checkNotNull(context.client().connection), FabricChannelPayloads.unwrap(payload))
+            // 以收到封包的連線為準，不從目前的用戶端反查，換線前送達的封包不會算到新連線。
+            receiver(context.player().connection, FabricChannelPayloads.unwrap(payload))
         }
     }
 }

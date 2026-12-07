@@ -29,16 +29,15 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -69,13 +68,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import kotlinx.coroutines.Dispatchers
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -176,14 +171,8 @@ internal class SimulationRuntime(
         freeze()
     }
 
-    /** 快照同步。快照只寫入測試替身。 */
-    private val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-
     /** 手牌排序偏好。 */
     private val handSortPreferenceStore = HandSortPreferenceStore()
-
-    /** 遊戲事件的測試替身。 */
-    private val eventPublisher = FakeGameEventPublisher()
 
     /** 呈現請求的測試替身。 */
     private val presentationPublisher = FakeGamePresentationPublisher()
@@ -204,10 +193,8 @@ internal class SimulationRuntime(
         context = DefaultExtensionGameCommandContext(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
@@ -215,35 +202,29 @@ internal class SimulationRuntime(
 
     /** 把命令分派給各 use case。 */
     private val router = GameActionRouter(
-        drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+        drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
         discardTileUseCase = DiscardTileUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
         declareTsumoUseCase = DeclareTsumoUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
-        declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+        declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
         respondToDiscardUseCase = RespondToDiscardUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -254,21 +235,18 @@ internal class SimulationRuntime(
         respondToRobbingUseCase = RespondToRobbingUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
-        declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry, snapshotSynchronizer, eventPublisher),
+        declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry),
         extensionCommandExecutor = extensionCommandExecutor,
         submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = ruleDecisionResolverRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             presentationPublisher = presentationPublisher,
             winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry),
             handSortPreferenceStore = handSortPreferenceStore,
@@ -276,8 +254,8 @@ internal class SimulationRuntime(
     )
 
     /** 在指定時間點開啟規則選擇視窗。 */
-    val beginRuleDecisionUseCase = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler)
-    val scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, snapshotSynchronizer, abortHandler, ExtensionFailurePolicy.Default)
+    val beginRuleDecisionUseCase = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, abortHandler)
+    val scheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, abortHandler, ExtensionFailurePolicy.Default)
 
     /** 決策計時使用的時鐘。 */
     private val clock = MonotonicClockImpl()
@@ -294,7 +272,7 @@ internal class SimulationRuntime(
     private val decisionAvailabilityService = GameDecisionAvailabilityService(
         busyGate = presentationBusyGate,
         timerManager = decisionTimerManager,
-        synchronizationService = DecisionTimerSynchronizationService(decisionTimerManager, gameRepository, FakeDecisionTimerUpdatePublisher()),
+        synchronizer = RecordingObserverVenueSynchronizer(),
     )
 
     /** 一般流程登記的本局收尾。 */
@@ -311,8 +289,6 @@ internal class SimulationRuntime(
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = eventPublisher,
                 abortGameHandler = abortHandler,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
@@ -320,7 +296,6 @@ internal class SimulationRuntime(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = postReactionRoundOutcomeResolverRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 abortGameHandler = abortHandler,
                 failurePolicy = ExtensionFailurePolicy.Default,
@@ -332,10 +307,9 @@ internal class SimulationRuntime(
                 moduleRegistry = moduleRegistry,
                 resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
                 ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 abortGameHandler = abortHandler,
             ),
-            endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, snapshotSynchronizer, decisionTimerManager),
+            endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimerManager),
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
@@ -345,10 +319,9 @@ internal class SimulationRuntime(
         advanceRoundUseCase = AdvanceRoundUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
+            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisionResolverRegistry,
             abortGameHandler = abortHandler,
@@ -357,8 +330,6 @@ internal class SimulationRuntime(
         ),
         returnToRoomUseCase = ReturnToRoomUseCase(
             authoritativeStateStore = AuthoritativeStateStore(),
-            roomSnapshotRepository = FakeRoomSnapshotRepository(),
-            eventPublisher = FakeRoomEventPublisher(),
             presentationPublisher = presentationPublisher,
             diagnostics = GameFailureDiagnosticsReporter.NONE,
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -389,7 +360,6 @@ internal class SimulationRuntime(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = ruleDecisionResolverRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             presentationPublisher = presentationPublisher,
             winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry),
             handSortPreferenceStore = handSortPreferenceStore,

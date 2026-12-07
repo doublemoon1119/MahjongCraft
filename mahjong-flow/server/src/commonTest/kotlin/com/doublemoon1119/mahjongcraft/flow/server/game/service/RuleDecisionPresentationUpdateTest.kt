@@ -22,21 +22,22 @@ class RuleDecisionPresentationUpdateTest {
         val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(MATCH_ID, table, table).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, OPENING_GENERATION, table, table).publish(publisher)
 
         assertTrue(publisher.getPublishedTableStepBatches(table.id).isEmpty())
     }
 
-    /** 沒有中間步驟時，只送出提交的桌況這一步，並標明這次交易的場次。 */
+    /** 沒有中間步驟時，只送出提交的桌況這一步，並標明這次交易的場次與開局世代。 */
     @Test
     fun `changed table without intermediate steps publishes the committed state`() {
         val (previous, current) = exchange()
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(MATCH_ID, previous, current).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, OPENING_GENERATION, previous, current).publish(publisher)
 
         assertEquals(listOf(listOf(TableStep(current, emptyList()))), publisher.getPublishedTableStepBatches(current.id))
         assertEquals(listOf(MATCH_ID), publisher.getPresentedMatches(current.id).map { it.matchId })
+        assertEquals(listOf(OPENING_GENERATION), publisher.getPresentedOpenings(current.id).map { it.openingGeneration })
     }
 
     /** 中間步驟依序送出，最後接上提交的桌況。 */
@@ -46,7 +47,7 @@ class RuleDecisionPresentationUpdateTest {
         val intermediate = TableStep(previous.copy(tileWall = TileWall(emptyList())), emptyList())
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(MATCH_ID, previous, current, listOf(intermediate)).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, OPENING_GENERATION, previous, current, listOf(intermediate)).publish(publisher)
 
         assertEquals(listOf(listOf(intermediate, TableStep(current, emptyList()))), publisher.getPublishedTableStepBatches(current.id))
     }
@@ -58,7 +59,7 @@ class RuleDecisionPresentationUpdateTest {
         val last = TableStep(current, emptyList())
         val publisher = FakeGamePresentationPublisher()
 
-        RuleDecisionPresentationUpdate(MATCH_ID, previous, current, listOf(last)).publish(publisher)
+        RuleDecisionPresentationUpdate(MATCH_ID, OPENING_GENERATION, previous, current, listOf(last)).publish(publisher)
 
         assertEquals(listOf(listOf(last)), publisher.getPublishedTableStepBatches(current.id))
     }
@@ -86,3 +87,6 @@ class RuleDecisionPresentationUpdateTest {
 
 /** 測試用的場次。 */
 private val MATCH_ID = Uuid.random()
+
+/** 測試用的開局世代，不是新場次的初始值，才能分辨呈現有沒有沿用交易的開局世代。 */
+private const val OPENING_GENERATION = 3L

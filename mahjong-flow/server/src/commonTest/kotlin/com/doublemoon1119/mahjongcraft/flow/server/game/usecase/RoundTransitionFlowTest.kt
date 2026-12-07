@@ -5,13 +5,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
@@ -36,8 +35,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -88,13 +85,6 @@ class RoundTransitionFlowTest {
                 },
             )
         }
-        private val snapshotRepo = FakeGameSnapshotRepository()
-        private val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = gameRepo,
-            snapshotRepository = snapshotRepo,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-        )
-        private val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         private val handSortPreferenceStore = HandSortPreferenceStore()
 
@@ -104,24 +94,19 @@ class RoundTransitionFlowTest {
         val exhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
             abortGameHandler = GameAbortHandler { _, _, _ -> false },
             failurePolicy = ExtensionFailurePolicy.Default,
         )
         val abortiveDrawUseCase = DeclareAbortiveDrawUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
         )
         val advanceRoundUseCase = AdvanceRoundUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
+            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = emptyRuleDecisionResolverRegistry(),
             abortGameHandler = GameAbortHandler { _, reasonId, _ ->

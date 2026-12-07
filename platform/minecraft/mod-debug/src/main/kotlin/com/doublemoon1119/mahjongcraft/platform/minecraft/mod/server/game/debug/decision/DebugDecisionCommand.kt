@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
@@ -30,8 +29,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerUpdatePayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPhaseDto
@@ -74,7 +73,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * `rule decision`：
  *
- * - 直接寫入真實牌桌的 pending rule decision 狀態，同步快照後呼叫 [GameDecisionAvailabilityService.reconcile] 校正決策狀態。
+ * - 直接寫入真實牌桌的 pending rule decision 狀態，再呼叫 [GameDecisionAvailabilityService.reconcile] 校正決策狀態。
  *   計時器、逾時與強制 fallback 都走正式路徑，因此要求呼叫者已入座。
  * - 這是開發專用的權威狀態注入，只在 development build 註冊。
  *
@@ -82,7 +81,6 @@ import kotlin.uuid.toKotlinUuid
  * @property gameFlowCoordinator 送出 rule decision 的正式指令。
  * @property advanceManager 送出後請求推進，讓 AI 與逾時代打接著行動。
  * @property decisionAvailabilityService 重新計算 rule decision 的決策可用性與計時器。
- * @property snapshotSynchronizer 同步寫入後的快照。
  * @property membershipRepository 供 tab 補全解析呼叫者目前入座的桌子。
  * @property scope 執行 tab 補全所需的非同步查詢。
  * @property playerTableScope 解析呼叫者目前入座的桌子。
@@ -94,7 +92,6 @@ class DebugDecisionCommand(
     private val gameFlowCoordinator: GameFlowCoordinator,
     private val advanceManager: AutomatedAdvanceManager,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val membershipRepository: PlayerMembershipRepository,
     private val scope: AppCoroutineScope,
     private val playerTableScope: DebugPlayerTableScope,
@@ -149,11 +146,11 @@ class DebugDecisionCommand(
         } else {
             null
         }
-        MahjongChannels.decisionTimerUpdate.sendTo(
+        MahjongChannels.decisionPreview.sendTo(
             player = player,
             json = json,
-            value = DecisionTimerUpdatePayloadDto(
-                gameId = gameId,
+            value = DecisionPreviewPayloadDto(
+                previewId = gameId,
                 status = DecisionTimerStatusDto(
                     phase = preview.phase,
                     baseRemaining = 8.seconds,
@@ -175,10 +172,10 @@ class DebugDecisionCommand(
     private fun clearDecisionHud(source: CommandSourceStack): Int {
         val player = source.player ?: return COMMAND_FAILURE
         val gameId = debugDecisionGameIds.remove(player.uuid) ?: return COMMAND_SUCCESS
-        MahjongChannels.decisionTimerUpdate.sendTo(
+        MahjongChannels.decisionPreview.sendTo(
             player = player,
             json = json,
-            value = DecisionTimerUpdatePayloadDto(gameId, null),
+            value = DecisionPreviewPayloadDto(gameId, null),
         )
         return COMMAND_SUCCESS
     }
@@ -262,7 +259,7 @@ class DebugDecisionCommand(
 
     /**
      * 在呼叫者已入座的對局建立測試用的規則選擇。[RuleDecisionPreview.TILES] 以該玩家的手牌預覽，張數範圍由 [minCount]／[maxCount]
-     * 指定，預設須選三張。已有規則選擇開著或已排定收尾流程時不建立，見 [openRuleDecisionPreview]。建立後同步快照，再以
+     * 指定，預設須選三張。已有規則選擇開著或已排定收尾流程時不建立，見 [openRuleDecisionPreview]。建立後以
      * [GameDecisionAvailabilityService.reconcile] 校正決策狀態與 [PlayerDecisionPhase.RULE_DECISION] 的計時器（呈現忙碌或離線暫停時計時暫停）。
      *
      * @param source 執行指令的玩家來源。
@@ -293,7 +290,6 @@ class DebugDecisionCommand(
         )
         if (written is RuleDecisionPreviewWrite.Opened) {
             previewWindows.opened(tableId, written.windowId, written.order)
-            snapshotSynchronizer.syncAll(tableId)
             decisionAvailabilityService.reconcile(tableId)
         }
         "Rule decision ${preview.name.lowercase()} preview ${written.reply}"
@@ -329,7 +325,7 @@ class DebugDecisionCommand(
 
     /**
      * 關閉這張牌桌記錄中的規則選擇預覽，只在它仍是開著的視窗時關閉，其他選擇維持開著，見 [closeRuleDecisionPreview]。預覽記錄只在記憶體，伺服器
-     * 重新載入後無法以這個指令關閉先前開啟的預覽。關閉後同步快照，再以
+     * 重新載入後無法以這個指令關閉先前開啟的預覽。關閉後以
      * [GameDecisionAvailabilityService.reconcile] 校正並同步目前的決策計時狀態。
      *
      * @param context Brigadier 指令內容。
@@ -340,7 +336,6 @@ class DebugDecisionCommand(
         val written = closeRuleDecisionPreview(tableId = tableId, gameRepository = gameRepository, previewWindowId = previewWindowId)
         if (written == RuleDecisionPreviewWrite.Closed) {
             previewWindows.closed(tableId, checkNotNull(previewWindowId) { "Only a remembered preview window can be closed" })
-            snapshotSynchronizer.syncAll(tableId)
             decisionAvailabilityService.reconcile(tableId)
         }
         "Rule decision preview ${written.reply}"

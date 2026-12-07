@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisio
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -18,6 +17,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressi
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
@@ -36,7 +38,9 @@ import kotlin.uuid.Uuid
  * - 每筆計時寫入在交易內算好之後的計時器；交易被採用（含採用後才取消或丟錯）或確認不需寫入時才換上，交易被拒時保留原本的計時器。
  * - 計時寫入不在命令的寫入範圍內執行：協程情境有 [CommandWriteGuard] 時，每個入口在寫入任何場地之前丟出 [IllegalStateException]。
  * - runtime timer 不寫入 persistence。以 [AuthoritativeStateStore.load] 換上權威狀態之前，須先停止舊 session 的計時工作並以
- *   [clearAll] 清除，避免舊計時器被套用到載入後的狀態。
+ *   [clearAll] 清除，避免舊計時器被套用到載入後的狀態。每個計時器另記建立它的交易讀到的載入代數；每筆計時交易只沿用、結算或
+ *   寫回同一代數的計時器，順序有誤時舊計時器也不會影響載入後的狀態。
+ * - 每次換上計時器後在同一把鎖內發布 [samples]。內容沒有改變的場地沿用原本的版本；計時器全部移除的場地從樣本中移除。
  *
  * @property gameRepository 權威遊戲狀態倉庫。
  * @property authorityResolver 解析目前需要計時的玩家與他們的決策。
@@ -48,12 +52,20 @@ class GameDecisionTimerManager(
     private val authorityResolver: GameDecisionAuthorityResolver,
     private val timerFactory: PlayerDecisionTimerFactory,
     private val clock: MonotonicClock,
-) {
+) : DecisionTimerSampleSource {
     /** 保護 runtime timer 索引及 repository 結算順序的互斥鎖。 */
     private val mutex = Mutex()
 
     /** 以遊戲及玩家識別碼索引目前進行中的決策計時器。 */
     private val activeTimers = mutableMapOf<Uuid, Map<Uuid, ActiveDecisionTimer>>()
+
+    /** 下一個配發給場地內容的版本。清除世代內只增不減。 */
+    private var nextVersion = 1L
+
+    /** 目前發布的計時樣本。 */
+    private val mutableSamples = MutableStateFlow(DecisionTimerSamples(clearGeneration = 0L, venues = emptyMap(), removedVersions = emptyMap(), absentVersion = 0L))
+
+    override val samples: StateFlow<DecisionTimerSamples> = mutableSamples.asStateFlow()
 
     /**
      * 暫停指定遊戲目前的決策計時器，並將剩餘時間寫回權威狀態。
@@ -86,7 +98,7 @@ class GameDecisionTimerManager(
                 val targets = authorityResolver.resolve(currentGame)
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
                 val saved = currentDecisionsOnly(currentGame).toMutableMap()
-                recordedTimers.ofMatch(currentGame).forEach { (playerId, activeTimer) ->
+                recordedTimers.ofMatch(currentGame, gameRepository.loadGeneration()).forEach { (playerId, activeTimer) ->
                     val status = activeTimer.timer.statusAt(pausedAt)
                     if (activeTimer.decision.phase != PlayerDecisionPhase.RULE_DECISION) {
                         remainingReserveByPlayerId[playerId] = status.reserveRemaining
@@ -117,23 +129,15 @@ class GameDecisionTimerManager(
      * @return 調整完成後所有目前決策者的權威時間狀態。
      * @throws IllegalStateException 在命令的寫入範圍內呼叫時。
      */
-    suspend fun reconcile(gameId: Uuid): Map<Uuid, ActivePlayerDecisionStatus> = reconcileMatch(gameId).statuses
-
-    /**
-     * 同 [reconcile]，另外回傳這些狀態屬於哪一場。
-     *
-     * @param gameId 欲調整計時器的遊戲識別碼。
-     * @return 調整完成後的狀態與它們所屬的場次。
-     * @throws IllegalStateException 在命令的寫入範圍內呼叫時。
-     */
-    internal suspend fun reconcileMatch(gameId: Uuid): MatchDecisionStatuses {
+    suspend fun reconcile(gameId: Uuid): Map<Uuid, ActivePlayerDecisionStatus> {
         checkOutsideCommand()
         return mutex.withLock {
             val recordedTimers = activeTimers[gameId].orEmpty()
             val settledAt = clock.now()
-            val (matchId, nextTimers) = updateWithHandoff(gameId) { currentGame ->
-                if (currentGame == null) return@updateWithHandoff Planned(game = null, result = null to emptyMap(), index = emptyMap())
-                val previousTimers = recordedTimers.ofMatch(currentGame)
+            val nextTimers = updateWithHandoff(gameId) { currentGame ->
+                if (currentGame == null) return@updateWithHandoff Planned(game = null, result = emptyMap(), index = emptyMap())
+                val generation = gameRepository.loadGeneration()
+                val previousTimers = recordedTimers.ofMatch(currentGame, generation)
                 val targets = authorityResolver.resolve(currentGame)
                 val keptTimers = previousTimers.filter { (playerId, activeTimer) -> targets[playerId] == activeTimer.decision }
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
@@ -157,11 +161,12 @@ class GameDecisionTimerManager(
                             phase = decision.phase,
                             resumedBase = resumed[playerId]?.base,
                         ),
+                        loadGeneration = generation,
                     )
                 }
-                Planned(game = updatedGame, result = currentGame.matchId to nextTimers, index = nextTimers)
+                Planned(game = updatedGame, result = nextTimers, index = nextTimers)
             }
-            MatchDecisionStatuses(matchId = matchId, statuses = statusesAt(nextTimers, clock.now()))
+            statusesAt(nextTimers, clock.now())
         }
     }
 
@@ -176,7 +181,22 @@ class GameDecisionTimerManager(
         checkOutsideCommand()
         mutex.withLock {
             val remaining = activeTimers[gameId].orEmpty().filterValues { it.decision.matchId != matchId }
-            if (remaining.isEmpty()) activeTimers.remove(gameId) else activeTimers[gameId] = remaining
+            replaceTimers(gameId, remaining, venueHasGame = gameRepository.getGame(gameId) != null)
+        }
+    }
+
+    /**
+     * 丟掉對局已不存在的場地的計時器移除紀錄，見 [DecisionTimerSamples.removedVersions]。對局可能在本管理器之外被移除（例如拆掉
+     * 暫停中的桌子），由定期的全域處理呼叫。丟掉紀錄時 [DecisionTimerSamples.absentVersion] 前進，這些場地的鍵因此仍不會重複。
+     */
+    suspend fun forgetRemovedVenues() {
+        mutex.withLock {
+            if (mutableSamples.value.removedVersions.isEmpty()) return@withLock
+            val existing = gameRepository.getAllGameIds()
+            val sample = mutableSamples.value
+            val kept = sample.removedVersions.filterKeys { it in existing }
+            if (kept.size == sample.removedVersions.size) return@withLock
+            mutableSamples.value = sample.copy(removedVersions = kept, absentVersion = nextVersion++)
         }
     }
 
@@ -201,7 +221,7 @@ class GameDecisionTimerManager(
             updateWithHandoff(gameId) { currentGame ->
                 if (currentGame == null || !condition(currentGame)) return@updateWithHandoff Planned(game = currentGame, result = false, index = null)
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
-                recordedTimers.ofMatch(currentGame).forEach { (playerId, activeTimer) ->
+                recordedTimers.ofMatch(currentGame, gameRepository.loadGeneration()).forEach { (playerId, activeTimer) ->
                     if (activeTimer.decision.phase != PlayerDecisionPhase.RULE_DECISION) {
                         remainingReserveByPlayerId[playerId] = activeTimer.timer.statusAt(settledAt).reserveRemaining
                     }
@@ -229,17 +249,6 @@ class GameDecisionTimerManager(
     suspend fun getAllStatuses(): Map<Uuid, Map<Uuid, ActivePlayerDecisionStatus>> = mutex.withLock {
         val now = clock.now()
         activeTimers.mapValues { (_, timers) -> statusesAt(timers, now) }
-    }
-
-    /**
-     * 同 [getStatuses]，另外標出計時器屬於哪一場。
-     *
-     * @param gameId 場地。
-     * @return 狀態與場次。沒有計時器時場次為 null。
-     */
-    internal suspend fun getMatchStatuses(gameId: Uuid): MatchDecisionStatuses = mutex.withLock {
-        val timers = activeTimers[gameId].orEmpty()
-        MatchDecisionStatuses(matchId = timers.values.firstOrNull()?.decision?.matchId, statuses = statusesAt(timers, clock.now()))
     }
 
     /**
@@ -274,6 +283,15 @@ class GameDecisionTimerManager(
                 }
                 updateWithHandoff(gameId, afterHandoff = deliver) { currentGame ->
                     if (currentGame == null) return@updateWithHandoff Planned(game = null, result = emptyList(), index = timers - timedOut.keys)
+                    // 載入前建立的計時器不屬於目前的狀態，直接丟棄，也不認領它們的逾時。
+                    val generation = gameRepository.loadGeneration()
+                    if (timers.values.any { it.loadGeneration != generation }) {
+                        return@updateWithHandoff Planned(
+                            game = currentGame,
+                            result = emptyList(),
+                            index = timers.filterValues { it.loadGeneration == generation },
+                        )
+                    }
                     // 屬於已被取代的場次的計時器不替目前的場次認領逾時。
                     if (timedOut.values.any { it.decision.matchId != currentGame.matchId }) {
                         return@updateWithHandoff Planned(game = currentGame, result = emptyList(), index = null)
@@ -343,7 +361,7 @@ class GameDecisionTimerManager(
                     val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
                     val saved = currentDecisionsOnly(currentGame).toMutableMap()
                     val exhaustedPlayerIds = mutableSetOf<Uuid>()
-                    timers.ofMatch(currentGame).forEach { (playerId, activeTimer) ->
+                    timers.ofMatch(currentGame, gameRepository.loadGeneration()).forEach { (playerId, activeTimer) ->
                         val status = activeTimer.timer.statusAt(settledAt)
                         // RULE_DECISION 從不動用共用保留思考時間池，理由同 reconcile。
                         if (activeTimer.decision.phase != PlayerDecisionPhase.RULE_DECISION) {
@@ -385,7 +403,11 @@ class GameDecisionTimerManager(
      */
     suspend fun clearAll() {
         checkOutsideCommand()
-        mutex.withLock { activeTimers.clear() }
+        mutex.withLock {
+            activeTimers.clear()
+            nextVersion = 1L
+            mutableSamples.value = DecisionTimerSamples(clearGeneration = mutableSamples.value.clearGeneration + 1, venues = emptyMap(), removedVersions = emptyMap(), absentVersion = 0L)
+        }
     }
 
     /**
@@ -424,7 +446,7 @@ class GameDecisionTimerManager(
         } finally {
             val handedOff = planned
             if (adopted && handedOff != null) {
-                handedOff.index?.let { index -> if (index.isEmpty()) activeTimers.remove(gameId) else activeTimers[gameId] = index }
+                handedOff.index?.let { index -> replaceTimers(gameId, index, venueHasGame = handedOff.game != null) }
                 afterHandoff(handedOff.result)
             }
         }
@@ -463,9 +485,44 @@ class GameDecisionTimerManager(
      * 只留下屬於 [game] 這一場的計時器。場地換成另一場之後，舊場次的計時器不結算到新的一場，也不沿用。
      *
      * @param game 交易讀到的對局。
-     * @return 同一場的計時器。
+     * @param generation 交易讀到的載入代數。
+     * @return 同一場、同一代數的計時器。
      */
-    private fun Map<Uuid, ActiveDecisionTimer>.ofMatch(game: Game): Map<Uuid, ActiveDecisionTimer> = filterValues { it.decision.matchId == game.matchId }
+    private fun Map<Uuid, ActiveDecisionTimer>.ofMatch(game: Game, generation: Long): Map<Uuid, ActiveDecisionTimer> = filterValues {
+        it.decision.matchId == game.matchId && it.loadGeneration == generation
+    }
+
+    /**
+     * 換上場地的計時器並發布樣本。須在持有 [mutex] 時呼叫。內容與目前相同時不改變樣本。
+     *
+     * @param gameId 場地。
+     * @param timers 之後的計時器。空 map 代表移除這一場的計時器。
+     * @param venueHasGame 場地之後是否仍有對局，見 [DecisionTimerSamples.removedVersions]。
+     */
+    private fun replaceTimers(gameId: Uuid, timers: Map<Uuid, ActiveDecisionTimer>, venueHasGame: Boolean) {
+        if (timers.isEmpty()) activeTimers.remove(gameId) else activeTimers[gameId] = timers
+        val sample = mutableSamples.value
+        val published = sample.venues[gameId]
+        if (timers.isEmpty()) {
+            when {
+                venueHasGame && published != null ->
+                    mutableSamples.value = sample.copy(venues = sample.venues - gameId, removedVersions = sample.removedVersions + (gameId to nextVersion++))
+
+                !venueHasGame && (published != null || gameId in sample.removedVersions) ->
+                    mutableSamples.value = sample.copy(
+                        venues = sample.venues - gameId,
+                        removedVersions = sample.removedVersions - gameId,
+                        absentVersion = nextVersion++,
+                    )
+            }
+            return
+        }
+        if (published != null && published.timers == timers) return
+        mutableSamples.value = sample.copy(
+            venues = sample.venues + (gameId to VenueDecisionTimers(version = nextVersion++, timers = timers)),
+            removedVersions = sample.removedVersions - gameId,
+        )
+    }
 
     /**
      * 一筆計時交易算好的結果。
@@ -476,23 +533,4 @@ class GameDecisionTimerManager(
      * @property index 交易成功後的計時器。空 map 代表移除這一場的計時器；null 代表維持原樣。
      */
     private class Planned<T>(val game: Game?, val result: T, val index: Map<Uuid, ActiveDecisionTimer>?)
-
-    /**
-     * runtime 中單一玩家目前的決策與計時器。
-     *
-     * @property decision 計時器屬於的決策，含場次。
-     * @property timer 該次決策的基本思考時間與保留思考時間計時器。
-     */
-    private data class ActiveDecisionTimer(
-        val decision: PlayerDecisionIdentity,
-        val timer: PlayerDecisionTimer,
-    )
 }
-
-/**
- * 一個場地的決策時間狀態，以及它們屬於哪一場。
- *
- * @property matchId 計算這些狀態時讀到的場次。場地沒有對局時為 null。
- * @property statuses 以玩家索引的時間狀態。
- */
-internal data class MatchDecisionStatuses(val matchId: Uuid?, val statuses: Map<Uuid, ActivePlayerDecisionStatus>)

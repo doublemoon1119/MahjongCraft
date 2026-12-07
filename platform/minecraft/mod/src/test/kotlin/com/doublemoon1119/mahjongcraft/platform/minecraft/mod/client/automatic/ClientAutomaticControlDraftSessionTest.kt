@@ -148,16 +148,19 @@ class ClientAutomaticControlDraftSessionTest {
      * 建立支援單一測試控制的權威快照。
      *
      * @param gameId 快照所屬對局 ID。
+     * @param matchId 快照所屬的場次。
      * @param revision 對局內的快照版本。
      * @param enabled 已啟用的測試控制項 ID。
      * @return 支援 `test:auto` 的權威快照。
      */
     private fun snapshot(
         gameId: String = Uuid.random().toString(),
+        matchId: String = MATCH_ID,
         revision: Long = 1L,
         enabled: Set<String> = emptySet(),
     ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(
         gameId = gameId,
+        matchId = matchId,
         ruleModuleId = "mahjongcraft:riichi",
         revision = revision,
         supportedControlIds = setOf("test:auto"),
@@ -174,6 +177,7 @@ class ClientAutomaticControlDraftSessionTest {
     private fun request(snapshot: AutomaticControlSnapshotDto, enabled: Set<String>): AutomaticControlUpdateRequestDto = AutomaticControlUpdateRequestDto(
         requestId = Uuid.random().toString(),
         gameId = snapshot.gameId,
+        matchId = snapshot.matchId,
         expectedRevision = snapshot.revision,
         enabledControlIds = enabled,
     )
@@ -197,4 +201,9 @@ class ClientAutomaticControlDraftSessionTest {
         result = kind,
         authoritativeSnapshot = snapshot,
     )
+
+    private companion object {
+        /** 測試預設使用的場次識別碼。 */
+        const val MATCH_ID = "match-1"
+    }
 }

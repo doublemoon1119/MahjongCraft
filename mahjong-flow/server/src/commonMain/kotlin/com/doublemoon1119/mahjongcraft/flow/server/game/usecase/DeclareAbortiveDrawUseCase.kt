@@ -2,14 +2,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
@@ -18,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
 /**
@@ -33,14 +30,10 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
- * @property snapshotSynchronizer 對局快照同步服務。
- * @property eventPublisher 對局通知服務。
  */
 class DeclareAbortiveDrawUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
-    private val eventPublisher: GameEventPublisher,
 ) {
     /**
      * 執行指定原因的途中流局宣告邏輯。
@@ -55,7 +48,7 @@ class DeclareAbortiveDrawUseCase(
         playerId: Uuid,
         reason: ExhaustiveDrawReason,
     ): Outcome<Unit, GameError> {
-        // 1. 以原子方式讀取桌況、驗證業務規則並寫回
+        // 以原子方式讀取桌況、驗證業務規則並寫回
         val outcome = gameRepository.updateGame(
             gameId = gameId,
             history = { before, after, result ->
@@ -63,7 +56,7 @@ class DeclareAbortiveDrawUseCase(
                     listOf(
                         element = acceptedActionHistoryDraft(
                             actorPlayerId = playerId,
-                            action = GameAction.ExhaustiveDraw(result.value.reason),
+                            action = GameAction.ExhaustiveDraw(result.value),
                             before = before.tableState,
                             after = after.tableState,
                         ),
@@ -119,34 +112,12 @@ class DeclareAbortiveDrawUseCase(
                             transitionDirective = transitionDirective,
                             settledScoresByPlayerId = newState.players.associate { it.id to it.score },
                         ),
-                    ) to Outcome.Success(AbortiveDrawResult(newState, exhaustiveDraw.reason))
+                    ) to Outcome.Success(exhaustiveDraw.reason)
                 }
             }
         }
 
         if (outcome is Outcome.Error) return outcome
-        val result = (outcome as Outcome.Success).value
-        val newState = result.tableState
-
-        // 2. 同步快照給所有正在觀察的玩家
-        snapshotSynchronizer.syncAll(gameId)
-
-        // 3. 廣播流局事件；跟 DeclareTsumoUseCase/DeclareRiichiUseCase 一樣，actor 是宣告的玩家本人
-        eventPublisher.publishToAllObservers(gameId, newState.players.map { it.id }, playerId, GameAction.ExhaustiveDraw(result.reason))
-
         return Outcome.Success(Unit)
     }
-
-    /**
-     * 原子更新後的桌況及實際採用的途中流局原因。此中繼結果讓 [reason] 能與 [tableState]
-     * 一起帶出寫入的作用域，供廣播事件使用。[reason] 不是 [TableState]
-     * 的欄位，無法在作用域外從桌況反推。
-     *
-     * @property tableState 記錄途中流局後的權威桌況。
-     * @property reason 規則判定成立的流局原因。
-     */
-    private data class AbortiveDrawResult(
-        val tableState: TableState,
-        val reason: ExhaustiveDrawReason,
-    )
 }

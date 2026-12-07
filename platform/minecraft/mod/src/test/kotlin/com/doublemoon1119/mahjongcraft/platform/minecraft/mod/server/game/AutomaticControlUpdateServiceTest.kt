@@ -20,10 +20,14 @@ class AutomaticControlUpdateServiceTest {
     /** 請求與回覆共用的測試對局識別碼。 */
     private val gameId = Uuid.random()
 
+    /** 請求與回覆共用的測試場次識別碼。 */
+    private val matchId = Uuid.random()
+
     /** 預期修訂為 3、要求開啟自動和牌的測試請求。 */
     private val request = AutomaticControlUpdateRequestDto(
         requestId = "request-1",
         gameId = gameId.toString(),
+        matchId = matchId.toString(),
         expectedRevision = 3L,
         enabledControlIds = setOf("mahjongcraft:auto_win"),
     )
@@ -31,6 +35,7 @@ class AutomaticControlUpdateServiceTest {
     /** 修訂為 4、已開啟自動和牌的權威快照。 */
     private val snapshot = PlayerAutomaticControlSnapshot(
         gameId = gameId,
+        matchId = matchId,
         ruleModuleId = "mahjongcraft:riichi",
         revision = 4L,
         supportedControlIds = setOf("mahjongcraft:auto_win"),

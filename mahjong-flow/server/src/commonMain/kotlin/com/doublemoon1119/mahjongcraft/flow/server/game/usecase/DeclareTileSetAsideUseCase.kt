@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
@@ -14,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHi
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
@@ -38,16 +36,12 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心。
- * @property snapshotSynchronizer 對局快照同步服務。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
  */
 class DeclareTileSetAsideUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
 ) {
@@ -64,7 +58,7 @@ class DeclareTileSetAsideUseCase(
         playerId: Uuid,
         action: GameAction.Extension,
     ): Outcome<Unit, GameError> {
-        val (outcome, _, matchId) = gameRepository.updateTableStateWithBasis(
+        val (outcome, _, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -93,23 +87,8 @@ class DeclareTileSetAsideUseCase(
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        val newState = result.tableState
 
-        snapshotSynchronizer.syncAll(gameId)
-
-        val seatedPlayerIds = newState.players.map { it.id }
-        eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, action)
-        val followUp = result.followUp
-        if (result.applied) {
-            if (followUp != null) {
-                eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, GameAction.Draw)
-                followUp.publishedActions.forEach { followUpAction ->
-                    eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, playerId, followUpAction)
-                }
-            }
-        }
-
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), result.steps)
+        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), result.steps)
         return Outcome.Success(Unit)
     }
 
@@ -164,7 +143,6 @@ class DeclareTileSetAsideUseCase(
                     value = SetAsideResult(
                         tableState = committed,
                         setAsideTile = setAsideTile,
-                        applied = true,
                         drawnTiles = applied.drawnTiles,
                         scoring = applied.scoring,
                         followUp = followUp,
@@ -180,7 +158,6 @@ class DeclareTileSetAsideUseCase(
      *
      * @property tableState 本次交易提交的權威桌況。
      * @property setAsideTile 這次要移出手牌的牌。
-     * @property applied 動作是否已成立並套用。開啟搶和視窗時為 false。
      * @property drawnTiles 這次移出後補到的牌。沒有補牌時為空清單。
      * @property scoring 這次移出當下的點數收付。沒有成立或不收付時為 null。
      * @property followUp 補牌之後的自動處理。沒有補牌時為 null。
@@ -189,7 +166,6 @@ class DeclareTileSetAsideUseCase(
     private data class SetAsideResult(
         val tableState: TableState,
         val setAsideTile: IdentifiedTile,
-        val applied: Boolean = false,
         val drawnTiles: List<IdentifiedTile> = emptyList(),
         val scoring: AppliedActionScoring? = null,
         val followUp: DrawFollowUpApplier.Result? = null,

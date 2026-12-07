@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -30,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleCo
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest
@@ -76,25 +74,17 @@ class ExamplePairingRuleDecisionUseCaseTest {
             register(ExamplePairingRuleDecisionResolver())
             freeze()
         }
-        val snapshotRepository = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = repository,
-            snapshotRepository = snapshotRepository,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = exampleComponentRegistry()),
-        )
         val visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = exampleComponentRegistry())
         val begin = BeginRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolverRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             abortGameHandler = GameAbortHandler { _, _, _ -> true },
         )
         val submit = SubmitRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolverRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
@@ -104,7 +94,6 @@ class ExamplePairingRuleDecisionUseCaseTest {
 
         assertIs<Outcome.Success<Boolean>>(begin(gameId, RuleDecisionTiming.ROUND_START))
         val ruleDecision = repository.getGame(gameId)!!.pendingRuleDecision!!
-        orderedPlayerIds.forEach { snapshotSynchronizer.sync(gameId, it) }
         val selected = initialTable.players.associate { player ->
             player.id to player.hand.standingTiles.take(2).map { it.id }.toSet()
         }
@@ -139,8 +128,6 @@ class ExamplePairingRuleDecisionUseCaseTest {
         assertIs<Outcome.Success<Unit>>(submit(gameId, orderedPlayerIds[0], ruleDecision.id, RuleDecisionSubmission.Tiles(selected.getValue(orderedPlayerIds[0]))))
         val afterFirst = repository.getGame(gameId)!!
         assertEquals(initialTable.players.map { it.hand }, afterFirst.tableState.players.map { it.hand })
-        snapshotSynchronizer.sync(gameId, orderedPlayerIds[0])
-        snapshotSynchronizer.sync(gameId, orderedPlayerIds[1])
         assertEquals(
             expected = RuleDecisionSubmission.Tiles(selected.getValue(orderedPlayerIds[0])),
             actual = visibilityPolicy.ruleDecisionSnapshotFor(repository.getGame(gameId)!!, orderedPlayerIds[0])!!.ownSubmission,

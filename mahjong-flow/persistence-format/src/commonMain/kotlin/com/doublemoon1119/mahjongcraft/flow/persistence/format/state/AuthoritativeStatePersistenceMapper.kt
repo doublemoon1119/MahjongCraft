@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toEnabledAutomaticControlIdsByPlayerId
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toForcedAutoPlayPlayerIds
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toInterruptedBaseByPlayerId
+import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toMatchResult
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toMatchSeed
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toRemainingReserveByPlayerId
@@ -146,6 +147,7 @@ fun AuthoritativeStatePersistenceDto.toGames(
         matchId = parseCanonicalUuid(runtimeState.matchId),
         roomAdmission = runtimeState.roomAdmission.toDomain(),
         matchSeed = runtimeState.toMatchSeed(),
+        matchResult = runtimeState.toMatchResult(),
         roundActivity = runtimeState.toRoundActivity(),
         inactiveRoundStreak = runtimeState.inactiveRoundStreak,
         offlinePauseElapsed = runtimeState.offlinePauseElapsed,

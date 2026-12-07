@@ -21,14 +21,6 @@ interface TableStateDeliveryEnvironment {
     fun locationEntry(tableId: Uuid): TableLocationEntry?
 
     /**
-     * 判斷該桌是否仍有權威房間或對局，不等待交易鎖。
-     *
-     * @param tableId 要查詢的桌子。
-     * @return 還有有效來源時為 true。
-     */
-    fun hasAuthoritativeState(tableId: Uuid): Boolean
-
-    /**
      * 在主執行緒取得正在追蹤原位置的玩家，不使用移除後的索引查詢。
      *
      * @param entry 清理前捕捉的位置條目。

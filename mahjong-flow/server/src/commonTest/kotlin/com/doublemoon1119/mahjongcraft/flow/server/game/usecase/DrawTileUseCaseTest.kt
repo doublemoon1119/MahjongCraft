@@ -3,10 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -21,12 +19,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -54,11 +49,8 @@ class DrawTileUseCaseTest {
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
-        val useCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+        val useCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     }
 
     private val drawnTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
@@ -134,36 +126,6 @@ class DrawTileUseCaseTest {
     }
 
     /**
-     * 驗證摸牌後所有觀察者的快照皆同步更新，且所有玩家皆收到 Draw 事件通知。
-     */
-    @Test
-    fun `test draw tile syncs snapshot and notifies all players`() = runTest {
-        val fixtures = Fixtures()
-        val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
-        val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(currentPlayer, otherPlayer),
-            config = RiichiRuleConfig(),
-            tileWall = TileWall(listOf(drawnTile)),
-            currentPlayerIndex = 0,
-        )
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(currentPlayerId, table.toSnapshot(setOf(currentPlayerId)))
-        fixtures.snapshotRepo.setSnapshot(otherPlayerId, table.toSnapshot(setOf(otherPlayerId)))
-
-        fixtures.useCase(gameId, currentPlayerId)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, currentPlayerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherPlayerId))
-        assertEquals(
-            expected = GameAction.Draw,
-            actual = fixtures.eventPublisher.getNotifiedAction(gameId, currentPlayerId, currentPlayerId),
-        )
-        assertEquals(GameAction.Draw, fixtures.eventPublisher.getNotifiedAction(gameId, otherPlayerId, currentPlayerId))
-    }
-
-    /**
      * 驗證摸牌後會觸發平台呈現層，帶上正確的座位 index、摸牌前立牌張數與摸到的牌。
      */
     @Test
@@ -180,12 +142,14 @@ class DrawTileUseCaseTest {
             currentPlayerIndex = 0,
         )
         fixtures.gameRepo.setTableState(table)
+        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openingGeneration = 4L))
 
         fixtures.useCase(gameId, currentPlayerId)
 
         val step = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(fixtures.gameRepo.getTableState(gameId), step.tableState)
         assertEquals(checkNotNull(fixtures.gameRepo.getGame(gameId)).matchId, fixtures.presentationPublisher.getPresentedMatches(gameId).single().matchId)
+        assertEquals(4L, fixtures.presentationPublisher.getPresentedOpenings(gameId).single().openingGeneration)
         assertEquals(TileRegion.WALL, table.tileRegion(drawnTile.id))
         assertEquals(TileRegion.DRAWN, step.tableState.tileRegion(drawnTile.id))
     }

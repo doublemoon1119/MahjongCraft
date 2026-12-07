@@ -30,6 +30,7 @@ import kotlin.uuid.toKotlinUuid
  * - 新的一場關掉砌牌牆，開局沒有牌牆段，由發牌段開啟同批開局。
  * - 新場的開局註冊完、第一份開局工作停下時，桌子應已改記新場，兩條時間軸都歸零，留下的演出實體已移除，最新的開局批次屬於新場。
  * - 放行舊場的工作後它略過，時間軸與場次維持新場的樣子。最後放行新場，新場照常開局到可以操作。
+ * - 新場開局後，本人手牌的排列取自屬於新場的時間軸，與實際牌位都符合快照，見 [checkHandOrderAtRest]。
  * - 結束前中止新場，還原房間原本的設定再開一場，確認照常開局。
  * - 本機玩家每一場都坐回被中止那一場的起家座位。
  * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間；已記下原本的設定時一併還原。
@@ -118,6 +119,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
 
         gate.open(tableId)
         if (!check("The new match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
+        if (checkHandOrderAtRest("in the new match", requireTimeline = true) == null) return false
         if (!checkSeat(tableId, seat)) return false
         val presented = onServer { server -> tableState(server, tableId)?.presentedMatchId }
         return check("The table presents the new match after its opening", presented == newMatchId, "presented $presented")
@@ -160,12 +162,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * @param original 房間原本的設定。
      * @return 房間已套用時為 true。
      */
-    private suspend fun AutotestContext.restoreSettings(tableId: Uuid, original: GameConfig): Boolean {
-        val playerId = checkNotNull(client.player).uuid
-        onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), original) }
-        val applied = waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == original }
-        return check("The room uses its original settings", applied)
-    }
+    private suspend fun AutotestContext.restoreSettings(tableId: Uuid, original: GameConfig): Boolean = applyRoomSettings(tableId, original, "The room uses its original settings")
 
     /**
      * 以房主身分把房間換成砌牌牆與否符合 [buildsWall] 的第一個日麻玩法。

@@ -1,59 +1,31 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.MeldPresentation
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.base.Meld
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
-import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import kotlin.uuid.Uuid
-/**
- * 剝除 [Meld] 的牌面，只保留 [MeldPresentation] 需要的資訊。
- *
- * 牌 ID 保留副露成立時的穩定順序。[MeldType.AddedKan] 補上的第四張（[Meld.tiles] 的最後一張）維持在最後。
- * 鳴取的牌由 [MeldPresentation.calledTileId] 指出，不靠位置辨識。
- *
- * @param revealsClosedKanTiles 該規則是否公開暗槓的牌（[MahjongRuleConfig.revealsClosedKanTiles]），
- * 只影響暗槓的逐牌朝向，非暗槓時傳入的值不影響結果。
- * @return 保留已保存牌序及逐牌朝向、不包含牌面的呈現描述。
- */
-fun Meld.toPresentation(revealsClosedKanTiles: Boolean): MeldPresentation {
-    val orderedIds = tiles.map { it.id }
-    val faceDownTileIds = when {
-        type == MeldType.ClosedKan && !revealsClosedKanTiles -> orderedIds.toSet()
-        else -> faceDownTileIds.intersect(orderedIds.toSet())
-    }
-    return MeldPresentation(
-        type = type,
-        tileIds = orderedIds,
-        calledTileId = sourceTile?.id,
-        sourceDirection = sourceDirection,
-        allTilesFaceDown = faceDownTileIds.size == orderedIds.size,
-        faceDownTileIds = faceDownTileIds,
-    )
-}
 
 /**
  * 把對局中發生的事通知平台呈現層的出口：flow 決定通知的時機與語意內容，平台決定如何呈現。
  *
- * - [GameEventPublisher] 把權威事件通知玩家。此介面提供呈現所需的桌況步驟、牌牆布局、已提交的擲骰結果與各種結算內容。
+ * - 此介面提供呈現所需的桌況步驟、牌牆布局、已提交的擲骰結果與各種結算內容。
  * - 實作必須是 best-effort。沒有平台實作、該對局不支援呈現，或呈現本身失敗時都不得拋例外，
  *   呼叫端的權威狀態變更不受影響。
  * - 新局呈現依序發布牌牆、完整擲骰記錄，最後發布初次發牌。初次發牌的呈現也包含這一局的桌上物件、局況與玩家資訊。
  * - 平台在初次發牌收到前可收集同批請求，再依自己的時間線交付，不能以動畫回寫權威結果。
  * - 對局呈現都屬於一場：場地 `gameId` 加上場次 `matchId`。平台在實際改動桌面或送出封包前確認場地仍是這一場，
  *   不是就略過。已確認過的一段工作照常完成，之後新場的開局重設桌面。
- * - 回到房間後的清桌用 [clearForRoom]，以房間確認，不屬於任何一場。
+ * - 牌牆、擲骰、發牌、桌況步驟與清牌另外屬於一個開局（`openingGeneration`，取自產生這次呈現的提交）。平台同樣確認場地目前的
+ *   對局仍是這個開局，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
+ * - 回到房間後的清桌用 [clearForRoom]，以場地沒有對局確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
     /**
@@ -123,11 +95,13 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param rolls 依擲骰順序排列的記錄。每筆指定實際擲骰者與個別點數。
      */
     fun publishOpeningRolls(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         rolls: List<OpeningDiceRoll>,
     )
 
@@ -140,6 +114,7 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param assemblyStructure 本局牌牆完成組裝、尚未開門時的面／墩／層格位。牌張集合必須與 [layout]
      * 一致。空布局呼叫時傳空 map。
      * @param layout 本局牌牆所有牌（含一般摸牌區與規則保留區）的完整抽象位置。空布局代表這局結束，只需清除舊牌。
@@ -156,6 +131,7 @@ interface GamePresentationPublisher {
     fun publishWallStructure(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         assemblyStructure: Map<Uuid, TileWallPosition>,
         layout: TileWallPhysicalLayout,
         dealerSeatIndex: Int,
@@ -177,9 +153,10 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局識別碼。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param steps 依發生順序排列的步驟。最後一步通常是這次交易提交的權威桌況，等待搶和時是宣告完成的候選桌況。
      */
-    fun publishTableSteps(gameId: Uuid, matchId: Uuid, steps: List<TableStep>)
+    fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>)
 
     /**
      * 通知平台本局開局（或換局）的初次發牌。
@@ -190,6 +167,7 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      * @param tableState 發牌完成後的權威桌況。各座位立牌的順序是發牌完成後的最終牌序，莊家由它決定。
      * @param handTileIdsBySeatIndex 每個座位最終手牌的完整牌 Uuid 列表，依發牌順序排列，鍵為 `TableState.players` 的固定
      * 座位 index。決定每一批發到哪些牌。規則不支援開門流程（沒有牌牆／擲骰）時呼叫端不應呼叫這個方法。
@@ -200,6 +178,7 @@ interface GamePresentationPublisher {
     fun publishInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
         tableState: TableState,
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
@@ -211,18 +190,18 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
      */
-    fun clearPlayerTiles(gameId: Uuid, matchId: Uuid)
+    fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long)
 
     /**
-     * 對局結束、回到 [room] 之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。
+     * 對局結束、回到房間之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。
      *
-     * 平台在實際清除前確認場地仍是 [room] 這個房間實例、且沒有對局，否則略過，不清掉之後開的新場。
+     * 平台在實際清除前確認場地沒有對局，否則略過，不清掉之後開的新場。
      *
      * @param roomId 房間所在的場地。
-     * @param room 回到的房間。
      */
-    fun clearForRoom(roomId: Uuid, room: Room)
+    fun clearForRoom(roomId: Uuid)
 
     /**
      * 通知平台本場對局開局的座位安排。只在開局時呼叫一次。之後連莊、過莊開新局不會再次呼叫，風位輪轉是規則概念。

@@ -55,6 +55,7 @@ class ExtensionAutomaticControlTest {
         val outcome = useCase(
             gameId = game.id,
             playerId = playerId,
+            expectedMatchId = game.matchId,
             expectedRevision = 0L,
             enabledControlIds = setOf(EXTENSION_CONTROL_ID),
         )

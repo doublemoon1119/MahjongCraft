@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionG
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -27,8 +26,6 @@ import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleCo
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializationResult
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -172,11 +169,8 @@ class ExamplePairingRevealHandHandlerTest {
         /** 提供規則與命令註冊的範例擴充。 */
         private val extension = ExampleMahjongExtension()
 
-        /** 測試用的觀察者快照儲存。 */
-        private val snapshotRepository = FakeGameSnapshotRepository()
-
-        /** 將權威狀態同步為觀察者可見快照的服務。 */
-        private val snapshotSynchronizer: GameSnapshotSynchronizer
+        /** 依正式可見性規則裁切觀察者畫面的政策。 */
+        private val visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = componentRegistry)
 
         /** 執行範例擴充命令的測試 executor。 */
         private val executor: ExtensionGameCommandExecutor
@@ -184,28 +178,20 @@ class ExamplePairingRevealHandHandlerTest {
         init {
             extension.registerRuleModules(moduleRegistry)
             moduleRegistry.freeze()
-            snapshotSynchronizer = GameSnapshotSynchronizer(
-                gameRepository = repository,
-                snapshotRepository = snapshotRepository,
-                visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = componentRegistry),
-            )
             val handlers = ExtensionGameCommandExecutorRegistry().also {
                 extension.registerGameCommandHandlers(it)
                 it.freeze()
             }
             val handSort = HandSortPreferenceStore()
             val postActionResolvers = PostActionExhaustiveDrawResolverRegistry().apply { freeze() }
-            val events = FakeGameEventPublisher()
             val presentations = FakeGamePresentationPublisher()
             executor = ExtensionGameCommandExecutor(
                 registry = handlers,
                 context = DefaultExtensionGameCommandContext(
                     gameRepository = repository,
                     moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
                     handSortPreferenceStore = handSort,
                     postActionExhaustiveDrawResolverRegistry = postActionResolvers,
-                    eventPublisher = events,
                     presentationPublisher = presentations,
                     componentRegistry = componentRegistry,
                 ),
@@ -236,11 +222,8 @@ class ExamplePairingRevealHandHandlerTest {
             }
         }
 
-        /** 透過正式 visibility policy 產生指定觀察者的最新快照。 */
-        suspend fun snapshotFor(observerId: Uuid) = snapshotSynchronizer.sync(tableState.id, observerId).let {
-            check(it)
-            snapshotRepository.getSnapshot(tableState.id, observerId)!!
-        }
+        /** 透過正式 visibility policy 產生指定觀察者在目前權威狀態下的快照。 */
+        fun snapshotFor(observerId: Uuid) = visibilityPolicy.snapshotFor(store.state.value.games.getValue(tableState.id), observerId)
 
         /**
          * 以指定玩家送出一次攤牌命令。

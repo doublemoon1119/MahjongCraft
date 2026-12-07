@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.EndedMatchEvidence
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
@@ -983,6 +984,44 @@ class AuthoritativeStateStoreTest {
         val recording = store.snapshot().historyRecordingState
         assertEquals(HistoryRecordingDecision.EXCLUDED_CONFIG_DISABLED, recording.decisionsByMatchId[game.matchId])
         assertNull(recording.firstMissingSequenceByMatchId[game.matchId])
+    }
+
+    /** 對局終局的那次提交記下參與者與記錄資格；之後仍在終局狀態的提交不重記，同一桌的下一場終局另外記下。 */
+    @Test
+    fun `a match ending records its evidence once per match`() = runTest {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val game = store.openGame(FakeTableStateFactory.create())
+        val participants = game.tableState.players.mapTo(mutableSetOf()) { it.id }
+        val ended = game.copy(isMatchOver = true)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to ended)), Unit) }
+        val evidence = EndedMatchEvidence(participants, HistoryRecordingDecision.RECORDING)
+        assertEquals(mapOf(game.matchId to evidence), store.snapshot().historyRecordingState.endedMatches)
+        val other = store.openGame(FakeTableStateFactory.create())
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (other.id to other.copy(isMatchOver = true))), Unit) }
+
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to ended.copy(automaticControlRevision = 1L))), Unit) }
+        assertEquals(listOf(game.matchId, other.matchId), store.snapshot().historyRecordingState.endedMatches.keys.toList())
+        val next = ended.copy(matchId = Uuid.random(), isMatchOver = false)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to next)), Unit) }
+        assertEquals(2, store.snapshot().historyRecordingState.endedMatches.size)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to next.copy(isMatchOver = true))), Unit) }
+
+        val recording = store.snapshot().historyRecordingState
+        assertEquals(listOf(game.matchId, other.matchId, next.matchId), recording.endedMatches.keys.toList())
+        assertEquals(participants, recording.endedMatches.getValue(next.matchId).participantIds)
+    }
+
+    /** 終局證據只保留最近的場數，重記的場次移到最後。 */
+    @Test
+    fun `ended match evidence keeps only the most recent matches`() {
+        val evidence = EndedMatchEvidence(emptySet(), null)
+        val matchIds = List(HistoryRecordingState.ENDED_MATCH_LIMIT) { Uuid.random() }
+        val full = matchIds.fold(HistoryRecordingState()) { state, id -> state.recordEndedMatch(id, evidence) }
+        val newest = Uuid.random()
+
+        val refreshed = full.recordEndedMatch(matchIds.first(), evidence).recordEndedMatch(newest, evidence)
+
+        assertEquals(matchIds.drop(2) + matchIds.first() + newest, refreshed.endedMatches.keys.toList())
     }
 
     /** 標記無法使用後交易被拒絕，狀態與 dirty 都不變。重新載入後恢復可用。 */

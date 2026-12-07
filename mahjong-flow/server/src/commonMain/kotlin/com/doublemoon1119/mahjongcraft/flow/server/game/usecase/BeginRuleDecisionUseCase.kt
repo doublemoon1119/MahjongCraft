@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
@@ -20,14 +19,12 @@ import kotlin.uuid.Uuid
  * @property gameRepository 讀取與更新權威遊戲。
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
- * @property snapshotSynchronizer 更新選擇流程變更後的觀看者快照。
  * @property abortGameHandler 規則契約無法安全繼續時，以失敗交易讀到的對局版本為條件中止它。
  */
 class BeginRuleDecisionUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val abortGameHandler: GameAbortHandler,
 ) {
     /**
@@ -79,7 +76,6 @@ class BeginRuleDecisionUseCase(
                 Outcome.Error(GameError.GameNotFound(gameId))
             }
         }
-        if ((result.outcome as? Outcome.Success)?.value == true) snapshotSynchronizer.syncAll(gameId)
         return result.outcome
     }
 

@@ -5,13 +5,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
@@ -20,10 +21,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailur
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
@@ -57,17 +57,17 @@ import kotlin.uuid.Uuid
  *
  * - 把終局事實與完整 reason ID 寫回 [Game]，並記下 `isMatchOver`。`AiTurnDriver` 與 `ForcedAutoPlayDriver` 靠它跳過已結束的
  *   對局，否則牌山已空的桌況會被反覆摸牌、反覆觸發流局結算。
- * - 同步最終桌況快照，廣播 [GameAction.MatchEnded]，快照帶著最終分數，供呼叫端與用戶端組出排名呈現。
+ * - 同一次寫回固定終局結果（[Game.matchResult]），名次與終局呈現使用同一份。
+ * - 寫回後先以 [MatchResultAnnouncer] 公告終局結果，之後才排定終局呈現。
  * - 不開新的一局。`TableState` 只依規則分配桌上未收下的供託（見 `MahjongRuleModule.allocateSettlementExtras`），其餘維持呼叫前
  *   的樣子。
  * - 不處理房間清理。把場地從 Game 轉回 Room 由呼叫端接著呼叫 `ReturnToRoomUseCase`。
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
+ * @property matchResultAnnouncer 在排定終局呈現之前公告終局結果。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
  * @property resolverRegistry 取得規則提供的局前選擇流程。新局在寫入的同一筆交易開啟局前選擇視窗。
  * @property abortGameHandler 換局時規則違反契約，以交易讀到的對局版本為條件中止它。
@@ -78,10 +78,9 @@ import kotlin.uuid.Uuid
 class AdvanceRoundUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val handSortPreferenceStore: HandSortPreferenceStore,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
+    private val matchResultAnnouncer: MatchResultAnnouncer,
     private val componentRegistry: ComponentRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
@@ -223,6 +222,19 @@ class AdvanceRoundUseCase(
                                     pendingTransition = PendingGameTransition.ReturnToRoom,
                                     roundCompletion = null,
                                     matchEndReasonId = decision.reasonId,
+                                    matchResult = MatchResult(
+                                        matchId = game.matchId,
+                                        players = finalState.players
+                                            .map { player ->
+                                                MatchResultPlayer(
+                                                    playerId = player.id,
+                                                    isAi = game.isAi(player.id),
+                                                    finalScore = player.score,
+                                                    rank = finalRankByPlayerId.getValue(player.id),
+                                                )
+                                            }
+                                            .sortedBy { it.rank },
+                                    ),
                                 ) to Outcome.Success(advanceOutcome)
                             } else {
                                 val continuation = decision as MatchProgressionDecision.ContinueMatch
@@ -278,7 +290,9 @@ class AdvanceRoundUseCase(
                                 )
                                 // 規則違反契約時例外離開交易，不寫入新局。
                                 val opened = RuleDecisionWindows.open(nextRound, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
-                                opened.game to Outcome.Success(advanceOutcome.copy(openingHistoryDrafts = opened.historyDrafts))
+                                opened.game to Outcome.Success(
+                                    value = advanceOutcome.copy(openingHistoryDrafts = opened.historyDrafts, openingGeneration = opened.game.openingGeneration),
+                                )
                             }
                         }
                     }
@@ -296,11 +310,8 @@ class AdvanceRoundUseCase(
         val newState = result.tableState
 
         if (result.isMatchOver) {
-            // 對局已結束：仍要同步最終快照、廣播 MatchEnded，讓客戶端能讀到最終分數組出排名呈現，
-            // 但不做開下一局才需要的 RoundStarted 廣播或擲骰／牌牆呈現。
-            snapshotSynchronizer.syncAll(gameId)
-            val lastDealerId = newState.dealerPlayerId
-            eventPublisher.publishToAllObservers(gameId, newState.players.map { it.id }, lastDealerId, GameAction.MatchEnded)
+            // 對局已結束：先公告終局結果，再排定終局演出；不做開下一局才需要的擲骰與牌牆呈現。
+            matchResultAnnouncer.announce(gameId, round.matchId)
             val presentationModule = moduleRegistry.getModule(newState.config)
             val aiPlayerIds = advanceOutcome.aiPlayerIds
             val finalRankById = checkNotNull(advanceOutcome.finalRankByPlayerId)
@@ -324,18 +335,14 @@ class AdvanceRoundUseCase(
             return Outcome.Success(result)
         }
 
-        // 2. 同步快照給所有正在觀察的玩家
-        snapshotSynchronizer.syncAll(gameId)
+        val openingGeneration = checkNotNull(advanceOutcome.openingGeneration)
 
-        // 3. 廣播「下一局已開始」事件；RoundStarted 沒有實際執行者，比照 GameStarted 的既有慣例，
-        //    填入新莊家的 Uuid
         val newDealerId = newState.dealerPlayerId
         val seatedPlayerIds = newState.players.map { it.id }
-        eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, newDealerId, GameAction.RoundStarted)
-        // 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
+        // 2. 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
         if (advanceOutcome.seatOrderChanged) presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, seatedPlayerIds)
 
-        // 4. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲，理由同
+        // 3. 觸發平台呈現層：規則不支援開門流程時皆為 null，直接跳過。牌牆先建、骰子後擲，理由同
         // StartGameUseCase，這裡不能對調呼叫順序。
         val dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId }
         advanceOutcome.initialPhysicalWallLayout?.let { layout ->
@@ -345,6 +352,7 @@ class AdvanceRoundUseCase(
             presentationPublisher.publishWallStructure(
                 gameId = gameId,
                 matchId = round.matchId,
+                openingGeneration = openingGeneration,
                 assemblyStructure = requireNotNull(advanceOutcome.wallStructure),
                 layout = layout,
                 dealerSeatIndex = dealerSeatIndex,
@@ -357,16 +365,15 @@ class AdvanceRoundUseCase(
             presentationPublisher.publishOpeningRolls(
                 gameId = gameId,
                 matchId = round.matchId,
+                openingGeneration = openingGeneration,
                 rolls = newState.openingDiceRolls,
             )
-            newState.openingDiceRolls.forEach { roll ->
-                eventPublisher.publishToAllObservers(gameId, seatedPlayerIds, roll.playerId, GameAction.DiceRolled(roll))
-            }
         }
         // newState 的立牌已是整理後的最終牌序，與發牌順序 advanceOutcome.dealOrderHandTileIdsBySeatIndex 分開。
         presentationPublisher.publishInitialDeal(
             gameId = gameId,
             matchId = round.matchId,
+            openingGeneration = openingGeneration,
             tableState = newState,
             handTileIdsBySeatIndex = advanceOutcome.dealOrderHandTileIdsBySeatIndex,
             dealBatchSizes = newState.config.dealBatchSizes(),
@@ -409,6 +416,7 @@ class AdvanceRoundUseCase(
      * @property dealOrderHandTileIdsBySeatIndex 按座位索引的發牌順序牌識別碼。沒有開新局時為空 map。
      * @property seatOrderChanged 新局是否因局間換位而改變座位順序。沒有開新局時為 false。
      * @property openingHistoryDrafts 新局開啟局前選擇視窗的事實。沒有開窗或沒有開新局時為空。
+     * @property openingGeneration 寫入的新局所屬的開局世代。沒有開新局時為 null。
      */
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
@@ -419,6 +427,7 @@ class AdvanceRoundUseCase(
         val dealOrderHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         val seatOrderChanged: Boolean,
         val openingHistoryDrafts: List<HistoryEventDraft> = emptyList(),
+        val openingGeneration: Long? = null,
     )
 
     /**

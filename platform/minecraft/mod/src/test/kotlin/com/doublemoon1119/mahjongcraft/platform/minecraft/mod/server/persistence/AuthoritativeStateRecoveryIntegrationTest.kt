@@ -19,10 +19,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapsh
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
@@ -30,14 +30,15 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriv
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticGameCommandResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
+import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -46,12 +47,17 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUnavailableException
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -78,17 +84,16 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistory
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -117,8 +122,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val result = JoinRoomUseCase(
             roomRepository = runtime.roomRepository,
             membershipRepository = runtime.memberships,
-            snapshotRepository = runtime.roomSnapshots,
-            eventPublisher = FakeRoomEventPublisher(),
         )(room.id, joiningPlayerId)
 
         assertIs<Outcome.Success<Unit>>(result)
@@ -161,6 +164,55 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         assertEquals(full - 1.seconds, after.timerManager.getStatuses(state.id).getValue(state.currentPlayer.id).time.baseRemaining)
         assertEquals(emptyMap(), after.gameRepository.getGame(state.id)?.interruptedBaseByPlayerId)
+    }
+
+    /**
+     * 讀檔時第一桌先接續保存的基本思考時間、第二桌之後重新排定失敗：這次載入失敗，記憶體中的調整全部清掉，
+     * 原檔維持原樣，之後的麻將寫入一律拒絕。
+     */
+    @Test
+    fun `a failed reschedule keeps the save unchanged and disables mahjong`() = runTest {
+        val clock = ManualMonotonicClock()
+        val before = RuntimeFixture(clock)
+        val first = before.createGame()
+        before.restore(before.snapshotWith(first))
+        assertIs<Outcome.Success<Unit>>(before.drawTile(first.id, first.currentPlayer.id))
+        before.timerManager.reconcile(first.id)
+        clock.now = 1.seconds
+        before.timerManager.settleAll()
+        val second = before.createGame()
+        val source = before.snapshot().let { saved -> saved.copy(games = saved.games + before.snapshotWith(second).games) }
+        val playerId = first.currentPlayer.id
+        assertTrue(playerId in source.games.getValue(first.id).interruptedBaseByPlayerId)
+        val failure = IllegalStateException("Presentation state unavailable")
+        val after = RuntimeFixture(
+            clock = clock,
+            busyGate = object : GamePresentationBusyGate {
+                override fun isBusy(gameId: Uuid): Boolean = if (gameId == second.id) throw failure else false
+            },
+        )
+        var restoredTimers: Set<Uuid>? = null
+        var restoredBase: Set<Uuid>? = null
+        after.venueSync.onSynchronize = { venueId ->
+            if (venueId == first.id) {
+                restoredTimers = after.timerManager.getStatuses(first.id).keys
+                restoredBase = after.snapshot().games.getValue(first.id).interruptedBaseByPlayerId.keys
+            }
+        }
+        val saved = after.savedData(source)
+        val original = saved.writeData(CompoundTag())
+
+        val attached = after.persistence.attachOrDisable { saved }
+
+        assertEquals(setOf(playerId), restoredTimers, "The first table resumes its saved timer before the second table fails")
+        assertEquals(false, restoredBase?.contains(playerId), "The first table consumes its saved base time before the second table fails")
+        assertFalse(attached)
+        assertEquals(original, saved.writeData(CompoundTag()))
+        assertEquals(AuthoritativeStateSnapshot(), after.snapshot())
+        assertTrue(after.timerManager.getStatuses(first.id).isEmpty())
+        assertNull(after.memberships.getVenueId(first.currentPlayer.id))
+        assertFalse(after.dataStatus.isMahjongAvailable)
+        assertTrue(after.rejectsWrites())
     }
 
     /** 捨牌反應視窗經 NBT 恢復後，尚未回應的玩家應能提交 Pass。 */
@@ -275,10 +327,10 @@ class AuthoritativeStateRecoveryIntegrationTest {
     }
 
     /**
-     * 規則選擇進行中經 NBT 恢復後，每位參與者都應重新取得只屬於自己的規則選擇快照。
+     * 規則選擇進行中經 NBT 恢復後，每位參與者看到的畫面都帶著只屬於自己的規則選擇。
      *
-     * 選擇步驟未完成時流程會拒絕其他指令，因此如果恢復後沒有重建這份快照，玩家會既收不到提示、也無法
-     * 操作。快照只包含本人的輸入與提交，不包含其他玩家是否被詢問或已提交。
+     * 選擇步驟未完成時流程會拒絕其他指令，因此恢復後的畫面少了這份內容，玩家會既收不到提示、也無法
+     * 操作。內容只包含本人的輸入與提交，不包含其他玩家是否被詢問或已提交。
      */
     @Test
     fun `rule decision restores through NBT and stays private to each participant`() = runTest {
@@ -309,12 +361,12 @@ class AuthoritativeStateRecoveryIntegrationTest {
         assertEquals(47.seconds, runtime.gameRepository.getGame(state.id)?.flowConfig?.ruleDecision?.base)
 
         val confirmingSnapshot = assertNotNull(
-            actual = runtime.gameSnapshots.getRuleDecisionSnapshot(state.id, confirming.id),
-            message = "confirming participant lost its rule decision snapshot across the restart",
+            actual = runtime.seatedView(state.id, confirming.id).ruleDecision,
+            message = "confirming participant lost its rule decision across the restart",
         )
         val choosingSnapshot = assertNotNull(
-            actual = runtime.gameSnapshots.getRuleDecisionSnapshot(state.id, choosing.id),
-            message = "choosing participant lost its rule decision snapshot across the restart",
+            actual = runtime.seatedView(state.id, choosing.id).ruleDecision,
+            message = "choosing participant lost its rule decision across the restart",
         )
 
         assertEquals(RuleDecisionSnapshot(ruleDecision.stepId, 0, RuleDecisionInputSpec.Confirmation, null), confirmingSnapshot)
@@ -339,7 +391,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         runtime.restore(runtime.snapshotWith(state, pendingRuleDecision = ruleDecision))
 
-        val bystanderSnapshot = assertNotNull(runtime.gameSnapshots.getRuleDecisionSnapshot(state.id, bystander.id))
+        val bystanderSnapshot = assertNotNull(runtime.seatedView(state.id, bystander.id).ruleDecision)
 
         assertEquals(
             expected = RuleDecisionSnapshot(ruleDecision.stepId, 0, ownInputSpec = null, ownSubmission = null),
@@ -348,35 +400,24 @@ class AuthoritativeStateRecoveryIntegrationTest {
         )
     }
 
-    /** 沒有進行中的選擇步驟時，恢復後不得留下上一個步驟的過期快照。 */
+    /** 沒有進行中的選擇步驟時，恢復後的畫面不帶任何規則選擇。 */
     @Test
-    fun `restore clears rule decision snapshots when no step is pending`() = runTest {
+    fun `restored view has no rule decision when no step is pending`() = runTest {
         val runtime = RuntimeFixture()
         val state = runtime.createGame()
-        val player = state.players[0]
-        runtime.gameSnapshots.setRuleDecisionSnapshot(
-            gameId = state.id,
-            observerId = player.id,
-            snapshot = RuleDecisionSnapshot(
-                stepId = "mahjongcraft:stale_step",
-                stepIndex = 0,
-                ownInputSpec = RuleDecisionInputSpec.Confirmation,
-                ownSubmission = null,
-            ),
-        )
 
         runtime.restore(runtime.snapshotWith(state))
 
-        assertNull(runtime.gameSnapshots.getRuleDecisionSnapshot(state.id, player.id))
+        state.players.forEach { player -> assertNull(runtime.seatedView(state.id, player.id).ruleDecision) }
     }
 
     /**
-     * 經 NBT 恢復後，每位玩家的快照只應公開自己的手牌。其他人的立牌與未摸到的牌山必須維持隱藏。
+     * 經 NBT 恢復後，每位玩家的畫面只公開自己的手牌。其他人的立牌與未摸到的牌山維持隱藏。
      *
-     * 隱藏的牌在快照中保留 Uuid 但不帶牌面（`tile` 為 null），呈現層才能沿用同一個 entity 顯示成蓋牌。
+     * 隱藏的牌在畫面中保留 Uuid 但不帶牌面（`tile` 為 null），呈現層才能沿用同一個 entity 顯示成蓋牌。
      */
     @Test
-    fun `restored snapshots keep other hands and the wall concealed`() = runTest {
+    fun `restored views keep other hands and the wall concealed`() = runTest {
         val runtime = RuntimeFixture()
         val state = runtime.createGame()
         val observer = state.players[0]
@@ -384,7 +425,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         runtime.restore(runtime.snapshotWith(state))
 
-        val snapshot = assertNotNull(runtime.gameSnapshots.getSnapshot(state.id, observer.id))
+        val snapshot = runtime.seatedView(state.id, observer.id).game
         val ownHand = snapshot.players.single { it.id == observer.id }.hand
         val opponentHand = snapshot.players.single { it.id == opponent.id }.hand
 
@@ -467,8 +508,12 @@ class AuthoritativeStateRecoveryIntegrationTest {
      * 建立跨 persistence 與 server session 邊界的全新 runtime。
      *
      * @param clock 計時器使用的單調時間來源。
+     * @param busyGate 重新排定決策時查詢的呈現狀態。
      */
-    private class RuntimeFixture(clock: MonotonicClock = MonotonicClockImpl()) {
+    private class RuntimeFixture(
+        clock: MonotonicClock = MonotonicClockImpl(),
+        busyGate: GamePresentationBusyGate = FakeGamePresentationBusyGate(),
+    ) {
         /** 內建 persistence codec。 */
         private val codec = AuthoritativeStatePersistenceCodec(
             registries = bundledPersistenceRegistries(),
@@ -488,21 +533,8 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** 恢復後使用的 Game repository。 */
         val gameRepository = componentValidatedGameRepository(store)
 
-        /** 恢復後使用的 Room snapshot repository。 */
-        val roomSnapshots = RoomSnapshotRepositoryImpl()
-
-        /** 恢復後使用的 Game snapshot repository。 */
-        val gameSnapshots = GameSnapshotRepositoryImpl()
-
         /** 恢復後使用的 membership repository。 */
         val memberships = PlayerMembershipRepositoryImpl()
-
-        /** 遊戲 snapshot 同步服務。 */
-        private val snapshotSynchronizer = GameSnapshotSynchronizer(
-            gameRepository = gameRepository,
-            snapshotRepository = gameSnapshots,
-            visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-        )
 
         /** 恢復後的 timer manager。 */
         val timerManager = GameDecisionTimerManager(
@@ -519,24 +551,78 @@ class AuthoritativeStateRecoveryIntegrationTest {
          */
         suspend fun snapshot(): AuthoritativeStateSnapshot = store.snapshot()
 
+        /** 重新排定決策後同步場地的出口，測試可在同步時觀察還原到一半的狀態。 */
+        val venueSync = RecordingObserverVenueSynchronizer()
+
         /** 衍生 session 狀態恢復服務。 */
         private val restorer = ServerSessionStateRestorer(
-            roomSnapshots = roomSnapshots,
-            gameSnapshots = gameSnapshots,
             memberships = memberships,
-            gameVisibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             decisionTimerManager = timerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
-                busyGate = FakeGamePresentationBusyGate(),
+                busyGate = busyGate,
                 timerManager = timerManager,
-                synchronizationService = DecisionTimerSynchronizationService(
-                    timerManager = timerManager,
-                    gameRepository = gameRepository,
-                    publisher = FakeDecisionTimerUpdatePublisher(),
-                ),
+                synchronizer = venueSync,
             ),
+        )
+
+        /** 讀不到資料時回報的麻將資料狀態。 */
+        val dataStatus = MahjongDataStatus()
+
+        /** 以正式還原與清除流程接上保存容器的持久化。 */
+        val persistence = AuthoritativeStatePersistence(
+            codec = codec,
+            store = store,
+            stateRestorer = restorer,
+            stateCleaner = ServerSessionStateCleaner(
+                authoritativeStateStore = store,
+                membershipRepository = memberships,
+                decisionTimerManager = timerManager,
+                offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
+            ),
+            characterRegistry = testCharacterRegistry(),
+            dataStatus = dataStatus,
+        )
+
+        /**
+         * 建立保存 [source] 的保存容器，模擬世界存檔中的原檔。
+         *
+         * @param source 存檔內容。
+         * @return 保存容器。
+         */
+        fun savedData(source: AuthoritativeStateSnapshot): MahjongAuthoritativeSavedData = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply { update(source) }
+
+        /**
+         * 確認權威狀態是否拒絕寫入。
+         *
+         * @return 寫入被拒絕時為 true。
+         */
+        suspend fun rejectsWrites(): Boolean = try {
+            store.update { state -> AuthoritativeStateUpdate(state, Unit) }
+            false
+        } catch (_: AuthoritativeStateUnavailableException) {
+            true
+        }
+
+        /** 正式的牌面裁切政策。 */
+        private val visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+
+        /** 正式的觀察者畫面投影，投影失敗直接讓測試失敗。 */
+        private val observerViews = DefaultObserverViewProjector(
+            visibilityPolicy = visibilityPolicy,
+            handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(moduleRegistry = moduleRegistry, visibilityPolicy = visibilityPolicy),
             moduleRegistry = moduleRegistry,
             failurePolicy = ExtensionFailurePolicy.Default,
+            failureListener = { _, _, failure -> throw failure },
+        )
+
+        /** 以入座身分投影恢復後的 [gameId]，回傳 [observerId] 看到的對局畫面。 */
+        suspend fun seatedView(gameId: Uuid, observerId: Uuid): ObserverBase.Game = assertIs<ObserverBase.Game>(
+            value = observerViews.project(
+                venue = checkNotNull(gameRepository.getGame(gameId)),
+                gameRevision = 1L,
+                observerId = observerId,
+                role = ObserverRole.SEATED,
+            ).base,
         )
 
         /** AI 決策解析器。 */
@@ -621,8 +707,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
         suspend fun drawTile(gameId: Uuid, playerId: Uuid): Outcome<Unit, *> = DrawTileUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )(gameId, playerId)
@@ -637,9 +721,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         suspend fun respondToDiscard(gameId: Uuid, playerId: Uuid): Outcome<Unit, *> = RespondToDiscardUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = HandSortPreferenceStore(),
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -666,8 +748,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
         suspend fun respondToRobbing(gameId: Uuid, playerId: Uuid): Outcome<Unit, *> = RespondToRobbingUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = FakeGameEventPublisher(),
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),

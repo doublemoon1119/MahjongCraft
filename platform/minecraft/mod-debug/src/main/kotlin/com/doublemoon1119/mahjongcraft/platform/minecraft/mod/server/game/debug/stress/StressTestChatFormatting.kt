@@ -462,7 +462,6 @@ private val STRESS_FALLBACKS: Map<String, String> = mapOf(
     StressDebugKeys.STEP_BREAKDOWN to "Step breakdown (avg / max)",
     StressDebugKeys.STEP_STAGE_AI_CONTEXT to "AI view",
     StressDebugKeys.STEP_STAGE_RULES_AND_STATE to "Rules and state",
-    StressDebugKeys.STEP_STAGE_SNAPSHOT_SYNC to "Snapshot sync",
     StressDebugKeys.STEP_STAGE_AI_DECISION to "AI thinking (background)",
     StressDebugKeys.HISTORY_RECORDING to "History recording per tick (avg / max)",
     StressDebugKeys.AI_LATENCY to "AI decision delay incl. queueing (avg / p95 / p99 / max)",
@@ -513,7 +512,6 @@ private val StressStepStage.translationKey: String
     get() = when (this) {
         StressStepStage.AI_CONTEXT -> StressDebugKeys.STEP_STAGE_AI_CONTEXT
         StressStepStage.RULES_AND_STATE -> StressDebugKeys.STEP_STAGE_RULES_AND_STATE
-        StressStepStage.SNAPSHOT_SYNC -> StressDebugKeys.STEP_STAGE_SNAPSHOT_SYNC
         StressStepStage.AI_DECISION -> StressDebugKeys.STEP_STAGE_AI_DECISION
     }
 

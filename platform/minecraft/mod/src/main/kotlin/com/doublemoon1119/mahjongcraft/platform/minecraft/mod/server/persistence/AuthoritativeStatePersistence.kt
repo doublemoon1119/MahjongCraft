@@ -41,22 +41,28 @@ class AuthoritativeStatePersistence(
     private var savedData: MahjongAuthoritativeSavedData? = null
 
     /**
-     * 載入 [server] 所屬世界的權威狀態，並開始轉送後續 dirty snapshot。
+     * 讀取 [server] 所屬世界的保存容器。
      *
      * @param server 要載入權威狀態的 Minecraft 伺服器。
+     * @return 這個世界的保存容器。世界還沒有麻將資料時為新的空容器。
      */
-    suspend fun attach(server: MinecraftServer) {
+    private fun loadSavedData(server: MinecraftServer): MahjongAuthoritativeSavedData = loadSavedDataStrict(
+        server = server,
+        key = MahjongAuthoritativeSavedData.STORAGE_KEY,
+        decode = { nbt -> MahjongAuthoritativeSavedData.fromNbt(nbt, codec, characterRegistry) },
+        create = { MahjongAuthoritativeSavedData.create(codec, characterRegistry) },
+    )
+
+    /**
+     * 載入權威狀態，並開始轉送後續 dirty snapshot。
+     *
+     * @param load 讀取這次 session 的保存容器。失敗不可轉成空狀態。
+     */
+    private suspend fun attach(load: () -> MahjongAuthoritativeSavedData) {
         check(savedData == null) { "Authoritative persistence is already attached to a server session" }
         try {
             val state = attachPersistenceState(
-                load = {
-                    loadSavedDataStrict(
-                        server = server,
-                        key = MahjongAuthoritativeSavedData.STORAGE_KEY,
-                        decode = { nbt -> MahjongAuthoritativeSavedData.fromNbt(nbt, codec, characterRegistry) },
-                        create = { MahjongAuthoritativeSavedData.create(codec, characterRegistry) },
-                    )
-                },
+                load = load,
                 initialize = { state ->
                     store.load(state.snapshot)
                     val restoreResult = stateRestorer.restore(state.snapshot)
@@ -67,21 +73,6 @@ class AuthoritativeStatePersistence(
                             conflict.venueIds,
                         )
                     }
-                    restoreResult.snapshotFailures.forEach { failure ->
-                        logger.warn(
-                            "Restored conservative snapshots after rule projection failed gameId={} rule={}; authoritative data was not changed",
-                            failure.gameId,
-                            failure.ruleModuleId,
-                            failure.cause,
-                        )
-                    }
-                    restoreResult.scheduleFailures.forEach { failure ->
-                        logger.error(
-                            "Could not reschedule decisions for restored game gameId={}; it may wait for a player action to continue",
-                            failure.gameId,
-                            failure.cause,
-                        )
-                    }
                     store.setDirtyListener(state::update)
                     logger.debug(
                         "Attached authoritative persistence with {} room(s), {} game(s), and {} membership conflict(s)",
@@ -89,7 +80,7 @@ class AuthoritativeStatePersistence(
                         state.snapshot.games.size,
                         restoreResult.membershipConflicts.size,
                     )
-                    // 完整還原與診斷成功後才將合法的還原調整交給世界保存容器。
+                    // 完整還原成功後才將合法的還原調整交給世界保存容器。
                     if (store.isDirty()) state.update(store.snapshot())
                 },
                 cleanupFailedAttach = {
@@ -193,11 +184,19 @@ class AuthoritativeStatePersistence(
      * @param server 要載入權威狀態的 Minecraft 伺服器。
      * @return 成功接上時為 true。無法讀取、已停用麻將功能時為 false。
      */
-    suspend fun attachOrDisable(server: MinecraftServer): Boolean {
+    suspend fun attachOrDisable(server: MinecraftServer): Boolean = attachOrDisable { loadSavedData(server) }
+
+    /**
+     * 以 [load] 讀取保存容器並載入權威狀態，無法讀取或還原時停用本次 session 的麻將功能。
+     *
+     * @param load 讀取這次 session 的保存容器。
+     * @return 成功接上時為 true。無法讀取、已停用麻將功能時為 false。
+     */
+    internal suspend fun attachOrDisable(load: () -> MahjongAuthoritativeSavedData): Boolean {
         // 已經接上是收尾流程的錯誤，不是存檔讀不到，不回報成資料問題。
         check(savedData == null) { "Authoritative persistence is already attached to a server session" }
         return attachAuthoritativeStateOrDisable(
-            attach = { attach(server) },
+            attach = { attach(load) },
             markUnavailable = store::markUnavailable,
             report = { problem ->
                 logger.warn("Mahjong features are disabled for this session; {} was left unchanged", problem.file)

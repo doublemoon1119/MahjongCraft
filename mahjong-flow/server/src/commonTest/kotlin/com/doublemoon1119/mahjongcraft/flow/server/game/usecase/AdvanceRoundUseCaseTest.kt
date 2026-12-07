@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
@@ -17,15 +18,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandCompletionMark
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.config.GameLength
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -41,11 +41,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
@@ -88,15 +85,28 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 組成換局用例與同步、事件發布替身的測試環境。
+     * 一次終局公告與公告當下的狀態。
+     *
+     * @property venueId 公告的場地。
+     * @property matchId 公告的場次。
+     * @property matchResult 公告當下權威對局保存的終局結果。
+     * @property settlementPublished 公告當下是否已排定終局演出。
+     */
+    private data class Announcement(
+        val venueId: Uuid,
+        val matchId: Uuid,
+        val matchResult: MatchResult?,
+        val settlementPublished: Boolean,
+    )
+
+    /**
+     * 組成換局用例與同步、呈現替身的測試環境。
      *
      * @property gameRepo 保存測試對局的權威倉庫。
      * @property moduleRegistry 內建規則模組註冊中心。
-     * @property snapshotRepo 保存觀察者快照的替身。
-     * @property snapshotSynchronizer 依可見性政策產生同步快照的元件。
      * @property handSortPreferenceStore 玩家手牌排序偏好。
-     * @property eventPublisher 記錄流程事件的替身。
      * @property presentationPublisher 記錄呈現要求的替身。
+     * @property announcements 依序記錄的終局公告。
      * @property useCase 受測換局用例。
      * @param absenceSettings 無人操作時結束對局的設定。
      * @param resolverRegistry 規則提供的局前選擇流程。
@@ -109,18 +119,23 @@ class AdvanceRoundUseCaseTest {
     ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
+        val announcements = mutableListOf<Announcement>()
+        private val matchResultAnnouncer = MatchResultAnnouncer { venueId, matchId ->
+            announcements += Announcement(
+                venueId = venueId,
+                matchId = matchId,
+                matchResult = gameRepo.getGame(venueId)?.matchResult,
+                settlementPublished = presentationPublisher.getPublishedMatchSettlement(venueId) != null,
+            )
+        }
         val useCase = AdvanceRoundUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
+            matchResultAnnouncer = matchResultAnnouncer,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = resolverRegistry,
             abortGameHandler = abortGameHandler,
@@ -362,9 +377,6 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 驗證下一局的牌山由對局種子與下一局的局序號衍生，讓每一局都使用不同的亂數。
-     */
-    /**
      * 建立一局已結算、下一局繼續的對局。
      *
      * @param fixtures 測試環境。
@@ -438,13 +450,27 @@ class AdvanceRoundUseCaseTest {
         )
     }
 
+    /** 下一局的牌牆、擲骰與發牌呈現都帶寫入的新局所屬的開局世代。 */
+    @Test
+    fun `the next round presents the opening generation of the written round`() = runTest {
+        val fixtures = Fixtures()
+        completedRoundThatContinues(fixtures)
+        fixtures.gameRepo.setGame(checkNotNull(fixtures.gameRepo.getGame(gameId)).copy(openingGeneration = 5L))
+
+        fixtures.advance(gameId)
+
+        val openings = fixtures.presentationPublisher.getPresentedOpenings(gameId)
+        assertTrue(openings.any { it.operation == "publishInitialDeal" })
+        assertEquals(setOf(5L), openings.mapTo(mutableSetOf()) { it.openingGeneration })
+    }
+
     /** 同一桌之前的局已經發過牌：這次開窗違反契約、沒有發新的牌就釋放預備時，不記成發牌之後才釋放。 */
     @Test
     fun `an earlier deal does not count as dealt for a later reservation`() = runTest {
         val fixtures = Fixtures(resolverRegistry = singleResolverRegistry(RoundStartUntimedResolver))
         completedRoundThatContinues(fixtures)
         val earlier = checkNotNull(fixtures.gameRepo.getGame(gameId))
-        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier.matchId, earlier.tableState, emptyMap(), emptyList(), emptyList())
+        fixtures.presentationPublisher.publishInitialDeal(gameId, earlier.matchId, earlier.openingGeneration, earlier.tableState, emptyMap(), emptyList(), emptyList())
 
         fixtures.advance(gameId)
 
@@ -465,6 +491,9 @@ class AdvanceRoundUseCaseTest {
         assertIs<GameError.GameNotFound>((result as Outcome.Error).error)
     }
 
+    /**
+     * 驗證下一局的牌山由對局種子與下一局的局序號衍生，讓每一局都使用不同的亂數。
+     */
     @Test
     fun `test advance round deals the next round from the match seed`() = runTest {
         val fixtures = Fixtures()
@@ -615,6 +644,15 @@ class AdvanceRoundUseCaseTest {
         val completed = fixtures.gameRepo.historyDrafts.mapNotNull { it.fact as? HistoryFact.MatchCompleted }.single()
         assertEquals(mapOf(dealer.id to 1, p2.id to 2, p3.id to 3, p4.id to 4), completed.finalRanksByPlayerId)
         assertEquals(matchSettlement.players.associate { it.playerId to it.finalRank }, completed.finalRanksByPlayerId)
+        // 終局結果在提交時固定，公告在終局演出之前，名次與牌譜相同。
+        val announcement = fixtures.announcements.single()
+        assertEquals(gameId, announcement.venueId)
+        assertEquals(matchId, announcement.matchId)
+        val matchResult = assertNotNull(announcement.matchResult)
+        assertEquals(matchId, matchResult.matchId)
+        assertEquals(completed.finalRanksByPlayerId, matchResult.players.associate { it.playerId to it.rank })
+        assertEquals(listOf(1, 2, 3, 4), matchResult.players.map { it.rank })
+        assertEquals(false, announcement.settlementPublished)
         assertEquals(
             expected = table,
             actual = advanceResult.tableState,
@@ -1039,11 +1077,10 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 驗證開新的一局後，兩名已登記玩家的快照皆同步更新，且皆收到 [GameAction.RoundStarted] 事件通知，
-     * 且平台收到一次規則狀態更新通知。
+     * 驗證開新的一局後，平台收到新一局的配牌演出。
      */
     @Test
-    fun `test advance round syncs snapshot and notifies all players`() = runTest {
+    fun `test advance round publishes the deal`() = runTest {
         val fixtures = Fixtures()
         val dealerId = Uuid.random()
         val dealer = FakeMahjongPlayerFactory.create(Wind.EAST, id = dealerId)
@@ -1054,21 +1091,16 @@ class AdvanceRoundUseCaseTest {
         val table = FakeTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
-            // 用 East（4 局）而非預設的 OneGame——這裡要驗證的是「開下一局後的快照/事件同步」，
-            // 用 OneGame 會讓這局直接結束對局，走進完全不同（也不會有 RoundStarted）的分支。
+            // 用 East（4 局）而非預設的 OneGame——這裡要驗證的是「開下一局後的配牌演出」，
+            // 用 OneGame 會讓這局直接結束對局，走進完全不同（也不會開新局）的分支。
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
         )
         fixtures.setCompletedState(table)
-        fixtures.snapshotRepo.setSnapshot(dealerId, table.toSnapshot(setOf(dealerId)))
-        fixtures.snapshotRepo.setSnapshot(p2.id, table.toSnapshot(setOf(p2.id)))
 
         fixtures.advance(gameId)
 
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, dealerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, p2.id))
-        assertTrue(GameAction.RoundStarted in fixtures.eventPublisher.getNotifiedActions(gameId, dealerId, dealerId))
-        assertTrue(GameAction.RoundStarted in fixtures.eventPublisher.getNotifiedActions(gameId, p2.id, dealerId))
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(gameId))
+        assertTrue(fixtures.announcements.isEmpty())
     }
 
     /**

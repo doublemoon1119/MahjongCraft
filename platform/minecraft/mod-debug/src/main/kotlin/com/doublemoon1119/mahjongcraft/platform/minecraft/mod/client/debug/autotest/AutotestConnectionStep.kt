@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
 import net.minecraft.core.BlockPos
@@ -198,7 +199,41 @@ internal object AutotestConnectionStep : AutotestStep {
         val restored = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
         if (!context.check("The server answers the table break by sending the table back", restored)) return
         val tableKept = context.onServer { server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(TABLE).block).toString() == TABLE_ITEM }
-        context.check("Breaking a table with room $tableId is refused and the table stays", tableKept)
+        if (!context.check("Breaking a table with room $tableId is refused and the table stays", tableKept)) return
+        breakEmptyTable(context, tableId, ::decisionAt)
+    }
+
+    /**
+     * 離開房間讓桌子變空，打開它的房間畫面後破壞它：伺服器允許並移除桌子，客戶端關閉這張桌子的房間畫面並忘記它。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 桌子 ID。
+     * @param decisionAt 伺服器對本機玩家在指定位置的破壞判斷；還沒判斷時為 null。
+     */
+    private suspend fun breakEmptyTable(context: AutotestContext, tableId: Uuid, decisionAt: (BlockPos) -> Boolean?) {
+        val client = context.client
+        val player = checkNotNull(client.player)
+        val koin = GlobalContext.get()
+        val states = koin.get<ClientMahjongStateStore>()
+        MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Leave(tableId.toString()))
+        val dissolved = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> tableId !in AutotestWorldServices.services(server).authoritativeStore.state.value.rooms } }
+        if (!context.check("Leaving as the only player dissolves the room", dissolved)) return
+        client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
+        val opened = context.waitUntil(SYNC_TIMEOUT) {
+            (client.screen as? RoomScreen)?.tableId == tableId && states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.VACANT
+        }
+        if (!context.check("Right-clicking the empty table opens its room screen", opened)) return
+        val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS
+        if (!context.check("The break cooldown passed again", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).gameTime > cooledAt })) return
+        if (!context.check("The empty table's room screen is still open before breaking", (client.screen as? RoomScreen)?.tableId == tableId)) return
+        val refusedBefore = decisionAt(TABLE)
+        if (!context.check("Breaking the empty table is sent", client.gameMode?.startDestroyBlock(TABLE, Direction.UP) == true)) return
+        val allowed = context.waitUntil(SYNC_TIMEOUT) { decisionAt(TABLE) == true }
+        if (!context.check("The server allows breaking an empty table", allowed, "earlier decision $refusedBefore")) return
+        val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getBlockState(TABLE).isAir } }
+        if (!context.check("Breaking an empty table removes it", removed)) return
+        if (!context.check("The removed table closes its room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen !is RoomScreen })) return
+        context.check("The client forgets the removed table", context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId) == null })
     }
 
     /** 創造模式兩次破壞之間的冷卻 tick 數。 */

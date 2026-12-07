@@ -4,6 +4,7 @@
   "package": "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ChatComponentMixin",
     "KeyboardHandlerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",

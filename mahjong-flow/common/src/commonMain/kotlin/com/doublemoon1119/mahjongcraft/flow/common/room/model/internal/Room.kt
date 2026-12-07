@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.room.model.internal
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import kotlin.uuid.Uuid
 /**
@@ -16,6 +17,8 @@ import kotlin.uuid.Uuid
  * @property readyPlayerIds 已標記為「準備完成」的玩家 Uuid（房主不計入此集合），不會重複。
  * @property aiPlayerStrategyKeys 由房主新增的 AI 玩家 Uuid 對應到其 AI 策略登記 key 的映射。
  * @property admission 此房間生命週期內的加入限制與穩定來源。
+ * @property lastMatchId 這個場地最近一場對局。回房與中止建房時帶入原對局的場次，新建房間為 null。
+ * @property lastMatchResult 最近一場正常結束的結果，只給原場的真人參與者。中止建房與讀檔後為 null。
  */
 data class Room(
     val id: Uuid,
@@ -25,7 +28,13 @@ data class Room(
     val readyPlayerIds: List<Uuid> = emptyList(),
     val aiPlayerStrategyKeys: Map<Uuid, String> = emptyMap(),
     val admission: RoomAdmissionState = RoomAdmissionState(),
+    val lastMatchId: Uuid? = null,
+    val lastMatchResult: MatchResult? = null,
 ) {
+    init {
+        require(lastMatchResult == null || lastMatchResult.matchId == lastMatchId) { "The last match result must belong to the last match" }
+    }
+
     /** 依規則配置換算出的合法玩家人數區間。 */
     private val allowedRange: IntRange get() = gameConfig.ruleConfig.minPlayers..gameConfig.ruleConfig.maxPlayers
 

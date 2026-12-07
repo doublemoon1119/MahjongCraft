@@ -64,16 +64,15 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
@@ -143,16 +142,12 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.WinPresentationSegment
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
@@ -212,12 +207,9 @@ class GameFlowCoordinatorTest {
      * @param aiSnapshotFailure AI 擷取的可見性投影丟出的失敗。為 null 時照常投影。
      * @property gameRepo 保存測試對局與已提交事實的資料倉庫。
      * @property moduleRegistry 內建規則註冊中心。
-     * @property snapshotRepo 記錄同步快照的倉庫。
-     * @property snapshotSynchronizer 依觀看政策同步快照的元件。
      * @property handSortPreferenceStore 玩家手牌排序偏好的記憶體儲存。
      * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局解析器註冊中心。
      * @property winSettlementDetailResolverRegistry 和牌明細解析器註冊中心。
-     * @property eventPublisher 記錄流程事件的發布替身。
      * @property presentationPublisher 記錄呈現要求的發布替身。
      * @property winPresentationHandoff 暫存待發布和牌要求的元件。
      * @property presentationBusyGate 可控制忙碌狀態的呈現替身。
@@ -229,6 +221,7 @@ class GameFlowCoordinatorTest {
      * @property aiTurnDriver 解析下一個 AI 命令的元件。
      * @property clock 可手動設定時間的測試時鐘。
      * @property decisionTimerManager 管理決策剩餘時間的元件。
+     * @property venueSynchronizer 記下決策計時校正後場地同步請求的同步服務。
      * @property decisionAvailabilityService 依呈現與在線狀態暫停或恢復決策計時的元件。
      * @property coordinator 受測流程協調器。
      */
@@ -282,8 +275,6 @@ class GameFlowCoordinatorTest {
                 )
             }
         }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
             BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
@@ -293,7 +284,6 @@ class GameFlowCoordinatorTest {
             BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val presentationBusyGate = FakeGamePresentationBusyGate()
@@ -306,44 +296,36 @@ class GameFlowCoordinatorTest {
             context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
             declareTsumoUseCase = DeclareTsumoUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             respondToDiscardUseCase = RespondToDiscardUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
-                eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -354,21 +336,18 @@ class GameFlowCoordinatorTest {
             respondToRobbingUseCase = RespondToRobbingUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher),
+            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry),
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = ruleDecisionResolvers,
-                snapshotSynchronizer = snapshotSynchronizer,
                 presentationPublisher = presentationPublisher,
                 winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry),
                 handSortPreferenceStore = handSortPreferenceStore,
@@ -406,14 +385,11 @@ class GameFlowCoordinatorTest {
             timerFactory = PlayerDecisionTimerFactory(clock),
             clock = clock,
         )
+        val venueSynchronizer = RecordingObserverVenueSynchronizer()
         val decisionAvailabilityService = GameDecisionAvailabilityService(
             busyGate = busyGate ?: presentationBusyGate,
             timerManager = decisionTimerManager,
-            synchronizationService = DecisionTimerSynchronizationService(
-                timerManager = decisionTimerManager,
-                gameRepository = gameRepo,
-                publisher = FakeDecisionTimerUpdatePublisher(),
-            ),
+            synchronizer = venueSynchronizer,
             offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
         )
         var abortReason: String? = null
@@ -440,7 +416,6 @@ class GameFlowCoordinatorTest {
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             resolverRegistry = ruleDecisionResolvers,
-            snapshotSynchronizer = snapshotSynchronizer,
             abortGameHandler = abortGameHandler,
         )
         val roundConclusionClaims = RoundConclusionClaims()
@@ -455,8 +430,6 @@ class GameFlowCoordinatorTest {
                 declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    eventPublisher = eventPublisher,
                     abortGameHandler = abortGameHandler,
                     failurePolicy = failurePolicy,
                 ),
@@ -464,7 +437,6 @@ class GameFlowCoordinatorTest {
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
                     resolverRegistry = postReactionResolvers,
-                    snapshotSynchronizer = snapshotSynchronizer,
                     winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                     abortGameHandler = abortGameHandler,
                     failurePolicy = failurePolicy,
@@ -474,7 +446,6 @@ class GameFlowCoordinatorTest {
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
                     resolverRegistry = ruleDecisionResolvers,
-                    snapshotSynchronizer = snapshotSynchronizer,
                     abortGameHandler = abortGameHandler,
                     failurePolicy = ExtensionFailurePolicy.Default,
                 ),
@@ -483,12 +454,10 @@ class GameFlowCoordinatorTest {
                     moduleRegistry = moduleRegistry,
                     resolution = winRoundContinuationResolverRegistry,
                     ruleDecisionResolverRegistry = ruleDecisionResolvers,
-                    snapshotSynchronizer = snapshotSynchronizer,
                     abortGameHandler = abortGameHandler,
                 ),
                 endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(
                     gameRepository = gameRepo,
-                    snapshotSynchronizer = snapshotSynchronizer,
                     timerManager = decisionTimerManager,
                 ),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
@@ -500,10 +469,9 @@ class GameFlowCoordinatorTest {
             advanceRoundUseCase = AdvanceRoundUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
-                eventPublisher = eventPublisher,
                 presentationPublisher = presentationPublisher,
+                matchResultAnnouncer = MatchResultAnnouncer.NONE,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 resolverRegistry = ruleDecisionResolvers,
                 abortGameHandler = abortGameHandler,
@@ -516,8 +484,6 @@ class GameFlowCoordinatorTest {
             // 共用真正 AuthoritativeStateStore 的 Fixtures 寫法。
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = AuthoritativeStateStore(),
-                roomSnapshotRepository = FakeRoomSnapshotRepository(),
-                eventPublisher = FakeRoomEventPublisher(),
                 presentationPublisher = presentationPublisher,
                 diagnostics = GameFailureDiagnosticsReporter.NONE,
                 failurePolicy = ExtensionFailurePolicy.Default,
@@ -539,7 +505,6 @@ class GameFlowCoordinatorTest {
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
                 resolverRegistry = ruleDecisionResolvers,
-                snapshotSynchronizer = snapshotSynchronizer,
                 presentationPublisher = presentationPublisher,
                 winPresentationStager = RuleDecisionWinPresentationStager(winPresentationHandoff, winSettlementDetailResolverRegistry),
                 handSortPreferenceStore = handSortPreferenceStore,
@@ -3409,7 +3374,7 @@ class GameFlowCoordinatorTest {
     }
 
     /**
-     * 最後一次進展之後同一步還有自己的純校正（命令之後讀取時寫入）時，上限中止以校正之後的鏈尾為依據，
+     * 最後一次進展之後同一步還有自己的純校正（命令之後同步場地時寫入）時，上限中止以校正之後的鏈尾為依據，
      * 診斷附最後一次進展的決策修訂。
      */
     @Test
@@ -3423,17 +3388,17 @@ class GameFlowCoordinatorTest {
             }
         }
         val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
-        fixtures.gameRepo.afterGetGame = {
+        fixtures.venueSynchronizer.onSynchronize = {
             val current = fixtures.gameRepo.peekGame(gameId)
             if (currentCoroutineContext()[ExpectedGameScope] == null && current != null && current.decisionRevision > seeded.decisionRevision) {
-                fixtures.gameRepo.afterGetGame = null
+                fixtures.venueSynchronizer.onSynchronize = null
                 fixtures.gameRepo.updateGame(gameId) { game -> game!!.copy(offlinePauseElapsed = game.offlinePauseElapsed + 1.seconds) to Unit }
             }
         }
 
         fixtures.coordinator.driveAutomatedPlayers(gameId, maxAutomatedSteps = 1)
 
-        assertNull(fixtures.gameRepo.afterGetGame, "The correction should have been written after the command.")
+        assertNull(fixtures.venueSynchronizer.onSynchronize, "The correction should have been written after the command.")
         assertEquals(GameAbortReasonIds.AUTOMATIC_DECISION_FAILED, fixtures.abortReason)
         val aborted = assertNotNull(fixtures.abortedGame)
         assertEquals(assertNotNull(gameBeforeAbort), aborted)
@@ -7922,8 +7887,8 @@ class GameFlowCoordinatorTest {
 
     /** 測試使用的策略識別碼與固定訊息。 */
     private companion object {
-        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、計時校正、計時送出後的換場確認、校正後與恢復流程各一次。 */
-        const val READS_BEFORE_RESUME = 6
+        /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、校正後與恢復流程各一次。 */
+        const val READS_BEFORE_RESUME = 4
 
         /** [WinBeforeDrawResolver] 成立的和牌點數。 */
         const val WIN_BEFORE_DRAW_POINTS = 8

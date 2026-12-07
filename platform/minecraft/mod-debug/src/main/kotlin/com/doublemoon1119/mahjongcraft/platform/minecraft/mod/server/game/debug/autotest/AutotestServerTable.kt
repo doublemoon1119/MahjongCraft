@@ -141,6 +141,7 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
                 request = AutomaticControlUpdateRequestDto(
                     requestId = "autotest-${Uuid.random()}",
                     gameId = game.id.toString(),
+                    matchId = game.matchId.toString(),
                     expectedRevision = game.automaticControlRevision,
                     enabledControlIds = AUTOMATIC_CONTROLS,
                 ),

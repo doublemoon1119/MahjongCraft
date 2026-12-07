@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.LeaveReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.flow.network.dto.command.GameActionDto
@@ -17,19 +15,17 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameSnapshotSyncPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomSnapshotSyncPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdateEventDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdatePayloadDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.decodeHistoryRuleSettingsResponse
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.encode
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.JoinReasonDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.LeaveReasonDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
@@ -95,6 +91,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -380,83 +379,10 @@ class DtoRoundTripTest {
     }
 
     @Test
-    fun `test JoinReason and LeaveReason round-trip`() {
-        listOf(JoinReason.Created, JoinReason.Joined).forEach { reason ->
-            val encoded = json.encodeToString(JoinReasonDto.serializer(), reason.toDto())
-            assertEquals(reason, json.decodeFromString(JoinReasonDto.serializer(), encoded).toDomain())
-        }
-        listOf(LeaveReason.Voluntary, LeaveReason.Dissolved, LeaveReason.Kicked).forEach { reason ->
-            val encoded = json.encodeToString(LeaveReasonDto.serializer(), reason.toDto())
-            assertEquals(reason, json.decodeFromString(LeaveReasonDto.serializer(), encoded).toDomain())
-        }
-    }
-
-    @Test
-    fun `test GameUpdatePayload and RoomUpdatePayload round-trip`() {
-        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
-            .toSnapshot(setOf(player.id))
-        val gamePayload = GameUpdatePayloadDto(
-            gameId = Uuid.random().toString(),
-            actorId = player.id.toString(),
-            action = GameAction.Draw.toDto(registries),
-            snapshot = snapshot.toDto(registries),
-            revision = 42L,
-            aiPlayerIds = listOf(Uuid.random().toString()),
-            historyMatchId = Uuid.random().toString(),
-        )
-        val encodedGame = json.encodeToString(GameUpdatePayloadDto.serializer(), gamePayload)
-        assertEquals(gamePayload, json.decodeFromString(GameUpdatePayloadDto.serializer(), encodedGame))
-
-        val roomSnapshot = RoomSnapshot(
-            id = Uuid.random(),
-            hostId = player.id,
-            gameConfig = GameConfig(RiichiRuleConfig()),
-            playerIds = listOf(player.id),
-            readyPlayerIds = emptyList(),
-            aiPlayerIds = emptyList(),
-            canStart = false,
-            isHost = true,
-            isInRoom = true,
-        )
-        val roomPayload = RoomUpdatePayloadDto(
-            roomId = Uuid.random().toString(),
-            event = RoomUpdateEventDto.Join(player.id.toString(), JoinReason.Created.toDto()),
-            snapshot = roomSnapshot.toDto(registries),
-        )
-        val encodedRoom = json.encodeToString(RoomUpdatePayloadDto.serializer(), roomPayload)
-        assertEquals(roomPayload, json.decodeFromString(RoomUpdatePayloadDto.serializer(), encodedRoom))
-        val updatedPayload = roomPayload.copy(event = RoomUpdateEventDto.Updated)
-        val encodedUpdated = json.encodeToString(RoomUpdatePayloadDto.serializer(), updatedPayload)
-        assertEquals(updatedPayload, json.decodeFromString(RoomUpdatePayloadDto.serializer(), encodedUpdated))
-    }
-
-    @Test
-    fun `test explicit room and game snapshot sync payloads round-trip`() {
+    fun `test observer view payloads round-trip for every base`() {
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
         val gameSnapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(setOf(player.id))
-        val gamePayload = GameSnapshotSyncPayloadDto(
-            gameId = gameSnapshot.id.toString(),
-            snapshot = gameSnapshot.toDto(registries),
-            revision = 43L,
-            aiPlayerIds = listOf(Uuid.random().toString()),
-            handReadinessAnalysis = HandReadinessAnalysisDto(
-                ruleModuleId = "mahjongcraft:riichi",
-                waitingTiles = listOf(
-                    element = WaitingTileAvailabilityDto(
-                        tile = TileDto.Numeric(SuitDto.CHARACTER, 1),
-                        remainingCount = 2,
-                        winAvailability = WaitingTileAvailabilityIds.WIN_AVAILABLE,
-                    ),
-                ),
-                statusIndicatorId = "mahjongcraft:riichi/discard_furiten",
-            ),
-            ruleDecision = null,
-        )
-        val encodedGame = json.encodeToString(GameSnapshotSyncPayloadDto.serializer(), gamePayload)
-        assertEquals(gamePayload, json.decodeFromString(GameSnapshotSyncPayloadDto.serializer(), encodedGame))
-
         val roomSnapshot = RoomSnapshot(
             id = Uuid.random(),
             hostId = player.id,
@@ -468,12 +394,97 @@ class DtoRoundTripTest {
             isHost = true,
             isInRoom = true,
         )
-        val roomPayload = RoomSnapshotSyncPayloadDto(
-            roomId = roomSnapshot.id.toString(),
-            snapshot = roomSnapshot.toDto(registries),
+        val bases = listOf(
+            ObserverBaseDto.Hidden,
+            ObserverBaseDto.Vacant,
+            ObserverBaseDto.Room(roomSnapshot.toDto(registries)),
+            ObserverBaseDto.Game(
+                matchId = Uuid.random().toString(),
+                openingGeneration = 2L,
+                revision = 43L,
+                config = GameConfig(RiichiRuleConfig()).toDto(registries),
+                snapshot = gameSnapshot.toDto(registries),
+                aiPlayerIds = listOf(Uuid.random().toString()),
+                ruleDecision = null,
+                handReadinessAnalysis = HandReadinessAnalysisDto(
+                    ruleModuleId = "mahjongcraft:riichi",
+                    waitingTiles = listOf(
+                        element = WaitingTileAvailabilityDto(
+                            tile = TileDto.Numeric(SuitDto.CHARACTER, 1),
+                            remainingCount = 2,
+                            winAvailability = WaitingTileAvailabilityIds.WIN_AVAILABLE,
+                        ),
+                    ),
+                    statusIndicatorId = "mahjongcraft:riichi/discard_furiten",
+                ),
+            ),
         )
-        val encodedRoom = json.encodeToString(RoomSnapshotSyncPayloadDto.serializer(), roomPayload)
-        assertEquals(roomPayload, json.decodeFromString(RoomSnapshotSyncPayloadDto.serializer(), encodedRoom))
+        val automaticControl = ObserverAutomaticControlDto.Active(
+            snapshot = AutomaticControlSnapshotDto(
+                gameId = Uuid.random().toString(),
+                matchId = Uuid.random().toString(),
+                ruleModuleId = "mahjongcraft:riichi",
+                revision = 3L,
+                supportedControlIds = setOf("example:auto_one"),
+                enabledControlIds = setOf("example:auto_one"),
+            ),
+        )
+        val payloads = bases.map { base -> ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = base, automaticControl = ObserverAutomaticControlDto.None) } +
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = null, automaticControl = automaticControl) +
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = ObserverBaseDto.Vacant, automaticControl = null) +
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = null, base = ObserverBaseDto.Removed, automaticControl = null)
+        payloads.forEach { payload ->
+            val encoded = json.encodeToString(ObserverViewPayloadDto.serializer(), payload)
+            assertEquals(payload, json.decodeFromString(ObserverViewPayloadDto.serializer(), encoded))
+        }
+        val epoch = BeginEpochPayloadDto(epoch = 8L)
+        assertEquals(epoch, json.decodeFromString(BeginEpochPayloadDto.serializer(), json.encodeToString(BeginEpochPayloadDto.serializer(), epoch)))
+    }
+
+    /** 場地移除不帶同步輪次與自動操作；一般視圖一定帶同步輪次。違反的內容建構與解碼都會被拒絕。 */
+    @Test
+    fun `observer view epochs follow the removed venue contract`() {
+        val venueId = Uuid.random().toString()
+        val removed = json.decodeFromString(
+            deserializer = ObserverViewPayloadDto.serializer(),
+            string = """{"venueId":"$venueId","epoch":null,"base":{"type":"${ObserverBaseDto.Removed.serializer().descriptor.serialName}"},"automaticControl":null}""",
+        )
+
+        assertEquals(ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Removed, automaticControl = null), removed)
+        assertFailsWith<IllegalArgumentException> { ObserverViewPayloadDto(venueId, epoch = 1L, base = ObserverBaseDto.Removed, automaticControl = null) }
+        assertFailsWith<IllegalArgumentException> {
+            ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Removed, automaticControl = ObserverAutomaticControlDto.None)
+        }
+        assertFailsWith<IllegalArgumentException> { ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Vacant, automaticControl = null) }
+        assertFailsWith<IllegalArgumentException> { ObserverViewPayloadDto(venueId, epoch = null, base = null, automaticControl = ObserverAutomaticControlDto.None) }
+        assertFailsWith<IllegalArgumentException> {
+            json.decodeFromString(ObserverViewPayloadDto.serializer(), """{"venueId":"$venueId","epoch":null,"base":null,"automaticControl":null}""")
+        }
+    }
+
+    /** 送出的場地移除明確寫出值為 `null` 的同步輪次；缺少輪次欄位或輪次與自動操作組合不合法的內容解碼時都被拒絕。 */
+    @Test
+    fun `observer view epoch is always written and required on decode`() {
+        val venueId = Uuid.random().toString()
+        val removedType = ObserverBaseDto.Removed.serializer().descriptor.serialName
+        val vacantType = ObserverBaseDto.Vacant.serializer().descriptor.serialName
+        val encoded = json.encodeToString(
+            serializer = ObserverViewPayloadDto.serializer(),
+            value = ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Removed, automaticControl = null),
+        )
+
+        val fields = Json.parseToJsonElement(encoded).jsonObject
+        assertEquals(JsonNull, fields["epoch"])
+        assertEquals(JsonNull, fields["automaticControl"])
+        listOf(
+            """{"venueId":"$venueId","base":{"type":"$removedType"},"automaticControl":null}""",
+            """{"venueId":"$venueId","base":{"type":"$vacantType"},"automaticControl":null}""",
+            """{"venueId":"$venueId","epoch":3,"base":{"type":"$removedType"},"automaticControl":null}""",
+            """{"venueId":"$venueId","epoch":null,"base":{"type":"$removedType"},"automaticControl":{"type":"${ObserverAutomaticControlDto.None.serializer().descriptor.serialName}"}}""",
+            """{"venueId":"$venueId","epoch":null,"base":{"type":"$vacantType"},"automaticControl":null}""",
+        ).forEach { string ->
+            assertFailsWith<IllegalArgumentException>(message = string) { json.decodeFromString(ObserverViewPayloadDto.serializer(), string) }
+        }
     }
 
     @Test

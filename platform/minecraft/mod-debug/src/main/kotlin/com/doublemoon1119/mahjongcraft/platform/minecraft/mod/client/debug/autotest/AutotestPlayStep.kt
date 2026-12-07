@@ -15,6 +15,7 @@ import kotlin.uuid.toKotlinUuid
  * 替本機玩家開啟自動操作，讓這一局在沒有人操作的情況下打到結束，截圖並檢查摸打牌的聲音。
  *
  * - 需要前面步驟開好的牌局。
+ * - 在座玩家的自動操作狀態隨觀察者視圖送達，開啟前先確認已收到。
  * - 四家都自動操作時，每一局一定以和牌或流局結束。
  */
 internal object AutotestPlayStep : AutotestStep {
@@ -25,13 +26,7 @@ internal object AutotestPlayStep : AutotestStep {
         val tableId = checkNotNull(AutotestTable.tableId)
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val discardsBefore = localDiscardCount(tableId, playerId)
-        val controls = GlobalContext.get().get<ClientAutomaticControlStateStore>()
-        for (control in AUTOMATIC_CONTROLS) {
-            // 同一時間只能有一個更新要求在等伺服器回覆，等前一個生效再送下一個。
-            context.runClientCommand("mahjongcraft_client automatic_control $control on")
-            val enabled = context.waitUntil(SYNC_TIMEOUT) { controls.pendingRequest() == null && control in controls.snapshot()?.enabledControlIds.orEmpty() }
-            if (!context.check("Automatic control $control is on", enabled)) return
-        }
+        if (!context.enableAutomaticPlay(tableId)) return
 
         val discarded = context.waitUntil(ROUND_TIMEOUT) { localDiscardCount(tableId, playerId) > discardsBefore || context.isRoundOver() }
         if (!context.check("The player's turn passes without input", discarded)) return
@@ -65,12 +60,31 @@ internal object AutotestPlayStep : AutotestStep {
         return game.isMatchOver || game.pendingTransition != null
     }
 
-    /** 等伺服器回覆自動操作更新的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
-
     /** 等這一局進行到某個狀態的最長時間。 */
     private val ROUND_TIMEOUT = 5.minutes
-
-    /** 替本機玩家開啟的自動操作：自動摸切、自動和牌、不吃碰槓。 */
-    private val AUTOMATIC_CONTROLS = listOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")
 }
+
+/**
+ * 替本機玩家開啟自動摸切、自動和牌與不吃碰槓，之後本機玩家不需要任何操作，每一局都以和牌或流局結束。
+ *
+ * @param tableId 本機玩家所在的牌桌。
+ * @return 全部開啟時為 true。失敗時已記錄。
+ */
+internal suspend fun AutotestContext.enableAutomaticPlay(tableId: Uuid): Boolean {
+    val controls = GlobalContext.get().get<ClientAutomaticControlStateStore>()
+    val received = waitUntil(AUTOMATIC_CONTROL_TIMEOUT) { controls.snapshot()?.gameId == tableId.toString() }
+    if (!check("The seated player receives the table's automatic controls with the view", received)) return false
+    for (control in AUTOMATIC_CONTROLS) {
+        // 同一時間只能有一個更新要求在等伺服器回覆，等前一個生效再送下一個。
+        runClientCommand("mahjongcraft_client automatic_control $control on")
+        val enabled = waitUntil(AUTOMATIC_CONTROL_TIMEOUT) { controls.pendingRequest() == null && control in controls.snapshot()?.enabledControlIds.orEmpty() }
+        if (!check("Automatic control $control is on", enabled)) return false
+    }
+    return true
+}
+
+/** 等伺服器回覆自動操作更新的最長時間。 */
+private val AUTOMATIC_CONTROL_TIMEOUT = 10.seconds
+
+/** 替本機玩家開啟的自動操作：自動摸切、自動和牌、不吃碰槓。 */
+private val AUTOMATIC_CONTROLS = listOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")

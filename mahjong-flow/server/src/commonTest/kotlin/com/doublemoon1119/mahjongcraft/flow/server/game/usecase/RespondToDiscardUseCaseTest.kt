@@ -10,10 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
@@ -56,8 +54,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
@@ -109,17 +105,8 @@ class RespondToDiscardUseCaseTest {
         /** 已註冊內建規則的模組註冊中心。 */
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
-        /** 記錄同步快照的測試倉庫。 */
-        val snapshotRepo = FakeGameSnapshotRepository()
-
-        /** 依觀看政策同步對局快照的元件。 */
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-
         /** 保存手牌排序偏好的元件。 */
         val handSortPreferenceStore = HandSortPreferenceStore()
-
-        /** 記錄流程事件的發布替身。 */
-        val eventPublisher = FakeGameEventPublisher()
 
         /** 記錄呈現要求的發布替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()
@@ -137,9 +124,7 @@ class RespondToDiscardUseCaseTest {
         private val useCaseDelegate = RespondToDiscardUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -628,49 +613,6 @@ class RespondToDiscardUseCaseTest {
         }
     }
 
-    /**
-     * 驗證明槓成立且成功補到嶺上牌時，依序發布 [GameAction.Kan] 與 [GameAction.Draw]。
-     */
-    @Test
-    fun `test open kan success broadcasts kan then draw event`() = runTest {
-        val fixtures = Fixtures()
-        val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.White)
-        val discarder = FakeMahjongPlayerFactory.create(
-            id = discarderId,
-            initialSeat = Wind.EAST,
-            discardPile = FakeDiscardPile().discardTile(discardedTile),
-        )
-        val handTile1 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
-        val handTile2 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
-        val handTile3 = FakeIdentifiedTileFactory.create(Tile.Honor.White)
-        val responder = FakeMahjongPlayerFactory.create(
-            id = responderId,
-            initialSeat = Wind.SOUTH,
-            hand = Hand(tiles = listOf(handTile1, handTile2, handTile3)),
-        )
-        val rinshanTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(discarder, responder),
-            config = RiichiRuleConfig(),
-            reservedWallTiles = listOf(rinshanTile),
-            currentPlayerIndex = 0,
-            pendingReaction = PendingReaction(discarderId, discardedTile.id, setOf(responderId), ronPlayerIds = setOf(responderId), id = Uuid.random()),
-            components = riichiTableComponents(potPoints = 0),
-        )
-        fixtures.gameRepo.setTableState(table)
-
-        val kanAction = GameAction.Kan(GameAction.KanType.OPEN_KAN, discardedTile.id, listOf(handTile1.id, handTile2.id, handTile3.id))
-        val result = fixtures.useCase(gameId, responderId, kanAction)
-
-        assertTrue(result is Outcome.Success, "Expected Success but got $result")
-        assertEquals(
-            expected = listOf(kanAction, GameAction.Draw),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, responderId, responderId),
-            message = "Both the Kan declaration and the rinshan draw should be broadcast, in that order.",
-        )
-    }
-
     /** 驗證明槓無法完成補牌時原子失敗，不留下已成立副露或被取走的捨牌。 */
     @Test
     fun `test open kan with exhausted wall applies nothing`() = runTest {
@@ -712,7 +654,6 @@ class RespondToDiscardUseCaseTest {
         assertTrue(winner.hand.melds.isEmpty(), "The meld must not be applied when its supplemental draw fails.")
         assertTrue(newState.players.first { it.id == discarderId }.discardPile.entries.last().isTaken.not())
         assertEquals(0, newState.reservedWallTiles.size, "The rinshan reserve (reservedWallTiles) is what's actually exhausted here.")
-        assertTrue(fixtures.eventPublisher.getNotifiedActions(gameId, responderId, responderId).isEmpty())
         assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).isEmpty())
     }
 
@@ -763,14 +704,6 @@ class RespondToDiscardUseCaseTest {
         val stateAfterChiResponse = fixtures.gameRepo.getTableState(gameId)!!
         assertNotNull(stateAfterChiResponse.pendingReaction, "Should still wait for the Pon-eligible player to respond.")
         assertEquals(0, stateAfterChiResponse.currentPlayerIndex, "Turn should not advance until resolution.")
-        assertTrue(
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, bystander.id, chiPlayerId).isEmpty(),
-            message = "A provisional Chi response must not be broadcast to other players.",
-        )
-        assertTrue(
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, chiPlayerId, chiPlayerId).isEmpty(),
-            message = "A provisional Chi response does not need a game action event for its actor.",
-        )
 
         // 碰的玩家回應：資格齊全，開始結算，碰優先於吃
         val secondResult = fixtures.useCase(gameId, ponPlayerId, GameAction.Pon(discardedTile.id, listOf(ponTile1.id, ponTile2.id)))
@@ -784,11 +717,6 @@ class RespondToDiscardUseCaseTest {
 
         val finalPonPlayer = finalState.players.first { it.id == ponPlayerId }
         assertEquals(MeldType.Pon, finalPonPlayer.hand.melds.single().type)
-        assertEquals(
-            expected = listOf(GameAction.Pon(discardedTile.id, listOf(ponTile1.id, ponTile2.id))),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, bystander.id, ponPlayerId),
-            message = "Only the realized Pon should be broadcast after the reaction window resolves.",
-        )
         assertEquals(
             expected = finalState.players.indexOfFirst { it.id == ponPlayerId },
             actual = finalState.currentPlayerIndex,
@@ -1871,7 +1799,7 @@ class RespondToDiscardUseCaseTest {
         assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.southId, table.westId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
     }
 
-    /** 雙響設定為流局時，兩家都宣告後才流局：不結算點數，記錄並廣播流局，沒有和牌演出。 */
+    /** 雙響設定為流局時，兩家都宣告後才流局：不結算點數，記錄流局，沒有和牌演出。 */
     @Test
     fun `an abortive double ron policy ends the round after both declarations`() = runTest {
         val fixtures = Fixtures()
@@ -1889,7 +1817,6 @@ class RespondToDiscardUseCaseTest {
         val abort = GameAction.ExhaustiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)
         assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)), newState.turnPhase)
         assertEquals(scoresBefore, newState.players.map { it.score })
-        assertEquals(listOf(abort), fixtures.eventPublisher.getNotifiedActions(gameId, table.southId, discarderId))
         assertEquals(abort, fixtures.gameRepo.historyDrafts.mapNotNull { (it.fact as? HistoryFact.ActionAccepted)?.action }.last())
         assertNull(staged)
     }

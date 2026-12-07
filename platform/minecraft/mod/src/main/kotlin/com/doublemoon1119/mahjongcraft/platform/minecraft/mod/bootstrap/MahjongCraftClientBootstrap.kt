@@ -4,11 +4,8 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.network.dto.command.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDomain
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
@@ -16,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ClientSessionLifecycleOwner
@@ -31,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientResultInbox
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.buildMatchResultChatMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.buildRoundResultChatMessage
@@ -79,6 +79,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomSc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoomForTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableScreens
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableViewReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
@@ -96,6 +98,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
@@ -115,7 +118,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
 import net.minecraft.client.Minecraft
 import org.koin.core.Koin
-import kotlin.uuid.toKotlinUuid
+import kotlin.uuid.Uuid
 
 /**
  * 與載入器無關的 client 初始化流程：註冊 client-only 命令、網路接收器、繪製器與客戶端事件。
@@ -259,11 +262,13 @@ class MahjongCraftClientBootstrap(
         val appearanceSources = koin.get<RoomMemberAppearanceSourceRegistry>()
         val playerNames = koin.get<ClientPlayerDisplayNameResolver>()
         val profileResolver = koin.get<ClientPlayerProfileResolver>()
+        val resultInbox = ClientResultInbox()
         val sessionLifecycle = ClientSessionLifecycleOwner(
             clearHistoryQueries = historyQueries::clear,
             clearHistoryArchiveStatus = historyArchiveStatus::clear,
             clearProfiles = profileResolver::clearSession,
             clearHistoryChatEntries = historyChatEntries::clear,
+            clearResults = resultInbox::clear,
             clearGameState = {
                 stateStore.clear()
                 characterState.clear()
@@ -299,54 +304,26 @@ class MahjongCraftClientBootstrap(
                 profileResolver.rememberServerName(id, entry.name)
             }
         }
-        MahjongChannels.roomUpdate.registerClientReceiver(json, stateStore::apply)
-        MahjongChannels.gameUpdate.registerClientReceiver(json) { payload ->
-            val gameId = parseCanonicalUuid(payload.gameId)
-            stateStore.apply(payload)
-            val action = payload.action.toDomain(networkRegistries)
-            val newSnapshot = stateStore.gameSnapshot(gameId) ?: return@registerClientReceiver
-            // 這個封包也會送給旁觀者（供其畫面同步用），對局結算的聊天訊息只該發給實際入座的玩家。
-            val localPlayerId = Minecraft.getInstance().player?.uuid?.toKotlinUuid()
-            if (newSnapshot.players.none { it.id == localPlayerId }) return@registerClientReceiver
-            val message = buildMatchResultChatMessage(
-                action = action,
-                newSnapshot = newSnapshot,
-                aiPlayerIds = stateStore.gameAiPlayerIds(gameId),
-                module = moduleRegistry.getModule(newSnapshot.config),
-                playerDisplayName = { id, isAi -> playerNames.resolve(gameId, id.toString(), isAi) },
-                historyCommand = if (action is GameAction.MatchEnded) historyChatEntries.createCommand(payload.historyMatchId) else null,
-            )
-                ?: return@registerClientReceiver
-            Minecraft.getInstance().player?.sendSystemMessage(message)
+        MahjongChannels.beginEpoch.registerClientReceiver(json) { payload ->
+            if (stateStore.beginEpoch(payload.epoch) == null) return@registerClientReceiver
+            characterState.clear()
+            automaticControlUpdateCoordinator.clear()
+            decisionTimerStore.clear()
+            decisionPromptStore.clear()
+            decisionHudController.clear()
+            handTileLayoutController.beginEpoch()
         }
-        MahjongChannels.roundResult.registerClientReceiver(json) { payload ->
-            val message = buildRoundResultChatMessage(
-                result = payload,
-                actionVocabularyRegistry = actionVocabulary,
-                roundOutcomeDisplayNameRegistry = roundOutcomeDisplayNames,
-                exhaustiveDrawReasonDisplayNameRegistry = exhaustiveDrawReasonDisplayNames,
-                playerDisplayName = { id, isAi -> playerNames.resolve(parseCanonicalUuid(payload.gameId), id.toString(), isAi) },
-            )
-            Minecraft.getInstance().player?.sendSystemMessage(message)
-        }
-        MahjongChannels.roomSnapshot.registerClientReceiver(json) { payload ->
-            automaticControlUpdateCoordinator.clearTable(parseCanonicalUuid(payload.roomId))
-            stateStore.applyRoomSnapshot(
-                roomId = parseCanonicalUuid(payload.roomId),
-                snapshot = payload.snapshot.toDomain(networkRegistries),
-            )
-        }
-        MahjongChannels.tableOccupancy.registerClientReceiver(json) { payload ->
-            stateStore.apply(payload)
-            val client = Minecraft.getInstance()
-            if (!isShowingRoom(client.screen)) {
+        val tableScreens = object : ClientTableScreens {
+            override fun openRoom(tableId: Uuid) {
+                val client = Minecraft.getInstance()
+                if (isShowingRoom(client.screen)) return
                 client.setScreen(
                     RoomScreen(
                         stateStore = stateStore,
                         characters = characterState,
                         displayNames = koin.get(),
                         clock = koin.get<PauseAwareClientMonotonicClock>(),
-                        tableId = parseCanonicalUuid(payload.tableId),
+                        tableId = tableId,
                         configPresentations = configPresentations,
                         configResolver = configResolver,
                         ruleNames = ruleNames,
@@ -363,43 +340,66 @@ class MahjongCraftClientBootstrap(
                     ),
                 )
             }
-        }
-        MahjongChannels.snapshotCleared.registerClientReceiver(json) { payload ->
-            characterState.remove(parseCanonicalUuid(payload.id))
-            val tableId = parseCanonicalUuid(payload.id)
-            stateStore.applySnapshotCleared(tableId)
-            automaticControlUpdateCoordinator.clearTable(tableId)
-        }
-        MahjongChannels.tableSpaceObstruction.registerClientReceiver(json, tableSpaceObstructions::apply)
-        MahjongChannels.tableRemoved.registerClientReceiver(json) { payload ->
-            characterState.remove(parseCanonicalUuid(payload.tableId))
-            val tableId = parseCanonicalUuid(payload.tableId)
-            stateStore.removeTable(tableId)
-            tableSpaceObstructions.clearTable(tableId)
-            tileAppearanceResolver.clear(tableId)
-            automaticControlUpdateCoordinator.clearTable(tableId)
-            handTileLayoutController.removeTable(tableId)
-            val client = Minecraft.getInstance()
-            if (isShowingRoomForTable(client.screen, tableId)) {
-                client.setScreen(null)
+
+            override fun closeFor(tableId: Uuid) {
+                val client = Minecraft.getInstance()
+                if (isShowingRoomForTable(client.screen, tableId)) client.setScreen(null)
             }
         }
-        MahjongChannels.privateHandOrder.registerClientReceiver(json, handTileLayoutController::receive)
-        MahjongChannels.gameSnapshot.registerClientReceiver(json) { payload ->
-            stateStore.applyGameSnapshot(
-                gameId = parseCanonicalUuid(payload.gameId),
-                snapshot = payload.snapshot.toDomain(networkRegistries),
-                revision = payload.revision,
-                aiPlayerIds = payload.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
-                handReadinessAnalysis = payload.handReadinessAnalysis,
+        val tableViews = ClientTableViewReceiver(
+            stateStore = stateStore,
+            characters = characterState,
+            obstructions = tableSpaceObstructions,
+            tileAppearances = tileAppearanceResolver,
+            automaticControl = automaticControlUpdateCoordinator,
+            decisionTimers = decisionTimerStore,
+            decisionPrompts = decisionPromptStore,
+            screens = tableScreens,
+        )
+        MahjongChannels.observerView.registerClientReceiver(json, tableViews::receive)
+        MahjongChannels.observerDecision.registerClientReceiver(json) { payload ->
+            if (payload.epoch != stateStore.currentEpoch) return@registerClientReceiver
+            val tableId = parseCanonicalUuid(payload.venueId)
+            when (val decision = payload.decision) {
+                ObserverDecisionDto.None -> {
+                    decisionTimerStore.stop(tableId)
+                    decisionPromptStore.stop(tableId)
+                }
+                is ObserverDecisionDto.Active -> applyDecisionStatus(decisionTimerStore, decisionPromptStore, tableId, decision.status)
+            }
+        }
+        MahjongChannels.resultNames.registerClientReceiver(json) { connection, key, payload ->
+            resultInbox.receiveNames(connection, key, payload)
+        }
+        MahjongChannels.roundResultIdentity.registerClientReceiver { connection, key -> resultInbox.receiveRoundIdentity(connection, key) }
+        MahjongChannels.roundResult.registerConnectionReceiver(json) { connection, payload ->
+            val key = resultInbox.receiveRoundBody(connection) ?: return@registerConnectionReceiver
+            val player = Minecraft.getInstance().player ?: return@registerConnectionReceiver
+            val message = buildRoundResultChatMessage(
+                result = payload,
+                actionVocabularyRegistry = actionVocabulary,
+                roundOutcomeDisplayNameRegistry = roundOutcomeDisplayNames,
+                exhaustiveDrawReasonDisplayNameRegistry = exhaustiveDrawReasonDisplayNames,
+                playerDisplayName = resultPlayerNames(playerNames, resultInbox, parseCanonicalUuid(payload.gameId), key.match),
             )
+            player.sendSystemMessage(message)
         }
-        MahjongChannels.automaticControlSnapshot.registerClientReceiver(json) { snapshot ->
-            if (snapshot == null) {
-                automaticControlUpdateCoordinator.clear()
-            } else {
-                automaticControlUpdateCoordinator.applySnapshot(snapshot)
-            }
+        MahjongChannels.matchResult.registerClientReceiver(json) { connection, key, payload ->
+            if (!resultInbox.receiveMatch(connection, key)) return@registerClientReceiver
+            val player = Minecraft.getInstance().player ?: return@registerClientReceiver
+            val message = buildMatchResultChatMessage(
+                result = payload,
+                historyCommand = historyChatEntries.createCommand(key.matchId.toString()),
+                playerDisplayName = resultPlayerNames(playerNames, resultInbox, parseCanonicalUuid(payload.gameId), key),
+            )
+            player.sendSystemMessage(message)
+        }
+        MahjongChannels.tableOccupancy.registerClientReceiver(json, tableViews::receive)
+        MahjongChannels.tableSpaceObstruction.registerClientReceiver(json, tableSpaceObstructions::apply)
+        MahjongChannels.handOrderReset.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
+        MahjongChannels.handOrderEntry.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
+        MahjongChannels.automaticControlResyncReply.registerClientReceiver(json) { reply ->
+            automaticControlUpdateCoordinator.applyResyncReply(reply)
         }
         MahjongChannels.automaticControlUpdateResult.registerClientReceiver(
             json = json,
@@ -460,20 +460,14 @@ class MahjongCraftClientBootstrap(
                 handTileLayoutController = handTileLayoutController,
             )
         }
-        MahjongChannels.decisionTimerUpdate.registerClientReceiver(json) { payload ->
-            val gameId = parseCanonicalUuid(payload.gameId)
+        MahjongChannels.decisionPreview.registerClientReceiver(json) { payload ->
+            val previewId = parseCanonicalUuid(payload.previewId)
             val status = payload.status
             if (status == null) {
-                decisionTimerStore.stop(gameId)
-                decisionPromptStore.stop(gameId)
+                decisionTimerStore.stop(previewId)
+                decisionPromptStore.stop(previewId)
             } else {
-                decisionTimerStore.apply(
-                    gameId = gameId,
-                    phase = status.phase.toDomain(),
-                    baseRemaining = status.baseRemaining,
-                    reserveRemaining = status.reserveRemaining,
-                )
-                decisionPromptStore.apply(gameId, status.prompt)
+                applyDecisionStatus(decisionTimerStore, decisionPromptStore, previewId, status)
             }
         }
         MahjongChannels.decisionSubmissionResult.registerClientReceiver(json, decisionHudController::handleSubmissionResult)
@@ -487,6 +481,57 @@ class MahjongCraftClientBootstrap(
         events.onClientDisconnect {
             sessionLifecycle.endSession()
         }
+    }
+
+    /**
+     * 結果聊天的玩家名稱解析。有這一場的名稱描述時只用描述，沒有時（例如描述超過上限或已淘汰）改用目前的名稱解析。
+     *
+     * @param playerNames 玩家名稱解析。
+     * @param inbox 收到的名稱描述。
+     * @param venueId 對局所在的場地。
+     * @param match 結果所屬的場次身分。
+     * @return 以玩家與是否由 AI 操控解析名稱的函式。
+     */
+    private fun resultPlayerNames(
+        playerNames: ClientPlayerDisplayNameResolver,
+        inbox: ClientResultInbox,
+        venueId: Uuid,
+        match: ResultMatchKey,
+    ): (Uuid, Boolean) -> String {
+        val described = inbox.names(match) ?: return { id, isAi -> playerNames.resolve(venueId, id.toString(), isAi) }
+        val aiOrder = described.aiPlayerIds.mapNotNull(::parseCanonicalUuidOrNull)
+        val appearances = described.players.mapNotNull { character ->
+            val id = parseCanonicalUuidOrNull(character.playerId) ?: return@mapNotNull null
+            try {
+                id to character.toCharacterSnapshot()
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }.toMap()
+        return { id, isAi -> playerNames.described(playerId = id, isAi = isAi, aiOrder = aiOrder, appearances = appearances) }
+    }
+
+    /**
+     * 以伺服器送來的決策狀態更新一個場地的倒數與提示。
+     *
+     * @param timerStore 倒數狀態儲存。
+     * @param promptStore 決策提示儲存。
+     * @param venueId 狀態所屬的場地。
+     * @param status 送出當下的剩餘時間與提示。
+     */
+    private fun applyDecisionStatus(
+        timerStore: ClientDecisionTimerStateStore,
+        promptStore: ClientDecisionPromptStore,
+        venueId: Uuid,
+        status: DecisionTimerStatusDto,
+    ) {
+        timerStore.apply(
+            gameId = venueId,
+            phase = status.phase.toDomain(),
+            baseRemaining = status.baseRemaining,
+            reserveRemaining = status.reserveRemaining,
+        )
+        promptStore.apply(venueId, status.prompt)
     }
 
     /**

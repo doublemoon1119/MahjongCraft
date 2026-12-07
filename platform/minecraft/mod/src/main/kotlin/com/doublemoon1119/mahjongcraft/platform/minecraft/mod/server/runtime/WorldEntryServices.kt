@@ -32,14 +32,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.SpectatorObservationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverSnapshotBroadcastService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverViewReplicationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
@@ -88,7 +89,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property openingPresentationOperations 開局呈現的進行中操作。
  * @property gamePresentationPublisher 對局呈現。
  * @property presentationBusyTracker 牌桌呈現是否忙碌。
- * @property observerBroadcast 觀戰快照廣播。
+ * @property observerReplication 觀察者視圖同步。
+ * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
  * @property dataStatus 麻將資料的可用狀態。
  * @property authoritativeStore 權威狀態。
@@ -120,9 +122,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property gameActionService 對局操作。
  * @property setHandSortPreference 手牌自動整理偏好的設定。
  * @property automaticControlUpdates 自動操作的更新。
+ * @property automaticControlResync 自動操作重新同步請求的回覆。
  * @property stoolSeatService 凳子座位。
  * @property feedbackPublisher 玩家回饋訊息。
- * @property spectatorObservation 觀戰狀態。
  * @property seatingSessionFactory 入座工作階段。
  * @property decisionPromptFactory 決策提示。
  * @property roomCommand 房間指令的處理。
@@ -150,7 +152,8 @@ class WorldEntryServices internal constructor(
     val openingPresentationOperations: TableOpeningPresentationOperationTracker,
     val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
     val presentationBusyTracker: TablePresentationBusyTracker,
-    val observerBroadcast: ObserverSnapshotBroadcastService,
+    val observerReplication: ObserverViewReplicationService,
+    val observerViewSender: ObserverViewPacketSender,
     val committedFactsDispatcher: CommittedFactsDispatcher,
     val dataStatus: MahjongDataStatus,
     val authoritativeStore: AuthoritativeStateStore,
@@ -182,9 +185,9 @@ class WorldEntryServices internal constructor(
     val gameActionService: MahjongTableGameActionService,
     val setHandSortPreference: SetHandSortPreferenceUseCase,
     val automaticControlUpdates: AutomaticControlUpdateService,
+    val automaticControlResync: AutomaticControlResyncReplySender,
     val stoolSeatService: MahjongStoolSeatService,
     val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
-    val spectatorObservation: SpectatorObservationService,
     val seatingSessionFactory: SeatingSessionFactory,
     val decisionPromptFactory: PlayerDecisionPromptFactory,
     val roomCommand: RoomCommand,

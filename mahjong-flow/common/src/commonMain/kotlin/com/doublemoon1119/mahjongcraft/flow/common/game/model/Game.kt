@@ -31,6 +31,7 @@ import kotlin.uuid.Uuid
  * @property pendingTransition 呈現結束後尚待完成的權威流程。`null` 代表沒有待收斂的流程。
  * @property roundCompletion 最近一次本局結算的權威摘要。進入下一局後清除。
  * @property matchEndReasonId 整場終局的完整 namespaced 原因。尚未終局時為 null。
+ * @property matchResult 終局提交時固定的結果，回房時交接到房間。尚未終局時為 null。
  * @property pendingRuleDecision 尚待完成的規則選擇視窗。開著時一般摸打、自動操作與換局都暫停。沒有視窗時為 null。
  * @property ruleDecisionWin 規則選擇流程剛成立、尚待結束本局流程取用的和牌結果。沒有時為 null。
  * @property hostId 開局時的房主 Uuid，取自原本的 `Room.hostId`。
@@ -77,6 +78,7 @@ data class Game(
     val pendingTransition: PendingGameTransition? = null,
     val roundCompletion: RoundCompletionSummary? = null,
     val matchEndReasonId: String? = null,
+    val matchResult: MatchResult? = null,
     val pendingRuleDecision: PendingRuleDecision? = null,
     val ruleDecisionWin: RuleDecisionWinOutcome? = null,
     val hostId: Uuid = tableState.players.firstOrNull()?.id ?: Uuid.random(),
@@ -146,6 +148,9 @@ data class Game(
         }
         require(interruptedBaseByPlayerId.values.all { it.decision.matchId == matchId }) {
             "Interrupted base time must belong to this match"
+        }
+        require(matchResult == null || isMatchOver && matchResult.matchId == matchId && matchResult.players.mapTo(mutableSetOf()) { it.playerId } == playerIds) {
+            "Match result must belong to this ended match and its players"
         }
     }
 

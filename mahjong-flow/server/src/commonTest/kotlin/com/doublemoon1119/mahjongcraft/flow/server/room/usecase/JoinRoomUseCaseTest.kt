@@ -4,15 +4,18 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -21,8 +24,9 @@ import kotlin.uuid.Uuid
 /**
  * [JoinRoomUseCase] 的單元測試類別。
  *
- * 驗證玩家加入房間的各種情境，確保數據持久化與觀察者快照同步正確執行。
+ * 驗證玩家加入房間的各種情境，確保數據持久化與桌子歸屬正確。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class JoinRoomUseCaseTest {
 
     /** 測試房間的識別碼。 */
@@ -34,28 +38,20 @@ class JoinRoomUseCaseTest {
     /** 測試中加入房間的玩家識別碼。 */
     private val otherPlayerId: Uuid = Uuid.random()
 
-    /** 用來驗證通知不會發給房間成員以外觀察者的玩家識別碼。 */
-    private val observerOnlyId: Uuid = Uuid.random()
-
     /** 測試房間使用的規則設定。 */
     private val config: MahjongRuleConfig = FakeMahjongRuleConfig()
 
     /**
-     * 測試玩家成功加入房間，並驗證所有觀察者是否都收到更新快照。
+     * 測試玩家成功加入房間，並歸屬這張桌子。
      */
     @Test
-    fun `test join room successfully and sync snapshots`() = runTest {
+    fun `test join room successfully and claims the table`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = JoinRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = JoinRoomUseCase(roomRepo, memberships)
 
         val initialRoom = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(initialRoom)
-
-        // 模擬房主與新玩家都已經是該位置的觀察者
-        snapshotRepo.setSnapshot(hostId, initialRoom.toSnapshot(hostId))
-        snapshotRepo.setSnapshot(otherPlayerId, initialRoom.toSnapshot(otherPlayerId))
 
         // Act
         val joinResult = useCase(roomId, otherPlayerId)
@@ -65,14 +61,7 @@ class JoinRoomUseCaseTest {
         val updatedRoom = roomRepo.getRoom(roomId)
         assertNotNull(updatedRoom)
         assertTrue(updatedRoom.playerIds.contains(otherPlayerId))
-
-        // Assert: 檢查快照同步
-        val hostSnapshot = snapshotRepo.getSnapshot(roomId, hostId)
-        val guestSnapshot = snapshotRepo.getSnapshot(roomId, otherPlayerId)
-
-        assertNotNull(hostSnapshot, "Host should receive an updated snapshot.")
-        assertNotNull(guestSnapshot, "New player should receive their updated snapshot.")
-        assertTrue(hostSnapshot.playerIds.contains(otherPlayerId), "Snapshot should reflect new member.")
+        assertEquals(roomId, memberships.getVenueId(otherPlayerId), "The new player should belong to the table.")
     }
 
     /**
@@ -81,9 +70,7 @@ class JoinRoomUseCaseTest {
     @Test
     fun `test join room fails when room is full`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = JoinRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = JoinRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl())
 
         val fullPlayerIds = (1..4).map { Uuid.random() }
         val fullRoom = Room(id = roomId, hostId = fullPlayerIds.first(), gameConfig = GameConfig(config), playerIds = fullPlayerIds)
@@ -99,9 +86,7 @@ class JoinRoomUseCaseTest {
     @Test
     fun `test join room fails when player already in room`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val service = FakeRoomEventPublisher()
-        val useCase = JoinRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, service)
+        val useCase = JoinRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl())
 
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
@@ -110,39 +95,70 @@ class JoinRoomUseCaseTest {
         assertTrue(result is Outcome.Error, "Expected Error but got $result")
     }
 
-    /**
-     * 驗證加入通知只傳送給房間成員。
-     *
-     * 驗證點：
-     * 1. 房主與新玩家（房間成員）應收到通知。
-     * 2. 單純的觀察者（非房間成員）不應收到通知。
-     */
+    /** 同一玩家的另一個加入請求已讓他入座時，這次加入失敗不釋放他的歸屬。 */
     @Test
-    fun `test only players in room receive join notification`() = runTest {
+    fun `a failed duplicate join keeps the membership of the join that succeeded`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val snapshotRepo = FakeRoomSnapshotRepository()
-        val notificationService = FakeRoomEventPublisher()
-        val useCase = JoinRoomUseCase(roomRepo, PlayerMembershipRepositoryImpl(), snapshotRepo, notificationService)
+        roomRepo.setRoom(Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId, otherPlayerId)))
+        val memberships = PlayerMembershipRepositoryImpl()
+        memberships.claim(otherPlayerId, roomId)
+        val useCase = JoinRoomUseCase(roomRepo, memberships)
 
-        val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId))
-        roomRepo.setRoom(room)
+        val result = useCase(roomId, otherPlayerId)
 
-        // 模擬兩個人在觀察：房主與一個純觀察者
-        snapshotRepo.setSnapshot(hostId, room.toSnapshot(hostId))
-        snapshotRepo.setSnapshot(observerOnlyId, room.toSnapshot(observerOnlyId))
+        assertEquals(Outcome.Error(RoomError.PlayerAlreadyInRoom(otherPlayerId, roomId)), result)
+        assertEquals(roomId, memberships.getVenueId(otherPlayerId))
+    }
 
-        // Act: 新玩家加入
-        val joinResult = useCase(roomId, otherPlayerId)
-        assertTrue(joinResult is Outcome.Success, "Expected Success but got $joinResult")
+    /** 同一玩家的兩個加入請求同時進行時，先失敗的那個不釋放歸屬，之後在空出的座位加入成功的那個保有歸屬。 */
+    @Test
+    fun `a failed join leaves the membership to a pending join of the same player`() = runTest {
+        val roomRepo = GatedRoomRepository(FakeRoomRepository())
+        val seatedIds = listOf(hostId) + List(3) { Uuid.random() }
+        roomRepo.setRoom(Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = seatedIds))
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = JoinRoomUseCase(roomRepo, memberships)
 
-        // Assert: 房間內成員應收到通知
-        assertNotNull(notificationService.getJoinReason(roomId, hostId, otherPlayerId))
-        assertNotNull(notificationService.getJoinReason(roomId, otherPlayerId, otherPlayerId))
+        val first = async { useCase(roomId, otherPlayerId) }
+        val second = async { useCase(roomId, otherPlayerId) }
+        runCurrent()
+        roomRepo.gates[0].complete(Unit)
+        assertEquals(Outcome.Error(RoomError.RoomIsFull(roomId)), first.await())
+        assertEquals(roomId, memberships.getVenueId(otherPlayerId))
+        roomRepo.setRoom(checkNotNull(roomRepo.getRoom(roomId)).let { it.copy(playerIds = it.playerIds - seatedIds.last()) })
+        roomRepo.gates[1].complete(Unit)
 
-        // Assert: 純觀察者不應收到加入通知
-        assertNull(
-            actual = notificationService.getJoinReason(roomId, observerOnlyId, otherPlayerId),
-            message = "Non-player observer should not receive join notifications.",
-        )
+        assertEquals(Outcome.Success(Unit), second.await())
+        assertEquals(roomId, memberships.getVenueId(otherPlayerId))
+    }
+
+    /** 加入失敗且玩家不在房間時退回這次占用的歸屬。 */
+    @Test
+    fun `a failed join releases its claim`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val memberships = PlayerMembershipRepositoryImpl()
+
+        val result = JoinRoomUseCase(roomRepo, memberships)(roomId, otherPlayerId)
+
+        assertEquals(Outcome.Error(RoomError.RoomNotFound(roomId)), result)
+        assertNull(memberships.getVenueId(otherPlayerId))
+    }
+
+    /**
+     * 依呼叫順序讓每次更新先等待對應的閘門，模擬並發請求的更新時機。
+     *
+     * @property delegate 實際保存房間的倉庫。
+     */
+    private class GatedRoomRepository(private val delegate: RoomRepository) : RoomRepository by delegate {
+        /** 依呼叫順序對應的閘門，完成後該次更新才執行。 */
+        val gates = List(2) { CompletableDeferred<Unit>() }
+
+        /** 已開始的更新次數。 */
+        private var updates = 0
+
+        override suspend fun <T> update(id: Uuid, block: suspend (Room?) -> Pair<Room?, T>): T {
+            gates[updates++].await()
+            return delegate.update(id, block)
+        }
     }
 }

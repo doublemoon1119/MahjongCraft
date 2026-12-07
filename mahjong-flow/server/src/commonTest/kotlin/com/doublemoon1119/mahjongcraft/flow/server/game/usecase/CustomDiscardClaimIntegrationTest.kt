@@ -13,10 +13,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindow
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -47,8 +45,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
@@ -83,7 +79,6 @@ class CustomDiscardClaimIntegrationTest {
                     fixture.useCase(fixture.table.id, fixture.first.id, command.action, command.reactionId, command.selectedTileIds)
                 },
             )
-            assertTrue(fixture.events.getNotifiedActions(fixture.table.id, fixture.discarder.id, fixture.first.id).isEmpty())
             assertIs<Outcome.Success<Unit>>(
                 value = fixture.useCase(fixture.table.id, fixture.second.id, GameAction.Pass, fixture.pending.id),
             )
@@ -98,7 +93,6 @@ class CustomDiscardClaimIntegrationTest {
             assertTrue(state.isOwnTurnWindowOpenFor(fixture.first.id))
             assertEquals(2, meld.toSnapshot(handIsVisible = false, revealsClosedKanTiles = true).tiles.count { it.tile != null })
             assertEquals(count + 1, meld.toSnapshot(handIsVisible = true, revealsClosedKanTiles = true).tiles.count { it.tile != null })
-            assertEquals(listOf(CLAIM), fixture.events.getNotifiedActions(fixture.table.id, fixture.discarder.id, fixture.first.id))
             val remaining = state.currentPlayer.hand.tiles.single()
             assertIs<Outcome.Success<Unit>>(fixture.discard(fixture.table.id, fixture.first.id, remaining.id))
             assertNotEquals<TurnPhase>(TurnPhase.AwaitingDiscard, assertNotNull(fixture.repository.getTableState(fixture.table.id)).turnPhase)
@@ -120,7 +114,6 @@ class CustomDiscardClaimIntegrationTest {
             assertIs<Outcome.Error<*>>(fixture.useCase(fixture.table.id, fixture.first.id, CLAIM, window, selected))
             assertEquals(fixture.table, fixture.repository.getTableState(fixture.table.id))
             assertTrue(fixture.repository.historyDrafts.isEmpty())
-            assertTrue(fixture.events.getNotifiedActions(fixture.table.id, fixture.discarder.id, fixture.first.id).isEmpty())
         }
     }
 
@@ -194,9 +187,6 @@ class CustomDiscardClaimIntegrationTest {
         /** 保存狀態與歷史的替身。 */
         val repository = FakeGameRepository()
 
-        /** 記錄實際廣播的動作。 */
-        val events = FakeGameEventPublisher()
-
         /** 提供自訂規則的公開登記表。 */
         val modules = bundledCoreExtensionRegistries(
             additionalExtensions = listOf(
@@ -211,9 +201,7 @@ class CustomDiscardClaimIntegrationTest {
         val useCase = RespondToDiscardUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             handSortPreferenceStore = HandSortPreferenceStore(),
-            eventPublisher = events,
             presentationPublisher = FakeGamePresentationPublisher(),
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -226,10 +214,8 @@ class CustomDiscardClaimIntegrationTest {
         val discard = DiscardTileUseCase(
             gameRepository = repository,
             moduleRegistry = modules,
-            snapshotSynchronizer = GameSnapshotSynchronizer(repository, FakeGameSnapshotRepository(), GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)),
             handSortPreferenceStore = HandSortPreferenceStore(),
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
-            eventPublisher = events,
             presentationPublisher = FakeGamePresentationPublisher(),
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )

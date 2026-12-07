@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncReplyDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameSnapshotSyncPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.GameUpdatePayloadDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
@@ -17,24 +17,24 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSetti
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomSnapshotSyncPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomUpdatePayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.SnapshotClearedPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerUpdatePayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamesPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableRemovedPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderPayloadDto
-import kotlinx.serialization.builtins.nullable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
 import kotlinx.serialization.builtins.serializer
 
 /** `mahjongcraft:` 命名空間下實際使用的命令、事件更新與主動快照同步頻道。 */
@@ -186,49 +186,49 @@ object MahjongChannels {
     /** 自動操作更新等不到回覆時，要求伺服器重新送出本人目前的自動操作狀態。 */
     val requestAutomaticControlSnapshot = C2SChannel(
         id = "request_automatic_control_snapshot",
-        serializer = Unit.serializer(),
+        serializer = AutomaticControlResyncRequestDto.serializer(),
         rateLimit = C2SRateLimits.snapshotRequest,
-        maxPayloadBytes = C2SRateLimits.SIGNAL_BYTES,
+        maxPayloadBytes = C2SRateLimits.AUTOMATIC_CONTROL_RESYNC_BYTES,
     )
 
-    /** 同步目前決策階段的倒數與操作提示。 */
-    val decisionTimerUpdate = S2CChannel("decision_timer_update", DecisionTimerUpdatePayloadDto.serializer())
+    /** 同步一張桌子目前決策階段的倒數與操作提示。與觀察者視圖使用同一組同步輪次。 */
+    val observerDecision = S2CChannel("observer_decision", ObserverDecisionPayloadDto.serializer())
+
+    /** 開發用：不經對局，直接在客戶端顯示固定的決策提示。 */
+    val decisionPreview = S2CChannel("decision_preview", DecisionPreviewPayloadDto.serializer())
 
     /** 回覆玩家送出的操作選擇是否被伺服器接受。 */
     val decisionSubmissionResult = S2CChannel("decision_submission_result", PlayerDecisionSubmissionResultDto.serializer())
 
-    /** 同步單一遊戲動作及其更新後的遊戲快照。 */
-    val gameUpdate = S2CChannel("game_update", GameUpdatePayloadDto.serializer())
+    /** 一筆局結算的身分，緊接著由 [roundResult] 送出正文。 */
+    val roundResultIdentity = S2CRoundResultIdentityChannel("round_result_identity")
 
-    /** 和牌或流局結算的前後分數與名次，只送給入座的真人玩家。 */
+    /** 和牌或流局結算的前後分數與名次，只送給結算排行中的真人玩家。前面一定先有 [roundResultIdentity]。 */
     val roundResult = S2CChannel("round_result", RoundResultPayloadDto.serializer())
 
-    /** 本人手牌排列的時間軸項目，只送給該手牌的主人。 */
-    val privateHandOrder = S2CChannel("private_hand_order", PrivateHandOrderPayloadDto.serializer())
+    /** 一場對局的終局名次，只送給該場的真人參與者。 */
+    val matchResult = S2CResultChannel("match_result", MatchResultPayloadDto.serializer(), MatchResultPayloadDto.MAX_BYTES)
 
-    /** 同步等待室事件及更新後快照。 */
-    val roomUpdate = S2CChannel("room_update", RoomUpdatePayloadDto.serializer())
+    /** 解析一場對局結果聊天名稱所需的資料，在該場第一筆結果之前送出。 */
+    val resultNames = S2CResultChannel("result_names", ResultNamesPayload.serializer(), ResultNamesPayload.MAX_BYTES)
 
-    /** 主動同步目前對局快照及其輔助資料。 */
-    val gameSnapshot = S2CChannel("game_snapshot", GameSnapshotSyncPayloadDto.serializer())
+    /** 開始接收一份本人手牌排列紀錄，只送給該手牌的主人。之後的項目以 [handOrderEntry] 送出。 */
+    val handOrderReset = S2CChannel("hand_order_reset", HandOrderResetPayloadDto.serializer())
 
-    /** 主動同步目前等待室快照。 */
-    val roomSnapshot = S2CChannel("room_snapshot", RoomSnapshotSyncPayloadDto.serializer())
+    /** 本人手牌排列紀錄的一個項目，只送給該手牌的主人。前面一定先有同一份紀錄的 [handOrderReset]。 */
+    val handOrderEntry = S2CChannel("hand_order_entry", HandOrderEntryPayloadDto.serializer())
 
-    /** 同步桌子在大廳的占用狀態及可選房間資訊。 */
+    /** 開始一輪新的視圖同步：客戶端清掉所有桌子的視圖，之後只接受同一輪的一般視圖；桌子的移除不受輪次限制。 */
+    val beginEpoch = S2CChannel("begin_epoch", BeginEpochPayloadDto.serializer())
+
+    /** 一張桌子的觀察者視圖：一般更新只在同一輪次套用，整份替換帶來的元件；桌子的這一次登記被移除時送出不帶輪次、不比對輪次的移除。 */
+    val observerView = S2CChannel("observer_view", ObserverViewPayloadDto.serializer())
+
+    /** 回覆點擊、離房或被移出房間：以這個位置開啟桌子畫面。桌子內容由觀察者視圖提供。 */
     val tableOccupancy = S2CChannel("table_occupancy", TableOccupancyPayloadDto.serializer())
-
-    /**
-     * 房間與對局都不存在時清除該玩家手上的快照，見 `ObserverSnapshotSender`。與 [tableOccupancy] 不同，
-     * 這個頻道不會開啟任何畫面，收到時只更新已保存的狀態。
-     */
-    val snapshotCleared = S2CChannel("snapshot_cleared", SnapshotClearedPayloadDto.serializer())
 
     /** 等待開局的桌子被擋住的擺牌格，送給該房間的成員。格子為空時清除該桌的標示。 */
     val tableSpaceObstruction = S2CChannel("table_space_obstruction", TableSpaceObstructionPayloadDto.serializer())
-
-    /** 桌子確實移除後清除整個桌級狀態，不等同普通快照清除。 */
-    val tableRemoved = S2CChannel("table_removed", TableRemovedPayloadDto.serializer())
 
     /** 回覆自動操作集合更新的權威結果。 */
     val automaticControlUpdateResult = S2CChannel(
@@ -236,9 +236,9 @@ object MahjongChannels {
         serializer = AutomaticControlUpdateResultDto.serializer(),
     )
 
-    /** 同步目前自動操作集合。`null` 表示清除。 */
-    val automaticControlSnapshot = S2CChannel(
-        id = "automatic_control_snapshot",
-        serializer = AutomaticControlSnapshotDto.serializer().nullable,
+    /** 回覆自動操作的重新同步請求。 */
+    val automaticControlResyncReply = S2CChannel(
+        id = "automatic_control_resync_reply",
+        serializer = AutomaticControlResyncReplyDto.serializer(),
     )
 }

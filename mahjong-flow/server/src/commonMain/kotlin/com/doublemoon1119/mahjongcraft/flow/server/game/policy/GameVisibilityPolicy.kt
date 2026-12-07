@@ -20,6 +20,14 @@ interface GameVisibilityPolicy {
     fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot
 
     /**
+     * 產生只含公開內容的快照，與不允許旁觀時非參與者看到的內容相同：不含任何手牌、組件與未公開的牌面。
+     *
+     * @param game 包含完整桌況與流程設定的權威遊戲。
+     * @return 公開內容的遊戲快照。
+     */
+    fun publicSnapshotFor(game: Game): TableStateSnapshot
+
+    /**
      * 依觀察者的讀取權裁切指定牌張的牌面、外觀與公開特徵，與 [snapshotFor] 使用同一份解算。
      *
      * 只回傳讀取者看得到的牌。沒有資格觀察本局時回傳空集合。

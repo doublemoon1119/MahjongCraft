@@ -4,10 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -29,12 +27,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
@@ -70,20 +65,14 @@ class DeclareKanUseCaseTest {
      *
      * @property gameRepo 保存權威對局的測試倉庫。
      * @property moduleRegistry 已註冊內建規則的中心。
-     * @property snapshotRepo 保存玩家可見快照的替身。
-     * @property snapshotSynchronizer 更新快照的元件。
-     * @property eventPublisher 記錄動作通知的替身。
      * @property presentationPublisher 記錄呈現要求的替身。
      * @property useCase 受測槓牌用例。
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotRepo = FakeGameSnapshotRepository()
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-        val eventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
-        val useCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, eventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+        val useCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     }
 
     /** 槓牌成立後補摸的實體一筒。 */
@@ -567,49 +556,9 @@ class DeclareKanUseCaseTest {
     }
 
     /**
-     * 驗證宣告成功後所有觀察者的快照皆同步更新，且所有玩家皆依序收到 Kan、Draw 事件通知。
-     */
-    @Test
-    fun `test declare kan syncs snapshot and notifies all players in order`() = runTest {
-        val fixtures = Fixtures()
-        val east1 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val east2 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val east3 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val east4 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
-        val declarer = FakeMahjongPlayerFactory.create(
-            id = playerId,
-            initialSeat = Wind.EAST,
-            hand = Hand(tiles = listOf(east1, east2, east3), lastDrawn = east4),
-        )
-        val otherId = Uuid.random()
-        val other = FakeMahjongPlayerFactory.create(id = otherId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
-            id = gameId,
-            players = listOf(declarer, other),
-            config = RiichiRuleConfig(),
-            reservedWallTiles = completeDeadWall(rinshanTile),
-            currentPlayerIndex = 0,
-            components = riichiTableComponents(potPoints = 0),
-        )
-        fixtures.gameRepo.setTableState(table)
-        fixtures.snapshotRepo.setSnapshot(playerId, table.toSnapshot(setOf(playerId)))
-        fixtures.snapshotRepo.setSnapshot(otherId, table.toSnapshot(setOf(otherId)))
-
-        fixtures.useCase(gameId, playerId, GameAction.KanType.CLOSED_KAN, east4.id)
-
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, playerId))
-        assertNotNull(fixtures.snapshotRepo.getSnapshot(gameId, otherId))
-        val expectedKan = GameAction.Kan(GameAction.KanType.CLOSED_KAN, east4.id, listOf(east1.id, east2.id, east3.id))
-        assertEquals(
-            expected = listOf(expectedKan, GameAction.Draw),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, otherId, playerId),
-        )
-    }
-
-    /**
      * 驗證加槓時若有其他玩家可以搶槓：開啟 `pendingRobbingReaction` 反應視窗，副露**未**套用（宣告者手牌
-     * 維持原樣、`lastDrawn` 不變）、牌山**未**縮減、只廣播 `Kan`（不廣播 `Draw`，因為嶺上摸牌
-     * 尚未真正發生）。呈現要求先將加槓牌列入副露，但不包含補牌。
+     * 維持原樣、`lastDrawn` 不變）、牌山**未**縮減。呈現要求先將加槓牌列入副露，但不包含補牌，因為嶺上摸牌
+     * 尚未真正發生。
      */
     @Test
     fun `test declare added kan opens chankan window when another player can rob it`() = runTest {
@@ -669,11 +618,6 @@ class DeclareKanUseCaseTest {
         assertEquals(setOf(white4.id), newState.publicTileEvidenceIds, "The added tile is public while others decide.")
 
         val expectedKan = GameAction.Kan(GameAction.KanType.ADDED_KAN, white4.id, emptyList())
-        assertEquals(
-            expected = listOf(expectedKan),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, robberId, playerId),
-            message = "Only the Kan declaration should be broadcast; Draw hasn't happened yet.",
-        )
         // 先呈現加槓完成的候選桌況，權威桌況等反應結束才套用。
         val presented = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(playerId, expectedKan)), presented.events)
@@ -827,7 +771,7 @@ class DeclareKanUseCaseTest {
 
     /**
      * 雙人同時可搶槓、設定為途中流局時，宣告加槓當下不流局：兩人都拿到搶槓選項，副露暫緩套用、不補牌，
-     * 只廣播加槓宣告。流局要等宣告後才判定。
+     * 只呈現加槓宣告。流局要等宣告後才判定。
      */
     @Test
     fun `test double chankan opens the robbing window under abortive-draw policy`() = runTest {
@@ -860,7 +804,6 @@ class DeclareKanUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
-        val expectedKan = GameAction.Kan(GameAction.KanType.ADDED_KAN, white4.id, emptyList())
         val result = fixtures.useCase(gameId, playerId, GameAction.KanType.ADDED_KAN, white4.id)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
@@ -868,7 +811,6 @@ class DeclareKanUseCaseTest {
         assertEquals(setOf(robber1Id, robber2Id), assertNotNull(newState.pendingRobbingReaction).eligiblePlayerIds)
         assertEquals(2, newState.tileWall.remainingCount, "No rinshan tile is drawn while robbing is pending.")
         assertEquals(MeldType.Pon, newState.players.first { it.id == playerId }.hand.melds.single().type)
-        assertEquals(listOf(expectedKan), fixtures.eventPublisher.getNotifiedActions(gameId, robber1Id, playerId))
     }
 
     /**

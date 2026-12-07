@@ -43,7 +43,7 @@ fun registerExamplePairingRevealHandHandler(registry: ExtensionGameCommandExecut
 /**
  * 驗證並套用簡易配對麻將的攤牌命令。
  *
- * 牌譜、快照同步與通知由 [ExtensionGameCommandContext.applyAction] 處理，這裡只決定能否攤牌與攤牌後的牌桌狀態。
+ * 牌譜與呈現由 [ExtensionGameCommandContext.applyAction] 處理，這裡只決定能否攤牌與攤牌後的牌桌狀態。
  *
  * @property context 執行環境提供的對局操作。
  */

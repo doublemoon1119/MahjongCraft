@@ -8,19 +8,18 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChainBrokenException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
@@ -28,35 +27,31 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
 /** 驗證正常終局回房的收尾隔離與提交後錯誤的傳遞順序。 */
 class ReturnToRoomUseCaseTest {
-    /** 第一位玩家的回房通知失敗時，仍回報回房成功，其他玩家照常收到通知。 */
+    /** 清桌失敗時仍回報回房成功，只回報這一步，房間照常寫入。 */
     @Test
-    fun `a failed first join keeps the result and still notifies the others`() = runTest {
-        var failingPlayer: Uuid? = null
-        val joinFailure = IllegalStateException("join failed")
-        val fixtures = Fixtures(beforeJoin = { playerId -> if (playerId == failingPlayer) throw joinFailure })
+    fun `a failed table clear keeps the result`() = runTest {
+        val clearFailure = IllegalStateException("clear failed")
+        val fixtures = Fixtures(clearFailure = clearFailure)
         val game = fixtures.openFinishedGame()
-        failingPlayer = game.roomPlayerIds.first()
 
         val result = fixtures.useCase(game.id)
 
         assertIs<Outcome.Success<*>>(result)
         assertEquals(
-            expected = listOf(RecordingGameFailureDiagnosticsReporter.CleanupFailure(game.id, "room-join", failingPlayer, joinFailure)),
+            expected = listOf(RecordingGameFailureDiagnosticsReporter.CleanupFailure(game.id, "clear-table", null, clearFailure)),
             actual = fixtures.diagnostics.cleanupFailures,
         )
-        assertNull(fixtures.roomEvents.getJoinReason(game.id, game.roomPlayerIds.first(), game.roomPlayerIds.first()))
-        game.roomPlayerIds.drop(1).forEach { playerId ->
-            assertEquals(JoinReason.MatchEnded, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
-        }
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertNull(fixtures.store.getGame(game.id))
     }
 
-    /** 回房的提交通知丟出嚴重錯誤時，清除與回房通知照常完成，錯誤在收尾後才丟出。 */
+    /** 回房的提交通知丟出嚴重錯誤時，清桌照常完成，錯誤在收尾後才丟出。 */
     @Test
     fun `a fatal commit notification is rethrown after the room is published`() = runTest {
         val fixtures = Fixtures()
@@ -71,10 +66,23 @@ class ReturnToRoomUseCaseTest {
 
         assertFailsWith<ReturnFatalError> { fixtures.useCase(game.id) }
 
-        assertSame(fixtures.store.getRoom(game.id), fixtures.presentation.getRoomClears(game.id).single())
-        game.roomPlayerIds.forEach { playerId ->
-            assertEquals(JoinReason.MatchEnded, fixtures.roomEvents.getJoinReason(game.id, playerId, playerId))
-        }
+        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+    }
+
+    /** 回房後房間被修改但沒有開新場時照常清桌，已開新場時略過。 */
+    @Test
+    fun `the table clear ignores room edits but skips a new match`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openFinishedGame()
+        assertIs<Outcome.Success<*>>(fixtures.useCase(game.id))
+        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
+
+        fixtures.clearTable(game.id)
+        assertEquals(2, fixtures.presentation.getRoomClearCount(game.id))
+
+        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - game.id, games = state.games + (game.id to game.copy(matchId = Uuid.random(), isMatchOver = false))), Unit) }
+        fixtures.clearTable(game.id)
+        assertEquals(2, fixtures.presentation.getRoomClearCount(game.id))
     }
 
     /** 預期場次的範圍內，場地已換成另一場（即使那一場也已結束）時不回房，那一場維持原狀。 */
@@ -128,21 +136,29 @@ class ReturnToRoomUseCaseTest {
     /**
      * 測試用的回房依賴，使用正式權威儲存。
      *
-     * @param beforeJoin 通知某位玩家回房前執行，可模擬通知失敗。
+     * @param clearFailure 清桌時丟出的失敗。null 時照常清桌。
      */
-    private class Fixtures(beforeJoin: suspend (Uuid) -> Unit = {}) {
+    private class Fixtures(clearFailure: Throwable? = null) {
         val store = AuthoritativeStateStore()
-        val roomEvents = FakeRoomEventPublisher()
         val presentation = FakeGamePresentationPublisher()
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val useCase = ReturnToRoomUseCase(
             authoritativeStateStore = store,
-            roomSnapshotRepository = FakeRoomSnapshotRepository(),
-            eventPublisher = HookedRoomEvents(roomEvents, beforeJoin),
-            presentationPublisher = presentation,
+            presentationPublisher = FailingClearPresentation(presentation, clearFailure),
             diagnostics = diagnostics,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
+
+        /**
+         * 以回房收尾的清桌步驟清除 [venueId] 的舊對局呈現。
+         *
+         * @param venueId 場地。
+         */
+        suspend fun clearTable(venueId: Uuid) {
+            val steps = CleanupStepRunner.create(venueId = venueId, reporter = diagnostics, failurePolicy = ExtensionFailurePolicy.Default)
+            GameRoomRestoration.clearPresentation(store = store, venueId = venueId, presentation = presentation, steps = steps)
+            steps.finish()
+        }
 
         /** 建立一場已結束、等待回房的對局。 */
         suspend fun openFinishedGame(): Game {
@@ -166,5 +182,21 @@ class ReturnToRoomUseCaseTest {
                 )
             }
         }
+    }
+}
+
+/**
+ * 清桌時丟出 [failure]，其餘照 [delegate] 處理。
+ *
+ * @property delegate 實際記錄呈現的出口。
+ * @property failure 清桌時丟出的失敗。null 時照 [delegate] 清桌。
+ */
+private class FailingClearPresentation(
+    private val delegate: GamePresentationPublisher,
+    private val failure: Throwable?,
+) : GamePresentationPublisher by delegate {
+    override fun clearForRoom(roomId: Uuid) {
+        failure?.let { throw it }
+        delegate.clearForRoom(roomId)
     }
 }

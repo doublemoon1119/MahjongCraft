@@ -83,7 +83,6 @@
   "mahjongcraft.debug.stress.report.step_stage.ai_context": "建立 AI 視角",
   "mahjongcraft.debug.stress.report.step_stage.ai_decision": "AI 思考（背景執行緒）",
   "mahjongcraft.debug.stress.report.step_stage.rules_and_state": "規則與狀態",
-  "mahjongcraft.debug.stress.report.step_stage.snapshot_sync": "快照同步",
   "mahjongcraft.debug.stress.report.stop_reason": "停止原因",
   "mahjongcraft.debug.stress.report.strategy_calls": "未結束的策略工作（目前／峰值／上限）",
   "mahjongcraft.debug.stress.report.stutter": "開始卡頓時的桌數（tick 間隔超過 %s ms）",

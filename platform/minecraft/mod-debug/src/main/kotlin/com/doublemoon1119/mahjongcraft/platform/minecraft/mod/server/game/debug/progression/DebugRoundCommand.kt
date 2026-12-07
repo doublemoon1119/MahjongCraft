@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -28,14 +27,12 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 讀取桌況、登記待進行的流局結算並寫入本場數。
  * @property moduleRegistry 解析這一局的規則，判斷現在能否以一般流局結束本局。
- * @property snapshotSynchronizer 本場數變更後同步快照給觀察中的玩家。
  * @property presentationPublisher 重新發布積棒、供託與局況顯示。
  * @property playerTableScope 解析呼叫者目前入座的桌子。
  */
 class DebugRoundCommand(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val presentationPublisher: GamePresentationPublisher,
     private val playerTableScope: DebugPlayerTableScope,
 ) {
@@ -69,8 +66,7 @@ class DebugRoundCommand(
             val next = current.copy(tableState = current.tableState.copy(comboCount = comboCount))
             next to next
         } ?: return@runSuspending "Game not found"
-        snapshotSynchronizer.syncAll(tableId)
-        publishStickPresentation(tableId, updated.matchId, updated.tableState)
+        publishStickPresentation(tableId, updated.matchId, updated.openingGeneration, updated.tableState)
         "Set the combo count to $comboCount"
     }
 
@@ -79,10 +75,11 @@ class DebugRoundCommand(
      *
      * @param tableId 牌桌識別碼。
      * @param matchId 更新本場數的那一場。
+     * @param openingGeneration 更新本場數的那次開局世代。
      * @param state 本場數已更新的權威桌況。
      */
-    private fun publishStickPresentation(tableId: Uuid, matchId: Uuid, state: TableState) {
-        presentationPublisher.publishTableSteps(tableId, matchId, listOf(TableStep(state, emptyList())))
+    private fun publishStickPresentation(tableId: Uuid, matchId: Uuid, openingGeneration: Long, state: TableState) {
+        presentationPublisher.publishTableSteps(tableId, matchId, openingGeneration, listOf(TableStep(state, emptyList())))
     }
 
     /** 程序常駐的指令子樹、節點名稱與本場數範圍。 */

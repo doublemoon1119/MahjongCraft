@@ -6,18 +6,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SyncGameSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResendRequester
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.SyncRoomSnapshotUseCase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlSnapshotSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,9 +25,9 @@ import kotlin.uuid.Uuid
 
 /**
  * 依伺服器政策處理玩家連線生命週期的兩端（[onConnected]／[onDisconnected]）：斷線時的離開政策、
- * 重連時取消逾時離開，以及重連時重建該玩家的快照。
+ * 重連時取消逾時離開。
  *
- * @property scope 執行斷線處理與快照重建工作的伺服器 coroutine scope。
+ * @property scope 執行斷線處理工作的伺服器 coroutine scope。
  * @property timeoutScope 等待斷線逾時的背景作用域。關服時直接取消，不等待倒數結束。
  * @property dispatchers 斷線倒數在 [CoroutineDispatchers.main] 上計時：伺服器的主執行緒派送器以伺服器刻計算延遲，
  *   倒數因此與決策計時一樣隨伺服器刻前進，伺服器刻停止時（例如單人遊戲暫停）倒數也停止。
@@ -38,11 +36,9 @@ import kotlin.uuid.Uuid
  * @property roomRepository 讀取等待室狀態。
  * @property gameRepository 讀取進行中的對局狀態。
  * @property leaveRoom 執行等待室離開操作。
- * @property syncRoom 重建房間快照。
- * @property syncGame 重建對局快照。
- * @property automaticControlSnapshotSender 同步玩家自動操作設定。
  * @property playerIdentityStore 保存玩家最後已知普通名稱。
- * @property observerResend 快照請求時要求觀察者推送對這位玩家重送完整內容。
+ * @property observerViews 快照請求時要求對請求所在的連線重新開始同步。
+ * @property connections 玩家目前的連線。
  */
 class PlayerConnectionLifecycleService(
     private val scope: AppCoroutineScope,
@@ -53,11 +49,9 @@ class PlayerConnectionLifecycleService(
     private val roomRepository: RoomRepository,
     private val gameRepository: GameRepository,
     private val leaveRoom: LeaveRoomUseCase,
-    private val syncRoom: SyncRoomSnapshotUseCase,
-    private val syncGame: SyncGameSnapshotUseCase,
-    private val automaticControlSnapshotSender: AutomaticControlSnapshotSender,
     private val playerIdentityStore: ServerPlayerIdentityStore,
-    private val observerResend: ObserverResendRequester,
+    private val observerViews: ObserverViewRequester,
+    private val connections: ObserverConnectionRegistry,
 ) {
     /** 記錄斷線政策、延遲工作與略過離開的原因。 */
     private val logger = mahjongCraftLogger(PlayerConnectionLifecycleService::class)
@@ -94,66 +88,14 @@ class PlayerConnectionLifecycleService(
     /**
      * 客戶端請求重建快照時呼叫（`mahjongcraft:request_snapshot` C2S 頻道），例如剛加入、還沒收到任何快照時。
      *
-     * - 畫面資料由觀察者推送依權威狀態送達：要求推送器下一次推送時，對這位玩家重送他看得到的完整內容，即使內容與上次送出的相同
-     *   （推送器依觀察者 UUID 記錄送過的內容）。
-     * - 同時依玩家目前的房間歸屬更新讀取用的對局或房間快照倉庫。
-     * - 附帶的自動操作狀態只送回原請求的連線。
+     * - 畫面資料由觀察者同步依權威狀態送達，請求來自已被取代的連線時不做事。
+     * - 這條連線第一次請求時開始新的同步輪次：客戶端先清掉所有桌子，再收到它目前看得到的完整內容。
+     * - 同一條連線再次請求時不清掉桌子，只把已送過的桌子整份重送一次。
      *
      * @param reply 原請求的回覆對象。
      */
     fun onSnapshotRequested(reply: PlayerReplyTarget) {
-        observerResend.requestResend(reply.playerId)
-        scope.launch { resyncSnapshot(reply) }
-    }
-
-    /**
-     * 重新送出玩家目前的自動操作狀態。玩家不在對局中時送出清除，讓等待回覆的客戶端都能收到結果。只送回原請求的連線。
-     *
-     * @param reply 原請求的回覆對象。
-     */
-    fun onAutomaticControlSnapshotRequested(reply: PlayerReplyTarget) {
-        scope.launch { resendAutomaticControls(reply) }
-    }
-
-    /**
-     * 依玩家目前是否在對局中，把自動操作狀態或清除送回原請求的連線。
-     *
-     * @param reply 原請求的回覆對象。
-     */
-    private suspend fun resendAutomaticControls(reply: PlayerReplyTarget) {
-        val tableId = membershipRepository.getVenueId(reply.playerId)
-        if (tableId != null && gameRepository.getTableState(tableId) != null) {
-            automaticControlSnapshotSender.sendTo(reply, tableId)
-        } else {
-            automaticControlSnapshotSender.clearFor(reply)
-        }
-    }
-
-    /**
-     * 依玩家目前的房間歸屬重建他的對局或房間快照——沒有歸屬時代表玩家不在任何桌子上，略過。
-     *
-     * 只寫入快照倉庫，讓重連後的事件仍帶得出正確內容。把資料送到客戶端是觀察者推送的職責。
-     *
-     * @param reply 原請求的回覆對象。
-     */
-    private suspend fun resyncSnapshot(reply: PlayerReplyTarget) {
-        val playerId = reply.playerId
-        val tableId = membershipRepository.getVenueId(playerId)
-        if (tableId == null) {
-            logger.debug("Skipped reconnect snapshot resync for player {} because no membership exists", playerId)
-            return
-        }
-        if (gameRepository.getTableState(tableId) != null) {
-            syncGame(tableId, playerId)
-            automaticControlSnapshotSender.sendTo(reply, tableId)
-            logger.debug("Resynced game snapshot for player {} in table {} after reconnect", playerId, tableId)
-            return
-        }
-        if (roomRepository.getRoom(tableId) != null) {
-            syncRoom(tableId, playerId)
-            automaticControlSnapshotSender.clearFor(reply)
-            logger.debug("Resynced room snapshot for player {} in table {} after reconnect", playerId, tableId)
-        }
+        connections.of(reply)?.let(observerViews::requestInitialization)
     }
 
     /**

@@ -17,21 +17,19 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.common.game.repository.GameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSynchronizationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
@@ -59,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -68,25 +67,18 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeDecisionTimerUpdatePublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.RuleDecisionTestUseCases
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,18 +102,14 @@ class RoomToRoomFullLifecycleIntegrationTest {
      * @param historyRecordingEnabled 是否保留權威交易的待寫歷史事件。
      * @param resolverRegistry 規則提供的選擇流程；預設沒有任何規則選擇。
      * @property store 房間與對局共用的權威狀態儲存區。
+     * @property commits 開始記錄後每次提交的權威狀態，依提交順序排列，見 [recordCommits]。
      * @property gameRepo 權威遊戲儲存庫。
      * @property roomRepo 權威房間儲存庫。
      * @property membershipRepo 玩家成員關係儲存庫。
-     * @property roomSnapshotRepo 房間快照儲存庫。
-     * @property roomEventPublisher 收集房間通知的測試發佈器。
-     * @property gameSnapshotRepo 遊戲快照儲存庫；測試可換成在指定時刻停住寫入的版本。
-     * @property gameEventPublisher 收集遊戲通知的測試發佈器。
      * @property presentationPublisher 收集呈現請求的測試發佈器。
      * @property winPresentationHandoff 保存和牌呈現交接資料的元件。
      * @property presentationBusyGate 控制呈現忙碌狀態的測試閘門。
      * @property moduleRegistry 提供內建規則的模組登錄表。
-     * @property snapshotSynchronizer 更新觀察者快照的服務。
      * @property handSortPreferenceStore 玩家理牌偏好儲存區。
      * @property createRoomUseCase 建立房間的用例。
      * @property addAiPlayerUseCase 加入 AI 玩家的用例。
@@ -140,31 +128,27 @@ class RoomToRoomFullLifecycleIntegrationTest {
     private class Fixtures(
         historyRecordingEnabled: Boolean = false,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
-        val gameSnapshotRepo: GameSnapshotRepository = FakeGameSnapshotRepository(),
     ) {
         val store = AuthoritativeStateStore(
             historyRecordingEnabled = historyRecordingEnabled,
             maxPendingHistoryEvents = 20_000,
             tilePresentationResolver = bundledCoreExtensionRegistries().let { HistoryTilePresentationResolverImpl(it.moduleRegistry, it.componentRegistry) },
         )
+        val commits = mutableListOf<AuthoritativeStateSnapshot>()
         val gameRepo = componentValidatedGameRepository(store)
         val roomRepo = RoomRepositoryImpl(store)
         val membershipRepo = PlayerMembershipRepositoryImpl()
-        val roomSnapshotRepo = FakeRoomSnapshotRepository()
-        val roomEventPublisher = FakeRoomEventPublisher()
-        val gameEventPublisher = FakeGameEventPublisher()
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val presentationBusyGate = FakeGamePresentationBusyGate()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, gameSnapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         val handSortPreferenceStore = HandSortPreferenceStore()
 
-        val createRoomUseCase = CreateRoomUseCase(store, membershipRepo, roomSnapshotRepo, roomEventPublisher)
+        val createRoomUseCase = CreateRoomUseCase(store, membershipRepo)
         val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = FakeAiStrategy.KEY, services = emptyAiStrategyServices()).apply {
             register(MahjongAiStrategyDefinition(FakeAiStrategy.KEY) { FakeAiStrategy() })
         }
-        val addAiPlayerUseCase = AddAiPlayerUseCase(roomRepo, roomSnapshotRepo, roomEventPublisher, aiStrategyRegistry)
+        val addAiPlayerUseCase = AddAiPlayerUseCase(roomRepo, aiStrategyRegistry)
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
             freeze()
@@ -172,7 +156,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val ruleDecisions = RuleDecisionTestUseCases(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             presentationPublisher = presentationPublisher,
             handSortPreferenceStore = handSortPreferenceStore,
             winPresentationHandoff = winPresentationHandoff,
@@ -184,9 +167,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val startGameUseCase = StartGameUseCase(
             authoritativeStateStore = store,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = gameEventPublisher,
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisions.resolverRegistry,
@@ -204,45 +185,37 @@ class RoomToRoomFullLifecycleIntegrationTest {
             context = DefaultExtensionGameCommandContext(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
         )
 
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
             declareTsumoUseCase = DeclareTsumoUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             respondToDiscardUseCase = RespondToDiscardUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
                 handSortPreferenceStore = handSortPreferenceStore,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -253,15 +226,13 @@ class RoomToRoomFullLifecycleIntegrationTest {
             respondToRobbingUseCase = RespondToRobbingUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
-                snapshotSynchronizer = snapshotSynchronizer,
-                eventPublisher = gameEventPublisher,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
                 winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, snapshotSynchronizer, gameEventPublisher),
+            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry),
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = ruleDecisions.submit,
         )
@@ -284,19 +255,14 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val decisionAvailabilityService = GameDecisionAvailabilityService(
             busyGate = presentationBusyGate,
             timerManager = decisionTimerManager,
-            synchronizationService = DecisionTimerSynchronizationService(
-                timerManager = decisionTimerManager,
-                gameRepository = gameRepo,
-                publisher = FakeDecisionTimerUpdatePublisher(),
-            ),
+            synchronizer = RecordingObserverVenueSynchronizer(),
         )
         val advanceRoundUseCase = AdvanceRoundUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
             handSortPreferenceStore = handSortPreferenceStore,
-            eventPublisher = gameEventPublisher,
             presentationPublisher = presentationPublisher,
+            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisions.resolverRegistry,
             abortGameHandler = ruleDecisions.abortGameHandler,
@@ -314,8 +280,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
-                    snapshotSynchronizer = snapshotSynchronizer,
-                    eventPublisher = gameEventPublisher,
                     abortGameHandler = ruleDecisions.abortGameHandler,
                     failurePolicy = ExtensionFailurePolicy.Default,
                 ),
@@ -323,7 +287,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
                     resolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply { freeze() },
-                    snapshotSynchronizer = snapshotSynchronizer,
                     winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                     abortGameHandler = ruleDecisions.abortGameHandler,
                     failurePolicy = ExtensionFailurePolicy.Default,
@@ -335,10 +298,9 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     moduleRegistry = moduleRegistry,
                     resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
                     ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
-                    snapshotSynchronizer = snapshotSynchronizer,
                     abortGameHandler = ruleDecisions.abortGameHandler,
                 ),
-                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, snapshotSynchronizer, decisionTimerManager),
+                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, decisionTimerManager),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
@@ -348,8 +310,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
             advanceRoundUseCase = advanceRoundUseCase,
             returnToRoomUseCase = ReturnToRoomUseCase(
                 authoritativeStateStore = store,
-                roomSnapshotRepository = roomSnapshotRepo,
-                eventPublisher = roomEventPublisher,
                 presentationPublisher = presentationPublisher,
                 diagnostics = GameFailureDiagnosticsReporter.NONE,
                 failurePolicy = ExtensionFailurePolicy.Default,
@@ -360,9 +320,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
             presentationBusyGate = presentationBusyGate,
             abortGameUseCase = AbortGameUseCase(
                 store = store,
-                gameSnapshots = gameSnapshotRepo,
-                roomSnapshots = roomSnapshotRepo,
-                roomEvents = roomEventPublisher,
                 presentation = presentationPublisher,
                 availability = decisionAvailabilityService,
                 winHandoff = winPresentationHandoff,
@@ -400,34 +357,31 @@ class RoomToRoomFullLifecycleIntegrationTest {
     }
 
     /**
-     * 開局提交後、快照同步完成之前，另一個自動推進插進來：第一個動作是局前流程，不是 AI 莊家先行動。
+     * 開局一提交，另一個自動推進就接著執行：第一個動作是局前流程，不是 AI 莊家先行動。
      * 規則在每局開始時開一個不需玩家輸入的步驟；房主坐最後，莊家是 AI。
+     * 開局的那一次提交本身就帶著局前視窗，其他推進在提交之後任何時刻讀到的都是已開視窗的對局。
      */
     @Test
-    fun `an advance during the opening sync handles the round start window first`() = runTest {
-        val barrier = SnapshotBarrier()
-        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(RoundStartAutoResolver), gameSnapshotRepo = barrier)
+    fun `an advance right after the opening handles the round start window first`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(RoundStartAutoResolver))
         val (roomId, hostId, aiIds) = fixtures.openRoomWithAi()
-        barrier.arm { fixtures.gameRepo.getGame(roomId) != null }
+        fixtures.recordCommits()
 
-        val start = async { fixtures.startGameUseCase(roomId, hostId, seatOrder = aiIds + hostId, matchSeed = testMatchSeed(5)) }
-        barrier.reached.await()
+        assertTrue(fixtures.startGameUseCase(roomId, hostId, seatOrder = aiIds + hostId, matchSeed = testMatchSeed(5)) is Outcome.Success)
+        assertEquals(RuleDecisionTiming.ROUND_START, fixtures.firstCommitted(roomId) { true }.pendingRuleDecision?.timing)
         assertTrue(fixtures.gameRepo.getGame(roomId)?.tableState?.dealerPlayerId in aiIds)
         fixtures.coordinator.advanceAutomatedPlayerStep(roomId)
-        barrier.release()
-        assertTrue(start.await() is Outcome.Success)
 
         assertRoundStartHandledBeforeActions(fixtures.store.snapshot().historyRecordingState.pendingEvents.map { it.fact })
     }
 
     /**
-     * 換局用例從獨立入口提交新局後、快照同步完成之前，另一個自動推進插進來：新局的第一個動作是局前流程，不是 AI 莊家先行動。
-     * 正常的換局經協調器的轉移鎖序列化，這裡直接呼叫用例，驗證新局本身一提交就帶著局前流程。
+     * 換局用例從獨立入口提交新局後，另一個自動推進接著執行：新局的第一個動作是局前流程，不是 AI 莊家先行動。
+     * 正常的換局經協調器的轉移鎖序列化，這裡直接呼叫用例，驗證新局的那一次提交本身就帶著局前視窗。
      */
     @Test
-    fun `an advance during the next round sync handles the round start window first`() = runTest {
-        val barrier = SnapshotBarrier()
-        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(RoundStartAutoResolver), gameSnapshotRepo = barrier)
+    fun `an advance right after the next round handles the round start window first`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(RoundStartAutoResolver))
         val (roomId, hostId, aiIds) = fixtures.openRoomWithAi()
         assertTrue(fixtures.startGameUseCase(roomId, hostId, seatOrder = aiIds + hostId, matchSeed = testMatchSeed(6)) is Outcome.Success)
         // 協調器在續打和牌呈現期間不接續換局，讓第一局停在待換局。
@@ -436,14 +390,14 @@ class RoomToRoomFullLifecycleIntegrationTest {
         fixtures.presentationBusyGate.setPresentingContinuingWin(roomId, false)
         val waiting = checkNotNull(fixtures.gameRepo.getGame(roomId))
         val firstRound = waiting.tableState.roundSerial
-        barrier.arm { fixtures.gameRepo.getGame(roomId)?.tableState?.roundSerial != firstRound }
+        fixtures.recordCommits()
 
-        val advance = async { fixtures.advanceRoundUseCase(waiting) }
-        barrier.reached.await()
+        assertTrue(fixtures.advanceRoundUseCase(waiting) is Outcome.Success)
+        val nextRound = fixtures.firstCommitted(roomId) { it.tableState.roundSerial != firstRound }
+        assertEquals(RuleDecisionTiming.ROUND_START, nextRound.pendingRuleDecision?.timing)
+        assertTrue(fixtures.gameRepo.getGame(roomId)?.tableState?.roundSerial != firstRound)
         assertTrue(fixtures.gameRepo.getGame(roomId)?.tableState?.dealerPlayerId in aiIds)
         fixtures.coordinator.advanceAutomatedPlayerStep(roomId)
-        barrier.release()
-        assertTrue(advance.await() is Outcome.Success)
 
         val facts = fixtures.store.snapshot().historyRecordingState.pendingEvents.map { it.fact }
         assertRoundStartHandledBeforeActions(facts.drop(facts.indexOfFirst { it is HistoryFact.RoundStarted }))
@@ -467,12 +421,11 @@ class RoomToRoomFullLifecycleIntegrationTest {
 
     /**
      * 台灣桌的開門牌是花時，莊家在局前補花步驟裡摸到它，並在第一輪補花時把它連同其他起手花一起補掉；
-     * 即使開局提交後、快照同步之前有另一個自動推進插進來，也不會先以一般摸牌摸到它。
+     * 即使開局一提交就有另一個自動推進接著執行，也不會先以一般摸牌摸到它。
      */
     @Test
     fun `a Taiwan opening flower is drawn and replaced in the round start step`() = runTest {
-        val barrier = SnapshotBarrier()
-        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(TaiwanFlowerRuleDecisionResolver), gameSnapshotRepo = barrier)
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(TaiwanFlowerRuleDecisionResolver))
         val config = GameConfig(ruleConfig = TaiwanRuleConfig(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))
         val (roomId, hostId, aiIds) = fixtures.openRoomWithAi(config)
         val room = checkNotNull(fixtures.roomRepo.getRoom(roomId))
@@ -495,16 +448,14 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val table = start.initializationResult.tableState
         val dealerId = table.dealerPlayerId
         val openingFlowerId = checkNotNull(table.tileWall.draw().tile).id
-        barrier.arm { fixtures.gameRepo.getGame(roomId) != null }
 
-        val starting = async { fixtures.startGameUseCase(roomId, hostId, preparedStart = start) }
-        barrier.reached.await()
+        fixtures.recordCommits()
+        assertTrue(fixtures.startGameUseCase(roomId, hostId, preparedStart = start) is Outcome.Success)
+        assertEquals(TaiwanFlowerRuleDecisionIds.PROCESS_FLOWERS, fixtures.firstCommitted(roomId) { true }.pendingRuleDecision?.stepId)
         val window = assertNotNull(fixtures.gameRepo.getGame(roomId)?.pendingRuleDecision)
         assertEquals(RuleDecisionTiming.ROUND_START, window.timing)
         assertEquals(TaiwanFlowerRuleDecisionIds.PROCESS_FLOWERS, window.stepId)
         fixtures.coordinator.advanceAutomatedPlayerStep(roomId)
-        barrier.release()
-        assertTrue(starting.await() is Outcome.Success)
 
         assertNull(assertNotNull(fixtures.gameRepo.getGame(roomId)).pendingRuleDecision)
         // 推進到第一個一般動作，確認它真的發生而且排在局前補花之後。
@@ -540,6 +491,18 @@ class RoomToRoomFullLifecycleIntegrationTest {
         return Triple(roomId, hostId, aiIds)
     }
 
+    /** 開始記錄之後每次提交的權威狀態，見 [Fixtures.commits]。 */
+    private suspend fun Fixtures.recordCommits() = store.setDirtyListener { commits += it }
+
+    /**
+     * 開始記錄之後，第一次提交出符合 [condition] 的 [venueId] 對局時的對局內容。
+     *
+     * @param venueId 場地。
+     * @param condition 對局要符合的條件。
+     * @return 那次提交的對局。
+     */
+    private fun Fixtures.firstCommitted(venueId: Uuid, condition: (Game) -> Boolean): Game = commits.firstNotNullOf { state -> state.games[venueId]?.takeIf(condition) }
+
     /**
      * 一局開始的事實之後，局前選擇視窗先開啟並自動結算，之後才有玩家動作。
      *
@@ -551,57 +514,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val firstAction = facts.indexOfFirst { it is HistoryFact.ActionAccepted }
         assertTrue(started in 0 until resolved, "The round start window opens and resolves: $facts")
         assertTrue(firstAction == -1 || resolved < firstAction, "No player acts before the round start window resolves: ${facts.take(firstAction + 1)}")
-    }
-
-    /**
-     * 條件成立後的第一次快照寫入停住，直到放行；之後的寫入照常。用來在開局或換局提交後、快照同步完成之前插入其他工作。
-     */
-    private class SnapshotBarrier : GameSnapshotRepository {
-        /** 實際保存快照的替身。 */
-        private val delegate = FakeGameSnapshotRepository()
-
-        /** 停住的條件；null 時不停。 */
-        private var condition: (suspend () -> Boolean)? = null
-
-        /** 寫入停住時完成。 */
-        val reached = CompletableDeferred<Unit>()
-
-        /** 放行停住的寫入。 */
-        private val released = CompletableDeferred<Unit>()
-
-        /**
-         * 開始等待條件成立。
-         *
-         * @param condition 條件。
-         */
-        fun arm(condition: suspend () -> Boolean) {
-            this.condition = condition
-        }
-
-        /** 放行停住的寫入。 */
-        fun release() {
-            released.complete(Unit)
-        }
-
-        override suspend fun setSnapshot(observerId: Uuid, snapshot: TableStateSnapshot) {
-            val waitFor = condition
-            if (waitFor != null && !reached.isCompleted && waitFor()) {
-                condition = null
-                reached.complete(Unit)
-                released.await()
-            }
-            delegate.setSnapshot(observerId, snapshot)
-        }
-
-        override suspend fun getSnapshot(gameId: Uuid, observerId: Uuid): TableStateSnapshot? = delegate.getSnapshot(gameId, observerId)
-
-        override suspend fun removeSnapshot(gameId: Uuid, observerId: Uuid) = delegate.removeSnapshot(gameId, observerId)
-
-        override suspend fun removeSnapshotIf(gameId: Uuid, observerId: Uuid, isStillValid: () -> Boolean): Boolean = delegate.removeSnapshotIf(gameId, observerId, isStillValid)
-
-        override suspend fun getAllObservers(gameId: Uuid): Set<Uuid> = delegate.getAllObservers(gameId)
-
-        override suspend fun clearAll() = delegate.clearAll()
     }
 
     /**

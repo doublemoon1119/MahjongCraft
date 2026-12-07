@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailur
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -36,7 +35,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * - 和牌：以保存的 [ConcludedWinBasis] 與結束前後的桌況詢問 [resolution]，同筆清除 [Game.ruleDecisionWin] 並記錄判定。
  *   - [WinRoundDirective.EndRound]：寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
  *   - [WinRoundDirective.ContinueRound]：套用後續桌況、換成 [PendingGameTransition.AwaitContinuationPresentation]，並嘗試
- *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。交易成功後同步快照。等待由接續的工作在和牌呈現排入後移除。
+ *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。等待由接續的工作在和牌呈現排入後移除。
  * - 新的待完成流程實例編號取這筆寫入提交後的決策修訂。目前協程情境有登記範圍時，由範圍登記這筆寫入掛上的待完成流程。
  * - 規則違反契約：不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，只處理一次。
  *
@@ -44,7 +43,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolution 和牌後本局要不要繼續的判定。
  * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
- * @property snapshotSynchronizer 本局繼續後更新觀看者快照。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
  */
 class ConcludeRoundUseCase(
@@ -52,7 +50,6 @@ class ConcludeRoundUseCase(
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolution: WinRoundContinuationResolution,
     private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     private val abortGameHandler: GameAbortHandler,
 ) {
     /**
@@ -83,7 +80,6 @@ class ConcludeRoundUseCase(
             val evidence = ruleFailures.claim(violation, round.id) ?: throw violation
             return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
         }
-        if (update.outcome is Result.Continued) snapshotSynchronizer.syncAll(round.id)
         return update.outcome
     }
 

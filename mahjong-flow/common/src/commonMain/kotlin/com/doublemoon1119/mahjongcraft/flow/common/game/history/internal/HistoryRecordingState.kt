@@ -12,6 +12,8 @@ import kotlin.uuid.Uuid
  * @property decisionsByMatchId 每場固定的記錄資格與停止原因。與待寫事件一起持久化。
  * @property terminalByMatchId 已離開權威遊戲集合的場次終點證據。
  * @property transfersByMatchId 尚未完成的隔離歷史轉移。完成或確認中止前保護其事件與 metadata。
+ * @property endedMatches 最近正式終局場次的查詢證據，依終局提交的先後排列，最多 [ENDED_MATCH_LIMIT] 場。
+ *   只在本次載入有效，不寫入存檔。
  */
 data class HistoryRecordingState(
     val nextSequenceByMatchId: Map<Uuid, Long> = emptyMap(),
@@ -20,8 +22,10 @@ data class HistoryRecordingState(
     val decisionsByMatchId: Map<Uuid, HistoryRecordingDecision> = emptyMap(),
     val terminalByMatchId: Map<Uuid, HistoryRecordingTerminal> = emptyMap(),
     val transfersByMatchId: Map<Uuid, HistoryRecordingTransfer> = emptyMap(),
+    val endedMatches: Map<Uuid, EndedMatchEvidence> = emptyMap(),
 ) {
     init {
+        require(endedMatches.size <= ENDED_MATCH_LIMIT) { "Ended match evidence must not exceed $ENDED_MATCH_LIMIT matches" }
         require(nextSequenceByMatchId.values.all { it > 0L }) { "History sequence must be positive" }
         require(firstMissingSequenceByMatchId.values.all { it > 0L }) { "Missing history sequence must be positive" }
         require(pendingEvents.distinctBy { it.matchId to it.sequence }.size == pendingEvents.size) {
@@ -91,5 +95,31 @@ data class HistoryRecordingState(
                 game.matchId to minOf(firstMissingSequenceByMatchId[game.matchId] ?: nextSequence, nextSequence)
                 ),
         )
+    }
+
+    /**
+     * 記下一場正式終局的查詢證據，超過上限時移除最早的一場。
+     *
+     * @param matchId 終局的場次。
+     * @param evidence 該場的參與者與記錄資格。
+     * @return 加入證據後的新狀態。已記過的場次移到最後。
+     */
+    fun recordEndedMatch(matchId: Uuid, evidence: EndedMatchEvidence): HistoryRecordingState {
+        val kept = (endedMatches - matchId).entries.toList().takeLast(ENDED_MATCH_LIMIT - 1)
+        return copy(endedMatches = kept.associate { it.toPair() } + (matchId to evidence))
+    }
+
+    /** [ENDED_MATCH_LIMIT] 所在的伴生物件。 */
+    companion object {
+        /**
+         * 保留查詢證據的最近終局場次數。
+         *
+         * 證據只在一場終局後、牌譜寫入資料庫前用得到：這段期間資料庫還沒有該場的參與者紀錄，
+         * 參與者查詢牌譜狀態時靠證據通過授權，並取得該場的記錄資格。寫入完成後改由資料庫的參與者紀錄授權。
+         *
+         * 只有在這段空窗內又有超過此數量的較新場次終局，證據才會被擠掉。被擠掉時，該場參與者在寫入完成前查不到狀態，
+         * 寫入完成後恢復正常，牌譜本身不受影響。
+         */
+        const val ENDED_MATCH_LIMIT = 256
     }
 }

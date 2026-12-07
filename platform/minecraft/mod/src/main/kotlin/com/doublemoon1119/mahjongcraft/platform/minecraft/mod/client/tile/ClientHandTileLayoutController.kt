@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
@@ -8,17 +10,21 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderTimelines
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.LocalHandRelease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ObservedHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayTransform
@@ -36,8 +42,9 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 在每幀開始時讀取原生牌張資料，為渲染與命中建立同一份本機手牌布局。
  *
- * - 本人的手牌排列取自伺服器送來的時間軸，與共享呈現的牌張動作同時生效。
- * - 快照的手牌是交易結束時的結果，只在還沒收到時間軸時使用。
+ * - 本人的手牌排列取自伺服器送來的時間軸，與共享呈現的牌張動作同時生效，選用規則見 [HandOrderTimelines.seatedOrder]。
+ * - 快照的手牌是交易結束時的結果，只在沒有可用的時間軸時使用。
+ * - 時間軸只在接受新的同步輪次或連線結束時清除，桌子看不到或被移除時保留。
  * - 別人的手牌有看得到牌面的立牌時，看得到的牌排在左邊並依規則牌序排列，見 [ObservedHandOrder]。
  * - 本人所坐的桌子與旁觀的桌子都適用。
  *
@@ -54,11 +61,17 @@ class ClientHandTileLayoutController(
     /** 本幀絕對顯示位置。讀取時不再重新計算或改變過渡。 */
     private var frame: Map<Uuid, TileDisplayTransform> = emptyMap()
 
+    /** 本幀擺放本人手牌依據的資料。本幀沒有擺放本人手牌時為 null。 */
+    private var seatedFrame: SeatedHandFrame? = null
+
     /** 最近建立布局的世界實例，避免不同連線共用同一個時間值。 */
     private var world: ClientLevel? = null
 
+    /** 記錄收到跳號的手牌排列項目。 */
+    private val logger = mahjongCraftLogger(ClientHandTileLayoutController::class)
+
     /** 各桌的本人手牌排列時間軸。跨回合保留，由伺服器在發牌開始時送出空排列來結束上一局。 */
-    private val timelines = mutableMapOf<Uuid, PrivateHandOrderTimeline>()
+    private val timelines = HandOrderTimelines()
 
     /** 最近一次解析牌序的規則設定與結果，同一桌的設定在對局中不變。 */
     private val tileOrders = mutableMapOf<MahjongRuleConfig, Comparator<Tile>?>()
@@ -86,12 +99,20 @@ class ClientHandTileLayoutController(
             .groupBy { it.managedTableId }
         val active = mutableSetOf<SlotKey>()
         val next = mutableMapOf<Uuid, TileDisplayTransform>()
+        var nextSeatedFrame: SeatedHandFrame? = null
         stateStore.gameTableIds().forEach { tableId ->
             val snapshot = stateStore.gameSnapshot(tableId) ?: return@forEach
             val inputs = tilesByTable[tableId].orEmpty().associate { tile -> tile.uuid.toKotlinUuid() to tile.displayInput() }
             val faceUpIds = snapshot.tilePoseStates.filter { it.pose == TilePose.FACE_UP }.mapTo(mutableSetOf()) { it.tileId }
             val own = if (tableId == seatedTableId) {
-                snapshot.players.firstOrNull { it.id == localId }?.let { it to seatedOrder(tableId, it, time) }
+                snapshot.players.firstOrNull { it.id == localId }?.let { player ->
+                    seatedSample(tableId, player, time)?.let { sample ->
+                        nextSeatedFrame = stateStore.matchId(tableId)?.let { matchId ->
+                            SeatedHandFrame(tableId = tableId, sample = sample, player = player, matchId = matchId, worldTime = time)
+                        }
+                        player to sample.order
+                    }
+                }
             } else {
                 null
             }
@@ -126,28 +147,61 @@ class ClientHandTileLayoutController(
         }
         slots.keys.retainAll(active)
         frame = next
+        seatedFrame = nextSeatedFrame
     }
 
     /**
-     * 本人手牌的排列：依時間軸生效。還沒收到任何項目（例如剛重新連線）時才用快照的權威手牌。
+     * 本人手牌的排列與來源，見 [HandOrderTimelines.sample]。沒有可用的時間軸（例如剛重新連線）時用快照的權威手牌。
      *
      * @param tableId 本人所坐的桌子。
      * @param player 本人的玩家快照。
-     * @param time 本幀世界時間。
-     * @return 本人手牌排列。
+     * @param time 世界時間，包含部分 tick。
+     * @return 排列與來源。桌子還沒有對局的場次時為 null。
      */
-    private fun seatedOrder(tableId: Uuid, player: MahjongPlayerSnapshot, time: Double): PrivateHandOrder {
-        val timeline = timelines[tableId]
-        return if (timeline == null || timeline.isEmpty) {
+    private fun seatedSample(tableId: Uuid, player: MahjongPlayerSnapshot, time: Double): HandOrderSample? {
+        val matchId = stateStore.matchId(tableId) ?: return null
+        val openingGeneration = stateStore.openingGeneration(tableId) ?: return null
+        return timelines.sample(tableId, matchId, openingGeneration, time) {
             PrivateHandOrder(
                 standing = player.hand.standingTiles.map { it.id }.filterNot { it == player.hand.lastDrawn?.id },
                 drawnId = player.hand.lastDrawn?.id,
                 unsortedIds = emptyList(),
             )
-        } else {
-            timeline.orderAt(time) ?: PrivateHandOrder(standing = emptyList(), drawnId = null, unsortedIds = emptyList())
         }
     }
+
+    /**
+     * 供自動測試讀取本人在一張桌子採用的手牌排列與來源，選用規則與擺放相同。
+     *
+     * @param tableId 桌子。
+     * @param localId 本人。
+     * @param time 世界時間，包含部分 tick。
+     * @return 排列與來源。本人不在這張桌子的對局快照中，或桌子還沒有對局的場次時為 null。
+     */
+    @MahjongCraftInternalApi
+    fun seatedHandOrderSample(tableId: Uuid, localId: Uuid, time: Double): HandOrderSample? {
+        val player = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == localId } ?: return null
+        return seatedSample(tableId, player, time)
+    }
+
+    /**
+     * 供自動測試讀取本幀擺放本人手牌依據的資料。
+     *
+     * @param tableId 桌子。
+     * @return 本幀擺放本人在這張桌子的手牌依據的資料。本幀沒有擺放本人在這張桌子的手牌時為 null。
+     */
+    @MahjongCraftInternalApi
+    fun seatedHandFrame(tableId: Uuid): SeatedHandFrame? = seatedFrame?.takeIf { it.tableId == tableId }
+
+    /**
+     * 供自動測試確認一張桌子目前保留哪些開局的手牌排列時間軸，包含只收到開頭、還沒有項目的時間軸。
+     *
+     * @param tableId 桌子。
+     * @param matchId 場次。
+     * @return 保留的時間軸的開局世代。
+     */
+    @MahjongCraftInternalApi
+    fun handOrderTimelineGenerations(tableId: Uuid, matchId: Uuid): Set<Long> = timelines.openingGenerations(tableId, matchId)
 
     /**
      * 取得這一家的布局。換回合（包含連莊）時清除上一輪的暫存。
@@ -240,12 +294,33 @@ class ClientHandTileLayoutController(
     }
 
     /**
-     * 收下伺服器送來的本人手牌排列項目。
+     * 開始接收伺服器送來的一份本人手牌排列紀錄。不是目前同步輪次的封包丟棄。
      *
      * @param payload 線路資料。
      */
-    fun receive(payload: PrivateHandOrderPayloadDto) {
-        timelines.getOrPut(parseCanonicalUuid(payload.tableId)) { PrivateHandOrderTimeline() }.add(
+    fun receive(payload: HandOrderResetPayloadDto) {
+        if (payload.epoch != stateStore.currentEpoch) return
+        timelines.reset(
+            venueId = parseCanonicalUuid(payload.venueId),
+            matchId = parseCanonicalUuid(payload.matchId),
+            openingGeneration = payload.openingGeneration,
+            logId = parseCanonicalUuid(payload.logId),
+            firstSequence = payload.firstSequence,
+            backfill = payload.backfill,
+        )
+    }
+
+    /**
+     * 收下伺服器送來的本人手牌排列項目。不是目前同步輪次的封包丟棄。
+     *
+     * @param payload 線路資料。
+     */
+    fun receive(payload: HandOrderEntryPayloadDto) {
+        if (payload.epoch != stateStore.currentEpoch) return
+        val result = timelines.entry(
+            venueId = parseCanonicalUuid(payload.venueId),
+            logId = parseCanonicalUuid(payload.logId),
+            sequence = payload.sequence,
             entry = PrivateHandOrderEntry(
                 effectiveAt = payload.effectiveGameTime,
                 order = PrivateHandOrder(
@@ -255,15 +330,14 @@ class ClientHandTileLayoutController(
                 ),
             ),
         )
+        if (result == HandOrderTimelines.EntryResult.SKIPPED) {
+            logger.debug("Received a hand order entry out of sequence: venueId={} sequence={}", payload.venueId, payload.sequence)
+        }
     }
 
-    /**
-     * 桌子已移除時丟掉它的時間軸。
-     *
-     * @param tableId 已移除的桌子。
-     */
-    fun removeTable(tableId: Uuid) {
-        timelines.remove(tableId)
+    /** 接受新的同步輪次時清除所有桌子的時間軸。之後的時間軸由伺服器重新送出。 */
+    fun beginEpoch() {
+        timelines.clear()
     }
 
     /** 連線開始或結束時清除所有桌子的時間軸與目前布局。 */
@@ -278,6 +352,7 @@ class ClientHandTileLayoutController(
         slots.values.forEach { it.layout.clear() }
         slots.clear()
         frame = emptyMap()
+        seatedFrame = null
         world = null
     }
 

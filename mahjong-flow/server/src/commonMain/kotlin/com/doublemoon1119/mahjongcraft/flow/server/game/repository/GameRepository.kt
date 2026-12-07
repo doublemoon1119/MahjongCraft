@@ -29,6 +29,13 @@ interface GameRepository {
     suspend fun getAllGameIds(): Set<Uuid>
 
     /**
+     * 目前權威狀態的載入代數。每次載入替換權威狀態時前進。
+     *
+     * 在 [updateGame] 等交易的區塊內呼叫時，結果就是該交易讀到的狀態所屬的代數：區塊與載入替換互斥執行。
+     */
+    fun loadGeneration(): Long
+
+    /**
      * 獲取指定遊戲 ID 的 [TableState]。
      *
      * @param gameId 遊戲的唯一識別碼。

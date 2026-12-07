@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
@@ -12,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHi
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTileSetAsideUseCase
@@ -28,20 +26,16 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @param moduleRegistry 依對局設定取得規則模組。
- * @property snapshotSynchronizer 對局快照同步服務。
  * @param handSortPreferenceStore 查詢玩家是否啟用自動整理手牌。
  * @param postActionExhaustiveDrawResolverRegistry 動作完成後主動觸發途中流局的判定 registry。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局呈現通知服務。
  * @param componentRegistry 本環境已凍結的組件與效果來源。
  */
 class DefaultExtensionGameCommandContext(
     private val gameRepository: GameRepository,
     moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
     handSortPreferenceStore: HandSortPreferenceStore,
     postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     componentRegistry: ComponentRegistry,
 ) : ExtensionGameCommandContext {
@@ -49,10 +43,8 @@ class DefaultExtensionGameCommandContext(
     private val declareAndDiscardUseCase = DeclareAndDiscardUseCase(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
         handSortPreferenceStore = handSortPreferenceStore,
         postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-        eventPublisher = eventPublisher,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
     )
@@ -61,8 +53,6 @@ class DefaultExtensionGameCommandContext(
     private val declareTileSetAsideUseCase = DeclareTileSetAsideUseCase(
         gameRepository = gameRepository,
         moduleRegistry = moduleRegistry,
-        snapshotSynchronizer = snapshotSynchronizer,
-        eventPublisher = eventPublisher,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
     )
@@ -95,16 +85,10 @@ class DefaultExtensionGameCommandContext(
             is Outcome.Success -> outcome.value
         }
         val tableState = applied.tableState
-        snapshotSynchronizer.syncAll(gameId)
-        eventPublisher.publishToAllObservers(
-            gameId = gameId,
-            seatedPlayerIds = tableState.players.map { it.id },
-            actorId = playerId,
-            action = action,
-        )
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = applied.matchId,
+            openingGeneration = applied.openingGeneration,
             steps = listOf(TableStep(tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))),
         )
         return Outcome.Success(Unit)
@@ -117,7 +101,7 @@ class DefaultExtensionGameCommandContext(
      * @param playerId 執行動作的玩家。
      * @param action 執行的動作。
      * @param transform 算出套用後的牌桌狀態。
-     * @return 寫入的對局（只用它的牌桌狀態與場次），或拒絕的原因。
+     * @return 寫入的對局（只用它的牌桌狀態、場次與開局世代），或拒絕的原因。
      */
     private suspend fun applyActionWrite(
         gameId: Uuid,

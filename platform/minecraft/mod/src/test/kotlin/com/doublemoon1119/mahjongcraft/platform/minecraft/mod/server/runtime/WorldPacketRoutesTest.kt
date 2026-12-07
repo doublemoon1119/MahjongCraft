@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
@@ -255,11 +256,16 @@ class WorldPacketRoutesTest {
                 value = AutomaticControlUpdateRequestDto(
                     requestId = "request",
                     gameId = Uuid.random().toString(),
+                    matchId = Uuid.random().toString(),
                     expectedRevision = 3L,
                     enabledControlIds = setOf("example:auto"),
                 ),
             ),
-            Sample(channel = MahjongChannels.requestAutomaticControlSnapshot, serializer = Unit.serializer(), value = Unit),
+            Sample(
+                channel = MahjongChannels.requestAutomaticControlSnapshot,
+                serializer = AutomaticControlResyncRequestDto.serializer(),
+                value = AutomaticControlResyncRequestDto(requestId = "request", gameId = Uuid.random().toString(), matchId = Uuid.random().toString()),
+            ),
             Sample(
                 channel = MahjongChannels.historyListRequest,
                 serializer = HistoryListRequestDto.serializer(),

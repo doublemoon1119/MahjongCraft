@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPrese
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.GameEventPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -21,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHis
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWinningTileId
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementPresentationRequestFactory
@@ -50,8 +48,6 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器與點數結算邏輯。
- * @property snapshotSynchronizer 對局快照同步服務。
- * @property eventPublisher 對局通知服務。
  * @property presentationPublisher 對局 in-process 呈現觸發器，用於觸發胡牌慶祝演出。
  * @property winPresentationHandoff 胡牌呈現 request 的交易後交接點。
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
@@ -61,8 +57,6 @@ import kotlin.uuid.Uuid
 class DeclareTsumoUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val snapshotSynchronizer: GameSnapshotSynchronizer,
-    private val eventPublisher: GameEventPublisher,
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry,
@@ -80,7 +74,7 @@ class DeclareTsumoUseCase(
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId) = gameRepository.updateConcluding(
+        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -205,18 +199,15 @@ class DeclareTsumoUseCase(
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
 
-        // 2. 同步快照給所有正在觀察的玩家
-        snapshotSynchronizer.syncAll(gameId)
-
-        // 3. 通知在場玩家與旁觀者：廣播自摸事件
-        eventPublisher.publishToAllObservers(gameId, newState.players.map { it.id }, playerId, GameAction.Tsumo)
+        // 2. 宣告自摸
         presentationPublisher.publishTableSteps(
             gameId = gameId,
             matchId = checkNotNull(matchId),
+            openingGeneration = checkNotNull(openingGeneration),
             steps = listOf(TableStep(newState, listOf(TableStepEvent.ActionDeclared(playerId, GameAction.Tsumo)))),
         )
 
-        // 4. 建構胡牌演出內容並寫進交接槽——手牌不受這個 use case 影響（只改分數與 actionHistory），
+        // 3. 建構胡牌演出內容並寫進交接槽——手牌不受這個 use case 影響（只改分數與 actionHistory），
         // 贏家的 lastDrawn 此時仍是自摸那張牌。刻意不直接發布：本局是否就此結束，要等接續本局收尾的流程詢問過規則才知道。
         // 只交給這筆寫入登記的那一次收尾；沒有登記範圍時（例如直接呼叫）不暫存。
         val winnerSeatIndex = newState.players.indexOfFirst { it.id == playerId }

@@ -31,6 +31,9 @@ import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -725,6 +728,125 @@ class GameDecisionTimerManagerTest {
             expected = game.flowConfig.ruleDecision!!.base - 5_000.milliseconds,
             actual = pausedGame.interruptedBaseByPlayerId.getValue(playerId).base,
         )
+    }
+
+    /** 計時器改變時發布新的場地版本，內容相同的校正不發布；場地沒有計時器之後從樣本移除，再有計時器時版本繼續往前。 */
+    @Test
+    fun `samples publish a new venue version only when the timers change`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.ownTurnGame(playerId)
+        fixtures.repository.setGame(game)
+        val absentBefore = fixtures.manager.samples.value.keyOf(game.id)
+
+        fixtures.manager.reconcile(game.id)
+        val started = fixtures.manager.samples.value
+        fixtures.manager.reconcile(game.id)
+
+        assertSame(started, fixtures.manager.samples.value)
+        val timer = assertNotNull(started.timersOf(game.id)[playerId])
+        assertEquals(playerId, timer.timer.playerId)
+        assertEquals(GameDecisionAuthorityResolver().resolve(game)[playerId], timer.decision)
+
+        fixtures.manager.discardMatch(game.id, game.matchId)
+
+        val stopped = fixtures.manager.samples.value
+        assertEquals(emptyMap(), stopped.venues)
+        assertNotEquals(absentBefore, stopped.keyOf(game.id), "A removal between two absent samples changes the key")
+        assertNotEquals(started.keyOf(game.id), stopped.keyOf(game.id))
+
+        fixtures.manager.reconcile(game.id)
+        assertTrue(fixtures.manager.samples.value.keyOf(game.id).version > started.keyOf(game.id).version)
+    }
+
+    @Test
+    fun `removing another venue's timers keeps the key of a venue without timers`() = runTest {
+        val fixtures = Fixtures()
+        val waiting = fixtures.ownTurnGame(Uuid.random())
+        val other = fixtures.ownTurnGame(Uuid.random())
+        fixtures.repository.setGame(other)
+        val absent = fixtures.manager.samples.value.keyOf(waiting.id)
+
+        fixtures.manager.reconcile(other.id)
+        fixtures.manager.discardMatch(other.id, other.matchId)
+
+        assertEquals(absent, fixtures.manager.samples.value.keyOf(waiting.id))
+    }
+
+    @Test
+    fun `removing the timers of a venue whose game is gone keeps no record of the venue`() = runTest {
+        val fixtures = Fixtures()
+        val reconciled = fixtures.ownTurnGame(Uuid.random())
+        val discarded = fixtures.ownTurnGame(Uuid.random())
+        listOf(reconciled, discarded).forEach { game ->
+            fixtures.repository.setGame(game)
+            fixtures.manager.reconcile(game.id)
+        }
+        val active = listOf(reconciled, discarded).associate { it.id to fixtures.manager.samples.value.keyOf(it.id) }
+
+        fixtures.repository.removeGame(reconciled.id)
+        fixtures.manager.reconcile(reconciled.id)
+        fixtures.repository.removeGame(discarded.id)
+        fixtures.manager.discardMatch(discarded.id, discarded.matchId)
+
+        val samples = fixtures.manager.samples.value
+        assertEquals(emptyMap(), samples.venues)
+        assertEquals(emptyMap(), samples.removedVersions)
+        active.forEach { (id, key) -> assertNotEquals(key, samples.keyOf(id)) }
+    }
+
+    @Test
+    fun `a paused venue whose game is removed elsewhere loses its record on the next sweep`() = runTest {
+        val fixtures = Fixtures()
+        val removed = fixtures.ownTurnGame(Uuid.random())
+        val kept = fixtures.ownTurnGame(Uuid.random())
+        listOf(removed, kept).forEach { game ->
+            fixtures.repository.setGame(game)
+            fixtures.manager.reconcile(game.id)
+            fixtures.manager.pause(game.id)
+        }
+        val paused = fixtures.manager.samples.value
+        assertEquals(setOf(removed.id, kept.id), paused.removedVersions.keys)
+
+        fixtures.repository.removeGame(removed.id)
+        fixtures.manager.forgetRemovedVenues()
+
+        val swept = fixtures.manager.samples.value
+        assertEquals(setOf(kept.id), swept.removedVersions.keys)
+        assertEquals(paused.keyOf(kept.id), swept.keyOf(kept.id))
+        assertNotEquals(paused.keyOf(removed.id), swept.keyOf(removed.id))
+    }
+
+    /** 計時器記下建立時讀到的權威狀態載入代數。 */
+    @Test
+    fun `a timer carries the load generation it was built from`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.ownTurnGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.repository.currentLoadGeneration = 5L
+
+        fixtures.manager.reconcile(game.id)
+
+        assertEquals(5L, fixtures.manager.samples.value.timersOf(game.id).getValue(playerId).loadGeneration)
+    }
+
+    /** 清除全部計時器時清除世代前進，場地的比較鍵因此一定改變，即使之後又以相同版本號建立計時器。 */
+    @Test
+    fun `clearing all timers moves every venue to a new key`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.ownTurnGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        val before = fixtures.manager.samples.value
+
+        fixtures.manager.clearAll()
+
+        val cleared = fixtures.manager.samples.value
+        assertEquals(before.clearGeneration + 1, cleared.clearGeneration)
+        assertEquals(emptyMap(), cleared.timersOf(game.id))
+        assertNotEquals(before.keyOf(game.id), cleared.keyOf(game.id))
     }
 
     /** 不需要寫入的校正沒有回執、不換版本，仍換上新的計時器。 */

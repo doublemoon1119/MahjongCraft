@@ -29,15 +29,15 @@ interface TableRemovalNotifier {
     fun beginRemoval(notification: TableRemovalNotification): Boolean
 
     /**
-     * 索引移除後安排交付，不等待送出工作完成。
+     * 位置條目實際刪除後，在同一次主執行緒執行內確定移除並安排交付，不等待送出工作完成。
      *
      * @param notification 清理前捕捉的來源。
-     * @param additionalObserverIds 參與者及已保存觀察者的接收者快照。
+     * @param removedPlayerIds 清理交易實際移除的房間或對局中的真人。登記失效時取他們當下的連線。
      */
-    fun completeRemoval(notification: TableRemovalNotification, additionalObserverIds: Set<Uuid>)
+    fun completeRemoval(notification: TableRemovalNotification, removedPlayerIds: Set<Uuid>)
 
     /**
-     * 清理後續工作失敗或取消時，釋放本次移除標記，不回復已提交的權威狀態。
+     * 清理在確定移除之前失敗、過期或取消時，釋放本次開始清理的標記，不回復已提交的權威狀態。
      *
      * @param notification 需要釋放的原來源。
      */

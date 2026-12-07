@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinExternalRoomParticipantUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
@@ -72,7 +72,7 @@ import kotlin.uuid.toKotlinUuid
  * @property bindings 已由遊戲接管的實體，避免重複認領。
  * @property rosterPolicy 房間名冊的額外限制。
  * @property join 權威外部成員加入交易。
- * @property broadcaster 既有觀察者公開資料交付。
+ * @property observerViews 角色外觀改變時要求重送場地視圖。
  * @property leave 權威退出操作。
  * @property scope 目前 session 的協程。
  * @property dispatchers 權威操作所在調度器。
@@ -89,7 +89,7 @@ internal class SeatedParticipantService(
     private val bindings: AiCharacterBindings,
     private val rosterPolicy: RoomRosterChangePolicy,
     private val join: JoinExternalRoomParticipantUseCase,
-    private val broadcaster: ObserverSnapshotBroadcaster,
+    private val observerViews: ObserverViewRequester,
     private val leave: LeaveRoomUseCase,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
@@ -143,7 +143,7 @@ internal class SeatedParticipantService(
         val state = persistence.characterSnapshot() ?: return
         val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())
         val tableId = state.claimedParticipants[identity] ?: bindings.coordinator.keyFor(entity.uuid.toKotlinUuid())?.tableId ?: return
-        broadcaster.requestRefresh(tableId)
+        observerViews.requestRefresh(tableId)
     }
 
     /**
@@ -306,7 +306,7 @@ internal class SeatedParticipantService(
             val appearance = previous.copy(displayName = captureAppearance(entity, eligible.participant.character).displayName)
             if (appearance == previous) continue
             val capture = AiCharacterParticipantCapture(room.admission.instanceId, member, identity, appearance)
-            if (persistence.refreshParticipant(room, envelope.sessionId, capture)) broadcaster.requestRefresh(room.id)
+            if (persistence.refreshParticipant(room, envelope.sessionId, capture)) observerViews.requestRefresh(room.id)
         }
     }
 
@@ -343,7 +343,7 @@ internal class SeatedParticipantService(
                 val capture = AiCharacterParticipantCapture(expected.admission.instanceId, playerId, identity, appearance)
                 val envelope = persistence.characterSnapshot() ?: return
                 val changed = envelope.characters?.participant(playerId) != appearance
-                if (persistence.refreshParticipant(expected, envelope.sessionId, capture) && changed) broadcaster.requestRefresh(expected.id)
+                if (persistence.refreshParticipant(expected, envelope.sessionId, capture) && changed) observerViews.requestRefresh(expected.id)
             } else {
                 if (server === current && persistence.characterSnapshot()?.authoritative?.rooms?.get(expected.id) == expected) leave(expected.id, playerId, expectedRoom = expected)
                 return

@@ -36,6 +36,11 @@ internal class FakeGameRepository :
     /** 依遊戲識別碼保存測試狀態。不提供並行存取保護。 */
     private val games = mutableMapOf<Uuid, Game>()
 
+    /** [loadGeneration] 回傳的載入代數。測試直接改寫以模擬重新載入。 */
+    var currentLoadGeneration = 0L
+
+    override fun loadGeneration(): Long = currentLoadGeneration
+
     /** 依場地保存的版本序號。 */
     private val versions = mutableMapOf<Uuid, Long>()
 
@@ -303,7 +308,12 @@ internal class FakeGameRepository :
                 currentCoroutineContext()[CommitFailureDeferral]?.record(failure) ?: throw failure
             }
         }
-        return scope to ConcludingWrite(result, credential, matchId = next?.matchId ?: previous?.matchId)
+        return scope to ConcludingWrite(
+            result = result,
+            credential = credential,
+            matchId = (next ?: previous)?.matchId,
+            openingGeneration = (next ?: previous)?.openingGeneration,
+        )
     }
 
     override suspend fun <T> updateConcluding(

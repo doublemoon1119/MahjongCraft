@@ -12,8 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.repository.FakeRoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.room.service.FakeRoomEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -49,7 +47,7 @@ class ExternalRoomAdmissionTest {
             }
         }
         try {
-            val join = JoinExternalRoomParticipantUseCase(store, strategies, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+            val join = JoinExternalRoomParticipantUseCase(store, strategies)
             val actor = Uuid.random()
             val joining = async(start = CoroutineStart.UNDISPATCHED) {
                 join(room, actor, RoomParticipantIdentity("example:actors", Uuid.random()), "example:strategy", room.playerIds + actor)
@@ -69,7 +67,7 @@ class ExternalRoomAdmissionTest {
     fun `same external identity cannot join another room with a new player id`() = runTest {
         val store = AuthoritativeStateStore()
         val rooms = RoomRepositoryImpl(store)
-        val join = JoinExternalRoomParticipantUseCase(store, strategies, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val join = JoinExternalRoomParticipantUseCase(store, strategies)
         val first = room()
         val second = room()
         rooms.setRoom(first)
@@ -88,7 +86,7 @@ class ExternalRoomAdmissionTest {
     fun `stale room and excluded source refuse admission without partial member`() = runTest {
         val store = AuthoritativeStateStore()
         val rooms = RoomRepositoryImpl(store)
-        val join = JoinExternalRoomParticipantUseCase(store, strategies, FakeRoomSnapshotRepository(), FakeRoomEventPublisher())
+        val join = JoinExternalRoomParticipantUseCase(store, strategies)
         val before = room()
         rooms.setRoom(before.copy(admission = RoomAdmissionState()))
         val identity = RoomParticipantIdentity("example:actors", Uuid.random())

@@ -20,6 +20,8 @@ import kotlin.time.Duration.Companion.seconds
  * - 確認本機玩家仍坐在牌桌對局中，而且本 mod 會存檔的實體數量不變。
  * - 存檔前在玩家旁同一個位置放兩支牌尺：一支登記為 debug 預覽（到期時間在很久以後），一支不登記（與正式放下的牌尺、以及沒有登記的舊預覽相同）。
  *   重新進入後，登記的那支不在世界中，沒登記的那支仍在。比對的數量不含這兩支。
+ * - 存檔前與重新進入後，桌面靜止時本人手牌的排列與實際牌位符合快照，見 [checkHandOrderAtRest]。存檔前的排列取自伺服器送來的
+ *   時間軸；重新進入是新的載入，排列可以取自快照。
  * - 需要前面步驟開好的牌局。
  */
 internal object AutotestSaveStep : AutotestStep {
@@ -28,6 +30,7 @@ internal object AutotestSaveStep : AutotestStep {
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         if (!context.check("A game is running at the table", context.ensureGameRunning())) return
+        if (context.checkHandOrderAtRest("before saving", requireTimeline = true) == null) return
         val before = modEntityCounts(client)
         context.tableScreenshots("before")
         val rulers = context.onServer { server -> spawnRulers(server, checkNotNull(server.playerList.players.firstOrNull())) }
@@ -50,6 +53,7 @@ internal object AutotestSaveStep : AutotestStep {
         val restored = context.waitUntil(SYNC_TIMEOUT) { modEntityCounts(client) == before }
         context.check("Mod entity counts are the same", restored, "before $before, after ${modEntityCounts(client)}")
         if (!context.check("The game is ready again", context.ensureGameRunning())) return
+        context.checkHandOrderAtRest("after entering again", requireTimeline = false)
         context.tableScreenshots("after")
     }
 

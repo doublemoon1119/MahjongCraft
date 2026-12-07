@@ -2,21 +2,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrenc
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
+import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
-import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverSnapshotSender
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverSnapshotBroadcaster
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.NoTimerSampleSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ZeroMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.promptlessDecisionProjector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -74,52 +73,61 @@ class ServerStopRunnerTest {
     }
 
     /**
-     * 主執行緒上的廣播持有廣播鎖、排隊等權威狀態的鎖時開始關服：收尾在主執行緒處理工作，
-     * 廣播得以完成並釋放廣播鎖，作用域關閉與清除廣播紀錄都在時限內完成。
+     * 主執行緒上的同步持有同步鎖、在交付桌子移除時排隊等權威狀態的鎖時開始關服：收尾在主執行緒處理工作，
+     * 同步得以完成並釋放同步鎖，作用域關閉與清除同步狀態都在時限內完成。
      */
     @Test
-    fun `stop cleanup completes while main-thread broadcasts still hold their lock`() {
-        val id = Uuid.random()
-        val hostId = Uuid.random()
-        val store = AuthoritativeStateStore()
-        runBlocking {
-            store.update { state ->
-                AuthoritativeStateUpdate(
-                    state = state.copy(
-                        rooms = state.rooms + (
-                            id to Room(
-                                id = id,
-                                hostId = hostId,
-                                gameConfig = GameConfig(FakeMahjongRuleConfig()),
-                                playerIds = listOf(hostId),
-                            )
-                            ),
-                    ),
-                    result = Unit,
-                )
-            }
+    fun `stop cleanup completes while a main-thread replication still holds its lock`() {
+        val venueId = Uuid.random()
+        val connection = object : ObserverConnection {
+            override val observerId: Uuid = Uuid.random()
         }
+        val store = AuthoritativeStateStore()
         val sessionScope = AppCoroutineScopeImpl(dispatchers(mainDispatcher))
-        val registry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val broadcaster = ObserverSnapshotBroadcaster(
+        val replicator = ObserverViewReplicator(
             store = store,
-            visibilityPolicy = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(
-                moduleRegistry = registry,
-                visibilityPolicy = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            ),
-            audienceSource = object : ObserverAudienceSource {
-                override suspend fun observersById(): Map<Uuid, Set<Uuid>> = mapOf(id to setOf(hostId))
+            projector = { _, _, _, _ -> ObserverView.HIDDEN },
+            decisionProjector = promptlessDecisionProjector(),
+            timerSource = NoTimerSampleSource(),
+            clock = ZeroMonotonicClock,
+            audience = object : ObserverAudienceSource {
+                override fun trackingObserversById(): Map<Uuid, Set<Uuid>> = emptyMap()
+
+                override fun isTracking(venueId: Uuid, observerId: Uuid): Boolean = false
+
+                override fun interactingObserversById(): Map<Uuid, Set<Uuid>> = emptyMap()
+
+                override fun isInteracting(venueId: Uuid, observerId: Uuid): Boolean = false
+
+                override fun currentConnection(observerId: Uuid): ObserverConnection? = connection.takeIf { it.observerId == observerId }
             },
-            sender = object : ObserverSnapshotSender {
-                override suspend fun send(
-                    id: Uuid,
-                    observerId: Uuid,
-                    snapshot: ObserverSnapshot?,
-                ) {
-                    store.getRoom(id)
+            sender = object : ObserverViewSender {
+                override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean = true
+
+                override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean = true
+
+                override fun captureSource(venueId: Uuid): ObserverVenueSource = object : ObserverVenueSource {}
+
+                override fun sendDecision(
+                    connection: ObserverConnection,
+                    venueId: Uuid,
+                    epoch: Long,
+                    decision: ObserverDecisionDelivery,
+                    source: ObserverVenueSource,
+                ): Boolean = true
+
+                override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean {
+                    store.update { state -> AuthoritativeStateUpdate(state = state, result = Unit) }
+                    return true
                 }
             },
+        )
+        replicator.requestVenueInvalidation(
+            id = venueId,
+            capturedConnections = setOf(connection),
+            requestId = Uuid.random(),
+            isStillValid = { true },
+            qualifiedConnections = { emptySet() },
         )
         val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val holderEntered = CompletableDeferred<Unit>()
@@ -135,12 +143,12 @@ class ServerStopRunnerTest {
             runBlocking { holderEntered.await() }
 
             val unfinished = executor.submit<List<String>> {
-                sessionScope.launch(mainDispatcher) { broadcaster.broadcast() }
+                sessionScope.launch(mainDispatcher) { replicator.replicate() }
                 release.complete(Unit)
                 runner.run(
                     steps = listOf(
                         StopStep("shutdown application scope") { sessionScope.shutdown(500.milliseconds) },
-                        StopStep("stop observer broadcast") { broadcaster.clearAll() },
+                        StopStep("stop observer replication") { replicator.clearAll() },
                     ),
                     timeout = 5.seconds,
                 )

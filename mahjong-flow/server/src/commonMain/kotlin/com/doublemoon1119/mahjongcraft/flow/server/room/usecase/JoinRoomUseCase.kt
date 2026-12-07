@@ -2,10 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipAttempt
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
@@ -14,19 +12,15 @@ import kotlin.uuid.Uuid
 /**
  * 玩家加入房間的應用層用例。
  *
- * 負責處理玩家請求進入特定房間的邏輯，包含房間狀態檢查、人數限制驗證以及全體成員的狀態同步。
+ * 負責處理玩家請求進入特定房間的邏輯，包含房間狀態檢查與人數限制驗證。
  *
  * @property roomRepository 權威房間數據倉庫。
  * @property membershipRepository 玩家唯一場地歸屬倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
  * @property rosterPolicy 不讀取外部狀態的名冊位置限制。
  */
 class JoinRoomUseCase(
     private val roomRepository: RoomRepository,
     private val membershipRepository: PlayerMembershipRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
     /**
@@ -40,56 +34,32 @@ class JoinRoomUseCase(
         roomId: Uuid,
         playerId: Uuid,
     ): Outcome<Unit, RoomError> {
-        val existingVenueId = membershipRepository.getVenueId(playerId)
-        if (existingVenueId != null && existingVenueId != roomId) {
-            return Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(playerId, existingVenueId))
-        }
-        if (!membershipRepository.claim(playerId, roomId)) {
-            val occupiedVenueId = checkNotNull(membershipRepository.getVenueId(playerId))
-            return Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(playerId, occupiedVenueId))
-        }
-
-        // 1. 以原子方式讀取房間、驗證業務規則並寫回，避免並發加入請求互相覆蓋
-        val outcome = roomRepository.update(roomId) { room ->
-            when {
-                room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
-                room.playerIds.contains(playerId) -> room to Outcome.Error(RoomError.PlayerAlreadyInRoom(playerId, roomId))
-                RoomParticipantIdentity.player(playerId) in room.admission.excludedParticipants -> room to Outcome.Error(RoomError.ParticipantExcluded(roomId))
-                room.isFull -> room to Outcome.Error(RoomError.RoomIsFull(roomId))
-                else -> {
-                    val updatedRoom = room.copy(playerIds = room.playerIds + playerId)
-                    if (!rosterPolicy.allows(room, updatedRoom)) {
-                        return@update room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
+        // 歸屬在加入期間保留。加入失敗而玩家也沒有因同一玩家的其他請求進入這個場地時退回。
+        val attempt = membershipRepository.attemptWithClaim(
+            playerId = playerId,
+            venueId = roomId,
+            keepClaim = { roomRepository.getPublishedVenue(roomId).isParticipant(playerId) },
+        ) {
+            // 以原子方式讀取房間、驗證業務規則並寫回，避免並發加入請求互相覆蓋
+            roomRepository.update(roomId) { room ->
+                when {
+                    room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
+                    room.playerIds.contains(playerId) -> room to Outcome.Error(RoomError.PlayerAlreadyInRoom(playerId, roomId))
+                    RoomParticipantIdentity.player(playerId) in room.admission.excludedParticipants -> room to Outcome.Error(RoomError.ParticipantExcluded(roomId))
+                    room.isFull -> room to Outcome.Error(RoomError.RoomIsFull(roomId))
+                    else -> {
+                        val updatedRoom = room.copy(playerIds = room.playerIds + playerId)
+                        if (!rosterPolicy.allows(room, updatedRoom)) {
+                            return@update room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
+                        }
+                        updatedRoom to Outcome.Success(Unit)
                     }
-                    updatedRoom to Outcome.Success(updatedRoom)
                 }
             }
         }
-
-        if (outcome is Outcome.Error && existingVenueId == null) {
-            membershipRepository.release(playerId, roomId)
-        }
-
-        return when (outcome) {
-            is Outcome.Error -> outcome
-            is Outcome.Success -> {
-                val updatedRoom = outcome.value
-
-                // 2. 確認房間仍是這次的結果，替成員與既有觀察者寫入快照，事件只發給寫入快照的成員
-                val written = RoomSnapshotPublication.write(updatedRoom, snapshotRepository, roomRepository::getPublishedRoom)
-
-                // 3. 通知房間內的所有玩家
-                written.forEach { memberId ->
-                    eventPublisher.publishJoin(
-                        roomId = roomId,
-                        targetPlayerId = memberId,
-                        joinedPlayerId = playerId,
-                        reason = JoinReason.Joined,
-                    )
-                }
-
-                Outcome.Success(Unit)
-            }
+        return when (attempt) {
+            is MembershipAttempt.HeldElsewhere -> Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(playerId, attempt.venueId))
+            is MembershipAttempt.Completed -> attempt.result
         }
     }
 }

@@ -169,6 +169,19 @@ internal class AutotestContext(
     } ?: false
 
     /**
+     * 等到下一幀開始繪製世界。
+     *
+     * 步驟在用戶端主執行緒上、兩幀之間執行，所以回傳時已有一幀在呼叫之後開始繪製，並依那一幀開始時的狀態算好顯示結果，例如本人
+     * 手牌的擺放位置。呼叫之後到那一幀開始之間，狀態可能已經改變。
+     *
+     * @return 逾時前有新的一幀開始繪製世界時為 true。
+     */
+    suspend fun waitForRenderedFrame(): Boolean {
+        val start = AutotestRenderFrames.started
+        return waitUntil(SYNC_TIMEOUT) { AutotestRenderFrames.started > start }
+    }
+
+    /**
      * 移除測試世界中玩家與本 mod 實體以外的實體，例如區塊生成時出現的動物與掉落物，讓截圖只留下要看的東西。
      */
     suspend fun removeStrayEntities() {

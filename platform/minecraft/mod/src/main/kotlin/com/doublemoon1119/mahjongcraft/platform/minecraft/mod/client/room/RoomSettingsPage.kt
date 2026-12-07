@@ -27,12 +27,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidg
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
 import net.minecraft.ChatFormatting
@@ -162,7 +162,7 @@ internal class RoomSettingsPage(
         val config = draft.config ?: authoritative
         val resolved = configResolver.resolve(config)
         val definition = resolved.definition ?: return
-        val canEditRoom = stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.ROOM && stateStore.roomSnapshot(tableId)?.isHost == true
+        val canEditRoom = stateStore.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.ROOM && stateStore.roomSnapshot(tableId)?.isHost == true
         val editable = canEditRoom && definition.selectable
         val categories = definition.categories
         if (selectedCategoryId !in categories.map { it.id }) {
@@ -685,7 +685,7 @@ internal class RoomSettingsPage(
                 val unchanged = host.currentConfig() == basisConfig &&
                     stateStore.roomSnapshot(tableId)?.isHost == true &&
                     basisSnapshot?.isHost == true &&
-                    stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.ROOM &&
+                    stateStore.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.ROOM &&
                     draft.config == config &&
                     field.isEditable &&
                     field.isEnabled(config) &&
@@ -830,7 +830,7 @@ internal class RoomSettingsPage(
         if (!draft.canDone(roomPlayerCount())) return
         val table = stateStore.tableOccupancy(tableId) ?: return
         val config = draft.config ?: return
-        MahjongChannels.roomAction.sendToServer(json, RoomActionDto.UpdateConfig(table.tableId, config.toDto(networkRegistries)))
+        MahjongChannels.roomAction.sendToServer(json, RoomActionDto.UpdateConfig(table.tableId.toString(), config.toDto(networkRegistries)))
     }
 
     /** 有變更時送出並等待權威設定更新，沒有變更時立即返回成員頁。 */

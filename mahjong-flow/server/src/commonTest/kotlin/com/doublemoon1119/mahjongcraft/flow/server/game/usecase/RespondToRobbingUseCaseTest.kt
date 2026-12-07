@@ -7,10 +7,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameSnapshotSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -39,8 +37,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.FakeGameSnapshotRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGameEventPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -83,15 +79,6 @@ class RespondToRobbingUseCaseTest {
         /** 已註冊內建規則的模組註冊中心。 */
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
-        /** 記錄同步快照的測試倉庫。 */
-        val snapshotRepo = FakeGameSnapshotRepository()
-
-        /** 依觀看政策同步對局快照的元件。 */
-        val snapshotSynchronizer = GameSnapshotSynchronizer(gameRepo, snapshotRepo, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
-
-        /** 記錄流程事件的發布替身。 */
-        val eventPublisher = FakeGameEventPublisher()
-
         /** 記錄呈現要求的發布替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()
 
@@ -108,8 +95,6 @@ class RespondToRobbingUseCaseTest {
         val respondToRobbing = RespondToRobbingUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
-            snapshotSynchronizer = snapshotSynchronizer,
-            eventPublisher = eventPublisher,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
@@ -241,11 +226,6 @@ class RespondToRobbingUseCaseTest {
         assertEquals(MeldType.Pon, declarer.hand.melds.single().type, "The kan must not be applied; it was robbed.")
         assertEquals(robbedWhiteTile, declarer.hand.lastDrawn, "The declarer's hand should remain untouched.")
 
-        assertEquals(
-            expected = listOf(GameAction.Ron(robbedWhiteTile.id)),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, declarerId, robberId),
-            message = "Only the Ron response should be broadcast; no rinshan draw happened.",
-        )
         // 搶槓成立只宣告和牌，槓沒有成立，也沒有補牌。
         val ronStep = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(robberId, GameAction.Ron(robbedWhiteTile.id))), ronStep.events)
@@ -293,7 +273,7 @@ class RespondToRobbingUseCaseTest {
         assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(westId))), fixtures.gameRepo.getTableState(gameId)!!.turnPhase)
     }
 
-    /** 設定為流局時，兩家都宣告搶槓後才流局：槓沒有成立、不結算點數，並記錄與廣播流局。 */
+    /** 設定為流局時，兩家都宣告搶槓後才流局：槓沒有成立、不結算點數，並記錄流局。 */
     @Test
     fun `an abortive multi ron policy ends the round after both robbers declare`() = runTest {
         val fixtures = Fixtures()
@@ -312,7 +292,6 @@ class RespondToRobbingUseCaseTest {
         assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.DoubleRonAbort)), newState.turnPhase)
         assertEquals(listOf(0, 0, 0), newState.players.map { it.score })
         assertEquals(MeldType.Pon, newState.players.first { it.id == declarerId }.hand.melds.single().type)
-        assertEquals(listOf(abort), fixtures.eventPublisher.getNotifiedActions(gameId, robberId, declarerId))
         assertEquals(abort, fixtures.gameRepo.historyDrafts.mapNotNull { (it.fact as? HistoryFact.ActionAccepted)?.action }.last())
         assertNull(staged)
     }
@@ -340,9 +319,9 @@ class RespondToRobbingUseCaseTest {
         )
     }
 
-    /** 反應視窗尚未結束時，搶槓者的選擇不應透過對局事件通知其他玩家。 */
+    /** 反應視窗尚未結束時，搶槓者的選擇只記下：桌面只同步一步沒有宣告的狀態，反應視窗維持開啟。 */
     @Test
-    fun `provisional robbing response is not broadcast`() = runTest {
+    fun `provisional robbing response is not presented`() = runTest {
         val fixtures = Fixtures()
         val otherEligibleId = Uuid.random()
         val base = setUpTable()
@@ -364,20 +343,14 @@ class RespondToRobbingUseCaseTest {
         val result = fixtures.useCase(gameId, robberId, GameAction.Pass)
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
-        assertTrue(
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, otherEligibleId, robberId).isEmpty(),
-            message = "A provisional Pass must not be broadcast to another eligible player.",
-        )
-        assertTrue(
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, robberId, robberId).isEmpty(),
-            message = "A provisional Pass does not need a game action event for its actor.",
-        )
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingRobbingReaction)
+        assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single().events.isEmpty())
     }
 
     /**
      * 驗證全員放過時：原本被 `DeclareKanUseCase` 暫緩的副露套用與嶺上摸牌會在這裡補做——副露升級為
-     * ADDED_KAN、`lastDrawn` 為補摸的嶺上牌、`actionHistory` 依序記錄 `Kan` → `Draw`、反應視窗清除、
-     * 只發布宣告者的補摸 `Draw`，不重複發布早已公開的槓宣告。本次呈現要求只標記補摸的牌，不重複標記鳴取牌。
+     * ADDED_KAN、`lastDrawn` 為補摸的嶺上牌、`actionHistory` 依序記錄 `Kan` → `Draw`、反應視窗清除。
+     * 本次呈現要求只標記補摸的牌，不重複標記鳴取牌。
      */
     @Test
     fun `test all pass resumes the kan declaration`() = runTest {
@@ -398,10 +371,6 @@ class RespondToRobbingUseCaseTest {
         assertEquals(listOf(kanAction, GameAction.Draw), declarer.actionHistory.takeLast(2))
         assertEquals(TurnPhase.AwaitingAction, newState.turnPhase)
 
-        assertEquals(
-            expected = listOf(GameAction.Draw),
-            actual = fixtures.eventPublisher.getNotifiedActions(gameId, robberId, declarerId),
-        )
         // 加槓在開啟視窗時已經呈現，這裡接續加槓成立與補牌，不再宣告一次。
         val (declared, drawn) = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single()
         assertTrue(declared.events.none { it is TableStepEvent.ActionDeclared })

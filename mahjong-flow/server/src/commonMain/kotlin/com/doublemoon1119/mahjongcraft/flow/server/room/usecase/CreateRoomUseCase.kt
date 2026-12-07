@@ -2,12 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.JoinReason
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.common.room.repository.RoomSnapshotRepository
-import com.doublemoon1119.mahjongcraft.flow.common.room.service.RoomEventPublisher
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipAttempt
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.publishedVenue
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import kotlin.uuid.Uuid
@@ -15,18 +14,14 @@ import kotlin.uuid.Uuid
 /**
  * 創建房間的實例化用例。
  *
- * 負責處理玩家發起的開房請求，初始化房間狀態並同步至相關觀察者。
+ * 負責處理玩家發起的開房請求，初始化房間狀態並登記房主的場地歸屬。
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property membershipRepository 玩家唯一場地歸屬倉庫。
- * @property snapshotRepository 房間快照數據倉庫。
- * @property eventPublisher 房間通知服務。
  */
 class CreateRoomUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val membershipRepository: PlayerMembershipRepository,
-    private val snapshotRepository: RoomSnapshotRepository,
-    private val eventPublisher: RoomEventPublisher,
 ) {
     /**
      * 使用完整規則與流程設定建立房間。
@@ -43,54 +38,40 @@ class CreateRoomUseCase(
         gameConfig: GameConfig,
         hostAiStrategyKey: String? = null,
     ): Outcome<Room, RoomError> {
-        val existingVenueId = membershipRepository.getVenueId(hostId)
-        if (existingVenueId != null && existingVenueId != roomId) {
-            return Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(hostId, existingVenueId))
-        }
-        if (!membershipRepository.claim(hostId, roomId)) {
-            val occupiedVenueId = checkNotNull(membershipRepository.getVenueId(hostId))
-            return Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(hostId, occupiedVenueId))
-        }
-
-        // 1. 在同一筆 store 交易中檢查 Room／Game 並建立 Room，避免巢狀 repository 鎖與競態條件。
-        val outcome = authoritativeStateStore.update { state ->
-            when {
-                state.rooms[roomId] != null ->
-                    AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomAlreadyExists(roomId)))
-                state.games[roomId] != null ->
-                    AuthoritativeStateUpdate(state, Outcome.Error(RoomError.GameAlreadyInProgress(roomId)))
-                else -> {
-                    // 房主不參與準備集合；AI 房主只保存策略，與其餘 AI 的準備狀態分開。
-                    val newRoom = Room(
-                        id = roomId,
-                        hostId = hostId,
-                        gameConfig = gameConfig,
-                        playerIds = listOf(hostId),
-                        readyPlayerIds = emptyList(),
-                        aiPlayerStrategyKeys = if (hostAiStrategyKey == null) emptyMap() else mapOf(hostId to hostAiStrategyKey),
-                    )
-                    AuthoritativeStateUpdate(
-                        state = state.copy(rooms = state.rooms + (roomId to newRoom)),
-                        result = Outcome.Success(newRoom),
-                    )
+        // 歸屬在建立期間保留。建立失敗而玩家也沒有因同一玩家的其他請求進入這個場地時退回。
+        val attempt = membershipRepository.attemptWithClaim(
+            playerId = hostId,
+            venueId = roomId,
+            keepClaim = { authoritativeStateStore.state.value.publishedVenue(roomId).isParticipant(hostId) },
+        ) {
+            // 在同一筆 store 交易中檢查 Room／Game 並建立 Room，避免巢狀 repository 鎖與競態條件。
+            authoritativeStateStore.update { state ->
+                when {
+                    state.rooms[roomId] != null ->
+                        AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomAlreadyExists(roomId)))
+                    state.games[roomId] != null ->
+                        AuthoritativeStateUpdate(state, Outcome.Error(RoomError.GameAlreadyInProgress(roomId)))
+                    else -> {
+                        // 房主不參與準備集合；AI 房主只保存策略，與其餘 AI 的準備狀態分開。
+                        val newRoom = Room(
+                            id = roomId,
+                            hostId = hostId,
+                            gameConfig = gameConfig,
+                            playerIds = listOf(hostId),
+                            readyPlayerIds = emptyList(),
+                            aiPlayerStrategyKeys = if (hostAiStrategyKey == null) emptyMap() else mapOf(hostId to hostAiStrategyKey),
+                        )
+                        AuthoritativeStateUpdate(
+                            state = state.copy(rooms = state.rooms + (roomId to newRoom)),
+                            result = Outcome.Success(newRoom),
+                        )
+                    }
                 }
             }
         }
-
-        if (outcome is Outcome.Error && existingVenueId == null) {
-            membershipRepository.release(hostId, roomId)
+        return when (attempt) {
+            is MembershipAttempt.HeldElsewhere -> Outcome.Error(RoomError.PlayerAlreadyInAnotherGame(hostId, attempt.venueId))
+            is MembershipAttempt.Completed -> attempt.result
         }
-
-        if (outcome is Outcome.Success) {
-            val newRoom = outcome.value
-
-            // 2. 確認房間仍是這次的結果，替房主與既有觀察者寫入快照
-            val written = RoomSnapshotPublication.write(newRoom, snapshotRepository, publishedRoom = { authoritativeStateStore.state.value.rooms[it] })
-
-            // 3. 房主的快照寫入後發送創建房間通知
-            if (hostId in written) eventPublisher.publishJoin(roomId, hostId, hostId, JoinReason.Created)
-        }
-
-        return outcome
     }
 }

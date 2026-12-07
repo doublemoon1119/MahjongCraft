@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import kotlin.uuid.Uuid
 
@@ -16,4 +17,4 @@ class TableStateTicket(
     val sessionId: Uuid,
     val entry: TableLocationEntry,
     val requestId: Uuid = Uuid.random(),
-)
+) : ObserverVenueSource
