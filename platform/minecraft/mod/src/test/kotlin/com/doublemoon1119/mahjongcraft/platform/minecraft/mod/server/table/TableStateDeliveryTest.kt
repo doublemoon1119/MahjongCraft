@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
@@ -626,6 +627,7 @@ class TableStateDeliveryTest {
                 initialConfig = MinecraftServerConfig(orphanedTablePolicy = OrphanedTablePolicy.REMOVE_ALL),
             ),
             removalNotifier = notifier,
+            restoreDebts = TablePropRestoreDebts(),
         )
 
         val oldTicket = delivery.capture(tableId) ?: error("table ticket missing")

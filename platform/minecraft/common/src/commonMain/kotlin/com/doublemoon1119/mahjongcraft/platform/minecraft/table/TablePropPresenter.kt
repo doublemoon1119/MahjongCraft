@@ -9,25 +9,39 @@ import kotlin.uuid.Uuid
  * 無法完整呈現時清除失效顯示並回報，不留下部分成功結果。
  */
 interface TablePropPresenter {
-    /** 清除伺服器 session 的中央區域保留與暫存狀態。session 開始與結束時都會呼叫。 */
+    /** 清除伺服器 session 的桌中央預約與暫存狀態。session 開始與結束時都會呼叫。 */
     fun resetSession() = Unit
 
     /**
-     * 暫時保留本桌中央區域，避免開門擲骰期間重新擺放規則桌面物件。
+     * 登記一份待生效的桌中央預約。待生效的預約不影響擺放。
      *
-     * @param tableId 麻將桌 UUID。
-     * @param generation 開局呈現世代。舊世代不能影響新世代。
+     * @param reservation 預約。
      */
-    fun reserveCenter(tableId: Uuid, generation: Long) = Unit
+    fun reserveCenterPending(reservation: CenterReservation) = Unit
 
     /**
-     * 釋放指定開局世代的中央區域保留。
+     * 讓待生效的預約生效：之後的擺放不在桌中央放規則桌面物件，並立即移除已在桌中央的物件。
+     *
+     * @param reservation 預約。
+     * @return 預約已生效時為 `true`。預約沒有登記或已釋放時為 `false`。
+     */
+    fun activateCenter(reservation: CenterReservation): Boolean = false
+
+    /**
+     * 釋放一份預約，待生效或已生效都可以。
+     *
+     * @param reservation 預約。
+     * @return 釋放的是已生效的預約，且這張桌子已沒有其他生效中的預約時為 `true`；這時桌中央的物件需要重擺。
+     */
+    fun releaseCenter(reservation: CenterReservation): Boolean = false
+
+    /**
+     * 桌子是否有生效中的桌中央預約；有時擺放會避開桌中央。
      *
      * @param tableId 麻將桌 UUID。
-     * @param generation 要釋放的開局呈現世代。
-     * @return 確實釋放目前保留時為 `true`。
+     * @return 有生效中的預約時為 `true`。
      */
-    fun releaseCenter(tableId: Uuid, generation: Long): Boolean = false
+    fun hasActiveCenterReservation(tableId: Uuid): Boolean = false
 
     /**
      * 把指定桌子的規則桌面物件同步為 [presentation] 描述的完整清單。

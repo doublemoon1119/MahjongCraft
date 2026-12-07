@@ -14,6 +14,9 @@ internal class WorldTickWaitQueue<K> {
     /** 尚未交付或取消的等待項目。 */
     private val entries = mutableListOf<Entry<K>>()
 
+    /** 為 true 後不再接受新的等待。 */
+    private var closed = false
+
     /**
      * 登記等待項目，回呼由取出項目的呼叫端在鎖外執行。
      *
@@ -21,16 +24,19 @@ internal class WorldTickWaitQueue<K> {
      * @param targetTick 要到達的絕對 tick。
      * @param onReady 時鐘到期後的完成動作。
      * @param onCancelled 對象停止時的取消動作。
-     * @return 可移除此筆等待且不執行回呼的控制柄。
+     * @return 可移除此筆等待且不執行回呼的控制柄。佇列已關閉時為 null，不登記也不執行回呼。
      */
     fun register(
         key: K,
         targetTick: Long,
         onReady: () -> Unit,
         onCancelled: () -> Unit,
-    ): DisposableHandle {
+    ): DisposableHandle? {
         val entry = Entry(key, targetTick, onReady, onCancelled)
-        synchronized(lock) { entries += entry }
+        synchronized(lock) {
+            if (closed) return null
+            entries += entry
+        }
         return DisposableHandle { synchronized(lock) { entries.remove(entry) } }
     }
 
@@ -49,16 +55,13 @@ internal class WorldTickWaitQueue<K> {
     }
 
     /**
-     * 取出指定對象的全部等待項目，交由呼叫端取消。
+     * 關閉佇列並取出全部等待項目，交由呼叫端取消。之後的 [register] 不再登記。
      *
-     * @param key 已停止的對象。
      * @return 本次取得的取消動作。
      */
-    fun cancel(key: K): List<() -> Unit> = synchronized(lock) {
-        entries.toList()
-            .filter { it.key == key }
-            .filter { entries.remove(it) }
-            .map { it.onCancelled }
+    fun close(): List<() -> Unit> = synchronized(lock) {
+        closed = true
+        entries.map { it.onCancelled }.also { entries.clear() }
     }
 
     /**

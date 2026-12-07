@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
@@ -51,8 +52,8 @@ class EntityTablePropPresenter(
     /** 記錄種類、幾何與生成失敗的診斷。 */
     private val logger = mahjongCraftLogger(EntityTablePropPresenter::class)
 
-    /** 擲骰對中央區域的暫時保留，世代由開局呈現流程提供。 */
-    private val centerReservations = mutableMapOf<Uuid, Long>()
+    /** 各桌的桌中央預約，值為是否已生效。只有生效中的預約讓擺放避開桌中央。 */
+    private val centerReservations = mutableMapOf<Uuid, MutableMap<Long, Boolean>>()
 
     /** 最近一次有效描述，供擲骰開始時立即移除已占用中央的物件。 */
     private val scenes = mutableMapOf<Uuid, TablePropPresentation>()
@@ -66,8 +67,34 @@ class EntityTablePropPresenter(
         notifiedFailures.clear()
     }
 
-    override fun reserveCenter(tableId: Uuid, generation: Long) {
-        centerReservations[tableId] = generation
+    override fun reserveCenterPending(reservation: CenterReservation) {
+        centerReservations.getOrPut(reservation.tableId) { mutableMapOf() }.putIfAbsent(reservation.reservationId, false)
+    }
+
+    override fun activateCenter(reservation: CenterReservation): Boolean {
+        val entries = centerReservations[reservation.tableId] ?: return false
+        val active = entries[reservation.reservationId] ?: return false
+        if (active) return true
+        entries[reservation.reservationId] = true
+        clearCenter(reservation.tableId)
+        return true
+    }
+
+    override fun releaseCenter(reservation: CenterReservation): Boolean {
+        val entries = centerReservations[reservation.tableId] ?: return false
+        val wasActive = entries.remove(reservation.reservationId) ?: return false
+        if (entries.isEmpty()) centerReservations.remove(reservation.tableId)
+        return wasActive && !hasActiveCenterReservation(reservation.tableId)
+    }
+
+    override fun hasActiveCenterReservation(tableId: Uuid): Boolean = centerReservations[tableId]?.containsValue(true) == true
+
+    /**
+     * 依最近一次的場景移除已在桌中央的規則桌面物件。
+     *
+     * @param tableId 桌子 UUID。
+     */
+    private fun clearCenter(tableId: Uuid) {
         val scene = scenes[tableId] ?: return
         val world = resolveWorld(scene.tableLocation) ?: return
         findManagedProps(world, tableId, scene.tableLocation.toBlockPos()).forEach { prop ->
@@ -75,12 +102,6 @@ class EntityTablePropPresenter(
             val dimensions = kindRegistry.definitions[target.kind]?.dimensions ?: return@forEach
             if (intersectsTablePropCenter(scene.tableLocation, target, dimensions)) prop.entity.discard()
         }
-    }
-
-    override fun releaseCenter(tableId: Uuid, generation: Long): Boolean {
-        if (centerReservations[tableId] != generation) return false
-        centerReservations.remove(tableId)
-        return true
     }
 
     /**
@@ -116,7 +137,7 @@ class EntityTablePropPresenter(
                 return fail(presentation, world, existing, spawned, "Table prop is outside the supported search area")
             }
             val targets = plannedTargets.filterNot { target ->
-                centerReservations.containsKey(presentation.tableId) && intersectsTablePropCenter(presentation.tableLocation, target, kindRegistry.definitions.getValue(target.kind).dimensions)
+                hasActiveCenterReservation(presentation.tableId) && intersectsTablePropCenter(presentation.tableLocation, target, kindRegistry.definitions.getValue(target.kind).dimensions)
             }
             val applied = updateTablePropScene(
                 targets = targets,
@@ -209,12 +230,11 @@ class EntityTablePropPresenter(
     }
 
     /**
-     * 移除這張桌子在記憶體中的保留、失敗通知與場景紀錄。
+     * 移除這張桌子在記憶體中的失敗通知與場景紀錄。桌中央預約由持有者釋放，只在 session 結束時一起清除。
      *
      * @param tableId 桌子 UUID。
      */
     private fun forgetTable(tableId: Uuid) {
-        centerReservations.remove(tableId)
         notifiedFailures.remove(tableId)
         scenes.remove(tableId)
     }

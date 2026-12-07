@@ -426,6 +426,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
         entry.state = EntryState.Claimed
         session.claimed += entry
         try {
+            entry.admission.onClaim()
             val job = session.scope.launch(start = CoroutineStart.LAZY) { runBody(session, entry) }
             entry.job = job
             job.invokeOnCompletion { enqueueSettlement(session, entry) }

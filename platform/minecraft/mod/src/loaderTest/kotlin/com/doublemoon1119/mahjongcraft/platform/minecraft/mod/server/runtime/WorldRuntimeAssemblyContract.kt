@@ -232,8 +232,7 @@ abstract class WorldRuntimeAssemblyContract {
         runtime.events.onServerStopping { tool.observed += "stopping listener: bound ${runtime.services.serverHolder.current() != null}" }
         runtime.services.serverHolder.set(server)
 
-        // 本體部分停止處理需要真實的世界，在略過建構的伺服器上會失敗；附加步驟與其餘收尾照常執行。
-        assertFailsWith<InvocationTargetException> { loader.fire("onServerStopped", server) }
+        loader.fire("onServerStopped", server)
 
         assertEquals(
             expected = listOf(
@@ -296,8 +295,7 @@ abstract class WorldRuntimeAssemblyContract {
             )
         }
 
-        // 本體部分停止處理需要真實的世界，在略過建構的伺服器上會失敗；呈現佇列的收尾照常執行。
-        assertFailsWith<InvocationTargetException> { loader.fire("onServerStopped", server) }
+        loader.fire("onServerStopped", server)
 
         assertTrue(accepted)
         assertEquals(listOf("body: server thread true, app scope active true", "settled"), observed)

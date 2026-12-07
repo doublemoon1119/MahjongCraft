@@ -19,9 +19,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongLobbyInfoPresenter
@@ -226,6 +228,7 @@ class TableLifecycleServiceTest {
             locations = locations,
             configState = configState,
             removalNotifier = removalNotifier,
+            restoreDebts = TablePropRestoreDebts(),
         )
 
         /** 記錄清理呼叫的骰子 presenter fake。 */
@@ -272,9 +275,9 @@ class TableLifecycleServiceTest {
             tablePropPresenter = tablePropPresenter,
             roundInfoPresenter = roundInfoPresenter,
             playerInfoPresenter = playerInfoPresenter,
-            lobbyInfoPresenter = MahjongLobbyInfoPresenter(ServerHolder(), locations, EntitySpawnGateway(), MahjongModuleRegistryImpl()),
+            lobbyInfoPresenter = MahjongLobbyInfoPresenter(ServerHolder(), locations, EntitySpawnGateway(EntitySpawnRefusals()), MahjongModuleRegistryImpl()),
             tileSelectionConfirmPresenter = tileSelectionConfirmPresenter,
-            presentationCleaner = TablePresentationCleaner(WinCelebrationEffectScheduler(EntitySpawnGateway())),
+            presentationCleaner = TablePresentationCleaner(WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()))),
             dataStatus = dataStatus,
         )
 

@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
@@ -42,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
  * @property stressController 壓力測試的 tick 推進與停止時的清理。
  * @property entityLifecycle 臨時 entity 的到期清除。
  * @property presentationGate 讓自動測試暫停與放行指定場地的呈現工作。
+ * @property spawnFault 讓自動測試使指定牌桌的實體生成失敗。
  * @property gameAbort 讓自動測試中止對局。
  */
 internal class DebugWorldServices(
@@ -60,6 +62,7 @@ internal class DebugWorldServices(
     val stressController: StressTestController,
     val entityLifecycle: DebugPreviewEntityLifecycle,
     val presentationGate: DebugTablePresentationGate,
+    val spawnFault: DebugEntitySpawnFault,
     val gameAbort: GameAbortHandler,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */

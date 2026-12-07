@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.MainOnlyDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.QueuedDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
@@ -132,11 +132,11 @@ class TablePresentationGameAbortEffectsTest {
         /** 只排隊的主執行緒。 */
         private val main = QueuedDispatcher()
 
-        /** 開局呈現世代，中止那一場的開局在清理時失效。 */
-        private val openingOperations = TableOpeningPresentationOperationTracker()
+        /** 開局控制，中止那一場的開局在清理時失效。 */
+        private val openingControls = OpeningControls()
 
-        /** 中止那一場尚在進行的開局呈現。 */
-        private val opening = openingOperations.begin(game.id, game.matchId)
+        /** 中止那一場尚在進行的開局。 */
+        private val opening = checkNotNull(openingControls.joinOrInstall(game.id, game.matchId, game.openingGeneration) { true })
 
         /** 受測的中止收尾。 */
         private val effects = TablePresentationGameAbortEffects(
@@ -145,7 +145,7 @@ class TablePresentationGameAbortEffectsTest {
             locations = TableLocationRegistry().apply { put(game.id, TableLocation("minecraft:overworld", 0, 64, 0)) },
             presentationClearer = { _, tableId, _ -> clearedEntities += tableId },
             busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
-            openingOperations = openingOperations,
+            openingControls = openingControls,
             feedbackPublisher = object : MinecraftPlayerFeedbackPublisher {
                 override fun publish(playerId: Uuid, feedback: MinecraftPlayerFeedback) {
                     this@Fixture.feedback += playerId to feedback
@@ -170,7 +170,7 @@ class TablePresentationGameAbortEffectsTest {
         }
 
         /** 桌面清理是否已執行：中止那一場的開局呈現已失效。 */
-        fun tableCleared(): Boolean = !openingOperations.mayRun(opening)
+        fun tableCleared(): Boolean = !openingControls.isCurrent(opening)
     }
 
     /** 直接執行步驟的收尾步驟，步驟失敗照原樣往外傳。 */

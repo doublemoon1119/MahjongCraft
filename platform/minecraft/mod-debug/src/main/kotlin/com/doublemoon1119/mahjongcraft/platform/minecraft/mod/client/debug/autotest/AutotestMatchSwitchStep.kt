@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
@@ -27,9 +28,10 @@ import kotlin.uuid.toKotlinUuid
  *
  * - 關上牌桌的呈現等待點，讓舊場的一份呈現工作停在確認場次之前，並把桌子的兩條呈現時間軸延到很久以後，代表舊場還在播的長演出。
  * - 中止舊場、回到房間後，在桌旁擺一個屬於這張桌子、很久以後才播放的演出實體，代表中止清理沒趕上而留下的舊場演出。
- * - 新的一場關掉砌牌牆，開局沒有牌牆動畫，由發牌段開啟同批開局。
- * - 新場的發牌工作停在等待點時，桌子應已改記新場，兩條時間軸都歸零，留下的演出實體已移除，最新的開局批次屬於新場。
- * - 放行舊場的工作後它略過，時間軸與場次維持新場的樣子。最後放行新場，新場照常開局到可以操作。
+ * - 新的一場關掉砌牌牆，開局沒有實體牌牆。
+ * - 新場的座位工作（開局的第一個項目）停在等待點時，新開局還沒重設桌子：桌子仍呈現舊場，留下的演出實體還在，整桌忙碌。
+ * - 只放行舊場的工作，它略過，不破壞等待中的新開局。
+ * - 放行新場後，牌牆結果是沒有實體牌牆；桌子已改記新場，舊場延長的期限都已清除，留下的演出實體已移除。新場照常開局到可以操作。
  * - 新場開局後，本人手牌的排列取自屬於新場的時間軸，與實際牌位都符合快照，見 [checkHandOrderAtRest]。
  * - 結束前中止新場，還原房間原本的設定再開一場，確認照常開局。
  * - 本機玩家每一場都坐回被中止那一場的起家座位。
@@ -71,14 +73,15 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!runCheckedCommand("mahjongcraft debug round combo 1")) return false
         val oldHeld = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.matchId == old.matchId } }
         if (!check("A presentation of the old match waits before its check", oldHeld, gate.held(tableId).toString())) return false
-        val stretched = onServer { server ->
+        val stretch = onServer { server ->
             val state = tableState(server, tableId) ?: return@onServer null
             val until = server.overworld().gameTime + STRETCHED_TICKS
             state.extendPresentationUntil(until)
             state.extendContinuingWinPresentationUntil(until)
-            state.presentedMatchId
+            state.presentedMatchId to until
         }
-        if (!check("The table presents the old match", stretched == old.matchId, "presented $stretched")) return false
+        if (!check("The table presents the old match", stretch?.first == old.matchId, "presented ${stretch?.first}")) return false
+        val stretchedUntil = checkNotNull(stretch).second
 
         // 本場數指令已改過對局，中止以目前的對局為依據。
         val current = AutotestWorldServices.services().gameRepository.getGame(tableId)
@@ -96,28 +99,27 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!configureWalls(tableId, buildsWall = false)) return false
         val seat = startMatchAtSeatOf(current) ?: return false
 
-        val newHeld = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != old.matchId && it.operation == DEAL_OPERATION } }
-        if (!check("The deal of the new match waits before its check", newHeld, gate.held(tableId).toString())) return false
-        val newMatchId = gate.held(tableId).first { it.matchId != old.matchId && it.operation == DEAL_OPERATION }.matchId
+        val newHeld = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != old.matchId && it.operation == SEAT_OPERATION } }
+        if (!check("The seats of the new match wait before their check", newHeld, gate.held(tableId).toString())) return false
+        val newMatchId = gate.held(tableId).first { it.matchId != old.matchId && it.operation == SEAT_OPERATION }.matchId
         val committed = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
         if (!check("The waiting opening belongs to the committed match", committed == newMatchId, "committed $committed")) return false
-        if (!checkTableResetFor(tableId, newMatchId, "after the new opening registers")) return false
-        val leftoverRemoved = onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null }
-        if (!check("The new opening removes the leftover presentation", leftoverRemoved)) return false
-        if (!check("The new match keeps the table busy while its opening waits", isTableBusy())) return false
-        val newOperations = gate.held(tableId).filter { it.matchId == newMatchId }.map { it.operation }
-        val wallless = "publishWallStructure" !in newOperations
-        if (!check("The new match opens without animated wall work", wallless, newOperations.toString())) return false
-        val batch = AutotestWorldServices.services().openingPresentationOperations.latestTicket(tableId)
-        if (!check("The deal opens the new match's opening batch", batch?.matchId == newMatchId, batch.toString())) return false
+        if (!checkOpeningWaits(tableId, leftover, old.matchId, stretchedUntil, "while the new opening waits")) return false
 
         gate.release(tableId, old.matchId)
         val oldResumed = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).none { it.matchId == old.matchId } }
         if (!check("The old presentation resumes", oldResumed)) return false
         waitTicks(SETTLE_TICKS)
-        if (!checkTableResetFor(tableId, newMatchId, "after the old presentation resumes")) return false
+        if (!checkOpeningWaits(tableId, leftover, old.matchId, stretchedUntil, "after the old presentation resumes")) return false
 
         gate.open(tableId)
+        val wallSettled = waitUntil(READY_TIMEOUT) { openingWall(tableId, newMatchId) != OpeningWallState.Pending }
+        val wall = openingWall(tableId, newMatchId)
+        if (!check("The new match opens without a physical wall", wallSettled && wall == OpeningWallState.NoWall, "wall $wall")) return false
+        if (!checkTableResetFor(tableId, newMatchId, stretchedUntil)) return false
+        val leftoverRemoved = onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null }
+        if (!check("The new opening removes the leftover presentation", leftoverRemoved)) return false
+
         if (!check("The new match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
         if (checkHandOrderAtRest("in the new match", requireTimeline = true) == null) return false
         if (!checkSeat(tableId, seat)) return false
@@ -226,17 +228,74 @@ internal object AutotestMatchSwitchStep : AutotestStep {
     }
 
     /**
-     * 檢查桌子已改記新場，兩條時間軸都沒有舊場留下的期限。
+     * 檢查新場的開局還在等待點上時，桌子還沒有被重設：
+     *
+     * - 仍呈現舊場，舊場留下的演出實體還在。
+     * - 舊場延長的整桌期限與連莊演出期限都沒有被清除或縮短。
+     * - 整桌仍忙碌。
      *
      * @param tableId 牌桌識別碼。
-     * @param matchId 新場的場次。
+     * @param leftover 舊場留下的演出實體。
+     * @param oldMatchId 舊場的場次。
+     * @param stretchedUntil 舊場延長到的期限。
      * @param moment 檢查時機，用於檢查名稱。
      * @return 通過時為 true。
      */
-    private suspend fun AutotestContext.checkTableResetFor(tableId: Uuid, matchId: Uuid, moment: String): Boolean {
+    private suspend fun AutotestContext.checkOpeningWaits(tableId: Uuid, leftover: UUID?, oldMatchId: Uuid, stretchedUntil: Long, moment: String): Boolean {
+        val snapshot = onServer { server ->
+            val state = tableState(server, tableId)
+            OpeningWaitSnapshot(
+                presentedMatchId = state?.presentedMatchId,
+                leftoverPresent = server.overworld().getEntity(checkNotNull(leftover)) != null,
+                busyUntil = state?.presentationBusyUntilGameTime,
+                continuingWinBusyUntil = state?.continuingWinPresentationBusyUntilGameTime,
+            )
+        }
+        if (!check("The table still presents the old match $moment", snapshot.presentedMatchId == oldMatchId, "presented ${snapshot.presentedMatchId}")) return false
+        if (!check("The leftover presentation is still at the table $moment", snapshot.leftoverPresent)) return false
+        val deadlinesKept = (snapshot.busyUntil ?: 0L) >= stretchedUntil && (snapshot.continuingWinBusyUntil ?: 0L) >= stretchedUntil
+        if (!check("The deadlines the old match stretched are kept $moment", deadlinesKept, snapshot.toString())) return false
+        return check("The new match keeps the table busy $moment", isTableBusy())
+    }
+
+    /**
+     * 新場開局等待時的桌況。
+     *
+     * @property presentedMatchId 桌子呈現的場次。
+     * @property leftoverPresent 舊場留下的演出實體是否還在。
+     * @property busyUntil 整桌期限。
+     * @property continuingWinBusyUntil 連莊演出期限。
+     */
+    private data class OpeningWaitSnapshot(
+        val presentedMatchId: Uuid?,
+        val leftoverPresent: Boolean,
+        val busyUntil: Long?,
+        val continuingWinBusyUntil: Long?,
+    )
+
+    /**
+     * 檢查桌子已改記新場，舊場延長的期限都已清除。新場的發牌可能已立即把整桌時間軸延到自己的翻牌結束，那遠早於舊場延長的期限。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 新場的場次。
+     * @param stretchedUntil 舊場延長到的期限。
+     * @return 通過時為 true。
+     */
+    private suspend fun AutotestContext.checkTableResetFor(tableId: Uuid, matchId: Uuid, stretchedUntil: Long): Boolean {
         val snapshot = onServer { server -> tableState(server, tableId)?.let { Triple(it.presentedMatchId, it.presentationBusyUntilGameTime, it.continuingWinPresentationBusyUntilGameTime) } }
-        val reset = snapshot != null && snapshot.first == matchId && snapshot.second == 0L && snapshot.third == 0L
-        return check("The table presents only the new match $moment", reset, snapshot.toString())
+        val reset = snapshot != null && snapshot.first == matchId && snapshot.second < stretchedUntil && snapshot.third == 0L
+        return check("The table presents only the new match after its opening resets the table", reset, snapshot.toString())
+    }
+
+    /**
+     * 牌桌目前開局在 [matchId] 這一場時的牌牆狀態。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 查詢的場次。
+     * @return 牌牆狀態。目前的開局不屬於這一場時為 null。
+     */
+    private suspend fun AutotestContext.openingWall(tableId: Uuid, matchId: Uuid): OpeningWallState? = onServer { server ->
+        AutotestWorldServices.services(server).openingControls.wallState(tableId, matchId)
     }
 
     /**
@@ -265,8 +324,8 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      */
     private fun tableState(server: MinecraftServer, tableId: Uuid): MahjongTableControllerState? = (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }
 
-    /** 新場發牌工作在等待點上的操作名稱。 */
-    private const val DEAL_OPERATION = "publishInitialDeal"
+    /** 新場座位工作在等待點上的操作名稱，是開局的第一個項目。 */
+    private const val SEAT_OPERATION = "publishGameStarted"
 
     /** 這個步驟中止舊場使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_match_switch"

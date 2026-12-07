@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -9,8 +10,10 @@ import kotlin.uuid.Uuid
 /**
  * Minecraft entity 正式生成的單一入口。在觸碰 world 的 entity index 前確認目前位於 server thread，
  * 並在失敗時保留桌面、entity、執行緒與既有 mutation 的診斷上下文。
+ *
+ * @property refusals 開發工具登記的生成失敗條件。被拒絕的生成回報失敗，不加入世界。
  */
-class EntitySpawnGateway {
+class EntitySpawnGateway(private val refusals: EntitySpawnRefusals) {
     /** 記錄生成失敗與識別碼衝突的診斷。 */
     private val logger = mahjongCraftLogger(EntitySpawnGateway::class)
 
@@ -24,7 +27,7 @@ class EntitySpawnGateway {
      * @param entity 要生成的 entity。
      * @param source 供失敗診斷使用的生成來源識別。
      * @param tableId 所屬麻將桌。不屬於任何麻將桌的 entity（例如麻將凳的座位）為 null。
-     * @return 世界生成實體的結果。失敗回傳 false 時會記錄警告。
+     * @return 世界生成實體的結果。失敗或被開發工具拒絕時回傳 false 並記錄警告。
      * @throws IllegalStateException 不在伺服器主執行緒，或存在並行／重入的生成工作。
      */
     fun spawn(world: ServerLevel, entity: Entity, source: String, tableId: Uuid?): Boolean {
@@ -33,6 +36,10 @@ class EntitySpawnGateway {
             "uuid=${entity.uuid} thread=${Thread.currentThread().name} serverIsOnThread=$serverIsOnThread " +
             "world=${world.dimension().location()}"
         check(serverIsOnThread) { "Entity spawn attempted off server thread: $context" }
+        if (refusals.refuses(source, tableId)) {
+            logger.warn("Entity spawn refused by a development hook: {}", context)
+            return false
+        }
         val spawnContext = SpawnContext(source, tableId, entity.id, entity.uuid.toString(), Thread.currentThread().name)
         val existingSpawn = activeSpawn.get()
         check(activeSpawn.compareAndSet(null, spawnContext)) {

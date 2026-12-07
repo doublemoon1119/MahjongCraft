@@ -8,8 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.LocatedTablePresentationClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -29,7 +29,7 @@ import kotlin.uuid.Uuid
  * @property locations 桌子位置索引。
  * @property presentationClearer 清除指定桌子在世界中的暫時性演出實體與慶祝特效。
  * @property busyTracker 清除中止那一場的待執行呈現 lease。
- * @property openingOperations 使中止那一場的開局呈現世代失效。
+ * @property openingControls 使中止那一場的開局控制失效。
  * @property feedbackPublisher 發送本地化中止通知。
  * @property dispatchers 伺服器主執行緒調度器。
  */
@@ -39,7 +39,7 @@ class TablePresentationGameAbortEffects(
     private val locations: TableLocationRegistry,
     private val presentationClearer: LocatedTablePresentationClearer,
     private val busyTracker: TablePresentationBusyTracker,
-    private val openingOperations: TableOpeningPresentationOperationTracker,
+    private val openingControls: OpeningControls,
     private val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
     private val dispatchers: CoroutineDispatchers,
 ) : GameAbortEffects {
@@ -108,6 +108,6 @@ class TablePresentationGameAbortEffects(
             }
         }
         steps.runSynchronously("busy-tracker") { busyTracker.clear(tableId, matchId) }
-        steps.runSynchronously("opening-operations") { openingOperations.invalidate(tableId, matchId) }
+        steps.runSynchronously("opening-controls") { openingControls.invalidate(tableId, matchId) }
     }
 }

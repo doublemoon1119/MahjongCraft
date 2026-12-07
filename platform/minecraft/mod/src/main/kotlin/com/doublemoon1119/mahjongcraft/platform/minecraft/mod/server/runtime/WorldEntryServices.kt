@@ -24,8 +24,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableOpeningPresentationOperationTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
@@ -87,7 +87,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property configManager 伺服器設定。
  * @property configState 目前的伺服器設定。
  * @property tileCollisionService 牌的碰撞設定。
- * @property openingPresentationOperations 開局呈現的進行中操作。
+ * @property openingControls 各場地開局的呈現控制。
  * @property gamePresentationPublisher 對局呈現。
  * @property presentationBusyTracker 牌桌呈現是否忙碌。
  * @property presentationQueue 牌桌呈現工作的佇列。
@@ -151,7 +151,7 @@ class WorldEntryServices internal constructor(
     val configManager: ServerConfigManager,
     val configState: MinecraftServerConfigState,
     val tileCollisionService: MahjongTileCollisionService,
-    val openingPresentationOperations: TableOpeningPresentationOperationTracker,
+    val openingControls: OpeningControls,
     val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
     val presentationBusyTracker: TablePresentationBusyTracker,
     val presentationQueue: MinecraftTablePresentationQueue,

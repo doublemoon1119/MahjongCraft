@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -16,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1020,50 +1018,6 @@ class TablePresentationQueueTest {
         }
     }
 
-    /** 測試用的伺服器執行緒：建立它的執行緒就是伺服器執行緒，貼出與執行的回呼由測試決定何時執行。 */
-    private class FakeServerThread : PresentationServerThread {
-        /** 伺服器執行緒。 */
-        private val owner = Thread.currentThread()
-
-        /** 已貼出的回呼。 */
-        private val posted = ConcurrentLinkedQueue<Runnable>()
-
-        /** 其他執行緒請求執行的回呼。 */
-        private val executed = ConcurrentLinkedQueue<Runnable>()
-
-        /** 不為 null 時，貼出丟出這個失敗。 */
-        @Volatile
-        var postFailure: Throwable? = null
-
-        override val isCurrentThread: Boolean get() = Thread.currentThread() === owner
-
-        override fun post(task: Runnable) {
-            postFailure?.let { throw it }
-            posted += task
-        }
-
-        override fun execute(task: Runnable) {
-            if (isCurrentThread) task.run() else executed += task
-        }
-
-        /** 執行目前貼出的回呼，以及其他執行緒請求的回呼。 */
-        fun runPosted() {
-            runExecuted()
-            repeat(posted.size) { posted.poll()?.run() }
-            runExecuted()
-        }
-
-        /** 丟棄已貼出、尚未執行的回呼，模擬貼出的喚醒沒有到達。 */
-        fun dropPosted() {
-            posted.clear()
-        }
-
-        /** 執行其他執行緒請求的回呼。 */
-        fun runExecuted() {
-            while (true) executed.poll()?.run() ?: return
-        }
-    }
-
     /** 測試用的全域主執行緒抽取：記下不等待的批次數，等待時定期確認條件直到時限。 */
     private class CountingDrain : MainThreadDrain {
         /** 不等待的批次數。 */
@@ -1127,46 +1081,6 @@ class TablePresentationQueueTest {
     /** 派送一律丟出 [AssertionError] 的派送器。 */
     private object ThrowingDispatcher : CoroutineDispatcher() {
         override fun dispatch(context: CoroutineContext, block: Runnable): Unit = throw AssertionError("dispatch failed")
-    }
-
-    /** 測試用的 tick 時鐘，由測試推進。 */
-    private class FakeTickScheduler : PresentationTickScheduler {
-        /** 目前時間。 */
-        private var now = Duration.ZERO
-
-        /** 尚未到期的排程。 */
-        private val scheduled = mutableListOf<Pair<Duration, Runnable>>()
-
-        /** @return 尚未到期的排程數。 */
-        val pending: Int get() = scheduled.size
-
-        /** 為 true 時排程失敗。 */
-        var failSchedules = false
-
-        /** 不為 null 時，處置把手丟出這個失敗。 */
-        var disposeFailure: Throwable? = null
-
-        override fun scheduleAfter(delay: Duration, block: Runnable): DisposableHandle {
-            check(!failSchedules) { "Scheduling failed" }
-            val task = (now + delay) to block
-            scheduled += task
-            return DisposableHandle {
-                scheduled.remove(task)
-                disposeFailure?.let { throw it }
-            }
-        }
-
-        /**
-         * 推進時間並執行到期的排程。
-         *
-         * @param duration 推進量。
-         */
-        fun advance(duration: Duration) {
-            now += duration
-            val due = scheduled.filter { it.first <= now }
-            scheduled -= due.toSet()
-            due.forEach { it.second.run() }
-        }
     }
 
     /** 記錄清理呼叫的 session 呈現狀態。 */

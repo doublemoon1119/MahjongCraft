@@ -21,7 +21,8 @@ interface MahjongPlayerAreaPresenter {
      * 執行「牌從牌山原位小幅起飛→頂點瞬間重新排列到手牌列上空、面朝下→落下到最終手牌位置」的動畫，
      * 播完後牌維持面朝下姿態靜置在最終手牌位置——翻牌動畫是後續獨立的一步，不在這個方法的職責內。
      *
-     * 不建立新 entity，領走 [MahjongTileWallPresenter] 已生成好的既有牌牆 entity。
+     * - 有實體牌牆時不建立新 entity，領走 [MahjongTileWallPresenter] 已生成好的既有牌牆 entity。
+     * - 沒有實體牌牆時，先移除桌上不屬於這次發牌的管理中牌，這次發牌的牌已存在就沿用，缺的直接在手牌位置生成。
      *
      * @param presentation 開局發牌動畫的完整呈現資料。
      * @return 玩家區域呈現結果。

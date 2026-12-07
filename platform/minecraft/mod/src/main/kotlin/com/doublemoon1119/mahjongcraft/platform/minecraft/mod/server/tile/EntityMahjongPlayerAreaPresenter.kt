@@ -31,6 +31,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 使用 Minecraft entity 呈現正式的手牌、摸牌位與副露。
@@ -202,6 +203,8 @@ class EntityMahjongPlayerAreaPresenter(
      *   反過來對應 `tileIndex`。
      * - 全部座位的最後一次抓取都落地後，統一排定一次翻牌動畫。已領走的牌先趁牌背朝上瞬間換到整理後的格位，
      *   再同時原地翻起。觸發時機由 [MahjongTileTableLayout.dealFlipStartDelayTicks] 依總抓取次數算出。
+     * - 沒有實體牌牆時（[MahjongInitialDealPresentation.hasPhysicalWall] 為 false），先移除這張桌子上不屬於這次發牌的管理中牌，
+     *   例如上一局留下的牌牆、手牌、牌河與副露；這次發牌的牌已存在就沿用，缺的在手牌位置生成。
      *
      * @param presentation 莊家、各座位發牌批次與最終手牌順序。
      * @return 桌子無效時為 `TABLE_NOT_FOUND`。缺少既有牌時為 `SPAWN_FAILED`。否則為 `PRESENTED`。
@@ -213,6 +216,13 @@ class EntityMahjongPlayerAreaPresenter(
             ?: return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
         if (table.facing != presentation.tableFacing) {
             return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
+        }
+
+        if (!presentation.hasPhysicalWall) {
+            val dealTileIds = presentation.handTileIdsBySeatIndex.values.flatten().toSet()
+            findManagedTiles(world, presentation.tableId, controllerPos)
+                .filter { tile -> tile.uuid.toKotlinUuid() !in dealTileIds }
+                .forEach(MahjongTileEntity::discard)
         }
 
         var missingTileCount = 0
