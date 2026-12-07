@@ -30,7 +30,7 @@ internal object AutotestSaveStep : AutotestStep {
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         if (!context.check("A game is running at the table", context.ensureGameRunning())) return
-        if (!context.checkHandOrderAtRest("before saving", requireTimeline = true)) return
+        if (context.checkHandOrderAtRest("before saving", requireTimeline = true) == null) return
         val before = modEntityCounts(client)
         context.tableScreenshots("before")
         val rulers = context.onServer { server -> spawnRulers(server, checkNotNull(server.playerList.players.firstOrNull())) }

@@ -3,8 +3,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
 import org.koin.core.context.GlobalContext
@@ -15,27 +15,25 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 在桌面靜止、本人沒有待生效的手牌排列時，比對本人手牌的排列與實際牌位：
+ * 在桌面靜止、本人沒有待生效的手牌排列時，比對本人手牌的排列與實際牌位。以下都以畫出牌位的那一幀依據的排列、快照與場次檢查，
+ * 等到那一份排列在那一幀的世界時間沒有待生效的項目、[requireTimeline] 時取自時間軸為止，見 [checkTilePositions]：
  *
  * - 排列的立牌（不含空格）與摸牌位，與快照中本人的立牌與摸牌位相同。
- * - 排列來自伺服器送來的時間軸時，時間軸屬於目前對局的場次；[requireTimeline] 時必須來自時間軸。
- * - 本人每張立牌與摸牌都有本幀的擺放位置：立牌依排列順序在同一列等距排開，摸牌在同一列、最後一張立牌之後一到兩個間距。
+ * - 排列來自伺服器送來的時間軸時，時間軸屬於那一幀的場次；[requireTimeline] 時必須來自時間軸。
+ * - 本人每張立牌與摸牌都有擺放位置：立牌依排列順序在同一列等距排開，摸牌在同一列、最後一張立牌之後一到兩個間距。
  *
  * @param label 檢查名稱中標示時機的文字。
  * @param requireTimeline 排列必須來自時間軸時為 true。
- * @return 全部通過時為 true。失敗時已記錄。
+ * @return 全部通過時為畫出牌位的那一幀依據的資料，呼叫端可在同一幀繼續讀取擺放位置。有失敗時為 null，失敗已記錄。
  */
-internal suspend fun AutotestContext.checkHandOrderAtRest(label: String, requireTimeline: Boolean): Boolean {
-    val tableId = AutotestTable.tableId ?: return check("A table is ready ($label)", passed = false)
-    if (!check("The table is idle ($label)", waitUntilTableIdle())) return false
-    val settled = waitUntil(SETTLE_TIMEOUT) { handOrderSample(tableId)?.latestEffectiveAt.let { it == null || it <= worldTime() } }
-    if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return false
-    // 再等一幀，讓擺放位置取自已生效的排列。
-    waitTicks(1)
-    val sample = handOrderSample(tableId) ?: return check("The hand order is readable ($label)", passed = false)
-    val store = GlobalContext.get().get<ClientMahjongStateStore>()
-    val localId = checkNotNull(client.player).uuid.toKotlinUuid()
-    val hand = store.gameSnapshot(tableId)?.players?.firstOrNull { it.id == localId }?.hand ?: return check("The snapshot has the player's hand ($label)", passed = false)
+internal suspend fun AutotestContext.checkHandOrderAtRest(label: String, requireTimeline: Boolean): SeatedHandFrame? {
+    val tableId = AutotestTable.tableId ?: return null.also { check("A table is ready ($label)", passed = false) }
+    if (!check("The table is idle ($label)", waitUntilTableIdle())) return null
+    val settled = waitUntil(SETTLE_TIMEOUT) { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
+    if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return null
+    val frame = checkTilePositions(label, tableId) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) } ?: return null
+    val sample = frame.sample
+    val hand = frame.player.hand
     val drawnId = hand.lastDrawn?.id
     val snapshotStanding = hand.standingTiles.map { it.id }.filterNot { it == drawnId }.toSet()
     var passed = check(
@@ -48,22 +46,56 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(label: String, require
     )
     passed = check("The hand order comes from a timeline when required ($label)", !requireTimeline || sample.fromTimeline, sample.toString()) && passed
     if (sample.fromTimeline) {
-        passed = check("The hand order timeline belongs to the current match ($label)", sample.timelineMatchId == store.matchId(tableId), sample.toString()) && passed
+        passed = check("The hand order timeline belongs to the current match ($label)", sample.timelineMatchId == frame.matchId, sample.toString()) && passed
     }
-    return checkTilePositions(label, sample) && passed
+    return frame.takeIf { passed }
 }
 
 /**
- * 比對本人手牌在本幀的擺放位置與排列順序。
+ * 等用戶端畫出一幀，其中擺放本人手牌依據的資料符合 [accept]、排列中每一張牌都有擺放位置，再比對那一幀的擺放位置與那份排列。
+ *
+ * - 擺放位置與依據的資料都在每一幀開始繪製時算出，讀取的是同一幀記下的結果，見 [ClientHandTileLayoutController.seatedHandFrame]。
+ * - 每次都等新的一幀畫出後再讀，直到符合條件或逾時。
  *
  * @param label 檢查名稱中標示時機的文字。
- * @param sample 本人手牌的排列。
+ * @param tableId 本人所坐的桌子。
+ * @param accept 這一幀依據的資料必須符合的條件。
+ * @return 畫出那一幀依據的資料。沒等到或位置不符時為 null，失敗已記錄。
+ */
+internal suspend fun AutotestContext.checkTilePositions(
+    label: String,
+    tableId: Uuid,
+    accept: (SeatedHandFrame) -> Boolean = { true },
+): SeatedHandFrame? {
+    val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
+    var rendered: SeatedHandFrame? = null
+    var detail = "no frame rendered"
+    val ready = waitUntil(SETTLE_TIMEOUT) {
+        if (!waitForRenderedFrame()) return@waitUntil false
+        val inspected = controller.seatedHandFrame(tableId)
+        val tiles = tileEntities()
+        val unplaced = inspected?.sample?.tileIds().orEmpty().filter { id -> tiles[id]?.let(controller::display) == null }
+        val accepted = inspected != null && accept(inspected)
+        detail = "frame ${inspected?.sample}, accepted $accepted, without display position $unplaced"
+        rendered = inspected?.takeIf { accepted && unplaced.isEmpty() }
+        rendered != null
+    }
+    val frame = rendered.takeIf { ready }
+    if (!check("The client renders a frame whose hand order is accepted and places every tile ($label)", frame != null, detail) || frame == null) return null
+    return frame.takeIf { checkLayout(label, it.sample) }
+}
+
+/**
+ * 比對本幀本人手牌的擺放位置與排列順序。
+ *
+ * @param label 檢查名稱中標示時機的文字。
+ * @param sample 畫出本幀所用的排列。
  * @return 通過時為 true。失敗時已記錄。
  */
-internal fun AutotestContext.checkTilePositions(label: String, sample: HandOrderSample): Boolean {
+private fun AutotestContext.checkLayout(label: String, sample: HandOrderSample): Boolean {
     val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
-    val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty().associateBy { it.uuid.toKotlinUuid() }
-    val ids = sample.order.standing.filterNotNull() + listOfNotNull(sample.order.drawnId)
+    val tiles = tileEntities()
+    val ids = sample.tileIds()
     val positions = ids.map { id -> tiles[id]?.let(controller::display)?.position }
     if (!check("Every tile of the hand has a display position ($label)", positions.none { it == null }, ids.zip(positions).toString())) return false
     val points = positions.map { checkNotNull(it) }
@@ -86,6 +118,21 @@ internal fun AutotestContext.checkTilePositions(label: String, sample: HandOrder
     val ordered = evenlySpaced && inOneRow && drawnAfter
     return check("The hand tiles stand in the hand order along one row ($label)", ordered, "along $along, across $across")
 }
+
+/**
+ * 排列在指定時間是否沒有尚未生效的項目。
+ *
+ * @param sample 手牌排列。
+ * @param time 世界時間，包含部分 tick。沒有時為 null。
+ * @return 有時間且所有項目都已生效時為 true。
+ */
+internal fun isSettledAt(sample: HandOrderSample, time: Double?): Boolean = time != null && sample.latestEffectiveAt.let { it == null || it <= time }
+
+/** 排列中的立牌與摸牌，依顯示順序。 */
+private fun HandOrderSample.tileIds(): List<Uuid> = order.standing.filterNotNull() + listOfNotNull(order.drawnId)
+
+/** 用戶端世界中的牌，依 UUID。 */
+private fun AutotestContext.tileEntities(): Map<Uuid, MahjongTileEntity> = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty().associateBy { it.uuid.toKotlinUuid() }
 
 /**
  * 讀取本人在這張桌子的手牌排列。

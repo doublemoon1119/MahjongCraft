@@ -60,18 +60,17 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
             if (!check("The table is idle ($label)", waitUntilTableIdle())) return@withHeldPackets null
             val settled = waitUntil(ARRIVAL_TIMEOUT) { handOrderSample(tableId)?.latestEffectiveAt.let { it == null || it <= worldTime() } }
             if (!check("The hand order has no pending entry ($label)", settled)) return@withHeldPackets null
-            waitTicks(1)
             val sample = checkNotNull(handOrderSample(tableId))
             val gameHeld = store.openingGeneration(tableId) == oldGeneration && gate.heldCounts.isNotEmpty()
             if (!check("The client still has the old opening's game ($label)", gameHeld, "generation ${store.openingGeneration(tableId)}, held ${gate.heldCounts}")) return@withHeldPackets null
             if (!check("The hand order comes from the new opening ($label)", sample.isNewerThan(oldGeneration), sample.toString())) return@withHeldPackets null
-            if (!checkTilePositions(label, sample)) return@withHeldPackets null
-            HandView.capture(this, label, sample, screenshotName = "entries-first-held")
+            val rendered = checkTilePositions(label, tableId) { it.sample.isNewerThan(oldGeneration) && isSettledAt(it.sample, it.worldTime) } ?: return@withHeldPackets null
+            HandView.capture(this, label, rendered.sample, screenshotName = "entries-first-held")
         } ?: return
         val applied = waitUntil(ARRIVAL_TIMEOUT) { checkNotNull(store.openingGeneration(tableId)) > oldGeneration }
         if (!check("The new game applies after its release ($label)", applied)) return
-        if (!checkHandOrderAtRest(label = "after the held game arrives", requireTimeline = true)) return
-        val released = HandView.positionsOf(this, checkNotNull(handOrderSample(tableId)))
+        val rendered = checkHandOrderAtRest(label = "after the held game arrives", requireTimeline = true) ?: return
+        val released = HandView.positionsOf(this, rendered.sample)
         check("The hand keeps its layout when the game arrives ($label)", held.sameLayoutAs(released), "held ${held.positions}, released $released")
         val targeted = targetedAlong(held.aim)
         check("The same line of sight selects the same tile when the game arrives ($label)", targeted == held.aim.tile, "held ${held.aim.tile}, released $targeted")
@@ -97,8 +96,8 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
             if (!check("The new opening has no hand order timeline yet ($label)", heldOrder, "generation $newGeneration, timelines $generations, held ${gate.heldCounts}")) return@withHeldPackets null
             val sample = handOrderSample(tableId)
             if (!check("The hand follows the snapshot until its hand order arrives ($label)", sample != null && !sample.fromTimeline, sample.toString())) return@withHeldPackets null
-            if (!checkTilePositions(label, checkNotNull(sample))) return@withHeldPackets null
-            HandView.capture(this, label, sample, screenshotName = "game-first-held")
+            val rendered = checkTilePositions(label, tableId) { !it.sample.fromTimeline } ?: return@withHeldPackets null
+            HandView.capture(this, label, rendered.sample, screenshotName = "game-first-held")
         } ?: return
         if (!waitForCurrentTimeline(label, tableId)) return
         checkHandOrderAtRest(label = "after the held hand order arrives", requireTimeline = true)
@@ -128,10 +127,11 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
             val spawned = waitUntil(ARRIVAL_TIMEOUT) { handIds.isNotEmpty() && handIds.all { tileEntity(it) != null } }
             if (!check("The new hand tiles reach the client ($label)", spawned, handIds.toString())) return@withHeldPackets null
             waitTicks(1)
+            if (!check("The client renders a frame with the new hand tiles ($label)", waitForRenderedFrame())) return@withHeldPackets null
             val held = store.openingGeneration(tableId) == oldGeneration && (gate.heldCounts[MahjongChannels.handOrderEntry.channelId] ?: 0) > 0
             if (!check("The game and the entries are still held ($label)", held, "generation ${store.openingGeneration(tableId)}, held ${gate.heldCounts}")) return@withHeldPackets null
-            val sample = handOrderSample(tableId)
-            if (!check("The hand order stays with the old opening's timeline ($label)", fromOldTimeline(sample), sample.toString())) return@withHeldPackets null
+            val sample = controller.seatedHandFrame(tableId)?.sample
+            if (!check("The rendered hand order stays with the old opening's timeline ($label)", fromOldTimeline(sample), sample.toString())) return@withHeldPackets null
             val tiles = handIds.map { checkNotNull(tileEntity(it)) }
             if (!check("The new hand tiles stay where the server places them ($label)", tiles.none { controller.display(it) != null })) return@withHeldPackets null
             val aim = aimAt(tiles[tiles.size / 2])
@@ -268,9 +268,11 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     /**
      * 沿 [aim] 的方向看，等選取更新後記下選到的實體並截圖，再還原視線。
      *
+     * 轉向後等遊戲刻推進，再等新的一幀畫出，讀到的是依新視線與那一幀的擺放位置選取的結果。
+     *
      * @param aim 視線。
      * @param screenshotName 視線就位時要截圖的名稱。為 null 時不截圖。
-     * @return 選到的實體。沒有選到實體時為 null。
+     * @return 選到的實體。沒有選到實體或等不到新的一幀時為 null，後者已記錄失敗。
      */
     private suspend fun AutotestContext.targetedAlong(aim: Aim, screenshotName: String? = null): Uuid? {
         val player = checkNotNull(client.player)
@@ -280,6 +282,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
             player.yRot = aim.yaw
             player.xRot = aim.pitch
             waitTicks(TARGET_SETTLE_TICKS)
+            if (!check("The client renders a frame along the new line of sight", waitForRenderedFrame())) return null
             val targeted = (client.hitResult as? EntityHitResult)?.entity?.uuid?.toKotlinUuid()
             screenshotName?.let { screenshot(it) }
             return targeted

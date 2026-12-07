@@ -119,7 +119,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
 
         gate.open(tableId)
         if (!check("The new match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
-        if (!checkHandOrderAtRest("in the new match", requireTimeline = true)) return false
+        if (checkHandOrderAtRest("in the new match", requireTimeline = true) == null) return false
         if (!checkSeat(tableId, seat)) return false
         val presented = onServer { server -> tableState(server, tableId)?.presentedMatchId }
         return check("The table presents the new match after its opening", presented == newMatchId, "presented $presented")

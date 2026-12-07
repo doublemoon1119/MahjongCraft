@@ -1,3 +1,5 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
@@ -59,6 +61,9 @@ class ClientHandTileLayoutController(
     /** 本幀絕對顯示位置。讀取時不再重新計算或改變過渡。 */
     private var frame: Map<Uuid, TileDisplayTransform> = emptyMap()
 
+    /** 本幀擺放本人手牌依據的資料。本幀沒有擺放本人手牌時為 null。 */
+    private var seatedFrame: SeatedHandFrame? = null
+
     /** 最近建立布局的世界實例，避免不同連線共用同一個時間值。 */
     private var world: ClientLevel? = null
 
@@ -94,12 +99,20 @@ class ClientHandTileLayoutController(
             .groupBy { it.managedTableId }
         val active = mutableSetOf<SlotKey>()
         val next = mutableMapOf<Uuid, TileDisplayTransform>()
+        var nextSeatedFrame: SeatedHandFrame? = null
         stateStore.gameTableIds().forEach { tableId ->
             val snapshot = stateStore.gameSnapshot(tableId) ?: return@forEach
             val inputs = tilesByTable[tableId].orEmpty().associate { tile -> tile.uuid.toKotlinUuid() to tile.displayInput() }
             val faceUpIds = snapshot.tilePoseStates.filter { it.pose == TilePose.FACE_UP }.mapTo(mutableSetOf()) { it.tileId }
             val own = if (tableId == seatedTableId) {
-                snapshot.players.firstOrNull { it.id == localId }?.let { player -> seatedOrder(tableId, player, time)?.let { player to it } }
+                snapshot.players.firstOrNull { it.id == localId }?.let { player ->
+                    seatedSample(tableId, player, time)?.let { sample ->
+                        nextSeatedFrame = stateStore.matchId(tableId)?.let { matchId ->
+                            SeatedHandFrame(tableId = tableId, sample = sample, player = player, matchId = matchId, worldTime = time)
+                        }
+                        player to sample.order
+                    }
+                }
             } else {
                 null
             }
@@ -134,20 +147,11 @@ class ClientHandTileLayoutController(
         }
         slots.keys.retainAll(active)
         frame = next
+        seatedFrame = nextSeatedFrame
     }
 
     /**
-     * 本人手牌的排列，見 [HandOrderTimelines.seatedOrder]。沒有可用的時間軸（例如剛重新連線）時用快照的權威手牌。
-     *
-     * @param tableId 本人所坐的桌子。
-     * @param player 本人的玩家快照。
-     * @param time 本幀世界時間。
-     * @return 本人手牌排列。桌子還沒有對局的場次時為 null。
-     */
-    private fun seatedOrder(tableId: Uuid, player: MahjongPlayerSnapshot, time: Double): PrivateHandOrder? = seatedSample(tableId, player, time)?.order
-
-    /**
-     * 本人手牌的排列與來源，見 [HandOrderTimelines.sample]。
+     * 本人手牌的排列與來源，見 [HandOrderTimelines.sample]。沒有可用的時間軸（例如剛重新連線）時用快照的權威手牌。
      *
      * @param tableId 本人所坐的桌子。
      * @param player 本人的玩家快照。
@@ -179,6 +183,15 @@ class ClientHandTileLayoutController(
         val player = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == localId } ?: return null
         return seatedSample(tableId, player, time)
     }
+
+    /**
+     * 供自動測試讀取本幀擺放本人手牌依據的資料。
+     *
+     * @param tableId 桌子。
+     * @return 本幀擺放本人在這張桌子的手牌依據的資料。本幀沒有擺放本人在這張桌子的手牌時為 null。
+     */
+    @MahjongCraftInternalApi
+    fun seatedHandFrame(tableId: Uuid): SeatedHandFrame? = seatedFrame?.takeIf { it.tableId == tableId }
 
     /**
      * 供自動測試確認一張桌子目前保留哪些開局的手牌排列時間軸，包含只收到開頭、還沒有項目的時間軸。
@@ -339,6 +352,7 @@ class ClientHandTileLayoutController(
         slots.values.forEach { it.layout.clear() }
         slots.clear()
         frame = emptyMap()
+        seatedFrame = null
         world = null
     }
 

@@ -41,7 +41,7 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         context.check("The dealer holds no flower after the replacement", handTiles.none { TaiwanTileTypes.isFlower(it.tile) }, handTiles.toString())
         context.check("The replacement tile joins the dealer's hand", handTiles.size == DEALER_HAND_SIZE, "${handTiles.size} tiles")
         context.check("The local player is the dealer", game?.tableState?.let { it.players[it.dealerIndex].id } == playerId)
-        if (!context.checkHandOrderAtRest(label = "after the dealer's flower replacement", requireTimeline = true)) return
+        if (context.checkHandOrderAtRest(label = "after the dealer's flower replacement", requireTimeline = true) == null) return
         context.tableScreenshots("dealer-flower-replaced")
     }
 
