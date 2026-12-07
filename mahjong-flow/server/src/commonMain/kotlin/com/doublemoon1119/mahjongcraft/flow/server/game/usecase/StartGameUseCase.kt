@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
@@ -12,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
@@ -42,6 +45,7 @@ import kotlin.uuid.Uuid
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
  * @property resolverRegistry 取得規則提供的局前選擇流程。
+ * @property failurePolicy 判斷開局時規則或擴充的失敗能否轉成開局被規則拒絕。
  * @property roundRandomnessSource 第一局的亂數來源。
  */
 class StartGameUseCase(
@@ -51,6 +55,7 @@ class StartGameUseCase(
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
+    private val failurePolicy: ExtensionFailurePolicy,
     private val roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
 ) {
     /**
@@ -176,13 +181,22 @@ class StartGameUseCase(
                             matchSeed = prepared.matchSeed,
                         )
                         // 規則違反契約時例外離開交易，房間保持原狀。
-                        val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, moduleRegistry.getModule(organizedState.config), resolverRegistry)
+                        val module = moduleRegistry.getModule(organizedState.config)
+                        val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
+                        // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時開局被規則拒絕。
+                        val publicFaceUpWallTileIds = if (organizedResult.initialPhysicalWallLayout == null) {
+                            emptySet()
+                        } else {
+                            failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening public wall tiles failed" }) {
+                                module.publicFaceUpWallTileIds(organizedState, componentRegistry).toSet()
+                            }
+                        }
                         AuthoritativeStateUpdate(
                             state = state.copy(
                                 rooms = state.rooms - roomId,
                                 games = state.games + (roomId to opened.game),
                             ),
-                            result = Outcome.Success(prepared to opened.game.openingGeneration),
+                            result = Outcome.Success(CommittedStart(prepared, opened.game.openingGeneration, publicFaceUpWallTileIds)),
                             historyDraftsByVenueId = mapOf(
                                 pair = roomId to listOf(
                                     element = HistoryEventDraft(
@@ -204,7 +218,7 @@ class StartGameUseCase(
         }
 
         if (outcome is Outcome.Error) return outcome
-        val (startOutcome, openingGeneration) = (outcome as Outcome.Success).value
+        val (startOutcome, openingGeneration, publicFaceUpWallTileIds) = (outcome as Outcome.Success).value
         val initializationResult = startOutcome.initializationResult
         val tableState = initializationResult.tableState
 
@@ -224,11 +238,7 @@ class StartGameUseCase(
             dealerSeatIndex = tableState.dealerIndex,
             reservedWallTileIds = if (wall == null) emptySet() else tableState.reservedWallTiles.map { tile -> tile.id }.toSet(),
             openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
-            revealedTileIds = if (wall == null) {
-                emptySet()
-            } else {
-                moduleRegistry.getModule(tableState.config).publicFaceUpWallTileIds(tableState, componentRegistry)
-            },
+            revealedTileIds = publicFaceUpWallTileIds,
         )
         if (tableState.openingDiceRolls.isNotEmpty()) {
             presentationPublisher.publishOpeningRolls(
@@ -333,4 +343,17 @@ class StartGameUseCase(
      * @return 可以用來開局時為 true。
      */
     private fun Room.accepts(seatOrder: List<Uuid>?): Boolean = seatOrder == null || (seatOrder.size == playerIds.size && seatOrder.toSet() == playerIds.toSet())
+
+    /**
+     * 開局交易提交的結果。
+     *
+     * @property start 提交的開局資料。
+     * @property openingGeneration 提交的對局的開局世代。
+     * @property publicFaceUpWallTileIds 牌牆建立當下就公開且正面朝上的牌。沒有實體牌牆時為空集合。
+     */
+    private data class CommittedStart(
+        val start: PreparedGameStart,
+        val openingGeneration: Long,
+        val publicFaceUpWallTileIds: Set<Uuid>,
+    )
 }

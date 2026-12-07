@@ -27,7 +27,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.GameLength
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
@@ -111,11 +116,13 @@ class AdvanceRoundUseCaseTest {
      * @param absenceSettings 無人操作時結束對局的設定。
      * @param resolverRegistry 規則提供的局前選擇流程。
      * @param abortGameHandler 開窗時規則違反契約的中止處理。
+     * @param componentRegistry 換局使用的組件定義。
      */
     private class Fixtures(
         absenceSettings: MatchAbsenceSettings = MatchAbsenceSettings.DISABLED,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         abortGameHandler: GameAbortHandler = GameAbortHandler { _, _, _ -> false },
+        componentRegistry: ComponentRegistry = bundledCoreExtensionRegistries().componentRegistry,
     ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
@@ -136,7 +143,7 @@ class AdvanceRoundUseCaseTest {
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
             matchResultAnnouncer = matchResultAnnouncer,
-            componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+            componentRegistry = componentRegistry,
             resolverRegistry = resolverRegistry,
             abortGameHandler = abortGameHandler,
             absenceSettings = absenceSettings,
@@ -471,6 +478,59 @@ class AdvanceRoundUseCaseTest {
         assertTrue(nextRound > 0, "The next round has its own round serial")
     }
 
+    /**
+     * 解析牌的效果時丟錯的組件定義，其餘委派給 [delegate]。查詢開局就公開的牌牆牌會解析每張牌的效果。
+     *
+     * @property delegate 實際的組件定義。
+     */
+    private class FailingTileEffects(private val delegate: ComponentRegistry) : ComponentRegistry by delegate {
+        /** 解析牌的效果的次數。 */
+        var tileEffectCalls = 0
+            private set
+
+        override fun resolveEffects(context: ComponentEffectContext<*>): ComponentSet {
+            if (context.ownerType == BuiltInComponentOwners.TILE) {
+                tileEffectCalls++
+                error("Tile effect failed")
+            }
+            return delegate.resolveEffects(context)
+        }
+    }
+
+    /** 查詢下一局開局就公開的牌牆牌時擴充丟錯：以規則執行失敗中止讀到的對局，不寫入新局，沒有開局呈現。 */
+    @Test
+    fun `a failing public wall tile lookup aborts the round change`() = runTest {
+        val aborted = mutableListOf<Pair<Game, String>>()
+        val fixtures = Fixtures(
+            abortGameHandler = GameAbortHandler { expected, reasonId, _ ->
+                aborted += expected to reasonId
+                true
+            },
+            componentRegistry = FailingTileEffects(bundledCoreExtensionRegistries().componentRegistry),
+        )
+        val completed = completedRoundThatContinues(fixtures)
+
+        val result = fixtures.advance(gameId)
+
+        assertEquals(GameError.MatchAborted(gameId, GameAbortReasonIds.RULE_EXECUTION_FAILED), (result as Outcome.Error).error)
+        assertEquals(listOf(completed to GameAbortReasonIds.RULE_EXECUTION_FAILED), aborted)
+        assertEquals(completed, fixtures.gameRepo.getGame(gameId))
+        assertNull(fixtures.presentationPublisher.getPublishedWallStructureContext(gameId))
+        assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(gameId))
+    }
+
+    /** 規則不砌實體牌牆時不查詢下一局開局就公開的牌牆牌，換局照常。 */
+    @Test
+    fun `a wallless round change does not look up public wall tiles`() = runTest {
+        val componentRegistry = FailingTileEffects(bundledCoreExtensionRegistries().componentRegistry)
+        val fixtures = Fixtures(componentRegistry = componentRegistry)
+        completedRoundThatContinues(fixtures, buildsWall = false)
+
+        assertTrue(fixtures.advance(gameId) is Outcome.Success)
+
+        assertEquals(0, componentRegistry.tileEffectCalls)
+    }
+
     /** 規則不砌實體牌牆時，下一局仍發布沒有牌牆的牌牆步驟，排在發牌之前。 */
     @Test
     fun `a wallless next round still publishes its wall step`() = runTest {
@@ -647,6 +707,7 @@ class AdvanceRoundUseCaseTest {
         val advanceResult = result.value
         assertEquals(true, advanceResult.isMatchOver)
         val matchSettlement = assertNotNull(fixtures.presentationPublisher.getPublishedMatchSettlement(gameId))
+        assertEquals(BuiltInRuleModuleIds.RIICHI, matchSettlement.ruleModuleId)
         assertEquals(
             expected = listOf(matchId),
             actual = fixtures.presentationPublisher.getPresentedMatches(gameId).filter { it.operation == "publishMatchSettlement" }.map { it.matchId },

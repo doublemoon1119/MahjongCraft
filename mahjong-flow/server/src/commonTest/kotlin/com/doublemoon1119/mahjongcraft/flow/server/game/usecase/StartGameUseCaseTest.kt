@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
@@ -14,6 +16,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -85,11 +91,13 @@ class StartGameUseCaseTest {
      * @property moduleRegistry 測試所使用的規則登記。
      * @param historyRecordingEnabled 是否記錄本次開局的歷史事實。
      * @param resolverRegistry 規則提供的局前選擇流程。
+     * @param componentRegistry 開局使用的組件定義。
      */
     private class Fixtures(
         val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
         historyRecordingEnabled: Boolean = false,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+        componentRegistry: ComponentRegistry = bundledCoreExtensionRegistries().componentRegistry,
     ) {
         /** 同時保存測試房間與對局的權威狀態。 */
         val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled)
@@ -112,9 +120,59 @@ class StartGameUseCaseTest {
             moduleRegistry = moduleRegistry,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
-            componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+            componentRegistry = componentRegistry,
             resolverRegistry = resolverRegistry,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
+    }
+
+    /**
+     * 解析牌的效果時丟錯的組件定義，其餘委派給 [delegate]。查詢開局就公開的牌牆牌會解析每張牌的效果。
+     *
+     * @property delegate 實際的組件定義。
+     */
+    private class FailingTileEffects(private val delegate: ComponentRegistry) : ComponentRegistry by delegate {
+        /** 解析牌的效果的次數。 */
+        var tileEffectCalls = 0
+            private set
+
+        override fun resolveEffects(context: ComponentEffectContext<*>): ComponentSet {
+            if (context.ownerType == BuiltInComponentOwners.TILE) {
+                tileEffectCalls++
+                error("Tile effect failed")
+            }
+            return delegate.resolveEffects(context)
+        }
+    }
+
+    /** 查詢開局就公開的牌牆牌時擴充丟錯：開局被規則拒絕，房間保持原狀，沒有開局呈現。 */
+    @Test
+    fun `a failing public wall tile lookup rejects the start`() = runTest {
+        val fixtures = Fixtures(componentRegistry = FailingTileEffects(bundledCoreExtensionRegistries().componentRegistry))
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+
+        val result = fixtures.useCase(roomId, hostId)
+
+        val error = assertIs<RoomError.StartRejectedByRule>((result as Outcome.Error).error)
+        assertEquals(GameAbortReasonIds.RULE_EXECUTION_FAILED, error.reasonId)
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(fixtures.presentationPublisher.getPublishedWallStructureContext(roomId))
+        assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+    }
+
+    /** 規則不砌實體牌牆時不查詢開局就公開的牌牆牌，開局照常。 */
+    @Test
+    fun `a wallless start does not look up public wall tiles`() = runTest {
+        val componentRegistry = FailingTileEffects(bundledCoreExtensionRegistries().componentRegistry)
+        val fixtures = Fixtures(componentRegistry = componentRegistry)
+        fixtures.roomRepo.setRoom(readyRoom(GameConfig(RiichiRuleConfig(buildsWall = false))))
+
+        assertTrue(fixtures.useCase(roomId, hostId) is Outcome.Success)
+
+        assertEquals(0, componentRegistry.tileEffectCalls)
+        assertEquals(emptySet(), assertNotNull(fixtures.presentationPublisher.getPublishedWallStructureContext(roomId)).revealedTileIds)
     }
 
     /**

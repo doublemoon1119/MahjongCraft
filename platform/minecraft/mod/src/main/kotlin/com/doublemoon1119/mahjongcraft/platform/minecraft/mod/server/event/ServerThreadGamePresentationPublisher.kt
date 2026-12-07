@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
@@ -344,25 +345,13 @@ class ServerThreadGamePresentationPublisher(
         playerInfoPresenter.showScoreChanges(gameId, resolved.location, changes)
     }
 
-    override fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
-        logger.debug(
-            "Exhaustive draw settlement gameId={} reason={} players={}",
-            gameId,
-            request.reasonId,
-            request.players.map { player ->
-                val ranking = player.ranking
-                mapOf(
-                    "playerId" to ranking.playerId,
-                    "seatIndex" to ranking.seatIndex,
-                    "previousScore" to ranking.previousScore,
-                    "currentScore" to ranking.currentScore,
-                    "previousRank" to ranking.previousRank,
-                    "currentRank" to ranking.currentRank,
-                    "handDisclosure" to player.handDisclosure,
-                    "waitingTiles" to player.waitingTiles.map(Any::toString),
-                )
-            },
-        )
+    override fun publishExhaustiveDrawSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        preparation: ExhaustiveDrawSettlementPreparation,
+    ) {
         val ticket = tableStateDelivery.capture(gameId)
         val identity = resultPublication.capture(gameId, matchId)
         ownership.launch(
@@ -372,6 +361,15 @@ class ServerThreadGamePresentationPublisher(
             blocksTable = true,
             capture = { activeTablePresentations.current(gameId) },
         ) { world, presentationKey, game ->
+            val request = try {
+                preparation.prepare()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                logger.warn("Skipped the exhaustive draw settlement for game {} because preparing it failed", gameId, cause)
+                return@launch
+            }
+            logExhaustiveDrawSettlement(gameId, request)
             ticket?.let { resultPublication.revealDraw(identity, it, game, request) }
             if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launch
             val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launch
@@ -408,6 +406,33 @@ class ServerThreadGamePresentationPublisher(
                 logger.debug("Exhaustive draw settlement presentation created gameId={} endGameTime={}", gameId, endGameTime)
             }
         }
+    }
+
+    /**
+     * 記錄一次流局結算的內容，供除錯。
+     *
+     * @param gameId 對局識別碼。
+     * @param request 準備好的流局結算呈現資料。
+     */
+    private fun logExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
+        logger.debug(
+            "Exhaustive draw settlement gameId={} reason={} players={}",
+            gameId,
+            request.reasonId,
+            request.players.map { player ->
+                val ranking = player.ranking
+                mapOf(
+                    "playerId" to ranking.playerId,
+                    "seatIndex" to ranking.seatIndex,
+                    "previousScore" to ranking.previousScore,
+                    "currentScore" to ranking.currentScore,
+                    "previousRank" to ranking.previousRank,
+                    "currentRank" to ranking.currentRank,
+                    "handDisclosure" to player.handDisclosure,
+                    "waitingTiles" to player.waitingTiles.map(Any::toString),
+                )
+            },
+        )
     }
 
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) {
@@ -1781,7 +1806,7 @@ class ServerThreadGamePresentationPublisher(
      * - 同一請求包含所有贏家，逐位排定理牌與倒牌，再以最晚的倒牌完成時間排定一次共用特效。
      * - 一炮多響的贏家共用 [WinCelebrationRequest.winningTileId] 指定的和牌張。
      */
-    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) {
+    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest) {
         publish(gameId, matchId, "publishWinCelebration", blocksTable = true) { resolved, state, startAt, presentationKey ->
             runCelebration(gameId, matchId, resolved, state, request, startAt, presentationKey)?.endGameTime
                 ?.also { resolved.tableState.extendPresentationUntil(it) }
@@ -1789,7 +1814,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /** 通知平台顯示逐位贏家詳情與共用分數排行。 */
-    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) {
+    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) {
         val identity = resultPublication.capture(gameId, matchId)
         publish(
             gameId = gameId,
@@ -1815,7 +1840,7 @@ class ServerThreadGamePresentationPublisher(
      * `roundContinues == true` 時，整段結束後一律把贏家真實手牌收尾（恢復可見、蓋成牌背）——即使這次
      * 兩個請求都是 null（`NONE` 模式）也一樣，否則已完成玩家的手牌會一直立在桌上。
      */
-    override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, request: WinPresentationRequest) {
+    override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinPresentationRequest) {
         // 展示調整必須在 blocksTable 判定之前套用，之後整段流程（阻塞判定、兩條時間軸的切分、收尾恢復可見的範圍）
         // 才會依據同一份請求。
         val effectiveRequest = request.copy(celebration = winCelebrationAdjusters.adjust(gameId, request.celebration))

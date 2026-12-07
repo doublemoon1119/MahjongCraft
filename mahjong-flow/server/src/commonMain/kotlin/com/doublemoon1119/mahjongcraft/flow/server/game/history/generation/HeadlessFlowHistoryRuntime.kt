@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
@@ -240,7 +240,6 @@ class HeadlessFlowHistoryRuntime private constructor(
                 gameRepository = decisionRepository,
                 roundConclusionFollowUp = RoundConclusionFollowUp(
                     gameRepository = decisionRepository,
-                    moduleRegistry = moduleRegistry,
                     declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                         gameRepository = gameRepository,
                         moduleRegistry = moduleRegistry,
@@ -265,7 +264,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                         abortGameHandler = abort,
                     ),
                     endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, timers),
-                    exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation),
+                    exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation, moduleRegistry),
                     winPresentationHandoff = winHandoff,
                     presentationPublisher = presentation,
                     diagnostics = GameFailureDiagnosticsReporter.NONE,
@@ -314,6 +313,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 presentationPublisher = presentation,
                 componentRegistry = registries.componentRegistry,
                 resolverRegistry = ruleDecisions,
+                failurePolicy = ExtensionFailurePolicy.Default,
                 roundRandomnessSource = roundRandomnessSource,
             )
             val venueId = Uuid.random()
@@ -339,8 +339,14 @@ class HeadlessFlowHistoryRuntime private constructor(
 
 /** 完成呈現握手但不產生平台副作用的無頭 adapter。 */
 private class NoOpPresentation : GamePresentationPublisher {
-    /** 丟棄流局結算呈現。 */
-    override fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
+    /** 丟棄流局結算呈現，不執行準備。 */
+    override fun publishExhaustiveDrawSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        preparation: ExhaustiveDrawSettlementPreparation,
+    ) = Unit
 
     /** 丟棄終局結算呈現。 */
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = Unit
@@ -389,10 +395,10 @@ private class NoOpPresentation : GamePresentationPublisher {
     override fun publishSeatOrderChanged(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) = Unit
 
     /** 丟棄胡牌慶祝通知。 */
-    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) = Unit
+    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest) = Unit
 
     /** 丟棄胡牌結算通知。 */
-    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) = Unit
+    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) = Unit
 }
 
 /** 表示沒有需要等待的呈現的無頭 gate。 */

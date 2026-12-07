@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
@@ -26,6 +26,8 @@ import kotlin.uuid.Uuid
  *   對局仍是這個開局世代，例如同一場在原地換上另一個開局之後，舊開局尚未執行的呈現不再改動桌面。
  * - 換局時開局世代不變，所以一個開局由開局世代加上局（`TableState.roundSerial`）識別：座位、牌牆與擲骰帶 `roundSerial`，
  *   初次發牌以它的桌況的局為準。
+ * - 局的結果（和牌演出、和牌慶祝、和牌結算與流局結算）也帶開局世代與局，取自產生結果的那次提交，讓平台可以分辨結果屬於
+ *   哪一局。
  * - 回到房間後的清桌用 [clearForRoom]，以場地沒有對局確認，不屬於任何一場。
  */
 interface GamePresentationPublisher {
@@ -53,11 +55,21 @@ interface GamePresentationPublisher {
     /**
      * 通知平台呈現一次流局結算。預設 no-op。
      *
+     * 發布端不執行 [preparation]，由平台在處理這次呈現時執行。
+     *
      * @param gameId 對局識別碼。
      * @param matchId 這次呈現所屬的場次。
-     * @param request 流局結算呈現資料。
+     * @param openingGeneration 這次結算所屬的開局世代，取自產生結算的那次提交。
+     * @param roundSerial 這次結算所屬的局（`TableState.roundSerial`），取自產生結算的那次提交。
+     * @param preparation 建立流局結算呈現資料的準備。
      */
-    fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) = Unit
+    fun publishExhaustiveDrawSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        preparation: ExhaustiveDrawSettlementPreparation,
+    ) = Unit
 
     /**
      * 通知平台在整場對局結束後呈現最終排行，完成後才可返回房間。
@@ -244,18 +256,22 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次胡牌所屬的開局世代，取自產生結果的那次提交。
+     * @param roundSerial 這次胡牌所屬的局（`TableState.roundSerial`），取自產生結果的那次提交。
      * @param request 胡牌張、是否自摸與各贏家的展示理由。榮和／搶槓時胡牌張位在放銃者的牌河或副露。
      */
-    fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest)
+    fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest)
 
     /**
      * 通知平台在胡牌演出之後呈現各贏家詳情與共用分數排行。
      *
      * @param gameId 對局識別碼。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次胡牌所屬的開局世代，取自產生結果的那次提交。
+     * @param roundSerial 這次胡牌所屬的局（`TableState.roundSerial`），取自產生結果的那次提交。
      * @param request 胡牌結算呈現資料。
      */
-    fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) = Unit
+    fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) = Unit
 
     /**
      * 通知平台一次完整的胡牌呈現：胡牌演出與結算**依序**呈現。
@@ -267,7 +283,9 @@ interface GamePresentationPublisher {
      *
      * @param gameId 對局識別碼。
      * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次胡牌所屬的開局世代，取自產生結果的那次提交。
+     * @param roundSerial 這次胡牌所屬的局（`TableState.roundSerial`），取自產生結果的那次提交。
      * @param request 胡牌演出與結算的完整呈現資料。
      */
-    fun publishWinPresentation(gameId: Uuid, matchId: Uuid, request: WinPresentationRequest) = Unit
+    fun publishWinPresentation(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinPresentationRequest) = Unit
 }

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.SkippedHistoryEventReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftCommonModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.networkDtoModule
@@ -7,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.persistenceFormatMo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.metadata.RuntimeMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.environment.LoaderMinecraftEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.LoggingWinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.LoggingSkippedHistoryEventReporter
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -20,6 +22,7 @@ import org.koin.plugin.module.dsl.single
  *   - 依載入器資訊判斷開發環境的執行環境判定器。
  *   - 啟動訊息使用的執行環境資訊。
  *   - 把存檔時略過的歷史事件寫進日誌的回報。
+ *   - 把和牌展示理由解析失敗寫進日誌的回報。
  * - 載入器資訊本身由各載入器的模組提供。
  */
 val modCommonModule = module {
@@ -30,4 +33,6 @@ val modCommonModule = module {
     single<RuntimeMetadata>()
 
     single<LoggingSkippedHistoryEventReporter>() bind SkippedHistoryEventReporter::class
+
+    single<LoggingWinCelebrationCueFailureReporter>() bind WinCelebrationCueFailureReporter::class
 }

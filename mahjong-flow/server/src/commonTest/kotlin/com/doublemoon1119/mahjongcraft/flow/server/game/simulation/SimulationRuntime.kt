@@ -285,7 +285,6 @@ internal class SimulationRuntime(
         gameRepository = gameRepository,
         roundConclusionFollowUp = RoundConclusionFollowUp(
             gameRepository = gameRepository,
-            moduleRegistry = moduleRegistry,
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
@@ -310,7 +309,7 @@ internal class SimulationRuntime(
                 abortGameHandler = abortHandler,
             ),
             endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimerManager),
-            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
             diagnostics = GameFailureDiagnosticsReporter.NONE,
