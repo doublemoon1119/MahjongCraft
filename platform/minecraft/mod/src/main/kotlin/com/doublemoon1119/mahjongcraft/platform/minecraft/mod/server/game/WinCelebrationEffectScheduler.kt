@@ -45,6 +45,7 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
      * @param startGameTime 效果時間軸的絕對起始 game time。
      * @param endGameTime 效果到期的絕對 game time，必須晚於起始時間。
      * @param onComplete 任務到期時額外呼叫一次的程序內收尾動作。debug 指令用來移除臨時牌。
+     * @param onSpawned 這次呼叫確實生成效果 entity 之後立即呼叫。重複、找不到胡牌張或生成被拒時不呼叫。
      */
     fun schedule(
         world: ServerLevel,
@@ -54,6 +55,7 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
         startGameTime: Long,
         endGameTime: Long,
         onComplete: (() -> Unit)? = null,
+        onSpawned: () -> Unit = {},
     ) {
         require(endGameTime > startGameTime) { "Win celebration effect end time must be after start time" }
         val tile = world.getEntity(targetTileId.toJavaUuid()) as? MahjongTileEntity
@@ -82,9 +84,10 @@ class WinCelebrationEffectScheduler(private val spawnGateway: EntitySpawnGateway
             onComplete = onComplete,
             effect = effect,
         )
-        if (tasksByTargetTileId.putIfAbsent(targetTileId, task) == null &&
-            !spawnGateway.spawn(world, effect, "win-celebration-effect", tableId)
-        ) {
+        if (tasksByTargetTileId.putIfAbsent(targetTileId, task) != null) return
+        if (spawnGateway.spawn(world, effect, "win-celebration-effect", tableId)) {
+            onSpawned()
+        } else {
             tasksByTargetTileId.remove(targetTileId, task)
         }
     }

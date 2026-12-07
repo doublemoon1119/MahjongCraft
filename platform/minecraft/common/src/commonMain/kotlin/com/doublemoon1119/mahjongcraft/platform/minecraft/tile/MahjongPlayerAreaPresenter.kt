@@ -39,9 +39,13 @@ interface MahjongPlayerAreaPresenter {
      * 賦值姿態欄位。
      *
      * @param presentation 胡牌慶祝演出所需的呈現資料。
+     * @param recorder 在改動牌的動畫佇列之前，記下要動到的牌與最晚的結束時間。
      * @return 動畫完成時間與可接續安排特效的結果。
      */
-    fun presentWinCelebration(presentation: MahjongWinCelebrationPresentation): MahjongWinCelebrationResult
+    fun presentWinCelebration(
+        presentation: MahjongWinCelebrationPresentation,
+        recorder: WinCelebrationInstallRecorder = WinCelebrationInstallRecorder.NONE,
+    ): MahjongWinCelebrationResult
 
     /**
      * 清除指定桌子目前的正式手牌／摸牌位／副露用牌。

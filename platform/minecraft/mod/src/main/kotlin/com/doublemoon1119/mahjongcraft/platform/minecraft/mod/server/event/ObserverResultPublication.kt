@@ -22,8 +22,8 @@ import kotlin.uuid.Uuid
 /**
  * 把局結算揭曉與終局公告交給 [ObserverResultDelivery]，並當場送出。
  *
- * - 局結算：呈現層排定結算時以 [capture] 記下載入代數、場次與開局世代，結算呈現在主執行緒開始時以 [revealWin] 或 [revealDraw]
- *   揭曉。這三項與目前的權威狀態不同、或排定時捕捉的桌子來源已換成別的時不揭曉。
+ * - 局結算：呈現層排定結算時以 [capture] 記下載入代數，以及產生結算的提交的場次、開局世代與局，結算呈現在主執行緒開始時以
+ *   [revealWin] 或 [revealDraw] 揭曉。這些與目前的權威狀態不同、或排定時捕捉的桌子來源已換成別的時不揭曉。
  * - 終局：終局提交之後在主執行緒公告，之後才排定終局演出。場地沒有物理桌子時不公告。
  * - 揭曉或公告成功時記下該場的名稱描述，再送出。
  *
@@ -50,21 +50,24 @@ class ObserverResultPublication(
      *
      * @property loadGeneration 權威狀態的載入代數。
      * @property matchId 場次。
-     * @property openingGeneration 對局的開局世代。
+     * @property openingGeneration 產生結算的提交的開局世代。
+     * @property roundSerial 產生結算的提交的局（`TableState.roundSerial`）。
      */
-    data class RevealIdentity(val loadGeneration: Long, val matchId: Uuid, val openingGeneration: Long)
+    data class RevealIdentity(val loadGeneration: Long, val matchId: Uuid, val openingGeneration: Long, val roundSerial: Int)
 
     /**
-     * 記下排定結算當下的身分。
+     * 記下排定結算當下的載入代數，與產生結算的提交的身分一起作為揭曉的身分。
      *
      * @param venueId 場地。
      * @param matchId 結算所屬場次。
+     * @param openingGeneration 產生結算的提交的開局世代。
+     * @param roundSerial 產生結算的提交的局。
      * @return 身分。場地已不是這一場時為 `null`，之後的揭曉略過。
      */
-    fun capture(venueId: Uuid, matchId: Uuid): RevealIdentity? {
+    fun capture(venueId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int): RevealIdentity? {
         val published = store.published.value
-        val game = published.snapshot.games[venueId]?.takeIf { it.matchId == matchId } ?: return null
-        return RevealIdentity(published.loadGeneration, matchId, game.openingGeneration)
+        published.snapshot.games[venueId]?.takeIf { it.matchId == matchId } ?: return null
+        return RevealIdentity(published.loadGeneration, matchId, openingGeneration, roundSerial)
     }
 
     /**
@@ -130,7 +133,7 @@ class ObserverResultPublication(
      */
     private fun reveal(identity: RevealIdentity?, ticket: TableStateTicket, game: Game, result: RoundResult) {
         val sequence = identity?.takeIf { tableStateDelivery.hasSameSource(ticket) }?.let {
-            delivery.reveal(game.id, it.loadGeneration, it.matchId, it.openingGeneration, ticket, result)
+            delivery.reveal(game.id, it.loadGeneration, it.matchId, it.openingGeneration, it.roundSerial, ticket, result)
         }
         if (identity == null || sequence == null) {
             logger.debug("Skipped a round result that no longer belongs to the current round: venueId={} matchId={}", game.id, game.matchId)

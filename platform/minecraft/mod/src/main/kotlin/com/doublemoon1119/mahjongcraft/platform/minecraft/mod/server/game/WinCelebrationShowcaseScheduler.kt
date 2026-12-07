@@ -109,6 +109,9 @@ class WinCelebrationShowcaseScheduler(
      * @param winningTileId 真實胡牌張識別碼。
      * @param winningTileAssetKey 胡牌張在舞台中的牌面素材 key。
      * @param wings 需播放展示的贏家翼。
+     * @param onStageSpawned 舞台生成之後、交接任何真實牌之前立即呼叫，收到舞台結束時間。
+     * @param onTileHidden 每張真實牌排入隱形之後立即呼叫，收到牌的識別碼與排入的隱形步驟。這個步驟物件可交給
+     *   [MahjongTileEntity.removeQueuedStep] 精準移除。
      * @return 舞台固定結束的絕對 game time。無法播放或生成時為 null。
      */
     fun schedule(
@@ -121,6 +124,8 @@ class WinCelebrationShowcaseScheduler(
         winningTileId: Uuid,
         winningTileAssetKey: String,
         wings: List<Wing>,
+        onStageSpawned: (endGameTime: Long) -> Unit = {},
+        onTileHidden: (tileId: Uuid, hideStep: AnimationStep.SetInvisible) -> Unit = { _, _ -> },
     ): Long? {
         if (wings.isEmpty()) return null
         val definitions = wings.map { wing ->
@@ -185,11 +190,14 @@ class WinCelebrationShowcaseScheduler(
             moveTo(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-celebration-showcase", tableId)) return null
+        onStageSpawned(endGameTime)
 
         wings.flatMap { it.cards }.map { it.tileId }.plus(winningTileId).distinct().forEach { tileId ->
-            (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)?.enqueueAll(
-                steps = listOf(AnimationStep.WaitUntil(startGameTime), AnimationStep.SetInvisible(true)),
-            )
+            val tile = world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity ?: return@forEach
+            // 每張牌各自一個步驟物件，收尾失敗時才能只移除這次排入的隱形。
+            val hideStep = AnimationStep.SetInvisible(true)
+            tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(startGameTime), hideStep))
+            onTileHidden(tileId, hideStep)
         }
         overlays.hideUntil(world, tableId, controllerPos, endGameTime)
         return endGameTime

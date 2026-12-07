@@ -82,6 +82,17 @@ class TablePresentationOwnership<W : PresentationServerThread>(
     fun ownedGame(venueId: Uuid, matchId: Uuid, openingGeneration: Long): Game? = ownedGame(venueId, matchId)?.takeIf { it.openingGeneration == openingGeneration }
 
     /**
+     * 場地目前屬於 [matchId] 這一場、[openingGeneration] 這個開局、[roundSerial] 這一局的對局。
+     *
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
+     * @param roundSerial 工作所屬的局（`TableState.roundSerial`）。
+     * @return 場地目前的對局。場地已沒有對局、換成別場、另一個開局或下一局時為 null。
+     */
+    fun ownedRound(venueId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int): Game? = ownedGame(venueId, matchId, openingGeneration)?.takeIf { it.tableState.roundSerial == roundSerial }
+
+    /**
      * 場地目前的對局，供不屬於特定一場的環境刷新在執行時決定要畫哪一場。
      *
      * @param venueId 場地。
@@ -201,6 +212,41 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         operation = operation,
         blocksTable = blocksTable,
         owned = { ownedGame(venueId, matchId, openingGeneration) },
+        checkAtStart = false,
+        onStart = {},
+        capture = capture,
+    ) { work, captured -> work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, captured, game) } }
+
+    /**
+     * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局、[roundSerial] 這一局的工作，並在加入準備內擷取 [capture]。
+     * 開始時場地已不是這一局就略過，不讀新一局的桌況；區段的條件同時確認局。其餘同 [launch]。
+     *
+     * @param T 擷取的內容。
+     * @param venueId 場地。
+     * @param matchId 工作所屬場次。
+     * @param openingGeneration 工作所屬的開局世代。
+     * @param roundSerial 工作所屬的局（`TableState.roundSerial`）。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
+     * @param capture 在佇列鎖內執行，只讀取狀態。
+     * @param block 要在伺服器執行緒執行的不掛起工作，收到擷取的伺服器、擷取的內容與確認過的對局。
+     * @return 項目結算時完成的工作。沒有被接受時已完成。
+     */
+    fun <T> launchForRound(
+        venueId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        operation: String,
+        blocksTable: Boolean,
+        capture: () -> T,
+        block: (W, T, Game) -> Unit,
+    ): Job = submitOwned(
+        venueId = venueId,
+        matchId = matchId,
+        operation = operation,
+        blocksTable = blocksTable,
+        owned = { ownedRound(venueId, matchId, openingGeneration, roundSerial) },
         checkAtStart = false,
         onStart = {},
         capture = capture,

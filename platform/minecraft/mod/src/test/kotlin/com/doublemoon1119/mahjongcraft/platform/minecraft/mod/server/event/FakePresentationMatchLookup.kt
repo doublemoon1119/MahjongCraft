@@ -13,16 +13,17 @@ internal class FakePresentationMatchLookup : PresentationMatchLookup {
     private val games = ConcurrentHashMap<Uuid, Game>()
 
     /**
-     * 讓場地開始 [matchId] 這一場的 [openingGeneration] 這個開局。
+     * 讓場地開始 [matchId] 這一場的 [openingGeneration] 這個開局的 [roundSerial] 這一局。
      *
      * @param venueId 場地。
      * @param matchId 場次。
      * @param openingGeneration 開局世代。
+     * @param roundSerial 局（`TableState.roundSerial`）。
      * @return 場地目前的對局。
      */
-    fun host(venueId: Uuid, matchId: Uuid = Uuid.random(), openingGeneration: Long = 0L): Game {
+    fun host(venueId: Uuid, matchId: Uuid = Uuid.random(), openingGeneration: Long = 0L, roundSerial: Int = 0): Game {
         val game = Game(
-            tableState = FakeTableStateFactory.create(id = venueId, config = RiichiRuleConfig()),
+            tableState = FakeTableStateFactory.create(id = venueId, config = RiichiRuleConfig()).copy(roundSerial = roundSerial),
             flowConfig = GameFlowConfig(),
             matchId = matchId,
             openingGeneration = openingGeneration,

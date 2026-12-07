@@ -264,6 +264,34 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /** 局範圍的工作只交給產生它的那一局：同一個開局前進到下一局、或換成下一個開局時略過，並釋放標記；同一局照常執行。 */
+    @Test
+    fun `round work of an earlier round or opening is skipped`() {
+        val fixture = Fixture()
+        val first = fixture.lookup.host(fixture.venueId)
+        val received = mutableListOf<String>()
+        fun launch(name: String, openingGeneration: Long, roundSerial: Int) = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = first.matchId,
+            openingGeneration = openingGeneration,
+            roundSerial = roundSerial,
+            operation = name,
+            blocksTable = true,
+            capture = { name },
+        ) { _, captured, _ -> received += captured }
+
+        launch("first round", first.openingGeneration, first.tableState.roundSerial)
+        launch("next round", first.openingGeneration, first.tableState.roundSerial + 1)
+        val next = fixture.lookup.host(fixture.venueId, first.matchId, first.openingGeneration, roundSerial = first.tableState.roundSerial + 1)
+        fixture.drain()
+        launch("replaced opening", next.openingGeneration, next.tableState.roundSerial)
+        fixture.lookup.host(fixture.venueId, first.matchId, next.openingGeneration + 1, roundSerial = next.tableState.roundSerial)
+        fixture.drain()
+
+        assertEquals(listOf("next round"), received)
+        assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
     /** 佇列不接受加入時，忙碌標記當場釋放，回傳的工作已完成，工作不執行。 */
     @Test
     fun `refused work releases its lease at once`() {

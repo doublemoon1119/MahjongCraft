@@ -146,23 +146,25 @@ class ObserverResultDelivery(
      * @param venueId 場地。
      * @param loadGeneration 排定結算時的載入代數。
      * @param matchId 結算所屬場次。
-     * @param openingGeneration 排定結算時對局的開局世代。
+     * @param openingGeneration 產生結算的提交的開局世代。
+     * @param roundSerial 產生結算的提交的局（`TableState.roundSerial`）。
      * @param source 排定結算時捕捉的場地來源。
      * @param result 局結算內容。
-     * @return 這筆的揭曉順序。載入代數、場次或開局世代已不同時為 `null`，不收下。
+     * @return 這筆的揭曉順序。載入代數、場次、開局世代或局已不同時為 `null`，不收下。
      */
     fun reveal(
         venueId: Uuid,
         loadGeneration: Long,
         matchId: Uuid,
         openingGeneration: Long,
+        roundSerial: Int,
         source: ObserverVenueSource,
         result: RoundResult,
     ): Int? {
         val published = synchronize()
         if (published.loadGeneration != loadGeneration) return null
         val game = published.snapshot.games[venueId]
-        if (game?.matchId != matchId || game.openingGeneration != openingGeneration) return null
+        if (game?.matchId != matchId || game.openingGeneration != openingGeneration || game.tableState.roundSerial != roundSerial) return null
         val venue = venueResults(venueId, matchId)
         val sequence = venue.rounds.size
         venue.rounds += RoundEntry(sequence, result, source)

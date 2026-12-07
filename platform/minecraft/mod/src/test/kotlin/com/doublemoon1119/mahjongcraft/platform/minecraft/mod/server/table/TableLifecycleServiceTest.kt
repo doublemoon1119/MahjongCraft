@@ -54,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallTr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallTransitionResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebrationPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebrationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -362,7 +363,7 @@ class TableLifecycleServiceTest {
         override fun presentInitialDeal(presentation: MahjongInitialDealPresentation): MahjongPlayerAreaPresentationResult = MahjongPlayerAreaPresentationResult.PRESENTED
 
         /** 此測試不使用胡牌慶祝演出呈現。 */
-        override fun presentWinCelebration(presentation: MahjongWinCelebrationPresentation): MahjongWinCelebrationResult = MahjongWinCelebrationResult(MahjongPlayerAreaPresentationResult.PRESENTED, null)
+        override fun presentWinCelebration(presentation: MahjongWinCelebrationPresentation, recorder: WinCelebrationInstallRecorder): MahjongWinCelebrationResult = MahjongWinCelebrationResult(MahjongPlayerAreaPresentationResult.PRESENTED, null)
 
         /** 記錄清理請求並回報沒有已載入桌角區域用牌。 */
         override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0

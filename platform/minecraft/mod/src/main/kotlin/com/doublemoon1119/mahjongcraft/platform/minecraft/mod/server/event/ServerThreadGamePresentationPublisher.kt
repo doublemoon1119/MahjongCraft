@@ -146,9 +146,9 @@ import kotlin.uuid.toJavaUuid
  * 將對局呈現請求交給 Minecraft 呈現元件。世界與實體操作在伺服器主執行緒執行。
  *
  * - 每個請求屬於「場地 + 場次」。改動世界、平台暫存或送出封包的每一段工作都在佇列的效果區段內執行，區段的條件是場地仍是
- *   這一場（帶開局世代的請求還要是同一個開局世代；開局項目還要是同一局，且是這個開局的控制；回房清桌與刷新不限定場次），不符就略過，
- *   見 [TablePresentationOwnership]。開局結果的完成（座位結果、擲骰失敗、發牌屏障）是記憶體內的信號，在本體的 `finally`
- *   與結算動作各做一次。
+ *   這一場（帶開局世代的請求還要是同一個開局世代；和牌與流局的結果還要是產生結果的那一局；開局項目還要是同一局，且是這個開局的控制；
+ *   回房清桌與刷新不限定場次），不符就略過，見 [TablePresentationOwnership]。開局結果的完成（座位結果、擲骰失敗、
+ *   發牌屏障）是記憶體內的信號，在本體的 `finally` 與結算動作各做一次。
  * - 所有呈現工作經 [ownership] 加入存檔的呈現佇列，依發布順序在主執行緒開始。開局的座位、牌牆、擲骰與發牌各是一個項目，
  *   以 [openingControls] 中這個開局的控制交接依賴結果：擲骰與發牌等牌牆結果，桌況步驟等發牌屏障。
  * - 開局的牌牆在呈現前做一次重設：換成新的一場時清除兩條呈現時間軸、舊場的擲骰與呈現暫存，並釋放前一個開局留下的桌中央預約，
@@ -345,6 +345,11 @@ class ServerThreadGamePresentationPublisher(
         playerInfoPresenter.showScoreChanges(gameId, resolved.location, changes)
     }
 
+    /**
+     * 確認場地仍是產生流局的那一局之後才準備請求，不符時不準備、不揭曉。準備丟錯時記錄警告，略過這次的揭曉與舞台；
+     * 揭曉丟錯只記錄，不擋舞台。
+     * 揭曉照排定時捕捉的桌子來源確認，舞台照表演識別碼與桌子解析確認。
+     */
     override fun publishExhaustiveDrawSettlement(
         gameId: Uuid,
         matchId: Uuid,
@@ -353,10 +358,12 @@ class ServerThreadGamePresentationPublisher(
         preparation: ExhaustiveDrawSettlementPreparation,
     ) {
         val ticket = tableStateDelivery.capture(gameId)
-        val identity = resultPublication.capture(gameId, matchId)
-        ownership.launch(
+        val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
+        ownership.launchForRound(
             venueId = gameId,
             matchId = matchId,
+            openingGeneration = openingGeneration,
+            roundSerial = roundSerial,
             operation = "publishExhaustiveDrawSettlement",
             blocksTable = true,
             capture = { activeTablePresentations.current(gameId) },
@@ -367,12 +374,12 @@ class ServerThreadGamePresentationPublisher(
                 throw cancelled
             } catch (cause: Exception) {
                 logger.warn("Skipped the exhaustive draw settlement for game {} because preparing it failed", gameId, cause)
-                return@launch
+                return@launchForRound
             }
             logExhaustiveDrawSettlement(gameId, request)
-            ticket?.let { resultPublication.revealDraw(identity, it, game, request) }
-            if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launch
-            val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launch
+            ticket?.let { revealIsolated(gameId, "publishExhaustiveDrawSettlement") { resultPublication.revealDraw(identity, it, game, request) } }
+            if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launchForRound
+            val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launchForRound
             val tableState = game.tableState
             val stageInputs = exhaustiveDrawSettlementStageInputs(
                 request = request,
@@ -1796,7 +1803,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 1. 讀取贏家目前的權威手牌（[gameRepository]，唯讀，不寫回 `TableState`），以 `Hand.organize` 算出理牌後的目標順序。
+     * 1. 讀取贏家目前的權威手牌（唯讀，不寫回 `TableState`），以 `Hand.organize` 算出理牌後的目標順序。
      *    不論贏家是否啟用自動整理手牌都會理牌。
      * 2. 委託 [MahjongPlayerAreaPresenter.presentWinCelebration] 排定重排、（自摸牌單獨倒下、）等待、立牌一起倒下。
      * 3. 把立牌全部倒下完成的絕對 game time 交給 [effectScheduler]，接續排定降臨特效。
@@ -1805,112 +1812,180 @@ class ServerThreadGamePresentationPublisher(
      *   榮和／搶槓時它仍在放銃者的牌河或副露區。不攤牌時它留在原處。
      * - 同一請求包含所有贏家，逐位排定理牌與倒牌，再以最晚的倒牌完成時間排定一次共用特效。
      * - 一炮多響的贏家共用 [WinCelebrationRequest.winningTileId] 指定的和牌張。
+     * - 演出結束或中途丟錯時，整桌時間軸延展到已經安裝的部分中最晚的結束時間。
      */
     override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest) {
-        publish(gameId, matchId, "publishWinCelebration", blocksTable = true) { resolved, state, startAt, presentationKey ->
-            runCelebration(gameId, matchId, resolved, state, request, startAt, presentationKey)?.endGameTime
-                ?.also { resolved.tableState.extendPresentationUntil(it) }
+        publish(gameId, matchId, openingGeneration, roundSerial, "publishWinCelebration") { resolved, state, startAt, presentationKey ->
+            val progress = WinPresentationProgress()
+            try {
+                runCelebration(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
+            } finally {
+                progress.latestEndGameTime?.let { resolved.tableState.extendPresentationUntil(progress.cleanupStartGameTime(startAt)) }
+            }
         }
     }
 
-    /** 通知平台顯示逐位贏家詳情與共用分數排行。 */
+    /** 通知平台顯示逐位贏家詳情與共用分數排行。面板生成後丟錯時，整桌時間軸仍延展到面板結束。 */
     override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) {
-        val identity = resultPublication.capture(gameId, matchId)
+        val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
         publish(
             gameId = gameId,
             matchId = matchId,
+            openingGeneration = openingGeneration,
+            roundSerial = roundSerial,
             operation = "publishWinSettlement",
-            blocksTable = true,
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request, roundContinues = false) },
         ) { resolved, state, startAt, presentationKey ->
-            runSettlement(gameId, resolved, state, request, startAt, presentationKey)?.also { resolved.tableState.extendPresentationUntil(it) }
+            val progress = WinPresentationProgress()
+            try {
+                runSettlement(gameId, resolved, state, request, startAt, presentationKey, progress)
+            } finally {
+                progress.latestEndGameTime?.let { resolved.tableState.extendPresentationUntil(progress.cleanupStartGameTime(startAt)) }
+            }
         }
     }
 
     /**
-     * 一次排定慶祝演出與結算面板，順序由本方法內部保證——兩段在**同一個** coroutine 內依序算完，
-     * 第一段的結束時間直接當成第二段的起點，不依賴兩次獨立非同步呼叫的先後順序。
+     * 一次排定慶祝演出與結算面板，第一段的結束時間直接當成第二段的起點。
      *
-     * 阻塞策略（見 [WinPresentationRequest] KDoc）：
-     * - `roundContinues == false`：整段獨佔全桌，維持既有行為。
-     * - `roundContinues == true`：只有選出的展示定義要求等待（[WinCelebrationShowcaseDefinition.pausesContinuingRound]）
-     *   時，showcase 那一段才延展整桌共用時間軸（暫停玩家／AI／強制自動操作／決策計時器）。一般倒牌特效、
-     *   不要求等待的 showcase 與**整個結算面板**都只延展中途胡牌時間軸，不阻塞其他人。
-     *
-     * `roundContinues == true` 時，整段結束後一律把贏家真實手牌收尾（恢復可見、蓋成牌背）——即使這次
-     * 兩個請求都是 null（`NONE` 模式）也一樣，否則已完成玩家的手牌會一直立在桌上。
+     * - 局結算揭曉用原始請求的結算部分。展示調整（[winCelebrationAdjusters]）在消費時、確認表演仍有效且找到桌子之後才套用，
+     *   丟錯時改用原始請求；之後的阻擋判定、兩條時間軸的切分與收尾都依據調整後的同一份請求。
+     * - 排入時一律讓整桌忙碌，到項目結算為止；結算時下列時間軸都已延展完成（見 [WinPresentationRequest] KDoc）：
+     *   - `roundContinues == false`：整桌時間軸延展到演出結束。
+     *   - `roundContinues == true`：只有選出的展示定義要求等待（[WinCelebrationShowcaseDefinition.pausesContinuingRound]）
+     *     且展示已生成時，整桌時間軸延展到展示結束。其餘（含結算面板與手牌收尾）只延展中途胡牌時間軸，不阻塞其他人。
+     * - 演出結束或中途丟錯時都依已安裝的部分收尾，見 [finishWinPresentation]。
      */
     override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinPresentationRequest) {
-        // 展示調整必須在 blocksTable 判定之前套用，之後整段流程（阻塞判定、兩條時間軸的切分、收尾恢復可見的範圍）
-        // 才會依據同一份請求。
-        val effectiveRequest = request.copy(celebration = winCelebrationAdjusters.adjust(gameId, request.celebration))
-        val pausesContinuingRound = showcaseScheduler.pausesContinuingRound(effectiveRequest.celebration)
-        val blocksTable = !effectiveRequest.roundContinues || pausesContinuingRound
-        val identity = resultPublication.capture(gameId, matchId)
+        val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
         publish(
             gameId = gameId,
             matchId = matchId,
+            openingGeneration = openingGeneration,
+            roundSerial = roundSerial,
             operation = "publishWinPresentation",
-            blocksTable = blocksTable,
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request.settlement, request.roundContinues) },
         ) { resolved, state, startAt, presentationKey ->
-            var cursor = startAt
-            val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, cursor, presentationKey)
-            celebration?.let { cursor = it.endGameTime }
-            val settlementEnd = runSettlement(gameId, resolved, state, effectiveRequest.settlement, cursor, presentationKey)
-            settlementEnd?.let { cursor = it }
-
-            if (effectiveRequest.roundContinues) {
-                // 只有要求等待的 showcase 才擋住全桌；其餘（含結算面板）走不阻塞的那條時間軸。
-                if (pausesContinuingRound) celebration?.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
-                resolved.tableState.extendContinuingWinPresentationUntil(cursor)
-                // 這一步同時替所有牽涉到的真實牌建立「動畫不阻塞全桌」lease。lease 涵蓋整段演出（含前面
-                // 已經排好的理牌／倒牌動畫），在這裡才套用是安全的：整個 block 在伺服器主執行緒上一次
-                // 跑完，而 isBusy 的呼叫端（輸入分派、心跳）也都在同一條執行緒，觀察不到中間狀態。
-                restoreAndConcealWinnerHands(resolved, state, effectiveRequest, celebration, cursor)
-            } else if (celebration != null || settlementEnd != null) {
-                resolved.tableState.extendPresentationUntil(cursor)
+            val progress = WinPresentationProgress()
+            // 調整器在收尾範圍內呼叫：它同步丟出取消例外時，仍以原始請求收尾再往外丟。
+            var effectiveRequest = request
+            var pausesContinuingRound = false
+            try {
+                effectiveRequest = adjustedWinPresentation(gameId, request)
+                pausesContinuingRound = showcaseScheduler.pausesContinuingRound(effectiveRequest.celebration)
+                val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, startAt, presentationKey, progress)
+                runSettlement(gameId, resolved, state, effectiveRequest.settlement, celebration?.endGameTime ?: startAt, presentationKey, progress)
+            } finally {
+                finishWinPresentation(resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
             }
-            cursor
         }
     }
 
     /**
-     * 在主執行緒確認場地仍是這一場後，以同一份對局的桌況與桌子，從兩條呈現時間軸中較晚的時間銜接演出。
-     * 找不到桌子時略過，執行區塊失敗時記錄警告。
+     * 揭曉局結算，一般例外只記錄，不擋之後的演出；取消例外照常往外丟。
+     *
+     * @param gameId 桌子識別碼。
+     * @param operation 診斷記錄使用的名稱。
+     * @param reveal 揭曉工作。
+     */
+    private inline fun revealIsolated(gameId: Uuid, operation: String, reveal: () -> Unit) {
+        try {
+            reveal()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cause: Exception) {
+            logger.warn("Revealing the round result for game {} failed; the presentation continues (step: {})", gameId, operation, cause)
+        }
+    }
+
+    /**
+     * 套用展示調整。調整器丟出一般例外時記錄警告並改用原始請求；取消例外照常往外丟。
+     *
+     * @param gameId 桌子識別碼。
+     * @param request 原始請求。
+     * @return 調整後的請求。
+     */
+    private fun adjustedWinPresentation(gameId: Uuid, request: WinPresentationRequest): WinPresentationRequest = try {
+        request.copy(celebration = winCelebrationAdjusters.adjust(gameId, request.celebration))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (cause: Exception) {
+        logger.warn("Adjusting the win presentation for game {} failed; showing the original request", gameId, cause)
+        request
+    }
+
+    /**
+     * 依已安裝的部分延展時間軸，續打時再收尾贏家手牌。成功與丟錯都在釋放忙碌標記之前執行。
+     *
+     * - 本局結束：有安裝任何部分時，整桌時間軸延展到收尾開始的時間。不收尾手牌，下一局的重設會處理牌。
+     * - 續打：展示要求等待且已生成時，整桌時間軸延展到展示結束；中途胡牌時間軸延展到蓋牌結束；之後收尾贏家手牌。
+     *
+     * @param resolved 已解析的桌子與世界。
+     * @param state 用來取得贏家手牌的桌況。
+     * @param request 調整後的請求。
+     * @param pausesContinuingRound 展示是否要求續打的玩家等它播完。
+     * @param progress 已安裝的部分。
+     * @param startGameTime 演出最早開始的絕對世界遊戲時間。
+     */
+    private fun finishWinPresentation(
+        resolved: ResolvedTableContext,
+        state: TableState,
+        request: WinPresentationRequest,
+        pausesContinuingRound: Boolean,
+        progress: WinPresentationProgress,
+        startGameTime: Long,
+    ) {
+        val cleanupStart = progress.cleanupStartGameTime(startGameTime)
+        if (!request.roundContinues) {
+            if (progress.latestEndGameTime != null) resolved.tableState.extendPresentationUntil(cleanupStart)
+            return
+        }
+        if (pausesContinuingRound) progress.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
+        val cleanupEnd = cleanupStart + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+        resolved.tableState.extendContinuingWinPresentationUntil(cleanupEnd)
+        restoreAndConcealWinnerHands(resolved, state, request, progress, cleanupStart, cleanupEnd)
+    }
+
+    /**
+     * 在主執行緒確認場地仍是這一局後，以同一份對局的桌況與桌子，從兩條呈現時間軸中較晚的時間銜接演出。
+     * 排入時一律讓整桌忙碌，到項目結算為止。找不到桌子時略過，執行區塊失敗時記錄警告。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 演出所屬場次。
+     * @param openingGeneration 產生結果的提交的開局世代。
+     * @param roundSerial 產生結果的提交的局。
      * @param operation 診斷記錄與忙碌標記使用的操作名稱。
-     * @param blocksTable 是否在工作排程至完成期間阻止整桌操作。
-     * @param onOwned 確認是這一場之後、解析桌子之前執行，例如揭曉局結算。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
+     * @param onOwned 確認是這一局之後、解析桌子之前執行，例如揭曉局結算。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
+     *   丟出一般例外時只記錄，演出照常進行。
      * @param block 接收桌子情境、確認過的桌況、最早開始時間與加入佇列時擷取的表演識別碼的呈現工作。識別碼已無效時不執行。
-     *   回傳值不由此函式使用。
      */
     private fun publish(
         gameId: Uuid,
         matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
         operation: String,
-        blocksTable: Boolean,
         onOwned: (TableStateTicket, Game) -> Unit = { _, _ -> },
-        block: (ResolvedTableContext, TableState, Long, Uuid) -> Long?,
+        block: (ResolvedTableContext, TableState, Long, Uuid) -> Unit,
     ) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: {})", gameId, operation)
             return
         }
         val ticket = tableStateDelivery.capture(gameId)
-        ownership.launch(
+        ownership.launchForRound(
             venueId = gameId,
             matchId = matchId,
+            openingGeneration = openingGeneration,
+            roundSerial = roundSerial,
             operation = operation,
-            blocksTable = blocksTable,
+            blocksTable = true,
             capture = { activeTablePresentations.current(gameId) },
         ) { world, presentationKey, game ->
             try {
-                ticket?.let { onOwned(it, game) }
-                if (!presentationStillActive(gameId, presentationKey, operation)) return@launch
-                val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launch
+                ticket?.let { revealIsolated(gameId, operation) { onOwned(it, game) } }
+                if (!presentationStillActive(gameId, presentationKey, operation)) return@launchForRound
+                val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launchForRound
                 val startAt = maxOf(
                     a = resolved.world.gameTime,
                     b = resolved.tableState.presentationBusyUntilGameTime,
@@ -1928,20 +2003,12 @@ class ServerThreadGamePresentationPublisher(
     /**
      * [runCelebration] 的結果。
      *
-     * @property endGameTime 整段慶祝演出的結束時間。
-     * @property showcaseEndGameTime 役滿 showcase 的結束時間。沒播 showcase 時為 null。
-     * @property showcaseHiddenTileIds 實際交接給 showcase 舞台、因而被設成隱形的真實牌（手牌、副露與和牌張）——
-     * 收尾時要恢復可見的就是**這一組**，不能拿手牌全集去猜（沒有展示的贏家不會被碰過）。沒播 showcase
-     * 時為空集合。
+     * @property endGameTime 整段慶祝演出預定的結束時間，結算面板從這裡接續。
      */
-    private data class CelebrationSegment(
-        val endGameTime: Long,
-        val showcaseEndGameTime: Long?,
-        val showcaseHiddenTileIds: Set<Uuid>,
-    )
+    private data class CelebrationSegment(val endGameTime: Long)
 
     /**
-     * 依序排定理牌、倒牌、慶祝特效及符合條件的展示。呼叫端負責延展時間軸。
+     * 依序排定理牌、倒牌、慶祝特效及符合條件的展示。呼叫端負責延展時間軸；各段在安裝點記入 [progress]。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 演出所屬場次。
@@ -1950,7 +2017,8 @@ class ServerThreadGamePresentationPublisher(
      * @param request 贏家、和牌張及展示提示。
      * @param earliestStartGameTime 演出最早可開始的絕對世界遊戲時間。
      * @param presentationKey 加入佇列時擷取的表演識別碼，特效與展示以它生成。
-     * @return 各段結束時間與展示隱藏的牌。贏家座位無效或未取得倒牌結束時間時為 null。
+     * @param progress 記錄已安裝的部分。
+     * @return 演出預定的結束時間。贏家座位無效或未取得倒牌結束時間時為 null。
      */
     private fun runCelebration(
         gameId: Uuid,
@@ -1960,6 +2028,7 @@ class ServerThreadGamePresentationPublisher(
         request: WinCelebrationRequest,
         earliestStartGameTime: Long,
         presentationKey: Uuid,
+        progress: WinPresentationProgress,
     ): CelebrationSegment? {
         if (request.winners.any { state.players.getOrNull(it.seatIndex) == null }) {
             logger.warn("Skipped the win celebration for game {} because a winner's seat was not found", gameId)
@@ -2002,7 +2071,7 @@ class ServerThreadGamePresentationPublisher(
                 revealsHand = request.revealsWinnerHands,
                 earliestStartGameTime = earliestStartGameTime,
             )
-            val result = playerAreaPresenter.presentWinCelebration(presentation)
+            val result = playerAreaPresenter.presentWinCelebration(presentation, progress)
             result.handLaydownEndGameTime?.let { endTime ->
                 handLaydownEndGameTime = maxOf(handLaydownEndGameTime ?: endTime, endTime)
             }
@@ -2018,6 +2087,7 @@ class ServerThreadGamePresentationPublisher(
                 targetTileId = request.winningTileId,
                 startGameTime = effectStartGameTime,
                 endGameTime = effectEndGameTime,
+                onSpawned = { progress.recordEnd(effectEndGameTime) },
             )
             val publicFaces = visibilityPolicy.publicTileFaces(state, state.players.flatMap { player -> player.hand.allTiles.map { it.id } } + request.winningTileId)
             val ruleAppearance = tileAssetRegistry.findAppearanceForRule(moduleRegistry.getModule(state.config).id) ?: BuiltInMinecraftTileAppearances.DEFAULT
@@ -2036,14 +2106,6 @@ class ServerThreadGamePresentationPublisher(
                 )
             }
             val winningTile = state.findTile(request.winningTileId)
-            // showcase 會把這些真實牌設成隱形交接給舞台代理（見 WinCelebrationShowcaseScheduler），
-            // 收尾時要恢復可見的就是這一組。
-            val showcaseHiddenTileIds = if (eligibleWings.isNotEmpty() && winningTile != null) {
-                eligibleWings.flatMapTo(mutableSetOf()) { wing -> wing.cards.map { it.tileId } } +
-                    request.winningTileId
-            } else {
-                emptySet()
-            }
             val showcaseEnd = if (eligibleWings.isNotEmpty() && winningTile != null) {
                 showcaseScheduler.schedule(
                     world = resolved.world,
@@ -2059,6 +2121,8 @@ class ServerThreadGamePresentationPublisher(
                     winningTileId = request.winningTileId,
                     winningTileAssetKey = publicFaces[request.winningTileId]?.toAssetKey(tileAssetRegistry) ?: UNKNOWN_TILE_ASSET_KEY,
                     wings = eligibleWings,
+                    onStageSpawned = progress::recordShowcaseStage,
+                    onTileHidden = progress::recordHidden,
                 )
             } else {
                 null
@@ -2069,17 +2133,13 @@ class ServerThreadGamePresentationPublisher(
                 controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
                 gameTime = showcaseEnd ?: effectEndGameTime,
             )
-            return CelebrationSegment(
-                endGameTime = showcaseEnd ?: effectEndGameTime,
-                showcaseEndGameTime = showcaseEnd,
-                showcaseHiddenTileIds = if (showcaseEnd != null) showcaseHiddenTileIds else emptySet(),
-            )
+            return CelebrationSegment(endGameTime = showcaseEnd ?: effectEndGameTime)
         }
         return null
     }
 
     /**
-     * 將和牌結算面板排在指定時間之後，牌面資產由傳入桌況查詢。
+     * 將和牌結算面板排在指定時間之後，牌面資產由傳入桌況查詢。面板生成後立即記入 [progress]。
      *
      * @param gameId 桌子識別碼。
      * @param resolved 已解析的桌子與世界。
@@ -2087,7 +2147,7 @@ class ServerThreadGamePresentationPublisher(
      * @param request 贏家詳情與分數排行。
      * @param earliestStartGameTime 面板最早可開始的絕對世界遊戲時間。
      * @param presentationKey 加入佇列時擷取的表演識別碼，面板以它生成。
-     * @return 面板結束時間。排程器未建立面板時為 null。
+     * @param progress 記錄已安裝的部分。
      */
     private fun runSettlement(
         gameId: Uuid,
@@ -2096,7 +2156,8 @@ class ServerThreadGamePresentationPublisher(
         request: WinSettlementPresentationRequest,
         earliestStartGameTime: Long,
         presentationKey: Uuid,
-    ): Long? {
+        progress: WinPresentationProgress,
+    ) {
         val tileIds = buildSet {
             request.winners.forEach { winner ->
                 addAll(winner.standingTileIds)
@@ -2105,7 +2166,7 @@ class ServerThreadGamePresentationPublisher(
             }
         }
         val assets = tileAssetKeysById(visibilityPolicy.publicTileFaces(state, tileIds), tileAssetRegistry)
-        val end = winSettlementScheduler.schedule(
+        winSettlementScheduler.schedule(
             world = resolved.world,
             tableId = gameId,
             presentationKey = presentationKey,
@@ -2114,46 +2175,79 @@ class ServerThreadGamePresentationPublisher(
             earliestStartGameTime = earliestStartGameTime,
             request = request,
             tileAssetsById = assets,
+            onSpawned = progress::recordEnd,
         )
-        return end
     }
 
     /**
-     * 在中途和牌演出結束後，還原展示期間隱藏的真實牌，再將贏家立牌蓋成牌背。
-     * 副露與榮和張不隨立牌蓋牌。收尾動畫不阻塞其他玩家，並寫入各牌的持久化動畫佇列。
+     * 中途和牌演出結束後，還原展示隱藏的真實牌，再將贏家立牌蓋成牌背。副露與榮和張不隨立牌蓋牌。
+     *
+     * - 蓋牌：所有贏家的立牌，依桌況決定。
+     * - 恢復可見：只恢復 [progress] 記錄的隱形牌。排入恢復失敗時，當場移除這次演出排入的隱形步驟並設為可見，
+     *   不動牌上其他待執行的動畫。
+     * - 「動畫不阻塞全桌」租約涵蓋慶祝動到的牌、隱形的牌與蓋牌對象，到 [cleanupEndGameTime] 為止。
+     * - 每張牌各自隔離一般例外，一張失敗不影響其他牌。
      *
      * @param resolved 已解析的桌子與世界。
      * @param state 用來取得贏家手牌的桌況。
      * @param request 決定哪些贏家需要收尾的呈現請求。
-     * @param celebration 慶祝演出結果。null 表示沒有展示所隱藏的牌。
-     * @param endGameTime 開始收尾的絕對世界遊戲時間。
+     * @param progress 已安裝的部分。
+     * @param cleanupStartGameTime 開始收尾的絕對世界遊戲時間。
+     * @param cleanupEndGameTime 蓋牌結束的絕對世界遊戲時間。
      */
     private fun restoreAndConcealWinnerHands(
         resolved: ResolvedTableContext,
         state: TableState,
         request: WinPresentationRequest,
-        celebration: CelebrationSegment?,
-        endGameTime: Long,
+        progress: WinPresentationProgress,
+        cleanupStartGameTime: Long,
+        cleanupEndGameTime: Long,
     ) {
         val plan = WinPresentationCleanupPlan.of(
             winnerHands = request.winnerPlayerIds.mapNotNull { winnerId ->
                 state.players.firstOrNull { it.id == winnerId }?.hand
             },
-            showcaseHiddenTileIds = celebration?.showcaseHiddenTileIds.orEmpty(),
+            showcaseHiddenTileIds = progress.hiddenTiles.keys,
         )
-        // 收尾動畫本身也要算進豁免範圍，否則蓋牌那幾 tick 又會讓整桌忙碌。
-        val exemptUntil = endGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
-        plan.animatedTileIds.forEach { tileId ->
-            resolved.findTile(tileId)?.exemptFromTableBusyUntil(exemptUntil)
+        (progress.celebratedTileIds + plan.animatedTileIds).forEach { tileId ->
+            isolateTileCleanup(tileId, "exempt") { resolved.findTile(tileId)?.exemptFromTableBusyUntil(cleanupEndGameTime) }
         }
         // 先還原可見度再蓋牌：兩者排進同一條佇列，順序不能顛倒。
         plan.restoreVisibleTileIds.forEach { tileId ->
-            resolved.findTile(tileId)?.enqueueAll(
-                steps = listOf(AnimationStep.WaitUntil(endGameTime), AnimationStep.SetInvisible(false)),
-            )
+            isolateTileCleanup(tileId, "restore") {
+                val tile = resolved.findTile(tileId) ?: return@isolateTileCleanup
+                try {
+                    tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(cleanupStartGameTime), AnimationStep.SetInvisible(false)))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (cause: Exception) {
+                    logger.warn("Queueing the visibility restore of tile {} failed; showing it now", tileId, cause)
+                    progress.hiddenTiles[tileId]?.let(tile::removeQueuedStep)
+                    tile.isInvisible = false
+                }
+            }
         }
         plan.concealTileIds.forEach { tileId ->
-            resolved.findTile(tileId)?.let { tile -> TileAnimationSteps.scheduleConceal(tile, endGameTime) }
+            isolateTileCleanup(tileId, "conceal") {
+                resolved.findTile(tileId)?.let { tile -> TileAnimationSteps.scheduleConceal(tile, cleanupStartGameTime) }
+            }
+        }
+    }
+
+    /**
+     * 執行一張牌的收尾，一般例外只記錄，不影響其他牌；取消例外照常往外丟。
+     *
+     * @param tileId 收尾的牌。
+     * @param step 診斷記錄使用的收尾步驟名稱。
+     * @param block 收尾工作。
+     */
+    private inline fun isolateTileCleanup(tileId: Uuid, step: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cause: Exception) {
+            logger.warn("Cleaning up tile {} after a win presentation failed (step: {})", tileId, step, cause)
         }
     }
 
