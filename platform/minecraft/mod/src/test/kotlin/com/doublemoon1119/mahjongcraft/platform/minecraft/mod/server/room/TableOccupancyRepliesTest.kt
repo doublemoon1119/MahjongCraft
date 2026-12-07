@@ -3,7 +3,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
@@ -14,13 +13,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConn
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
@@ -37,12 +35,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -57,12 +51,11 @@ import net.minecraft.world.phys.Vec3
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
 
-/** 驗證占用回覆排在同一份樣本的桌子視圖之後送出，內容取自該樣本，並在不再需要時丟棄。 */
+/** 驗證開啟回覆排在同一份樣本的桌子視圖之後送出，帶著登記時的位置，並在不再需要時丟棄。 */
 class TableOccupancyRepliesTest {
-    /** 依送出順序記錄的事件：`view` 代表桌子視圖，其餘為占用回覆的占用種類。 */
+    /** 依送出順序記錄的事件：`view:Room`／`view:Vacant` 代表帶著該種內容的桌子視圖，`reply` 代表開啟回覆。 */
     private val events = mutableListOf<String>()
 
     /** 送出的占用回覆。 */
@@ -89,10 +82,16 @@ class TableOccupancyRepliesTest {
     /** 權威狀態。 */
     private val store = AuthoritativeStateStore()
 
-    /** 受測的同步。可見範圍只有互動記錄；看得到的桌子一律投影成同一份視圖，只用來確認送出順序。 */
+    /** 受測的同步。可見範圍只有互動記錄；看得到的桌子有房間時投影成房間，沒有時投影成空桌。 */
     private val replicator = ObserverViewReplicator(
         store = store,
-        projector = { _, _, _, role -> if (role == ObserverRole.NONE) ObserverView.HIDDEN else ObserverView(base = ObserverBase.Vacant, automaticControl = null) },
+        projector = { venue, _, observerId, role ->
+            when {
+                role == ObserverRole.NONE -> ObserverView.HIDDEN
+                venue is Room -> ObserverView(base = ObserverBase.Room(venue.toSnapshot(observerId)), automaticControl = null)
+                else -> ObserverView(base = ObserverBase.Vacant, automaticControl = null)
+            }
+        },
         decisionProjector = promptlessDecisionProjector(),
         timerSource = NoTimerSampleSource(),
         clock = ZeroMonotonicClock,
@@ -108,7 +107,6 @@ class TableOccupancyRepliesTest {
         delivery = delivery,
         serverHolder = serverHolder,
         json = bundledNetworkJson(),
-        networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
     )
 
     /** 測試桌。 */
@@ -134,27 +132,11 @@ class TableOccupancyRepliesTest {
         replies.requestForClick(player, ticket())
         replicator.replicate()
 
-        assertEquals(listOf("view", "ROOM"), events)
+        assertEquals(listOf("view:Room", "reply"), events)
         val reply = occupancies.single()
         assertEquals(tableId.toString(), reply.tableId)
         assertEquals(entry.location.dimensionId, reply.dimensionId)
         assertEquals(listOf(entry.location.x, entry.location.y, entry.location.z), listOf(reply.tableX, reply.tableY, reply.tableZ))
-    }
-
-    @Test
-    fun `a click on a playing table reports the roster and config of the sample`() = runTest {
-        val aiId = Uuid.random()
-        putGame(game(aiId))
-        val player = join()
-
-        replies.requestForClick(player, ticket())
-        replicator.replicate()
-
-        val reply = occupancies.single()
-        assertEquals(TableOccupancyDto.GAME, reply.occupancy)
-        assertEquals(listOf(playerId.toString(), aiId.toString()), reply.playingPlayerIds)
-        assertEquals(listOf(aiId.toString()), reply.playingAiPlayerIds)
-        assertNotNull(reply.playingGameConfig)
     }
 
     @Test
@@ -164,7 +146,8 @@ class TableOccupancyRepliesTest {
         replies.requestForClick(player, ticket())
         replicator.replicate()
 
-        assertEquals(listOf("view", "VACANT"), events)
+        assertEquals(listOf("view:Vacant", "reply"), events)
+        assertEquals(tableId.toString(), occupancies.single().tableId)
     }
 
     @Test
@@ -205,7 +188,8 @@ class TableOccupancyRepliesTest {
         putRoom(room())
         replies.requestAfterDeparture(player, ticket(), departedRoomInstanceId = departed.admission.instanceId)
         replicator.replicate()
-        assertEquals(listOf(TableOccupancyDto.ROOM), occupancies.map { it.occupancy })
+        assertEquals(1, occupancies.size)
+        assertEquals(listOf("view:Room", "view:Room", "reply"), events)
     }
 
     /** 目前測試桌的票據。 */
@@ -217,29 +201,9 @@ class TableOccupancyRepliesTest {
         return Room(id = tableId, hostId = hostId, gameConfig = GameConfig(RiichiRuleConfig()), playerIds = listOf(hostId, playerId))
     }
 
-    /** 玩家與一位 AI 的對局。 */
-    private fun game(aiId: Uuid): Game = Game(
-        tableState = FakeTableStateFactory.create(
-            id = tableId,
-            players = listOf(
-                FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = playerId),
-                FakeMahjongPlayerFactory.create(seatWind = Wind.SOUTH, id = aiId),
-            ),
-            config = RiichiRuleConfig(),
-        ),
-        flowConfig = GameConfig(RiichiRuleConfig()).flowConfig,
-        hostId = playerId,
-        aiPlayerStrategyKeys = mapOf(aiId to "mahjongcraft:random"),
-    )
-
     /** 以房間取代測試桌的內容。 */
     private suspend fun putRoom(room: Room) = store.update { state ->
         AuthoritativeStateUpdate(state = state.copy(rooms = state.rooms + (tableId to room), games = state.games - tableId), result = Unit)
-    }
-
-    /** 以對局取代測試桌的內容。 */
-    private suspend fun putGame(game: Game) = store.update { state ->
-        AuthoritativeStateUpdate(state = state.copy(rooms = state.rooms - tableId, games = state.games + (tableId to game)), result = Unit)
     }
 
     /** 讓玩家以新連線加入並要求初始化，站在控制點旁邊。 */
@@ -275,7 +239,7 @@ class TableOccupancyRepliesTest {
         override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean = true
 
         override fun send(connection: ObserverConnection, venueId: Uuid, epoch: Long, update: ObserverViewUpdate, source: Any?): Boolean {
-            events += "view"
+            if (update.includesBase) events += "view:${update.view.base::class.simpleName}"
             return true
         }
 
@@ -300,7 +264,7 @@ class TableOccupancyRepliesTest {
             check(channelId == MahjongChannels.tableOccupancy.channelId) { "Unexpected channel $channelId" }
             val reply = bundledNetworkJson().decodeFromString(TableOccupancyPayloadDto.serializer(), buf.readUtf())
             occupancies += reply
-            events += reply.occupancy.name
+            events += "reply"
         }
 
         override fun registerServerReceiver(

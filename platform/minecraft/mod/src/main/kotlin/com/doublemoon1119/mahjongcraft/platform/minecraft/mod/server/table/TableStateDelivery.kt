@@ -24,13 +24,19 @@ import kotlin.uuid.Uuid
  * 準備內容可能掛起，因此送出前再次檢查 session 與位置條目身分。最後檢查與送出不可掛起。
  * 移除請求只登記記憶體標記，不等待交付鎖，避免主執行緒清理入口互相等待。
  *
- * 會在客戶端留下桌級資料的其他通道經 [sendRecorded] 送出：同一段不掛起的臨界區內驗證來源、記下收件連線並排入封包，
- * [beginRemoval] 也進入同一段臨界區。開始移除之後取出的收件記錄因此涵蓋原來源最後一次有效送出。
+ * 移除分兩個階段記錄：
+ * - 開始清理（[beginRemoval]）：只擋住原來源之後的送出。清理失敗時以 [finishRemoval] 釋放。
+ * - 已確定（[commitRemoval]）：清理成功、位置條目已刪除後登記，每桌一筆，較新的確定取代較舊的。只有已確定的移除可以送出
+ *   （[sendRemoval]），送出時同 ID 的新登記可能已存在；在失效請求完成時以 [settleRemoval] 釋放。
  *
- * 收件記錄以位置條目保存。客戶端以桌子識別碼存放這些資料，位置條目修正後仍留著，因此同桌已被取代的舊條目的記錄會併入
- * 新條目：新條目第一次記錄時，以及移除新條目、取出記錄時（即使新條目從未送出）。正在移除的舊條目保留自己的記錄，
- * 留給它的移除通知取出；那次通知若因同 ID 的新來源而作廢或被拒，記錄不取出，之後隨新條目的移除通知。
- * 已不是玩家目前連線的記錄在下次記錄時捨棄，玩家離線時也立即捨棄；換線後的新連線會重新開始同步，舊連線不需要通知。
+ * 會在客戶端留下桌級資料的其他通道經 [sendRecorded] 送出：同一段不掛起的臨界區內驗證來源、記下收件連線並排入封包，
+ * [beginRemoval] 與 [commitRemoval] 也進入同一段臨界區。
+ *
+ * 收件記錄以位置條目保存：
+ * - 客戶端以桌子識別碼存放這些資料，位置條目修正後仍留著，因此同桌被位置修正取代的舊條目的記錄會在新條目第一次記錄時併入。
+ * - [commitRemoval] 把該桌所有條目的記錄移到這筆已確定移除自己的保留集合，同桌較舊的已確定移除剩下的保留也一併轉交。之後
+ *   同 ID 新登記的記錄只記在新條目下，不會被舊移除取走，也不會吸走舊移除的收件者。
+ * - 已不是玩家目前連線的記錄在下次記錄時捨棄，玩家離線時也立即捨棄；換線後的新連線會重新開始同步，舊連線不需要通知。
  *
  * @property dispatchers 伺服器主執行緒排程器。
  * @property environment 目前有效的桌級來源。
@@ -51,8 +57,17 @@ class TableStateDelivery(
     /** 保護最後來源檢查及所有桌況封包交付，不與權威交易鎖共用。 */
     private val mutex = Mutex()
 
-    /** 已開始移除的原來源。新條目即使 revision 相同也不會被舊標記阻擋。 */
+    /** 已開始清理的原來源。新條目即使 revision 相同也不會被舊標記阻擋。 */
     private val removals = AtomicReference<Map<Uuid, TableStateTicket>>(emptyMap())
+
+    /** 每桌目前已確定、尚未完成的移除。只在 [gate] 內寫入。 */
+    private val committed = AtomicReference<Map<Uuid, TableStateTicket>>(emptyMap())
+
+    /** 已確定的移除要通知、尚未排入的連線。只在 [gate] 內存取。 */
+    private val reserved = IdentityHashMap<TableStateTicket, MutableSet<MinecraftObserverConnection>>()
+
+    /** 通過確認的移除送出動作正常結束時呼叫的動作（沒有可送的連線也算），在同一段臨界區內執行，不得掛起。 */
+    private val removalDeliveredListeners = mutableListOf<(TableStateTicket) -> Unit>()
 
     /**
      * 登記離線時捨棄該連線的收件記錄。
@@ -71,6 +86,16 @@ class TableStateDelivery(
     internal fun forgetConnectionOf(player: ServerPlayer) = synchronized(gate) {
         recipients.values.forEach { recorded -> recorded.removeAll { it.listener === player.connection } }
         recipients.values.removeAll { it.isEmpty() }
+        reserved.values.forEach { recorded -> recorded.removeAll { it.listener === player.connection } }
+    }
+
+    /**
+     * 登記通過確認的移除送出動作正常結束時要執行的動作，沒有可送的連線也會執行，例如忘記已發布的阻擋標示。在伺服器主執行緒、啟動時登記。
+     *
+     * @param listener 收到被移除來源的動作，不得掛起。
+     */
+    fun onRemovalDelivered(listener: (TableStateTicket) -> Unit) {
+        removalDeliveredListeners += listener
     }
 
     /**
@@ -112,7 +137,7 @@ class TableStateDelivery(
     fun hasSameSource(ticket: TableStateTicket): Boolean = matchesSource(ticket)
 
     /**
-     * 登記成功清理的來源，後續工作不再送出它的桌況。
+     * 登記開始清理的來源，後續工作不再送出它的桌況。
      *
      * @param ticket 清理前捕捉的來源。
      * @return 原來源仍相符並已登記時為 true。
@@ -122,6 +147,42 @@ class TableStateDelivery(
         updateRemovals { it + (ticket.tableId to ticket) }
         true
     }
+
+    /**
+     * 清理成功、位置條目刪除後，把開始清理的標記改為已確定的移除。在刪除位置條目的同一次主執行緒執行內、登記失效之前呼叫。
+     *
+     * 該桌所有條目的收件記錄移到這筆移除的保留集合；同桌較舊的已確定移除被取代，它剩下的保留集合一併轉交。
+     *
+     * @param ticket 清理前捕捉的來源。
+     * @return 同一工作階段且開始清理標記仍是 [ticket] 時為 true。
+     */
+    fun commitRemoval(ticket: TableStateTicket): Boolean = synchronized(gate) {
+        if (environment.sessionId != ticket.sessionId || removals.load()[ticket.tableId] !== ticket) return false
+        updateRemovals { it - ticket.tableId }
+        val previous = committed.load()[ticket.tableId]
+        committed.store(committed.load() + (ticket.tableId to ticket))
+        val taken = recipients.keys.filter { it.tableId == ticket.tableId && it !== environment.locationEntry(ticket.tableId) }
+        val records = taken.flatMapTo(mutableSetOf()) { recipients.remove(it).orEmpty() }
+        previous?.let { reserved.remove(it) }?.let(records::addAll)
+        reserved[ticket] = records
+        true
+    }
+
+    /**
+     * 確認已確定的移除仍是這張票據，供失效交付前的有效性檢查使用。
+     *
+     * @param ticket 已確定的移除。
+     * @return 同一工作階段且同桌已確定的移除仍是 [ticket] 時為 true。
+     */
+    fun isRemovalCommitted(ticket: TableStateTicket): Boolean = environment.sessionId == ticket.sessionId && committed.load()[ticket.tableId] === ticket
+
+    /**
+     * 該桌是否有已確定、尚未完成的移除。阻擋標示在這段期間不更新這張桌子。
+     *
+     * @param tableId 桌子 UUID。
+     * @return 有已確定的移除時為 true。
+     */
+    fun hasCommittedRemoval(tableId: Uuid): Boolean = tableId in committed.load()
 
     /**
      * 以產生內容時的來源送出會在客戶端留下桌級資料的封包，並記下收件連線供移除通知使用。只在伺服器主執行緒呼叫。
@@ -144,34 +205,33 @@ class TableStateDelivery(
     }
 
     /**
-     * 取出並清掉經 [sendRecorded] 收過被移除來源桌級資料的連線，包含同桌已被它取代的舊條目的記錄。
-     * 在 [sendRemoval] 的送出動作內呼叫：確認通過之後、逐一排入移除通知之前取出，結果不再增加；確認不通過時記錄保留。
+     * 取出並清掉已確定移除的保留集合。在 [sendRemoval] 的送出動作內呼叫：確認通過之後、逐一排入移除通知之前取出。
      *
-     * @param ticket 被移除的來源。
-     * @return 收過這張桌子桌級資料的連線。
+     * @param ticket 已確定的移除。
+     * @return 收過這次登記桌級資料、尚未收到移除的連線。
      */
     fun takeRecordedRecipients(ticket: TableStateTicket): Set<MinecraftObserverConnection> = synchronized(gate) {
         if (environment.sessionId != ticket.sessionId) return emptySet()
-        mergeReplacedRecords(ticket) + recipients.remove(ticket.entry).orEmpty()
+        reserved.remove(ticket).orEmpty()
     }
 
     /**
-     * 放回 [takeRecordedRecipients] 取出、但移除通知沒送到的連線，留給同一張票據重試時取出。在 [sendRemoval] 的送出動作內呼叫。
+     * 放回 [takeRecordedRecipients] 取出、但移除通知沒排入的連線，留給同一張票據重試時取出。在 [sendRemoval] 的送出動作內呼叫。
      *
-     * @param ticket 被移除的來源。
-     * @param connections 沒送到的連線。
+     * @param ticket 已確定的移除。
+     * @param connections 沒排入的連線。
      */
     fun restoreRecordedRecipients(ticket: TableStateTicket, connections: Set<MinecraftObserverConnection>) {
         if (connections.isEmpty()) return
         synchronized(gate) {
-            if (environment.sessionId == ticket.sessionId) recipients.getOrPut(ticket.entry) { mutableSetOf() } += connections
+            if (isRemovalCommitted(ticket)) reserved.getOrPut(ticket) { mutableSetOf() } += connections
         }
     }
 
     /**
-     * 取出同桌已被取代的舊條目的記錄，併入 [ticket] 條目。只在 [gate] 內呼叫。
+     * 取出同桌被位置修正取代的舊條目的記錄，併入 [ticket] 條目。只在 [gate] 內呼叫。
      *
-     * 位置索引目前的條目與已開始移除的條目不算被取代，它們的記錄各自保留。
+     * 位置索引目前的條目與已開始清理的條目不算被取代，它們的記錄各自保留。已確定移除的保留集合不在這裡處理。
      *
      * @param ticket 要併入的來源。
      * @return 併入的連線。
@@ -182,20 +242,13 @@ class TableStateDelivery(
         return replaced.flatMapTo(mutableSetOf()) { recipients.remove(it).orEmpty() }
     }
 
-    /** 清除所有收件記錄。換伺服器工作階段時呼叫。 */
-    fun clearRecordedRecipients() = synchronized(gate) {
+    /** 清除所有收件記錄、保留集合與移除標記。換伺服器工作階段時呼叫。 */
+    fun clearAll() = synchronized(gate) {
         recipients.clear()
+        reserved.clear()
+        committed.store(emptyMap())
+        removals.store(emptyMap())
     }
-
-    /**
-     * 檢查原來源已消失，且沒有同 ID 的新來源需要保護。
-     *
-     * @param ticket 本次清理的來源。
-     * @return 仍是原 session、位置與權威來源均不存在時為 true。
-     */
-    fun isRemoved(ticket: TableStateTicket): Boolean = environment.sessionId == ticket.sessionId &&
-        environment.locationEntry(ticket.tableId) == null &&
-        !environment.hasAuthoritativeState(ticket.tableId)
 
     /**
      * 在主執行緒序列準備並送出回覆。來源在等待或準備期間消失時略過。
@@ -220,27 +273,29 @@ class TableStateDelivery(
     }
 
     /**
-     * 在相同交付序列送出真正的桌子移除，不在新來源建立後套用舊通知。
+     * 在相同交付序列送出已確定的桌子移除。送出時同 ID 的新登記可能已存在，客戶端在移除之後才收到新登記的內容。
      *
-     * 取得交付鎖後，在與 [beginRemoval] 共用的臨界區內確認原來源已移除、而且同桌的移除標記仍是 [ticket]，才執行 [send]。
-     * 同桌之後開始的移除會換掉標記，因此等待交付鎖期間被取代的舊通知不會送出。
+     * 取得交付鎖後，在與 [commitRemoval] 共用的臨界區內確認同一工作階段、同桌已確定的移除仍是 [ticket]，才執行 [send]。
+     * [send] 正常結束後，在同一段臨界區內通知 [onRemovalDelivered] 登記的動作。較新的確定會換掉已確定的移除，因此等待交付鎖
+     * 期間被取代的舊通知不會送出。
      *
-     * @param ticket 清理前捕捉的來源。
+     * @param ticket 已確定的移除。
      * @param send 不可掛起的移除通知送出動作，可在其中呼叫 [takeRecordedRecipients]。
      * @return 通過確認並執行了 [send] 時為 true。
      */
     suspend fun sendRemoval(ticket: TableStateTicket, send: () -> Unit): Boolean = withContext(dispatchers.main) {
         mutex.withLock {
             synchronized(gate) {
-                if (!isRemoved(ticket) || removals.load()[ticket.tableId] !== ticket) return@withLock false
+                if (!isRemovalCommitted(ticket)) return@withLock false
                 send()
+                removalDeliveredListeners.forEach { it(ticket) }
                 true
             }
         }
     }
 
     /**
-     * 只釋放本次請求的標記，不清掉同桌後來的移除請求。
+     * 釋放清理失敗的開始清理標記，不清掉同桌後來的請求。
      *
      * @param ticket 要釋放的來源票據。
      */
@@ -251,13 +306,23 @@ class TableStateDelivery(
     }
 
     /**
-     * 找到仍屬於指定失效請求的票據，不讓舊失效交付使用新來源的票據。
+     * 失效請求完成（送達、拒送、來源無效、被新請求取代或同步狀態清除）時釋放已確定的移除與它的保留集合。只釋放仍是 [ticket] 的那一筆。
+     *
+     * @param ticket 已確定的移除。
+     */
+    fun settleRemoval(ticket: TableStateTicket) = synchronized(gate) {
+        reserved.remove(ticket)
+        if (committed.load()[ticket.tableId] === ticket) committed.store(committed.load() - ticket.tableId)
+    }
+
+    /**
+     * 找到仍屬於指定失效請求的已確定移除，不讓舊失效交付使用新來源的票據。
      *
      * @param tableId 失效來源的桌子。
      * @param requestId 本次失效請求的唯一識別碼。
      * @return 符合請求身分的票據。已釋放或已取代時為 null。
      */
-    fun removalTicket(tableId: Uuid, requestId: Uuid): TableStateTicket? = removals.load()[tableId]?.takeIf { it.requestId == requestId }
+    fun removalTicket(tableId: Uuid, requestId: Uuid): TableStateTicket? = committed.load()[tableId]?.takeIf { it.requestId == requestId }
 
     /**
      * 檢查 session 與位置物件身分，不讀取原生世界。

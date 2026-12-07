@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
@@ -9,38 +11,45 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import kotlin.uuid.Uuid
 
 /**
  * 單一桌子的 read-side 快照集合。[ClientMahjongStateStore] 依桌子 UUID 各自保存一份，互不覆蓋。
  *
- * @property tableOccupancy 該桌目前的大廳占用狀態。
+ * @property interaction 最近一次開啟回覆帶來的桌子位置。沒收到開啟回覆時為 null。
+ * @property pendingOpen 開啟回覆在任何桌子內容之前到達，等第一份內容套用後才開啟畫面。
+ * @property hasContent 已收到空桌、房間或對局內容。
  * @property roomSnapshot 等待室快照。
  * @property gameSnapshot 對局快照。
- * @property gameAiPlayerIds 由 AI 操控的玩家 UUID。
+ * @property gameAiPlayerIds 由 AI 操控的玩家 UUID，依視圖送來的順序。
+ * @property gameConfig 目前對局的線路設定，與 [gameSnapshot] 來自同一份視圖。
  * @property matchId 目前對局所屬的場次。沒有對局時為 null。
  * @property openingGeneration 目前對局所屬的開局世代。沒有對局時為 null。
  * @property handReadinessAnalysis 只提供給該桌參與者的手牌分析，與 [gameSnapshot] 來自同一份視圖。
  * @property managedTileSnapshotsByTileId 依牌 entity UUID 索引的管理中牌快照。
  */
 private data class ClientTableState(
-    val tableOccupancy: TableOccupancyPayloadDto? = null,
+    val interaction: TableLocation? = null,
+    val pendingOpen: Boolean = false,
+    val hasContent: Boolean = false,
     val roomSnapshot: RoomSnapshot? = null,
     val gameSnapshot: TableStateSnapshot? = null,
-    val gameAiPlayerIds: Set<Uuid> = emptySet(),
+    val gameAiPlayerIds: List<Uuid> = emptyList(),
+    val gameConfig: GameConfigDto? = null,
     val matchId: Uuid? = null,
     val openingGeneration: Long? = null,
     val handReadinessAnalysis: HandReadinessAnalysisDto? = null,
     val managedTileSnapshotsByTileId: Map<Uuid, IdentifiedTileSnapshot> = emptyMap(),
 ) {
     /**
-     * 更新 [gameSnapshot] 時一併更新 [gameAiPlayerIds]、[matchId]、[openingGeneration]、[handReadinessAnalysis] 並重建
-     * [managedTileSnapshotsByTileId]，六者不會不同步。
+     * 更新 [gameSnapshot] 時一併更新 [gameAiPlayerIds]、[gameConfig]、[matchId]、[openingGeneration]、[handReadinessAnalysis]
+     * 並重建 [managedTileSnapshotsByTileId]，七者不會不同步。
      *
      * @param snapshot 新的對局快照。`null` 代表清除對局資料。
-     * @param aiPlayerIds 由 AI 操控的玩家 UUID。清除快照時會一併清空。
+     * @param aiPlayerIds 由 AI 操控的玩家 UUID，依視圖送來的順序。清除快照時會一併清空。
+     * @param config [snapshot] 所屬對局的線路設定。清除快照時忽略。
      * @param matchId [snapshot] 所屬的場次。清除快照時忽略。
      * @param openingGeneration [snapshot] 所屬的開局世代。清除快照時忽略。
      * @param analysis 與 [snapshot] 同一份視圖的手牌分析。清除快照時忽略。
@@ -48,13 +57,15 @@ private data class ClientTableState(
      */
     fun withGameSnapshot(
         snapshot: TableStateSnapshot?,
-        aiPlayerIds: Set<Uuid> = emptySet(),
+        aiPlayerIds: List<Uuid> = emptyList(),
+        config: GameConfigDto? = null,
         matchId: Uuid? = null,
         openingGeneration: Long? = null,
         analysis: HandReadinessAnalysisDto? = null,
     ): ClientTableState = copy(
         gameSnapshot = snapshot,
-        gameAiPlayerIds = if (snapshot == null) emptySet() else aiPlayerIds,
+        gameAiPlayerIds = if (snapshot == null) emptyList() else aiPlayerIds,
+        gameConfig = if (snapshot == null) null else config,
         matchId = if (snapshot == null) null else matchId,
         openingGeneration = if (snapshot == null) null else openingGeneration,
         handReadinessAnalysis = if (snapshot == null) null else analysis,
@@ -144,11 +155,29 @@ class ClientMahjongStateStore(
     fun openingGeneration(tableId: Uuid): Long? = tables[tableId]?.openingGeneration
 
     /**
-     * 查詢指定桌子的大廳占用狀態。
+     * 查詢指定桌子在畫面上的占用狀態，由開啟回覆的位置與目前視圖內容組成。
      *
      * @param tableId 桌子 UUID。
+     * @return 占用狀態。沒收到開啟回覆，或還沒收到任何桌子內容時為 null。
      */
-    fun tableOccupancy(tableId: Uuid): TableOccupancyPayloadDto? = tables[tableId]?.tableOccupancy
+    fun tableOccupancy(tableId: Uuid): ClientTableOccupancy? {
+        val state = tables[tableId] ?: return null
+        val location = state.interaction ?: return null
+        if (!state.hasContent) return null
+        val game = state.gameSnapshot
+        return ClientTableOccupancy(
+            tableId = tableId,
+            kind = when {
+                game != null -> ClientTableOccupancyKind.GAME
+                state.roomSnapshot != null -> ClientTableOccupancyKind.ROOM
+                else -> ClientTableOccupancyKind.VACANT
+            },
+            location = location,
+            gamePlayerIds = game?.players?.map { it.id }.orEmpty(),
+            gameAiPlayerIds = state.gameAiPlayerIds,
+            gameConfig = state.gameConfig,
+        )
+    }
 
     /**
      * 查詢指定桌子的等待室快照。
@@ -176,7 +205,7 @@ class ClientMahjongStateStore(
      *
      * @param tableId 桌子 UUID。
      */
-    fun gameAiPlayerIds(tableId: Uuid): Set<Uuid> = tables[tableId]?.gameAiPlayerIds.orEmpty()
+    fun gameAiPlayerIds(tableId: Uuid): Set<Uuid> = tables[tableId]?.gameAiPlayerIds.orEmpty().toSet()
 
     /**
      * 取得只向該桌參與者本人同步的目前手牌分析，與目前對局快照來自同一份視圖。
@@ -204,7 +233,7 @@ class ClientMahjongStateStore(
     }?.key
 
     /**
-     * 開始一輪新的同步：清掉所有桌子的視圖與占用，並讓它們的畫面失效。之後只接受這一輪的視圖。
+     * 開始一輪新的同步：清掉所有桌子的視圖、開啟位置與待開啟，並讓它們的畫面失效。之後只接受這一輪的視圖。
      *
      * 輪次不大於目前輪次時不做任何事。
      *
@@ -221,71 +250,48 @@ class ClientMahjongStateStore(
     }
 
     /**
-     * 以伺服器送來的視圖整份替換一張桌子的內容。不是目前同步輪次的視圖直接丟棄。
+     * 以伺服器送來的一般視圖整份替換一張桌子的內容。不是目前同步輪次的視圖直接丟棄；場地移除不經這裡，見 [removeTable]。
      *
-     * - 看不到：移除這張桌子的內容與占用，並讓畫面失效。
-     * - 空桌：清掉房間與對局，已保存的占用改為空桌。
-     * - 房間或對局：取代內容。已保存的占用隨之更新，但不會因此建立占用；占用只由占用回覆建立。
+     * - 看不到：移除這張桌子的內容、開啟位置與待開啟，並讓畫面失效。
+     * - 空桌、房間或對局：取代內容，記下已收到內容。開啟位置不受影響，只由開啟回覆建立。
      * - 沒有帶桌子內容：只確認同步輪次，桌子內容不變。
      *
-     * @param payload 一張桌子的視圖。
+     * @param payload 一張桌子的一般視圖。
      * @return 已套用時為 true。
      */
     fun apply(payload: ObserverViewPayloadDto): Boolean {
+        require(payload.base != ObserverBaseDto.Removed) { "A removed venue is not an ordinary view update." }
         if (payload.epoch != currentEpoch) return false
         val tableId = parseCanonicalUuid(payload.venueId)
         when (val base = payload.base) {
-            null -> Unit
+            null, ObserverBaseDto.Removed -> Unit
             ObserverBaseDto.Hidden -> {
                 loseAccess(tableId)
                 tables.remove(tableId)
             }
             ObserverBaseDto.Vacant -> updateTable(tableId) { current ->
-                current.withGameSnapshot(null).copy(
-                    roomSnapshot = null,
-                    tableOccupancy = current.tableOccupancy?.copy(
-                        occupancy = TableOccupancyDto.VACANT,
-                        playingPlayerIds = emptyList(),
-                        playingAiPlayerIds = emptyList(),
-                        playingGameConfig = null,
-                    ),
-                )
+                current.withGameSnapshot(null).copy(roomSnapshot = null, hasContent = true)
             }
             is ObserverBaseDto.Room -> {
                 val snapshot = base.snapshot.toDomain(networkRegistries)
                 require(snapshot.id == tableId) { "Room snapshot ID does not match its payload ID." }
                 updateTable(tableId) { current ->
-                    current.withGameSnapshot(null).copy(
-                        roomSnapshot = snapshot,
-                        tableOccupancy = current.tableOccupancy?.copy(
-                            occupancy = TableOccupancyDto.ROOM,
-                            playingPlayerIds = emptyList(),
-                            playingAiPlayerIds = emptyList(),
-                            playingGameConfig = null,
-                        ),
-                    )
+                    current.withGameSnapshot(null).copy(roomSnapshot = snapshot, hasContent = true)
                 }
             }
             is ObserverBaseDto.Game -> {
                 val snapshot = base.snapshot.toDomain(networkRegistries)
                 require(snapshot.id == tableId) { "Game snapshot ID does not match its payload ID." }
-                val aiPlayerIds = base.aiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid)
+                val aiPlayerIds = base.aiPlayerIds.map(::parseCanonicalUuid).distinct()
                 updateTable(tableId) { current ->
                     current.withGameSnapshot(
                         snapshot = snapshot,
                         aiPlayerIds = aiPlayerIds,
+                        config = base.config,
                         matchId = parseCanonicalUuid(base.matchId),
                         openingGeneration = base.openingGeneration,
                         analysis = base.handReadinessAnalysis,
-                    ).copy(
-                        tableOccupancy = current.tableOccupancy?.copy(
-                            occupancy = TableOccupancyDto.GAME,
-                            playingPlayerIds = snapshot.players.map { it.id.toString() },
-                            playingAiPlayerIds = base.aiPlayerIds,
-                            playingGameConfig = base.config,
-                        ),
-                        roomSnapshot = null,
-                    )
+                    ).copy(roomSnapshot = null, hasContent = true)
                 }
             }
         }
@@ -293,19 +299,40 @@ class ClientMahjongStateStore(
     }
 
     /**
-     * 保存占用回覆。房間內容只來自視圖，這裡不改動。
+     * 記下開啟回覆帶來的桌子位置。
      *
-     * @param payload 桌級占用狀態。
+     * @param payload 開啟回覆。
+     * @return 已收到這張桌子的內容、可以立即開啟畫面時為 true。尚未收到內容時記為待開啟並回傳 false；桌子 ID 或位置無效時
+     *   不記錄並回傳 false。
      */
-    fun apply(payload: TableOccupancyPayloadDto) {
-        val tableId = parseCanonicalUuid(payload.tableId)
-        updateTable(tableId) { current -> current.copy(tableOccupancy = payload) }
+    fun apply(payload: TableOccupancyPayloadDto): Boolean {
+        val tableId = parseCanonicalUuidOrNull(payload.tableId) ?: return false
+        val location = runCatching { TableLocation(payload.dimensionId, payload.tableX, payload.tableY, payload.tableZ) }.getOrNull() ?: return false
+        var openNow = false
+        updateTable(tableId) { current ->
+            openNow = current.hasContent
+            current.copy(interaction = location, pendingOpen = !current.hasContent)
+        }
+        return openNow
     }
 
     /**
-     * 移除一張已不存在的麻將桌及其所有桌級 read-side 狀態。
+     * 取出一張桌子的待開啟：開啟回覆比內容先到、而現在已有內容時，清掉待開啟並回傳 true。
      *
-     * 不保留空桌 occupancy，畫面一併失效。同一桌子識別碼日後重新出現時，必須由新的占用或視圖重新建立完整狀態。
+     * @param tableId 桌子 UUID。
+     * @return 現在應該開啟畫面時為 true。
+     */
+    fun takePendingOpen(tableId: Uuid): Boolean {
+        val state = tables[tableId] ?: return false
+        if (!state.pendingOpen || !state.hasContent) return false
+        tables[tableId] = state.copy(pendingOpen = false)
+        return true
+    }
+
+    /**
+     * 移除一張桌子的這一次登記在本機的所有 read-side 狀態，例如收到場地移除時。不比對同步輪次。
+     *
+     * 開啟位置與待開啟一併移除，畫面失效。同一桌子識別碼日後重新出現時，必須由新的視圖與開啟回覆重新建立完整狀態。
      *
      * @param tableId 要移除的桌子 UUID。
      */

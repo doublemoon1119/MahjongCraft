@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
@@ -12,7 +13,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
@@ -39,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
@@ -62,11 +66,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
-/** 驗證視圖送出器只送給玩家目前的連線、只送仍有效的桌子，並在清掉桌子內容時忘記已送過的角色資料。 */
+/** 驗證視圖送出器只送給玩家目前的連線、只送仍有效的桌子、只送已確定的移除，並在清掉桌子內容時忘記已送過的角色資料。 */
 class ObserverViewPacketSenderTest {
     /** 記錄送給玩家的封包。 */
     private val transport = RecordingTransport()
@@ -194,52 +199,62 @@ class ObserverViewPacketSenderTest {
     fun `a removal reaches only the current connection and forgets the table's characters`() {
         val old = join()
         val current = join()
-        val ticket = delivery.capture(tableId) ?: error("table ticket missing")
-        assertTrue(delivery.beginRemoval(ticket))
-        environment.removeTable(tableId)
+        val ticket = commitRemoval()
 
         assertTrue(runBlocking { sender.invalidateVenue(setOf(old, current), tableId, ticket.requestId) })
 
-        assertEquals(listOf(current.player() to MahjongChannels.tableRemoved.channelId), transport.sent)
+        assertEquals(listOf(current.player() to MahjongChannels.observerView.channelId), transport.sent)
+        assertEquals(removed(), bundledNetworkJson().decodeFromString(ObserverViewPayloadDto.serializer(), transport.payloads.single()))
         assertEquals(listOf(current.player() to tableId), characters.forgotten)
     }
 
-    /**
-     * 同 ID 的新來源在最後確認前登記時，舊移除一封都不送，也不取走舊通道的收件記錄；之後移除新來源時，收過舊內容的玩家
-     * 即使沒有出現在請求的收件連線中，仍收到移除。
-     */
+    /** 只開始清理、還沒確定的移除一封都不送，也不取走收件記錄。 */
     @Test
-    fun `a removal rejected by a new source keeps old recipients for the next removal`() {
+    fun `an uncommitted removal sends nothing`() {
         val recipient = join()
-        val old = delivery.capture(tableId) ?: error("table ticket missing")
-        assertTrue(delivery.sendRecorded(old, recipient) {})
-        assertTrue(delivery.beginRemoval(old))
+        val ticket = delivery.capture(tableId) ?: error("table ticket missing")
+        assertTrue(delivery.sendRecorded(ticket, recipient) {})
+        assertTrue(delivery.beginRemoval(ticket))
         environment.removeTable(tableId)
-        environment.addTable(tableId)
 
-        assertFalse(runBlocking { sender.invalidateVenue(emptySet(), tableId, old.requestId) })
+        assertFalse(runBlocking { sender.invalidateVenue(setOf(recipient), tableId, ticket.requestId) })
         assertTrue(transport.sent.isEmpty())
-
-        delivery.finishRemoval(old)
-        val replacement = delivery.capture(tableId) ?: error("table ticket missing")
-        assertTrue(delivery.beginRemoval(replacement))
-        environment.removeTable(tableId)
-
-        assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, replacement.requestId) })
-        assertEquals(listOf(recipient.player() to MahjongChannels.tableRemoved.channelId), transport.sent)
     }
 
     /**
-     * 舊移除取得票據後在交付鎖前等待，期間同 ID 的新來源登記、開始移除並刪除位置：舊移除恢復後一封都不送、不取走記錄，
-     * 新來源的移除仍送給收過舊內容的玩家，而且只送一次。
+     * 確定移除後同 ID 重新登記，舊移除仍送給收過舊內容的玩家；新登記之後才收件的玩家不在舊移除的收件者中，留給新登記的移除。
      */
     @Test
-    fun `a removal replaced while waiting for the delivery lock sends nothing`() = runBlocking {
+    fun `a committed removal is sent after the same ID is registered again`() {
+        val oldRecipient = join()
+        val newRecipient = join(Uuid.random())
+        val old = delivery.capture(tableId) ?: error("table ticket missing")
+        assertTrue(delivery.sendRecorded(old, oldRecipient) {})
+        commitRemoval(old)
+        environment.addTable(tableId)
+        val replacement = delivery.capture(tableId) ?: error("table ticket missing")
+        assertTrue(delivery.sendRecorded(replacement, newRecipient) {})
+
+        assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, old.requestId) })
+        assertSentRemovalTo(oldRecipient)
+
+        delivery.settleRemoval(old)
+        transport.sent.clear()
+        commitRemoval(replacement)
+        assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, replacement.requestId) })
+        assertSentRemovalTo(newRecipient)
+    }
+
+    /**
+     * 舊移除取得票據後在交付鎖前等待，期間同 ID 的新來源登記並確定移除：舊移除恢復後一封都不送，新來源的移除接手舊移除的收件者，
+     * 而且只送一次。
+     */
+    @Test
+    fun `a removal superseded while waiting for the delivery lock sends nothing`() = runBlocking {
         val recipient = join()
         val old = delivery.capture(tableId) ?: error("table ticket missing")
         assertTrue(delivery.sendRecorded(old, recipient) {})
-        assertTrue(delivery.beginRemoval(old))
-        environment.removeTable(tableId)
+        commitRemoval(old)
         val otherTableId = Uuid.random().also(environment::addTable)
         val other = delivery.capture(otherTableId) ?: error("table ticket missing")
         val release = CompletableDeferred<Unit>()
@@ -256,16 +271,50 @@ class ObserverViewPacketSenderTest {
         val oldDelivery = async(start = CoroutineStart.UNDISPATCHED) { sender.invalidateVenue(setOf(recipient), tableId, old.requestId) }
 
         environment.addTable(tableId)
-        val replacement = delivery.capture(tableId) ?: error("table ticket missing")
-        assertTrue(delivery.beginRemoval(replacement))
-        environment.removeTable(tableId)
+        val replacement = commitRemoval()
         release.complete(Unit)
         holder.join()
 
         assertFalse(oldDelivery.await())
         assertTrue(transport.sent.isEmpty())
         assertTrue(sender.invalidateVenue(emptySet(), tableId, replacement.requestId))
-        assertEquals(listOf(recipient.player() to MahjongChannels.tableRemoved.channelId), transport.sent)
+        assertSentRemovalTo(recipient)
+    }
+
+    /** 角色外觀送出時記下收件連線，即使之後的視圖沒送成，桌子移除仍通知這條連線。 */
+    @Test
+    fun `a character snapshot alone records its recipient for the removal`() {
+        runOnServerThread()
+        val connection = join()
+        val source = sender.captureSource(tableId) ?: error("table ticket missing")
+        characters.authorized = true
+        transport.failChannel = MahjongChannels.observerView.channelId
+
+        assertFailsWith<IllegalStateException> {
+            sender.send(connection, tableId, epoch = 3L, update = full(ObserverView(ObserverBase.Room(room()), automaticControl = null)), source = source)
+        }
+        val (characterRecipient, characterTableId) = characters.sent.single()
+        assertSame(connection.player(), characterRecipient)
+        assertEquals(tableId, characterTableId)
+
+        transport.failChannel = null
+        transport.sent.clear()
+        val ticket = commitRemoval()
+        assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, ticket.requestId) })
+        assertSentRemovalTo(connection)
+    }
+
+    /** 角色資料與來源不一致時不送視圖。 */
+    @Test
+    fun `an unauthorized character snapshot withholds the view`() {
+        runOnServerThread()
+        val connection = join()
+        val source = sender.captureSource(tableId) ?: error("table ticket missing")
+        characters.authorized = false
+
+        assertFalse(sender.send(connection, tableId, epoch = 3L, update = full(ObserverView(ObserverBase.Room(room()), automaticControl = null)), source = source))
+
+        assertTrue(transport.sent.none { it.second == MahjongChannels.observerView.channelId })
     }
 
     @Test
@@ -299,12 +348,10 @@ class ObserverViewPacketSenderTest {
         val payload = bundledNetworkJson().decodeFromString(ObserverDecisionPayloadDto.serializer(), transport.payloads.single())
         val expected = ObserverDecisionDto.Active(DecisionTimerStatusDto(PlayerDecisionPhaseDto.OWN_TURN, 4.seconds, 20.seconds, prompt = null))
         assertEquals(ObserverDecisionPayloadDto(tableId.toString(), 3L, expected), payload)
-        val ticket = delivery.capture(tableId) ?: error("table ticket missing")
-        assertTrue(delivery.beginRemoval(ticket))
-        environment.removeTable(tableId)
+        val ticket = commitRemoval()
         assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, ticket.requestId) })
         assertEquals(
-            expected = listOf(MahjongChannels.observerDecision.channelId, MahjongChannels.tableRemoved.channelId).map { connection.player() to it },
+            expected = listOf(MahjongChannels.observerDecision.channelId, MahjongChannels.observerView.channelId).map { connection.player() to it },
             actual = transport.sent,
         )
     }
@@ -315,9 +362,7 @@ class ObserverViewPacketSenderTest {
         val captured = join(Uuid.random())
         val source = sender.captureSource(tableId) ?: error("table ticket missing")
         assertTrue(sender.sendDecision(recorded, tableId, epoch = 3L, decision = ObserverDecisionDelivery.None, source = source))
-        val ticket = delivery.capture(tableId) ?: error("table ticket missing")
-        assertTrue(delivery.beginRemoval(ticket))
-        environment.removeTable(tableId)
+        val ticket = commitRemoval()
         transport.sent.clear()
         transport.failNextTo = captured.player()
 
@@ -325,7 +370,7 @@ class ObserverViewPacketSenderTest {
         assertTrue(runBlocking { sender.invalidateVenue(setOf(captured), tableId, ticket.requestId) })
 
         // 測試用玩家的實體編號相同，以身分比較收件者。
-        val removedTo = transport.sent.filter { it.second == MahjongChannels.tableRemoved.channelId }.map { it.first }
+        val removedTo = transport.sent.filter { it.second == MahjongChannels.observerView.channelId }.map { it.first }
         assertEquals(listOf(true, true), listOf(captured, recorded).map { connection -> removedTo.any { it === connection.player() } })
     }
 
@@ -343,6 +388,50 @@ class ObserverViewPacketSenderTest {
         assertTrue(transport.sent.isEmpty())
     }
 
+    /**
+     * 開始清理目前的桌子、刪除位置並確定移除，與清理成功時的順序相同。
+     *
+     * @param ticket 要移除的來源。預設為目前的來源。
+     * @return 已確定的移除。
+     */
+    private fun commitRemoval(ticket: TableStateTicket = delivery.capture(tableId) ?: error("table ticket missing")): TableStateTicket {
+        assertTrue(delivery.beginRemoval(ticket))
+        environment.removeTable(tableId)
+        assertTrue(delivery.commitRemoval(ticket))
+        return ticket
+    }
+
+    /** 測試桌的移除。 */
+    private fun removed() = ObserverViewPayloadDto(tableId.toString(), epoch = null, base = ObserverBaseDto.Removed, automaticControl = null)
+
+    /** 確認只送出一封移除，收件者是 [connection] 目前的玩家。測試用玩家彼此相等，以身分比較。 */
+    private fun assertSentRemovalTo(connection: MinecraftObserverConnection) {
+        assertSame(connection.player(), transport.sent.single().first)
+        assertEquals(MahjongChannels.observerView.channelId, transport.sent.single().second)
+        assertEquals(removed(), bundledNetworkJson().decodeFromString(ObserverViewPayloadDto.serializer(), transport.payloads.last()))
+    }
+
+    /** 讓目前的測試執行緒成為伺服器主執行緒；房間與對局內容只在主執行緒送出。 */
+    private fun runOnServerThread() {
+        WorldRuntimeTestSupport.put(server, MinecraftServer::class.java, "serverThread", Thread.currentThread())
+    }
+
+    /** 本人旁觀、只有一位 AI 的房間。房內沒有真人，送出時不需要解析玩家名稱。 */
+    private fun room(): RoomSnapshot {
+        val aiId = Uuid.random()
+        return RoomSnapshot(
+            id = tableId,
+            hostId = aiId,
+            gameConfig = GameConfig(RiichiRuleConfig()),
+            playerIds = listOf(aiId),
+            readyPlayerIds = listOf(aiId),
+            aiPlayerIds = listOf(aiId),
+            canStart = false,
+            isHost = false,
+            isInRoom = false,
+        )
+    }
+
     /** 送出全部元件的視圖。 */
     private fun full(view: ObserverView): ObserverViewUpdate = ObserverViewUpdate(view, includesBase = true, includesAutomaticControl = true)
 
@@ -356,15 +445,24 @@ class ObserverViewPacketSenderTest {
     /** 連線建立時的玩家。 */
     private fun MinecraftObserverConnection.player(): ServerPlayer = listener.player
 
-    /** 記錄忘記角色資料的呼叫；這些測試不送角色資料。 */
+    /** 記錄角色資料的送出與忘記。 */
     private class RecordingCharacterDelivery : AiCharacterSnapshotDelivery {
+        /** 送出角色資料時回傳的結果。 */
+        var authorized = true
+
+        /** 送出角色資料的玩家與桌子。 */
+        val sent = mutableListOf<Pair<ServerPlayer, Uuid>>()
+
         /** 忘記單桌角色資料的玩家與桌子。 */
         val forgotten = mutableListOf<Pair<ServerPlayer, Uuid>>()
 
         /** 忘記全部角色資料的玩家。 */
         val forgottenAll = mutableListOf<ServerPlayer>()
 
-        override fun sendAuthorized(player: ServerPlayer, tableId: Uuid, source: Any): Boolean = error("Not used in these tests")
+        override fun sendAuthorized(player: ServerPlayer, tableId: Uuid, source: Any): Boolean {
+            if (authorized) sent += player to tableId
+            return authorized
+        }
 
         override fun forget(player: ServerPlayer, tableId: Uuid) {
             forgotten += player to tableId
@@ -395,6 +493,9 @@ class ObserverViewPacketSenderTest {
         /** 下一次送給這位玩家時丟出例外。 */
         var failNextTo: ServerPlayer? = null
 
+        /** 送到這個頻道時丟出例外。 */
+        var failChannel: ResourceLocation? = null
+
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
         override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
@@ -402,6 +503,7 @@ class ObserverViewPacketSenderTest {
                 failNextTo = null
                 throw IllegalStateException("send")
             }
+            check(channelId != failChannel) { "send" }
             sent += player to channelId
             payloads += buf.readUtf()
         }

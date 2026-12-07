@@ -297,14 +297,55 @@ class ObserverViewReplicatorDecisionTest {
 
         val replacement = timedGame(venueId, hostId, secondId)
         store.putGame(replacement)
-        publishTimer(version = 3L, timer = activeTimer(replacement, hostId, store.published.value.loadGeneration, Duration.ZERO))
-        replicator.synchronize(venueId, correctDecision = false)
+        val replacementTimer = activeTimer(replacement, hostId, store.published.value.loadGeneration, startedAt = 2.seconds)
+        publishTimer(version = 3L, timer = replacementTimer)
+        clock.now = 4.seconds
+        replicator.synchronize(venueId, correctDecision = true)
         replicator.correctAll()
 
         assertEquals(1, decisionsTo(connection).size, "Nothing is sent until the older removal finishes")
         gate.complete(Unit)
         delivering.join()
         replicator.replicate()
-        assertEquals(2, decisionsTo(connection).size, "The replacement decision is sent once the removal finished")
+        val expected = ObserverDecisionDelivery.Active(replacementTimer.decision.phase, replacementTimer.timer.statusAt(4.seconds), TestDecisionPrompt)
+        assertEquals(listOf(expected), decisionsTo(connection).drop(1), "The replacement decision is sent with its own timer once the removal finished")
+
+        clock.now = 6.seconds
+        replicator.synchronize(venueId, correctDecision = true)
+        val corrected = assertIs<ObserverDecisionDelivery.Active>(decisionsTo(connection).last())
+        assertEquals(replacementTimer.timer.statusAt(6.seconds), corrected.remaining, "A direct synchronization after the removal corrects the replacement timer")
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `the old match's timer sample is never sent for the replacement match on either path`() = runTest {
+        store.putGame(game)
+        publishTimer(version = 1L, timer = hostTimer())
+        val connection = initialized(hostId)
+        store.putRoom(venueId, null)
+        val gate = CompletableDeferred<Unit>()
+        sender.onNextInvalidation = { gate.await() }
+        replicator.requestVenueInvalidation(venueId, capturedConnections = setOf(connection), requestId = Uuid.random(), isStillValid = { true }, qualifiedConnections = { emptySet() })
+        val delivering = launch { replicator.replicate() }
+        runCurrent()
+        val replacement = timedGame(venueId, hostId, secondId)
+        store.putGame(replacement)
+        clock.now = 3.seconds
+        replicator.synchronize(venueId, correctDecision = true)
+        replicator.correctAll()
+        gate.complete(Unit)
+        delivering.join()
+        replicator.replicate()
+        replicator.synchronize(venueId, correctDecision = true)
+        replicator.correctAll()
+        replicator.replicate()
+
+        assertEquals(emptyList(), decisionsTo(connection).drop(1), "The old sample still published is not a decision of the replacement match")
+        val replacementTimer = activeTimer(replacement, hostId, store.published.value.loadGeneration, startedAt = 2.seconds)
+        publishTimer(version = 2L, timer = replacementTimer)
+        clock.now = 4.seconds
+        replicator.replicate()
+        val expected = ObserverDecisionDelivery.Active(replacementTimer.decision.phase, replacementTimer.timer.statusAt(4.seconds), TestDecisionPrompt)
+        assertEquals(listOf(expected), decisionsTo(connection).drop(1), "Only the replacement's own sample becomes its decision")
     }
 }

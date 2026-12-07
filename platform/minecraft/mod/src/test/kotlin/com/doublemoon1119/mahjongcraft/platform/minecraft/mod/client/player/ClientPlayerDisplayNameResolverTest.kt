@@ -3,13 +3,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyGameView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyRoomView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundledClientRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -127,6 +134,49 @@ class ClientPlayerDisplayNameResolverTest {
         assertEquals("AI 1", names.historical(secondBot, match, true, order))
         assertEquals("AI 3", names.historical(secondBot, Uuid.random(), true, order))
         assertNull(profiles.resolvedProfile(actor))
+    }
+
+    /**
+     * 開過畫面的對局依視圖帶來的 AI 原始順序編號；沒開過畫面時依對局快照的座位順序；回到房間後依房間名單。兩台 AI 的原始順序與座位
+     * 順序相反。
+     */
+    @Test
+    fun `bot ordinals follow the view order only after the table is opened`() {
+        val table = Uuid.random()
+        val east = Uuid.random()
+        val south = Uuid.random()
+        val state = ClientMahjongStateStore(registries)
+        val snapshot = FakeTableStateFactory.create(
+            id = table,
+            players = listOf(
+                FakeMahjongPlayerFactory.create(id = east, initialSeat = Wind.EAST, discardPile = RiichiDiscardPile()),
+                FakeMahjongPlayerFactory.create(id = south, initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile()),
+            ),
+            config = RiichiRuleConfig(),
+        ).toSnapshot(visibleHandPlayerIds = emptySet())
+        val names = ClientPlayerDisplayNameResolver(state, ClientPlayerProfileResolver(), AiCharacterClientStateStore())
+        state.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(south, east))
+
+        assertEquals(listOf("AI 1", "AI 2"), listOf(east, south).map { names.resolve(table, it.toString(), true) })
+
+        state.apply(TableOccupancyPayloadDto(table.toString(), "minecraft:overworld", 0, 64, 0))
+        assertEquals(listOf("AI 2", "AI 1"), listOf(east, south).map { names.resolve(table, it.toString(), true) })
+
+        state.applyRoomView(
+            registries = registries,
+            snapshot = RoomSnapshot(
+                id = table,
+                hostId = Uuid.random(),
+                gameConfig = GameConfig(RiichiRuleConfig()),
+                playerIds = listOf(east, south),
+                readyPlayerIds = emptyList(),
+                aiPlayerIds = listOf(east, south),
+                canStart = false,
+                isHost = false,
+                isInRoom = false,
+            ),
+        )
+        assertEquals(listOf("AI 1", "AI 2"), listOf(east, south).map { names.resolve(table, it.toString(), true) })
     }
 
     /** 決策面板的觸發玩家在本地玩家所坐的桌子內解析，AI 角色不被當成真人查詢。 */

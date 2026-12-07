@@ -19,5 +19,6 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestReplayStep)
     add(AutotestOfflinePauseStep)
     add(AutotestConnectionStep)
+    add(AutotestTableReplacementStep)
     add(AutotestReopenWorldsStep)
 }

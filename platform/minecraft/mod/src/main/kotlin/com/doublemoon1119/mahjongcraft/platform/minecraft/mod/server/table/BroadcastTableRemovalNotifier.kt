@@ -21,13 +21,13 @@ import kotlin.uuid.Uuid
  * - 清理交易實際移除的房間或對局中的真人，取清理完成、登記失效時的連線；
  * - 觀察者同步的帳本中送過這張桌子視圖的連線；
  * - 交付當下仍追蹤原位置、或仍持有原來源點擊記錄的連線；
- * - 舊通道曾對這張桌子送出內容的連線，由送出端在通過最後來源確認的同一段交付中取出。
+ * - 收件記錄中的連線：經記錄式送出收過這張桌子的阻擋標示、角色外觀或決策的連線，由送出端在確認移除仍有效的同一段交付中取出。
  *
- * 同時刪除仍屬於被移除來源的本人手牌排列紀錄。
+ * 確定移除時同時刪除仍屬於被移除來源的本人手牌排列紀錄。
  *
- * 實際只送給仍是玩家目前連線的對象。原票據保留到這筆通知結束（交付、拒送、被同桌新通知取代或同步狀態清除）才釋放，所以交付中
- * 的那一輪不會因票據被提早釋放而拒送。同 ID 的新來源讓通知作廢或在最後確認時被拒時，舊通道的收件記錄不取出，留給之後移除新來源時
- * 通知。
+ * 實際只送給仍是玩家目前連線的對象。送出時同 ID 的新登記可能已存在，移除仍送出，新登記的內容排在它之後。已確定的移除保留到失效請求
+ * 完成（交付、拒送、來源無效、被同桌較新的確定取代或同步狀態清除）才釋放；交付工作被取消時不釋放，失效仍在待辦，之後由伺服器
+ * tick 驅動的同步重試。
  *
  * @property delivery 桌況與移除通知的交付來源檢查。
  * @property environment 已發布位置與主執行緒追蹤查詢。
@@ -62,20 +62,24 @@ internal class BroadcastTableRemovalNotifier(
 
     override fun completeRemoval(notification: TableRemovalNotification, removedPlayerIds: Set<Uuid>) {
         val ticket = notification.ticket
+        if (!delivery.commitRemoval(ticket)) {
+            logger.warn("Skipped removal delivery for table {} request {} because its cleanup was superseded", ticket.tableId, ticket.requestId)
+            return
+        }
+        handOrders.clear(ticket)
         val completion = replicator.requestVenueInvalidation(
             id = ticket.tableId,
             capturedConnections = notification.connections + removedPlayerIds.mapNotNullTo(mutableSetOf(), connections::current),
             requestId = ticket.requestId,
-            isStillValid = { delivery.isRemoved(ticket) },
+            isStillValid = { delivery.isRemovalCommitted(ticket) },
             qualifiedConnections = { trackingConnections(ticket) + holders.takeConnectionsHolding(ticket) },
         )
-        val job = scope.launch(dispatchers.main) {
-            handOrders.clear(ticket)
+        completion.invokeOnCompletion { delivery.settleRemoval(ticket) }
+        scope.launch(dispatchers.main) {
             replicator.replicateUntilFinished(completion) { failure ->
                 logger.error("Table removal delivery failed for table {} request {}", ticket.tableId, ticket.requestId, failure)
             }
         }
-        job.invokeOnCompletion { delivery.finishRemoval(ticket) }
     }
 
     override fun cancelRemoval(notification: TableRemovalNotification) {

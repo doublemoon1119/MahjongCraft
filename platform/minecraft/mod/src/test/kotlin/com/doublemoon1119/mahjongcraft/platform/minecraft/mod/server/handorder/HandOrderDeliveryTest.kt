@@ -470,6 +470,40 @@ class HandOrderDeliveryTest {
         assertNull(logs[venueId])
     }
 
+    /** 同 ID 換成新對局：新對局不沿用舊紀錄，舊移除之後才送到也不清掉新紀錄，新紀錄的項目照常交付。 */
+    @Test
+    fun `a committed removal delivered after the same ID starts a new match leaves the new log alone`() {
+        val connection = join()
+        delivery.beginEpoch(connection, EPOCH)
+        delivery.write(source(), roundSerial = 0, entriesByPlayer = entries(1))
+        val oldLogId = checkNotNull(logs[venueId]).logId
+        val removed = checkNotNull(tableStateDelivery.capture(venueId))
+        assertTrue(tableStateDelivery.beginRemoval(removed))
+        environment.removeTable(venueId)
+        assertTrue(tableStateDelivery.commitRemoval(removed))
+        delivery.clear(removed)
+        assertNull(logs[venueId])
+
+        environment.addTable(venueId)
+        val nextMatchId = Uuid.random()
+        runBlocking {
+            store.update { state ->
+                AuthoritativeStateUpdate(state = state.copy(games = mapOf(venueId to game(openingGeneration = 0L, matchId = nextMatchId))), result = Unit)
+            }
+        }
+        val next = checkNotNull(delivery.capture(tableStateDelivery.capture(venueId), nextMatchId, openingGeneration = 0L))
+        delivery.write(next, roundSerial = 0, entriesByPlayer = entries(1))
+        val newLogId = checkNotNull(logs[venueId]).logId
+        assertTrue(newLogId != oldLogId, "The new match starts its own log")
+
+        assertTrue(runBlocking { tableStateDelivery.sendRemoval(removed) {} })
+        delivery.clear(removed)
+        delivery.write(next, roundSerial = 0, entriesByPlayer = mapOf(playerId to listOf(entry(1L))))
+
+        assertEquals(newLogId, checkNotNull(logs[venueId]).logId)
+        assertEquals(listOf(0L, 0L, 1L), entryPayloads(playerId).map { it.sequence })
+    }
+
     /**
      * 目前的寫入者身分。
      *

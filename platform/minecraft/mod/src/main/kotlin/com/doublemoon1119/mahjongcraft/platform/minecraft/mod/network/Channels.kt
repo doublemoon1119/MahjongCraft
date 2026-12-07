@@ -217,9 +217,12 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
         ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
             val client = Minecraft.getInstance()
 
+            /** 在主執行緒上執行收包連線的工作，連線已切換時丟棄。 */
+            fun onCurrentConnection(work: () -> Unit) = executeForConnection(connection = connection, execute = client::execute, currentConnection = { client.connection }, work = work)
+
             /** 在主執行緒上通知丟棄。連線已切換時不通知。 */
             fun reject(reply: RejectedReply?) {
-                if (onRejected != null) client.execute { if (client.connection === connection) onRejected(reply) }
+                if (onRejected != null) onCurrentConnection { onRejected(reply) }
             }
             if (maxPayloadBytes != null && buf.readableBytes() > maxPayloadBytes + MAX_STRING_PREFIX_BYTES) {
                 reportOversized(buf.readableBytes(), maxPayloadBytes)
@@ -243,8 +246,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
                     return@registerClientReceiver
                 }
             }
-            client.execute {
-                if (client.connection !== connection) return@execute
+            onCurrentConnection {
                 val value = try {
                     json.decodeFromString(serializer, raw)
                 } catch (error: IllegalArgumentException) {
@@ -252,7 +254,7 @@ class S2CChannel<T>(id: String, private val serializer: KSerializer<T>, private 
                     if (onRejected == null) throw error
                     logger.warn("Dropped a message on {} that could not be decoded", channelId, error)
                     onRejected(RejectedReply.parse(raw = raw, format = json))
-                    return@execute
+                    return@onCurrentConnection
                 }
                 handler(connection, value)
             }

@@ -32,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableRemovedPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
@@ -219,20 +218,17 @@ object MahjongChannels {
     /** 本人手牌排列紀錄的一個項目，只送給該手牌的主人。前面一定先有同一份紀錄的 [handOrderReset]。 */
     val handOrderEntry = S2CChannel("hand_order_entry", HandOrderEntryPayloadDto.serializer())
 
-    /** 開始一輪新的視圖同步：客戶端清掉所有桌子的視圖，之後只接受同一輪的視圖。 */
+    /** 開始一輪新的視圖同步：客戶端清掉所有桌子的視圖，之後只接受同一輪的一般視圖；桌子的移除不受輪次限制。 */
     val beginEpoch = S2CChannel("begin_epoch", BeginEpochPayloadDto.serializer())
 
-    /** 整份替換一張桌子的觀察者視圖。 */
+    /** 一張桌子的觀察者視圖：一般更新只在同一輪次套用，整份替換帶來的元件；桌子的這一次登記被移除時送出不帶輪次、不比對輪次的移除。 */
     val observerView = S2CChannel("observer_view", ObserverViewPayloadDto.serializer())
 
-    /** 回覆點擊、離房或被移出房間後的桌子占用狀態，並開啟桌子畫面。 */
+    /** 回覆點擊、離房或被移出房間：以這個位置開啟桌子畫面。桌子內容由觀察者視圖提供。 */
     val tableOccupancy = S2CChannel("table_occupancy", TableOccupancyPayloadDto.serializer())
 
     /** 等待開局的桌子被擋住的擺牌格，送給該房間的成員。格子為空時清除該桌的標示。 */
     val tableSpaceObstruction = S2CChannel("table_space_obstruction", TableSpaceObstructionPayloadDto.serializer())
-
-    /** 桌子確實移除後清除整個桌級狀態，不等同普通快照清除。 */
-    val tableRemoved = S2CChannel("table_removed", TableRemovedPayloadDto.serializer())
 
     /** 回覆自動操作集合更新的權威結果。 */
     val automaticControlUpdateResult = S2CChannel(

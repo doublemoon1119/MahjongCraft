@@ -30,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.H
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableRemovedPayloadDto
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 
@@ -38,12 +37,13 @@ import kotlin.uuid.Uuid
  * [ObserverViewSender] 的 Minecraft 實作。所有方法都只在伺服器主執行緒呼叫，送出前在同一段不中斷的工作中確認連線與來源。
  *
  * - 視圖：[MahjongChannels.observerView]。帶房間或對局內容時先送內容涉及的真人名稱與角色外觀，再送視圖；角色資料與 `source`
- *   不一致時整份不送。只帶自動操作設定時不送名稱與角色外觀。[ObserverBase.Hidden] 不需要來源，一律可送。看不到或空桌的視圖送出後，
- *   讓這張桌子的角色外觀下次重送。
+ *   不一致時整份不送。角色外觀經 [TableStateDelivery.sendRecorded] 送出並記下收件連線，所以只有角色外觀送到、視圖沒送成時，
+ *   桌子移除仍會通知這條連線。只帶自動操作設定時不送名稱與角色外觀。[ObserverBase.Hidden] 不需要來源，一律可送。看不到或空桌的
+ *   視圖送出後，讓這張桌子的角色外觀下次重送。
  * - 決策：[MahjongChannels.observerDecision]。以投影前捕捉的桌子來源送出，並記下收件連線供桌子移除通知使用。
  * - 同步輪次：[MahjongChannels.beginEpoch]。客戶端清掉所有桌子，角色外觀因此全部下次重送。之後由 [HandOrderDelivery.beginEpoch]
  *   送出本人手牌排列。
- * - 物理移除：[MahjongChannels.tableRemoved]，只在原來源已移除時送出。
+ * - 物理移除：[MahjongChannels.observerView] 的 [ObserverBaseDto.Removed]，不帶同步輪次，只在移除已確定時送出。
  *
  * @property serverHolder 目前伺服器。
  * @property tableStateDelivery 桌子來源的有效性與移除交付。
@@ -64,6 +64,15 @@ class ObserverViewPacketSender(
     private val networkRegistries: NetworkDtoRegistries,
     private val handOrders: HandOrderDelivery,
 ) : ObserverViewSender {
+    /**
+     * 每次要送出已確定的桌子移除之前，以桌子 ID 呼叫，供除錯工具在排入之前暫停這次移除；沒有時為 null。
+     *
+     * - 暫停期間這張桌子的失效交付尚未結束，同一張桌子的新內容照常等在移除之後。
+     * - 回呼結束後才重新確認移除仍是同一筆、再送出；回呼拋出的例外讓這次交付失敗，之後照常重試。
+     * - 同時只有一個回呼；設定的一方負責在結束時恢復原本的值。
+     */
+    @Volatile var beforeRemovalSent: (suspend (tableId: Uuid) -> Unit)? = null
+
     override fun beginEpoch(connection: ObserverConnection, epoch: Long): Boolean {
         val player = currentPlayer(connection) ?: return false
         MahjongChannels.beginEpoch.sendTo(player, json, BeginEpochPayloadDto(epoch))
@@ -76,8 +85,9 @@ class ObserverViewPacketSender(
         val player = currentPlayer(connection) ?: return false
         val view = update.view
         val base = view.base
-        if (base != ObserverBase.Hidden && tableStateDelivery.capture(venueId) == null) return false
-        val baseDto = if (update.includesBase) baseDto(player, venueId, base, source) ?: return false else null
+        val ticket = tableStateDelivery.capture(venueId)
+        if (base != ObserverBase.Hidden && ticket == null) return false
+        val baseDto = if (update.includesBase) baseDto(player, connection as MinecraftObserverConnection, ticket, venueId, base, source) ?: return false else null
         val automaticControl = if (update.includesAutomaticControl) {
             view.automaticControl?.let { ObserverAutomaticControlDto.Active(it.toDto()) } ?: ObserverAutomaticControlDto.None
         } else {
@@ -117,13 +127,14 @@ class ObserverViewPacketSender(
 
     override suspend fun invalidateVenue(connections: Set<ObserverConnection>, venueId: Uuid, requestId: Uuid): Boolean {
         val ticket = tableStateDelivery.removalTicket(venueId, requestId) ?: return false
+        beforeRemovalSent?.invoke(venueId)
         return tableStateDelivery.sendRemoval(ticket) {
             val recorded = tableStateDelivery.takeRecordedRecipients(ticket)
             val unsent = (connections + recorded).toMutableSet()
             try {
                 (connections + recorded).forEach { connection ->
                     currentPlayer(connection)?.let { player ->
-                        MahjongChannels.tableRemoved.sendTo(player, json, TableRemovedPayloadDto(venueId.toString()))
+                        MahjongChannels.observerView.sendTo(player, json, ObserverViewPayloadDto(venueId.toString(), epoch = null, base = ObserverBaseDto.Removed, automaticControl = null))
                         characterSnapshots.forget(player, venueId)
                     }
                     unsent -= connection
@@ -141,7 +152,14 @@ class ObserverViewPacketSender(
      *
      * @return 線路內容。角色資料與 [source] 不一致時為 null。
      */
-    private fun baseDto(player: ServerPlayer, venueId: Uuid, base: ObserverBase, source: Any?): ObserverBaseDto? = when (base) {
+    private fun baseDto(
+        player: ServerPlayer,
+        connection: MinecraftObserverConnection,
+        ticket: TableStateTicket?,
+        venueId: Uuid,
+        base: ObserverBase,
+        source: Any?,
+    ): ObserverBaseDto? = when (base) {
         ObserverBase.Hidden -> ObserverBaseDto.Hidden
         ObserverBase.Vacant -> ObserverBaseDto.Vacant
         is ObserverBase.Room -> {
@@ -150,11 +168,11 @@ class ObserverViewPacketSender(
                 player = player,
                 playerIds = room.playerIds.filterNot { it in room.aiPlayerIds } + room.excludedPlayerIds.filterNot { it in room.excludedAiPlayerIds },
             )
-            if (source == null || !characterSnapshots.sendAuthorized(player, venueId, source)) null else ObserverBaseDto.Room(room.toDto(networkRegistries))
+            if (!sendCharacters(player, connection, ticket, venueId, source)) null else ObserverBaseDto.Room(room.toDto(networkRegistries))
         }
         is ObserverBase.Game -> {
             playerIdentities.sendNow(player = player, playerIds = base.game.players.map { it.id }.filterNot { it in base.aiPlayerIds })
-            if (source == null || !characterSnapshots.sendAuthorized(player, venueId, source)) {
+            if (!sendCharacters(player, connection, ticket, venueId, source)) {
                 null
             } else {
                 ObserverBaseDto.Game(
@@ -169,6 +187,24 @@ class ObserverViewPacketSender(
                 )
             }
         }
+    }
+
+    /**
+     * 以這次送出取得的桌子來源送出角色外觀，並記下收件連線。
+     *
+     * @return 角色外觀已送出、內容未變或沒有可送的資料時為 true。來源已失效或角色資料與 [source] 不一致時為 false。
+     */
+    private fun sendCharacters(
+        player: ServerPlayer,
+        connection: MinecraftObserverConnection,
+        ticket: TableStateTicket?,
+        venueId: Uuid,
+        source: Any?,
+    ): Boolean {
+        if (ticket == null || source == null) return false
+        var authorized = false
+        val recorded = tableStateDelivery.sendRecorded(ticket, connection) { authorized = characterSnapshots.sendAuthorized(player, venueId, source) }
+        return recorded && authorized
     }
 
     /** 連線仍是玩家目前的連線時取得玩家。 */

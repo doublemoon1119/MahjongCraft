@@ -91,6 +91,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -428,13 +431,60 @@ class DtoRoundTripTest {
         )
         val payloads = bases.map { base -> ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = base, automaticControl = ObserverAutomaticControlDto.None) } +
             ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = null, automaticControl = automaticControl) +
-            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = ObserverBaseDto.Vacant, automaticControl = null)
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = ObserverBaseDto.Vacant, automaticControl = null) +
+            ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = null, base = ObserverBaseDto.Removed, automaticControl = null)
         payloads.forEach { payload ->
             val encoded = json.encodeToString(ObserverViewPayloadDto.serializer(), payload)
             assertEquals(payload, json.decodeFromString(ObserverViewPayloadDto.serializer(), encoded))
         }
         val epoch = BeginEpochPayloadDto(epoch = 8L)
         assertEquals(epoch, json.decodeFromString(BeginEpochPayloadDto.serializer(), json.encodeToString(BeginEpochPayloadDto.serializer(), epoch)))
+    }
+
+    /** 場地移除不帶同步輪次與自動操作；一般視圖一定帶同步輪次。違反的內容建構與解碼都會被拒絕。 */
+    @Test
+    fun `observer view epochs follow the removed venue contract`() {
+        val venueId = Uuid.random().toString()
+        val removed = json.decodeFromString(
+            deserializer = ObserverViewPayloadDto.serializer(),
+            string = """{"venueId":"$venueId","epoch":null,"base":{"type":"${ObserverBaseDto.Removed.serializer().descriptor.serialName}"},"automaticControl":null}""",
+        )
+
+        assertEquals(ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Removed, automaticControl = null), removed)
+        assertFailsWith<IllegalArgumentException> { ObserverViewPayloadDto(venueId, epoch = 1L, base = ObserverBaseDto.Removed, automaticControl = null) }
+        assertFailsWith<IllegalArgumentException> {
+            ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Removed, automaticControl = ObserverAutomaticControlDto.None)
+        }
+        assertFailsWith<IllegalArgumentException> { ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Vacant, automaticControl = null) }
+        assertFailsWith<IllegalArgumentException> { ObserverViewPayloadDto(venueId, epoch = null, base = null, automaticControl = ObserverAutomaticControlDto.None) }
+        assertFailsWith<IllegalArgumentException> {
+            json.decodeFromString(ObserverViewPayloadDto.serializer(), """{"venueId":"$venueId","epoch":null,"base":null,"automaticControl":null}""")
+        }
+    }
+
+    /** 送出的場地移除明確寫出值為 `null` 的同步輪次；缺少輪次欄位或輪次與自動操作組合不合法的內容解碼時都被拒絕。 */
+    @Test
+    fun `observer view epoch is always written and required on decode`() {
+        val venueId = Uuid.random().toString()
+        val removedType = ObserverBaseDto.Removed.serializer().descriptor.serialName
+        val vacantType = ObserverBaseDto.Vacant.serializer().descriptor.serialName
+        val encoded = json.encodeToString(
+            serializer = ObserverViewPayloadDto.serializer(),
+            value = ObserverViewPayloadDto(venueId, epoch = null, base = ObserverBaseDto.Removed, automaticControl = null),
+        )
+
+        val fields = Json.parseToJsonElement(encoded).jsonObject
+        assertEquals(JsonNull, fields["epoch"])
+        assertEquals(JsonNull, fields["automaticControl"])
+        listOf(
+            """{"venueId":"$venueId","base":{"type":"$removedType"},"automaticControl":null}""",
+            """{"venueId":"$venueId","base":{"type":"$vacantType"},"automaticControl":null}""",
+            """{"venueId":"$venueId","epoch":3,"base":{"type":"$removedType"},"automaticControl":null}""",
+            """{"venueId":"$venueId","epoch":null,"base":{"type":"$removedType"},"automaticControl":{"type":"${ObserverAutomaticControlDto.None.serializer().descriptor.serialName}"}}""",
+            """{"venueId":"$venueId","epoch":null,"base":{"type":"$vacantType"},"automaticControl":null}""",
+        ).forEach { string ->
+            assertFailsWith<IllegalArgumentException>(message = string) { json.decodeFromString(ObserverViewPayloadDto.serializer(), string) }
+        }
     }
 
     @Test

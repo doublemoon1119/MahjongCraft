@@ -184,6 +184,34 @@ class DecisionSubmissionTrackerTest {
         assertTrue(tracker.isPending("decision"))
     }
 
+    /**
+     * 同一張桌子被移除、換成新對局：舊對局的提交在新對局第一個決策之後的第一次 tick 被清掉，新對局的提交送出後，舊對局遲到的
+     * 任何回覆都不解鎖、也不改變新提交的等待狀態。
+     */
+    @Test
+    fun `test a late acknowledgement from the removed match does not touch the new match submission`() {
+        assertTrue(tracker.begin("game", "old-match-decision", "old-submission"))
+
+        tracker.applyAuthoritativeDecision("new-match-decision", updateSequence)
+        assertFalse(tracker.isPending())
+        assertTrue(tracker.begin("game", "new-match-decision", "new-submission"))
+
+        PlayerDecisionSubmissionResultKindDto.entries.forEach { result ->
+            assertEquals(
+                expected = AcknowledgementEffect.IGNORED,
+                actual = tracker.acknowledge(ack(result, decisionKey = "old-match-decision", submissionId = "old-submission")),
+            )
+        }
+        assertTrue(tracker.isPending("new-match-decision"))
+        assertEquals(
+            expected = AcknowledgementEffect.UNLOCKED,
+            actual = tracker.acknowledge(
+                result = ack(PlayerDecisionSubmissionResultKindDto.REJECTED, decisionKey = "new-match-decision", submissionId = "new-submission"),
+            ),
+            message = "The new submission still pairs with its own reply",
+        )
+    }
+
     /** 單人遊戲暫停期間時鐘不前進，等再久也不會因逾時解除鎖定或提示重新同步。 */
     @Test
     fun `test pausing the game never times out a submission`() {

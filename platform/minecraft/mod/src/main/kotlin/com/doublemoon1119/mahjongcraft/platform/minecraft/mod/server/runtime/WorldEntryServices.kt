@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverViewReplicationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
@@ -89,6 +90,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property gamePresentationPublisher 對局呈現。
  * @property presentationBusyTracker 牌桌呈現是否忙碌。
  * @property observerReplication 觀察者視圖同步。
+ * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
  * @property dataStatus 麻將資料的可用狀態。
  * @property authoritativeStore 權威狀態。
@@ -151,6 +153,7 @@ class WorldEntryServices internal constructor(
     val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
     val presentationBusyTracker: TablePresentationBusyTracker,
     val observerReplication: ObserverViewReplicationService,
+    val observerViewSender: ObserverViewPacketSender,
     val committedFactsDispatcher: CommittedFactsDispatcher,
     val dataStatus: MahjongDataStatus,
     val authoritativeStore: AuthoritativeStateStore,

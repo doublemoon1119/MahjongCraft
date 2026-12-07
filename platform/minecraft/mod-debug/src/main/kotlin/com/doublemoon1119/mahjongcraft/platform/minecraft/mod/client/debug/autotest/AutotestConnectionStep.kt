@@ -9,9 +9,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
@@ -220,7 +220,7 @@ internal object AutotestConnectionStep : AutotestStep {
         if (!context.check("Leaving as the only player dissolves the room", dissolved)) return
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
         val opened = context.waitUntil(SYNC_TIMEOUT) {
-            (client.screen as? RoomScreen)?.tableId == tableId && states.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.VACANT
+            (client.screen as? RoomScreen)?.tableId == tableId && states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.VACANT
         }
         if (!context.check("Right-clicking the empty table opens its room screen", opened)) return
         val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS

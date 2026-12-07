@@ -62,7 +62,7 @@ internal fun ClientMahjongStateStore.applyGameView(
     snapshot: TableStateSnapshot,
     revision: Long,
     registries: NetworkDtoRegistries,
-    aiPlayerIds: Set<Uuid> = emptySet(),
+    aiPlayerIds: List<Uuid> = emptyList(),
     handReadinessAnalysis: HandReadinessAnalysisDto? = null,
     matchId: Uuid = TEST_MATCH_ID,
     openingGeneration: Long = 0L,

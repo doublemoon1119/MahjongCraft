@@ -160,6 +160,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableRemovalNotifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceCellScanner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDeliveryEnvironment
@@ -366,6 +368,7 @@ val modServerModule = module {
         scoped<TableLifecycleService>()
         scoped<TableLocationValidationService>()
         scoped<TablePropRefreshScheduler>()
+        scoped<TableSpaceCellScanner> { TableSpaceObstructionScanner }
         scoped<TableSpaceObstructionService>()
         scoped<TablePresentationCleaner>()
         scoped {

@@ -6,10 +6,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEdi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.core.Direction
@@ -79,7 +79,7 @@ internal object AutotestTableStep : AutotestStep {
 
         if (!context.check("The room screen is still open before starting", (client.screen as? RoomScreen)?.tableId == tableId)) return
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Start(venueId))
-        val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.GAME }
+        val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
         if (!context.check("Started a game", started)) return
         if (!context.check("Starting the game closes the seated player's room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen !is RoomScreen })) return
         if (!context.check("The deal finishes", context.ensureGameRunning())) return

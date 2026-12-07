@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseColumn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcasePosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseRaise
@@ -33,7 +34,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.hasR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
@@ -439,7 +439,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             if (!context.check("Added AI player $index", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 })) return false
         }
         if (startWithFixedSeat(site, tableId, checkNotNull(states.roomSnapshot(tableId)).playerIds) == null) return false
-        val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.GAME }
+        val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
         if (!context.check("Started a game", started)) return false
         client.setScreen(null)
         if (!context.check("The deal finishes", context.ensureGameRunning { restartWithFixedSeat(it) })) return false

@@ -468,6 +468,85 @@ class ObserverViewReplicatorTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a new epoch during an invalidation delivery still holds the venue's view and reply`() = runTest {
+        store.putRoom(venueId, testRoom(venueId, hostId))
+        val connection = initialized(hostId)
+        store.putRoom(venueId, null)
+        val gate = CompletableDeferred<Unit>()
+        sender.onNextInvalidation = { gate.await() }
+        replicator.requestVenueInvalidation(venueId, capturedConnections = setOf(connection), requestId = Uuid.random(), isStillValid = { true }, qualifiedConnections = { emptySet() })
+        val delivering = launch { replicator.replicate() }
+        runCurrent()
+        val sentBefore = sender.sent.count { it.venueId == venueId }
+        val epochsBefore = sender.epochs.size
+        val otherVenueId = Uuid.random()
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                rooms = mapOf(
+                    venueId to testRoom(venueId, hostId),
+                    otherVenueId to testRoom(otherVenueId, hostId),
+                ),
+            ),
+        )
+        val replies = mutableListOf<Uuid>()
+        replicator.requestInteraction(connection, venueId, testReply { _, _, _ -> ObserverInteractionReply.Result.DELIVERED.also { replies += venueId } })
+
+        replicator.replicate()
+
+        assertTrue(sender.epochs.size > epochsBefore, "The connection starts a new epoch")
+        assertIs<ObserverBase.Room>(lastView(connection, otherVenueId)?.base, "Another venue syncs in the new epoch")
+        assertEquals(sentBefore, sender.sent.count { it.venueId == venueId }, "The removed venue gets no view in the new epoch")
+        assertEquals(emptyList(), replies, "The removed venue gets no interaction reply")
+
+        gate.complete(Unit)
+        delivering.join()
+        replicator.replicate()
+
+        assertIs<ObserverBase.Room>(lastView(connection)?.base, "The replacement syncs after the delivery")
+        assertEquals(listOf(venueId), replies)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an equal vacant replacement is sent again after the removal with its fresh reply and not the stale one`() = runTest {
+        val passer = initialized(passerId)
+        audience.interact(venueId, passerId)
+        replicator.replicate()
+        assertEquals(ObserverBase.Vacant, lastView(passer)?.base)
+        var oldQualified = true
+        val replies = mutableListOf<String>()
+        val viewsAtReply = mutableListOf<Int>()
+        val gate = CompletableDeferred<Unit>()
+        sender.onNextInvalidation = { gate.await() }
+        replicator.requestVenueInvalidation(venueId, capturedConnections = setOf(passer), requestId = Uuid.random(), isStillValid = { true }, qualifiedConnections = { emptySet() })
+        replicator.requestInteraction(passer, venueId, testReply(isStillWanted = { oldQualified }) { _, _, _ -> ObserverInteractionReply.Result.DELIVERED.also { replies += "old" } })
+        val delivering = launch { replicator.replicate() }
+        runCurrent()
+        oldQualified = false
+        replicator.requestInteraction(
+            connection = passer,
+            venueId = venueId,
+            reply = testReply { _, _, _ ->
+                viewsAtReply += sender.sent.count { it.connection === passer && it.venueId == venueId }
+                ObserverInteractionReply.Result.DELIVERED.also { replies += "fresh" }
+            },
+        )
+        replicator.replicate()
+        val viewsBeforeRelease = sender.sent.count { it.connection === passer && it.venueId == venueId }
+        assertEquals(emptyList(), replies, "No reply is sent while the removal is held")
+
+        gate.complete(Unit)
+        delivering.join()
+        replicator.replicate()
+
+        val viewsAfter = sender.sent.filter { it.connection === passer && it.venueId == venueId }.drop(viewsBeforeRelease)
+        assertEquals(listOf<ObserverBase?>(ObserverBase.Vacant), viewsAfter.map { it.view.base }, "The equal vacant view is sent again after the removal")
+        assertEquals(listOf("fresh"), replies, "The stale reply is dropped and the fresh one is sent")
+        assertEquals(listOf(viewsBeforeRelease + 1), viewsAtReply, "The fresh reply follows the vacant view")
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun `a finished invalidation keeps a newer request for the same venue`() = runTest {
         store.putRoom(venueId, testRoom(venueId, hostId))
         val connection = initialized(hostId)

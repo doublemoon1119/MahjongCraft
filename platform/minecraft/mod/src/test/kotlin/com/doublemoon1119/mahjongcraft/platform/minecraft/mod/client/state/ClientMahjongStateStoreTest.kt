@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
@@ -21,12 +23,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -44,8 +47,9 @@ class ClientMahjongStateStoreTest {
     fun `a game view for table B does not touch table A's occupancy`() {
         val store = syncedStore()
         val tableAId = Uuid.random()
-        val occupancyA = occupancy(tableAId, TableOccupancyDto.ROOM)
-        store.apply(occupancyA)
+        store.apply(occupancy(tableAId))
+        store.applyRoomView(roomSnapshot(tableAId, isInRoom = true), registries)
+        val occupancyA = assertNotNull(store.tableOccupancy(tableAId))
         val snapshotB = gameSnapshot(Uuid.random())
 
         assertTrue(store.applyGameView(snapshotB, revision = 1L, registries = registries))
@@ -111,7 +115,7 @@ class ClientMahjongStateStoreTest {
         val game = gameSnapshot(Uuid.random())
         store.applyRoomView(room, registries)
         store.applyGameView(game, revision = 1L, registries = registries)
-        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        store.apply(occupancy(room.id))
         val roomGeneration = store.accessGeneration(room.id)
         val gameGeneration = store.accessGeneration(game.id)
 
@@ -130,7 +134,7 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val room = roomSnapshot(Uuid.random(), isInRoom = false)
         store.applyRoomView(room, registries)
-        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        store.apply(occupancy(room.id))
         val generation = store.accessGeneration(room.id)
 
         assertTrue(store.applyView(room.id, ObserverBaseDto.Hidden))
@@ -150,7 +154,7 @@ class ClientMahjongStateStoreTest {
         val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
             .copy(publicTileEvidenceIds = setOf(tile.id))
             .toSnapshot(visibleHandPlayerIds = setOf(player.id))
-        store.apply(occupancy(tableId, TableOccupancyDto.GAME))
+        store.apply(occupancy(tableId))
         store.applyGameView(snapshot, revision = 1L, registries = registries)
         val generation = store.accessGeneration(tableId)
 
@@ -171,7 +175,7 @@ class ClientMahjongStateStoreTest {
         val snapshot = FakeTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
 
-        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = setOf(ai.id))
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(ai.id))
         assertEquals(setOf(ai.id), store.gameAiPlayerIds(snapshot.id))
 
         store.applyGameView(snapshot, revision = 1L, registries = registries)
@@ -203,23 +207,161 @@ class ClientMahjongStateStoreTest {
         assertEquals(seatedTableId, store.findTableWhereSeated(localPlayerId))
     }
 
-    /** 視圖只更新已保存的占用，不會自行建立占用；占用只由占用回覆建立。 */
+    /** 沒有開啟回覆的桌子只保存視圖內容，不提供占用。 */
     @Test
-    fun `views update an existing occupancy but never create one`() {
+    fun `a view without an open reply has no occupancy`() {
         val store = syncedStore()
-        val withOccupancy = roomSnapshot(Uuid.random(), isInRoom = true)
-        val withoutOccupancy = roomSnapshot(Uuid.random(), isInRoom = true)
-        store.apply(occupancy(withOccupancy.id, TableOccupancyDto.VACANT))
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
 
-        store.applyRoomView(withOccupancy, registries)
-        store.applyRoomView(withoutOccupancy, registries)
+        store.applyRoomView(room, registries)
 
-        assertEquals(TableOccupancyDto.ROOM, store.tableOccupancy(withOccupancy.id)?.occupancy)
-        assertNull(store.tableOccupancy(withoutOccupancy.id))
-        assertEquals(withoutOccupancy, store.roomSnapshot(withoutOccupancy.id))
+        assertNull(store.tableOccupancy(room.id))
+        assertEquals(room, store.roomSnapshot(room.id))
     }
 
-    /** 對局視圖把占用改成對局中，並帶入在場玩家、AI 與這一場的設定。 */
+    /** 開啟回覆比內容先到時先記為待開啟，第一份內容套用後才取出一次，並提供占用。 */
+    @Test
+    fun `an open reply before any content waits for the first content`() {
+        val store = syncedStore()
+        val room = roomSnapshot(Uuid.random(), isInRoom = true)
+
+        assertFalse(store.apply(occupancy(room.id)))
+        assertNull(store.tableOccupancy(room.id))
+        assertFalse(store.takePendingOpen(room.id))
+
+        store.applyRoomView(room, registries)
+
+        assertTrue(store.takePendingOpen(room.id))
+        assertFalse(store.takePendingOpen(room.id))
+        val table = assertNotNull(store.tableOccupancy(room.id))
+        assertEquals(ClientTableOccupancyKind.ROOM, table.kind)
+        assertEquals(TABLE_LOCATION, table.location)
+    }
+
+    /** 已有內容時開啟回覆要求立即開啟，不留下待開啟。 */
+    @Test
+    fun `an open reply after content opens immediately`() {
+        val store = syncedStore()
+        store.applyView(TABLE_ID, ObserverBaseDto.Vacant)
+
+        assertTrue(store.apply(occupancy(TABLE_ID)))
+
+        assertFalse(store.takePendingOpen(TABLE_ID))
+        assertEquals(ClientTableOccupancyKind.VACANT, store.tableOccupancy(TABLE_ID)?.kind)
+    }
+
+    /** 桌子 ID 或維度無效的開啟回覆不留下任何狀態。 */
+    @Test
+    fun `an invalid open reply is ignored`() {
+        val store = syncedStore()
+        store.applyView(TABLE_ID, ObserverBaseDto.Vacant)
+
+        assertFalse(store.apply(occupancy(TABLE_ID).copy(tableId = "not-a-uuid")))
+        assertFalse(store.apply(occupancy(TABLE_ID).copy(dimensionId = "Not A Dimension")))
+
+        assertNull(store.tableOccupancy(TABLE_ID))
+    }
+
+    /** 新的同步輪次清掉待開啟；之後的內容不會開啟舊回覆要求的畫面。 */
+    @Test
+    fun `a new epoch drops a pending open`() {
+        val store = syncedStore()
+        store.apply(occupancy(TABLE_ID))
+
+        store.beginEpoch(TEST_EPOCH + 1)
+        store.applyView(TABLE_ID, ObserverBaseDto.Vacant)
+
+        assertFalse(store.takePendingOpen(TABLE_ID))
+        assertNull(store.tableOccupancy(TABLE_ID))
+    }
+
+    /** 看不到的視圖移除開啟位置，之後重新看見也要等新的開啟回覆。 */
+    @Test
+    fun `a hidden view drops the open location`() {
+        val store = syncedStore()
+        store.apply(occupancy(TABLE_ID))
+        store.applyView(TABLE_ID, ObserverBaseDto.Vacant)
+
+        store.applyView(TABLE_ID, ObserverBaseDto.Hidden)
+        store.applyView(TABLE_ID, ObserverBaseDto.Vacant)
+
+        assertNull(store.tableOccupancy(TABLE_ID))
+    }
+
+    /** 場地移除不屬於一般視圖，不得經由視圖套用。 */
+    @Test
+    fun `a removed venue is rejected as an ordinary view`() {
+        val store = syncedStore()
+
+        assertFailsWith<IllegalArgumentException> {
+            store.apply(ObserverViewPayloadDto(TABLE_ID.toString(), epoch = null, base = ObserverBaseDto.Removed, automaticControl = null))
+        }
+    }
+
+    /** AI 玩家依視圖順序保存，重複的只留第一次出現的位置。 */
+    @Test
+    fun `ai players keep their view order without duplicates`() {
+        val store = syncedStore()
+        val first = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
+        val second = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
+        val snapshot = FakeTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+        store.apply(occupancy(snapshot.id))
+
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(second.id, first.id, second.id))
+
+        assertEquals(listOf(second.id, first.id), store.tableOccupancy(snapshot.id)?.gameAiPlayerIds)
+    }
+
+    /** 內容相同的對局視圖重新套用後占用仍相等；AI 順序改變時不相等，畫面才會重建。 */
+    @Test
+    fun `occupancy equality follows the game content`() {
+        val store = syncedStore()
+        val first = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
+        val second = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
+        val snapshot = FakeTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+        store.apply(occupancy(snapshot.id))
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(first.id, second.id))
+        val before = store.tableOccupancy(snapshot.id)
+
+        store.applyGameView(snapshot, revision = 2L, registries = registries, aiPlayerIds = listOf(first.id, second.id))
+        assertEquals(before, store.tableOccupancy(snapshot.id))
+
+        store.applyGameView(snapshot, revision = 3L, registries = registries, aiPlayerIds = listOf(second.id, first.id))
+        assertNotEquals(before, store.tableOccupancy(snapshot.id))
+    }
+
+    /** 對局中的桌子只換了玩家名單，或只換了這一場的設定時，占用都不相等，畫面才會重建。 */
+    @Test
+    fun `occupancy differs when only the roster or only the config changes`() {
+        val store = syncedStore()
+        val first = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
+        val second = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
+        val third = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
+        val snapshot = FakeTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+        val otherRoster = FakeTableStateFactory.create(id = snapshot.id, players = listOf(first, third), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+        val otherConfig = GameConfig(RiichiRuleConfig(), GameFlowConfig(spectatingPolicy = SpectatingPolicy.DISABLED))
+        store.apply(occupancy(snapshot.id))
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(first.id))
+        val before = assertNotNull(store.tableOccupancy(snapshot.id))
+
+        store.applyGameView(otherRoster, revision = 2L, registries = registries, aiPlayerIds = listOf(first.id))
+        val rosterChanged = assertNotNull(store.tableOccupancy(snapshot.id))
+        store.applyGameView(snapshot, revision = 3L, registries = registries, aiPlayerIds = listOf(first.id), config = otherConfig)
+        val configChanged = assertNotNull(store.tableOccupancy(snapshot.id))
+
+        assertEquals(ClientTableOccupancyKind.GAME, rosterChanged.kind)
+        assertEquals(ClientTableOccupancyKind.GAME, configChanged.kind)
+        assertNotEquals(before, rosterChanged)
+        assertNotEquals(before, configChanged)
+        assertEquals(before.copy(gamePlayerIds = listOf(first.id, third.id)), rosterChanged)
+        assertEquals(before, configChanged.copy(gameConfig = before.gameConfig))
+    }
+
+    /** 對局視圖把占用改成對局中，並帶入玩家順序、AI 與這一場的設定。 */
     @Test
     fun `a game view marks the occupancy as playing with its roster and config`() {
         val store = syncedStore()
@@ -227,25 +369,25 @@ class ClientMahjongStateStoreTest {
         val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
         val snapshot = FakeTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
-        store.apply(occupancy(snapshot.id, TableOccupancyDto.ROOM))
+        store.apply(occupancy(snapshot.id))
         store.applyRoomView(roomSnapshot(snapshot.id, isInRoom = true), registries)
 
-        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = setOf(ai.id))
+        store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(ai.id))
 
         val table = assertNotNull(store.tableOccupancy(snapshot.id))
-        assertEquals(TableOccupancyDto.GAME, table.occupancy)
-        assertEquals(listOf(human.id.toString(), ai.id.toString()), table.playingPlayerIds)
-        assertEquals(listOf(ai.id.toString()), table.playingAiPlayerIds)
-        assertNotNull(table.playingGameConfig)
+        assertEquals(ClientTableOccupancyKind.GAME, table.kind)
+        assertEquals(listOf(human.id, ai.id), table.gamePlayerIds)
+        assertEquals(listOf(ai.id), table.gameAiPlayerIds)
+        assertNotNull(table.gameConfig)
         assertNull(store.roomSnapshot(snapshot.id))
     }
 
-    /** 房間視圖取代同桌的舊對局，占用改回房間並清掉對局中的欄位。 */
+    /** 房間視圖取代同桌的舊對局，占用改回房間並清掉對局欄位。 */
     @Test
     fun `a room view replaces the old game`() {
         val store = syncedStore()
         val game = gameSnapshot(Uuid.random())
-        store.apply(occupancy(game.id, TableOccupancyDto.GAME))
+        store.apply(occupancy(game.id))
         store.applyGameView(game, revision = 1L, registries = registries, handReadinessAnalysis = analysisA)
         val room = roomSnapshot(game.id, isInRoom = true)
 
@@ -256,36 +398,37 @@ class ClientMahjongStateStoreTest {
         assertNull(store.handReadinessAnalysis(game.id))
         assertNull(store.matchId(game.id))
         val table = assertNotNull(store.tableOccupancy(game.id))
-        assertEquals(TableOccupancyDto.ROOM, table.occupancy)
-        assertEquals(emptyList(), table.playingPlayerIds)
-        assertNull(table.playingGameConfig)
+        assertEquals(ClientTableOccupancyKind.ROOM, table.kind)
+        assertEquals(emptyList(), table.gamePlayerIds)
+        assertEquals(emptyList(), table.gameAiPlayerIds)
+        assertNull(table.gameConfig)
     }
 
-    /** 空桌視圖清掉房間與對局，已保存的占用改為空桌。 */
+    /** 空桌視圖清掉房間與對局，占用改為空桌。 */
     @Test
     fun `a vacant view clears the room and marks the occupancy vacant`() {
         val store = syncedStore()
         val room = roomSnapshot(Uuid.random(), isInRoom = true)
-        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        store.apply(occupancy(room.id))
         store.applyRoomView(room, registries)
 
         store.applyView(room.id, ObserverBaseDto.Vacant)
 
         assertNull(store.roomSnapshot(room.id))
-        assertEquals(TableOccupancyDto.VACANT, store.tableOccupancy(room.id)?.occupancy)
+        assertEquals(ClientTableOccupancyKind.VACANT, store.tableOccupancy(room.id)?.kind)
     }
 
-    /** 占用回覆只更新占用，不改動視圖保存的房間內容。 */
+    /** 開啟回覆只記下位置，不改動視圖保存的房間內容。 */
     @Test
     fun `an occupancy reply keeps the room content from the view`() {
         val store = syncedStore()
         val room = roomSnapshot(Uuid.random(), isInRoom = false)
         store.applyRoomView(room, registries)
 
-        store.apply(occupancy(room.id, TableOccupancyDto.ROOM))
+        store.apply(occupancy(room.id))
 
         assertEquals(room, store.roomSnapshot(room.id))
-        assertEquals(TableOccupancyDto.ROOM, store.tableOccupancy(room.id)?.occupancy)
+        assertEquals(ClientTableOccupancyKind.ROOM, store.tableOccupancy(room.id)?.kind)
     }
 
     /** 對局視圖記下場次；回到房間後清除。 */
@@ -401,22 +544,17 @@ class ClientMahjongStateStoreTest {
     private fun syncedStore() = ClientMahjongStateStore(registries).apply { beginEpoch(TEST_EPOCH) }
 
     /**
-     * 建立不帶位置的占用回覆。
+     * 建立位於 [TABLE_LOCATION] 的開啟回覆。
      *
      * @param tableId 桌子。
-     * @param occupancy 占用狀態。
-     * @return 占用回覆。
+     * @return 開啟回覆。
      */
-    private fun occupancy(tableId: Uuid, occupancy: TableOccupancyDto) = TableOccupancyPayloadDto(
+    private fun occupancy(tableId: Uuid) = TableOccupancyPayloadDto(
         tableId = tableId.toString(),
-        occupancy = occupancy,
-        playingPlayerIds = emptyList(),
-        playingAiPlayerIds = emptyList(),
-        playingGameConfig = null,
-        dimensionId = null,
-        tableX = null,
-        tableY = null,
-        tableZ = null,
+        dimensionId = TABLE_LOCATION.dimensionId,
+        tableX = TABLE_LOCATION.x,
+        tableY = TABLE_LOCATION.y,
+        tableZ = TABLE_LOCATION.z,
     )
 
     /**
@@ -482,5 +620,13 @@ class ClientMahjongStateStoreTest {
             tileWall = draw.wall,
             turnPhase = TurnPhase.AwaitingAction,
         ).toSnapshot(visibleHandPlayerIds = setOf(player.id))
+    }
+
+    private companion object {
+        /** 測試用的桌子。 */
+        val TABLE_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-0000000000a1")
+
+        /** 開啟回覆帶來的桌子位置。 */
+        val TABLE_LOCATION = TableLocation("minecraft:overworld", 1, 64, 2)
     }
 }

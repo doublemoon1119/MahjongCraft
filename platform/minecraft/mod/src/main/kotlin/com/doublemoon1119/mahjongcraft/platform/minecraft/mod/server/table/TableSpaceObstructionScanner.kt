@@ -8,7 +8,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 
 /** 讀取世界中擺牌層的方塊，找出擋住擺牌的格子。 */
-internal object TableSpaceObstructionScanner {
+internal object TableSpaceObstructionScanner : TableSpaceCellScanner {
     /** 方塊座標換算 chunk 座標的位移量。 */
     private const val CHUNK_SHIFT: Int = 4
 
@@ -19,7 +19,7 @@ internal object TableSpaceObstructionScanner {
      * @param controllerPos 控制方塊位置。
      * @return 擋住的格子，依 [MahjongTableSpace.playSpaceHorizontalOffsets] 的順序。擺牌層有區塊未載入時為 null。
      */
-    fun obstructedCells(
+    override fun obstructedCells(
         world: ServerLevel,
         controllerPos: BlockPos,
     ): List<BlockPos>? {

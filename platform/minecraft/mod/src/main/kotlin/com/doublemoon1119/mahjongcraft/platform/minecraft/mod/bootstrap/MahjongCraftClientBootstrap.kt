@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -81,6 +79,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomSc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoomForTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableScreens
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableViewReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
@@ -313,16 +313,50 @@ class MahjongCraftClientBootstrap(
             decisionHudController.clear()
             handTileLayoutController.beginEpoch()
         }
-        MahjongChannels.observerView.registerClientReceiver(json) { payload ->
-            if (!stateStore.apply(payload)) return@registerClientReceiver
-            val tableId = parseCanonicalUuid(payload.venueId)
-            if (payload.base == ObserverBaseDto.Hidden || payload.base == ObserverBaseDto.Vacant) characterState.remove(tableId)
-            when (val automaticControl = payload.automaticControl) {
-                null -> Unit
-                ObserverAutomaticControlDto.None -> automaticControlUpdateCoordinator.clearTable(tableId)
-                is ObserverAutomaticControlDto.Active -> automaticControlUpdateCoordinator.applyViewSnapshot(automaticControl.snapshot)
+        val tableScreens = object : ClientTableScreens {
+            override fun openRoom(tableId: Uuid) {
+                val client = Minecraft.getInstance()
+                if (isShowingRoom(client.screen)) return
+                client.setScreen(
+                    RoomScreen(
+                        stateStore = stateStore,
+                        characters = characterState,
+                        displayNames = koin.get(),
+                        clock = koin.get<PauseAwareClientMonotonicClock>(),
+                        tableId = tableId,
+                        configPresentations = configPresentations,
+                        configResolver = configResolver,
+                        ruleNames = ruleNames,
+                        portraitRenderer = portraitRenderer,
+                        aiStrategies = aiStrategies,
+                        aiStrategyNames = aiStrategyNames,
+                        appearanceSources = appearanceSources,
+                        indicatorTextResolver = indicatorTextResolver,
+                        json = json,
+                        networkRegistries = networkRegistries,
+                        profileResolver = profileResolver,
+                        ruleCatalogue = ruleCatalogueController,
+                        tableSpaceObstructions = tableSpaceObstructions,
+                    ),
+                )
+            }
+
+            override fun closeFor(tableId: Uuid) {
+                val client = Minecraft.getInstance()
+                if (isShowingRoomForTable(client.screen, tableId)) client.setScreen(null)
             }
         }
+        val tableViews = ClientTableViewReceiver(
+            stateStore = stateStore,
+            characters = characterState,
+            obstructions = tableSpaceObstructions,
+            tileAppearances = tileAppearanceResolver,
+            automaticControl = automaticControlUpdateCoordinator,
+            decisionTimers = decisionTimerStore,
+            decisionPrompts = decisionPromptStore,
+            screens = tableScreens,
+        )
+        MahjongChannels.observerView.registerClientReceiver(json, tableViews::receive)
         MahjongChannels.observerDecision.registerClientReceiver(json) { payload ->
             if (payload.epoch != stateStore.currentEpoch) return@registerClientReceiver
             val tableId = parseCanonicalUuid(payload.venueId)
@@ -360,49 +394,8 @@ class MahjongCraftClientBootstrap(
             )
             player.sendSystemMessage(message)
         }
-        MahjongChannels.tableOccupancy.registerClientReceiver(json) { payload ->
-            stateStore.apply(payload)
-            val client = Minecraft.getInstance()
-            if (!isShowingRoom(client.screen)) {
-                client.setScreen(
-                    RoomScreen(
-                        stateStore = stateStore,
-                        characters = characterState,
-                        displayNames = koin.get(),
-                        clock = koin.get<PauseAwareClientMonotonicClock>(),
-                        tableId = parseCanonicalUuid(payload.tableId),
-                        configPresentations = configPresentations,
-                        configResolver = configResolver,
-                        ruleNames = ruleNames,
-                        portraitRenderer = portraitRenderer,
-                        aiStrategies = aiStrategies,
-                        aiStrategyNames = aiStrategyNames,
-                        appearanceSources = appearanceSources,
-                        indicatorTextResolver = indicatorTextResolver,
-                        json = json,
-                        networkRegistries = networkRegistries,
-                        profileResolver = profileResolver,
-                        ruleCatalogue = ruleCatalogueController,
-                        tableSpaceObstructions = tableSpaceObstructions,
-                    ),
-                )
-            }
-        }
+        MahjongChannels.tableOccupancy.registerClientReceiver(json, tableViews::receive)
         MahjongChannels.tableSpaceObstruction.registerClientReceiver(json, tableSpaceObstructions::apply)
-        MahjongChannels.tableRemoved.registerClientReceiver(json) { payload ->
-            characterState.remove(parseCanonicalUuid(payload.tableId))
-            val tableId = parseCanonicalUuid(payload.tableId)
-            stateStore.removeTable(tableId)
-            tableSpaceObstructions.clearTable(tableId)
-            tileAppearanceResolver.clear(tableId)
-            automaticControlUpdateCoordinator.clearTable(tableId)
-            decisionTimerStore.stop(tableId)
-            decisionPromptStore.stop(tableId)
-            val client = Minecraft.getInstance()
-            if (isShowingRoomForTable(client.screen, tableId)) {
-                client.setScreen(null)
-            }
-        }
         MahjongChannels.handOrderReset.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
         MahjongChannels.handOrderEntry.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
         MahjongChannels.automaticControlResyncReply.registerClientReceiver(json) { reply ->

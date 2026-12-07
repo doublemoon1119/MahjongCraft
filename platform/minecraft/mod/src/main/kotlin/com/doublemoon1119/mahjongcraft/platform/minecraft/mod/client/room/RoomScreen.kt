@@ -35,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.Offl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -43,7 +44,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoEntry
 import com.mojang.authlib.GameProfile
@@ -249,10 +249,10 @@ class RoomScreen(
     private fun initRoomPage() {
         val table = stateStore.tableOccupancy(tableId) ?: return
         val room = stateStore.roomSnapshot(tableId)
-        when (table.occupancy) {
-            TableOccupancyDto.VACANT -> addFooterActions(listOf(ActionButton(MinecraftRoomScreenKeys.CREATE, RoomActionDto.Create(table.tableId), true)))
-            TableOccupancyDto.GAME -> addFooterActions(emptyList())
-            TableOccupancyDto.ROOM -> {
+        when (table.kind) {
+            ClientTableOccupancyKind.VACANT -> addFooterActions(listOf(ActionButton(MinecraftRoomScreenKeys.CREATE, RoomActionDto.Create(table.tableId.toString()), true)))
+            ClientTableOccupancyKind.GAME -> addFooterActions(emptyList())
+            ClientTableOccupancyKind.ROOM -> {
                 if (room == null) return
                 val actions = mutableListOf<ActionButton>()
 
@@ -272,27 +272,27 @@ class RoomScreen(
                     tooltipKey: String? = null,
                 ) = actions.add(ActionButton(key, action, active, tooltipKey))
                 if (!room.isInRoom) {
-                    button(MinecraftRoomScreenKeys.JOIN, RoomActionDto.Join(table.tableId), room.playerIds.size < room.gameConfig.ruleConfig.maxPlayers)
+                    button(MinecraftRoomScreenKeys.JOIN, RoomActionDto.Join(table.tableId.toString()), room.playerIds.size < room.gameConfig.ruleConfig.maxPlayers)
                 } else if (room.isHost) {
-                    button(MinecraftRoomScreenKeys.ADD_AI, RoomActionDto.AddAi(table.tableId), room.playerIds.size < room.gameConfig.ruleConfig.maxPlayers)
+                    button(MinecraftRoomScreenKeys.ADD_AI, RoomActionDto.AddAi(table.tableId.toString()), room.playerIds.size < room.gameConfig.ruleConfig.maxPlayers)
                     val spaceObstructed = tableSpaceObstructions.isObstructed(tableId)
                     button(
                         key = MinecraftRoomScreenKeys.START,
-                        action = RoomActionDto.Start(table.tableId),
+                        action = RoomActionDto.Start(table.tableId.toString()),
                         active = room.canStart && !spaceObstructed,
                         tooltipKey = MinecraftRoomScreenKeys.START_BLOCKED_TABLE_SPACE.takeIf { spaceObstructed },
                     )
-                    button(MinecraftRoomScreenKeys.DISBAND, RoomActionDto.Disband(table.tableId))
+                    button(MinecraftRoomScreenKeys.DISBAND, RoomActionDto.Disband(table.tableId.toString()))
                 } else {
                     val selfId = minecraft?.player?.uuid?.let(UUID::toString)
                     val ready = room.readyPlayerIds.any { it.toString() == selfId }
                     button(
                         key = if (ready) MinecraftRoomScreenKeys.CANCEL_READY else MinecraftRoomScreenKeys.READY,
-                        action = RoomActionDto.ToggleReady(table.tableId),
+                        action = RoomActionDto.ToggleReady(table.tableId.toString()),
                     )
-                    button(MinecraftRoomScreenKeys.LEAVE, RoomActionDto.Leave(table.tableId))
+                    button(MinecraftRoomScreenKeys.LEAVE, RoomActionDto.Leave(table.tableId.toString()))
                 }
-                addMemberCardWidgets(table.tableId, room)
+                addMemberCardWidgets(table.tableId.toString(), room)
                 addFooterActions(actions)
             }
         }
@@ -461,7 +461,7 @@ class RoomScreen(
         if (dropdown.mouseScrolled(font, height, amount)) return true
         if (amount == 0.0) return super.mouseWheelScrolled(mouseX, mouseY, amount)
         if (page == Page.SETTINGS) return settingsPage.mouseScrolled(mouseX, mouseY, amount)
-        if (page == Page.ROOM && stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.GAME) {
+        if (page == Page.ROOM && stateStore.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME) {
             val grid = playingGrid()
             val players = sortedPlayingPlayers()
             val index = grid.cardIndexAt(mouseX, mouseY)
@@ -486,7 +486,7 @@ class RoomScreen(
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         if (page == Page.SETTINGS && settingsPage.mouseClicked(mouseX, mouseY, button)) return true
         if (page == Page.ROOM && button == 0) {
-            if (stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.GAME) {
+            if (stateStore.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME) {
                 val playingGrid = playingGrid()
                 val players = sortedPlayingPlayers()
                 val index = playingGrid.cardIndexAt(mouseX, mouseY)
@@ -584,7 +584,7 @@ class RoomScreen(
             lastTable = stateStore.tableOccupancy(tableId)
             lastRoomSnapshot = stateStore.roomSnapshot(tableId)
             if (settingsPage.finishPendingApply()) page = Page.ROOM
-            if (stateStore.tableOccupancy(tableId)?.occupancy == TableOccupancyDto.VACANT) {
+            if (stateStore.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.VACANT) {
                 page = Page.ROOM
                 settingsPage.clearDraft()
             }
@@ -603,17 +603,14 @@ class RoomScreen(
      * 這張桌子目前是否仍可使用：玩家在同一個維度、距離夠近，而且桌子本身還在。
      *
      * 桌子可能在畫面開著時被其他玩家破壞，因此距離之外還要確認方塊實體仍然存在。距離條件已經保證所在
-     * 區塊是載入的，查不到方塊實體就代表桌子真的沒了。payload 沒有帶座標時無從判斷，一律視為仍可使用。
+     * 區塊是載入的，查不到方塊實體就代表桌子真的沒了。
      *
-     * @return 牌桌資料存在且可用時為 true。缺少位置資訊時也視為可用。
+     * @return 牌桌資料存在且可用時為 true。
      */
     internal fun isTableStillAvailable(): Boolean {
         if (!hasCurrentAccess()) return false
         val table = stateStore.tableOccupancy(tableId) ?: return false
-        val x = table.tableX ?: return true
-        val y = table.tableY ?: return true
-        val z = table.tableZ ?: return true
-        val expectedDimension = table.dimensionId ?: return true
+        val (expectedDimension, x, y, z) = table.location
         val player = minecraft?.player ?: return false
         val world = minecraft?.level ?: return false
         if (world.dimension().location().toString() != expectedDimension) return false
@@ -630,9 +627,9 @@ class RoomScreen(
      */
     private fun renderRoom(context: GuiGraphics, mouseX: Int, mouseY: Int) {
         val table = stateStore.tableOccupancy(tableId) ?: return
-        when (table.occupancy) {
-            TableOccupancyDto.VACANT -> context.drawCenteredString(font, Component.translatable(MinecraftRoomScreenKeys.EMPTY), width / 2, 70, 0xFFFFFF)
-            TableOccupancyDto.GAME -> {
+        when (table.kind) {
+            ClientTableOccupancyKind.VACANT -> context.drawCenteredString(font, Component.translatable(MinecraftRoomScreenKeys.EMPTY), width / 2, 70, 0xFFFFFF)
+            ClientTableOccupancyKind.GAME -> {
                 renderPlayingMembers(context, mouseX, mouseY)
                 val grid = playingGrid()
                 context.drawCenteredString(
@@ -643,7 +640,7 @@ class RoomScreen(
                     STATUS_COLOR,
                 )
             }
-            TableOccupancyDto.ROOM -> stateStore.roomSnapshot(tableId)?.let { room ->
+            ClientTableOccupancyKind.ROOM -> stateStore.roomSnapshot(tableId)?.let { room ->
                 renderMembers(
                     context = context,
                     playerIds = room.playerIds,
@@ -743,9 +740,7 @@ class RoomScreen(
     private fun resolvePlayerInfoEntity(): MahjongPlayerInfoEntity? {
         val table = stateStore.tableOccupancy(tableId) ?: return null
         val world = minecraft?.level ?: return null
-        val x = table.tableX ?: return null
-        val y = table.tableY ?: return null
-        val z = table.tableZ ?: return null
+        val (_, x, y, z) = table.location
         return world.getEntitiesOfClass(
             MahjongPlayerInfoEntity::class.java,
             AABB(x - 4.0, y - 4.0, z - 4.0, x + 5.0, y + 5.0, z + 5.0),
@@ -930,7 +925,7 @@ class RoomScreen(
 
     /** 取得房間設定，沒有房間快照時改用進行中對局的設定。兩者皆無時為 null。 */
     private fun currentConfig(): GameConfig? = stateStore.roomSnapshot(tableId)?.gameConfig
-        ?: stateStore.tableOccupancy(tableId)?.playingGameConfig?.let { dto -> dto.toDomain(networkRegistries) }
+        ?: stateStore.tableOccupancy(tableId)?.gameConfig?.let { dto -> dto.toDomain(networkRegistries) }
 
     /**
      * 取得成員名稱，AI 使用指定順序的編號名稱，真人使用本地名稱解析。
@@ -971,9 +966,9 @@ class RoomScreen(
      * 目前畫面上實際顯示的卡片 grid 版面（等待室或進行中對局）。兩者共用同一套卡片版面與
      * [memberScroll] 捲動機制，不在這兩種狀態時為 null。
      */
-    private fun currentMemberGrid(): RoomMemberGridLayout? = when (stateStore.tableOccupancy(tableId)?.occupancy) {
-        TableOccupancyDto.ROOM -> stateStore.roomSnapshot(tableId)?.let { memberGrid(it.playerIds.size) }
-        TableOccupancyDto.GAME -> playingGrid()
+    private fun currentMemberGrid(): RoomMemberGridLayout? = when (stateStore.tableOccupancy(tableId)?.kind) {
+        ClientTableOccupancyKind.ROOM -> stateStore.roomSnapshot(tableId)?.let { memberGrid(it.playerIds.size) }
+        ClientTableOccupancyKind.GAME -> playingGrid()
         else -> null
     }
 

@@ -6,12 +6,21 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.RuleDecisionSna
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.TableStateSnapshotDto
 import kotlinx.serialization.Serializable
 
-/** 觀察者視圖中場地的房間或對局內容。接收端整份替換。 */
+/** 觀察者視圖中場地的內容：看不到、已移除、空場地、房間或對局。接收端整份替換。 */
 @Serializable
 sealed interface ObserverBaseDto {
     /** 觀察者看不到這個場地。接收端移除該場地的所有桌況。 */
     @Serializable
     data object Hidden : ObserverBaseDto
+
+    /**
+     * 場地的這一次登記已被移除。接收端清除本機以這個場地為範圍的資料；不屬於單一場地的資料（例如本人手牌排列紀錄、結算結果）
+     * 不受影響。送出時同一場地的新登記可能已存在，之後的內容屬於新登記。
+     *
+     * 只由場地失效的交付送出，不由視圖投影產生。
+     */
+    @Serializable
+    data object Removed : ObserverBaseDto
 
     /** 觀察者看得到這個場地，而場地沒有房間也沒有對局。 */
     @Serializable

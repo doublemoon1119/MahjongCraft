@@ -388,6 +388,72 @@ class ClientAutomaticControlUpdateCoordinatorTest {
         assertFalse(fixture.coordinator.applyResult(result(pending, AutomaticControlUpdateResultKindDto.ACCEPTED)))
     }
 
+    /** 桌子移除後，舊請求遲到的空重新同步回覆不影響同一桌新對局的新請求。 */
+    @Test
+    fun `an old empty resync reply after the removal leaves the new match request alone`() {
+        val fixture = fixture()
+        val first = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(first)
+        val old = submitted(fixture, setOf("test:auto_a"))
+        fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
+        fixture.coordinator.checkTimeout()
+        fixture.coordinator.clearTable(Uuid.parse(first.gameId))
+        val next = first.copy(matchId = "match-2", revision = 1L)
+        fixture.coordinator.applyViewSnapshot(next)
+        val current = submitted(fixture, setOf("test:auto_a"))
+        fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
+        fixture.coordinator.checkTimeout()
+        assertTrue(fixture.coordinator.isResyncing(current.requestId))
+
+        assertFalse(fixture.coordinator.applyResyncReply(reply(old, snapshot = null)))
+
+        assertEquals(current, fixture.coordinator.pendingRequest())
+        assertTrue(fixture.coordinator.isResyncing(current.requestId))
+        assertEquals(next, fixture.coordinator.snapshot())
+        assertNull(fixture.coordinator.takeCompletion(old.requestId))
+        assertNull(fixture.coordinator.takeCompletion(current.requestId))
+    }
+
+    /** 移除送達前，舊請求的重新同步回覆即使帶著同一桌新一場的快照，也只以過期結束舊請求，不安裝新一場的快照。 */
+    @Test
+    fun `a resync reply carrying the next match snapshot before the removal ends the old request as stale`() {
+        val fixture = fixture()
+        val first = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(first)
+        val old = submitted(fixture, setOf("test:auto_a"))
+        fixture.advance(ClientAutomaticControlUpdateCoordinator.CONFIRMATION_TIMEOUT.inWholeMilliseconds)
+        fixture.coordinator.checkTimeout()
+        val next = first.copy(matchId = "match-2", revision = 9L, enabledControlIds = setOf("test:auto_a"))
+
+        assertTrue(fixture.coordinator.applyResyncReply(reply(old, snapshot = next)))
+
+        assertEquals(first, fixture.coordinator.snapshot())
+        assertNull(fixture.coordinator.pendingRequest())
+        val completion = assertNotNull(fixture.coordinator.takeCompletion(old.requestId))
+        assertEquals(ClientAutomaticControlResultKind.STALE, completion.result)
+        assertEquals(first, completion.authoritativeSnapshot)
+    }
+
+    /** 移除與新視圖之後才到的舊操作結果即使帶快照，也不改動新快照與新請求。 */
+    @Test
+    fun `an old result with a snapshot after the new view keeps the new snapshot and request`() {
+        val fixture = fixture()
+        val first = snapshot(revision = 4L, supported = setOf("test:auto_a"))
+        fixture.coordinator.applyViewSnapshot(first)
+        val old = submitted(fixture, setOf("test:auto_a"))
+        fixture.coordinator.clearTable(Uuid.parse(first.gameId))
+        val next = first.copy(matchId = "match-2", revision = 1L)
+        fixture.coordinator.applyViewSnapshot(next)
+        val current = submitted(fixture, setOf("test:auto_a"))
+        val oldAuthority = first.copy(revision = 5L, enabledControlIds = setOf("test:auto_a"))
+
+        assertFalse(fixture.coordinator.applyResult(result(old, AutomaticControlUpdateResultKindDto.ACCEPTED, snapshot = oldAuthority)))
+
+        assertEquals(next, fixture.coordinator.snapshot())
+        assertEquals(current, fixture.coordinator.pendingRequest())
+        assertNull(fixture.coordinator.takeCompletion(old.requestId))
+    }
+
     /** 同一場只接受較新的版本。 */
     @Test
     fun `a view snapshot of the same match must be newer`() {

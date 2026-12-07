@@ -105,15 +105,18 @@ class ClientPlayerDisplayNameResolver(
     private fun unknownName(): String = Component.translatable(MinecraftPlayerKeys.UNKNOWN).string
 
     /**
-     * 依桌況資料優先順序取得房間內 AI 的座位排列。
+     * 取得桌子上 AI 的編號順序，依序採用第一個非空的清單：
+     *
+     * - 已開啟畫面時對局視圖帶來的 AI 順序；
+     * - 房間名單中的 AI；
+     * - 對局座位順序中的 AI。
      *
      * @param tableId 目前桌子的 UUID。null 時回傳空清單。
      * @return 目前可用的有序 AI UUID 清單。
      */
     private fun orderedAiPlayerIds(tableId: Uuid?): List<Uuid> {
         if (tableId == null) return emptyList()
-        val lobbyIds = stateStore.tableOccupancy(tableId)?.playingAiPlayerIds.orEmpty()
-            .mapNotNull { parseCanonicalUuidOrNull(it) }
+        val lobbyIds = stateStore.tableOccupancy(tableId)?.gameAiPlayerIds.orEmpty()
         if (lobbyIds.isNotEmpty()) return lobbyIds
         stateStore.roomSnapshot(tableId)?.aiPlayerIds?.takeIf { it.isNotEmpty() }?.let { return it }
         val aiPlayerIds = stateStore.gameAiPlayerIds(tableId)

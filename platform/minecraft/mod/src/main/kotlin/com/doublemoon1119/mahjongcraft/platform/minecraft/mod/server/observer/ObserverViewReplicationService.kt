@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * @property replicator 依權威狀態同步每條連線視圖的共用服務。
  * @property connections 玩家目前的連線。
  * @property holders 剛直接操作過麻將桌的玩家。
- * @property delivery 舊通道的收件記錄。
+ * @property delivery 記錄式送出的收件記錄與移除標記。登記它的事件，工作階段結束時一併清除。
  * @property results 局結算與終局結果的交付。連線登記時建立帳本，每次 tick 結束時重試送不完的結果。
  * @property resultSender 結果封包的送出管道，保存各連線已收過的名稱描述。
  * @property resultNames 各場的名稱描述。
@@ -98,7 +98,7 @@ class ObserverViewReplicationService(
         scope.launch(dispatchers.main) { replicator.run { failure -> logger.error("Observer view replication round failed", failure) } }
     }
 
-    /** 清除同步狀態、結果交付、手牌排列紀錄、連線、點擊記錄與舊通道收件記錄，讓下一個工作階段從頭同步。 */
+    /** 清除同步狀態、結果交付、手牌排列紀錄、連線、點擊記錄、收件記錄與移除標記，讓下一個工作階段從頭同步。 */
     suspend fun stopSession() {
         replicator.clearAll()
         results.clear()
@@ -107,6 +107,6 @@ class ObserverViewReplicationService(
         handOrders.clearAll()
         connections.clear()
         holders.clear()
-        delivery.clearRecordedRecipients()
+        delivery.clearAll()
     }
 }

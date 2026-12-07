@@ -165,8 +165,8 @@ class OrphanedTableCleanupService(
             decision.playerIds.forEach { playerId ->
                 if (!memberships.releaseIf(playerId, tableId, isStillValid)) return OrphanedTableCleanupResult.STALE_REQUEST
             }
-            if (!isStillValid()) return OrphanedTableCleanupResult.STALE_REQUEST
-            if (locations.get(tableId) === entry) locations.remove(tableId, entry.revision)
+            // 刪除位置與確定移除在同一次主執行緒執行內完成；位置沒有實際刪除時不確定移除。
+            if (!isStillValid() || !locations.remove(tableId, entry.revision)) return OrphanedTableCleanupResult.STALE_REQUEST
             notification?.let { removalNotifier.completeRemoval(it, decision.humanPlayerIds) }
             notificationScheduled = true
             if (decision.result == OrphanedTableCleanupResult.REMOVED_LOCATION) {
