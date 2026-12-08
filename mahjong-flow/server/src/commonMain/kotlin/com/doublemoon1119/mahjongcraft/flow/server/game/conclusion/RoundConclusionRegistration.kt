@@ -23,7 +23,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *
  * - 同一局從進行中變成「本局已結束」的寫入（本局新結束）：
  *   - 不能同時開著規則選擇視窗，前值的待完成流程只能是沒有或排定的一般流局結算。
- *   - 這筆寫入新寫入了結算摘要時，掛上 [PendingGameTransition.BeginRoundEndDecision]；否則掛上
+ *   - 這筆寫入新寫入了結算摘要時，掛上 [PendingGameTransition.BeginRoundEndDecision]，只接受
+ *     [RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION]（寫入自己交接結算呈現）；否則掛上
  *     [PendingGameTransition.ConcludeRound]，和牌時附上從這筆寫入推導的 [ConcludedWinBasis]。
  *   - 寫入自己掛上待完成流程時，只接受同筆新寫入摘要的 [PendingGameTransition.BeginRoundEndDecision]，而且只來自
  *     一般流局結算（前值是排定的一般流局結算），或來源是 [RoundConclusionWriteSource.SPECIAL_OUTCOME]（反應後特殊結果直接結束本局）。
@@ -155,6 +156,9 @@ internal object RoundConclusionRegistration {
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance)
         return when (val transition = candidate.pendingTransition) {
             null -> if (newSummary != null) {
+                if (source != RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION) {
+                    violation("Only a write that hands over its own presentation can conclude the round with a new summary")
+                }
                 requireConsistentSummary(candidate, newSummary, source)
                 candidate.copy(pendingTransition = roundEnd)
             } else {
@@ -271,6 +275,7 @@ internal object RoundConclusionRegistration {
      */
     private fun drawCompatible(draw: RoundCompletionClassification, source: RoundConclusionWriteSource): Set<RoundCompletionClassification> = when (source) {
         RoundConclusionWriteSource.REGULAR,
+        RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION,
         RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE,
         -> setOf(draw)
         RoundConclusionWriteSource.SPECIAL_OUTCOME -> setOf(draw, RoundCompletionClassification.WIN, RoundCompletionClassification.EXTENSION)

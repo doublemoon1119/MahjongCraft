@@ -59,11 +59,18 @@ class ResolvePostReactionRoundOutcomeUseCase(
      *   - 改變場地、局序或玩家名單，或分數變化與宣告不符。
      *   - 登記拒絕這筆寫入。
      * - 解析器與排名比較丟出取消或不可隔離的錯誤時原樣傳出。
+     * - 寫入被採用時，以採用後的對局與套用的結果向 [presentation] 取得排入呈現的動作，在交易鎖釋放後、這個用例返回之前執行；
+     *   呼叫端在寫入之後被取消也照常排入。
      *
      * @param exhaustedWall 要接手的牌山已摸完。
+     * @param presentation 依採用後的對局與套用的結果建立排入呈現的動作。必須同步、只建立動作，不讀權威狀態、不呼叫規則模組。
+     *   不排入時回傳 null。
      * @return 這次判定的結果。
      */
-    suspend operator fun invoke(exhaustedWall: RoundConclusionCredential): Result {
+    suspend operator fun invoke(
+        exhaustedWall: RoundConclusionCredential,
+        presentation: (adopted: Game, applied: Result.Applied) -> (() -> Unit)? = { _, _ -> null },
+    ): Result {
         val gameId = exhaustedWall.venueId
         val ruleFailures = RuleFailureLedger.open()
         val result = try {
@@ -90,6 +97,7 @@ class ResolvePostReactionRoundOutcomeUseCase(
                             )
                         }
                     },
+                    afterReleased = { adopted, outcome -> if (adopted != null && outcome is Result.Applied) presentation(adopted, outcome) else null },
                 ) { game ->
                     if (game == null || !isEligible(game, exhaustedWall)) return@updateGameConcluding game to Result.Stale
                     val applied = resolve(game) ?: return@updateGameConcluding game to Result.NoOutcome

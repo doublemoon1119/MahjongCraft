@@ -783,19 +783,13 @@ class ServerThreadGamePresentationPublisher(
     private fun centerReservationOf(control: OpeningControl): CenterReservation = CenterReservation(control.venueId, control.controlId)
 
     /** 以一張待執行 lease 預備開局呈現；開局呈現排入時各自取得 lease，之後才釋放這一張。 */
-    override fun reserveOpening(gameId: Uuid, matchId: Uuid): PresentationReservation {
-        val lease = busyTracker.beginPending(gameId, matchId, "opening reservation")
-        return PresentationReservation { lease.complete() }
-    }
+    override fun reserveOpening(gameId: Uuid, matchId: Uuid): PresentationReservation = PendingLeaseReservation(busyTracker.beginPending(gameId, matchId, "opening reservation"))
 
     /**
      * 以一張待執行 lease 預備本局結算呈現；結算呈現排入時各自取得 lease，這一張持有到局末接續返回或工作退出。
      * 場地已不是這一場時仍回傳 lease，它只是不讓任何一場忙碌。
      */
-    override fun reserveRoundConclusion(gameId: Uuid, matchId: Uuid): PresentationReservation {
-        val lease = busyTracker.beginPending(gameId, matchId, "round conclusion reservation")
-        return PresentationReservation { lease.complete() }
-    }
+    override fun reserveRoundConclusion(gameId: Uuid, matchId: Uuid): PresentationReservation = PendingLeaseReservation(busyTracker.beginPending(gameId, matchId, "round conclusion reservation"))
 
     /**
      * 呈現牌牆。

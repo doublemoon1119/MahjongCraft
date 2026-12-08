@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -100,6 +101,8 @@ class RoundTransitionFlowTest {
         val abortiveDrawUseCase = DeclareAbortiveDrawUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
+            presentationPublisher = presentationPublisher,
+            drawPresentation = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
         )
         val advanceRoundUseCase = AdvanceRoundUseCase(
             gameRepository = gameRepo,

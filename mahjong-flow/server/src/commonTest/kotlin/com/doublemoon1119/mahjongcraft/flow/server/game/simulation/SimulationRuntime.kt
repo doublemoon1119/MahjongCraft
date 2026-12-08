@@ -240,7 +240,7 @@ internal class SimulationRuntime(
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
-        declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry),
+        declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry)),
         extensionCommandExecutor = extensionCommandExecutor,
         submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
             gameRepository = gameRepository,

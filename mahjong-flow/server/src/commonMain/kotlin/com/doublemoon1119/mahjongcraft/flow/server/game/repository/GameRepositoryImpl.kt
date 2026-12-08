@@ -117,10 +117,10 @@ class GameRepositoryImpl(
         val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
             block(current).also { (next, _) -> written = next ?: current }
         }
-        val result = updateRegistered(gameId, history, source, afterReleased, exhaustedWall, matchRecordingBlock) { registered, previousTableState ->
+        val result = updateRegistered(gameId, history, source, afterReleased, exhaustedWall, matchRecordingBlock) { registered ->
             {
                 credential = registered
-                claimScope?.accept(registered, previousTableState)
+                claimScope?.accept(registered)
             }
         }
         return ConcludingWrite(result, credential, written?.matchId, written?.openingGeneration)
@@ -146,7 +146,7 @@ class GameRepositoryImpl(
         afterReleased: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
+        onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, exhaustedWall, block, onAdopted) }
 
     /**
@@ -169,7 +169,7 @@ class GameRepositoryImpl(
         afterReleased: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
+        onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = store.updateVersioned { state, versions ->
         checkCommandLatch()
         val input = versions.versioned(state, gameId)
@@ -206,8 +206,7 @@ class GameRepositoryImpl(
         }
         val (next, result, recordsExhaustedWall) = computed
         val (registration, completionAdopted) = adoption
-        // 只有寫入前已有對局時才會登記憑據。
-        val registrationAdopted = registration?.credential?.let { credential -> previous?.let { onAdopted(credential, it.tableState) } }
+        val registrationAdopted = registration?.credential?.let(onAdopted)
         val games = when {
             next == null -> state.games - gameId
             else -> state.games + (gameId to next)

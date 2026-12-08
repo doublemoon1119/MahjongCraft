@@ -104,16 +104,18 @@ class RoundConclusionRegistrationTest {
         assertEquals(PendingGameTransition.ConcludeRound(REVISION + 1, previous.tableState, null), registered.game?.pendingTransition)
     }
 
-    /** 同筆寫入結算摘要的流局：直接掛上本局結算後的待完成流程。 */
+    /** 途中流局宣告同筆寫入結算摘要：直接掛上本局結算後的待完成流程；其他來源不能這樣結束本局。 */
     @Test
     fun `a draw with a summary gets the round end decision`() {
         val previous = inRound()
         val ended = previous.ended(abortive)
+        val summarized = ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW))
 
-        val registered = RoundConclusionRegistration.register(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)), 0L)
+        val registered = RoundConclusionRegistration.register(previous, summarized, 0L, RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION)
 
         assertEquals(PendingGameTransition.BeginRoundEndDecision(REVISION + 1), registered.game?.pendingTransition)
         assertEquals(REVISION + 1, registered.credential?.instance)
+        (RoundConclusionWriteSource.entries - RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION).forEach { source -> assertViolation(previous, summarized, source) }
     }
 
     /** 排定的一般流局結算換成本局結算後的待完成流程，只接受同筆寫入的摘要。 */

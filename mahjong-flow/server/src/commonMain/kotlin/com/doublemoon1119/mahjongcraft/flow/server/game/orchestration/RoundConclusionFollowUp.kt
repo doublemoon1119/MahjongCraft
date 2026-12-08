@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
@@ -13,14 +14,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ClaimedRoundConclusion
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -55,7 +54,7 @@ import kotlin.uuid.Uuid
  *
  * - 規則無法履行或後續流程出現契約矛盾時丟出 [RuleContractViolationException]，本類別不自行中止場次，由協調器按這次操作開始時的場次中止。
  * - 補摘要、開啟規則選擇與排定換局時規則違反契約，由用例以交易讀到的對局中止，這裡回報 [GameError.MatchAborted]。
- * - 結算與胡牌呈現發布的可隔離失敗只交給 [diagnostics]，照常接續；已提交的待完成流程由恢復流程接手。
+ * - 結算與胡牌呈現由產生結果的寫入在返回之前排入，呼叫端在寫入之後被取消也照常排入；排入的可隔離失敗只交給 [diagnostics]，照常接續。
  *
  * 換局只持久化為待完成流程，實際換局由 [GameFlowCoordinator.resumePendingGameTransition] 收斂。
  *
@@ -90,7 +89,7 @@ class RoundConclusionFollowUp(
      * 接手 [exhaustedWall] 代表的牌山已摸完（[PendingGameTransition.ResolveExhaustedWall]）。一般流程與恢復流程共用。
      *
      * - 先取得本局結算呈現的預備，持有到這次處理返回：接手的寫入提交後，恢復流程看到呈現忙碌而不搶先。
-     * - 先解析反應完成後的規則專屬結果。成立時同一筆寫入把牌山已摸完換成本局結算後的待完成流程，這裡發布它附帶的胡牌結算，
+     * - 先解析反應完成後的規則專屬結果。成立時同一筆寫入把牌山已摸完換成本局結算後的待完成流程，並在寫入返回之前排入它附帶的胡牌結算，
      *   再開啟本局結算後的規則選擇並排定換局。
      * - 否則在一筆寫入中把牌山已摸完換成一般流局結算，並開啟結算前的規則選擇視窗。開啟時暫停，視窗關閉後由恢復流程結算；
      *   沒有開啟視窗時接著結算。
@@ -103,21 +102,21 @@ class RoundConclusionFollowUp(
         val gameId = exhaustedWall.venueId
         val reservation = presentationPublisher.reserveRoundConclusion(gameId, exhaustedWall.matchId)
         try {
-            when (val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall)) {
-                is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> {
-                    special.winSettlement?.let { settlement ->
-                        presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
-                            presentationPublisher.publishWinSettlement(
-                                gameId = gameId,
-                                matchId = special.game.matchId,
-                                openingGeneration = special.game.openingGeneration,
-                                roundSerial = special.game.tableState.roundSerial,
-                                request = settlement,
-                            )
-                        }
+            val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall) { adopted, applied ->
+                applied.winSettlement?.let { settlement ->
+                    presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
+                        presentationPublisher.publishWinSettlement(
+                            gameId = gameId,
+                            matchId = adopted.matchId,
+                            openingGeneration = adopted.openingGeneration,
+                            roundSerial = adopted.tableState.roundSerial,
+                            request = settlement,
+                        )
                     }
-                    return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd))
                 }
+            }
+            when (special) {
+                is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd))
                 ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
                 is ResolvePostReactionRoundOutcomeUseCase.Result.Aborted ->
                     return RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, special.reasonId)))
@@ -209,8 +208,8 @@ class RoundConclusionFollowUp(
      */
     private suspend fun followUpClaimed(gameId: Uuid): RoundFollowUpResult {
         val scope = currentRoundConclusionClaimScope(gameId) ?: return RoundFollowUpResult.Handled
-        scope.conclusions.forEach { claimed ->
-            val result = followUp(claimed)
+        scope.credentials.forEach { credential ->
+            val result = followUp(credential)
             if (result != RoundFollowUpResult.Handled) return result
         }
         return RoundFollowUpResult.Handled
@@ -220,19 +219,17 @@ class RoundConclusionFollowUp(
      * 接續 [claimed] 代表的本局收尾。對局已不再掛著這一次的待完成流程時不做任何事。
      *
      * - [PendingGameTransition.ResolveExhaustedWall]：見 [resolveExhaustedWall]。
-     * - [PendingGameTransition.ConcludeRound]：取得結算呈現預備，補上摘要或判定續局，發布胡牌或流局呈現；
+     * - [PendingGameTransition.ConcludeRound]：取得結算呈現預備，補上摘要或判定續局，同一筆寫入返回之前排入胡牌或流局呈現；
      *   本局結束時接著開啟本局結算後的規則選擇並排定換局，本局繼續時接著讓續打開始。
-     * - [PendingGameTransition.BeginRoundEndDecision]（掛上它的寫入同筆寫入了流局摘要）：以那筆寫入的交易讀到的桌況為起點發布流局呈現，
-     *   再開啟本局結算後的規則選擇並排定換局。
+     * - [PendingGameTransition.BeginRoundEndDecision]（掛上它的寫入同筆寫入了流局摘要，並自己排入了結算呈現）：開啟本局結算後的規則選擇並排定換局。
      *
-     * @param claimed 這次登記的本局收尾與登記它的寫入讀到的桌況。
+     * @param credential 這次登記的本局收尾。
      * @return 接續的結果。
      *   - 同一次載入的同一場已不再掛著這一次的待完成流程時為 [RoundFollowUpResult.Handled]：同一範圍後面提交的寫入可能已取代它。
      *     [PendingGameTransition.ResolveExhaustedWall] 例外，一律為 [RoundFollowUpResult.Stale]。
      *   - 場地已沒有對局、已換成另一場，或權威狀態已重新載入時為 [RoundFollowUpResult.Stale]。
      */
-    private suspend fun followUp(claimed: ClaimedRoundConclusion): RoundFollowUpResult {
-        val credential = claimed.credential
+    private suspend fun followUp(credential: RoundConclusionCredential): RoundFollowUpResult {
         val gameId = credential.venueId
         val read = gameRepository.getGameVersioned(gameId)
         val current = read.game?.takeIf { credential.matches(read) }
@@ -248,15 +245,8 @@ class RoundConclusionFollowUp(
 
             is PendingGameTransition.ConcludeRound -> concludeClaimed(current, transition, credential)
 
-            is PendingGameTransition.BeginRoundEndDecision -> {
-                val reservation = presentationPublisher.reserveRoundConclusion(gameId, current.matchId)
-                try {
-                    drawReason(current.tableState)?.let { reason -> publishConcludedDraw(current, claimed.previousTableState, reason) }
-                    followUpOf(current, scheduleRoundChange(current, transition))
-                } finally {
-                    reservation.release()
-                }
-            }
+            // 掛上它的寫入已自己排入結算呈現，這裡只排定換局。
+            is PendingGameTransition.BeginRoundEndDecision -> followUpOf(current, scheduleRoundChange(current, transition))
 
             else -> RoundFollowUpResult.Handled
         }
@@ -265,8 +255,8 @@ class RoundConclusionFollowUp(
     /**
      * 接續一般流程自己提交的 [PendingGameTransition.ConcludeRound]。
      *
-     * 和牌後本局繼續時，續打要等同一筆寫入掛上的 [PendingGameTransition.AwaitContinuationPresentation] 移除才開始；
-     * 這裡在胡牌呈現排入後才移除它，續打的操作不會搶在前一次和牌的呈現之前。
+     * 胡牌或流局呈現由補摘要或判定續局的那一筆寫入在返回之前排入。和牌後本局繼續時，續打要等同一筆寫入掛上的
+     * [PendingGameTransition.AwaitContinuationPresentation] 移除才開始；這裡在那筆寫入返回之後才移除它，續打的操作不會搶在前一次和牌的呈現之前。
      *
      * @param current 仍掛著 [transition] 的對局。
      * @param transition 要接手的待完成流程。
@@ -283,21 +273,23 @@ class RoundConclusionFollowUp(
         val presentation = winPresentationHandoff.take(credential)
         val reservation = presentationPublisher.reserveRoundConclusion(gameId, current.matchId)
         try {
-            return when (val concluded = concludeRoundUseCase(current, transition)) {
-                is ConcludeRoundUseCase.Result.Ended -> {
-                    val settled = concluded.game.tableState
-                    if (presentation != null) {
-                        publishWin(concluded.game, presentation, continuing = null)
+            val concluded = concludeRoundUseCase(current, transition) { adopted, result ->
+                when (result) {
+                    is ConcludeRoundUseCase.Result.Ended -> if (presentation != null) {
+                        winPresentation(adopted, presentation, continuing = null)
                     } else {
-                        drawReason(settled)?.let { reason -> publishConcludedDraw(concluded.game, transition.previousTableState, reason) }
+                        drawReason(adopted.tableState)?.let { reason -> concludedDrawPresentation(adopted, transition.previousTableState, reason) }
                     }
-                    followUpOf(concluded.game, scheduleRoundChange(concluded.game, concluded.roundEnd))
-                }
 
-                is ConcludeRoundUseCase.Result.Continued -> {
-                    presentation?.let { publishWin(concluded.game, it, continuing = concluded.directive) }
-                    endWait(current, concluded.wait)
+                    is ConcludeRoundUseCase.Result.Continued -> presentation?.let { winPresentation(adopted, it, continuing = result.directive) }
+
+                    ConcludeRoundUseCase.Result.Stale, is ConcludeRoundUseCase.Result.Aborted -> null
                 }
+            }
+            return when (concluded) {
+                is ConcludeRoundUseCase.Result.Ended -> followUpOf(concluded.game, scheduleRoundChange(concluded.game, concluded.roundEnd))
+
+                is ConcludeRoundUseCase.Result.Continued -> endWait(current, concluded.wait)
 
                 ConcludeRoundUseCase.Result.Stale -> RoundFollowUpResult.Stale
 
@@ -309,13 +301,13 @@ class RoundConclusionFollowUp(
     }
 
     /**
-     * 恢復排定的一般流局結算：結算、發布結算呈現，再開啟本局結算後的規則選擇並排定換局。
+     * 恢復排定的一般流局結算：結算並在結算的寫入返回之前排入結算呈現，再開啟本局結算後的規則選擇並排定換局。
      *
      * - 結算之前取得本局結算呈現的預備，持有到接續返回才釋放；結算提交後、呈現排入前，恢復流程看到呈現忙碌而不搶先接續。
      * - 結算與 [PendingGameTransition.BeginRoundEndDecision] 在同一筆寫入。結算提交後中斷或重新載入時，只要這個待完成流程
      *   仍在，恢復流程就從它接著換局，不會再結算一次。
-     * - 結算呈現以結算交易讀到的桌況為結算前的桌況計算差異，局取自結算提交的對局。
-     * - 結算呈現發布的可隔離失敗只交給 [diagnostics]，照常接續。
+     * - 結算呈現以結算交易讀到的桌況為結算前的桌況計算差異，局取自採用的結算對局。結算提交之後呼叫端被取消也照常排入。
+     * - 結算呈現排入的可隔離失敗只交給 [diagnostics]，照常接續。
      *
      * @param round 決定結算時讀到的對局，用來辨認同一局。
      * @return 接續的結果。對局已不是待結算的同一局，或本局結算後的換局排定已不適用時為 [RoundFollowUpResult.Stale]。
@@ -344,7 +336,23 @@ class RoundConclusionFollowUp(
         val gameId = round.id
         var settledReceipt: VenueCommitReceipt? = null
         val exhaustiveDraw = collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) settledReceipt = receipt }) {
-            declareExhaustiveDrawUseCase(round)
+            declareExhaustiveDrawUseCase(round) { declared ->
+                val settled = declared.game
+                val settlement = declared.settlement
+                presenting(gameId, EXHAUSTIVE_DRAW_PRESENTATION_STEP) {
+                    exhaustiveDrawSettlementPresentationService.publish(
+                        gameId = gameId,
+                        matchId = settled.matchId,
+                        openingGeneration = settled.openingGeneration,
+                        previousState = declared.previousState,
+                        currentState = settled.tableState,
+                        aiPlayerIds = settled.aiPlayerIds,
+                        reason = settlement.reason,
+                        tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
+                        revealedHands = settlement.revealedHands,
+                    )
+                }
+            }
         }
         if (exhaustiveDraw is Outcome.Error) {
             return when (exhaustiveDraw.error) {
@@ -355,21 +363,6 @@ class RoundConclusionFollowUp(
         }
         exhaustiveDraw as Outcome.Success
         val settled = exhaustiveDraw.value.game
-        val previousState = exhaustiveDraw.value.previousState
-        val settlement = exhaustiveDraw.value.settlement
-        presenting(gameId, EXHAUSTIVE_DRAW_PRESENTATION_STEP) {
-            exhaustiveDrawSettlementPresentationService.publish(
-                gameId = gameId,
-                matchId = settled.matchId,
-                openingGeneration = settled.openingGeneration,
-                previousState = previousState,
-                currentState = settled.tableState,
-                aiPlayerIds = settled.aiPlayerIds,
-                reason = settlement.reason,
-                tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
-                revealedHands = settlement.revealedHands,
-            )
-        }
         val roundEnd = settled.pendingTransition as? PendingGameTransition.BeginRoundEndDecision
             ?: throw RuleContractViolationException(
                 reasonId = GameAbortReasonIds.MISSING_DRAW_SETTLEMENT,
@@ -445,18 +438,19 @@ class RoundConclusionFollowUp(
     ): ScheduleRoundConclusionStepUseCase.Result = scheduleRoundConclusionStepUseCase(round.id, ScheduleRoundConclusionStepUseCase.Step.RoundChange(round, transition))
 
     /**
-     * 發布胡牌呈現。
+     * 建立排入胡牌呈現的動作。
      *
-     * @param round 產生這次胡牌結果的提交寫入的對局，取它的場地、場次、開局世代與局。
+     * @param round 補摘要或判定續局的寫入採用的對局，取它的場地、場次、開局世代與局。
      * @param presentation 胡牌 use case 建構的呈現內容。
      * @param continuing 本局繼續時的判定。本局結束時為 null。
+     * @return 排入胡牌呈現的動作。
      */
-    private suspend fun publishWin(round: Game, presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?) {
+    private fun winPresentation(round: Game, presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?): () -> Unit {
         val gameId = round.id
         // 「結算提供多少資訊」由 settlementDetail 決定；「是否暫停其他玩家」由 roundContinues 與平台
         // 決定（見 WinPresentationRequest KDoc），兩者互不牽連。
         val detail = continuing?.settlementDetail ?: ContinuingWinSettlementDetail.WINNER_DETAILS
-        presenting(gameId, WIN_PRESENTATION_STEP) {
+        return presenting(gameId, WIN_PRESENTATION_STEP) {
             presentationPublisher.publishWinPresentation(
                 gameId = gameId,
                 matchId = round.matchId,
@@ -476,20 +470,21 @@ class RoundConclusionFollowUp(
     }
 
     /**
-     * 為這次結束本局的流局建立統一回合結算呈現。場次、開局世代、局與 AI 名單取自 [round]，不另外按場地讀取。
+     * 建立排入這次結束本局的流局的統一回合結算呈現的動作。場次、開局世代、局與 AI 名單取自 [round]，不另外按場地讀取。
      *
-     * @param round 本局以流局結束的對局。
+     * @param round 補上流局摘要的寫入採用的對局。
      * @param previousState 結束前的桌況。
      * @param reason 流局原因，取自「本局已結束」階段。
+     * @return 排入流局呈現的動作。
      */
-    private suspend fun publishConcludedDraw(
+    private fun concludedDrawPresentation(
         round: Game,
         previousState: TableState,
         reason: ExhaustiveDrawReason,
-    ) {
+    ): () -> Unit {
         val gameId = round.id
         val currentState = round.tableState
-        presenting(gameId, CONCLUDED_DRAW_PRESENTATION_STEP) {
+        return presenting(gameId, CONCLUDED_DRAW_PRESENTATION_STEP) {
             exhaustiveDrawSettlementPresentationService.publish(
                 gameId = gameId,
                 matchId = round.matchId,
@@ -506,16 +501,25 @@ class RoundConclusionFollowUp(
     }
 
     /**
-     * 發布已提交結果的呈現。可隔離的失敗只交給 [diagnostics]。
+     * 包裝排入已提交結果的呈現的動作，由寫入在交易鎖釋放後執行。可隔離的失敗只交給 [diagnostics]，回報器本身可隔離的失敗略過；
+     * 其他失敗原樣丟出，由權威狀態的提交後通知處理。
      *
      * @param gameId 對局識別碼。
      * @param name 步驟名稱。
-     * @param publish 發布動作。
+     * @param publish 排入動作。
+     * @return 包裝後的動作。
      */
-    private suspend fun presenting(gameId: Uuid, name: String, publish: () -> Unit) {
-        val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
-        steps.runSynchronously(name) { publish() }
-        steps.finish()
+    private fun presenting(gameId: Uuid, name: String, publish: () -> Unit): () -> Unit = {
+        try {
+            publish()
+        } catch (failure: Throwable) {
+            if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
+            try {
+                diagnostics.onCleanupStepFailed(venueId = gameId, step = name, recipientId = null, failure = failure)
+            } catch (reportFailure: Throwable) {
+                if (!failurePolicy.isIsolatableInSynchronousCall(reportFailure)) throw reportFailure
+            }
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
@@ -140,6 +141,32 @@ class CommandWriteGuardTest {
         }
         repository.setGame(forced)
         assertEquals(GuardedCommandResult.Completed(Unit), runGuardedCommand(forced.id, ruleSubmission = false) { touch(forced.id) })
+    }
+
+    /** 呈現忙碌的核對收到這筆寫入自己的預備：只有同一個場地的預備會交給它，沒有時收到 null。 */
+    @Test
+    fun `the busy check receives only the write's own reservation`() = runTest {
+        val game = inRound()
+        repository.setGame(game)
+        val owned = PresentationReservation {}
+        val received = mutableListOf<PresentationReservation?>()
+
+        listOf(game.id to owned, Uuid.random() to owned, null).forEach { ownership ->
+            val write: suspend () -> Unit = { touch(game.id) }
+            val result = runGuardedCommand(
+                gameId = game.id,
+                ruleSubmission = false,
+                isBusy = { reservation ->
+                    received += reservation
+                    false
+                },
+            ) {
+                if (ownership == null) write() else withOwnedPresentationReservation(ownership.first, ownership.second, write)
+            }
+            assertEquals(GuardedCommandResult.Completed(Unit), result)
+        }
+
+        assertEquals(listOf(owned, null, null), received)
     }
 
     /** 命令的寫入改變對局之後，決策改變、送出者被列入強制自動操作名單或呈現開始忙碌，都不擋下命令之後的寫入。 */

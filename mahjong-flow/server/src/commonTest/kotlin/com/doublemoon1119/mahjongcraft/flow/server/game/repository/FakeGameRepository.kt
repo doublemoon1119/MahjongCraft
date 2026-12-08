@@ -77,6 +77,9 @@ internal class FakeGameRepository :
     /** 每筆權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]）開始時、讀取對局之前執行，供測試在寫入之前插入其他寫入。 */
     var beforeWrite: (suspend () -> Unit)? = null
 
+    /** 比照正式 store 回報而不往外丟的 `afterReleased` 動作失敗（包括取消），依發生順序排列。 */
+    val afterReleasedFailures: MutableList<Exception> = mutableListOf()
+
     /** [updateGameConcluding] 的交易是否正在進行（讀到寫入前的對局之後、寫入完成之前）。交易內的回呼不能插入其他寫入。 */
     var isWriting: Boolean = false
         private set
@@ -263,7 +266,13 @@ internal class FakeGameRepository :
             isWriting = false
         }
         val next = games[gameId]
-        if (next != previous) afterReleased(next, written.result)?.invoke()
+        if (next != previous) {
+            try {
+                afterReleased(next, written.result)?.invoke()
+            } catch (failure: Exception) {
+                afterReleasedFailures += failure
+            }
+        }
         scope?.onWriteCompleted()
         afterUpdateGame?.invoke()
         return written
@@ -321,7 +330,7 @@ internal class FakeGameRepository :
         put(gameId, next, kind = if (recordsExhaustedWall) VenueWriteKind.EXHAUSTED_WALL else VenueWriteKind.REGULAR)
         if (next != previous) completed.onAdopted?.invoke()
         val credential = registration?.credential
-        if (credential != null && previous != null) currentRoundConclusionClaimScope(gameId)?.accept(credential, previous.tableState)
+        if (credential != null && previous != null) currentRoundConclusionClaimScope(gameId)?.accept(credential)
         val drafts = history(previous, next, result)
         historyDrafts += drafts
         if (drafts.isNotEmpty() && (previous != null || next != null)) {

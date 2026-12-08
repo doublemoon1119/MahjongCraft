@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
@@ -1374,8 +1375,12 @@ class GameFlowCoordinator(
             }
             return@withScope Chained.Completed(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), applied = false)
         }
-        // 自動命令的寫入也要在呈現閒置時發生：最後一次檢查之後才開始的呈現，在交易內擋下。
-        val isBusy = if (expectation != null) ({ presentationBusyGate.isBusy(gameId) }) else null
+        // 自動命令的寫入也要在呈現閒置時發生：最後一次檢查之後才開始的呈現，在交易內擋下。寫入自己的預備不算。
+        val isBusy: ((PresentationReservation?) -> Boolean)? = if (expectation != null) {
+            { owned -> if (owned == null) presentationBusyGate.isBusy(gameId) else presentationBusyGate.isBusyExcluding(gameId, owned) }
+        } else {
+            null
+        }
         var commandAfter: Game? = null
         var exhaustedWall: VenueCommitReceipt? = null
         val guarded = collectingCommitReceipts(

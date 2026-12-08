@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
@@ -91,6 +92,7 @@ internal class CompletedCandidate(val game: Game?, val onAdopted: (() -> Unit)?)
  * - 每一筆寫入都不能落在等待續打的和牌呈現上。命令自己的寫入不會掛上這種等待。
  * - 命令的寫入第一次改變這個場地的對局之前，每一筆寫入都依序檢查：有 [sameDecision] 時，須仍是送出者看到的決策；須符合
  *   [acceptsPlayerCommand]；有 [forcedAutoPlayPlayerId] 時，他不能在強制自動操作名單內；有 [isBusy] 時，須在呈現閒置時發生。
+ *   呈現忙碌的核對排除這筆寫入自己的預備（[OwnedPresentationReservation]），其他預備照算。
  *   沒有改變對局的交易不算。對局改變之後的寫入可能看到命令自己開啟的規則選擇或掛上的待完成流程，不再檢查這些項目。
  *
  * 命令的一筆寫入記錄了牌山已摸完（回執為 [VenueWriteKind.EXHAUSTED_WALL]）之後，這個命令之後的任何寫入一律拒絕，見 [checkLatch]。
@@ -102,7 +104,8 @@ internal class CompletedCandidate(val game: Game?, val onAdopted: (() -> Unit)?)
  * @property gameId 受守門的對局。
  * @property ruleSubmission 命令是否是規則選擇的提交。
  * @property forcedAutoPlayPlayerId 由自己或平台代他送出命令的真人玩家。null 時不檢查強制自動操作名單，例如伺服器替名單內的玩家代打。
- * @property isBusy 查詢場地目前是否有需要等待的呈現。在交易內呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
+ * @property isBusy 查詢場地目前是否有需要等待的呈現，收到這筆寫入自己的預備（沒有時為 null）並排除它。在交易內呼叫，必須快、
+ *   不可阻塞、不得讀寫權威狀態。null 時不檢查。
  * @property sameDecision 寫入前的對局是否仍是送出者看到的那一個決策。在交易內呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
  * @property completion 命令完成決策時要一併寫入的紀錄。null 時不寫入。
  */
@@ -110,7 +113,7 @@ internal class CommandWriteGuard(
     val gameId: Uuid,
     private val ruleSubmission: Boolean,
     private val forcedAutoPlayPlayerId: Uuid? = null,
-    private val isBusy: (() -> Boolean)? = null,
+    private val isBusy: ((owned: PresentationReservation?) -> Boolean)? = null,
     private val sameDecision: ((Game) -> Boolean)? = null,
     private val completion: CommandCompletionMark? = null,
 ) : AbstractCoroutineContextElement(Key) {
@@ -143,7 +146,7 @@ internal class CommandWriteGuard(
      *
      * @param current 交易中目前的權威遊戲。
      */
-    fun checkBeforeWrite(current: Game?) {
+    suspend fun checkBeforeWrite(current: Game?) {
         if (rejection != null) throw RejectedCommandWriteException()
         if (current == null) return
         val rejected = when {
@@ -152,7 +155,7 @@ internal class CommandWriteGuard(
             changedGame -> null
             !acceptsPlayerCommand(current, ruleSubmission) -> CommandWriteRejection.NOT_ACCEPTED
             forcedAutoPlayPlayerId != null && forcedAutoPlayPlayerId in current.forcedAutoPlayPlayerIds -> CommandWriteRejection.FORCED_AUTO_PLAY
-            isBusy?.invoke() == true -> CommandWriteRejection.PRESENTATION_BUSY
+            isBusy?.invoke(ownedPresentationReservationFor(gameId)) == true -> CommandWriteRejection.PRESENTATION_BUSY
             else -> null
         }
         if (rejected != null) {
@@ -269,7 +272,7 @@ internal suspend fun <T> runGuardedCommand(
     gameId: Uuid,
     ruleSubmission: Boolean,
     forcedAutoPlayPlayerId: Uuid? = null,
-    isBusy: (() -> Boolean)? = null,
+    isBusy: ((owned: PresentationReservation?) -> Boolean)? = null,
     sameDecision: ((Game) -> Boolean)? = null,
     completion: CommandCompletionMark? = null,
     command: suspend () -> T,

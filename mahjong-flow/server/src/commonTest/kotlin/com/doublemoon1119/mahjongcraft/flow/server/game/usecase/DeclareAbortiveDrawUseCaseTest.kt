@@ -4,7 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -13,10 +15,12 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -24,6 +28,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -47,12 +54,14 @@ class DeclareAbortiveDrawUseCaseTest {
      *
      * @property gameRepo 保存權威對局的測試倉庫。
      * @property moduleRegistry 已註冊內建規則的中心。
+     * @property presentationPublisher 記錄預備與流局呈現的發布替身。
      * @property useCase 受測宣告用例。
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry)
+        val presentationPublisher = FakeGamePresentationPublisher()
+        val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry))
 
         /** 依正式可見性規則，回傳 [observerId] 目前看到的 [gameId] 桌況。 */
         fun viewOf(gameId: Uuid, observerId: Uuid): TableStateSnapshot = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
@@ -268,5 +277,87 @@ class DeclareAbortiveDrawUseCaseTest {
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)
+    }
+
+    /**
+     * 建立輪到宣告者、摸到第 9 種么九牌的四人桌。
+     *
+     * @return 桌況。
+     */
+    private fun kyuushuTable(): TableState {
+        val declarer = FakeMahjongPlayerFactory.create(
+            id = playerId,
+            initialSeat = Wind.EAST,
+            hand = handWithDrawnTile(ninthYaochuuTile),
+            discardPile = RiichiDiscardPile(),
+        )
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = RiichiDiscardPile()) }
+        return FakeTableStateFactory.create(id = gameId, players = listOf(declarer) + others, config = RiichiRuleConfig(), currentPlayerIndex = 0)
+    }
+
+    /** 宣告被採用時，流局呈現在交易鎖釋放之後、預備釋放之前排入一次。 */
+    @Test
+    fun `an accepted declaration queues its presentation once before releasing the reservation`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setTableState(kyuushuTable())
+        val eventsAtQueueing = mutableListOf<List<String>>()
+        val writingAtQueueing = mutableListOf<Boolean>()
+        fixtures.presentationPublisher.onPublishExhaustiveDrawSettlement = {
+            eventsAtQueueing += fixtures.presentationPublisher.getRoundConclusionReservationEvents(gameId)
+            writingAtQueueing += fixtures.gameRepo.isWriting
+        }
+
+        val result = fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
+
+        assertEquals(Outcome.Success(Unit), result)
+        assertEquals(listOf(listOf(FakeGamePresentationPublisher.RESERVED)), eventsAtQueueing)
+        assertEquals(listOf(false), writingAtQueueing)
+        assertEquals(1, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+        assertEquals(listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED), fixtures.presentationPublisher.getRoundConclusionReservationEvents(gameId))
+    }
+
+    /** 宣告被拒時不排入呈現，預備仍釋放。 */
+    @Test
+    fun `a rejected declaration queues nothing and releases the reservation`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setTableState(kyuushuTable().let { it.copy(players = it.players.map { player -> if (player.id == playerId) player.copy(hand = handWithDrawnTile(nonYaochuuTile)) else player }) })
+
+        val result = fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
+
+        assertEquals(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), result)
+        assertEquals(0, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+        assertEquals(listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED), fixtures.presentationPublisher.getRoundConclusionReservationEvents(gameId))
+    }
+
+    /** 取得預備失敗時不寫入。 */
+    @Test
+    fun `a failed reservation writes nothing`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setTableState(kyuushuTable())
+        val before = fixtures.gameRepo.peekGame(gameId)
+        val writesBefore = fixtures.gameRepo.writeCount
+        val failure = IllegalStateException("reservation failed")
+        fixtures.presentationPublisher.onReserveRoundConclusion = { throw failure }
+
+        assertSame(failure, assertFails { fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai) })
+
+        assertEquals(writesBefore, fixtures.gameRepo.writeCount)
+        assertEquals(before, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+    }
+
+    /** 取得預備與寫入之間讀檔：寫入被拒，對局不變、不排入呈現，預備釋放。 */
+    @Test
+    fun `a reload between the reservation and the write rejects the declaration`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setTableState(kyuushuTable())
+        val before = fixtures.gameRepo.peekGame(gameId)
+        fixtures.presentationPublisher.onReserveRoundConclusion = { fixtures.gameRepo.reload() }
+
+        assertFailsWith<MatchReplacedException> { fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai) }
+
+        assertEquals(before, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+        assertEquals(listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED), fixtures.presentationPublisher.getRoundConclusionReservationEvents(gameId))
     }
 }

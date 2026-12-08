@@ -15,6 +15,12 @@ enum class RoundConclusionWriteSource {
      */
     SPECIAL_OUTCOME,
 
+    /**
+     * 命令在同一筆寫入結束本局並寫入流局摘要，例如途中流局宣告。寫入自己交接本局的結算呈現。只有這個來源可以不自己掛上待完成流程、
+     * 由登記掛上 [PendingGameTransition.BeginRoundEndDecision]。
+     */
+    ABORTIVE_DRAW_DECLARATION,
+
     /** 特殊結果不成立後排定一般流局結算：只能把 [PendingGameTransition.ResolveExhaustedWall] 換成 [PendingGameTransition.SettleExhaustiveDraw]。 */
     EXHAUSTED_WALL_SCHEDULE,
 }

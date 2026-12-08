@@ -92,7 +92,8 @@ class AdvanceRoundUseCase(
     /**
      * 執行連莊/過莊、開下一局邏輯。
      *
-     * - 新一局與它的局前選擇視窗在同一筆交易寫入，提交之前預備開局呈現，開局呈現排入後才釋放。
+     * - 新一局與它的局前選擇視窗在同一筆交易寫入，提交之前預備開局呈現。開局呈現由這筆寫入在交易鎖釋放後、返回之前排入
+     *   （呼叫端在寫入之後被取消也照常排入），之後才釋放預備。
      * - 換局時規則違反契約：不寫入新局，只在權威對局的版本仍是交易讀到的版本時中止這一場，只處理一次。違反契約包括：
      *   - 本局沒有結算摘要，或摘要的分數與桌況不符。
      *   - 對局推進政策或換局計算丟出可隔離的失敗。
@@ -153,7 +154,11 @@ class AdvanceRoundUseCase(
                         }
                     },
                     afterReleased = { adopted, result ->
-                        if (adopted != null && adopted.isMatchOver && result is Outcome.Success) matchSettlement(adopted, result.value) else null
+                        when {
+                            adopted == null || result !is Outcome.Success -> null
+                            adopted.isMatchOver -> matchSettlement(adopted, result.value)
+                            else -> openingPresentation(adopted, result.value)
+                        }
                     },
                 ) { game ->
                     val state = game?.tableState
@@ -308,6 +313,7 @@ class AdvanceRoundUseCase(
                                         openingHistoryDrafts = opened.historyDrafts,
                                         openingGeneration = opened.game.openingGeneration,
                                         publicFaceUpWallTileIds = publicFaceUpWallTileIds,
+                                        dealBatchSizes = newState.config.dealBatchSizes(),
                                     ),
                                 )
                             }
@@ -322,58 +328,7 @@ class AdvanceRoundUseCase(
         }
 
         if (outcome is Outcome.Error) return outcome
-        val advanceOutcome = (outcome as Outcome.Success).value
-        val result = advanceOutcome.result
-        val newState = result.tableState
-
-        if (result.isMatchOver) return Outcome.Success(result)
-
-        val openingGeneration = checkNotNull(advanceOutcome.openingGeneration)
-
-        val newDealerId = newState.dealerPlayerId
-        val seatedPlayerIds = newState.players.map { it.id }
-        // 2. 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
-        if (advanceOutcome.seatOrderChanged) {
-            presentationPublisher.publishSeatOrderChanged(gameId, round.matchId, openingGeneration, newState.roundSerial, seatedPlayerIds)
-        }
-
-        // 3. 觸發平台呈現層：牌牆先建、骰子後擲，理由同 StartGameUseCase，這裡不能對調呼叫順序。
-        // 規則不砌實體牌牆時牌牆為 null，仍發布牌牆步驟，讓平台在換位之後清除既有的牌張呈現。
-        val wall = advanceOutcome.initialPhysicalWallLayout?.let { layout ->
-            OpeningWallStructure(assemblyStructure = requireNotNull(advanceOutcome.wallStructure), layout = layout)
-        }
-        presentationPublisher.publishWallStructure(
-            gameId = gameId,
-            matchId = round.matchId,
-            openingGeneration = openingGeneration,
-            roundSerial = newState.roundSerial,
-            wall = wall,
-            dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId },
-            reservedWallTileIds = if (wall == null) emptySet() else newState.reservedWallTiles.map { tile -> tile.id }.toSet(),
-            openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size },
-            revealedTileIds = advanceOutcome.publicFaceUpWallTileIds,
-        )
-        if (newState.openingDiceRolls.isNotEmpty()) {
-            presentationPublisher.publishOpeningRolls(
-                gameId = gameId,
-                matchId = round.matchId,
-                openingGeneration = openingGeneration,
-                roundSerial = newState.roundSerial,
-                rolls = newState.openingDiceRolls,
-            )
-        }
-        // newState 的立牌已是整理後的最終牌序，與發牌順序 advanceOutcome.dealOrderHandTileIdsBySeatIndex 分開。
-        presentationPublisher.publishInitialDeal(
-            gameId = gameId,
-            matchId = round.matchId,
-            openingGeneration = openingGeneration,
-            tableState = newState,
-            handTileIdsBySeatIndex = advanceOutcome.dealOrderHandTileIdsBySeatIndex,
-            dealBatchSizes = newState.config.dealBatchSizes(),
-            openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size },
-        )
-
-        return Outcome.Success(result)
+        return Outcome.Success((outcome as Outcome.Success).value.result)
     }
 
     /**
@@ -393,6 +348,64 @@ class AdvanceRoundUseCase(
      * @return 以 [GameAbortReasonIds.INVALID_PROGRESSION] 為原因的契約違反。
      */
     private fun invalidProgression(diagnostic: String, cause: Throwable? = null) = RuleContractViolationException(reasonId = GameAbortReasonIds.INVALID_PROGRESSION, diagnostic = diagnostic, cause = cause)
+
+    /**
+     * 以採用後的新局建立排入開局呈現的動作。在交易內建立，交易鎖釋放後執行。
+     *
+     * - 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
+     * - 牌牆先建、骰子後擲，理由同 [StartGameUseCase]，不能對調順序。規則不砌實體牌牆時牌牆為 null，仍排入牌牆步驟，
+     *   讓平台在換位之後清除既有的牌張呈現。
+     * - 發牌用整理後的最終立牌與另外保存的發牌順序。
+     *
+     * @param adopted 採用後的對局，取它的場地與場次。
+     * @param outcome 開新局的寫入結果。
+     * @return 排入開局呈現的動作。
+     */
+    private fun openingPresentation(adopted: Game, outcome: AdvanceRoundOutcome): () -> Unit {
+        val gameId = adopted.id
+        val matchId = adopted.matchId
+        val newState = outcome.result.tableState
+        val openingGeneration = checkNotNull(outcome.openingGeneration)
+        val newDealerId = newState.dealerPlayerId
+        val wall = outcome.initialPhysicalWallLayout?.let { layout ->
+            OpeningWallStructure(assemblyStructure = requireNotNull(outcome.wallStructure), layout = layout)
+        }
+        val openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size }
+        return {
+            if (outcome.seatOrderChanged) {
+                presentationPublisher.publishSeatOrderChanged(gameId, matchId, openingGeneration, newState.roundSerial, newState.players.map { it.id })
+            }
+            presentationPublisher.publishWallStructure(
+                gameId = gameId,
+                matchId = matchId,
+                openingGeneration = openingGeneration,
+                roundSerial = newState.roundSerial,
+                wall = wall,
+                dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId },
+                reservedWallTileIds = if (wall == null) emptySet() else newState.reservedWallTiles.map { tile -> tile.id }.toSet(),
+                openingDiceCounts = openingDiceCounts,
+                revealedTileIds = outcome.publicFaceUpWallTileIds,
+            )
+            if (newState.openingDiceRolls.isNotEmpty()) {
+                presentationPublisher.publishOpeningRolls(
+                    gameId = gameId,
+                    matchId = matchId,
+                    openingGeneration = openingGeneration,
+                    roundSerial = newState.roundSerial,
+                    rolls = newState.openingDiceRolls,
+                )
+            }
+            presentationPublisher.publishInitialDeal(
+                gameId = gameId,
+                matchId = matchId,
+                openingGeneration = openingGeneration,
+                tableState = newState,
+                handTileIdsBySeatIndex = outcome.dealOrderHandTileIdsBySeatIndex,
+                dealBatchSizes = outcome.dealBatchSizes,
+                openingDiceCounts = openingDiceCounts,
+            )
+        }
+    }
 
     /**
      * 以採用後的已結束對局建立排定終局呈現的動作。在交易內建立，交易鎖釋放後執行。
@@ -437,6 +450,7 @@ class AdvanceRoundUseCase(
      * @property openingHistoryDrafts 新局開啟局前選擇視窗的事實。沒有開窗或沒有開新局時為空。
      * @property openingGeneration 寫入的新局所屬的開局世代。沒有開新局時為 null。
      * @property publicFaceUpWallTileIds 新局牌牆建立當下就公開且正面朝上的牌。沒有開新局或沒有實體牌牆時為空集合。
+     * @property dealBatchSizes 新局發牌每一批的張數，在交易內算好。沒有開新局時為空。
      */
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
@@ -450,6 +464,7 @@ class AdvanceRoundUseCase(
         val openingHistoryDrafts: List<HistoryEventDraft> = emptyList(),
         val openingGeneration: Long? = null,
         val publicFaceUpWallTileIds: Set<Uuid> = emptySet(),
+        val dealBatchSizes: List<Int> = emptyList(),
     )
 
     /**

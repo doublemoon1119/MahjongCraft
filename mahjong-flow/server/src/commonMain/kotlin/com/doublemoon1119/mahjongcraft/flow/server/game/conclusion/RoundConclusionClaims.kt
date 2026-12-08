@@ -41,7 +41,7 @@ class RoundConclusionClaims {
      * 在 [venueId] 的登記範圍內執行 [block]。
      *
      * - 外層已有同一場地、同一個登記表的範圍時，沿用外層的生命週期：由最外層結束時移除所有登記。
-     * - 每一層只看得到自己期間提交的本局收尾（[RoundConclusionClaimScope.conclusions]：憑據與登記它的寫入讀到的桌況），由取得憑據的那一層接續。
+     * - 每一層只看得到自己期間提交的本局收尾（[RoundConclusionClaimScope.credentials]），由取得憑據的那一層接續。
      * - 範圍結束（含取消與失敗）時同步移除登記，不掛起。
      *
      * @param T 回傳型別。

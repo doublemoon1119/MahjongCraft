@@ -85,7 +85,7 @@ class TablePresentationBusyTracker(
      */
     inner class PendingLease internal constructor(
         private val tableId: Uuid,
-        private val leaseId: Long,
+        internal val leaseId: Long,
         val operation: String,
     ) {
         /** 防止同一 lease 重複完成時再次存取 tracker。 */
@@ -113,11 +113,13 @@ class TablePresentationBusyTracker(
      * 在伺服器主執行緒查詢整桌是否仍被呈現工作或動畫占用。
      *
      * @param tableId 要查詢的桌子。
-     * @return 有屬於目前場次的待執行工作、有效整桌時間軸或阻塞實體動畫時為 true。找不到世界且沒有這類工作時為 false。
+     * @param excluding 不算的 lease。null 時每張都算。
+     * @return 有屬於目前場次的待執行工作（[excluding] 除外）、有效整桌時間軸或阻塞實體動畫時為 true。找不到世界且沒有這類工作時為 false。
      */
-    fun isBusy(tableId: Uuid): Boolean {
+    fun isBusy(tableId: Uuid, excluding: PendingLease? = null): Boolean {
         val currentMatchId = matchLookup.currentGame(tableId)?.matchId
-        if (currentMatchId != null && pendingLeasesByTable[tableId]?.values?.any { it.matchId == currentMatchId } == true) return true
+        val pending = pendingLeasesByTable[tableId]?.entries?.any { (leaseId, token) -> leaseId != excluding?.leaseId && token.matchId == currentMatchId }
+        if (currentMatchId != null && pending == true) return true
         val location = tableLocationRegistry.get(tableId)?.location ?: return false
         val world = resolveWorld(location) ?: return false
         val controllerPos = BlockPos(location.x, location.y, location.z)

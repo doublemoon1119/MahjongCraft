@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurrentMutableMap
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -27,19 +26,15 @@ class RoundConclusionClaimScope internal constructor(
     companion object Key : CoroutineContext.Key<RoundConclusionClaimScope>
 
     /** 這一層期間提交的本局收尾與提交順序。 */
-    private val accepted = concurrentMutableMap<RoundConclusionCredential, Pair<Long, ClaimedRoundConclusion>>()
+    private val accepted = concurrentMutableMap<RoundConclusionCredential, Long>()
 
     /** 下一個提交順序。 */
     @Volatile
     private var nextOrder = 0L
 
-    /** 這一層期間提交的本局收尾，依提交順序。 */
-    val conclusions: List<ClaimedRoundConclusion>
-        get() = accepted.values.sortedBy { it.first }.map { it.second }
-
-    /** 這一層期間提交的憑據，依提交順序。 */
+    /** 這一層期間提交的本局收尾的憑據，依提交順序。 */
     val credentials: List<RoundConclusionCredential>
-        get() = conclusions.map(ClaimedRoundConclusion::credential)
+        get() = accepted.entries.sortedBy { it.value }.map { it.key }
 
     /**
      * 這個範圍（含共用生命週期的各層）是否登記了 [credential]，而且還沒有結束。
@@ -56,11 +51,10 @@ class RoundConclusionClaimScope internal constructor(
      * - [PendingGameTransition.ResolveExhaustedWall] 只記在這一層讓命令返回後接續，不登記到 [claims]：恢復流程不必等命令，隨時可以接手。
      *
      * @param credential 被採用的寫入掛上的待完成流程。
-     * @param previousTableState 這筆寫入的交易讀到的桌況。
      */
-    internal fun accept(credential: RoundConclusionCredential, previousTableState: TableState) {
+    internal fun accept(credential: RoundConclusionCredential) {
         if (credential.venueId != venueId) return
-        accepted[credential] = nextOrder++ to ClaimedRoundConclusion(credential, previousTableState)
+        accepted[credential] = nextOrder++
         if (credential.transition is PendingGameTransition.ResolveExhaustedWall) return
         claims.add(credential)
         lifetime.add(credential, claims)

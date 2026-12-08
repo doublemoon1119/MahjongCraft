@@ -232,7 +232,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry),
+            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry)),
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = ruleDecisions.submit,
         )
