@@ -58,7 +58,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
     }
 
     /**
-     * 執行一個案例，結束時收拾：放開閘門、清掉故障與覆寫、關閉續打模式、中止對局、確認測試排入哨兵的牌已收掉、換回房間設定，
+     * 執行一個案例。開始前清掉探針紀錄，之前在這張桌子上的和牌與流局不算進案例。
+     * 結束時收拾：放開閘門、清掉故障與覆寫、關閉續打模式、中止對局、確認測試排入哨兵的牌已收掉、換回房間設定，
      * 最後清掉探針紀錄。每一步各自執行，一步丟錯不影響其他步驟。
      *
      * @param tableId 牌桌。
@@ -67,6 +68,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @return 每一步收拾都成功、牌桌回到原本設定的房間時為 true。為 false 時之後的案例不執行。
      */
     private suspend fun AutotestContext.runCase(tableId: Uuid, case: WinCase, original: GameConfig): Boolean {
+        AutotestWorldServices.debug().winPresentationProbe.clear(tableId)
         var cleaned = false
         try {
             case.run(this, tableId)
