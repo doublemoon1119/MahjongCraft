@@ -158,6 +158,19 @@ class DeclareTileSetAsideUseCaseTest {
         assertEquals(TileRegion.DRAWN, drawn.tableState.tileRegion(rinshan.id))
     }
 
+    /** 嶺上牌已摸完時拔北：回報寫入前局面的牌山已摸完，同一筆寫入只掛上牌山摸完的意圖，北仍在手上。 */
+    @Test
+    fun `pulling north with no rinshan tile left records the exhausted wall`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setTableState(table(waiter = bystander(waiterId, Wind.SOUTH)).copy(reservedWallTiles = emptyList()))
+        val before = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+
+        val result = fixtures.useCase(gameId, pullerId, RIICHI_PULL_NORTH_GAME_ACTION)
+
+        fixtures.gameRepo.assertExhaustedWallRecorded(before, assertIs<Outcome.Error<GameError>>(result).error)
+        assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).isEmpty())
+    }
+
     /** 驗證手中沒有北時拒絕拔北。 */
     @Test
     fun `pulling north without a north is illegal`() = runTest {

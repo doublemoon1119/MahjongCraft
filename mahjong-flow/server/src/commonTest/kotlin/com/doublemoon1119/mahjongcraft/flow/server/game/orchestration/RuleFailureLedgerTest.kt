@@ -180,6 +180,28 @@ class RuleFailureLedgerTest {
         assertNull(ledger.claim(thrown, first.venueId))
     }
 
+    /**
+     * 內層處置一個失敗時，整條 cause 鏈（不只選到的最深原因）在外層也記為已處置：之後 cause 被拆掉，外層只看得到外層的失敗，
+     * 仍沒有依據。沒有經過內層處置的同樣失敗，拆掉 cause 之後外層取得外層失敗自己的依據。
+     */
+    @Test
+    fun `an inner claim marks the whole cause chain handled`() = runTest {
+        val (first, second) = twoVersions()
+        for (claimedInside in listOf(true, false)) {
+            val outer = RuleFailureLedger.open()
+            val inner = outer.track { RuleFailureLedger.open() }
+            val cause = IllegalStateException("inner rule")
+            val wrapper = CyclicFailure("outer rule").apply { next = cause }
+            inner.record(cause, RuleFailureLedger.Attribution.Rule(first))
+            inner.record(wrapper, RuleFailureLedger.Attribution.Rule(second))
+            if (claimedInside) assertNull(inner.claim(wrapper, Uuid.random()))
+
+            wrapper.next = null
+
+            assertEquals(if (claimedInside) null else second, outer.claim(wrapper, second.venueId), "claimed inside: $claimedInside")
+        }
+    }
+
     /** cause 鏈循環時查找會結束。 */
     @Test
     fun `a cause cycle ends the search`() = runTest {
