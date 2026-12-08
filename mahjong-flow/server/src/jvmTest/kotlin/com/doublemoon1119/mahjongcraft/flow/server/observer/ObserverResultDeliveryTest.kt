@@ -68,8 +68,8 @@ class ObserverResultDeliveryTest {
         assertEquals(1, fixture.drain())
         fixture.delivery.tick()
         assertEquals(
-            listOf(Sent.Round(connection, game.matchId, 0), Sent.Round(connection, game.matchId, 1), Sent.Match(connection, game.matchId)),
-            fixture.sender.sent,
+            expected = listOf(Sent.Round(connection, game.matchId, 0), Sent.Round(connection, game.matchId, 1), Sent.Match(connection, game.matchId)),
+            actual = fixture.sender.sent,
         )
     }
 
@@ -182,8 +182,8 @@ class ObserverResultDeliveryTest {
         fixture.drain()
         fixture.delivery.tick()
         assertEquals(
-            listOf(Sent.Round(host, first.matchId, 0), Sent.Match(host, first.matchId), Sent.Round(host, second.matchId, 0)),
-            fixture.sender.sent,
+            expected = listOf(Sent.Round(host, first.matchId, 0), Sent.Match(host, first.matchId), Sent.Round(host, second.matchId, 0)),
+            actual = fixture.sender.sent,
         )
     }
 
@@ -258,8 +258,8 @@ class ObserverResultDeliveryTest {
         assertEquals(1, fixture.reveal())
         repeat(2) { fixture.delivery.tick() }
         assertEquals(
-            listOf(Sent.Round(guest, game.matchId, 0), Sent.Match(guest, game.matchId), Sent.Round(host, game.matchId, 1)),
-            fixture.sender.sent,
+            expected = listOf(Sent.Round(guest, game.matchId, 0), Sent.Match(guest, game.matchId), Sent.Round(host, game.matchId, 1)),
+            actual = fixture.sender.sent,
         )
     }
 
@@ -767,7 +767,7 @@ class ObserverResultDeliveryTest {
 
         init {
             store.setMatchResultFactSink(
-                object : MatchResultFactSink {
+                sink = object : MatchResultFactSink {
                     override fun capture(venueId: Uuid, game: Game): Any = source
 
                     override fun available() = Unit
@@ -835,7 +835,7 @@ class ObserverResultDeliveryTest {
         fun drain(): Int {
             val facts: List<MatchResultFact> = store.pendingMatchResultFacts(DRAIN_LIMIT)
             facts.forEach { fact ->
-                delivery.admitMatch(fact, fact.attachment as ObserverVenueSource)
+                delivery.admitMatch(fact, checkNotNull(fact.attachment) as ObserverVenueSource)
                 store.acknowledgeMatchResult(fact.sequence)
             }
             return facts.size

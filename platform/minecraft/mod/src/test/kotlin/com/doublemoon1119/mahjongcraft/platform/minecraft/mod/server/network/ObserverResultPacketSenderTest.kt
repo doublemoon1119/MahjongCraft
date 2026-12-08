@@ -237,7 +237,7 @@ class ObserverResultPacketSenderTest {
             roundContinues = false,
             ranking = ScoreRankingPresentation(
                 players = listOf(
-                    ScoreRankingPlayer(
+                    element = ScoreRankingPlayer(
                         playerId = playerId,
                         seatIndex = 0,
                         isAi = false,

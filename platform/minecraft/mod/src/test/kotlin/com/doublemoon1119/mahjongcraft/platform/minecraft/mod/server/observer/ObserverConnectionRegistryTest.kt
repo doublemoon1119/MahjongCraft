@@ -48,7 +48,7 @@ class ObserverConnectionRegistryTest {
         val old = connect(listener())
         val seen = mutableListOf<MinecraftObserverConnection?>()
         registry.addListener(
-            object : ObserverConnectionListener {
+            listener = object : ObserverConnectionListener {
                 override fun connecting(observerId: Uuid) {
                     seen += registry.current(observerId)
                 }

@@ -196,7 +196,7 @@ class ObserverResultPublicationTest {
     fun `a match result without a capture is dropped`() = runTest {
         val fixture = fixture()
         fixture.store.setMatchResultFactSink(
-            object : MatchResultFactSink {
+            sink = object : MatchResultFactSink {
                 override fun capture(venueId: Uuid, game: Game): Any? = error("capture failure")
 
                 override fun available() = Unit
