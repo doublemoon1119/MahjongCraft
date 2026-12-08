@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameCommandExecutorRegistry
@@ -147,11 +148,23 @@ class ExamplePairingPublicApiIntegrationTest {
             assertTrue(currentDraw != null)
             assertIs<Outcome.Success<*>>(fixtures.discardTileUseCase(roomId, current.id, currentDraw.id))
         }
+        val lastDrawer = fixtures.gameRepository.getGame(roomId)!!.tableState.currentPlayer.id
+        val exhaustedDraw = assertIs<Outcome.Error<GameError>>(fixtures.drawTileUseCase(roomId, lastDrawer))
+        assertIs<GameError.WallExhausted>(exhaustedDraw.error)
         val exhausted = fixtures.gameRepository.getGame(roomId)!!
         val scheduled = assertIs<ScheduleRoundConclusionStepUseCase.Result.Scheduled>(
             value = fixtures.scheduleRoundConclusionStepUseCase(
                 gameId = roomId,
-                step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(RoundDecisionBasis.of(exhausted)),
+                step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(
+                    exhaustedWall = RoundConclusionCredential(
+                        venueId = exhausted.id,
+                        matchId = exhausted.matchId,
+                        roundSerial = exhausted.tableState.roundSerial,
+                        openingGeneration = exhausted.openingGeneration,
+                        loadGeneration = fixtures.gameRepository.loadGeneration(),
+                        transition = assertIs<PendingGameTransition.ResolveExhaustedWall>(exhausted.pendingTransition),
+                    ),
+                ),
             ),
         )
         val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(scheduled.game)).value.game
