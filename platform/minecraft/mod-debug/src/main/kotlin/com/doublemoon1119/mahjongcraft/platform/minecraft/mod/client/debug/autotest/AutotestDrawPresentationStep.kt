@@ -7,14 +7,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDrawSettledSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationEntityKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugSettledWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugNotenDeclarationRuleDecisionResolver
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.phys.AABB
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -44,8 +42,8 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     }
 
     /**
-     * 執行一個案例。開始前清掉探針紀錄，之前在這張桌子上的和牌與流局不算進案例。
-     * 結束時收拾：放開閘門、中止對局、換回房間設定，最後清掉探針紀錄。每一步各自執行，一步丟錯不影響其他步驟。
+     * 執行一個案例。開始前清掉探針紀錄並開始伺服器每一刻的紀錄，之前在這張桌子上的和牌與流局不算進案例。
+     * 結束時收拾：放開閘門、中止對局、換回房間設定，最後停止伺服器每一刻的紀錄並清掉探針紀錄。每一步各自執行，一步丟錯不影響其他步驟。
      *
      * @param tableId 牌桌。
      * @param case 案例。
@@ -54,6 +52,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.runCase(tableId: Uuid, case: DrawCase, original: GameConfig): Boolean {
         AutotestWorldServices.debug().winPresentationProbe.clear(tableId)
+        watchTableTicks(tableId)
         var cleaned = false
         try {
             case.run(this, tableId)
@@ -64,7 +63,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     }
 
     /**
-     * [runCase] 的收拾。不論前面的步驟如何，最後都清掉探針紀錄。
+     * [runCase] 的收拾。不論前面的步驟如何，最後都停止伺服器每一刻的紀錄並清掉探針紀錄。
      *
      * @param tableId 牌桌。
      * @param name 案例名稱。
@@ -80,7 +79,8 @@ internal object AutotestDrawPresentationStep : AutotestStep {
             cleaned = restoreTable(tableId, name, original, key)
         } finally {
             probeCleared = withContext(NonCancellable) {
-                cleanupStep(name, "clear the probe") { AutotestWorldServices.debug().winPresentationProbe.clear(tableId) } != null
+                val recordingStopped = cleanupStep(name, "stop recording the table") { stopWatchingTableTicks(tableId) } != null
+                cleanupStep(name, "clear the probe") { AutotestWorldServices.debug().winPresentationProbe.clear(tableId) } != null && recordingStopped
             }
         }
         return cleaned && probeCleared
@@ -142,7 +142,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      *
      * @property settled 這次流局演出的結算通知。
      * @property snapshot 演出本體結束時的快照。本體沒有執行時為 null。
-     * @property stages 測試讀到探針的結算紀錄之後，在伺服器讀到的桌旁這張桌子的流局舞台數。
+     * @property stages 案例中伺服器記到的這張桌子的流局舞台數，包含生成後很快移除的。
      */
     private class SettledDraw(val settled: DebugSettledWork, val snapshot: DebugDrawSettledSnapshot?, val stages: Int)
 
@@ -222,16 +222,21 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.release(held: HeldDraw, runsBody: Boolean = true): SettledDraw? {
         val debug = AutotestWorldServices.debug()
-        debug.presentationGate.open(held.tableId)
-        var result: SettledDraw? = null
+        val opened = openGateMarked(held.tableId)
+        if (!check("[${held.name}] The server marks the release", opened != null) || opened == null) return null
+        var observed: Pair<DebugSettledWork, DebugDrawSettledSnapshot?>? = null
         waitUntil(SETTLEMENT_TIMEOUT) {
             val observations = debug.winPresentationProbe.observations(held.tableId)
             val settled = observations.settled.lastOrNull { it.operation == DRAW_OPERATION && it.matchId == held.matchId } ?: return@waitUntil false
-            result = SettledDraw(settled, observations.draws.lastOrNull(), onServer { server -> drawStages(server.overworld(), held.tableId) })
+            observed = settled to observations.draws.lastOrNull()
             true
         }
-        val settled = result
-        if (!check("[${held.name}] The draw presentation settles", settled != null) || settled == null) return null
+        val notification = observed
+        if (!check("[${held.name}] The draw presentation settles", notification != null) || notification == null) return null
+        val recording = tableRecordingAfterNow(held.tableId)
+        if (!check("[${held.name}] The server samples the table after the settlement", recording != null) || recording == null) return null
+        checkPresentationSpawnsAfterRelease(held.name, recording, opened)
+        val settled = SettledDraw(notification.first, notification.second, recording.spawnedEntities().count { it.kind == DebugPresentationEntityKind.DRAW_STAGE })
         check("[${held.name}] The draw presentation settles without failure", settled.settled.failure == null, settled.settled.failure.toString())
         check(
             name = "[${held.name}] The draw presentation lease is released before the settlement notification",
@@ -372,18 +377,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         check("[${held.name}] The match moves on to the next round or ends normally", outcome != null, outcome)
     }
 
-    /**
-     * 桌旁這張桌子的流局舞台數。在伺服器執行緒呼叫。
-     *
-     * @param level 世界。
-     * @param tableId 牌桌。
-     * @return 舞台數。
-     */
-    private fun drawStages(level: ServerLevel, tableId: Uuid): Int = level.getEntitiesOfClass(
-        ExhaustiveDrawSettlementPresentationEntity::class.java,
-        AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS),
-    ) { it.managedTableId == tableId }.size
-
     /** 這個步驟中止對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_draw_presentations"
 
@@ -392,9 +385,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
 
     /** 流局演出在等待點與忙碌標記上的操作名稱。 */
     private const val DRAW_OPERATION = "publishExhaustiveDrawSettlement"
-
-    /** 找桌旁演出實體的水平與垂直範圍。 */
-    private const val SEARCH_RADIUS = 16.0
 
     /** 等用戶端收到變化的最長時間。 */
     private val SYNC_TIMEOUT = 10.seconds

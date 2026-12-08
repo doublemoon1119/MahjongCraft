@@ -22,6 +22,7 @@ class EntitySpawnGateway(private val refusals: EntitySpawnRefusals) {
 
     /**
      * 只在 server thread 上檢查 UUID collision，然後原樣回傳或重拋 [ServerLevel.addFreshEntity] 結果。
+     * 先確認沒有並行或重入的生成，再詢問 [EntitySpawnRefusals]；結束這次生成之前把結果交給 [EntitySpawnRefusals.spawnCompleted]。
      *
      * @param world 目標 server 世界。
      * @param entity 要生成的 entity。
@@ -36,22 +37,25 @@ class EntitySpawnGateway(private val refusals: EntitySpawnRefusals) {
             "uuid=${entity.uuid} thread=${Thread.currentThread().name} serverIsOnThread=$serverIsOnThread " +
             "world=${world.dimension().location()}"
         check(serverIsOnThread) { "Entity spawn attempted off server thread: $context" }
-        if (refusals.refuses(source, tableId, entity)) {
-            logger.warn("Entity spawn refused by a development hook: {}", context)
-            return false
-        }
         val spawnContext = SpawnContext(source, tableId, entity.id, entity.uuid.toString(), Thread.currentThread().name)
         val existingSpawn = activeSpawn.get()
         check(activeSpawn.compareAndSet(null, spawnContext)) {
             "Concurrent or reentrant entity spawn detected: requested=[$context] active=[$existingSpawn]"
         }
         return try {
-            val collision = world.getEntity(entity.uuid)
-            if (collision != null) {
-                logger.warn("Entity UUID collision before spawn: {} existing={} existingId={}", context, collision.javaClass.name, collision.id)
+            val spawned = if (refusals.refuses(source, tableId, entity)) {
+                logger.warn("Entity spawn refused by a development hook: {}", context)
+                false
+            } else {
+                val collision = world.getEntity(entity.uuid)
+                if (collision != null) {
+                    logger.warn("Entity UUID collision before spawn: {} existing={} existingId={}", context, collision.javaClass.name, collision.id)
+                }
+                val added = world.addFreshEntity(entity)
+                if (!added) logger.warn("Entity spawn returned false: {}", context)
+                added
             }
-            val spawned = world.addFreshEntity(entity)
-            if (!spawned) logger.warn("Entity spawn returned false: {}", context)
+            refusals.spawnCompleted(source, tableId, entity, spawned)
             spawned
         } catch (throwable: Throwable) {
             logger.error("Entity spawn threw: {}", context, throwable)

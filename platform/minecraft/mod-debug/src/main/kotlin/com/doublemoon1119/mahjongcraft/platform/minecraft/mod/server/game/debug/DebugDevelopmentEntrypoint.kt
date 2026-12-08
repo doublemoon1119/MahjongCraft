@@ -94,10 +94,11 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         }
         runtime.attach(DebugWorldServices.KEY, debug)
         runtime.resources.registerCompensation("abandon stress test") { debug.stressController.abandon() }
-        // tick 結束時先清除到期的臨時 entity，再推進壓力測試。
+        // tick 結束時先清除到期的臨時 entity，再推進壓力測試，最後記錄自動測試觀察的牌桌。
         if (assembly.get<MinecraftEnvironment>().isDevelopment) {
             debug.entityLifecycle.registerTicking(runtime.events)
             debug.stressController.registerTicking(runtime.events)
+            debug.tableTickRecorder.registerTicking(runtime.events)
             assembly.registerStopSteps(
                 steps = listOf(StopStep("stop the stress test", debug.stressController::stopForShutdown)),
                 finalSteps = listOf(StopStep("close the stress test environment", debug.stressController::closeEnvironment)),

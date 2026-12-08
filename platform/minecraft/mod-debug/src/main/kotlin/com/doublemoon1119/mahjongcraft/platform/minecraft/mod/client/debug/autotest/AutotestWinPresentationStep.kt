@@ -7,27 +7,31 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationShowcaseEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugCueResolverFault
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugOverlayKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugOverlaySample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationEntityKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRecordingMark
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugSettledWork
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableGameSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTileSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinSettledSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.rotationDegrees
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import net.minecraft.server.MinecraftServer
-import net.minecraft.world.phys.AABB
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -58,7 +62,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
     }
 
     /**
-     * 執行一個案例。開始前清掉探針紀錄，之前在這張桌子上的和牌與流局不算進案例。
+     * 執行一個案例。開始前清掉探針紀錄並重新開始伺服器每一刻的紀錄，之前在這張桌子上的和牌與流局不算進案例。
      * 結束時收拾：放開閘門、清掉故障與覆寫、關閉續打模式、中止對局、確認測試排入哨兵的牌已收掉、換回房間設定，
      * 最後清掉探針紀錄。每一步各自執行，一步丟錯不影響其他步驟。
      *
@@ -69,6 +73,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.runCase(tableId: Uuid, case: WinCase, original: GameConfig): Boolean {
         AutotestWorldServices.debug().winPresentationProbe.clear(tableId)
+        watchTableTicks(tableId)
         var cleaned = false
         try {
             case.run(this, tableId)
@@ -79,7 +84,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
     }
 
     /**
-     * [runCase] 的收拾。不論前面的步驟如何，最後都清掉探針紀錄。
+     * [runCase] 的收拾。不論前面的步驟如何，最後都停止伺服器每一刻的紀錄並清掉探針紀錄。
      *
      * @param tableId 牌桌。
      * @param name 案例名稱。
@@ -95,7 +100,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
             cleaned = restoreTable(tableId, name, original, key)
         } finally {
             probeCleared = withContext(NonCancellable) {
-                cleanupStep(name, "clear the probe") { AutotestWorldServices.debug().winPresentationProbe.clear(tableId) } != null
+                val recordingStopped = cleanupStep(name, "stop recording the table") { stopWatchingTableTicks(tableId) } != null
+                cleanupStep(name, "clear the probe") { AutotestWorldServices.debug().winPresentationProbe.clear(tableId) } != null && recordingStopped
             }
         }
         return cleaned && probeCleared
@@ -175,6 +181,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @property nextPlayerId 下一家。
      * @property nextIsAi 下一家是否為 AI。
      * @property wallAtHold 停住時牌山剩下的張數。
+     * @property roundAtHold 停住時的局：場次、局序與開局世代。
      * @property revealedAtSubmit 送出自摸之前伺服器收下這一場的局結算次數。
      */
     private class HeldWin(
@@ -185,6 +192,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val nextPlayerId: Uuid,
         val nextIsAi: Boolean,
         val wallAtHold: Int,
+        val roundAtHold: Triple<Uuid, Int, Long>,
         val revealedAtSubmit: Int,
     )
 
@@ -193,22 +201,13 @@ internal object AutotestWinPresentationStep : AutotestStep {
      *
      * @property settled 這次和牌演出的結算通知。
      * @property snapshot 演出本體結束時的快照。本體沒有走到收尾時為 null。
-     * @property entities 測試讀到探針的結算紀錄之後，在伺服器讀到的桌旁這張桌子的演出實體。
+     * @property entities 放行之後，伺服器每一刻的紀錄記到的這張桌子的演出實體，讀到結算通知之後至少再記錄一刻。
+     * @property release 打開等待點之前在伺服器上的標記。
      */
-    private class SettledWin(val settled: DebugSettledWork, val snapshot: DebugWinSettledSnapshot?, val entities: WinEntities)
+    private class SettledWin(val settled: DebugSettledWork, val snapshot: DebugWinSettledSnapshot?, val entities: WinEntities, val release: DebugRecordingMark)
 
     /**
-     * 放行後第一次在伺服器看到的牌山變少或對局換掉。
-     *
-     * @property matchId 讀到的場次。對局不存在時為 null。
-     * @property wall 剩餘牌數。對局換掉時為 null。
-     * @property drawer 剛摸牌的玩家。目前玩家沒有剛摸的牌或對局換掉時為 null。
-     * @property gameTime 讀取時的世界時間。
-     */
-    private data class ObservedDraw(val matchId: Uuid?, val wall: Int?, val drawer: Uuid?, val gameTime: Long)
-
-    /**
-     * 桌旁這張桌子的演出實體的結束時間。
+     * 放行之後伺服器每一刻的紀錄記到的這張桌子的演出實體的結束時間。
      *
      * @property celebrations 慶祝特效。
      * @property showcases 展示舞台。
@@ -277,6 +276,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             nextPlayerId = next.id,
             nextIsAi = next.id in game.aiPlayerStrategyKeys,
             wallAtHold = game.tableState.tileWall.remainingCount,
+            roundAtHold = game.round(),
             revealedAtSubmit = revealedAtSubmit,
         )
     }
@@ -290,16 +290,21 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.release(held: HeldWin, runsBody: Boolean = true): SettledWin? {
         val debug = AutotestWorldServices.debug()
-        debug.presentationGate.open(held.tableId)
-        var result: SettledWin? = null
+        val release = openGateMarked(held.tableId)
+        if (!check("[${held.name}] The server marks the release", release != null) || release == null) return null
+        var observed: Pair<DebugSettledWork, DebugWinSettledSnapshot?>? = null
         waitUntil(SETTLEMENT_TIMEOUT) {
             val observations = debug.winPresentationProbe.observations(held.tableId)
             val settled = observations.settled.lastOrNull { it.operation == WIN_OPERATION && it.matchId == held.matchId } ?: return@waitUntil false
-            result = SettledWin(settled, observations.wins.lastOrNull(), onServer { server -> winEntities(server, held.tableId) })
+            observed = settled to observations.wins.lastOrNull()
             true
         }
-        val settled = result
-        if (!check("[${held.name}] The win presentation settles", settled != null) || settled == null) return null
+        val notification = observed
+        if (!check("[${held.name}] The win presentation settles", notification != null) || notification == null) return null
+        val recording = tableRecordingAfterNow(held.tableId)
+        if (!check("[${held.name}] The server samples the table after the settlement", recording != null) || recording == null) return null
+        checkPresentationSpawnsAfterRelease(held.name, recording, release)
+        val settled = SettledWin(notification.first, notification.second, winEntities(recording), release)
         check(
             name = "[${held.name}] The win presentation lease is released before the settlement notification",
             passed = WIN_OPERATION !in settled.settled.pendingOperations,
@@ -402,12 +407,14 @@ internal object AutotestWinPresentationStep : AutotestStep {
             detail = winnerTiles.associateWith { snapshot.tiles[it]?.nonBlockingUntilGameTime }.toString(),
         )
         if (!showcase) {
-            val drawnAt = waitForNextDraw(held)
+            val drawnAt = waitForNextDraw(held, settled.release)
             check(
                 name = "[$name] The next player draws before the continuing presentation ends",
                 passed = drawnAt != null && drawnAt < continuingEnd,
                 detail = "drawnAt=$drawnAt continuingEnd=$continuingEnd",
             )
+        } else {
+            checkOverlaysHiddenDuringShowcase(name, tableId)
         }
     }
 
@@ -442,7 +449,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         if (!checkNoDrawWhileHeld(held)) return
         val settled = release(held) ?: return
         check("[$name] The body ends without failure", settled.settled.failure == null, settled.settled.failure.toString())
-        check("[$name] The next player draws after the release", waitForNextDraw(held) != null)
+        check("[$name] The next player draws after the release", waitForNextDraw(held, settled.release) != null)
     }
 
     /**
@@ -461,8 +468,11 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val pending = AutotestWorldServices.services().presentationBusyTracker.pendingOperations(tableId)
         check("[$name] Only the win presentation and the table steps queued behind it hold leases before the advance", pending.sorted() == ADVANCE_WIN_LEASES, pending.toString())
         val winnerTileIds = expected.tableState.players.first { it.id == held.winnerId }.hand.let { hand -> hand.tiles.map { it.id } + listOfNotNull(hand.lastDrawn?.id) }
-        val baseline = onServer { server -> winnerTileIds.associateWith { id -> findTile(server, id)?.let { it.position() to it.queuedSteps() } } }
-        if (!check("[$name] The winner's tiles are on the table", baseline.values.none { it == null }, baseline.toString())) return
+        val baselineMark = markTableRecording(tableId)
+        val baseline = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)
+        if (!check("[$name] The server marks the table before the advance", baselineMark != null && baseline != null) || baselineMark == null || baseline == null) return
+        val baselineStates = winnerTileIds.associateWith { id -> baseline.tiles[id]?.lastOrNull { it.sequence <= baselineMark.sequence }?.state }
+        if (!check("[$name] The winner's tiles are on the table", baselineStates.values.none { it == null }, baselineStates.toString())) return
         check("[$name] The server has accepted no round result while held", revealedRounds(tableId, held.matchId) == held.revealedAtSubmit)
         if (!advanceRoundIdentity(name, tableId, expected, advance)) return
         val settled = release(held, runsBody = false) ?: return
@@ -470,8 +480,11 @@ internal object AutotestWinPresentationStep : AutotestStep {
         check("[$name] No celebration spawns", settled.entities.celebrations.isEmpty())
         check("[$name] No showcase stage spawns", settled.entities.showcases.isEmpty())
         check("[$name] No settlement panel spawns", settled.entities.panels.isEmpty())
-        val now = onServer { server -> winnerTileIds.associateWith { id -> findTile(server, id)?.let { it.position() to it.queuedSteps() } } }
-        check("[$name] The winner's tiles keep their place and queue", now == baseline, "before=$baseline after=$now")
+        val after = tableRecordingAfterNow(tableId)
+        val changed = after?.let { recording ->
+            winnerTileIds.associateWith { id -> recording.tiles[id].orEmpty().filter { it.sequence > baselineMark.sequence && it.state != baselineStates[id] } }.filterValues { it.isNotEmpty() }
+        }
+        check("[$name] The winner's tiles keep their place and queue", changed?.isEmpty() == true, "before=$baselineStates changes=$changed")
         check("[$name] The server accepts no round result", revealedRounds(tableId, held.matchId) == held.revealedAtSubmit)
         check("[$name] The adjusters are not called", AutotestWorldServices.debug().winPresentationProbe.observations(tableId).adjusterCalls == 0)
         if (!check("[$name] The client reaches the sync boundary", awaitSyncBoundary())) return
@@ -542,23 +555,20 @@ internal object AutotestWinPresentationStep : AutotestStep {
             passed = hide >= 0 && restore > hide && steps.getOrNull(restore - 1) == AnimationStep.WaitUntil(latestEnd),
             detail = steps.toString(),
         )
-        var hiddenAt: Long? = null
-        var restoredAt: Long? = null
-        waitUntil(SETTLEMENT_TIMEOUT) {
-            onServer { server ->
-                val invisible = findTile(server, tileId)?.isInvisible
-                val now = server.overworld().gameTime
-                if (invisible == true && hiddenAt == null) hiddenAt = now
-                if (invisible == false && hiddenAt != null) restoredAt = now
-            }
-            restoredAt != null
-        }
-        check("[$name] The tile turns invisible before the latest presentation end", (hiddenAt ?: Long.MAX_VALUE) < latestEnd, "hiddenAt=$hiddenAt latest=$latestEnd")
+        val recording = tableRecordingUntil(tableId, latestEnd, SETTLEMENT_TIMEOUT)
+        if (!check("[$name] The server samples the table until the latest presentation end", recording != null) || recording == null) return
+        val visibility = visibilitySince(recording.tiles[tileId].orEmpty(), settled.release)
+        val detail = "visibility=$visibility latest=$latestEnd"
         check(
-            name = "[$name] The tile turns visible again at the latest presentation end",
-            passed = restoredAt?.let { it in latestEnd..latestEnd + RESTORE_TOLERANCE_TICKS } == true,
-            detail = "restoredAt=$restoredAt latest=$latestEnd",
+            name = "[$name] The tile is visible on the table when the gate opens",
+            passed = visibility.firstOrNull()?.second == false,
+            detail = detail,
         )
+        val hiddenAt = visibility.getOrNull(1)?.takeIf { it.second == true }?.first
+        val restoredAt = visibility.getOrNull(2)?.takeIf { it.second == false }?.first
+        check("[$name] The tile turns invisible before the latest presentation end", hiddenAt != null && hiddenAt < latestEnd, detail)
+        check("[$name] The tile turns visible again at the latest presentation end", restoredAt == latestEnd, detail)
+        checkOverlaysHiddenDuringShowcase(name, tableId)
     }
 
     /**
@@ -597,6 +607,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         )
         val continuingEnd = checkContinuingTimeline(name, snapshot, settled.entities) ?: return
         check("[$name] The target tile holds the lease until the continuing end", target?.nonBlockingUntilGameTime == continuingEnd, target?.nonBlockingUntilGameTime.toString())
+        checkOverlaysHiddenDuringShowcase(name, tableId)
     }
 
     /**
@@ -705,83 +716,163 @@ internal object AutotestWinPresentationStep : AutotestStep {
     }
 
     /**
-     * 停住期間下一家是可摸牌的 AI，且一段時間內沒有摸牌。
+     * 停住期間下一家是可摸牌的 AI，且伺服器上的桌況在 [HELD_OBSERVATION_TICKS] 刻內沒有改變。
+     * 觀察從開始檢查時的標記算起；那時還沒輪到下一家時，從輪到下一家的那一刻算起。
      *
      * @param held 停住的和牌。
      * @return 檢查通過時為 true。
      */
     private suspend fun AutotestContext.checkNoDrawWhileHeld(held: HeldWin): Boolean {
         if (!check("[${held.name}] The next player is an AI with tiles left to draw", held.nextIsAi && held.wallAtHold > 0)) return false
-        val repository = AutotestWorldServices.services().gameRepository
-        var baseline: Game? = null
+        val recorder = AutotestWorldServices.debug().tableTickRecorder
+        val mark = markTableRecording(held.tableId)
+        if (!check("[${held.name}] The server marks the start of the hold", mark != null) || mark == null) return false
+        var startIndex = -1
+        var games: List<DebugTableGameSample> = emptyList()
         val awaiting = waitUntil(SYNC_TIMEOUT) {
-            val game = repository.getGame(held.tableId)
-            baseline = game
-            game != null &&
-                game.matchId == held.matchId &&
-                game.pendingTransition == null &&
-                game.tableState.turnPhase == TurnPhase.AwaitingDraw &&
-                game.tableState.currentPlayer.id == held.nextPlayerId
+            games = recorder.recording(held.tableId)?.games.orEmpty()
+            val from = games.indexOfLast { it.sequence <= mark.sequence }.coerceAtLeast(0)
+            startIndex = (from until games.size).firstOrNull { index ->
+                val game = games[index].game
+                game != null &&
+                    game.matchId == held.matchId &&
+                    game.pendingTransition == null &&
+                    game.tableState.turnPhase == TurnPhase.AwaitingDraw &&
+                    game.tableState.currentPlayer.id == held.nextPlayerId
+            } ?: -1
+            startIndex >= 0
         }
-        val start = baseline
-        if (!check("[${held.name}] The turn passes to the next player, waiting for a draw", awaiting && start != null, start?.tableState?.turnPhase.toString()) || start == null) return false
-        val startWall = start.tableState.tileWall.remainingCount
+        val start = games.getOrNull(startIndex)?.takeIf { awaiting }
+        val startGame = start?.game
+        if (!check("[${held.name}] The turn passes to the next player, waiting for a draw", startGame != null, games.lastOrNull()?.game?.tableState?.turnPhase.toString()) || start == null || startGame == null) return false
+        val startWall = startGame.tableState.tileWall.remainingCount
         if (!check("[${held.name}] Nobody draws before the turn reaches the next player", startWall == held.wallAtHold, "wall=$startWall hold=${held.wallAtHold}")) return false
-        var deviation: String? = null
-        repeat(HELD_OBSERVATION_TICKS) {
-            waitTicks(1)
-            val game = repository.getGame(held.tableId)
-            if (deviation == null) {
-                deviation = when {
-                    game == null -> "the game is gone"
-                    game.matchId != held.matchId -> "another match ${game.matchId}"
-                    game.tableState != start.tableState -> "turn=${game.tableState.turnPhase} wall=${game.tableState.tileWall.remainingCount}"
-                    else -> null
-                }
+        val observedFrom = maxOf(start.gameTime, mark.gameTime)
+        val observedUntil = observedFrom + HELD_OBSERVATION_TICKS
+        val recording = tableRecordingUntil(held.tableId, observedUntil + 1)
+        if (!check("[${held.name}] The server samples the table while the presentation is held", recording != null) || recording == null) return false
+        val deviation = recording.games.filter { it.sequence >= start.sequence && it.gameTime <= observedUntil }.firstNotNullOfOrNull { sample ->
+            val game = sample.game
+            when {
+                game == null -> "the game is gone at ${sample.gameTime}"
+                game.matchId != held.matchId -> "another match ${game.matchId} at ${sample.gameTime}"
+                game.tableState != startGame.tableState -> "turn=${game.tableState.turnPhase} wall=${game.tableState.tileWall.remainingCount} at ${sample.gameTime}"
+                else -> null
             }
         }
         return check("[${held.name}] The table state stays unchanged while the presentation is held", deviation == null, deviation)
     }
 
     /**
-     * 等放行後第一次摸牌：同一場次、牌山只少一張、摸牌的是下一家，記下看到這次摸牌之後的世界時間。
+     * 展示舞台播放期間，桌上的局況顯示都保持隱形：舞台加入世界之後到舞台結束之前的每一次取樣，
+     * 當時存在的每個局況顯示都是隱形的。舞台生成時各家資訊與場況顯示都要在桌上。
+     *
+     * @param name 案例名稱。
+     * @param tableId 牌桌。
+     */
+    private suspend fun AutotestContext.checkOverlaysHiddenDuringShowcase(name: String, tableId: Uuid) {
+        val stage = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)?.spawnedEntities()?.singleOrNull { it.kind == DebugPresentationEntityKind.SHOWCASE }
+        if (!check("[$name] The server records one showcase stage spawn", stage != null) || stage == null) return
+        val recording = tableRecordingUntil(tableId, stage.endGameTime, SETTLEMENT_TIMEOUT)
+        if (!check("[$name] The server samples the table until the showcase ends", recording != null) || recording == null) return
+        check(
+            name = "[$name] Both kinds of table overlay are on the table when the showcase stage spawns",
+            passed = stage.overlaysPresent == DebugOverlayKind.entries.toSet(),
+            detail = stage.overlaysPresent.toString(),
+        )
+        fun stateAt(samples: List<DebugOverlaySample>, sequence: Long) = samples.lastOrNull { it.sequence <= sequence }?.invisible
+        val points = recording.samples.filter { it.sequence > stage.sequence && it.gameTime < stage.endGameTime }
+        val shown = points.flatMap { point ->
+            recording.overlays.filterValues { stateAt(it.samples, point.sequence) == false }.keys.map { point to it }
+        }
+        check(
+            name = "[$name] The table overlays stay hidden while the showcase plays",
+            passed = points.isNotEmpty() && shown.isEmpty(),
+            detail = "spawn=${stage.sequence}@${stage.gameTime} end=${stage.endGameTime} samples=${points.size} shown=${shown.take(SHOWN_DETAIL_LIMIT)}",
+        )
+    }
+
+    /**
+     * 一張牌從 [since] 標記那時起的可見狀態改變：第一筆是標記那時的狀態，之後每一筆是可見與否或在不在主世界改變的時間。
+     *
+     * @param samples 伺服器記到的這張牌的狀態。
+     * @param since 開始看的標記。
+     * @return 依先後排列的遊戲時間與是否隱形；牌不在主世界時為 null。標記那時還沒追蹤這張牌時為空。
+     */
+    private fun visibilitySince(samples: List<DebugTileSample>, since: DebugRecordingMark): List<Pair<Long, Boolean?>> {
+        val start = samples.indexOfLast { it.sequence <= since.sequence }
+        if (start < 0) return emptyList()
+        return samples.drop(start).map { it.gameTime to it.state?.invisible }.fold(emptyList()) { changes, change ->
+            if (changes.isNotEmpty() && changes.last().second == change.second) changes else changes + change
+        }
+    }
+
+    /**
+     * 等放行後第一次摸牌，並檢查它是下一家在停住時那一局的一次摸牌：前後都是停住時的場次、局序與開局世代，牌山只少一張，
+     * 只有下一家的摸牌次數多一次。依伺服器記到的對局比對前後兩份，摸完牌立刻打出也認得到。
      *
      * @param held 停住的和牌。
-     * @return 看到摸牌時的世界時間，不早於摸牌。時限內沒有摸牌時為 null。
+     * @param since 打開等待點之前的標記。
+     * @return 伺服器記到這次摸牌的遊戲時間。時限內沒有摸牌、對局或局換掉，或不是這次摸牌時為 null。
      */
-    private suspend fun AutotestContext.waitForNextDraw(held: HeldWin): Long? {
-        var draw: ObservedDraw? = null
+    private suspend fun AutotestContext.waitForNextDraw(held: HeldWin, since: DebugRecordingMark): Long? {
+        val recorder = AutotestWorldServices.debug().tableTickRecorder
+        var draw: Pair<DebugTableGameSample, DebugTableGameSample>? = null
         waitUntil(SETTLEMENT_TIMEOUT) {
-            val game = AutotestWorldServices.services().gameRepository.getGame(held.tableId)
-            val state = game?.tableState
-            // 讀到對局之後才取時間，取到的時間不早於摸牌。
-            draw = when {
-                game == null || game.matchId != held.matchId -> ObservedDraw(matchId = game?.matchId, wall = null, drawer = null, gameTime = serverWorldTime())
-                state == null || state.tileWall.remainingCount >= held.wallAtHold -> null
-                else -> ObservedDraw(
-                    matchId = game.matchId,
-                    wall = state.tileWall.remainingCount,
-                    drawer = state.currentPlayer.takeIf { it.hand.lastDrawn != null }?.id,
-                    gameTime = serverWorldTime(),
-                )
+            val games = recorder.recording(held.tableId)?.games.orEmpty()
+            val index = games.indices.firstOrNull { index ->
+                index > 0 && games[index].sequence > since.sequence && games[index].game.drawProgress() != games[index - 1].game.drawProgress()
             }
+            draw = index?.let { games[it - 1] to games[it] }
             draw != null
         }
         val observed = draw
+        val before = observed?.first?.game
+        val after = observed?.second?.game
+        val expected = before?.tableState?.drawCounts()?.let { counts -> counts + (held.nextPlayerId to (counts[held.nextPlayerId] ?: 0) + 1) }
+        val passed = before != null &&
+            after != null &&
+            before.round() == held.roundAtHold &&
+            after.round() == held.roundAtHold &&
+            before.tableState.tileWall.remainingCount == held.wallAtHold &&
+            after.tableState.tileWall.remainingCount == held.wallAtHold - 1 &&
+            after.tableState.drawCounts() == expected
         check(
-            name = "[${held.name}] The first draw after the win is the next player's single draw in this match",
-            passed = observed != null && observed.matchId == held.matchId && observed.wall == held.wallAtHold - 1 && observed.drawer == held.nextPlayerId,
-            detail = "observed=$observed hold=${held.wallAtHold} next=${held.nextPlayerId}",
+            name = "[${held.name}] The first draw after the win is the next player's single draw in this round",
+            passed = passed,
+            detail = "at=${observed?.second?.gameTime} hold=${held.roundAtHold}/${held.wallAtHold} next=${held.nextPlayerId} " +
+                "before=${before.drawProgress()} after=${after.drawProgress()}",
         )
-        return observed?.gameTime
+        return observed?.second?.gameTime?.takeIf { passed }
     }
+
+    /**
+     * 對局所在的局：場次、局序與開局世代。
+     *
+     * @return 三者。
+     */
+    private fun Game.round(): Triple<Uuid, Int, Long> = Triple(matchId, tableState.roundSerial, openingGeneration)
+
+    /**
+     * 判斷有沒有摸牌用的對局狀態：所在的局、牌山剩餘張數與各家摸牌次數。
+     *
+     * @return 三者；沒有對局時為 null。
+     */
+    private fun Game?.drawProgress(): Triple<Triple<Uuid, Int, Long>, Int, Map<Uuid, Int>>? = this?.let { Triple(it.round(), it.tableState.tileWall.remainingCount, it.tableState.drawCounts()) }
+
+    /**
+     * 各家這一局摸牌的次數。
+     *
+     * @return 玩家與次數。
+     */
+    private fun TableState.drawCounts(): Map<Uuid, Int> = players.associate { player -> player.id to player.actionHistory.count { it == GameAction.Draw } }
 
     /**
      * 續打期限等於實際最晚結束加上蓋牌時間。
      *
      * @param name 案例名稱。
      * @param snapshot 演出本體結束時的快照。
-     * @param entities 客戶端看到結算通知之後，在伺服器讀到的演出實體。
+     * @param entities 放行後伺服器每一刻的紀錄記到的演出實體。
      * @return 續打期限。檢查失敗時為 null。
      */
     private fun AutotestContext.checkContinuingTimeline(name: String, snapshot: DebugWinSettledSnapshot, entities: WinEntities): Long? {
@@ -800,19 +891,18 @@ internal object AutotestWinPresentationStep : AutotestStep {
     private fun HeldWin.winnerTileIds(): List<Uuid> = AutotestWorldServices.debug().winPresentationProbe.observations(tableId).reorderedTileIds
 
     /**
-     * 桌旁這張桌子的演出實體的結束時間。在伺服器執行緒呼叫。
+     * 案例中伺服器記到確實加入世界的和牌演出實體的結束時間。
      *
-     * @param server 伺服器。
-     * @param tableId 牌桌。
+     * @param recording 伺服器上的紀錄。
      * @return 演出實體。
      */
-    private fun winEntities(server: MinecraftServer, tableId: Uuid): WinEntities {
-        val area = AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS)
-        val level = server.overworld()
+    private fun winEntities(recording: DebugTableTickRecording): WinEntities {
+        val spawned = recording.spawnedEntities()
+        fun ends(kind: DebugPresentationEntityKind): List<Long> = spawned.filter { it.kind == kind }.map { it.endGameTime }
         return WinEntities(
-            celebrations = level.getEntitiesOfClass(WinCelebrationEffectEntity::class.java, area) { it.managedTableId == tableId }.map { it.endGameTime },
-            showcases = level.getEntitiesOfClass(WinCelebrationShowcaseEntity::class.java, area) { it.managedTableId == tableId }.map { it.endGameTime },
-            panels = level.getEntitiesOfClass(WinSettlementPresentationEntity::class.java, area) { it.managedTableId == tableId }.map { it.endGameTime },
+            celebrations = ends(DebugPresentationEntityKind.CELEBRATION),
+            showcases = ends(DebugPresentationEntityKind.SHOWCASE),
+            panels = ends(DebugPresentationEntityKind.WIN_PANEL),
         )
     }
 
@@ -837,13 +927,10 @@ internal object AutotestWinPresentationStep : AutotestStep {
     /** 要求續打期間等它播完的展示理由。 */
     private val SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.Tsuuiisou)
 
-    /** 找桌旁演出實體的水平與垂直範圍。 */
-    private const val SEARCH_RADIUS = 16.0
+    /** 局況顯示檢查失敗時列出的取樣數上限。 */
+    private const val SHOWN_DETAIL_LIMIT = 10
 
-    /** 收尾恢復可見時，伺服器端觀察允許晚於預定時間的遊戲刻數，是客戶端輪詢的間隔。 */
-    private const val RESTORE_TOLERANCE_TICKS = 2L
-
-    /** 停住期間觀察下一家沒有摸牌的遊戲刻數。 */
+    /** 停住期間在伺服器上觀察下一家沒有摸牌的遊戲刻數。 */
     private const val HELD_OBSERVATION_TICKS = 40
 
     /** 等伺服器處理與用戶端收到變化的最長時間。 */

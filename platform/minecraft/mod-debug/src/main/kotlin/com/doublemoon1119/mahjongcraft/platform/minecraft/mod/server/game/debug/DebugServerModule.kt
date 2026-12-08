@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecorder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinPresentationProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
@@ -69,6 +70,7 @@ val debugServerModule: Module = module {
         scoped<DebugTablePresentationGate>()
         scoped<DebugEntitySpawnFault>()
         scoped<DebugWinPresentationProbe>()
+        scoped<DebugTableTickRecorder>()
         scoped<DebugPresentationCommand>()
         scoped<DebugProgressionCommand>()
         scoped<DebugRoundCommand>()

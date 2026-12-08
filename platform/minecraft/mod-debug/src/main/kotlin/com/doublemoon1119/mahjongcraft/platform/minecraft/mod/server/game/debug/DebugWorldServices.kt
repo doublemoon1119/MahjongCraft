@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecorder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinPresentationProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
@@ -52,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property presentationGate 讓自動測試暫停與放行指定場地的呈現工作。
  * @property spawnFault 讓自動測試使指定牌桌的實體生成失敗。
  * @property winPresentationProbe 讓自動測試在和牌與流局演出步驟注入失敗並讀取觀察結果。
+ * @property tableTickRecorder 讓自動測試讀取伺服器每一刻記下的牌桌演出變化。
  * @property gameAbort 讓自動測試中止對局。
  * @property tablePropPresenter 讓自動測試查詢桌中央的預約。
  * @property tablePropRestoreDebts 讓自動測試查詢桌上物件還沒重擺的牌桌。
@@ -78,6 +80,7 @@ internal class DebugWorldServices(
     val presentationGate: DebugTablePresentationGate,
     val spawnFault: DebugEntitySpawnFault,
     val winPresentationProbe: DebugWinPresentationProbe,
+    val tableTickRecorder: DebugTableTickRecorder,
     val gameAbort: GameAbortHandler,
     val tablePropPresenter: TablePropPresenter,
     val tablePropRestoreDebts: TablePropRestoreDebts,

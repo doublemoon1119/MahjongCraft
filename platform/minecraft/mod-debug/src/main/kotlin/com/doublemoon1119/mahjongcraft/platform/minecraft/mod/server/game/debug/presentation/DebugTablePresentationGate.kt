@@ -36,6 +36,15 @@ internal class DebugTablePresentationGate : TablePresentationHold {
     fun held(venueId: Uuid): List<HeldPresentation> = gates[venueId]?.waiting?.map { it.presentation }.orEmpty()
 
     /**
+     * 場地是否關著。放行部分場次之後，到 [open] 之前仍算關著。
+     *
+     * @param venueId 場地。
+     * @return [close] 之後、[open] 之前為 true。
+     */
+    @Synchronized
+    fun isClosed(venueId: Uuid): Boolean = venueId in gates
+
+    /**
      * 放行場地上屬於 [matchId] 的工作，之後到達的同場工作也不再停下。
      *
      * @param venueId 場地。

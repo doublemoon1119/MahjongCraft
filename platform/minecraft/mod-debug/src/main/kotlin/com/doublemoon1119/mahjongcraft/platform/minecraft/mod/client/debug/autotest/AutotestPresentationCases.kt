@@ -8,6 +8,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationEntitySpawn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRecordingMark
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import kotlinx.coroutines.CancellationException
@@ -21,6 +24,7 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -97,6 +101,97 @@ internal suspend fun AutotestContext.revealedRounds(tableId: Uuid, matchId: Uuid
 internal suspend fun AutotestContext.serverWorldTime(): Long = onServer { server -> server.overworld().gameTime }
 
 /**
+ * 開始在伺服器上記錄牌桌，捨棄它之前的紀錄。範圍與收拾牌桌演出的範圍相同。
+ *
+ * @param tableId 牌桌。
+ */
+internal fun watchTableTicks(tableId: Uuid) {
+    AutotestWorldServices.debug().tableTickRecorder.watch(tableId, AutotestTable.POSITION, TablePresentationCleaner.SEARCH_RADIUS)
+}
+
+/**
+ * 停止記錄牌桌並捨棄紀錄。
+ *
+ * @param tableId 牌桌。
+ */
+internal fun stopWatchingTableTicks(tableId: Uuid) {
+    AutotestWorldServices.debug().tableTickRecorder.stop(tableId)
+}
+
+/**
+ * 等伺服器在比現在晚的遊戲時間再取樣一次，回傳那時的紀錄。呼叫之前已在伺服器上完成的變化都在紀錄中。
+ *
+ * @param tableId 牌桌。
+ * @return 紀錄。牌桌沒有在記錄，或時限內沒有新的取樣時為 null。
+ */
+internal suspend fun AutotestContext.tableRecordingAfterNow(tableId: Uuid): DebugTableTickRecording? {
+    val now = serverWorldTime()
+    return tableRecordingUntil(tableId, now + 1)
+}
+
+/**
+ * 等伺服器在 [gameTime] 或之後取樣，回傳那時的紀錄。
+ *
+ * @param tableId 牌桌。
+ * @param gameTime 至少要取樣到的遊戲時間。
+ * @param timeout 最長等待時間。
+ * @return 紀錄。牌桌沒有在記錄，或時限內沒有取樣到時為 null。
+ */
+internal suspend fun AutotestContext.tableRecordingUntil(tableId: Uuid, gameTime: Long, timeout: Duration = TICK_RECORD_TIMEOUT): DebugTableTickRecording? {
+    var recording: DebugTableTickRecording? = null
+    waitUntil(timeout) {
+        recording = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)?.takeIf { (it.lastSampleAt ?: Long.MIN_VALUE) >= gameTime }
+        recording != null
+    }
+    return recording
+}
+
+/**
+ * 在伺服器上標出現在，並在同一個伺服器工作中打開牌桌的等待點。
+ *
+ * @param tableId 牌桌。
+ * @return 打開之前的標記。牌桌沒有在記錄時為 null。
+ */
+internal suspend fun AutotestContext.openGateMarked(tableId: Uuid): DebugRecordingMark? = onServer { server ->
+    val debug = AutotestWorldServices.debug()
+    debug.tableTickRecorder.mark(server, tableId).also { debug.presentationGate.open(tableId) }
+}
+
+/**
+ * 在伺服器上標出現在。
+ *
+ * @param tableId 牌桌。
+ * @return 標記。牌桌沒有在記錄時為 null。
+ */
+internal suspend fun AutotestContext.markTableRecording(tableId: Uuid): DebugRecordingMark? = onServer { server ->
+    AutotestWorldServices.debug().tableTickRecorder.mark(server, tableId)
+}
+
+/**
+ * 這個案例記到的演出實體都經過正式生成通道，而且在等待點打開之後才生成；沒有來源不明的同識別碼實體。
+ *
+ * @param name 案例名稱。
+ * @param recording 伺服器上的紀錄。
+ * @param release 打開等待點之前的標記。
+ * @return 檢查通過時為 true。
+ */
+internal fun AutotestContext.checkPresentationSpawnsAfterRelease(name: String, recording: DebugTableTickRecording, release: DebugRecordingMark): Boolean = check(
+    name = "[$name] Every presentation entity in the case spawns after the gate opens",
+    passed = recording.entities.all { record ->
+        !record.unattributed && record.spawns.isNotEmpty() && record.spawns.all { it.sequence > release.sequence && !it.whileHeld }
+    },
+    detail = "release=$release entities=${recording.entities}",
+)
+
+/**
+ * 紀錄中經過正式生成通道確實加入世界的每一次生成。
+ *
+ * @receiver 伺服器上的紀錄。
+ * @return 加入世界的生成，包含之後已移除的實體，依先後排列。
+ */
+internal fun DebugTableTickRecording.spawnedEntities(): List<DebugPresentationEntitySpawn> = entities.flatMap { record -> record.spawns.filter { it.inserted } }.sortedBy { it.sequence }
+
+/**
  * 依識別碼在伺服器的世界找牌。在伺服器執行緒呼叫。
  *
  * @param server 伺服器。
@@ -108,24 +203,24 @@ internal fun findTile(server: MinecraftServer, tileId: Uuid): MahjongTileEntity?
 }
 
 /**
- * 等這一場的對局連續一段時間沒有變化。只觀察到這段時間內沒有寫入，不保證之後沒有；寫入端仍以預期的對局比對。
+ * 等伺服器上這一場的權威對局連續一段遊戲時間沒有換掉。牌桌要在記錄中。
+ * 只表示這段時間內沒有寫入，不保證之後沒有；寫入端仍以預期的對局比對。
  *
  * @param tableId 牌桌。
  * @param matchId 場次。
- * @return 穩定下來的對局。時限內沒有穩定或換了一場時為 null。
+ * @return 穩定下來的對局。時限內沒有穩定時為 null。
  */
 internal suspend fun AutotestContext.waitUntilGameSettles(tableId: Uuid, matchId: Uuid): Game? {
-    val repository = AutotestWorldServices.services().gameRepository
-    var last: Game? = null
-    var stableTicks = 0
-    val settled = waitUntil(GAME_SETTLE_TIMEOUT) {
-        waitTicks(1)
-        val game = repository.getGame(tableId)?.takeIf { it.matchId == matchId }
-        stableTicks = if (game != null && game == last) stableTicks + 1 else 0
-        last = game
-        stableTicks >= GAME_STABLE_TICKS
+    val recorder = AutotestWorldServices.debug().tableTickRecorder
+    var stable: Game? = null
+    waitUntil(GAME_SETTLE_TIMEOUT) {
+        val recording = recorder.recording(tableId)
+        val last = recording?.games?.lastOrNull()
+        val sampledAt = recording?.lastSampleAt
+        stable = last?.game?.takeIf { game -> game.matchId == matchId && sampledAt != null && sampledAt - last.gameTime >= GAME_STABLE_TICKS }
+        stable != null
     }
-    return last.takeIf { settled }
+    return stable
 }
 
 /**
@@ -251,3 +346,6 @@ private val TABLE_CLEAR_TIMEOUT = 10.seconds
 
 /** 等對局穩定的最長時間。 */
 private val GAME_SETTLE_TIMEOUT = 60.seconds
+
+/** 等伺服器取樣到指定遊戲時間的預設最長時間。 */
+private val TICK_RECORD_TIMEOUT = 10.seconds
