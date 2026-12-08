@@ -74,7 +74,8 @@ class TablePresentationCleaner(
         return presentations.size
     }
 
-    private companion object {
+    /** [removeLoaded] 的搜尋範圍。 */
+    companion object {
         /** 涵蓋桌面舞台與正常遊戲演出位移範圍的搜尋半徑。 */
         const val SEARCH_RADIUS: Double = 32.0
     }
