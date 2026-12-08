@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.forge.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket
 import net.minecraft.resources.ResourceLocation
@@ -17,9 +18,14 @@ object ForgePacketTransport : PacketTransport {
         ForgeNetworkChannels.declare(channelId)
     }
 
-    override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
-        player.connection.send(ClientboundCustomPayloadPacket(channelId, buf))
+    override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, ClientboundCustomPayloadPacket(channelId, buf))
+
+    override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
+        player.connection.send(packet.native as ClientboundCustomPayloadPacket)
     }
+
+    /** 對方忽略不認得的頻道，所以一律可以送。 */
+    override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
 
     override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
         ForgeNetworkChannels.channel(channelId).registerObject(ServerPayloadListener(receiver))

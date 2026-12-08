@@ -41,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
@@ -557,7 +558,20 @@ class MahjongTableGameActionServiceTest {
 
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
-        override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+
+        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+
+        override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
+
+        /**
+         * 處理送給玩家的一個封包。
+         *
+         * @param player 收件玩家。
+         * @param channelId 頻道識別碼。
+         * @param buf 封包內容。
+         */
+        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
             sent += Triple(player, channelId, buf.readUtf())
         }
 

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
@@ -35,18 +36,24 @@ internal class AutotestPacketGate(
 
     /** 已扣住的各頻道封包數。 */
     val heldCounts: Map<ResourceLocation, Int>
-        get() = synchronized(held) { held.groupingBy { it.channelId }.eachCount() }
+        get() = synchronized(held) { held.groupingBy { it.packet.channelId }.eachCount() }
 
     override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) {
         checkNotNull(delegate).declareChannel(channelId, direction)
     }
 
-    override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+    /** 由記下的傳輸建立封包，包成自己的封包，送出時再決定扣住或交給記下的傳輸。 */
+    override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, checkNotNull(delegate).prepare(channelId, buf))
+
+    override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
+        val inner = packet.native as PreparedPacket
         val kept = synchronized(held) {
-            (!released && player.uuid == playerId && channelId in channels).also { if (it) held += HeldPacket(player, channelId, buf) }
+            (!released && player.uuid == playerId && packet.channelId in channels).also { if (it) held += HeldPacket(player, inner) }
         }
-        if (!kept) checkNotNull(delegate).sendToPlayer(player, channelId, buf)
+        if (!kept) checkNotNull(delegate).dispatch(player, inner)
     }
+
+    override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = checkNotNull(delegate).isAvailable(player, channelId)
 
     override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
         checkNotNull(delegate).registerServerReceiver(channelId, receiver)
@@ -59,7 +66,7 @@ internal class AutotestPacketGate(
         ModPackets.install(this)
     }
 
-    /** 換回記下的封包傳輸，再依扣住的順序送出全部封包。重複呼叫沒有作用。 */
+    /** 換回記下的封包傳輸，再依扣住的順序送出全部封包；放行時對方已不能收的頻道略過。重複呼叫沒有作用。 */
     fun release() {
         val pending = synchronized(held) {
             released = true
@@ -67,15 +74,14 @@ internal class AutotestPacketGate(
         }
         val original = delegate ?: return
         if (ModPackets.transport === this) ModPackets.install(original)
-        pending.forEach { original.sendToPlayer(it.player, it.channelId, it.buf) }
+        pending.forEach { if (original.isAvailable(it.player, it.packet.channelId)) original.dispatch(it.player, it.packet) }
     }
 
     /**
      * 一份扣住的封包。
      *
      * @property player 收件玩家。
-     * @property channelId 頻道。
-     * @property buf 封包內容。
+     * @property packet 記下的傳輸建立的封包。
      */
-    private class HeldPacket(val player: ServerPlayer, val channelId: ResourceLocation, val buf: FriendlyByteBuf)
+    private class HeldPacket(val player: ServerPlayer, val packet: PreparedPacket)
 }
