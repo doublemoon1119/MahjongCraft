@@ -217,7 +217,6 @@ internal open class GameFlowTestServices(
         gameRepository = gameRepo,
         roundConclusionFollowUp = RoundConclusionFollowUp(
             gameRepository = gameRepo,
-            moduleRegistry = moduleRegistry,
             declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
@@ -242,7 +241,7 @@ internal open class GameFlowTestServices(
                 abortGameHandler = ruleDecisions.abortGameHandler,
             ),
             endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, decisionTimerManager),
-            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+            exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
             diagnostics = FailingDiagnostics,

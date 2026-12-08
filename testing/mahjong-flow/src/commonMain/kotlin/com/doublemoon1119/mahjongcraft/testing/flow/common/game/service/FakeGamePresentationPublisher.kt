@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
@@ -51,13 +52,13 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     private val presentedOpenings = mutableListOf<PresentedOpening>()
 
     /**
-     * 帶開局世代的一次呈現呼叫：座位、牌牆、擲骰、發牌、桌況步驟與清牌。
+     * 帶開局世代的一次呈現呼叫：座位、牌牆、擲骰、發牌、桌況步驟、清牌，以及和牌與流局結算。
      *
      * @property operation 方法名稱，例如 `publishTableSteps`。
      * @property gameId 場地。
      * @property matchId 呼叫端標明的場次。
      * @property openingGeneration 呼叫端標明的開局世代。
-     * @property roundSerial 呼叫端標明的局：座位、牌牆與擲骰的參數，初次發牌的桌況的局。桌況步驟與清牌不帶局，為 null。
+     * @property roundSerial 呼叫端標明的局：座位、牌牆、擲骰、和牌與流局結算的參數，初次發牌的桌況的局。桌況步驟與清牌不帶局，為 null。
      */
     data class PresentedOpening(val operation: String, val gameId: Uuid, val matchId: Uuid, val openingGeneration: Long, val roundSerial: Int?)
 
@@ -229,10 +230,27 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 發布流局結算呈現時、記下之前呼叫，供測試模擬發布失敗。 */
     var onPublishExhaustiveDrawSettlement: (Uuid) -> Unit = {}
 
-    override fun publishExhaustiveDrawSettlement(gameId: Uuid, matchId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
-        presentedMatches += PresentedMatch("publishExhaustiveDrawSettlement", gameId, matchId)
+    /** 為 true 時收到的流局結算準備先保留在 [heldExhaustiveDrawPreparations]，不執行，供測試控制準備的時機。 */
+    var holdsExhaustiveDrawPreparations = false
+
+    /** [holdsExhaustiveDrawPreparations] 為 true 時保留的流局結算準備，依收到順序排列。 */
+    val heldExhaustiveDrawPreparations = mutableListOf<ExhaustiveDrawSettlementPreparation>()
+
+    /** 收到流局結算時立即執行準備並記下建立的請求；[holdsExhaustiveDrawPreparations] 為 true 時改為保留準備。 */
+    override fun publishExhaustiveDrawSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        preparation: ExhaustiveDrawSettlementPreparation,
+    ) {
+        recordOpening("publishExhaustiveDrawSettlement", gameId, matchId, openingGeneration, roundSerial)
         onPublishExhaustiveDrawSettlement(gameId)
-        exhaustiveDrawSettlements[gameId] = request
+        if (holdsExhaustiveDrawPreparations) {
+            heldExhaustiveDrawPreparations += preparation
+        } else {
+            exhaustiveDrawSettlements[gameId] = preparation.prepare()
+        }
     }
 
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) {
@@ -310,18 +328,18 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         seatOrderChanges.getOrPut(gameId) { mutableListOf() } += seatedPlayerIds
     }
 
-    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, request: WinCelebrationRequest) {
-        presentedMatches += PresentedMatch("publishWinCelebration", gameId, matchId)
+    override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest) {
+        recordOpening("publishWinCelebration", gameId, matchId, openingGeneration, roundSerial)
         winCelebrations.getOrPut(gameId) { mutableListOf() } += WinCelebrationContext(request)
     }
 
-    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, request: WinSettlementPresentationRequest) {
-        presentedMatches += PresentedMatch("publishWinSettlement", gameId, matchId)
+    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) {
+        recordOpening("publishWinSettlement", gameId, matchId, openingGeneration, roundSerial)
         winSettlements.getOrPut(gameId) { mutableListOf() } += WinSettlementContext(request)
     }
 
-    override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, request: WinPresentationRequest) {
-        presentedMatches += PresentedMatch("publishWinPresentation", gameId, matchId)
+    override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinPresentationRequest) {
+        recordOpening("publishWinPresentation", gameId, matchId, openingGeneration, roundSerial)
         winPresentations.getOrPut(gameId) { mutableListOf() } += request
         // 依序記錄成兩段，讓既有斷言與「celebration 一定先於 settlement」的驗證都能直接沿用。
         winCelebrations.getOrPut(gameId) { mutableListOf() } += WinCelebrationContext(request.celebration)

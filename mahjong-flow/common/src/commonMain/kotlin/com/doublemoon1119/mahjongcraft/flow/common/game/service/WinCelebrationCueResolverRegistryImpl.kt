@@ -2,10 +2,24 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
-/** [WinCelebrationCueResolverRegistry] 的記憶體實作。 */
-class WinCelebrationCueResolverRegistryImpl : WinCelebrationCueResolverRegistry {
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * [WinCelebrationCueResolverRegistry] 的記憶體實作。
+ *
+ * 解析器的可隔離失敗不影響和牌：回報給 [failureReporter]，結果改為空清單。取消例外與 [failurePolicy] 不隔離的失敗原樣往外傳，
+ * 不回報。
+ *
+ * @property failurePolicy 判斷解析器丟出的失敗能否隔離。
+ * @property failureReporter 接收已隔離的解析失敗。
+ */
+class WinCelebrationCueResolverRegistryImpl(
+    private val failurePolicy: ExtensionFailurePolicy,
+    private val failureReporter: WinCelebrationCueFailureReporter,
+) : WinCelebrationCueResolverRegistry {
     /** 依規則模組 ID 登記的胡牌展示理由 resolver。 */
     private val resolvers = mutableMapOf<String, WinCelebrationCueResolver>()
 
@@ -24,5 +38,18 @@ class WinCelebrationCueResolverRegistryImpl : WinCelebrationCueResolverRegistry 
         frozen = true
     }
 
-    override fun resolve(ruleModuleId: String, result: HandValueResult): List<String> = resolvers[ruleModuleId]?.resolve(result).orEmpty()
+    override fun resolve(ruleModuleId: String, result: HandValueResult): List<String> {
+        val resolver = resolvers[ruleModuleId] ?: return emptyList()
+        return try {
+            resolver.resolve(result).toList()
+        } catch (cause: Throwable) {
+            if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+            try {
+                failureReporter.cuesFailed(ruleModuleId, cause)
+            } catch (reportFailure: Throwable) {
+                if (reportFailure is CancellationException || !failurePolicy.isIsolatable(reportFailure)) throw reportFailure
+            }
+            emptyList()
+        }
+    }
 }

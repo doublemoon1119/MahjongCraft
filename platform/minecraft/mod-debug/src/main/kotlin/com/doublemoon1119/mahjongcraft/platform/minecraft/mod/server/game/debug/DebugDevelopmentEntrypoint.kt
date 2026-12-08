@@ -12,7 +12,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Entity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
@@ -74,12 +76,21 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
     private fun initializeWorld(runtime: WorldRuntime, assembly: WorldAssembly, continuationState: DebugWinRoundContinuationState) {
         val debug = assembly.get<DebugWorldServices>()
         val showcaseOverride = assembly.get<DebugWinShowcaseOverride>()
-        assembly.get<WinCelebrationRequestAdjusters>().register(showcaseOverride::applyTo)
+        val probe = debug.winPresentationProbe
+        // 調整器依登記順序執行：先記錄呼叫，再套用展示覆寫，最後才是注入的失敗。
+        assembly.get<WinCelebrationRequestAdjusters>().apply {
+            register(probe::recordAdjustment)
+            register(showcaseOverride::applyTo)
+            register(probe::failAdjustmentIfArmed)
+        }
+        assembly.get<WinPresentationProbes>().register(probe)
+        assembly.get<TablePresentationSettlementListeners>().register(probe)
         assembly.get<TablePresentationHolds>().register(debug.presentationGate)
         assembly.get<EntitySpawnRefusals>().register(debug.spawnFault)
         assembly.get<TableEndListeners>().register { tableId ->
             continuationState.clear(tableId)
             showcaseOverride.clear(tableId)
+            probe.clear(tableId)
         }
         runtime.attach(DebugWorldServices.KEY, debug)
         runtime.resources.registerCompensation("abandon stress test") { debug.stressController.abandon() }

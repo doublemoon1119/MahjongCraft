@@ -60,7 +60,7 @@ class ObserverResultPublicationTest {
     @Test
     fun `a reveal sends the round result at once`() = runTest {
         val fixture = fixture()
-        val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId))
+        val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration, game.tableState.roundSerial))
 
         fixture.publication.revealDraw(identity, fixture.ticket(), game, drawRequest())
 
@@ -68,15 +68,18 @@ class ObserverResultPublicationTest {
         assertNotNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
     }
 
-    /** 排定時場地已不是這一場，或揭曉前換了開局世代時不揭曉。 */
+    /** 排定時場地已不是這一場，或產生結算的提交與目前的開局世代、局不同時不揭曉。 */
     @Test
     fun `a stale identity is not revealed`() = runTest {
         val fixture = fixture()
-        val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId))
-        assertNull(fixture.publication.capture(game.id, Uuid.random()))
+        val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration, game.tableState.roundSerial))
+        assertNull(fixture.publication.capture(game.id, Uuid.random(), game.openingGeneration, game.tableState.roundSerial))
+        val otherOpening = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration + 1, game.tableState.roundSerial))
+        val otherRound = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration, game.tableState.roundSerial + 1))
 
         fixture.publication.revealDraw(null, fixture.ticket(), game, drawRequest())
-        fixture.publication.revealDraw(identity.copy(openingGeneration = identity.openingGeneration + 1), fixture.ticket(), game, drawRequest())
+        fixture.publication.revealDraw(otherOpening, fixture.ticket(), game, drawRequest())
+        fixture.publication.revealDraw(otherRound, fixture.ticket(), game, drawRequest())
 
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
@@ -86,7 +89,7 @@ class ObserverResultPublicationTest {
     @Test
     fun `a reveal through a replaced table is dropped`() = runTest {
         val fixture = fixture()
-        val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId))
+        val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration, game.tableState.roundSerial))
         val stale = fixture.ticket()
         fixture.environment.removeTable(game.id)
         fixture.environment.addTable(game.id)

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -444,7 +445,7 @@ class DeclareTsumoUseCaseTest {
     @Test
     fun `test declare tsumo uses explicitly injected celebration resolver`() = runTest {
         val expectedCues = listOf("test:custom_tsumo")
-        val registry = WinCelebrationCueResolverRegistryImpl().apply {
+        val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
             register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { expectedCues }))
             freeze()
         }
@@ -471,6 +472,39 @@ class DeclareTsumoUseCaseTest {
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         val staged = assertNotNull(captured)
         assertEquals(expectedCues, staged.celebration.winners.single().cueIds)
+    }
+
+    /** 展示理由解析器丟錯時自摸照常成立，和牌演出仍交給局末接續，只是不帶展示理由。 */
+    @Test
+    fun `a failing celebration resolver still stages the win without cues`() = runTest {
+        val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
+            register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { error("resolver failed") }))
+            freeze()
+        }
+        val fixtures = Fixtures(registry)
+        val winner = FakeMahjongPlayerFactory.create(
+            id = winnerId,
+            initialSeat = Wind.SOUTH,
+            hand = daisangenHand(),
+            discardPile = priorDiscardPile(),
+            components = riichiDeclarationComponents(),
+        )
+        val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
+        fixtures.gameRepo.setTableState(
+            state = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(dealer, winner) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
+                config = RiichiRuleConfig(),
+                currentPlayerIndex = 1,
+            ),
+        )
+
+        val (result, captured) = fixtures.winPresentationHandoff.capturing(gameId) { fixtures.useCase(gameId, winnerId) }
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        val staged = assertNotNull(captured)
+        assertEquals(setOf(winnerId), staged.winnerPlayerIds)
+        assertTrue(staged.celebration.winners.single().cueIds.isEmpty())
     }
 
     /**

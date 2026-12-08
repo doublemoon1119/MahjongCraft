@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -209,6 +210,7 @@ class AdvanceRoundUseCase(
                                     result = AdvanceRoundResult(finalState, isMatchOver = true),
                                     finalRankByPlayerId = finalRankByPlayerId,
                                     aiPlayerIds = game.aiPlayerIds,
+                                    matchSettlementRuleModuleId = module.id,
                                     wallStructure = null,
                                     initialPhysicalWallLayout = null,
                                     dealOrderHandTileIdsBySeatIndex = emptyMap(),
@@ -291,8 +293,20 @@ class AdvanceRoundUseCase(
                                 )
                                 // 規則違反契約時例外離開交易，不寫入新局。
                                 val opened = RuleDecisionWindows.open(nextRound, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
+                                // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時以規則執行失敗中止。
+                                val publicFaceUpWallTileIds = if (initializationResult.initialPhysicalWallLayout == null) {
+                                    emptySet()
+                                } else {
+                                    failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening public wall tiles failed" }) {
+                                        module.publicFaceUpWallTileIds(newState, componentRegistry).toSet()
+                                    }
+                                }
                                 opened.game to Outcome.Success(
-                                    value = advanceOutcome.copy(openingHistoryDrafts = opened.historyDrafts, openingGeneration = opened.game.openingGeneration),
+                                    value = advanceOutcome.copy(
+                                        openingHistoryDrafts = opened.historyDrafts,
+                                        openingGeneration = opened.game.openingGeneration,
+                                        publicFaceUpWallTileIds = publicFaceUpWallTileIds,
+                                    ),
                                 )
                             }
                         }
@@ -313,14 +327,13 @@ class AdvanceRoundUseCase(
         if (result.isMatchOver) {
             // 對局已結束：先公告終局結果，再排定終局演出；不做開下一局才需要的擲骰與牌牆呈現。
             matchResultAnnouncer.announce(gameId, round.matchId)
-            val presentationModule = moduleRegistry.getModule(newState.config)
             val aiPlayerIds = advanceOutcome.aiPlayerIds
             val finalRankById = checkNotNull(advanceOutcome.finalRankByPlayerId)
             presentationPublisher.publishMatchSettlement(
                 gameId = gameId,
                 matchId = round.matchId,
                 request = MatchSettlementPresentationRequest(
-                    ruleModuleId = presentationModule.id,
+                    ruleModuleId = checkNotNull(advanceOutcome.matchSettlementRuleModuleId),
                     players = newState.players.mapIndexed { seatIndex, player ->
                         MatchSettlementPlayerPresentation(
                             playerId = player.id,
@@ -359,11 +372,7 @@ class AdvanceRoundUseCase(
             dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId },
             reservedWallTileIds = if (wall == null) emptySet() else newState.reservedWallTiles.map { tile -> tile.id }.toSet(),
             openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size },
-            revealedTileIds = if (wall == null) {
-                emptySet()
-            } else {
-                moduleRegistry.getModule(newState.config).publicFaceUpWallTileIds(newState, componentRegistry)
-            },
+            revealedTileIds = advanceOutcome.publicFaceUpWallTileIds,
         )
         if (newState.openingDiceRolls.isNotEmpty()) {
             presentationPublisher.publishOpeningRolls(
@@ -416,23 +425,27 @@ class AdvanceRoundUseCase(
      * @property result 對呼叫端回傳的回合推進結果。
      * @property finalRankByPlayerId 整場結束時規則算出的最終名次，牌譜與終局畫面共用。沒有結束時為 null。
      * @property aiPlayerIds 整場結束時交易讀到的 AI 玩家，終局畫面用它標示。沒有結束時為空。
+     * @property matchSettlementRuleModuleId 整場結束時結算這一場的規則模組。沒有結束時為 null。
      * @property wallStructure 新局的牌牆位置。沒有開新局時為 null。
      * @property initialPhysicalWallLayout 新局開始時的實體牌牆排列。沒有開新局時為 null。
      * @property dealOrderHandTileIdsBySeatIndex 按座位索引的發牌順序牌識別碼。沒有開新局時為空 map。
      * @property seatOrderChanged 新局是否因局間換位而改變座位順序。沒有開新局時為 false。
      * @property openingHistoryDrafts 新局開啟局前選擇視窗的事實。沒有開窗或沒有開新局時為空。
      * @property openingGeneration 寫入的新局所屬的開局世代。沒有開新局時為 null。
+     * @property publicFaceUpWallTileIds 新局牌牆建立當下就公開且正面朝上的牌。沒有開新局或沒有實體牌牆時為空集合。
      */
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
         val finalRankByPlayerId: Map<Uuid, Int>? = null,
         val aiPlayerIds: Set<Uuid> = emptySet(),
+        val matchSettlementRuleModuleId: String? = null,
         val wallStructure: Map<Uuid, TileWallPosition>?,
         val initialPhysicalWallLayout: TileWallPhysicalLayout?,
         val dealOrderHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         val seatOrderChanged: Boolean,
         val openingHistoryDrafts: List<HistoryEventDraft> = emptyList(),
         val openingGeneration: Long? = null,
+        val publicFaceUpWallTileIds: Set<Uuid> = emptySet(),
     )
 
     /**

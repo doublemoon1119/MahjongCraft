@@ -171,6 +171,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             presentationPublisher = presentationPublisher,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisions.resolverRegistry,
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
 
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
@@ -276,7 +277,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
             gameRepository = gameRepo,
             roundConclusionFollowUp = RoundConclusionFollowUp(
                 gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
                 declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
@@ -301,7 +301,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     abortGameHandler = ruleDecisions.abortGameHandler,
                 ),
                 endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, decisionTimerManager),
-                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
                 diagnostics = GameFailureDiagnosticsReporter.NONE,

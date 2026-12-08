@@ -82,6 +82,7 @@ object RiichiDebugGameScenarios {
         add(RiichiOpeningScenario("mahjongcraft:riichi/debug/washizu_opening", requiresWallless = true))
         addAll(RiichiFuritenDebugGameScenarios.all)
         addAll(RiichiIppatsuDebugGameScenarios.all)
+        addAll(RiichiIppatsuDebugGameScenarios.ruleVariants)
         addAll(RiichiAutomaticControlDebugGameScenarios.all)
         addAll(RiichiMeldDebugGameScenarios.all)
         addAll(RiichiShowcaseDebugGameScenarios.all)

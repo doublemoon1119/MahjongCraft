@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
@@ -56,7 +57,7 @@ fun bundledPersistenceRegistries(): PersistenceRegistries = emptyPersistenceRegi
 }
 
 /** 測試用：建立已登記所有隨 MahjongCraft 發布之規則 extension 胡牌演出提示、並已凍結的 registry。 */
-fun bundledWinCelebrationCueResolverRegistry(): WinCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl().apply {
+fun bundledWinCelebrationCueResolverRegistry(): WinCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
     BundledMahjongExtensions.all.forEach { it.registerWinCelebrationCueResolvers(this) }
     freeze()
 }
@@ -108,7 +109,7 @@ fun bundledCoreExtensionRegistries(additionalExtensions: List<MahjongExtension> 
         componentRegistry = componentRegistry,
         networkRegistries = DefaultNetworkDtoRegistries(),
         persistenceRegistries = emptyPersistenceRegistries(),
-        winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(),
+        winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE),
         gameActionAiRegistry = gameActionAiRegistry,
         aiStrategyRegistry = MahjongAiStrategyRegistryImpl(
             defaultKey = BuiltInAiStrategyKeys.BEGINNER,

@@ -1,0 +1,253 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.HoverEvent
+import net.minecraft.network.chat.contents.TranslatableContents
+import net.minecraft.server.MinecraftServer
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.phys.AABB
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
+
+/**
+ * 執行一步收拾，一般例外記為失敗的檢查，取消照常往外丟。
+ *
+ * @param T 結果的型別。
+ * @param name 案例名稱。
+ * @param step 收拾步驟的名稱。
+ * @param block 收拾內容。
+ * @return 結果。丟出一般例外時為 null。
+ */
+@Suppress("TooGenericExceptionCaught")
+internal suspend fun <T> AutotestContext.cleanupStep(name: String, step: String, block: suspend () -> T): T? = try {
+    block()
+} catch (cause: CancellationException) {
+    throw cause
+} catch (cause: Exception) {
+    check("[$name] The cleanup can $step", false, cause.toString())
+    null
+}
+
+/**
+ * 同步界線：伺服器在牌桌旁播一個對照聲音，等客戶端收到。伺服器在這之前送出的封包，客戶端都已處理。
+ *
+ * @return 時限內收到對照聲音時為 true。
+ */
+internal suspend fun AutotestContext.awaitSyncBoundary(): Boolean {
+    val baseline = syncSoundCount()
+    onServer { server ->
+        server.overworld().playSound(null, AutotestTable.POSITION, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 1f)
+    }
+    return waitUntil(SYNC_BOUNDARY_TIMEOUT) { syncSoundCount() > baseline }
+}
+
+/**
+ * 客戶端記下的對照聲音次數。
+ *
+ * @return 次數。
+ */
+private fun syncSoundCount(): Int = AutotestRuntime.peekSounds().count { it.soundId == SYNC_SOUND_ID }
+
+/** 客戶端收到、含有局結算玩家行的訊息則數。一則局結算訊息算一則。 */
+internal fun roundResultLines(): Int = AutotestRuntime.peekChat().count { it.mentionsKey(MinecraftMessageKeys.ROUND_RESULT_PLAYER_LINE) }
+
+/**
+ * 這則訊息、後接的部分、翻譯參數或滑鼠移上去時顯示的說明文字中，是否有部分使用 [key] 翻譯。
+ *
+ * @param key 翻譯鍵。
+ * @return 使用時為 true。
+ */
+private fun Component.mentionsKey(key: String): Boolean = (contents as? TranslatableContents)?.key == key ||
+    (contents as? TranslatableContents)?.args.orEmpty().any { it is Component && it.mentionsKey(key) } ||
+    style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT)?.mentionsKey(key) == true ||
+    siblings.any { it.mentionsKey(key) }
+
+/**
+ * 伺服器收下這一場的局結算次數。
+ *
+ * @param tableId 牌桌。
+ * @param matchId 場次。
+ * @return 次數。
+ */
+internal suspend fun AutotestContext.revealedRounds(tableId: Uuid, matchId: Uuid): Int = onServer { _ ->
+    AutotestWorldServices.debug().resultDelivery.revealedRoundCount(tableId, matchId)
+}
+
+/**
+ * 伺服器目前的世界時間。客戶端看到的時間見 [worldTime]。
+ *
+ * @return 世界時間。
+ */
+internal suspend fun AutotestContext.serverWorldTime(): Long = onServer { server -> server.overworld().gameTime }
+
+/**
+ * 依識別碼在伺服器的世界找牌。在伺服器執行緒呼叫。
+ *
+ * @param server 伺服器。
+ * @param tileId 牌的識別碼。
+ * @return 牌。找不到時為 null。
+ */
+internal fun findTile(server: MinecraftServer, tileId: Uuid): MahjongTileEntity? = server.allLevels.firstNotNullOfOrNull { level ->
+    level.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity
+}
+
+/**
+ * 等這一場的對局連續一段時間沒有變化。只觀察到這段時間內沒有寫入，不保證之後沒有；寫入端仍以預期的對局比對。
+ *
+ * @param tableId 牌桌。
+ * @param matchId 場次。
+ * @return 穩定下來的對局。時限內沒有穩定或換了一場時為 null。
+ */
+internal suspend fun AutotestContext.waitUntilGameSettles(tableId: Uuid, matchId: Uuid): Game? {
+    val repository = AutotestWorldServices.services().gameRepository
+    var last: Game? = null
+    var stableTicks = 0
+    val settled = waitUntil(GAME_SETTLE_TIMEOUT) {
+        waitTicks(1)
+        val game = repository.getGame(tableId)?.takeIf { it.matchId == matchId }
+        stableTicks = if (game != null && game == last) stableTicks + 1 else 0
+        last = game
+        stableTicks >= GAME_STABLE_TICKS
+    }
+    return last.takeIf { settled }
+}
+
+/**
+ * 局序前進的方式。
+ */
+internal enum class AutotestRoundAdvance {
+    /** 局序加一。 */
+    ROUND_SERIAL,
+
+    /** 開局世代加一。 */
+    OPENING_GENERATION,
+}
+
+/**
+ * 在拋棄式的開發用對局上合成局序前進：同一場、同一個來源，局序或開局世代加一，並清掉舊局的待完成流程、規則選擇、本局結算摘要與
+ * 規則選擇成立的和牌。呈現佇列、表演識別碼與忙碌標記不動。之後只用來中止對局。
+ *
+ * 寫入後確認只有局的身分改變：讀回的局序與開局世代各是預期的值、權威狀態的載入代數不變、表演識別碼不變，
+ * 牌桌狀態在寫入前擷取的送出來源仍有效（同一次執行與同一筆位置登記）。
+ *
+ * @param name 案例名稱。
+ * @param tableId 牌桌。
+ * @param expected 寫入前預期的對局。對局已改變時不寫入。
+ * @param advance 前進的方式。
+ * @return 寫入且上述確認都通過時為 true。
+ */
+internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId: Uuid, expected: Game, advance: AutotestRoundAdvance): Boolean {
+    val services = AutotestWorldServices.services()
+    val delivery = AutotestWorldServices.debug().tableStateDelivery
+    val presentationBefore = onServer { _ -> services.activeTablePresentations.current(tableId) }
+    val loadGenerationBefore = services.authoritativeStore.published.value.loadGeneration
+    val source = onServer { _ -> delivery.capture(tableId) }
+    if (!check("[$name] The table has a state delivery source", source != null) || source == null) return false
+    val expectedSerial = expected.tableState.roundSerial + if (advance == AutotestRoundAdvance.ROUND_SERIAL) 1 else 0
+    val expectedGeneration = expected.openingGeneration + if (advance == AutotestRoundAdvance.OPENING_GENERATION) 1 else 0
+    val written = services.authoritativeStore.update { state ->
+        val game = state.games[tableId]
+        if (game != expected) return@update AuthoritativeStateUpdate(state, null)
+        val advanced = game.copy(
+            tableState = game.tableState.copy(roundSerial = expectedSerial),
+            openingGeneration = expectedGeneration,
+            pendingTransition = null,
+            pendingRuleDecision = null,
+            roundCompletion = null,
+            ruleDecisionWin = null,
+        )
+        AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to advanced)), advanced)
+    }
+    if (!check("[$name] The round identity advances on the same match", written != null)) return false
+    val after = services.gameRepository.getGame(tableId)
+    val identity = after?.let { Triple(it.matchId, it.tableState.roundSerial, it.openingGeneration) }
+    val checks = listOf(
+        check(
+            name = "[$name] The game reads back the advanced round",
+            passed = identity == Triple(expected.matchId, expectedSerial, expectedGeneration),
+            detail = "read=$identity expected=${Triple(expected.matchId, expectedSerial, expectedGeneration)}",
+        ),
+        check("[$name] The load generation stays the same", services.authoritativeStore.published.value.loadGeneration == loadGenerationBefore),
+        check("[$name] The presentation identity stays valid", onServer { _ -> services.activeTablePresentations.current(tableId) } == presentationBefore),
+        check("[$name] The table state delivery source stays the same", onServer { _ -> delivery.hasSameSource(source) }),
+    )
+    return checks.all { it }
+}
+
+/**
+ * 回到房間後的牌桌已收乾淨：先在呈現佇列加入一個空的項目並等它開始，所以之前加入的回房清桌已經執行；之後這張桌子沒有待完成的
+ * 呈現工作與停在閘門上的工作，表演識別碼已換掉，正式清桌的範圍內沒有這張桌子的牌與演出實體。
+ *
+ * @param name 案例名稱。
+ * @param tableId 牌桌。
+ * @param presentationBefore 回到房間之前的表演識別碼。
+ * @return 時限內收乾淨時為 true。
+ */
+internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid): Boolean {
+    val services = AutotestWorldServices.services()
+    val gate = AutotestWorldServices.debug().presentationGate
+    if (!check("[$name] The presentation queue reaches a barrier after the room return", awaitPresentationQueueBarrier())) return false
+    var leftover: String? = null
+    val cleared = waitUntil(TABLE_CLEAR_TIMEOUT) {
+        leftover = onServer { server ->
+            val area = AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS)
+            val level = server.overworld()
+            val tiles = level.getEntitiesOfClass(MahjongTileEntity::class.java, area) { it.managedTableId == tableId }.size
+            val presentations = level.getEntitiesOfClass(Entity::class.java, area) { (it as? TableOwnedPresentationEntity)?.managedTableId == tableId }.size
+            val pending = services.presentationBusyTracker.pendingOperations(tableId)
+            val held = gate.held(tableId)
+            val keyChanged = services.activeTablePresentations.current(tableId) != presentationBefore
+            "tiles=$tiles presentations=$presentations pending=$pending held=$held keyChanged=$keyChanged"
+                .takeUnless { tiles == 0 && presentations == 0 && pending.isEmpty() && held.isEmpty() && keyChanged }
+        }
+        leftover == null
+    }
+    return check("[$name] The table is cleared for the room", cleared, leftover)
+}
+
+/**
+ * 在呈現佇列加入一個空的項目，等它開始。佇列依加入順序開始項目，所以之前加入、本體不暫停的項目（例如回房清桌）都已執行完。
+ *
+ * @return 項目被接受且在時限內開始時為 true。
+ */
+internal suspend fun AutotestContext.awaitPresentationQueueBarrier(): Boolean {
+    val reached = CompletableDeferred<Unit>()
+    val accepted = AutotestWorldServices.services().presentationQueue.submit(BARRIER_OPERATION) { _ ->
+        PresentationAdmission(body = { _ -> reached.complete(Unit) })
+    }
+    return accepted && withTimeoutOrNull(TABLE_CLEAR_TIMEOUT) { reached.await() } != null
+}
+
+/** 佇列界線項目的診斷名稱。 */
+private const val BARRIER_OPERATION = "autotestQueueBarrier"
+
+/** 對照聲音的識別碼。 */
+private const val SYNC_SOUND_ID = "minecraft:block.amethyst_block.chime"
+
+/** 等對照聲音的最長時間。 */
+private val SYNC_BOUNDARY_TIMEOUT = 10.seconds
+
+/** 對局要連續幾個遊戲刻沒有變化才算穩定。 */
+private const val GAME_STABLE_TICKS = 20
+
+/** 等回房清桌的最長時間。 */
+private val TABLE_CLEAR_TIMEOUT = 10.seconds
+
+/** 等對局穩定的最長時間。 */
+private val GAME_SETTLE_TIMEOUT = 60.seconds

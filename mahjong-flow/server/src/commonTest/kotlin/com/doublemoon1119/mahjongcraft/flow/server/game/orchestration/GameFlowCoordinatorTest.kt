@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -29,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIden
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -41,6 +44,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
@@ -205,6 +211,7 @@ class GameFlowCoordinatorTest {
      * @param playerPresence 玩家在線狀態。未提供時不因離線暫停。
      * @param beforeAbort 中止處理比對對局之前執行，可模擬比對前的其他寫入。
      * @param aiSnapshotFailure AI 擷取的可見性投影丟出的失敗。為 null 時照常投影。
+     * @param winCelebrationCueResolverRegistry 自摸、榮和與搶槓解析額外展示理由的註冊中心。
      * @property gameRepo 保存測試對局與已提交事實的資料倉庫。
      * @property moduleRegistry 內建規則註冊中心。
      * @property handSortPreferenceStore 玩家手牌排序偏好的記憶體儲存。
@@ -238,6 +245,7 @@ class GameFlowCoordinatorTest {
         playerPresence: PlayerPresence? = null,
         beforeAbort: suspend () -> Unit = {},
         aiSnapshotFailure: Throwable? = null,
+        winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
     ) {
         /**
          * 驗證各交易產生的事件中只有一次指定種類的結算。
@@ -258,9 +266,16 @@ class GameFlowCoordinatorTest {
          *
          * @return 依提交順序排列的結算種類。
          */
-        private fun settlementKinds(): List<RoundSettlementKind> {
+        private fun settlementKinds(): List<RoundSettlementKind> = settledEvents().map { it.kind }
+
+        /**
+         * 各交易產生的事件中的本局結算。
+         *
+         * @return 依提交順序排列的本局結算。
+         */
+        fun settledEvents(): List<RoundSettledEvent> {
             val projector = GameEventProjector(moduleRegistry)
-            return gameRepo.committedFacts.flatMap(projector::project).filterIsInstance<RoundSettledEvent>().map { it.kind }
+            return gameRepo.committedFacts.flatMap(projector::project).filterIsInstance<RoundSettledEvent>()
         }
 
         val gameRepo = FakeGameRepository()
@@ -317,7 +332,7 @@ class GameFlowCoordinatorTest {
                 moduleRegistry = moduleRegistry,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
+                winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
@@ -328,7 +343,7 @@ class GameFlowCoordinatorTest {
                 handSortPreferenceStore = handSortPreferenceStore,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
+                winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
@@ -338,7 +353,7 @@ class GameFlowCoordinatorTest {
                 moduleRegistry = moduleRegistry,
                 presentationPublisher = presentationPublisher,
                 winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
+                winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
@@ -426,7 +441,6 @@ class GameFlowCoordinatorTest {
             gameRepository = gameRepo,
             roundConclusionFollowUp = RoundConclusionFollowUp(
                 gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
                 declareExhaustiveDrawUseCase = DeclareExhaustiveDrawUseCase(
                     gameRepository = gameRepo,
                     moduleRegistry = moduleRegistry,
@@ -460,7 +474,7 @@ class GameFlowCoordinatorTest {
                     gameRepository = gameRepo,
                     timerManager = decisionTimerManager,
                 ),
-                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher),
+                exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
                 diagnostics = diagnostics,
@@ -6539,6 +6553,262 @@ class GameFlowCoordinatorTest {
 
         assertDrawPresentedFor(fixtures, claimedMatchId)
     }
+
+    /** 一般流局結算的呈現帶結算提交的對局的開局世代與局。 */
+    @Test
+    fun `the draw settlement presentation carries the settled opening and round`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val table = exhaustedWallTable(playerId).copy(roundSerial = 3)
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), openingGeneration = 2L))
+
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
+
+        assertEquals(listOf(2L to 3), fixtures.resultIdentities("publishExhaustiveDrawSettlement"))
+        assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+    }
+
+    /** 命令結束本局的流局，呈現帶那筆寫入的對局的開局世代與局。 */
+    @Test
+    fun `a concluding draw command presents the committed opening and round`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val table = kyuushuTable(playerId).copy(roundSerial = 4)
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), openingGeneration = 1L))
+
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai))
+
+        assertEquals(listOf(1L to 4), fixtures.resultIdentities("publishExhaustiveDrawSettlement"))
+        assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+    }
+
+    /** 恢復排定的一般流局結算時，呈現帶結算的那一局的開局世代與局。 */
+    @Test
+    fun `a resumed draw settlement presents the settled opening and round`() = runTest {
+        val fixtures = Fixtures()
+        val table = exhaustedWallTable(Uuid.random()).copy(roundSerial = 7)
+        fixtures.gameRepo.setGame(
+            game = Game(
+                tableState = table,
+                flowConfig = GameFlowConfig(),
+                matchSeed = testMatchSeed(0),
+                pendingTransition = PendingGameTransition.SettleExhaustiveDraw,
+                openingGeneration = 3L,
+            ),
+        )
+
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        assertEquals(listOf(3L to 7), fixtures.resultIdentities("publishExhaustiveDrawSettlement"))
+        assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+    }
+
+    /** 一般流程中途流局（例如日麻的四風連打）由本局收尾補上摘要時，呈現帶流局那一局，不是換局之後的下一局。 */
+    @Test
+    fun `an abortive draw concluded by the round follow-up presents the round it ended`() = runTest {
+        val fixtures = Fixtures()
+        val p1Id = Uuid.random()
+        val p2Id = Uuid.random()
+        val p2LastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
+        val p1 = FakeMahjongPlayerFactory.create(
+            id = p1Id,
+            initialSeat = Wind.EAST,
+            discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.East)),
+        )
+        val p2 = FakeMahjongPlayerFactory.create(
+            id = p2Id,
+            initialSeat = Wind.SOUTH,
+            hand = Hand(lastDrawn = p2LastDrawn),
+            components = riichiDeclarationComponents(),
+        )
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(p1, p2),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 1,
+        ).copy(roundSerial = 5)
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), openingGeneration = 4L))
+
+        val result = fixtures.coordinator.dispatchThenDrive(gameId, p2Id, GameCommand.Discard(p2LastDrawn.id))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertTrue(checkNotNull(fixtures.gameRepo.getTableState(gameId)).roundSerial > 5, "The next round must have started.")
+        assertEquals(listOf(4L to 5), fixtures.resultIdentities("publishExhaustiveDrawSettlement"))
+    }
+
+    /** 結束本局的和牌，呈現帶和牌那一局，不是換局之後的下一局。 */
+    @Test
+    fun `a round ending win presents the round it ended`() = runTest {
+        val fixtures = Fixtures()
+        val winnerId = Uuid.random()
+        val winner = FakeMahjongPlayerFactory.create(
+            id = winnerId,
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = daisangenTiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.Red)),
+            discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
+            components = riichiDeclarationComponents(),
+        ).copy(score = 25000)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
+        }
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(winner) + others,
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 0,
+        ).copy(roundSerial = 2)
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), openingGeneration = 5L))
+
+        val result = fixtures.coordinator.dispatchThenDrive(gameId, winnerId, GameCommand.Tsumo)
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertTrue(checkNotNull(fixtures.gameRepo.getTableState(gameId)).roundSerial > 2, "The next round must have started.")
+        assertEquals(listOf(5L to 2), fixtures.resultIdentities("publishWinPresentation"))
+    }
+
+    /** 反應完成後成立的胡牌等價特殊結果，結算呈現帶判定提交的對局的開局世代與局。 */
+    @Test
+    fun `a special outcome settlement carries the committed opening and round`() = runTest {
+        val playerId = Uuid.random()
+        val resolvers = PostReactionRoundOutcomeResolverRegistry().apply {
+            register(
+                resolver = object : PostReactionRoundOutcomeResolver {
+                    override val id: String = "test:win_equivalent_outcome"
+                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val priority: Int = 0
+
+                    override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome = ResolvedRoundOutcome(
+                        id = "test:win_equivalent",
+                        settledTableState = tableState,
+                        beneficiaryPlayerIds = setOf(playerId),
+                        scoreDeltas = tableState.players.associate { it.id to 0 },
+                        transitionDirective = RoundTransitionDirective.PassToNextSeat,
+                        presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
+                    )
+                },
+            )
+            freeze()
+        }
+        val fixtures = Fixtures(postReactionResolvers = resolvers)
+        val table = exhaustedWallTable(playerId).copy(roundSerial = 6)
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), openingGeneration = 3L))
+
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+
+        assertEquals(listOf(3L to 6), fixtures.resultIdentities("publishWinSettlement"))
+    }
+
+    /** 本局繼續的和牌，呈現帶這一局目前的開局世代與局。 */
+    @Test
+    fun `a continuing win presents the current opening and round`() = runTest {
+        val fixtures = runContinuingWinTsumo(
+            winnerId = Uuid.random(),
+            otherId = Uuid.random(),
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+        )
+
+        val game = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(listOf(game.openingGeneration to game.tableState.roundSerial), fixtures.resultIdentities("publishWinPresentation"))
+    }
+
+    /** 榮和時提示解析失敗（解析丟錯，或回傳的清單讀取時丟錯）仍發布和牌演出，沒有提示，身分與結算內容不變。 */
+    @Test
+    fun `a ron whose cue resolution fails still presents the committed win without cues`() = runTest {
+        val discarderId = Uuid.random()
+        val respondentId = Uuid.random()
+        val table = discardReactionTable(discarderId, respondentId, ronReadyHand()).copy(roundSerial = 2)
+        val reaction = checkNotNull(table.pendingReaction)
+        val command = GameCommand.RespondToDiscard(GameAction.Ron(reaction.tileId), reaction.id)
+
+        assertCueFailuresStillPresent(table, respondentId, command)
+    }
+
+    /** 搶槓時提示解析失敗（解析丟錯，或回傳的清單讀取時丟錯）仍發布和牌演出，沒有提示，身分與結算內容不變。 */
+    @Test
+    fun `a robbed kan whose cue resolution fails still presents the committed win without cues`() = runTest {
+        val declarerId = Uuid.random()
+        val robberId = Uuid.random()
+        val table = chankanTable(declarerId, robberId, emptyList(), ronReadyHand()).copy(roundSerial = 2)
+        val pending = checkNotNull(table.pendingRobbingReaction)
+        val command = GameCommand.RespondToRobbing(GameAction.Ron(pending.robbedTile.id), pending.id)
+
+        assertCueFailuresStillPresent(table, robberId, command)
+    }
+
+    /**
+     * 分別以「解析丟錯」與「回傳的清單讀取時丟錯」的提示解析跑 [command]：故障剛好觸發一次，發布端收到一次和牌演出，
+     * 提示為空、開局世代與局等於提交的那一局，贏家、結果與各家分數變化等於這次提交的本局結算。
+     *
+     * @param table 開始時的桌況。
+     * @param playerId 送出 [command] 的玩家。
+     * @param command 讓本局以和牌結束的命令。
+     */
+    private suspend fun assertCueFailuresStillPresent(table: TableState, playerId: Uuid, command: GameCommand) {
+        val openingGeneration = 4L
+        var resolverFailures = 0
+        var listFailures = 0
+        val failingList = object : AbstractList<String>() {
+            override val size: Int
+                get() {
+                    listFailures++
+                    error("list failed")
+                }
+
+            override fun get(index: Int): String {
+                listFailures++
+                error("list failed")
+            }
+        }
+        val resolvers = listOf(
+            WinCelebrationCueResolver {
+                resolverFailures++
+                error("resolver failed")
+            },
+            WinCelebrationCueResolver { failingList },
+        )
+        resolvers.forEachIndexed { index, resolver ->
+            resolverFailures = 0
+            listFailures = 0
+            val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
+                register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = resolver))
+                freeze()
+            }
+            val fixtures = Fixtures(winCelebrationCueResolverRegistry = registry)
+            fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), openingGeneration = openingGeneration))
+
+            val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, command)
+
+            assertTrue(result is Outcome.Success, "Expected Success but got $result")
+            assertEquals(if (index == 0) 1 to 0 else 0 to 1, resolverFailures to listFailures, "The armed fault must run exactly once.")
+            val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+            assertTrue(published.celebration.winners.all { it.cueIds.isEmpty() })
+            assertEquals(listOf(openingGeneration to 2), fixtures.resultIdentities("publishWinPresentation"))
+            val committed = fixtures.settledEvents().single()
+            assertEquals(committed.outcomeId, published.settlement.outcomeId)
+            assertEquals(committed.beneficiaryPlayerIds, published.settlement.winners.map { it.playerId }.toSet())
+            assertEquals(committed.beneficiaryPlayerIds, published.winnerPlayerIds)
+            assertEquals(
+                expected = committed.beneficiaryPlayerIds,
+                actual = published.celebration.winners.map { table.players[it.seatIndex].id }.toSet(),
+                message = "The celebration must still name the committed winners.",
+            )
+            assertEquals(
+                expected = committed.players.associate { it.playerId to (it.previousScore to it.currentScore) },
+                actual = published.settlement.ranking.players.associate { it.playerId to (it.previousScore to it.currentScore) },
+            )
+        }
+    }
+
+    /**
+     * 讀取場地收到的某一種結果呈現所帶的開局世代與局。
+     *
+     * @param operation 呈現方法名稱。
+     * @return 依呼叫順序排列的開局世代與局。
+     */
+    private fun Fixtures.resultIdentities(operation: String): List<Pair<Long, Int?>> = presentationPublisher.getPresentedOpenings(gameId)
+        .filter { it.operation == operation }
+        .map { it.openingGeneration to it.roundSerial }
 
     /**
      * 把場地換成新的一場：換掉場次，並讓 [aiPlayerId] 改由 AI 操控。

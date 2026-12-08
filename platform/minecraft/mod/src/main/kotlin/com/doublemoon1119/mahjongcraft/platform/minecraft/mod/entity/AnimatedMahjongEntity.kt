@@ -80,6 +80,30 @@ abstract class AnimatedMahjongEntity<C>(
      */
     fun enqueue(step: AnimationStep<C>) = enqueueAll(listOf(step))
 
+    /**
+     * 目前佇列中尚未執行的步驟快照，保留步驟物件本身，只能在伺服器執行緒呼叫。供開發工具觀察。
+     *
+     * @return 依執行順序排列的步驟。之後佇列改變不影響這份快照。
+     */
+    fun queuedSteps(): List<AnimationStep<C>> {
+        check(!level().isClientSide) { "Animation steps must be read by the server" }
+        return queue.toList()
+    }
+
+    /**
+     * 從佇列移除尚未播放的 [step] 這個步驟物件本身，不移除內容相同的其他步驟，也不動其他步驟。只能在 server 端呼叫。
+     *
+     * @param step 先前排入的步驟物件。
+     * @return 找到並移除時為 true。已播放或不在佇列中時為 false。
+     */
+    fun removeQueuedStep(step: AnimationStep<C>): Boolean {
+        check(!level().isClientSide) { "Animation steps must be removed by the server" }
+        val remaining = AnimationQueueDriver.withoutStep(queue, step) ?: return false
+        queue.clear()
+        queue.addAll(remaining)
+        return true
+    }
+
     /** 套用 [AnimationStep.Custom] 攜帶的實體專屬瞬間動作。 */
     protected abstract fun applyCustomStep(step: C)
 

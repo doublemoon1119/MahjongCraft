@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMar
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.emptyPersistenceRegistries
@@ -148,7 +149,7 @@ class CoreExtensionRegistriesTest {
         componentRegistry = ComponentRegistryImpl(),
         networkRegistries = DefaultNetworkDtoRegistries(),
         persistenceRegistries = emptyPersistenceRegistries(),
-        winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(),
+        winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE),
         gameActionAiRegistry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl()),
         aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices()),
         opponentModelRegistry = OpponentModelRegistry(),

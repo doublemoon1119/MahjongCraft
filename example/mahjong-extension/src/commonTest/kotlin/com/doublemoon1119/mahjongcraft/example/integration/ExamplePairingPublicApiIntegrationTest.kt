@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
@@ -392,6 +393,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 presentationPublisher = presentations,
                 componentRegistry = componentRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
+                failurePolicy = ExtensionFailurePolicy.Default,
             )
             drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentations, componentRegistry = componentRegistry)
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry)
@@ -400,7 +402,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 moduleRegistry = moduleRegistry,
                 presentationPublisher = presentations,
                 winPresentationHandoff = WinPresentationHandoff(),
-                winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl().apply { freeze() },
+                winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply { freeze() },
                 winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { freeze() },
                 componentRegistry = componentRegistry,
             )

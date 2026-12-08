@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScenarioRule
 
 /**
  * 一發驗收用的日麻 debug 情境。
@@ -25,6 +26,18 @@ object RiichiIppatsuDebugGameScenarios {
             invoker = IPPATSU_INVOKER,
             liveWallFront = listOf(FOUR_CHARACTER),
             waitingTiles = WAITING_TILES,
+        ),
+    )
+
+    /** 改用開發用規則模組的一發情境。 */
+    val ruleVariants: List<DebugGameScenario> = listOf(
+        // 與自摸一發相同的桌況，改用開發用可宣告不聽的規則，和牌提示解析經過可武裝的失敗外層。
+        element = SeatSetupScenario(
+            id = "mahjongcraft:riichi/debug/ippatsu_tsumo_noten_declaration",
+            invoker = IPPATSU_INVOKER,
+            liveWallFront = listOf(Tile.Honor.North, Tile.Honor.White, NINE_CHARACTER, FOUR_CHARACTER),
+            waitingTiles = WAITING_TILES,
+            rule = DebugScenarioRule.NOTEN_DECLARATION,
         ),
     )
 }

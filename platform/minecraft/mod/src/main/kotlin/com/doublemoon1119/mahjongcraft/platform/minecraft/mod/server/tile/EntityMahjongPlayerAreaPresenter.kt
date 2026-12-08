@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebrationPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebrationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
@@ -42,10 +44,12 @@ import kotlin.uuid.toKotlinUuid
  *
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property server 這個世界的伺服器，以它解析桌子所在的世界。
+ * @property probes 開發工具觀察贏家手牌理牌的探針。
  */
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
     private val server: MinecraftServer,
+    private val probes: WinPresentationProbes,
 ) : MahjongPlayerAreaPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
@@ -74,10 +78,17 @@ class EntityMahjongPlayerAreaPresenter(
      * - 不計算降臨特效本身。呼叫端（`ServerThreadGamePresentationPublisher`）拿到
      *   [MahjongWinCelebrationResult.handLaydownEndGameTime] 後，另外委託 `WinCelebrationEffectScheduler` 處理，理由見該類別 KDoc。
      *
+     * - 攤牌時在排入理牌之前，先把會排入動畫的牌（立牌，以及自摸或要倒下的和牌張）連同整段演出的結束時間交給
+     *   [recorder]。這個結束時間就是倒牌完成的時間，找不到和牌張而沒有倒牌時仍保留。
+     *
      * @param presentation 胡牌種類、贏牌與整理後手牌等慶祝呈現資料。
+     * @param recorder 在改動牌的動畫佇列之前，記下要動到的牌與最晚的結束時間。
      * @return 呈現狀態，以及成功取得贏牌 entity 時手牌倒下動畫結束時間。
      */
-    override fun presentWinCelebration(presentation: MahjongWinCelebrationPresentation): MahjongWinCelebrationResult {
+    override fun presentWinCelebration(
+        presentation: MahjongWinCelebrationPresentation,
+        recorder: WinCelebrationInstallRecorder,
+    ): MahjongWinCelebrationResult {
         val world = resolveWorld(presentation.tableLocation)
             ?: return MahjongWinCelebrationResult(MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND, null)
         val controllerPos = presentation.tableLocation.toBlockPos()
@@ -120,6 +131,12 @@ class EntityMahjongPlayerAreaPresenter(
         // 演出依序播放而不重疊（預設 0 等同 world.time，維持既有行為）。
         val reorderStartGameTime = maxOf(world.gameTime, presentation.earliestStartGameTime)
         val timings = HandRevealSteps.winTimings(presentation.isTsumo)
+        // 先記下這位贏家會動到的牌與整段結束時間，之後任何一步丟錯，呼叫端仍知道哪些牌已經排入動畫。
+        val animatesWinningTile = presentation.isTsumo || timings.winningTileLaydown != null
+        recorder.recordTiles(
+            tileIds = if (animatesWinningTile) standingHandTileIds + presentation.winningTileId else standingHandTileIds,
+            endGameTime = reorderStartGameTime + timings.end,
+        )
 
         val claimedStandingTiles = linkedMapOf<Uuid, MahjongTileEntity>()
         standingHandTileIds.forEachIndexed { orderIndex, tileId ->
@@ -163,6 +180,8 @@ class EntityMahjongPlayerAreaPresenter(
         } else {
             claimTile(presentation.winningTileId)
         }
+
+        if (probes.isActive) probes.afterReorderInstalled(presentation.tableId, claimedStandingTiles.keys.toList())
 
         val handLaydownEndGameTime = winningTile?.let {
             timings.winningTileLaydown?.let { winningTileLaydown ->

@@ -10,10 +10,12 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclarationEffect
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -65,6 +67,19 @@ class RiichiIppatsuDebugGameScenariosTest {
             assertFalse(state.canRon(offset = 0, discarderOffset = discarderOffset, tile = state.liveWallTile(discarderOffset - 1).tile))
         }
         assertTrue(GameAction.Tsumo in state.ownTurnActions(offset = 0, drawnTile = state.liveWallTile(3)))
+    }
+
+    /** 開發用規則的自摸一發：桌況與自摸一發相同，規則換成可宣告不聽的開發用規則。 */
+    @Test
+    fun `noten declaration tsumo scenario matches the tsumo scenario under the debug rule`() {
+        val variant = build("mahjongcraft:riichi/debug/ippatsu_tsumo_noten_declaration")
+        val standard = build("mahjongcraft:riichi/debug/ippatsu_tsumo")
+
+        assertIs<DebugNotenDeclarationRiichiRuleConfig>(variant.config)
+        assertEquals(standard.players.map { player -> player.hand.tiles.map { it.tile } }, variant.players.map { player -> player.hand.tiles.map { it.tile } })
+        val afterRiichi = variant.afterInvokerRiichi()
+        assertEquals(standard.afterInvokerRiichi().liveWallFront(4), afterRiichi.liveWallFront(4))
+        assertTrue(GameAction.Tsumo in afterRiichi.ownTurnActions(offset = 0, drawnTile = afterRiichi.liveWallTile(3)))
     }
 
     /** 榮和一發：下家摸到四萬立刻打出，呼叫者可以榮和。 */

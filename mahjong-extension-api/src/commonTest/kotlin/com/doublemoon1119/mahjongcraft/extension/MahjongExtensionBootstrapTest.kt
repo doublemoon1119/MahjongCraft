@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMark
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.flow.network.dto.component.internal.ComponentViewNetworkRegistry
@@ -374,7 +375,7 @@ private fun testCoreRegistries(
     },
     networkRegistries = networkRegistries,
     persistenceRegistries = persistenceRegistries,
-    winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(),
+    winCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE),
     gameActionAiRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
     aiStrategyRegistry = aiStrategyRegistry,
     opponentModelRegistry = opponentModelRegistry,

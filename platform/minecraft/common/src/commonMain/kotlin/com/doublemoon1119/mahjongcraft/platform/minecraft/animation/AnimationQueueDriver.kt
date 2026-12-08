@@ -20,6 +20,20 @@ object AnimationQueueDriver {
     }
 
     /**
+     * 從 [queue] 移除 [step] 這個步驟物件本身。內容相同的其他步驟與其餘步驟都不動。
+     *
+     * @param C 實體專屬自訂步驟的資料型別。
+     * @param queue 目前待執行的步驟。
+     * @param step 先前排入的步驟物件。
+     * @return 移除後的新佇列。佇列裡沒有這個物件時為 null。
+     */
+    fun <C> withoutStep(queue: List<AnimationStep<C>>, step: AnimationStep<C>): List<AnimationStep<C>>? {
+        val index = queue.indexOfFirst { it === step }
+        if (index < 0) return null
+        return queue.filterIndexed { queuedIndex, _ -> queuedIndex != index }
+    }
+
+    /**
      * 把 [steps] 附加至 [queue]，並把相鄰的 [AnimationStep.WaitUntil] 合併成較晚的絕對時間。等待之間若有
      * 任何實際動作就維持原序，避免改變不同動畫階段的時間語意。
      *

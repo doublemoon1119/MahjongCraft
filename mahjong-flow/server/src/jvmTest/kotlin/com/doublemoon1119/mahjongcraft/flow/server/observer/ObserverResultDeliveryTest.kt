@@ -155,18 +155,22 @@ class ObserverResultDeliveryTest {
         assertEquals(listOf<Sent>(Sent.Round(host, 0), Sent.Match(host)), fixture.sender.sent)
     }
 
-    /** 揭曉時載入代數、場次或開局世代已不同的結算不收下。 */
+    /** 揭曉時載入代數、場次、開局世代或局已不同的結算不收下，也不計入這一場已收下的筆數。 */
     @Test
-    fun `a reveal for another load, match or opening is refused`() = runTest {
+    fun `a reveal for another load, match, opening or round is refused`() = runTest {
         val fixture = Fixture()
         val game = game()
         fixture.start(game)
         val generation = fixture.store.published.value.loadGeneration
 
-        assertNull(fixture.delivery.reveal(venueId, generation + 1, game.matchId, game.openingGeneration, fixture.source, fixture.roundResult()))
-        assertNull(fixture.delivery.reveal(venueId, generation, Uuid.random(), game.openingGeneration, fixture.source, fixture.roundResult()))
-        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration + 1, fixture.source, fixture.roundResult()))
-        assertEquals(0, fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, fixture.source, fixture.roundResult()))
+        assertNull(fixture.delivery.reveal(venueId, generation + 1, game.matchId, game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
+        assertNull(fixture.delivery.reveal(venueId, generation, Uuid.random(), game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
+        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration + 1, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
+        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial + 1, fixture.source, fixture.roundResult()))
+        assertEquals(0, fixture.delivery.revealedRoundCount(venueId, game.matchId))
+        assertEquals(0, fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
+        assertEquals(1, fixture.delivery.revealedRoundCount(venueId, game.matchId))
+        assertEquals(0, fixture.delivery.revealedRoundCount(venueId, Uuid.random()))
     }
 
     /** 還沒固定終局結果、或已公告過時不公告。 */
@@ -467,7 +471,7 @@ class ObserverResultDeliveryTest {
          * @param game 揭曉的對局。
          * @return 揭曉順序。
          */
-        fun reveal(game: Game = checkNotNull(current)): Int? = delivery.reveal(game.id, store.published.value.loadGeneration, game.matchId, game.openingGeneration, source, roundResult(game))
+        fun reveal(game: Game = checkNotNull(current)): Int? = delivery.reveal(game.id, store.published.value.loadGeneration, game.matchId, game.openingGeneration, game.tableState.roundSerial, source, roundResult(game))
 
         /** 固定目前對局的終局結果並公告。 */
         suspend fun finish() {

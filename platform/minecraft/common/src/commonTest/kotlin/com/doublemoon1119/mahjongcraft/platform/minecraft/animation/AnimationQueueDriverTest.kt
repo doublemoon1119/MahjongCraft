@@ -21,6 +21,22 @@ class AnimationQueueDriverTest {
         assertEquals("face_up", AnimationQueueDriver.finalCustomState(queue.take(2), "standing"))
     }
 
+    /** 只移除指定的步驟物件本身：內容相同的另一個可見度步驟與無關的移動都保留。 */
+    @Test
+    fun `withoutStep removes only the exact step object`() {
+        val earlierHide = AnimationStep.SetInvisible(true)
+        val move = AnimationStep.Teleport(1.0, 2.0, 3.0, 0.0f)
+        val target = AnimationStep.SetInvisible(true)
+        val queue = listOf(earlierHide, AnimationStep.WaitUntil(100L), move, target)
+
+        val remaining = AnimationQueueDriver.withoutStep(queue, target)
+
+        assertEquals(3, remaining?.size)
+        assertTrue(remaining.orEmpty()[0] === earlierHide)
+        assertTrue(remaining.orEmpty()[2] === move)
+        assertNull(AnimationQueueDriver.withoutStep(queue, AnimationStep.SetInvisible(true)))
+    }
+
     /** 相同絕對時間的相鄰等待只保留一個。 */
     @Test
     fun `test append deduplicates adjacent waits with the same game time`() {

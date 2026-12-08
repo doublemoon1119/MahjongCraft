@@ -2,10 +2,15 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
@@ -94,10 +99,12 @@ class RespondToDiscardUseCaseTest {
      * 組成受測用例及記錄副作用的記憶體替身。
      *
      * @param postActionExhaustiveDrawResolverRegistry 動作後途中流局的解析器註冊中心。
+     * @param winCelebrationCueResolverRegistry 提供和牌演出展示理由的登記表。
      */
     private class Fixtures(
         postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry =
             PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
+        winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
     ) {
         /** 保存權威桌況與歷史事實的測試資料倉庫。 */
         val gameRepo = FakeGameRepository()
@@ -127,7 +134,7 @@ class RespondToDiscardUseCaseTest {
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
-            winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
+            winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
@@ -950,6 +957,67 @@ class RespondToDiscardUseCaseTest {
         )
         assertEquals(discardedTile.id, staged.celebration.winningTileId)
         assertFalse(staged.celebration.isTsumo)
+    }
+
+    /** 展示理由解析器丟錯、或回傳的清單在複製時丟錯時，榮和照常成立，和牌演出仍交給局末接續，只是不帶展示理由。 */
+    @Test
+    fun `a failing celebration resolver still stages the ron without cues`() = runTest {
+        var faults = 0
+        val failingList = object : AbstractList<String>() {
+            override val size: Int
+                get() {
+                    faults++
+                    error("list failed")
+                }
+
+            override fun get(index: Int): String {
+                faults++
+                error("list failed")
+            }
+        }
+        val resolvers = listOf(
+            WinCelebrationCueResolver {
+                faults++
+                error("resolver failed")
+            },
+            WinCelebrationCueResolver { failingList },
+        )
+        resolvers.forEach { resolver ->
+            faults = 0
+            val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
+                register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = resolver))
+                freeze()
+            }
+            val fixtures = Fixtures(winCelebrationCueResolverRegistry = registry)
+            val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
+            val discarder = FakeMahjongPlayerFactory.create(id = discarderId, initialSeat = Wind.EAST, discardPile = FakeDiscardPile().discardTile(discardedTile))
+            val winner = FakeMahjongPlayerFactory.create(
+                id = responderId,
+                initialSeat = Wind.SOUTH,
+                hand = Hand(tiles = daisangenTiles().map { FakeIdentifiedTileFactory.create(it) }),
+                discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
+                components = riichiDeclarationComponents(),
+            )
+            fixtures.gameRepo.setTableState(
+                state = FakeTableStateFactory.create(
+                    id = gameId,
+                    players = listOf(discarder, winner),
+                    config = RiichiRuleConfig(),
+                    currentPlayerIndex = 0,
+                    pendingReaction = PendingReaction(discarderId, discardedTile.id, setOf(responderId), ronPlayerIds = setOf(responderId), id = Uuid.random()),
+                ),
+            )
+
+            val (result, captured) = fixtures.winPresentationHandoff.capturing(gameId) {
+                fixtures.useCase(gameId, responderId, GameAction.Ron(discardedTile.id))
+            }
+
+            assertTrue(result is Outcome.Success, "Expected Success but got $result")
+            val staged = assertNotNull(captured)
+            assertEquals(setOf(responderId), staged.winnerPlayerIds)
+            assertTrue(staged.celebration.winners.single().cueIds.isEmpty())
+            assertEquals(1, faults, "The armed fault must run exactly once.")
+        }
     }
 
     /**

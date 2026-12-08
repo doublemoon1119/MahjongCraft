@@ -37,7 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
@@ -278,7 +280,13 @@ val modServerModule = module {
         scoped<TablePresentationBusyTracker>()
         scoped<StorePresentationMatchLookup>() bind PresentationMatchLookup::class
         scoped<TablePresentationOwnership<MinecraftPresentationServerThread>> {
-            TablePresentationOwnership(queue = get<MinecraftTablePresentationQueue>(), matchLookup = get(), busyTracker = get(), holds = get())
+            TablePresentationOwnership(
+                queue = get<MinecraftTablePresentationQueue>(),
+                matchLookup = get(),
+                busyTracker = get(),
+                holds = get(),
+                settlementListeners = get(),
+            )
         }
         scoped<MinecraftTablePresentationSessionState>() bind TablePresentationSessionState::class
         scoped<MinecraftTablePresentationQueue>()
@@ -315,6 +323,8 @@ val modServerModule = module {
         scoped<TableEndListeners>()
         scoped<TablePresentationHolds>()
         scoped<WinCelebrationRequestAdjusters>()
+        scoped<WinPresentationProbes>()
+        scoped<TablePresentationSettlementListeners>()
 
         scoped<HistoryCommand>()
         // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。

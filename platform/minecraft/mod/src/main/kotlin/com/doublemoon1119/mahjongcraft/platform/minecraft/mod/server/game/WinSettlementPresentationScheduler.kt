@@ -55,6 +55,7 @@ class WinSettlementPresentationScheduler(
      * @param earliestStartGameTime 舞台可開始的最早絕對 game time。
      * @param request 胡牌結算舞台顯示資料。
      * @param tileAssetsById 牌張識別碼到可顯示素材 key 的對應。
+     * @param onSpawned 舞台生成之後、隱藏 overlay 之前立即呼叫，收到舞台結束時間。未能生成時不呼叫。
      * @return 舞台固定結束的絕對 game time。未能生成時為 null。
      */
     fun schedule(
@@ -66,6 +67,7 @@ class WinSettlementPresentationScheduler(
         earliestStartGameTime: Long,
         request: WinSettlementPresentationRequest,
         tileAssetsById: Map<Uuid, String>,
+        onSpawned: (endGameTime: Long) -> Unit = {},
     ): Long? {
         val start = maxOf(world.gameTime, earliestStartGameTime)
         // 精簡面板直接跳過贏家段：不送任何 winner snapshot，rankingStartTick 因此是 0，面板一開場
@@ -141,6 +143,7 @@ class WinSettlementPresentationScheduler(
             moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-settlement", tableId)) return null
+        onSpawned(stage.endGameTime)
         if (!request.includesWinnerDetails) {
             overlays.hideUntil(world, tableId, controllerPos, stage.endGameTime + BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS)
         } else {
