@@ -86,8 +86,9 @@ internal class RoundRecordingGameRepository(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, block).also { observe(gameId) }
 
     override suspend fun <T> updateConcluding(
         gameId: Uuid,

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -70,6 +71,9 @@ interface GameRepository {
      * @param gameId 欲更新的遊戲唯一識別碼。
      * @param history 根據交易前後的完整遊戲與 [block] 的結果建立本次交易的事實。未提供時不產生事實。
      *   僅在遊戲狀態實際改變時呼叫。是否寫入歷史由記錄政策決定。
+     * @param afterReleased 寫入實際採用時，在交易鎖內以實際採用的遊戲（指定過決策修訂；移除時為 null）與 [block] 的結果
+     *   取得在交易鎖釋放後執行的動作，回傳 null 時不做事。動作不受呼叫端取消影響。寫入沒有改變狀態時不呼叫。
+     *   規則見 [AuthoritativeStateUpdate.afterReleased]。
      * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除。回傳遊戲的
      *   [Game.decisionRevision] 不採用，由提交時指定，只差這個值的遊戲視為沒有改變。
      * @return [block] 計算出的結果。
@@ -78,8 +82,9 @@ interface GameRepository {
     suspend fun <T> updateGame(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): T = updateGameConcluding(gameId = gameId, history = history, block = block).result
+    ): T = updateGameConcluding(gameId = gameId, history = history, afterReleased = afterReleased, block = block).result
 
     /**
      * 同 [updateGame]，另外回傳這筆寫入新掛上的本局收尾待完成流程。
@@ -96,6 +101,7 @@ interface GameRepository {
      * @param gameId 欲更新的遊戲唯一識別碼。
      * @param history 同 [updateGame]。事實看到的是已掛上待完成流程的對局。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
+     * @param afterReleased 同 [updateGame]。
      * @param block 同 [updateGame]。
      * @return [block] 的結果與憑據。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，整筆不寫入。
@@ -104,6 +110,7 @@ interface GameRepository {
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
+        afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T>
 

@@ -102,6 +102,7 @@ class GameRepositoryImpl(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         val claimScope = currentRoundConclusionClaimScope(gameId)
@@ -110,7 +111,7 @@ class GameRepositoryImpl(
         val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
             block(current).also { (next, _) -> written = next ?: current }
         }
-        val result = updateRegistered(gameId, history, source, matchRecordingBlock) { registered, previousTableState ->
+        val result = updateRegistered(gameId, history, source, afterReleased, matchRecordingBlock) { registered, previousTableState ->
             {
                 credential = registered
                 claimScope?.accept(registered, previousTableState)
@@ -126,6 +127,7 @@ class GameRepositoryImpl(
      * @param gameId 欲更新的遊戲。
      * @param history 建立事實。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
+     * @param afterReleased 寫入採用時取得鎖釋放後執行的動作，見 [GameRepository.updateGame]。
      * @param block 計算候選。
      * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -134,9 +136,10 @@ class GameRepositoryImpl(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
-    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, block, onAdopted) }
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, block, onAdopted) }
 
     /**
      * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。
@@ -145,6 +148,7 @@ class GameRepositoryImpl(
      * @param gameId 欲更新的遊戲。
      * @param history 建立事實。
      * @param source 這筆寫入的來源。
+     * @param afterReleased 寫入採用時取得鎖釋放後執行的動作。
      * @param block 計算候選。
      * @param onAdopted 採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -153,6 +157,7 @@ class GameRepositoryImpl(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
     ): T = store.updateVersioned { state, versions ->
@@ -198,6 +203,7 @@ class GameRepositoryImpl(
             historyDraftsByVenueId = if (drafts.isEmpty()) emptyMap() else mapOf(gameId to drafts),
             historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
             afterAdopted = afterAdoptedOf(completionAdopted, registrationAdopted),
+            afterReleased = { adopted -> afterReleased(adopted.games[gameId], result) },
         )
     }
 

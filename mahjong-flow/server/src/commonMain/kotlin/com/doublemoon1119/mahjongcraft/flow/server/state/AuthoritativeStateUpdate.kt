@@ -13,6 +13,9 @@ import kotlin.uuid.Uuid
  * @property historyRecordingFailures 歷史事件記錄失敗的場地 ID 與失敗原因。提交狀態時為對應場次記錄序號缺口並回報原因。
  * @property afterAdopted [state] 實際取代目前狀態後、通知持久化與提交事實之前，在交易鎖內同步執行。狀態沒有改變時不執行。
  *   須快、不可掛起，不得重入權威狀態，也不應丟出例外。丟出時交易已經提交，依提交後通知的規則處理，見 [AuthoritativeStateStore.update]。
+ * @property afterReleased [state] 實際取代目前狀態時，在交易鎖內以實際採用的狀態呼叫，取得交易鎖釋放後同步執行的動作；
+ *   回傳 null 時不做事。狀態沒有改變時不呼叫。取得時須快、不可掛起、不得重入權威狀態；動作在鎖釋放後執行，不受呼叫端取消
+ *   影響，可以讀取權威狀態。兩者丟出時都依提交後通知的規則處理。
  */
 data class AuthoritativeStateUpdate<T>(
     val state: AuthoritativeStateSnapshot,
@@ -20,4 +23,5 @@ data class AuthoritativeStateUpdate<T>(
     val historyDraftsByVenueId: Map<Uuid, List<HistoryEventDraft>> = emptyMap(),
     val historyRecordingFailures: Map<Uuid, Throwable> = emptyMap(),
     val afterAdopted: (() -> Unit)? = null,
+    val afterReleased: ((AuthoritativeStateSnapshot) -> (() -> Unit)?)? = null,
 )
