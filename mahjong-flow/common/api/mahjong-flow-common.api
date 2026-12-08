@@ -1085,6 +1085,10 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Exhaus
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/game/model/ExhaustiveDrawSettlementPreparation {
+	public abstract fun prepare ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ExhaustiveDrawSettlementPresentationRequest;
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/ExhaustiveDrawSettlementPresentationRequest {
 	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
 	public final fun component1 ()Ljava/lang/String;
