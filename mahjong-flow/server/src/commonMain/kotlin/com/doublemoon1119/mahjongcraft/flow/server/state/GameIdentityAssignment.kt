@@ -40,7 +40,7 @@ internal fun assignGameIdentity(previous: Game?, candidate: Game): Game {
  * @param other 要比較的對局狀態。
  * @return 決策依據都相同時為 true。
  */
-private fun Game.hasSameDecisionBasis(other: Game): Boolean = openingGeneration == other.openingGeneration &&
+internal fun Game.hasSameDecisionBasis(other: Game): Boolean = openingGeneration == other.openingGeneration &&
     pendingRuleDecision == other.pendingRuleDecision &&
     pendingTransition == other.pendingTransition &&
     isMatchOver == other.isMatchOver &&

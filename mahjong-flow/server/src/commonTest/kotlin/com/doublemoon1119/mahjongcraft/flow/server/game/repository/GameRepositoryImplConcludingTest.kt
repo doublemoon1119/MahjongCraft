@@ -141,15 +141,12 @@ class GameRepositoryImplConcludingTest {
                     }
                 }
 
-                when (source) {
-                    RoundConclusionWriteSource.REGULAR -> {
-                        assertIs<RuleContractViolationException>(outcome.exceptionOrNull(), "$classification")
-                        assertSame(game, repository.getGame(game.id))
-                    }
-                    RoundConclusionWriteSource.SPECIAL_OUTCOME -> {
-                        outcome.getOrThrow()
-                        assertIs<PendingGameTransition.BeginRoundEndDecision>(repository.getGame(game.id)?.pendingTransition, "$classification")
-                    }
+                if (source == RoundConclusionWriteSource.SPECIAL_OUTCOME) {
+                    outcome.getOrThrow()
+                    assertIs<PendingGameTransition.BeginRoundEndDecision>(repository.getGame(game.id)?.pendingTransition, "$classification")
+                } else {
+                    assertIs<RuleContractViolationException>(outcome.exceptionOrNull(), "$classification")
+                    assertSame(game, repository.getGame(game.id))
                 }
             }
         }

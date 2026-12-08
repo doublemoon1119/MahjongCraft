@@ -135,9 +135,9 @@ class AuthoritativeStatePersistenceCodecTest {
         assertEquals(games.associateBy(Game::id), decoded.games)
     }
 
-    /** 驗證規則選擇視窗的身分、時間點、提交與排定的一般流局結算都能 round-trip。 */
+    /** 驗證規則選擇視窗的身分、時間點、提交、排定的一般流局結算與牌山摸完的意圖都能 round-trip。 */
     @Test
-    fun `rule decision window and scheduled exhaustive draw round-trip through codec`() {
+    fun `rule decision window, scheduled exhaustive draw and exhausted wall round-trip through codec`() {
         val base = Game(createGame(), GameFlowConfig(ruleDecision = RuleDecisionConfig(15.seconds)))
         val participantId = base.tableState.players.first().id
         val window = PendingRuleDecision.open(
@@ -154,6 +154,7 @@ class AuthoritativeStatePersistenceCodecTest {
         val games = listOf(
             base.copy(pendingRuleDecision = window),
             Game(createGame(), GameFlowConfig()).copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
+            Game(createGame(), GameFlowConfig(), decisionRevision = 4L).copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(instance = 4L)),
         )
 
         val decoded = codec.decode(codec.encode(emptyList(), games))

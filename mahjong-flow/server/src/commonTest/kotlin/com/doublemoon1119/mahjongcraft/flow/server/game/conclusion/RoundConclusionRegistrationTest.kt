@@ -263,6 +263,86 @@ class RoundConclusionRegistrationTest {
         assertFailsWith<IllegalStateException> { RoundConclusionRegistration.register(previous, previous.ended(abortive), 0L) }
     }
 
+    /** 牌山摸完的回報只在本局進行中的對局上掛上下一個修訂的意圖，其他內容不變；任何來源的一般登記都不能掛上意圖。 */
+    @Test
+    fun `an exhausted wall report records only the intent`() {
+        val previous = inRound()
+        val recorded = previous.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION + 1))
+
+        assertEquals(RoundConclusionCredential.of(recorded, 0L), RoundConclusionRegistration.registerExhaustedWall(previous, recorded, 0L).credential)
+        RoundConclusionWriteSource.entries.forEach { source -> assertViolation(previous, recorded, source) }
+        assertReportViolation(previous, recorded.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION)))
+        assertReportViolation(previous, recorded.copy(tableState = recorded.tableState.copy(currentPlayerIndex = 1)))
+        assertReportViolation(previous, previous)
+        assertReportViolation(previous, recorded.copy(tableState = recorded.tableState.copy(roundSerial = recorded.tableState.roundSerial + 1)))
+        val ended = previous.ended(abortive)
+        assertReportViolation(ended, ended.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION + 1)))
+    }
+
+    /**
+     * 掛著牌山摸完意圖的同一局只接受：
+     *
+     * - 保留意圖、只改立牌排列的寫入。
+     * - 排定一般流局結算的寫入把意圖換成一般流局結算。
+     * - 特殊結果的寫入同筆寫入摘要與本局結算後的待完成流程，本局可同時結束。
+     *
+     * 改變決策內容、移除意圖，或由其他來源做上述替換都拒絕。
+     */
+    @Test
+    fun `a pending exhausted wall keeps only writes that keep the decision`() {
+        val held = exhaustedWallHeld()
+        val schedule = RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE
+        val special = RoundConclusionWriteSource.SPECIAL_OUTCOME
+        val settle = held.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        val decided = held.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+        val ended = held.ended(abortive).copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+
+        assertEquals(held.sorted(), RoundConclusionRegistration.register(held, held.sorted(), 0L).game)
+        assertEquals(settle, RoundConclusionRegistration.register(held, settle, 0L, schedule).game)
+        assertEquals(REVISION + 1, RoundConclusionRegistration.register(held, decided.copy(roundCompletion = decided.summary(RoundCompletionClassification.ABORTIVE_DRAW)), 0L, special).credential?.instance)
+        assertEquals(REVISION + 1, RoundConclusionRegistration.register(held, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)), 0L, special).credential?.instance)
+        assertViolation(held, held.copy(tableState = held.tableState.copy(currentPlayerIndex = 1)))
+        assertViolation(held, held.copy(pendingTransition = null))
+        assertViolation(held, settle)
+        assertViolation(held, settle, special)
+        assertViolation(held, decided.copy(roundCompletion = decided.summary(RoundCompletionClassification.ABORTIVE_DRAW)))
+        assertViolation(held, decided.copy(roundCompletion = decided.summary(RoundCompletionClassification.ABORTIVE_DRAW)), schedule)
+        assertViolation(held, held.ended(abortive))
+    }
+
+    /** 直接取代桌況時，決策依據改變就移除牌山摸完的意圖；只改立牌排列時保留。 */
+    @Test
+    fun `replacing the table drops the exhausted wall only when the decision changes`() {
+        val held = exhaustedWallHeld()
+
+        assertNull(RoundConclusionRegistration.replaceTableState(held, held.tableState.copy(currentPlayerIndex = 1)).pendingTransition)
+        assertEquals(held.sorted(), RoundConclusionRegistration.replaceTableState(held, held.sorted().tableState))
+    }
+
+    /**
+     * 本局進行中、第二位玩家有兩張立牌，並掛著這個修訂的牌山摸完意圖的對局。
+     *
+     * @return 對局。
+     */
+    private fun exhaustedWallHeld(): Game {
+        val base = inRound()
+        val tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.South), FakeIdentifiedTileFactory.create(Tile.Honor.West))
+        return base.copy(
+            tableState = base.tableState.copy(players = base.tableState.players.mapIndexed { index, player -> if (index == 1) player.copy(hand = Hand(tiles = tiles)) else player }),
+            pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION),
+        )
+    }
+
+    /**
+     * 把第二位玩家的立牌倒過來排。
+     *
+     * @receiver 對局。
+     * @return 只差立牌排列的對局。
+     */
+    private fun Game.sorted(): Game = copy(
+        tableState = tableState.copy(players = tableState.players.mapIndexed { index, player -> if (index == 1) player.copy(hand = player.hand.copy(tiles = player.hand.tiles.reversed())) else player }),
+    )
+
     /**
      * 確認登記拒絕 [candidate]。
      *
@@ -272,6 +352,16 @@ class RoundConclusionRegistrationTest {
      */
     private fun assertViolation(previous: Game?, candidate: Game, source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR) {
         assertFailsWith<RuleContractViolationException> { RoundConclusionRegistration.register(previous, candidate, 0L, source) }
+    }
+
+    /**
+     * 確認牌山摸完的回報登記拒絕 [candidate]。
+     *
+     * @param previous 寫入前的對局。
+     * @param candidate 回報的候選。
+     */
+    private fun assertReportViolation(previous: Game, candidate: Game) {
+        assertFailsWith<RuleContractViolationException> { RoundConclusionRegistration.registerExhaustedWall(previous, candidate, 0L) }
     }
 
     /**

@@ -11,6 +11,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
  * @return 轉換後的結果。
  */
 fun PendingGameTransition.toPersistenceDto(encodeTableState: (TableState) -> TableStatePersistenceDto): PendingGameTransitionPersistenceDto = when (this) {
+    is PendingGameTransition.ResolveExhaustedWall -> instanceDto(Type.RESOLVE_EXHAUSTED_WALL, instance)
+
     PendingGameTransition.AdvanceRound -> simpleDto(Type.ADVANCE_ROUND)
 
     PendingGameTransition.SettleExhaustiveDraw -> simpleDto(Type.SETTLE_EXHAUSTIVE_DRAW)
@@ -37,6 +39,8 @@ fun PendingGameTransition.toPersistenceDto(encodeTableState: (TableState) -> Tab
  * @throws IllegalArgumentException 欄位與種類不符時，例如缺少必填的實例編號，或不帶參數的種類帶了欄位。
  */
 fun PendingGameTransitionPersistenceDto.toDomain(decodeTableState: (TableStatePersistenceDto) -> TableState): PendingGameTransition = when (type) {
+    Type.RESOLVE_EXHAUSTED_WALL -> PendingGameTransition.ResolveExhaustedWall(instance = requireOnlyInstance())
+
     Type.ADVANCE_ROUND -> requireNoFields().let { PendingGameTransition.AdvanceRound }
 
     Type.SETTLE_EXHAUSTIVE_DRAW -> requireNoFields().let { PendingGameTransition.SettleExhaustiveDraw }

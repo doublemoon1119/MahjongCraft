@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import kotlin.uuid.Uuid
 
 /**
- * 接收對局中止與回房收尾的管理診斷。
+ * 接收對局中止、回房收尾與命令結果沒有被採用的管理診斷。
  *
  * 方法在呼叫端的協程中同步執行，不得掛起，也不得修改權威狀態。丟出的失敗不會再回報給這個回報器：
  *
@@ -43,6 +46,28 @@ interface GameFailureDiagnosticsReporter {
         notAdoptedReason: AbortNotAdoptedReason,
         diagnostic: String,
         failure: Throwable?,
+    ) = Unit
+
+    /**
+     * 命令已記錄牌山摸完，處理器之後的結果與記錄的牌山摸完不同，沒有被採用。公開結果與回饋照記錄的牌山摸完。預設不記錄。
+     *
+     * - 處理器攔下之後寫入的拒絕、照常返回時，回報它返回的結果。
+     * - 拒絕直接結束處理器時不回報。
+     *
+     * @param gameId 記錄牌山摸完的場地。
+     * @param matchId 記錄時的場次。
+     * @param playerId 命令所屬的玩家。
+     * @param command 處理器執行的命令。
+     * @param recorded 採用的牌山摸完回報。
+     * @param returned 處理器返回、沒有被採用的結果。處理器回報命令沒有執行時為 null。
+     */
+    fun onCommandResultNotAdopted(
+        gameId: Uuid,
+        matchId: Uuid,
+        playerId: Uuid,
+        command: GameCommand,
+        recorded: GameError.WallExhausted,
+        returned: Outcome<Unit, GameError>?,
     ) = Unit
 
     /**

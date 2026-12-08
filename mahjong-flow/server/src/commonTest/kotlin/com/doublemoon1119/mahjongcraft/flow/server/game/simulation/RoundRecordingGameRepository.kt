@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.simulation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
@@ -87,8 +88,9 @@ internal class RoundRecordingGameRepository(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, exhaustedWall, block).also { observe(gameId) }
 
     override suspend fun <T> updateConcluding(
         gameId: Uuid,

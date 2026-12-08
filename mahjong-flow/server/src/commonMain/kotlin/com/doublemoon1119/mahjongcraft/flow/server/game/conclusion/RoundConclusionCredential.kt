@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import kotlin.uuid.Uuid
@@ -39,13 +40,22 @@ data class RoundConclusionCredential(
      */
     internal fun matches(read: VersionedGame): Boolean {
         val game = read.game ?: return false
-        return read.version.loadGeneration == loadGeneration &&
-            game.id == venueId &&
-            game.matchId == matchId &&
-            game.tableState.roundSerial == roundSerial &&
-            game.openingGeneration == openingGeneration &&
-            game.pendingTransition == transition
+        return isHeldBy(game, read.version.loadGeneration)
     }
+
+    /**
+     * [game] 是否屬於發出憑據的同一次載入、同一局，而且仍掛著這一次的待完成流程。
+     *
+     * @param game 讀到的對局。
+     * @param loadGeneration 讀到 [game] 時權威狀態的載入代數。在交易內為 [GameRepository.loadGeneration]。
+     * @return 相符時為 true。
+     */
+    internal fun isHeldBy(game: Game, loadGeneration: Long): Boolean = loadGeneration == this.loadGeneration &&
+        game.id == venueId &&
+        game.matchId == matchId &&
+        game.tableState.roundSerial == roundSerial &&
+        game.openingGeneration == openingGeneration &&
+        game.pendingTransition == transition
 
     internal companion object {
         /**

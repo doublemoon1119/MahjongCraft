@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -127,9 +129,10 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
                     repository = repository(),
                 )
                 fixture.repository.setTableState(fixture.table)
+                val exhaustedWall = fixture.recordExhaustedWall()
                 val seeded = fixture.repository.getGame(fixture.gameId)
 
-                assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Aborted>(fixture.resolve(), "$classification")
+                assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Aborted>(fixture.useCase(exhaustedWall), "$classification")
                 assertEquals(seeded, fixture.repository.getGame(fixture.gameId))
             }
         }
@@ -192,18 +195,19 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Aborted>(fixture.resolve())
     }
 
-    /** 依據已不是目前局面，或對局已有接手的工作時，不詢問規則也不寫入。 */
+    /** 對局已不掛著同一次牌山已摸完，或已有開著的規則選擇、本局已結束時，不詢問規則也不寫入。 */
     @Test
-    fun `a stale basis or a game with follow-up work is not resolved`() = runTest {
+    fun `a game no longer holding the exhausted wall is not resolved`() = runTest {
         val repository = FakeGameRepository()
         val fixture = Fixture(details = { emptyList() }, repository = repository)
         repository.setTableState(fixture.table)
+        val exhaustedWall = fixture.recordExhaustedWall()
         val current = checkNotNull(repository.peekGame(fixture.gameId))
-        val basis = RoundDecisionBasis.of(current)
         val changed = listOf(
-            current.copy(decisionRevision = current.decisionRevision + 1),
             current.copy(openingGeneration = current.openingGeneration + 1),
             current.copy(matchId = Uuid.random()),
+            current.copy(pendingTransition = null),
+            current.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(exhaustedWall.instance + 1)),
             current.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw),
             current.copy(
                 pendingRuleDecision = PendingRuleDecision.open(
@@ -216,12 +220,29 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         changed.forEach { game ->
             repository.setGame(game)
 
-            assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Stale, fixture.useCase(basis), "$game")
+            assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Stale, fixture.useCase(exhaustedWall), "$game")
             assertEquals(game, repository.peekGame(fixture.gameId))
         }
         assertEquals(0, fixture.resolverCalls)
         assertTrue(fixture.aborts.isEmpty())
         assertTrue(fixture.historyDrafts.isEmpty())
+    }
+
+    /** 以同樣內容重新載入之後，載入前發出的憑據即使對局仍掛著同一次牌山已摸完也不判定：不詢問規則、不寫入；新載入的憑據照常判定。 */
+    @Test
+    fun `a credential from before a reload is not resolved`() = runTest {
+        val repository = FakeGameRepository()
+        val fixture = Fixture(details = { emptyList() }, repository = repository)
+        repository.setTableState(fixture.table)
+        val exhaustedWall = fixture.recordExhaustedWall()
+        val recorded = checkNotNull(repository.peekGame(fixture.gameId))
+        repository.reload()
+
+        assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Stale, fixture.useCase(exhaustedWall))
+
+        assertEquals(recorded, repository.peekGame(fixture.gameId))
+        assertEquals(0, fixture.resolverCalls)
+        assertIs<ResolvePostReactionRoundOutcomeUseCase.Result.Applied>(fixture.useCase(exhaustedWall.copy(loadGeneration = repository.loadGeneration())))
     }
 
     /** 規則丟出可隔離的失敗時，以交易讀到的對局中止這一場；中止未被採用時視為過期。 */
@@ -230,9 +251,10 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         listOf(true, false).forEach { adopted ->
             val fixture = Fixture(details = { emptyList() }, settle = { _, _ -> error("test resolver failure") }, abortAdopted = adopted)
             fixture.repository.setTableState(fixture.table)
+            val exhaustedWall = fixture.recordExhaustedWall()
             val seeded = checkNotNull(fixture.repository.getGame(fixture.gameId))
 
-            val result = fixture.resolve()
+            val result = fixture.useCase(exhaustedWall)
 
             val expected = if (adopted) {
                 ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED)
@@ -256,9 +278,10 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         settles.forEach { settle ->
             val fixture = Fixture(details = { emptyList() }, settle = settle)
             fixture.repository.setTableState(fixture.table)
+            val exhaustedWall = fixture.recordExhaustedWall()
             val seeded = checkNotNull(fixture.repository.getGame(fixture.gameId))
 
-            assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), fixture.resolve())
+            assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), fixture.useCase(exhaustedWall))
             assertEquals(seeded, fixture.repository.getGame(fixture.gameId))
         }
     }
@@ -277,9 +300,10 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
             },
         )
         fixture.repository.setTableState(fixture.table)
+        val exhaustedWall = fixture.recordExhaustedWall()
         val seeded = checkNotNull(fixture.repository.getGame(fixture.gameId))
 
-        val result = fixture.resolve()
+        val result = fixture.useCase(exhaustedWall)
 
         assertEquals(ResolvePostReactionRoundOutcomeUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result)
         assertEquals(1, fixture.resolverCalls)
@@ -388,11 +412,22 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         )
 
         /**
-         * 以倉庫目前的對局為依據判定特殊結果。
+         * 經正式的寫入路徑，在倉庫目前的對局上記錄牌山已摸完。
+         *
+         * @return 記錄的憑據。
+         */
+        suspend fun recordExhaustedWall(): RoundConclusionCredential = checkNotNull(
+            repository.updateGameConcluding<GameError>(gameId = gameId, exhaustedWall = { it as? GameError.WallExhausted }) { game ->
+                game to GameError.WallExhausted(gameId, RoundDecisionBasis.of(checkNotNull(game)))
+            }.credential,
+        )
+
+        /**
+         * 記錄牌山已摸完後判定特殊結果。
          *
          * @return 判定結果。
          */
-        suspend fun resolve(): ResolvePostReactionRoundOutcomeUseCase.Result = useCase(RoundDecisionBasis.of(checkNotNull(repository.getGame(gameId))))
+        suspend fun resolve(): ResolvePostReactionRoundOutcomeUseCase.Result = useCase(recordExhaustedWall())
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurrentMutableMap
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.concurrent.Volatile
@@ -51,15 +52,17 @@ class RoundConclusionClaimScope internal constructor(
     /**
      * 採用掛上待完成流程的寫入後登記 [credential]。在權威狀態的交易鎖內同步呼叫。
      *
-     * 生命週期已結束時不留下登記。
+     * - 生命週期已結束時不留下登記。
+     * - [PendingGameTransition.ResolveExhaustedWall] 只記在這一層讓命令返回後接續，不登記到 [claims]：恢復流程不必等命令，隨時可以接手。
      *
      * @param credential 被採用的寫入掛上的待完成流程。
      * @param previousTableState 這筆寫入的交易讀到的桌況。
      */
     internal fun accept(credential: RoundConclusionCredential, previousTableState: TableState) {
         if (credential.venueId != venueId) return
-        claims.add(credential)
         accepted[credential] = nextOrder++ to ClaimedRoundConclusion(credential, previousTableState)
+        if (credential.transition is PendingGameTransition.ResolveExhaustedWall) return
+        claims.add(credential)
         lifetime.add(credential, claims)
     }
 

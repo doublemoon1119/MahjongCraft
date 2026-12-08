@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -540,7 +541,7 @@ class AbortGameUseCaseTest {
         val adopted = withProgressionChain(basis, game.matchId) { chain ->
             // 交易前版本不是鏈尾（取自另一個場地）的回執。
             val unrelated = fixtures.store.getGameVersioned(Uuid.random()).version
-            chain.onCommitted(VenueCommitReceipt(venueId = game.id, before = game, after = game, beforeVersion = unrelated, afterVersion = basis.version))
+            chain.onCommitted(VenueCommitReceipt(venueId = game.id, before = game, after = game, beforeVersion = unrelated, afterVersion = basis.version, kind = VenueWriteKind.REGULAR))
             assertTrue(chain.broken)
             fixtures.useCase.abortIfCurrent(basis, "test:broken", "broken chain")
         }

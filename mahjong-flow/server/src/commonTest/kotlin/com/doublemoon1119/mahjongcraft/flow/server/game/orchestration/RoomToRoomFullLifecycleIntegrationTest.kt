@@ -327,6 +327,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
             automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
+            diagnostics = GameFailureDiagnosticsReporter.NONE,
             ruleDecisionAiDriver = ruleDecisions.aiDriver,
             advanceAutomaticRuleDecisionUseCase = ruleDecisions.advanceAutomatic,
             beginRuleDecisionUseCase = ruleDecisions.begin,

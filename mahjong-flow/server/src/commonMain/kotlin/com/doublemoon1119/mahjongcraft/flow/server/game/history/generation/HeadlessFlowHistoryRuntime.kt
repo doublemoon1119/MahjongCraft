@@ -291,6 +291,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 presentationBusyGate = busy,
                 abortGameUseCase = abort,
                 automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
                 ruleDecisionAiDriver = RuleDecisionAiDriver(moduleRegistry, ruleDecisions, aiStrategies, aiPolicy, decisionExecutor),
                 advanceAutomaticRuleDecisionUseCase = AdvanceAutomaticRuleDecisionUseCase(
                     gameRepository = gameRepository,

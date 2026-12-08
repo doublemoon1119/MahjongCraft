@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResol
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
@@ -652,10 +651,11 @@ class RespondToDiscardUseCaseTest {
         fixtures.gameRepo.setTableState(table)
 
         val kanAction = GameAction.Kan(GameAction.KanType.OPEN_KAN, discardedTile.id, listOf(handTile1.id, handTile2.id, handTile3.id))
+        val before = checkNotNull(fixtures.gameRepo.peekGame(gameId))
         val result = fixtures.useCase(gameId, responderId, kanAction)
 
         assertTrue(result is Outcome.Error, "Expected Error but got $result")
-        assertEquals(GameError.WallExhausted(gameId, RoundDecisionBasis.of(checkNotNull(fixtures.gameRepo.getGame(gameId)))), result.error)
+        fixtures.gameRepo.assertExhaustedWallRecorded(before, result.error)
         val newState = fixtures.gameRepo.getTableState(gameId)!!
         val winner = newState.players.first { it.id == responderId }
         assertTrue(winner.hand.melds.isEmpty(), "The meld must not be applied when its supplemental draw fails.")

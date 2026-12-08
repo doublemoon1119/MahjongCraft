@@ -16,6 +16,7 @@ import kotlin.uuid.Uuid
  * @property after 交易後的對局。對局被移除（例如回到房間）時為 null。
  * @property beforeVersion [before] 的版本。
  * @property afterVersion [after] 的版本。
+ * @property kind 這筆寫入的種類。
  */
 internal data class VenueCommitReceipt(
     val venueId: Uuid,
@@ -23,6 +24,7 @@ internal data class VenueCommitReceipt(
     val after: Game?,
     val beforeVersion: VenueGameVersion,
     val afterVersion: VenueGameVersion,
+    val kind: VenueWriteKind,
 ) {
     /** 交易後的對局與版本。 */
     val afterImage: VersionedGame get() = VersionedGame(after, afterVersion)

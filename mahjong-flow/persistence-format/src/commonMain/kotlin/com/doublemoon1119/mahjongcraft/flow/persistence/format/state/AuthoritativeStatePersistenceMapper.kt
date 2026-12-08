@@ -160,6 +160,8 @@ fun AuthoritativeStatePersistenceDto.toGames(
  * 確認還原的待完成流程與對局其他狀態一致，見 [PendingGameTransition] 各種類的成立前提。
  *
  * - 帶實例編號的種類：實例編號不大於對局的 [Game.decisionRevision]。
+ * - [PendingGameTransition.ResolveExhaustedWall]：實例編號等於對局的 [Game.decisionRevision]（掛著時不接受改變決策依據的寫入）；
+ *   場次未結束、本局進行中、沒有本局的結算摘要，也沒有開著的規則選擇。
  * - [PendingGameTransition.ConcludeRound]：前桌況與目前桌況同桌同局且本局尚未結束；目前本局已結束、沒有結算摘要也沒有
  *   開著的規則選擇；以和牌結束時才有和牌依據，且贏家與本局結束方式相同；同時保存規則選擇成立的和牌時，兩者的結果 ID、
  *   贏家、責任人與和牌張相同。
@@ -170,6 +172,13 @@ fun AuthoritativeStatePersistenceDto.toGames(
  */
 private fun Game.requireRestorablePendingTransition() {
     when (val transition = pendingTransition) {
+        is PendingGameTransition.ResolveExhaustedWall -> {
+            require(transition.instance == decisionRevision) { "An exhausted wall transition must carry the current decision revision" }
+            require(!isMatchOver && tableState.turnPhase !is TurnPhase.RoundOver && roundCompletion == null && pendingRuleDecision == null) {
+                "An exhausted wall transition must belong to a round in progress without a round completion or an open rule decision"
+            }
+        }
+
         is PendingGameTransition.ConcludeRound -> {
             require(transition.instance <= decisionRevision) { "Pending transition instance must not exceed the decision revision" }
             val previous = transition.previousTableState

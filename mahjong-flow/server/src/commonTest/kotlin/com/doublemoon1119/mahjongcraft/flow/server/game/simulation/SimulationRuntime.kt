@@ -346,6 +346,7 @@ internal class SimulationRuntime(
         presentationBusyGate = presentationBusyGate,
         abortGameUseCase = abortHandler,
         automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
+        diagnostics = GameFailureDiagnosticsReporter.NONE,
         ruleDecisionAiDriver = RuleDecisionAiDriver(
             moduleRegistry = moduleRegistry,
             resolverRegistry = ruleDecisionResolverRegistry,

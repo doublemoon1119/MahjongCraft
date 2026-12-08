@@ -18,6 +18,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * 狀態開啟新的規則選擇流程；已開著的流程仍可推進到下一步。不帶實例編號的種類成立的前提是：同一局內同一種類在沒有開著的
  * 規則選擇時被清除或取代後，不會再次掛上。
  *
+ * - [ResolveExhaustedWall] 在摸牌時發現牌山已摸完的命令寫入中掛上。判定反應後的特殊結果成立時換成 [BeginRoundEndDecision]；
+ *   不成立時換成 [SettleExhaustiveDraw]。掛著時只接受不改變決策依據的寫入（例如計時與立牌排列），以及上述兩種接手的寫入、
+ *   移除對局與換局的寫入。
  * - [SettleExhaustiveDraw] 在牌山摸完或開發指令提前結束本局時掛上，結算前需要規則選擇時與開啟選擇同一筆寫入；在一般
  *   流局結算的同一筆寫入中換成 [BeginRoundEndDecision]。結算前的選擇讓本局以其他方式結束時，在關閉選擇的同一筆寫入中
  *   移除。之後本局繼續（例如和牌後其他玩家續打）並再次摸完時可再次掛上。移除前選擇一直開著，沒有工作會接手前一次登記。
@@ -39,6 +42,19 @@ sealed interface PendingGameTransition {
      */
     sealed interface Instanced : PendingGameTransition {
         val instance: Long
+    }
+
+    /**
+     * 摸牌時發現牌山已摸完，本局尚待判定反應後的特殊結果，或排定一般流局結算。
+     *
+     * 成立時本局進行中、場次未結束、沒有本局的結算摘要，也沒有開著的規則選擇。
+     *
+     * @property instance 實例編號，見 [PendingGameTransition]。必須大於 `0`。
+     */
+    data class ResolveExhaustedWall(override val instance: Long) : Instanced {
+        init {
+            require(instance > 0L) { "Pending transition instance must be positive" }
+        }
     }
 
     /** 本局已結算，待呈現結束後進入下一局或判定終局。 */

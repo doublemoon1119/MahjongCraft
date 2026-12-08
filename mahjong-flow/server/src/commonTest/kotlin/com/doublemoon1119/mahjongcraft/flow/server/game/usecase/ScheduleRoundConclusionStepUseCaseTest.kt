@@ -6,13 +6,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -113,6 +113,8 @@ class ScheduleRoundConclusionStepUseCaseTest {
                 PendingGameTransition.SettleExhaustiveDraw,
                 roundEnd,
                 PendingGameTransition.BeginRoundEndDecision(instance = roundEnd.instance - 1L),
+                exhaustedWall,
+                PendingGameTransition.ResolveExhaustedWall(instance = exhaustedWall.instance - 1L),
                 PendingGameTransition.AdvanceRound,
                 PendingGameTransition.ReturnToRoom,
             )
@@ -129,9 +131,9 @@ class ScheduleRoundConclusionStepUseCaseTest {
         }
     }
 
-    /** 一般流局結算只接受回報時的同一個決策修訂，而且本局還沒有結算摘要；換局不比較決策修訂。 */
+    /** 一般流局結算只接手同一次載入的同一次牌山已摸完，而且本局還沒有結算摘要；換局不比較決策修訂。 */
     @Test
-    fun `a draw settlement needs the same decision revision and no summary`() = runTest {
+    fun `a draw settlement needs the same exhausted wall and no summary`() = runTest {
         val waiting = waitingGame(StepKind.EXHAUSTIVE_DRAW_SETTLEMENT)
         val summary = RoundCompletionSummary(
             outcomeId = "test:summary",
@@ -141,9 +143,16 @@ class ScheduleRoundConclusionStepUseCaseTest {
             settledScoresByPlayerId = waiting.tableState.players.associate { it.id to it.score },
         )
         val cases = mapOf(
-            "next revision" to (waiting to waiting.copy(decisionRevision = waiting.decisionRevision + 1)),
+            "another exhausted wall" to (waiting.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(exhaustedWall.instance - 1L)) to waiting),
             "summary written" to (waiting.copy(roundCompletion = summary) to waiting.copy(roundCompletion = summary)),
         )
+        val reloaded = FakeGameRepository().apply {
+            setGame(waiting)
+            reload()
+        }
+
+        assertEquals(Result.NotApplicable, invoke(reloaded, RuleDecisionResolverRegistry(), round = waiting, step = StepKind.EXHAUSTIVE_DRAW_SETTLEMENT), "reloaded")
+        assertEquals(waiting, reloaded.getGame(testGameId), "reloaded")
         cases.forEach { (label, games) ->
             val (stored, round) = games
             val repository = FakeGameRepository()
@@ -355,7 +364,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
     /** 這一步要接手的待完成流程。 */
     private val StepKind.expectedTransition: PendingGameTransition?
         get() = when (this) {
-            StepKind.EXHAUSTIVE_DRAW_SETTLEMENT -> null
+            StepKind.EXHAUSTIVE_DRAW_SETTLEMENT -> exhaustedWall
             StepKind.ROUND_CHANGE -> roundEnd
         }
 
@@ -370,7 +379,16 @@ class ScheduleRoundConclusionStepUseCaseTest {
      * @return 要排定的步驟。
      */
     private fun StepKind.at(round: Game): Step = when (this) {
-        StepKind.EXHAUSTIVE_DRAW_SETTLEMENT -> Step.ExhaustiveDrawSettlement(RoundDecisionBasis.of(round))
+        StepKind.EXHAUSTIVE_DRAW_SETTLEMENT -> Step.ExhaustiveDrawSettlement(
+            exhaustedWall = RoundConclusionCredential(
+                venueId = round.id,
+                matchId = round.matchId,
+                roundSerial = round.tableState.roundSerial,
+                openingGeneration = round.openingGeneration,
+                loadGeneration = 0L,
+                transition = exhaustedWall,
+            ),
+        )
         StepKind.ROUND_CHANGE -> Step.RoundChange(round, roundEnd)
     }
 
@@ -386,6 +404,9 @@ class ScheduleRoundConclusionStepUseCaseTest {
     private companion object {
         /** 換局步驟要接手的本局結算後待完成流程。 */
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L)
+
+        /** 一般流局結算要接手的牌山已摸完，實例與等待中對局的決策修訂相同。 */
+        val exhaustedWall = PendingGameTransition.ResolveExhaustedWall(instance = 3L)
 
         /** 所有步驟。 */
         val steps: List<StepKind> = StepKind.entries

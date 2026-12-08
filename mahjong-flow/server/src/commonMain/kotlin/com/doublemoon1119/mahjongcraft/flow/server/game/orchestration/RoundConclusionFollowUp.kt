@@ -43,9 +43,9 @@ import kotlin.uuid.Uuid
  *
  * 由 [GameFlowCoordinator] 在以下時機呼叫：
  *
- * - 命令執行後：命令因牌山摸完而失敗（[afterWallExhausted]），或命令成功（[afterCommandApplied]）。
+ * - 命令執行後：命令記錄了牌山已摸完（由 [afterCommandApplied] 與 [afterExhaustedWallRecorded] 接續 [resolveExhaustedWall]），或命令成功（[afterCommandApplied]）。
  * - 無須玩家輸入的規則選擇收斂後（[afterRuleDecisionConverged]）。
- * - 恢復已排定的一般流局結算時（[settleExhaustiveDraw]）、本局已結束而待補結算摘要時（[concludeRound]）、已結算、
+ * - 恢復牌山已摸完時（[resolveExhaustedWall]）、恢復已排定的一般流局結算時（[settleExhaustiveDraw]）、本局已結束而待補結算摘要時（[concludeRound]）、已結算、
  *   待開啟本局結算後選擇時（[beginRoundEndDecision]），或沒有工作接續的續打等待時（[endContinuationPresentationWait]）。
  *
  * 一般流程只接續自己登記範圍（[RoundConclusionClaimScope]）內提交的本局收尾，見 [RoundConclusionClaims]；
@@ -87,48 +87,45 @@ class RoundConclusionFollowUp(
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
     /**
-     * 命令因牌山摸完而失敗後的處理。
+     * 接手 [exhaustedWall] 代表的牌山已摸完（[PendingGameTransition.ResolveExhaustedWall]）。一般流程與恢復流程共用。
      *
-     * - 判定特殊結果與排定一般流局結算都只在對局仍是 [basis] 的局面時進行，否則不發布、不排定、不中止。
-     * - 排定之後，結算按同一局與排定的待完成流程接手；結算時對局已不是待結算的同一局，同樣視為過期。
-     * - 本局結算後排定換局已不適用（另一個工作已接手，或開窗違反契約但中止未被採用）時也視為過期；已提交的結算與呈現保留。
-     * - 先解析反應完成後的規則專屬結果。成立時同一筆寫入已掛上本局結算後的待完成流程，這裡發布它附帶的胡牌結算，再開啟本局結算後的規則選擇並排定換局。
-     * - 否則在一筆寫入中排定一般流局結算，並開啟結算前的規則選擇視窗。開啟時暫停，視窗關閉後由恢復流程結算。
-     * - 沒有開啟視窗時接著進行一般流局結算。
-     * - 排定之前取得本局結算呈現的預備，接著結算時持有到局末接續返回；排定的結算提交後，恢復流程看到呈現忙碌而不搶先結算。
+     * - 先取得本局結算呈現的預備，持有到這次處理返回：接手的寫入提交後，恢復流程看到呈現忙碌而不搶先。
+     * - 先解析反應完成後的規則專屬結果。成立時同一筆寫入把牌山已摸完換成本局結算後的待完成流程，這裡發布它附帶的胡牌結算，
+     *   再開啟本局結算後的規則選擇並排定換局。
+     * - 否則在一筆寫入中把牌山已摸完換成一般流局結算，並開啟結算前的規則選擇視窗。開啟時暫停，視窗關閉後由恢復流程結算；
+     *   沒有開啟視窗時接著結算。
+     * - 每一筆接手的寫入都在交易內確認對局仍掛著同一次牌山已摸完。已被其他工作接手、被取代或對局已不在時不寫入，結果為過期。
      *
-     * @param basis 回報牌山摸完的交易讀到的局與決策修訂。
+     * @param exhaustedWall 要接手的牌山已摸完。
      * @return 這次處理的結果。
      */
-    internal suspend fun afterWallExhausted(basis: RoundDecisionBasis): RoundFollowUpResult {
-        val gameId = basis.gameId
-        when (val special = resolvePostReactionRoundOutcomeUseCase(basis)) {
-            is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> {
-                special.winSettlement?.let { settlement ->
-                    presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
-                        presentationPublisher.publishWinSettlement(
-                            gameId = gameId,
-                            matchId = special.game.matchId,
-                            openingGeneration = special.game.openingGeneration,
-                            roundSerial = special.game.tableState.roundSerial,
-                            request = settlement,
-                        )
-                    }
-                }
-                return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd))
-            }
-            ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
-            is ResolvePostReactionRoundOutcomeUseCase.Result.Aborted ->
-                return RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, special.reasonId)))
-            ResolvePostReactionRoundOutcomeUseCase.Result.NoOutcome -> Unit
-        }
-        // 排定的結算一旦提交，恢復流程就看得到；先取得結算呈現的預備，這次工作接著結算時不會被搶先。
-        // 規則要在一般流局結算前請玩家選擇時先暫停並釋放預備；視窗關閉後由恢復流程結算。
-        val reservation = presentationPublisher.reserveRoundConclusion(gameId, basis.matchId)
+    internal suspend fun resolveExhaustedWall(exhaustedWall: RoundConclusionCredential): RoundFollowUpResult {
+        val gameId = exhaustedWall.venueId
+        val reservation = presentationPublisher.reserveRoundConclusion(gameId, exhaustedWall.matchId)
         try {
-            return when (val scheduled = scheduleRoundConclusionStepUseCase(gameId, ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(basis))) {
-                is ScheduleRoundConclusionStepUseCase.Result.Scheduled ->
-                    settleReservedExhaustiveDraw(scheduled.game)
+            when (val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall)) {
+                is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> {
+                    special.winSettlement?.let { settlement ->
+                        presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
+                            presentationPublisher.publishWinSettlement(
+                                gameId = gameId,
+                                matchId = special.game.matchId,
+                                openingGeneration = special.game.openingGeneration,
+                                roundSerial = special.game.tableState.roundSerial,
+                                request = settlement,
+                            )
+                        }
+                    }
+                    return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd))
+                }
+                ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
+                is ResolvePostReactionRoundOutcomeUseCase.Result.Aborted ->
+                    return RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, special.reasonId)))
+                ResolvePostReactionRoundOutcomeUseCase.Result.NoOutcome -> Unit
+            }
+            val step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(exhaustedWall)
+            return when (val scheduled = scheduleRoundConclusionStepUseCase(gameId, step)) {
+                is ScheduleRoundConclusionStepUseCase.Result.Scheduled -> settleReservedExhaustiveDraw(scheduled.game)
                 ScheduleRoundConclusionStepUseCase.Result.Opened -> RoundFollowUpResult.Handled
                 ScheduleRoundConclusionStepUseCase.Result.NotApplicable -> RoundFollowUpResult.Stale
                 is ScheduleRoundConclusionStepUseCase.Result.Aborted ->
@@ -187,6 +184,15 @@ class RoundConclusionFollowUp(
     }
 
     /**
+     * 命令記錄了牌山已摸完之後，依提交順序接續這次命令在目前登記範圍內提交的本局收尾與牌山已摸完。不開摸牌後的規則選擇視窗。
+     *
+     * @param gameId 對局識別碼。
+     * @return 接續的結果，見 [afterCommandApplied]。
+     * @throws RuleContractViolationException 後續流程出現契約矛盾時。
+     */
+    internal suspend fun afterExhaustedWallRecorded(gameId: Uuid): RoundFollowUpResult = followUpClaimed(gameId)
+
+    /**
      * 無須玩家輸入的規則選擇收斂後，接續收斂在目前登記範圍內提交的本局收尾。
      *
      * @param gameId 對局識別碼。
@@ -213,6 +219,7 @@ class RoundConclusionFollowUp(
     /**
      * 接續 [claimed] 代表的本局收尾。對局已不再掛著這一次的待完成流程時不做任何事。
      *
+     * - [PendingGameTransition.ResolveExhaustedWall]：見 [resolveExhaustedWall]。
      * - [PendingGameTransition.ConcludeRound]：取得結算呈現預備，補上摘要或判定續局，發布胡牌或流局呈現；
      *   本局結束時接著開啟本局結算後的規則選擇並排定換局，本局繼續時接著讓續打開始。
      * - [PendingGameTransition.BeginRoundEndDecision]（掛上它的寫入同筆寫入了流局摘要）：以那筆寫入的交易讀到的桌況為起點發布流局呈現，
@@ -221,6 +228,7 @@ class RoundConclusionFollowUp(
      * @param claimed 這次登記的本局收尾與登記它的寫入讀到的桌況。
      * @return 接續的結果。
      *   - 同一次載入的同一場已不再掛著這一次的待完成流程時為 [RoundFollowUpResult.Handled]：同一範圍後面提交的寫入可能已取代它。
+     *     [PendingGameTransition.ResolveExhaustedWall] 例外，一律為 [RoundFollowUpResult.Stale]。
      *   - 場地已沒有對局、已換成另一場，或權威狀態已重新載入時為 [RoundFollowUpResult.Stale]。
      */
     private suspend fun followUp(claimed: ClaimedRoundConclusion): RoundFollowUpResult {
@@ -230,10 +238,14 @@ class RoundConclusionFollowUp(
         val current = read.game?.takeIf { credential.matches(read) }
         if (current == null) {
             winPresentationHandoff.take(credential)
+            // 牌山已摸完不在時不區分已被恢復接手或已失效，一律停止。
+            if (credential.transition is PendingGameTransition.ResolveExhaustedWall) return RoundFollowUpResult.Stale
             val sameLoadedMatch = read.version.loadGeneration == credential.loadGeneration && read.game?.matchId == credential.matchId
             return if (sameLoadedMatch) RoundFollowUpResult.Handled else RoundFollowUpResult.Stale
         }
         return when (val transition = credential.transition) {
+            is PendingGameTransition.ResolveExhaustedWall -> resolveExhaustedWall(credential)
+
             is PendingGameTransition.ConcludeRound -> concludeClaimed(current, transition, credential)
 
             is PendingGameTransition.BeginRoundEndDecision -> {

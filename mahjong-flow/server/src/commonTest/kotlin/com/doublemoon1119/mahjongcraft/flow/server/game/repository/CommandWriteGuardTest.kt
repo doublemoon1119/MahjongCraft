@@ -52,7 +52,7 @@ class CommandWriteGuardTest {
         val open = inRound().copy(pendingRuleDecision = window())
         repository.setGame(open)
 
-        assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.NOT_ACCEPTED), runGuardedCommand(open.id, ruleSubmission = false) { touch(open.id) })
+        assertEquals(GuardedCommandResult.Rejected<Nothing>(CommandWriteRejection.NOT_ACCEPTED), runGuardedCommand(open.id, ruleSubmission = false) { touch(open.id) })
         assertEquals(open, repository.getGame(open.id))
         assertEquals(GuardedCommandResult.Completed(Unit), runGuardedCommand(open.id, ruleSubmission = true) { touch(open.id) })
     }
@@ -76,11 +76,11 @@ class CommandWriteGuardTest {
             repository.setGame(waiting)
             touch(game.id)
         }
-        assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.NOT_ACCEPTED), interrupted)
+        assertEquals(GuardedCommandResult.Rejected<Nothing>(CommandWriteRejection.NOT_ACCEPTED), interrupted)
         assertEquals(waiting, repository.getGame(game.id))
     }
 
-    /** 命令攔下拒絕的例外照常返回時，結果仍是拒絕，之後的寫入也一律拒絕。 */
+    /** 命令攔下拒絕的例外照常返回時，結果仍是拒絕並帶著命令的回傳值，之後的寫入也一律拒絕。 */
     @Test
     fun `a rejection stays even when the command swallows it`() = runTest {
         val waiting = inRound().copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 1L))
@@ -90,9 +90,10 @@ class CommandWriteGuardTest {
             runCatching { touch(waiting.id) }
             repository.setGame(waiting.copy(pendingTransition = null))
             runCatching { touch(waiting.id) }
+            Unit
         }
 
-        assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.NOT_ACCEPTED), result)
+        assertEquals<GuardedCommandResult<Unit>>(GuardedCommandResult.Rejected(CommandWriteRejection.NOT_ACCEPTED, returnedAfterCatching = GuardedCommandResult.Completed(Unit)), result)
         assertEquals(waiting.copy(pendingTransition = null), repository.getGame(waiting.id))
     }
 
@@ -134,7 +135,7 @@ class CommandWriteGuardTest {
                 isBusy = { true },
                 sameDecision = { sameDecision },
             ) { touch(game.id) }
-            assertEquals(GuardedCommandResult.Rejected(reason), result, "game: $game")
+            assertEquals(GuardedCommandResult.Rejected<Nothing>(reason), result, "game: $game")
             assertEquals(game, repository.getGame(game.id))
         }
         repository.setGame(forced)
@@ -178,7 +179,7 @@ class CommandWriteGuardTest {
             touch(game.id)
         }
 
-        assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.DECISION_CHANGED), result)
+        assertEquals(GuardedCommandResult.Rejected<Nothing>(CommandWriteRejection.DECISION_CHANGED), result)
         assertEquals(changed, repository.getGame(game.id))
     }
 
@@ -197,7 +198,7 @@ class CommandWriteGuardTest {
             touch(game.id)
         }
 
-        assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.DECISION_CHANGED), result)
+        assertEquals(GuardedCommandResult.Rejected<Nothing>(CommandWriteRejection.DECISION_CHANGED), result)
         assertEquals(changed, repository.getGame(game.id))
     }
 
@@ -217,10 +218,10 @@ class CommandWriteGuardTest {
             )
 
             writes.forEach { write ->
-                assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.NOT_ACCEPTED), runGuardedCommand(open.id, ruleSubmission = false) { write() })
+                assertEquals(GuardedCommandResult.Rejected<Nothing>(CommandWriteRejection.NOT_ACCEPTED), runGuardedCommand(open.id, ruleSubmission = false) { write() })
                 assertEquals(open, repository.getGame(open.id), "repository: $repository")
                 val changed = runGuardedCommand(open.id, ruleSubmission = true, sameDecision = { false }) { write() }
-                assertEquals(GuardedCommandResult.Rejected(CommandWriteRejection.DECISION_CHANGED), changed)
+                assertEquals(GuardedCommandResult.Rejected<Nothing>(CommandWriteRejection.DECISION_CHANGED), changed)
                 assertEquals(open, repository.getGame(open.id), "repository: $repository")
             }
             assertEquals(GuardedCommandResult.Completed(Unit), runGuardedCommand(open.id, ruleSubmission = true) { repository.removeTableState(open.id) })

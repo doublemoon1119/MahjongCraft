@@ -1,7 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -11,22 +15,33 @@ import kotlin.uuid.Uuid
  * - 經 [GameRepository.updateGameConcluding] 寫入，守門、歷史、決策修訂與本局收尾的登記都相同。
  * - 只改變桌況，對局的其他欄位不變。
  * - 對局不存在時 [block] 收到兩個 null，回傳的桌況不會建立新的對局。
+ * - [block] 不改變桌況、回報這次依據的 [GameError.WallExhausted] 時，同一筆寫入掛上
+ *   [PendingGameTransition.ResolveExhaustedWall]，結果照常回傳，見 [ExhaustedWallRecording]。
  *
- * @param T 呼叫端自訂的回傳型別。
+ * @param R 成功結果的型別。
  * @param gameId 欲更新的遊戲唯一識別碼。
  * @param history 同 [GameRepository.updateConcluding]。
  * @param block 根據目前的桌況與它的依據計算欲寫入的桌況與回傳結果。回傳 null 的桌況代表移除。
  * @return [block] 的結果與憑據。
  */
-internal suspend fun <T> GameRepository.updateTableStateWithBasis(
+internal suspend fun <R> GameRepository.updateTableStateWithBasis(
     gameId: Uuid,
-    history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
-    block: suspend (TableState?, RoundDecisionBasis?) -> Pair<TableState?, T>,
-): ConcludingWrite<T> = updateGameConcluding(
+    history: (TableState?, TableState?, Outcome<R, GameError>) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+    block: suspend (TableState?, RoundDecisionBasis?) -> Pair<TableState?, Outcome<R, GameError>>,
+): ConcludingWrite<Outcome<R, GameError>> = updateGameConcluding(
     gameId = gameId,
     history = { previous, next, result -> history(previous?.tableState, next?.tableState, result) },
+    exhaustedWall = ::reportedExhaustedWall,
 ) { game ->
     val (nextTableState, result) = block(game?.tableState, game?.let(RoundDecisionBasis::of))
     val nextGame = if (game == null) null else nextTableState?.let { game.copy(tableState = it) }
     nextGame to result
 }
+
+/**
+ * 取出結果回報的牌山已摸完。
+ *
+ * @param outcome 命令的結果。
+ * @return 回報的 [GameError.WallExhausted]。不是時為 null。
+ */
+internal fun reportedExhaustedWall(outcome: Outcome<*, GameError>): GameError.WallExhausted? = (outcome as? Outcome.Error)?.error as? GameError.WallExhausted
