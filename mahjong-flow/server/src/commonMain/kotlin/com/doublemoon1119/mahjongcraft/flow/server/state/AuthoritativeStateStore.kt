@@ -87,7 +87,7 @@ class AuthoritativeStateStore(
     val state: StateFlow<AuthoritativeStateSnapshot> = mutableState.asStateFlow()
 
     /** 目前狀態與其載入代數的配對，與 [state] 在同一個寫入點替換。 */
-    private val mutablePublished = MutableStateFlow(PublishedAuthoritativeState(loadGeneration = 0L, snapshot = mutableState.value))
+    private val mutablePublished = MutableStateFlow(PublishedAuthoritativeState(loadGeneration = 0L, snapshot = mutableState.value, arrivalSequences = emptyMap()))
 
     /**
      * 目前狀態與它所屬的載入代數，並在每次實際變更或載入後發出新值。
@@ -120,10 +120,32 @@ class AuthoritativeStateStore(
     /** 這一代已離開權威狀態的場次，見 [checkMatchArrivals]。只在採用新狀態時登記，[load] 清空。只在鎖內讀寫。 */
     private val retiredMatchIds = mutableSetOf<Uuid>()
 
+    /** 每個場地目前對局的場次與到場序號，見 [PublishedAuthoritativeState.arrivalSequences]。只在鎖內讀寫。 */
+    private var matchArrivals: Map<Uuid, MatchArrival> = emptyMap()
+
+    /** 下一個配發的到場序號。整個 store 共用，只會遞增。只在鎖內讀寫。 */
+    private var nextArrivalSequence: Long = 1L
+
+    /** 終局事實的接收者。同一次提交的擷取與喚醒使用同一個接收者快照。 */
+    @Volatile private var matchResultFactSink: MatchResultFactSink = MatchResultFactSink.NONE
+
+    /** 下一筆終局事實的序號。store 生命週期內遞增，[load] 不重設。只在鎖內讀寫。 */
+    private var nextMatchResultSequence: Long = 1L
+
+    /** 尚未確認的終局事實。 */
+    private val matchResultInbox = MatchResultInbox()
+
+    /**
+     * 目前在權威狀態中、已經有過終局結果的場次。不論有沒有設定接收者都維護，同一場在這一代至多登記一筆事實，即使結果被清掉
+     * 又寫回。場次離開權威狀態後不能再出現（見 [checkMatchArrivals]），所以一併移除。[load] 以讀到的狀態重建。只在鎖內讀寫。
+     */
+    private val matchResultsSeen = mutableSetOf<Uuid>()
+
     /**
      * 目前狀態的內部存取捷徑。寫入時：
      * - 依對局共同內容的來源是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。
      * - 對局改變的場地換新版本，見 [VenueGameVersion]。
+     * - 以新的場次出現在場地上的對局取得到場序號，見 [PublishedAuthoritativeState.arrivalSequences]。
      */
     private var currentState: AuthoritativeStateSnapshot
         get() = mutableState.value
@@ -131,7 +153,14 @@ class AuthoritativeStateStore(
             if (!isAvailable) throw AuthoritativeStateUnavailableException()
             val previous = mutableState.value
             mutableState.value = withGameRevisions(previous = previous, next = value)
-            mutablePublished.value = PublishedAuthoritativeState(loadGeneration = versionEpoch, snapshot = mutableState.value)
+            matchArrivals = value.games.mapValues { (venueId, game) ->
+                matchArrivals[venueId]?.takeIf { it.matchId == game.matchId } ?: MatchArrival(matchId = game.matchId, sequence = nextArrivalSequence++)
+            }
+            mutablePublished.value = PublishedAuthoritativeState(
+                loadGeneration = versionEpoch,
+                snapshot = mutableState.value,
+                arrivalSequences = matchArrivals.mapValues { (_, arrival) -> arrival.sequence },
+            )
             changedVenues(previous, value).forEach { venueId -> venueVersions[venueId] = nextVenueVersion++ }
         }
 
@@ -250,6 +279,58 @@ class AuthoritativeStateStore(
     }
 
     /**
+     * 設定終局事實的接收者，取代先前設定的接收者。
+     *
+     * 設定了接收者（不是 [MatchResultFactSink.NONE]）時，一場對局第一次以帶有終局結果的狀態提交，就登記一筆
+     * [MatchResultFact]：
+     * - 對局以新的場次出現時已有結果，或同一場的結果從 null 變成有值，都算第一次。
+     * - 同一場在同一個載入代數內至多一筆：結果被清掉又寫回、或沒有接收者時已經有過結果，都不再登記。
+     * - 採用之前在交易鎖內呼叫 [MatchResultFactSink.capture]，採用之後、[AuthoritativeStateUpdate.afterAdopted] 之前把完整的
+     *   事實加入收件匣，鎖釋放後呼叫 [MatchResultFactSink.available]。新狀態沒有被採用時不登記。
+     * - 同一個載入代數內，任何露出同一場地較晚一場的發布都在較早一場的事實登記之後；在那之後、下一次 [load] 清空收件匣
+     *   之前讀收件匣，一定看得到它（已確認的除外）。
+     * - [load] 不經過提交，讀到的已結束對局不登記，並清空收件匣。
+     *
+     * @param sink 接收者。傳入 [MatchResultFactSink.NONE] 即停止登記，已登記的事實保留。
+     */
+    fun setMatchResultFactSink(sink: MatchResultFactSink) {
+        matchResultFactSink = sink
+    }
+
+    /**
+     * 取出待處理的終局事實：每個場地只取序號最小的一筆，場地輪流，取到的場地排到最後，前面的場地一直沒有確認也不會讓後面的
+     * 場地取不到。不會移除事實。
+     *
+     * @param limit 最多取幾個場地，每個場地一筆。必須大於 0。
+     * @return 事實。
+     */
+    fun pendingMatchResultFacts(limit: Int): List<MatchResultFact> = matchResultInbox.pending(limit)
+
+    /**
+     * @param venueId 場地。
+     * @return 這個場地序號最小的未確認終局事實。沒有時為 null。
+     */
+    fun oldestPendingMatchResult(venueId: Uuid): MatchResultFact? = matchResultInbox.oldest(venueId)
+
+    /**
+     * @param venueId 場地。
+     * @param matchId 場次。
+     * @return 這一場的終局事實是否還沒確認。
+     */
+    fun hasPendingMatchResult(venueId: Uuid, matchId: Uuid): Boolean = matchResultInbox.has(venueId, matchId)
+
+    /**
+     * 確認一筆終局事實，只移除序號完全相同的那一筆。
+     *
+     * @param sequence 事實的序號。
+     * @return 有移除時為 true。
+     */
+    fun acknowledgeMatchResult(sequence: Long): Boolean = matchResultInbox.acknowledge(sequence)
+
+    /** @return 已登記的終局事實的最大序號。沒有登記過時為 0。 */
+    fun matchResultWatermark(): Long = matchResultInbox.watermark()
+
+    /**
      * 更新新場資格政策。關閉後不恢復已停止場次。
      *
      * 取得鎖之後、套用之前呼叫 [shouldApply]；回傳 `false` 時什麼都不改。呼叫端用它在等待鎖的期間情況改變時放棄這次套用。
@@ -321,7 +402,7 @@ class AuthoritativeStateStore(
      *
      * @param matchId 欲停止記錄的場次。
      */
-    suspend fun stopHistoryRecording(matchId: Uuid) = committing { failures ->
+    suspend fun stopHistoryRecording(matchId: Uuid): Unit = committing { failures ->
         val recording = restoreDecisions(currentState)
         val game = currentState.games.values.firstOrNull { it.matchId == matchId } ?: return@committing
         if (recording.decisionsByMatchId[matchId] != HistoryRecordingDecision.RECORDING) return@committing
@@ -355,7 +436,7 @@ class AuthoritativeStateStore(
         decisionIds: Set<Uuid>,
         metadataIds: Set<Uuid>,
         shouldApply: () -> Boolean = { true },
-    ) = committing { failures ->
+    ): Unit = committing { failures ->
         if (!shouldApply()) return@committing
         val recording = currentState.historyRecordingState
         val protected = buildSet {
@@ -393,7 +474,7 @@ class AuthoritativeStateStore(
     suspend fun acknowledgePrunedHistory(
         confirmations: Collection<HistoryPruningConfirmation>,
         shouldApply: () -> Boolean = { true },
-    ) = committing { failures ->
+    ): Unit = committing { failures ->
         if (!shouldApply()) return@committing
         val confirmed = confirmations.mapTo(mutableSetOf()) { it.matchId }
         if (confirmed.isEmpty()) return@committing
@@ -440,26 +521,52 @@ class AuthoritativeStateStore(
     /**
      * 採用實際變更並依序通知。狀態沒有改變時什麼都不做。
      *
-     * 依序：採用新狀態、交給 [receiptSink] 每個對局改變的場地的回執、標記待保存、執行 [afterAdopted]、通知持久化 adapter。
+     * 在交易鎖內依序：
+     * 1. 擷取終局事實的資料。
+     * 2. 採用新狀態。
+     * 3. 登記終局事實。
+     * 4. 交給 [receiptSink] 每個對局改變的場地的回執。
+     * 5. 標記待保存。
+     * 6. 執行 [afterAdopted]。
+     * 7. 通知持久化 adapter。
+     *
      * 每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
      *
      * @param nextState 完成交易的不可變快照。
      * @param failures 收集提交後的嚴重錯誤。
      * @param afterAdopted 狀態實際改變時，在通知持久化之前執行，見 [AuthoritativeStateUpdate.afterAdopted]。
      * @param receiptSink 接收這筆交易回執的呼叫端。沒有時不產生回執。
+     * @return 採用的結果。狀態沒有改變時為 null。
      */
     private fun commit(
         nextState: AuthoritativeStateSnapshot,
         failures: CommitFailureDeferral,
         afterAdopted: (() -> Unit)? = null,
         receiptSink: CommitReceiptSink? = null,
-    ) {
+    ): Adoption? {
         val previous = currentState
-        if (nextState == previous) return
+        if (nextState == previous) return null
         val changed = changedVenues(previous, nextState)
         val beforeVersions = changed.associateWith(::versionOf)
+        val sink = matchResultFactSink
+        val captures = if (sink === MatchResultFactSink.NONE) emptyList() else captureMatchResults(sink, nextState, changed, failures)
+        check(nextMatchResultSequence <= Long.MAX_VALUE - captures.size) { "Match result sequence exhausted" }
         currentState = nextState
-        retiredMatchIds += departedMatchIds(previous, nextState)
+        val departed = departedMatchIds(previous, nextState)
+        retiredMatchIds += departed
+        matchResultsSeen -= departed
+        nextState.games.values.filter { it.matchResult != null }.mapTo(matchResultsSeen) { it.matchId }
+        val facts = captures.map { (game, attachment) ->
+            MatchResultFact(
+                sequence = nextMatchResultSequence++,
+                loadGeneration = versionEpoch,
+                venueId = game.id,
+                arrivalSequence = matchArrivals.getValue(game.id).sequence,
+                result = checkNotNull(game.matchResult),
+                attachment = attachment,
+            )
+        }
+        matchResultInbox.append(facts)
         if (receiptSink != null) {
             changed.forEach { venueId ->
                 val receipt = VenueCommitReceipt(
@@ -475,7 +582,31 @@ class AuthoritativeStateStore(
         dirty = true
         if (afterAdopted != null) notifyCommitCallback(failures, CommitCallback.AFTER_ADOPTED, afterAdopted)
         notifyCommitCallback(failures, CommitCallback.DIRTY_LISTENER) { dirtyListener(currentState) }
+        return Adoption(matchResultSink = sink.takeIf { facts.isNotEmpty() })
     }
+
+    /**
+     * 找出這次提交第一次帶有終局結果的場次（不在 [matchResultsSeen] 中），在採用之前擷取每一筆的資料。擷取丟錯時資料為 null，
+     * 失敗依 [notifyCommitCallback] 處理：可以隔離的回報，其他依提交後失敗的規則延後丟出。
+     *
+     * @param sink 這次提交使用的接收者。
+     * @param next 即將採用的狀態。
+     * @param changed 對局改變的場地。
+     * @param failures 收集提交後的嚴重錯誤。
+     * @return 結束的對局與擷取的資料，依場地在 [next] 中的順序。
+     */
+    private fun captureMatchResults(
+        sink: MatchResultFactSink,
+        next: AuthoritativeStateSnapshot,
+        changed: Set<Uuid>,
+        failures: CommitFailureDeferral,
+    ): List<Pair<Game, Any?>> = next.games.values
+        .filter { game -> game.id in changed && game.matchResult != null && game.matchId !in matchResultsSeen }
+        .map { game ->
+            var attachment: Any? = null
+            notifyCommitCallback(failures, CommitCallback.MATCH_RESULT_CAPTURE) { attachment = sink.capture(game.id, game) }
+            game to attachment
+        }
 
     /**
      * 執行會提交狀態的 [block]，讓提交後的嚴重錯誤在 [block] 完成後才丟出。
@@ -554,6 +685,8 @@ class AuthoritativeStateStore(
      *
      * 準備載入內容失敗時（例如恢復未完成轉移時拋錯）不改任何東西：原狀態、可用性、已配發的版本與已離開的場次都維持。
      *
+     * 載入清空終局事實收件匣，讀到的對局重新指定到場序號，讀到的已結束對局不登記終局事實，見 [setMatchResultFactSink]。
+     *
      * @param state 經 schema migration 與 DTO 驗證後的狀態。
      */
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {
@@ -568,6 +701,10 @@ class AuthoritativeStateStore(
         versionEpoch++
         venueVersions.clear()
         retiredMatchIds.clear()
+        matchArrivals = emptyMap()
+        matchResultInbox.clear()
+        matchResultsSeen.clear()
+        loaded.games.values.filter { it.matchResult != null }.mapTo(matchResultsSeen) { it.matchId }
         currentState = loaded
         dirty = loaded != state
     }
@@ -669,7 +806,7 @@ class AuthoritativeStateStore(
         matchId: Uuid,
         terminal: HistoryRecordingTerminal,
         shouldApply: () -> Boolean = { true },
-    ) = committing { failures ->
+    ): Unit = committing { failures ->
         if (!shouldApply()) return@committing
         val recording = currentState.historyRecordingState
         val transfer = recording.transfersByMatchId[matchId] ?: return@committing
@@ -712,6 +849,21 @@ class AuthoritativeStateStore(
     }
 
     /**
+     * 場地目前對局的場次與到場序號。
+     *
+     * @property matchId 場次。
+     * @property sequence 到場序號。
+     */
+    private data class MatchArrival(val matchId: Uuid, val sequence: Long)
+
+    /**
+     * 一次實際採用新狀態的結果。
+     *
+     * @property matchResultSink 這次提交登記了終局事實時，登記時使用的接收者，鎖釋放後喚醒它。沒有登記時為 null。
+     */
+    private class Adoption(val matchResultSink: MatchResultFactSink?)
+
+    /**
      * 已捕捉的提交通知。用來確保提交與釋放通知使用同一 listener。
      *
      * @property sequence 這筆權威交易的單調遞增序號。
@@ -735,10 +887,13 @@ class AuthoritativeStateStore(
      *   [CommittedFactsListener.onReleased] 在交易鎖釋放後呼叫。
      * - 新場次只有在同一交易提交 [HistoryFact.MatchStarted] 時才依記錄政策決定資格。
      *   沒有開局事實的新場次一律為 [HistoryRecordingDecision.EXCLUDED_NO_OPENING]，不從中途建立歷史。
-     * - 協程情境中有 [CommitReceiptSink] 時，新狀態採用後先把每個對局改變的場地的回執交給它，再做其他通知。
-     * - 提交後依序：回執、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
-     *   [CommittedFactsListener.onCommitted]，鎖釋放後 [CommittedFactsListener.onReleased]。任何一個丟錯都不會跳過之後的通知，
-     *   也不改變已提交的狀態與回執。可隔離的錯誤交給 [AuthoritativeStateFailureReporter.onCommitCallbackFailed]。
+     * - 協程情境中有 [CommitReceiptSink] 時，新狀態採用、登記終局事實之後，把每個對局改變的場地的回執交給它，再做其他通知。
+     * - 採用之前擷取終局事實的資料，見 [setMatchResultFactSink]。
+     * - 提交後在鎖內依序：登記終局事實、回執、標記待保存、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
+     *   [CommittedFactsListener.onCommitted]、以採用的狀態取得 [AuthoritativeStateUpdate.afterReleased] 的動作。
+     * - 鎖釋放後依序：[CommittedFactsListener.onReleased]、[AuthoritativeStateUpdate.afterReleased] 的動作、
+     *   [MatchResultFactSink.available]。這些通知不受呼叫端取消影響。
+     * - 任何一個通知丟錯都不會跳過之後的通知，也不改變已提交的狀態與回執。可隔離的錯誤交給 [AuthoritativeStateFailureReporter.onCommitCallbackFailed]。
      * - 不可隔離的錯誤：協程情境中有 [CommitFailureDeferral] 時記下、照常回傳結果，由呼叫端完成收尾後丟出；沒有時在所有通知
      *   （包括鎖釋放後的通知）都試過之後丟出第一個，其餘附在它的 suppressed 中。
      *
@@ -769,6 +924,8 @@ class AuthoritativeStateStore(
         block: suspend (AuthoritativeStateSnapshot, TransactionVersions) -> AuthoritativeStateUpdate<T>,
     ): T = withCommitFailures { failures ->
         var notification: CommittedFactsNotification? = null
+        var adoption: Adoption? = null
+        var afterReleased: (() -> Unit)? = null
         val receiptSink = currentCoroutineContext()[CommitReceiptSink]
         try {
             withWriteLock(waitForLock) {
@@ -885,7 +1042,7 @@ class AuthoritativeStateStore(
                     update.state
                 }
                 val previousGames = currentState.games
-                commit(nextState = nextState, failures = failures, afterAdopted = update.afterAdopted, receiptSink = receiptSink)
+                adoption = commit(nextState = nextState, failures = failures, afterAdopted = update.afterAdopted, receiptSink = receiptSink)
                 val committedFacts = update.historyDraftsByVenueId.mapNotNull { (venueId, drafts) ->
                     val previousGame = previousGames[venueId]
                     val game = nextState.games[venueId]
@@ -907,12 +1064,18 @@ class AuthoritativeStateStore(
                         notifyCommitCallback(failures, CommitCallback.COMMITTED_FACTS) { pending.listener.onCommitted(pending.sequence, facts) }
                     }
                 }
+                val prepare = update.afterReleased
+                if (adoption != null && prepare != null) {
+                    notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED) { afterReleased = prepare(currentState) }
+                }
                 update.result
             }
         } finally {
             notification?.let { pending ->
                 notifyCommitCallback(failures, CommitCallback.RELEASED) { pending.listener.onReleased(pending.sequence) }
             }
+            afterReleased?.let { action -> notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED, action) }
+            adoption?.matchResultSink?.let { sink -> notifyCommitCallback(failures, CommitCallback.MATCH_RESULT_AVAILABLE) { sink.available() } }
         }
     }
 

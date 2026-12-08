@@ -25,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
@@ -43,7 +42,7 @@ import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 
 /**
- * 依規則的 Match progression 決定終局、連莊或下一局位置的用例。
+ * 依規則的 Match progression 決定結束對局或推進到下一局的用例。
  *
  * 決定方式：
  *
@@ -60,16 +59,17 @@ import kotlin.uuid.Uuid
  * - 把終局事實與完整 reason ID 寫回 [Game]，並記下 `isMatchOver`。`AiTurnDriver` 與 `ForcedAutoPlayDriver` 靠它跳過已結束的
  *   對局，否則牌山已空的桌況會被反覆摸牌、反覆觸發流局結算。
  * - 同一次寫回固定終局結果（[Game.matchResult]），名次與終局呈現使用同一份。
- * - 寫回後先以 [MatchResultAnnouncer] 公告終局結果，之後才排定終局呈現。
- * - 不開新的一局。`TableState` 只依規則分配桌上未收下的供託（見 `MahjongRuleModule.allocateSettlementExtras`），其餘維持呼叫前
- *   的樣子。
+ * - 寫回被採用時，以採用後的對局建立終局呈現，在交易鎖釋放後排定（呼叫端取消也照常排定）。
+ * - 終局結果依權威狀態登記的終局事實送出，不由這個用例送出。
+ * - `GameFlowCoordinator` 在同一把轉移鎖內接著回房，所以終局呈現一定在回房之前排定；其他呼叫端沒有這個先後保證。
+ * - 不開新的一局。`TableState` 只套用規則對結算額外項目的分配（見 `MahjongRuleModule.allocateSettlementExtras`），其餘維持
+ *   呼叫前的樣子。
  * - 不處理房間清理。把場地從 Game 轉回 Room 由呼叫端接著呼叫 `ReturnToRoomUseCase`。
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
- * @property matchResultAnnouncer 在排定終局呈現之前公告終局結果。
  * @property componentRegistry 正式開局與換局使用的組件建立及保留規格。
  * @property resolverRegistry 取得規則提供的局前選擇流程。新局在寫入的同一筆交易開啟局前選擇視窗。
  * @property abortGameHandler 換局時規則違反契約，以交易讀到的對局版本為條件中止它。
@@ -82,7 +82,6 @@ class AdvanceRoundUseCase(
     private val moduleRegistry: MahjongModuleRegistry,
     private val handSortPreferenceStore: HandSortPreferenceStore,
     private val presentationPublisher: GamePresentationPublisher,
-    private val matchResultAnnouncer: MatchResultAnnouncer,
     private val componentRegistry: ComponentRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
@@ -152,6 +151,9 @@ class AdvanceRoundUseCase(
                         } else {
                             emptyList<HistoryEventDraft>()
                         }
+                    },
+                    afterReleased = { adopted, result ->
+                        if (adopted != null && adopted.isMatchOver && result is Outcome.Success) matchSettlement(adopted, result.value) else null
                     },
                 ) { game ->
                     val state = game?.tableState
@@ -324,30 +326,7 @@ class AdvanceRoundUseCase(
         val result = advanceOutcome.result
         val newState = result.tableState
 
-        if (result.isMatchOver) {
-            // 對局已結束：先公告終局結果，再排定終局演出；不做開下一局才需要的擲骰與牌牆呈現。
-            matchResultAnnouncer.announce(gameId, round.matchId)
-            val aiPlayerIds = advanceOutcome.aiPlayerIds
-            val finalRankById = checkNotNull(advanceOutcome.finalRankByPlayerId)
-            presentationPublisher.publishMatchSettlement(
-                gameId = gameId,
-                matchId = round.matchId,
-                request = MatchSettlementPresentationRequest(
-                    ruleModuleId = checkNotNull(advanceOutcome.matchSettlementRuleModuleId),
-                    players = newState.players.mapIndexed { seatIndex, player ->
-                        MatchSettlementPlayerPresentation(
-                            playerId = player.id,
-                            seatIndex = seatIndex,
-                            isAi = player.id in aiPlayerIds,
-                            initialSeatIndex = player.initialSeatIndex,
-                            finalScore = player.score,
-                            finalRank = finalRankById.getValue(player.id),
-                        )
-                    },
-                ),
-            )
-            return Outcome.Success(result)
-        }
+        if (result.isMatchOver) return Outcome.Success(result)
 
         val openingGeneration = checkNotNull(advanceOutcome.openingGeneration)
 
@@ -414,6 +393,31 @@ class AdvanceRoundUseCase(
      * @return 以 [GameAbortReasonIds.INVALID_PROGRESSION] 為原因的契約違反。
      */
     private fun invalidProgression(diagnostic: String, cause: Throwable? = null) = RuleContractViolationException(reasonId = GameAbortReasonIds.INVALID_PROGRESSION, diagnostic = diagnostic, cause = cause)
+
+    /**
+     * 以採用後的已結束對局建立排定終局呈現的動作。在交易內建立，交易鎖釋放後執行。
+     *
+     * @param adopted 採用後的對局。
+     * @param outcome 結束這場的寫入結果。
+     * @return 排定終局呈現的動作。
+     */
+    private fun matchSettlement(adopted: Game, outcome: AdvanceRoundOutcome): () -> Unit {
+        val finalRankById = checkNotNull(outcome.finalRankByPlayerId)
+        val request = MatchSettlementPresentationRequest(
+            ruleModuleId = checkNotNull(outcome.matchSettlementRuleModuleId),
+            players = adopted.tableState.players.mapIndexed { seatIndex, player ->
+                MatchSettlementPlayerPresentation(
+                    playerId = player.id,
+                    seatIndex = seatIndex,
+                    isAi = player.id in outcome.aiPlayerIds,
+                    initialSeatIndex = player.initialSeatIndex,
+                    finalScore = player.score,
+                    finalRank = finalRankById.getValue(player.id),
+                )
+            },
+        )
+        return { presentationPublisher.publishMatchSettlement(gameId = adopted.id, matchId = adopted.matchId, request = request) }
+    }
 
     /**
      * [invoke] 內部使用的中介結果，把呈現層需要的牌牆結構資料，跟對外公開的

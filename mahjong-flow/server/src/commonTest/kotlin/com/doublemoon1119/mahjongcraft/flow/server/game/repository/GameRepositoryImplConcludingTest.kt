@@ -150,6 +150,34 @@ class GameRepositoryImplConcludingTest {
         assertNull(write.credential)
     }
 
+    /** 寫入採用時，以實際採用的對局（決策修訂已指定）與交易結果取得鎖釋放後的動作；沒有改變的寫入不取得動作。 */
+    @Test
+    fun `after released receives the adopted game`() = runTest {
+        val game = load(inRound())
+        val received = mutableListOf<Pair<Game?, Int>>()
+        var ran = 0
+
+        repository.updateGame(
+            gameId = game.id,
+            afterReleased = { adopted, result ->
+                received += adopted to result
+                { ran++ }
+            },
+        ) { it?.copy(isMatchOver = true) to 7 }
+        repository.updateGame(
+            gameId = game.id,
+            afterReleased = { adopted, result ->
+                received += adopted to result
+                null
+            },
+        ) { it to 8 }
+
+        val stored = repository.getGame(game.id)!!
+        assertEquals(game.decisionRevision + 1, stored.decisionRevision)
+        assertEquals(listOf<Pair<Game?, Int>>(stored to 7), received)
+        assertEquals(1, ran)
+    }
+
     /**
      * 以途中流局結束本局。
      *

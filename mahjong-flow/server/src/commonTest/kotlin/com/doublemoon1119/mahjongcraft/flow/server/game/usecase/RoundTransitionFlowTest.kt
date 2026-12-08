@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWr
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
@@ -107,7 +106,6 @@ class RoundTransitionFlowTest {
             moduleRegistry = moduleRegistry,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
-            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = emptyRuleDecisionResolverRegistry(),
             abortGameHandler = GameAbortHandler { _, reasonId, _ ->

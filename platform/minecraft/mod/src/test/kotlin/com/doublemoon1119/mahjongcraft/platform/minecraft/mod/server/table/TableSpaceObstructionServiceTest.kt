@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
@@ -323,7 +324,20 @@ class TableSpaceObstructionServiceTest {
 
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
-        override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+
+        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+
+        override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
+
+        /**
+         * 解碼擺牌層標示封包並記下收件玩家與內容；對指定玩家或桌子模擬排入失敗。
+         *
+         * @param player 收件玩家。
+         * @param channelId 頻道識別碼。
+         * @param buf 封包內容。
+         */
+        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
             check(failingPlayers.none { it === player }) { "Enqueue failed" }
             val payload = bundledNetworkJson().decodeFromString(TableSpaceObstructionPayloadDto.serializer(), buf.readUtf())
             check(payload.tableId !in failingTables) { "Enqueue failed" }

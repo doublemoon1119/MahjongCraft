@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -162,7 +164,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         assertEquals(store.getGameVersioned(first).version, store.getGameVersioned(first).version)
     }
 
-    /** 回執、交易自帶的動作與提交事實的接收者丟出可隔離的錯誤時，之後的通知照常進行，錯誤依序回報。 */
+    /** 每一種提交通知都丟出可隔離的錯誤時，之後的通知照常進行，錯誤依序回報。 */
     @Test
     fun `isolatable callback failures do not skip later callbacks`() = runTest {
         val reporter = RecordingReporter()
@@ -183,33 +185,51 @@ class AuthoritativeStateStoreCommitReceiptTest {
                 }
             },
         )
+        store.setMatchResultFactSink(
+            sink = object : MatchResultFactSink {
+                override fun capture(venueId: Uuid, game: Game): Any? {
+                    calls += CommitCallback.MATCH_RESULT_CAPTURE
+                    error("capture")
+                }
+
+                override fun available() {
+                    calls += CommitCallback.MATCH_RESULT_AVAILABLE
+                    error("available")
+                }
+            },
+        )
         val sink = object : CommitReceiptSink() {
             override fun onCommitted(receipt: VenueCommitReceipt) {
                 calls += CommitCallback.RECEIPT
                 error("receipt")
             }
         }
+        val result = MatchResult(game.matchId, game.tableState.players.mapIndexed { index, player -> MatchResultPlayer(player.id, false, 25_000, index + 1) })
 
         withContext(sink) {
             store.update { state ->
                 AuthoritativeStateUpdate(
-                    state = state.copy(games = state.games + (game.id to game.copy(inactiveRoundStreak = 1))),
+                    state = state.copy(games = state.games + (game.id to game.copy(inactiveRoundStreak = 1, isMatchOver = true, matchResult = result))),
                     result = Unit,
                     historyDraftsByVenueId = mapOf(game.id to listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom))),
                     afterAdopted = {
                         calls += CommitCallback.AFTER_ADOPTED
                         error("after adopted")
                     },
+                    afterReleased = {
+                        {
+                            calls += CommitCallback.AFTER_RELEASED
+                            error("after released")
+                        }
+                    },
                 )
             }
         }
 
         assertEquals(CommitCallback.entries.toList(), calls)
-        assertEquals(
-            expected = listOf(CommitCallback.RECEIPT, CommitCallback.AFTER_ADOPTED, CommitCallback.COMMITTED_FACTS, CommitCallback.RELEASED),
-            actual = reporter.callbacks,
-        )
+        assertEquals(CommitCallback.entries.toList() - CommitCallback.DIRTY_LISTENER, reporter.callbacks)
         assertEquals(1, store.getGame(game.id)!!.inactiveRoundStreak)
+        assertNull(store.oldestPendingMatchResult(game.id)!!.attachment)
     }
 
     /**

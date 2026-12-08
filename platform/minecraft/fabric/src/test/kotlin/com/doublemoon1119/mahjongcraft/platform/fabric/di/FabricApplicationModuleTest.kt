@@ -39,7 +39,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundCo
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetPlayerDecisionOptionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
@@ -94,6 +93,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
@@ -383,7 +383,7 @@ class FabricApplicationModuleTest {
         val world = worldScope(koin)
         world.get<TablePropPresenter>()
         world.get<GameFlowCoordinator>()
-        world.get<MatchResultAnnouncer>()
+        world.get<ObserverResultPublication>()
         world.get<ObserverResultDelivery>()
         world.get<DecisionTimerSampleSource>()
         world.get<ObserverDecisionProjector>()

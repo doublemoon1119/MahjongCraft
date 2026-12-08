@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
@@ -19,14 +20,18 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ResultRetentionListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
@@ -363,7 +368,8 @@ class TableReplacementTickPathTest {
         init {
             WorldRuntimeTestSupport.put(server, MinecraftServer::class.java, "levels", mapOf(Level.OVERWORLD to WorldRuntimeTestSupport.level(server)))
             val names = ResultNameDescriptors { null }
-            val resultSender = ObserverResultPacketSender(serverHolder, delivery, names, json)
+            val resultSender = ObserverResultPacketSender(serverHolder, delivery, names, json, ExtensionFailurePolicy.Default)
+            val results = ObserverResultDelivery(store, audience, resultSender, invalidations = replicator, listener = ResultRetentionListener(names))
             ObserverViewReplicationService(
                 scope = SessionBackgroundScope(dispatchers).apply { startSession() },
                 dispatchers = dispatchers,
@@ -371,7 +377,17 @@ class TableReplacementTickPathTest {
                 connections = connections,
                 holders = holders,
                 delivery = delivery,
-                results = ObserverResultDelivery(store, audience, resultSender, invalidations = replicator),
+                results = results,
+                store = store,
+                publication = ObserverResultPublication(
+                    store = store,
+                    delivery = results,
+                    names = names,
+                    tableStateDelivery = delivery,
+                    moduleRegistry = MahjongModuleRegistryImpl(),
+                    serverHolder = serverHolder,
+                    failurePolicy = ExtensionFailurePolicy.Default,
+                ),
                 resultSender = resultSender,
                 resultNames = names,
                 handOrders = handOrders,
@@ -526,7 +542,20 @@ class TableReplacementTickPathTest {
 
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
-        override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+
+        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+
+        override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
+
+        /**
+         * 解碼桌況與擺牌層標示封包，依測試設定模擬排入失敗，並記下收到的內容。
+         *
+         * @param player 收件玩家。
+         * @param channelId 頻道識別碼。
+         * @param buf 封包內容。
+         */
+        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
             val decoded = when (channelId) {
                 MahjongChannels.observerView.channelId -> json.decodeFromString(ObserverViewPayloadDto.serializer(), buf.readUtf()).let { view ->
                     check(view.base != ObserverBaseDto.Removed || failingRemovals.none { it === player }) { "Removal enqueue failed" }

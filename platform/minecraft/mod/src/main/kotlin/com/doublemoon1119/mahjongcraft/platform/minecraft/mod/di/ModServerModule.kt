@@ -18,10 +18,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionPromptProjector
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryListener
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjectionFailureListener
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
@@ -69,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Loggi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ResultRetentionListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
@@ -270,7 +271,8 @@ val modServerModule = module {
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
         scoped<GameEventExclusions>()
-        scoped<ObserverResultPublication>() bind MatchResultAnnouncer::class
+        scoped<ObserverResultPublication>()
+        scoped<ResultRetentionListener>() bind ObserverResultDeliveryListener::class
         scoped<OpeningControls>()
         scoped<PresentedTables>()
         scoped<TablePropRestoreDebts>()

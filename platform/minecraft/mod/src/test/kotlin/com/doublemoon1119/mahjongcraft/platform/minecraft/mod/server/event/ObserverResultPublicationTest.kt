@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHandDisclosure
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
@@ -19,14 +20,17 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelive
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -41,7 +45,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證結算揭曉與終局公告在同一次呼叫內記下名稱描述並送出，身分不符、桌子來源換過或沒有桌子時什麼都不做。 */
+/** 驗證結算揭曉記下名稱描述、終局事實依登記時的桌子來源取用，身分不符、桌子來源換過或沒有桌子時不送。 */
 class ObserverResultPublicationTest {
     /** 真人玩家。 */
     private val hostId = Uuid.random()
@@ -56,13 +60,14 @@ class ObserverResultPublicationTest {
         matchSeed = testMatchSeed(0),
     )
 
-    /** 排定時記下的身分揭曉後，同一次呼叫內記下名稱描述並送出。 */
+    /** 排定時記下的身分揭曉後記下名稱描述，下一刻送出。 */
     @Test
-    fun `a reveal sends the round result at once`() = runTest {
+    fun `a reveal sends the round result on the next tick`() = runTest {
         val fixture = fixture()
         val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration, game.tableState.roundSerial))
 
         fixture.publication.revealDraw(identity, fixture.ticket(), game, drawRequest())
+        fixture.delivery.tick()
 
         assertEquals(listOf("round 0"), fixture.sender.sent)
         assertNotNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
@@ -80,6 +85,7 @@ class ObserverResultPublicationTest {
         fixture.publication.revealDraw(null, fixture.ticket(), game, drawRequest())
         fixture.publication.revealDraw(otherOpening, fixture.ticket(), game, drawRequest())
         fixture.publication.revealDraw(otherRound, fixture.ticket(), game, drawRequest())
+        fixture.delivery.tick()
 
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
@@ -95,62 +101,146 @@ class ObserverResultPublicationTest {
         fixture.environment.addTable(game.id)
 
         fixture.publication.revealDraw(identity, stale, game, drawRequest())
+        fixture.delivery.tick()
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
 
         fixture.publication.revealDraw(identity, fixture.ticket(), game, drawRequest())
+        fixture.delivery.tick()
         assertEquals(listOf("round 0"), fixture.sender.sent)
     }
 
-    /** 終局公告在同一次呼叫內送出並記下名稱描述。 */
+    /** 取用時收下終局事實、記下名稱描述並確認，事實離開收件匣；之後的交付只送出一次。 */
     @Test
-    fun `an announcement sends the match result at once`() = runTest {
+    fun `a match result fact is taken and sent once`() = runTest {
         val fixture = fixture()
         fixture.endMatch()
 
-        fixture.publication.announce(game.id, game.matchId)
+        fixture.publication.drain()
+        repeat(2) { fixture.delivery.tick() }
 
         assertEquals(listOf("match"), fixture.sender.sent)
-        assertNotNull(fixture.names.find(game.id, ResultMatchKey(fixture.store.published.value.loadGeneration, game.matchId)))
+        assertNotNull(fixture.names.find(game.id, fixture.matchKey()))
+        assertNull(fixture.store.oldestPendingMatchResult(game.id))
     }
 
-    /** 場地沒有物理桌子時不公告，之後有了桌子也不補送。 */
+    /** 名稱描述建立失敗時照送，改用只有 AI 名單的描述。 */
     @Test
-    fun `an announcement without a table is skipped`() = runTest {
-        val fixture = fixture()
+    fun `a match result is sent with default names when names fail`() = runTest {
+        val fixture = fixture(names = ResultNameDescriptors { error("characters unavailable") })
         fixture.endMatch()
-        fixture.environment.removeTable(game.id)
 
-        fixture.publication.announce(game.id, game.matchId)
+        fixture.publication.drain()
+        fixture.delivery.tick()
+
+        assertEquals(listOf("match"), fixture.sender.sent)
+        assertEquals(emptyList(), assertNotNull(fixture.names.find(game.id, fixture.matchKey())).players)
+    }
+
+    /** 登記時場地沒有物理桌子時丟棄，之後有了桌子也不補送。 */
+    @Test
+    fun `a match result without a table is dropped`() = runTest {
+        val fixture = fixture()
+        fixture.environment.removeTable(game.id)
+        fixture.endMatch()
         fixture.environment.addTable(game.id)
-        fixture.delivery.deliver(game.id)
+
+        fixture.publication.drain()
+        repeat(2) { fixture.delivery.tick() }
 
         assertTrue(fixture.sender.sent.isEmpty())
-        assertNull(fixture.names.find(game.id, ResultMatchKey(fixture.store.published.value.loadGeneration, game.matchId)))
+        assertNull(fixture.names.find(game.id, fixture.matchKey()))
+        assertNull(fixture.store.oldestPendingMatchResult(game.id))
+    }
+
+    /** 登記之後、取用之前桌子換成同 UUID 的新桌子，或工作階段改變時丟棄。 */
+    @Test
+    fun `a match result whose table or session changed is dropped`() = runTest {
+        val replaced = fixture()
+        replaced.endMatch()
+        replaced.environment.removeTable(game.id)
+        replaced.environment.addTable(game.id)
+        replaced.publication.drain()
+        replaced.delivery.tick()
+        assertTrue(replaced.sender.sent.isEmpty())
+        assertNull(replaced.store.oldestPendingMatchResult(game.id))
+
+        val restarted = fixture()
+        restarted.endMatch()
+        restarted.environment.sessionId = Uuid.random()
+        restarted.publication.drain()
+        assertNull(restarted.store.oldestPendingMatchResult(game.id))
+    }
+
+    /** 取用時原始桌子正在移除：先不處理；移除回復後照常送出。 */
+    @Test
+    fun `a match result waits while its table is being removed`() = runTest {
+        val fixture = fixture()
+        fixture.endMatch()
+        val removal = fixture.ticket()
+        assertTrue(fixture.tables.beginRemoval(removal))
+
+        fixture.publication.drain()
+        fixture.delivery.tick()
+        assertTrue(fixture.sender.sent.isEmpty())
+        assertNotNull(fixture.store.oldestPendingMatchResult(game.id))
+
+        fixture.tables.finishRemoval(removal)
+        fixture.publication.drain()
+        repeat(2) { fixture.delivery.tick() }
+        assertEquals(listOf("match"), fixture.sender.sent)
+    }
+
+    /** 擷取本身失敗、原始桌子不明時丟棄，不改用目前的桌子。 */
+    @Test
+    fun `a match result without a capture is dropped`() = runTest {
+        val fixture = fixture()
+        fixture.store.setMatchResultFactSink(
+            sink = object : MatchResultFactSink {
+                override fun capture(venueId: Uuid, game: Game): Any? = error("capture failure")
+
+                override fun available() = Unit
+            },
+        )
+        fixture.endMatch()
+
+        fixture.publication.drain()
+        fixture.delivery.tick()
+
+        assertTrue(fixture.sender.sent.isEmpty())
+        assertNull(fixture.store.oldestPendingMatchResult(game.id))
     }
 
     /**
      * 建立已登記真人連線、場地上有對局的測試環境。
      *
+     * @param names 建立與保存結果名稱描述的元件。
      * @return 測試環境。
      */
-    private suspend fun fixture(): Fixture {
+    private suspend fun fixture(names: ResultNameDescriptors = ResultNameDescriptors { null }): Fixture {
         val store = AuthoritativeStateStore().apply { load(AuthoritativeStateSnapshot(games = mapOf(game.id to game))) }
         val connection = TestConnection(hostId)
-        val sender = RecordingResultSender()
-        val delivery = ObserverResultDelivery(store = store, audience = SingleAudience(connection), sender = sender, invalidations = { false })
-        delivery.register(connection)
         val environment = FakeTableStateDeliveryEnvironment().apply { addTable(game.id) }
         val tables = TableStateDelivery(ImmediateDispatchers, environment, ObserverConnectionRegistry())
-        val names = ResultNameDescriptors { null }
+        val sender = RecordingResultSender(tables)
+        val delivery = ObserverResultDelivery(
+            store = store,
+            audience = SingleAudience(connection),
+            sender = sender,
+            invalidations = { false },
+            listener = ResultRetentionListener(names),
+        )
+        delivery.register(connection, store.matchResultWatermark())
         val publication = ObserverResultPublication(
             store = store,
             delivery = delivery,
             names = names,
             tableStateDelivery = tables,
             moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
-            dispatchers = ImmediateDispatchers,
+            serverHolder = ServerHolder(),
+            failurePolicy = ExtensionFailurePolicy.Default,
         )
+        store.setMatchResultFactSink(publication)
         return Fixture(store, delivery, sender, environment, tables, names, publication, game.id)
     }
 
@@ -212,6 +302,13 @@ class ObserverResultPublicationTest {
          */
         fun ticket() = checkNotNull(tables.capture(venueId))
 
+        /**
+         * 場地上這一場在目前載入代數的場次身分。
+         *
+         * @return 場次身分。
+         */
+        fun matchKey() = ResultMatchKey(store.published.value.loadGeneration, store.published.value.snapshot.games.getValue(venueId).matchId)
+
         /** 以一般提交讓場地上的對局終局並固定結果。 */
         suspend fun endMatch() {
             store.update { state ->
@@ -251,10 +348,16 @@ class ObserverResultPublicationTest {
         override fun currentConnection(observerId: Uuid): ObserverConnection? = connection.takeIf { it.observerId == observerId }
     }
 
-    /** 依序記下送出的結果，一律照送。 */
-    private class RecordingResultSender : ObserverResultSender {
+    /**
+     * 依序記下送出的結果，來源仍相同時一律照送。
+     *
+     * @property tables 確認桌子來源。
+     */
+    private class RecordingResultSender(private val tables: TableStateDelivery) : ObserverResultSender {
         /** 送出的結果，局結算附序號。 */
         val sent = mutableListOf<String>()
+
+        override fun hasSameSource(source: ObserverVenueSource): Boolean = tables.hasSameSource(source as TableStateTicket)
 
         override fun sendRoundResult(
             connection: ObserverConnection,

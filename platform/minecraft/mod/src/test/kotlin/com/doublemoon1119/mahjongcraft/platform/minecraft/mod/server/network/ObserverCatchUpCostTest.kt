@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
@@ -410,7 +411,20 @@ class ObserverCatchUpCostTest {
 
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
-        override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+
+        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+
+        override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
+
+        /**
+         * 記下收件玩家、頻道、讀出的文字與讀取前的位元組數。
+         *
+         * @param player 收件玩家。
+         * @param channelId 頻道識別碼。
+         * @param buf 封包內容。
+         */
+        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
             val bytes = buf.readableBytes()
             sent += SentPacket(player, channelId, buf.readUtf(), bytes)
         }

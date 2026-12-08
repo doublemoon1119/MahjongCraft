@@ -588,13 +588,15 @@ class TablePresentationQueueTest {
         val fixture = Fixture()
         val holding = CountDownLatch(1)
         val releaseHolder = CountDownLatch(1)
+        val disposing = CountDownLatch(1)
         var ran = true
         val disposer = worker {
             holding.await(5, TimeUnit.SECONDS)
+            disposing.countDown()
             fixture.queue.dispose(clearSession = false)
         }
         val releaser = worker {
-            holding.await(5, TimeUnit.SECONDS)
+            disposing.await(5, TimeUnit.SECONDS)
             // 處置者已在等效果鎖時才放開，伺服器執行緒此時也在等。
             awaitState(disposer.thread, Thread.State.TIMED_WAITING)
             releaseHolder.countDown()

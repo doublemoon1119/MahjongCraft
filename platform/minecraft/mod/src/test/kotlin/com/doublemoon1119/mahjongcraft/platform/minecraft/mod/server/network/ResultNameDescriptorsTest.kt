@@ -37,9 +37,6 @@ class ResultNameDescriptorsTest {
     /** 這場的場次身分。 */
     private val key = ResultMatchKey(loadGeneration = 1, matchId = game.matchId)
 
-    /** 目前存在的場地。 */
-    private val venues = setOf(game.id)
-
     /** 描述列出 AI 的座位順序，只附上該場已授權的角色描述。 */
     @Test
     fun `a descriptor lists the ai seats and their authorized characters`() {
@@ -47,7 +44,7 @@ class ResultNameDescriptorsTest {
         val character = AiCharacterSnapshot("example:actor", null, "Actor")
         val descriptors = ResultNameDescriptors { metadata(game.matchId to mapOf(named to character)) }
 
-        descriptors.remember(key, game, venues)
+        descriptors.remember(key, game)
 
         val payload = assertNotNull(descriptors.find(game.id, key))
         assertEquals(listOf(named, unnamed).map(Uuid::toString), payload.aiPlayerIds)
@@ -81,10 +78,10 @@ class ResultNameDescriptorsTest {
     fun `a match keeps the first descriptor`() {
         var characters = emptyMap<Uuid, AiCharacterSnapshot>()
         val descriptors = ResultNameDescriptors { metadata(game.matchId to characters) }
-        descriptors.remember(key, game, venues)
+        descriptors.remember(key, game)
         characters = game.aiPlayerIds.associateWith { AiCharacterSnapshot("example:actor", null, "Actor") }
 
-        descriptors.remember(key, game, venues)
+        descriptors.remember(key, game)
 
         assertEquals(emptyList(), assertNotNull(descriptors.find(game.id, key)).players)
     }
@@ -94,46 +91,46 @@ class ResultNameDescriptorsTest {
     fun `a descriptor without saved characters keeps the ai order`() {
         val descriptors = ResultNameDescriptors { null }
 
-        descriptors.remember(key, game, venues)
+        descriptors.remember(key, game)
 
         assertEquals(game.aiPlayerIds.map(Uuid::toString), assertNotNull(descriptors.find(game.id, key)).aiPlayerIds)
     }
 
-    /** 場地記下別場時換掉舊的一場，其他場地記再多場也不影響。 */
+    /** 同一個場地保留多場，各自以場次身分區分；移除一場不影響其他場，清除時全部移除。 */
     @Test
-    fun `each venue keeps its latest match`() {
+    fun `a venue keeps several matches until each is forgotten`() {
         val descriptors = ResultNameDescriptors { null }
-        val others = List(ResultNameDescriptors.CAPACITY + 1) { game.copy(tableState = game.tableState.copy(id = Uuid.random()), matchId = Uuid.random()) }
-        val allVenues = venues + others.map { it.id }
-        descriptors.remember(key, game, allVenues)
-
-        others.forEach { other -> descriptors.remember(ResultMatchKey(loadGeneration = 1, matchId = other.matchId), other, allVenues) }
-        assertNotNull(descriptors.find(game.id, key))
-
         val next = game.copy(matchId = Uuid.random())
         val nextKey = ResultMatchKey(loadGeneration = 1, matchId = next.matchId)
-        descriptors.remember(nextKey, next, allVenues)
+        descriptors.remember(key, game)
+        descriptors.remember(nextKey, next)
+        assertNotNull(descriptors.find(game.id, key))
+        assertNotNull(descriptors.find(game.id, nextKey))
+
+        descriptors.forget(game.id, key)
         assertNull(descriptors.find(game.id, key))
         assertNotNull(descriptors.find(game.id, nextKey))
-        assertNull(descriptors.find(others.first().id, nextKey))
 
         descriptors.clear()
         assertNull(descriptors.find(game.id, nextKey))
     }
 
-    /** 記下時清掉已不存在的場地的描述。 */
+    /** 釘住的描述之後不被重新記下覆寫；只有 AI 名單的描述照給定的順序列出 AI，沒有角色。 */
     @Test
-    fun `a removed venue is forgotten on the next remember`() {
-        val descriptors = ResultNameDescriptors { null }
-        val other = game.copy(tableState = game.tableState.copy(id = Uuid.random()), matchId = Uuid.random())
-        val otherKey = ResultMatchKey(loadGeneration = 1, matchId = other.matchId)
-        descriptors.remember(key, game, venues + other.id)
-        descriptors.remember(otherKey, other, venues + other.id)
+    fun `a pinned descriptor is kept`() {
+        var characters = emptyMap<Uuid, AiCharacterSnapshot>()
+        val descriptors = ResultNameDescriptors { metadata(game.matchId to characters) }
+        val frozen = descriptors.describe(game)
+        characters = game.aiPlayerIds.associateWith { AiCharacterSnapshot("example:actor", null, "Actor") }
 
-        descriptors.remember(otherKey, other, setOf(other.id))
+        descriptors.pin(game.id, key, frozen)
+        descriptors.remember(key, game)
 
-        assertNull(descriptors.find(game.id, key))
-        assertNotNull(descriptors.find(other.id, otherKey))
+        assertEquals(frozen, descriptors.find(game.id, key))
+        val reversed = game.aiPlayerIds.toList().reversed()
+        val plain = ResultNameDescriptors.withoutCharacters(reversed)
+        assertEquals(reversed.map(Uuid::toString), plain.aiPlayerIds)
+        assertEquals(emptyList(), plain.players)
     }
 
     /**

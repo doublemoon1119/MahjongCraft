@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -764,7 +765,20 @@ abstract class WorldRuntimeAssemblyContract {
 
         override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
-        override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) = error("Not used in these tests")
+        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+
+        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+
+        override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
+
+        /**
+         * 這個測試替身不支援送出伺服器封包，呼叫時立即丟錯。
+         *
+         * @param player 收件玩家。
+         * @param channelId 頻道識別碼。
+         * @param buf 封包內容。
+         */
+        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
 
         override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
             check(receivers.put(channelId, receiver) == null) { "$channelId registered more than one receiver" }

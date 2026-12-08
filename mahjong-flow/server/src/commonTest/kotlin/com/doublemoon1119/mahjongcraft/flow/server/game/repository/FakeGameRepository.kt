@@ -246,15 +246,19 @@ internal class FakeGameRepository :
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         beforeWrite?.invoke()
         isWriting = true
+        val previous = games[gameId]
         val (scope, written) = try {
             writeGameConcluding(gameId, history, source, block)
         } finally {
             isWriting = false
         }
+        val next = games[gameId]
+        if (next != previous) afterReleased(next, written.result)?.invoke()
         scope?.onWriteCompleted()
         afterUpdateGame?.invoke()
         return written

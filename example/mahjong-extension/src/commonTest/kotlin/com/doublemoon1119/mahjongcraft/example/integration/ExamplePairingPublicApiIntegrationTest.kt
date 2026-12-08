@@ -28,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
@@ -432,7 +431,6 @@ class ExamplePairingPublicApiIntegrationTest {
                 moduleRegistry = moduleRegistry,
                 handSortPreferenceStore = handSort,
                 presentationPublisher = presentations,
-                matchResultAnnouncer = MatchResultAnnouncer.NONE,
                 componentRegistry = componentRegistry,
                 resolverRegistry = emptyRuleDecisionResolverRegistry(),
                 abortGameHandler = GameAbortHandler { _, _, _ -> false },

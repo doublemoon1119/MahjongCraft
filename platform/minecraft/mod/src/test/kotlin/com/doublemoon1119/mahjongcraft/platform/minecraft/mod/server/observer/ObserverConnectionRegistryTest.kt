@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import net.minecraft.server.network.ServerGamePacketListenerImpl
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.uuid.Uuid
@@ -39,6 +40,30 @@ class ObserverConnectionRegistryTest {
         assertSame(replacement, registry.current(playerId))
         assertNull(registry.of(replyTarget(old)))
         assertNull(registry.of(old.player))
+    }
+
+    /** 即將換連線的通知在新連線成為目前連線之前送出，之後才通知已換上。 */
+    @Test
+    fun `listeners hear about a connection before it becomes current`() {
+        val old = connect(listener())
+        val seen = mutableListOf<MinecraftObserverConnection?>()
+        registry.addListener(
+            listener = object : ObserverConnectionListener {
+                override fun connecting(observerId: Uuid) {
+                    seen += registry.current(observerId)
+                }
+
+                override fun connected(connection: MinecraftObserverConnection) {
+                    seen += registry.current(connection.observerId)
+                }
+
+                override fun disconnected(connection: MinecraftObserverConnection) = Unit
+            },
+        )
+
+        val replacement = connect(listener())
+
+        assertEquals(listOf<MinecraftObserverConnection?>(old, replacement), seen)
     }
 
     @Test

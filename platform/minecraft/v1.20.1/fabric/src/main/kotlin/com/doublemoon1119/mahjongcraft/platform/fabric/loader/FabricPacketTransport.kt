@@ -2,8 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.fabric.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.network.protocol.Packet
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -14,9 +16,13 @@ object FabricPacketTransport : PacketTransport {
     /** Fabric 在登記接收時自動告知對方有哪些頻道，不需要事先宣告。 */
     override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
 
-    override fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
-        ServerPlayNetworking.send(player, channelId, buf)
+    override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, ServerPlayNetworking.createS2CPacket(channelId, buf))
+
+    override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
+        player.connection.send(packet.native as Packet<*>)
     }
+
+    override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
 
     override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
         // 網路執行緒上的回呼；第三個參數是收件的遊玩連線處理器。

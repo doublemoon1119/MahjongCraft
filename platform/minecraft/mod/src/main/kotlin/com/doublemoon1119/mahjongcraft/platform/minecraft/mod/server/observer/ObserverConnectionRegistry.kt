@@ -84,6 +84,7 @@ class ObserverConnectionRegistry {
      * @param connection 新的連線。
      */
     internal fun connect(connection: MinecraftObserverConnection) {
+        listeners.forEach { it.connecting(connection.observerId) }
         update { it + (connection.observerId to connection) }
         listeners.forEach { it.connected(connection) }
     }

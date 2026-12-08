@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
-/** 權威交易提交後依序呼叫的通知。 */
+/** 權威交易提交時呼叫的通知。執行順序見 [AuthoritativeStateStore.update]。 */
 enum class CommitCallback {
+    /** 採用新狀態之前，替終局寫入擷取事實需要的資料，見 [MatchResultFactSink.capture]。 */
+    MATCH_RESULT_CAPTURE,
+
     /** 告訴這次交易的呼叫端哪些場地的對局改變了。 */
     RECEIPT,
 
@@ -16,4 +19,10 @@ enum class CommitCallback {
 
     /** 交易鎖釋放後通知已提交事實的接收者。 */
     RELEASED,
+
+    /** 交易自己附帶的鎖釋放後動作：在交易鎖內以採用的狀態取得動作，以及鎖釋放後執行動作，兩個階段的失敗都歸在這裡。 */
+    AFTER_RELEASED,
+
+    /** 交易鎖釋放後提示有新的終局事實，見 [MatchResultFactSink.available]。 */
+    MATCH_RESULT_AVAILABLE,
 }
