@@ -95,7 +95,8 @@ class WinCelebrationShowcaseScheduler(
     fun pausesContinuingRound(celebration: WinCelebrationRequest): Boolean = showcaseRegistry.pausesContinuingRound(celebration.winners.map { it.cueIds })
 
     /**
-     * 生成共享舞台。成功時隱藏局況顯示到舞台結束，並讓真實牌在 stage 起點交接為隱形。
+     * 生成共享舞台。生成成功後立刻隱藏局況顯示到舞台結束，再讓真實牌在 stage 起點交接為隱形；
+     * 之後的回呼或交接丟錯時，舞台與局況顯示的隱藏都已生效，畫面不會同時出現兩者。
      *
      * [wings] 只能包含 [hasShowcase] 為 `true` 的贏家。找不到和牌張、或有贏家一張牌都找不到時不播放。
      * 有牌找不到時記錄一筆警告，列出各座位缺少的牌。
@@ -109,7 +110,7 @@ class WinCelebrationShowcaseScheduler(
      * @param winningTileId 真實胡牌張識別碼。
      * @param winningTileAssetKey 胡牌張在舞台中的牌面素材 key。
      * @param wings 需播放展示的贏家翼。
-     * @param onStageSpawned 舞台生成之後、交接任何真實牌之前立即呼叫，收到舞台結束時間。
+     * @param onStageSpawned 舞台生成並隱藏局況顯示之後、交接任何真實牌之前立即呼叫，收到舞台結束時間。
      * @param onTileHidden 每張真實牌排入隱形之後立即呼叫，收到牌的識別碼與排入的隱形步驟。這個步驟物件可交給
      *   [MahjongTileEntity.removeQueuedStep] 精準移除。
      * @return 舞台固定結束的絕對 game time。無法播放或生成時為 null。
@@ -190,6 +191,7 @@ class WinCelebrationShowcaseScheduler(
             moveTo(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-celebration-showcase", tableId)) return null
+        overlays.hideUntil(world, tableId, controllerPos, endGameTime)
         onStageSpawned(endGameTime)
 
         wings.flatMap { it.cards }.map { it.tileId }.plus(winningTileId).distinct().forEach { tileId ->
@@ -199,7 +201,6 @@ class WinCelebrationShowcaseScheduler(
             tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(startGameTime), hideStep))
             onTileHidden(tileId, hideStep)
         }
-        overlays.hideUntil(world, tableId, controllerPos, endGameTime)
         return endGameTime
     }
 }
