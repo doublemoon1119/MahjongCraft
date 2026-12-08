@@ -178,7 +178,16 @@ class GameRepositoryImpl(
             }
             val completed = guard?.complete(previous, normalized) ?: CompletedCandidate(normalized, onAdopted = null)
             val unregistered = completed.game
-            val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
+            val registration = if (unregistered != previous) {
+                RoundConclusionRegistration.register(
+                    previous = previous,
+                    candidate = unregistered,
+                    loadGeneration = input.version.loadGeneration,
+                    source = source,
+                )
+            } else {
+                null
+            }
             val next = registration?.game ?: unregistered
             if (next != previous && next != null) validateComponents(next.tableState)
             (next to result) to (registration to completed.onAdopted)

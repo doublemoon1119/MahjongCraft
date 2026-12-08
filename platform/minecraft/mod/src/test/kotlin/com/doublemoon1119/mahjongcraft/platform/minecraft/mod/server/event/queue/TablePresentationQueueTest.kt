@@ -62,6 +62,23 @@ class TablePresentationQueueTest {
         assertFalse(prepared)
     }
 
+    /** 開始 session 之前沒有開放收件；開始之後，即使關閉或處置也記得曾經開放過。 */
+    @Test
+    fun `the admission history stays opened after close and dispose`() {
+        val unstarted = Fixture(start = false)
+        assertFalse(unstarted.queue.hasOpened())
+        unstarted.queue.dispose(clearSession = false)
+        assertFalse(unstarted.queue.hasOpened())
+
+        val fixture = Fixture(start = false)
+        fixture.queue.startSession(fixture.server)
+        assertTrue(fixture.queue.hasOpened())
+        fixture.queue.close()
+        assertTrue(fixture.queue.hasOpened())
+        fixture.queue.dispose(clearSession = false)
+        assertTrue(fixture.queue.hasOpened())
+    }
+
     /** 發布失敗時撤銷準備，項目不排隊也不結算。 */
     @Test
     fun `a failing publish rolls back the preparation and never settles`() {

@@ -296,7 +296,7 @@ internal class FakeGameRepository :
             }
             val completed = guard?.complete(previous, normalized) ?: CompletedCandidate(normalized, onAdopted = null)
             val unregistered = completed.game
-            Triple(completed, result, if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null)
+            Triple(completed, result, if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, epoch, source) else null)
         }
         val next = (registration?.game ?: completed.game)?.let { assignGameIdentity(previous, it) }
         put(gameId, next)

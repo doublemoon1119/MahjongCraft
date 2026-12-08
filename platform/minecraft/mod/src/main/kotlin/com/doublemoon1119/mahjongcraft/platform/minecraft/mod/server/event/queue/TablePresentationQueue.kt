@@ -51,7 +51,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     private val sessionState: TablePresentationSessionState<W>,
     private val fenceWait: Duration = FENCE_WAIT,
     private val fatalSettleTimeout: Duration = FATAL_SETTLE_TIMEOUT,
-) {
+) : PresentationAdmissionHistory {
     /** 記錄拒絕、失敗與處置。 */
     private val logger = mahjongCraftLogger(TablePresentationQueue::class)
 
@@ -64,6 +64,9 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     /** 目前的 session。尚未開始或處置前從未開始時為 null。 */
     @Volatile
     private var current: PresentationQueueSession<W>? = null
+
+    /** 曾經開始 session 時為 true。開始的 session 在關閉與處置之後仍保留。 */
+    override fun hasOpened(): Boolean = current != null
 
     /**
      * 開始這個佇列唯一的 session，擷取伺服器。

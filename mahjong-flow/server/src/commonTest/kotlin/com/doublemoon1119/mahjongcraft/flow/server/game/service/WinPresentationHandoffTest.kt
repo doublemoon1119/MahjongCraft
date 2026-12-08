@@ -136,6 +136,7 @@ class WinPresentationHandoffTest {
         matchId = matchId,
         roundSerial = 1,
         openingGeneration = 1L,
+        loadGeneration = 0L,
         transition = PendingGameTransition.BeginRoundEndDecision(instance),
     )
 

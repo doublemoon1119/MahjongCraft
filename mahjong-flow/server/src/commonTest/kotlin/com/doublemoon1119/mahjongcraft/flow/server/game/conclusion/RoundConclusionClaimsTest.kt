@@ -22,16 +22,16 @@ class RoundConclusionClaimsTest {
     fun `a scope claims accepted credentials until it closes`() = runTest {
         val claims = RoundConclusionClaims()
         val game = pendingGame(instance = 3L)
-        val credential = RoundConclusionCredential.of(game)
+        val credential = RoundConclusionCredential.of(game, 0L)
 
         claims.withScope(game.id) { scope ->
             scope.accept(credential, game.tableState)
-            assertTrue(claims.isClaimed(game))
+            assertTrue(claims.isClaimed(game, 0L))
             assertTrue(scope.holds(credential))
             assertEquals(listOf(credential), scope.credentials)
             assertEquals(listOf(ClaimedRoundConclusion(credential, game.tableState)), scope.conclusions)
         }
-        assertFalse(claims.isClaimed(game))
+        assertFalse(claims.isClaimed(game, 0L))
 
         assertFailsWith<IllegalStateException> {
             claims.withScope(game.id) { scope ->
@@ -39,7 +39,7 @@ class RoundConclusionClaimsTest {
                 error("boom")
             }
         }
-        assertFalse(claims.isClaimed(game))
+        assertFalse(claims.isClaimed(game, 0L))
     }
 
     /** 同一層的本局收尾依提交順序列出，各自帶著登記它的寫入讀到的桌況。 */
@@ -51,14 +51,14 @@ class RoundConclusionClaimsTest {
         val secondTable = first.tableState.copy(comboCount = first.tableState.comboCount + 1)
 
         val conclusions = claims.withScope(first.id) { scope ->
-            scope.accept(RoundConclusionCredential.of(first), first.tableState)
-            scope.accept(RoundConclusionCredential.of(second), secondTable)
+            scope.accept(RoundConclusionCredential.of(first, 0L), first.tableState)
+            scope.accept(RoundConclusionCredential.of(second, 0L), secondTable)
             scope.conclusions
         }
 
         val expected = listOf(
-            ClaimedRoundConclusion(RoundConclusionCredential.of(first), first.tableState),
-            ClaimedRoundConclusion(RoundConclusionCredential.of(second), secondTable),
+            ClaimedRoundConclusion(RoundConclusionCredential.of(first, 0L), first.tableState),
+            ClaimedRoundConclusion(RoundConclusionCredential.of(second, 0L), secondTable),
         )
         assertEquals(expected, conclusions)
     }
@@ -70,10 +70,10 @@ class RoundConclusionClaimsTest {
         val game = pendingGame(instance = 3L)
 
         claims.withScope(game.id) { scope ->
-            scope.accept(RoundConclusionCredential.of(game), game.tableState)
-            assertFalse(claims.isClaimed(game.copy(openingGeneration = game.openingGeneration + 1)))
-            assertFalse(claims.isClaimed(game.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(3L))))
-            assertFalse(claims.isClaimed(game.copy(pendingTransition = PendingGameTransition.AdvanceRound)))
+            scope.accept(RoundConclusionCredential.of(game, 0L), game.tableState)
+            assertFalse(claims.isClaimed(game.copy(openingGeneration = game.openingGeneration + 1), 0L))
+            assertFalse(claims.isClaimed(game.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(3L)), 0L))
+            assertFalse(claims.isClaimed(game.copy(pendingTransition = PendingGameTransition.AdvanceRound), 0L))
         }
     }
 
@@ -83,8 +83,8 @@ class RoundConclusionClaimsTest {
         val claims = RoundConclusionClaims()
         val outerGame = pendingGame(instance = 3L)
         val innerGame = outerGame.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(4L))
-        val outerCredential = RoundConclusionCredential.of(outerGame)
-        val innerCredential = RoundConclusionCredential.of(innerGame)
+        val outerCredential = RoundConclusionCredential.of(outerGame, 0L)
+        val innerCredential = RoundConclusionCredential.of(innerGame, 0L)
         val innerTable = innerGame.tableState.copy(comboCount = innerGame.tableState.comboCount + 1)
 
         claims.withScope(outerGame.id) { outer ->
@@ -95,11 +95,11 @@ class RoundConclusionClaimsTest {
                 assertTrue(inner.holds(outerCredential))
             }
             assertEquals(listOf(ClaimedRoundConclusion(outerCredential, outerGame.tableState)), outer.conclusions)
-            assertTrue(claims.isClaimed(innerGame))
+            assertTrue(claims.isClaimed(innerGame, 0L))
             assertTrue(outer.holds(innerCredential))
         }
-        assertFalse(claims.isClaimed(outerGame))
-        assertFalse(claims.isClaimed(innerGame))
+        assertFalse(claims.isClaimed(outerGame, 0L))
+        assertFalse(claims.isClaimed(innerGame, 0L))
     }
 
     /** 另一個場地的範圍不沿用外層，也不收下別的場地的憑據。 */
@@ -111,12 +111,12 @@ class RoundConclusionClaimsTest {
 
         claims.withScope(game.id) {
             claims.withScope(other) { scope ->
-                scope.accept(RoundConclusionCredential.of(game), game.tableState)
+                scope.accept(RoundConclusionCredential.of(game, 0L), game.tableState)
                 assertTrue(scope.credentials.isEmpty())
             }
             assertTrue(currentRoundConclusionClaimScope(game.id) != null)
         }
-        assertFalse(claims.isClaimed(game))
+        assertFalse(claims.isClaimed(game, 0L))
     }
 
     /** 舊範圍結束時，不移除之後以同一鍵登記的另一份憑據，例如同一場、同一實例但重新開局後的待完成流程。 */
@@ -127,12 +127,28 @@ class RoundConclusionClaimsTest {
         val newer = old.copy(openingGeneration = old.openingGeneration + 1)
 
         claims.withScope(old.id) { oldScope ->
-            oldScope.accept(RoundConclusionCredential.of(old), old.tableState)
-            claims.add(RoundConclusionCredential.of(newer))
+            oldScope.accept(RoundConclusionCredential.of(old, 0L), old.tableState)
+            claims.add(RoundConclusionCredential.of(newer, 0L))
         }
 
-        assertTrue(claims.isClaimed(newer))
-        assertFalse(claims.isClaimed(old))
+        assertTrue(claims.isClaimed(newer, 0L))
+        assertFalse(claims.isClaimed(old, 0L))
+    }
+
+    /** 讀檔之前的登記不擋讀檔之後同一場、同一局、同一實例的恢復；舊範圍結束時也不移除讀檔之後的登記。 */
+    @Test
+    fun `a claim from an earlier load neither blocks nor clears a claim after the reload`() = runTest {
+        val claims = RoundConclusionClaims()
+        val game = pendingGame(instance = 3L)
+
+        claims.withScope(game.id) { oldScope ->
+            oldScope.accept(RoundConclusionCredential.of(game, 0L), game.tableState)
+            assertFalse(claims.isClaimed(game, 1L))
+            claims.add(RoundConclusionCredential.of(game, 1L))
+        }
+
+        assertTrue(claims.isClaimed(game, 1L))
+        assertFalse(claims.isClaimed(game, 0L))
     }
 
     /** 範圍結束後才被採用的憑據立即撤回，不留下登記。 */
@@ -144,10 +160,10 @@ class RoundConclusionClaimsTest {
 
         claims.withScope(game.id) { escaped = it }
         val scope = checkNotNull(escaped)
-        scope.accept(RoundConclusionCredential.of(game), game.tableState)
+        scope.accept(RoundConclusionCredential.of(game, 0L), game.tableState)
 
-        assertFalse(claims.isClaimed(game))
-        assertFalse(scope.holds(RoundConclusionCredential.of(game)))
+        assertFalse(claims.isClaimed(game, 0L))
+        assertFalse(scope.holds(RoundConclusionCredential.of(game, 0L)))
     }
 
     /** 續打等待與其他帶實例的待完成流程一樣可以登記；換成同一局的另一次等待後不再算登記中。 */
@@ -157,11 +173,11 @@ class RoundConclusionClaimsTest {
         val waiting = pendingGame(instance = 2L).copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 2L))
 
         claims.withScope(waiting.id) { scope ->
-            scope.accept(RoundConclusionCredential.of(waiting), waiting.tableState)
-            assertTrue(claims.isClaimed(waiting))
-            assertFalse(claims.isClaimed(waiting.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 3L))))
+            scope.accept(RoundConclusionCredential.of(waiting, 0L), waiting.tableState)
+            assertTrue(claims.isClaimed(waiting, 0L))
+            assertFalse(claims.isClaimed(waiting.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(instance = 3L)), 0L))
         }
-        assertFalse(claims.isClaimed(waiting))
+        assertFalse(claims.isClaimed(waiting, 0L))
     }
 
     /**

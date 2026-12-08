@@ -1205,13 +1205,35 @@ class GameFlowCoordinatorTest {
         fixtures.gameRepo.setGame(concluded)
 
         fixtures.roundConclusionClaims.withScope(gameId) { scope ->
-            scope.accept(RoundConclusionCredential.of(concluded), table)
+            scope.accept(RoundConclusionCredential.of(concluded, 0L), table)
             assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
             assertEquals(concluded, fixtures.gameRepo.getGame(gameId))
         }
 
         assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
         assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+    }
+
+    /** 驗證讀檔之前登記的本局收尾不擋讀檔之後的恢復：同一場、同一局、同一實例的待完成流程由新載入的恢復接手。 */
+    @Test
+    fun `a resume after a reload takes over a conclusion claimed before the reload`() = runTest {
+        val fixtures = Fixtures()
+        val table = exhaustedWallTable(Uuid.random())
+        val concluded = Game(
+            tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))),
+            flowConfig = GameFlowConfig(),
+            matchSeed = testMatchSeed(0),
+            pendingTransition = PendingGameTransition.ConcludeRound(instance = 1L, previousTableState = table, winBasis = null),
+            decisionRevision = 1L,
+        )
+        fixtures.gameRepo.setGame(concluded)
+
+        fixtures.roundConclusionClaims.withScope(gameId) { scope ->
+            scope.accept(RoundConclusionCredential.of(concluded, fixtures.gameRepo.getGameVersioned(gameId).version.loadGeneration), table)
+            fixtures.gameRepo.reload()
+            assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+            assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        }
     }
 
     /** 驗證恢復本局以和牌結束的待完成流程時，依保存的和牌依據寫入摘要並開啟本局結算後的選擇，不發布和牌呈現。 */
@@ -5830,7 +5852,7 @@ class GameFlowCoordinatorTest {
         assertEquals(waited, fixtures.gameRepo.getGame(gameId))
 
         fixtures.gameRepo.afterUpdateGame = null
-        fixtures.roundConclusionClaims.remove(RoundConclusionCredential.of(waited))
+        fixtures.roundConclusionClaims.remove(RoundConclusionCredential.of(waited, 0L))
         assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
         assertEquals(window, fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision)
         assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
@@ -5881,7 +5903,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, strategy.calls)
         assertEquals(waiting, fixtures.gameRepo.getGame(gameId))
 
-        fixtures.roundConclusionClaims.remove(RoundConclusionCredential.of(waiting))
+        fixtures.roundConclusionClaims.remove(RoundConclusionCredential.of(waiting, 0L))
         assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
         assertEquals(0, strategy.calls)
         val ended = assertNotNull(fixtures.gameRepo.getGame(gameId))
@@ -5907,7 +5929,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, strategy.calls)
         assertEquals(waiting, fixtures.gameRepo.getGame(gameId))
 
-        fixtures.roundConclusionClaims.remove(RoundConclusionCredential.of(waiting))
+        fixtures.roundConclusionClaims.remove(RoundConclusionCredential.of(waiting, 0L))
         assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
         assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
         assertEquals(1, strategy.calls)
@@ -6410,6 +6432,24 @@ class GameFlowCoordinatorTest {
             // 解析後備之前與送出後備之前各確認一次呈現閒置；之後不再校正計時或接續待完成流程。
             assertEquals(checksAtRejection + 2, gate.busyChecks, "No timer reconcile or transition resume should follow (reads before change: $readsBeforeChange).")
         }
+    }
+
+    /** 驗證帶玩家所見決策的命令沒有寫入就返回、執行期間權威狀態以同樣內容重新載入時，不回傳處理器的結果，而是決策已被取代。 */
+    @Test
+    fun `a player command returning without writing across a reload reports a superseded decision`() = runTest {
+        var reload: () -> Unit = {}
+        val fixtures = Fixtures(extraCommandHandlers = { registry -> registry.register(definition = earlyRejectHandler { reload() }) })
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+        val expected = assertNotNull(seeded.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+        reload = { fixtures.gameRepo.reload() }
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(EarlyRejectCommand), expectedDecision = expected)
+
+        assertEquals(GameCommandResult(outcome = Outcome.Error(GameError.Superseded(gameId)), applied = false, followUp = CommandFollowUp.Stopped), result)
+        assertEquals(seeded, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, fixtures.abortCount)
     }
 
     /** 驗證擴充命令沒有寫入就拒絕、權威遊戲在這期間已被改變時，結果為過期，不改試後備命令，也不中止。 */
@@ -7396,7 +7436,7 @@ class GameFlowCoordinatorTest {
             decisionRevision = game.nextDecisionRevision(),
         )
         gameRepo.setGame(waiting)
-        if (claimed) roundConclusionClaims.add(RoundConclusionCredential.of(waiting))
+        if (claimed) roundConclusionClaims.add(RoundConclusionCredential.of(waiting, 0L))
         return waiting
     }
 

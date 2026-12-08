@@ -104,6 +104,7 @@ class RuleDecisionWinPresentationStagerTest {
             matchId = Uuid.random(),
             roundSerial = current.roundSerial,
             openingGeneration = 1L,
+            loadGeneration = 0L,
             transition = PendingGameTransition.BeginRoundEndDecision(1L),
         )
         val staged = RoundConclusionClaims().withScope(previous.id) { scope ->

@@ -101,11 +101,11 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
 
         // 在另一場的預期場次範圍內不收斂：交易拒絕寫入。
         repository.setGame(open)
-        assertFailsWith<MatchReplacedException> { withExpectedMatch(table.id, Uuid.random()) { useCase(table.id) } }
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(table.id, Uuid.random(), repository.getGameVersioned(table.id).version.loadGeneration) { useCase(table.id) } }
         assertEquals(open, repository.getGame(table.id))
         assertTrue(presentationPublisher.getPublishedTableStepBatches(table.id).isEmpty())
 
-        assertTrue(withExpectedMatch(table.id, open.matchId) { useCase(table.id) })
+        assertTrue(withExpectedMatch(table.id, open.matchId, repository.getGameVersioned(table.id).version.loadGeneration) { useCase(table.id) })
 
         // 自動完成的多個選擇步驟在同一次呈現中依序送出，最後是提交的桌況。
         val batch = presentationPublisher.getPublishedTableStepBatches(table.id).single()

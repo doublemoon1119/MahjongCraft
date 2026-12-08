@@ -45,7 +45,7 @@ class GameRepositoryImplConcludingTest {
     fun `a concluding write is claimed before listeners observe it`() = runTest {
         val game = load(inRound())
         var claimedWhenNotified: Boolean? = null
-        store.setDirtyListener { snapshot -> claimedWhenNotified = snapshot.games[game.id]?.let(claims::isClaimed) }
+        store.setDirtyListener { snapshot -> claimedWhenNotified = snapshot.games[game.id]?.let { claims.isClaimed(it, store.published.value.loadGeneration) } }
 
         val credential = claims.withScope(game.id) {
             val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
@@ -55,9 +55,24 @@ class GameRepositoryImplConcludingTest {
         val stored = repository.getGame(game.id)!!
         assertEquals(PendingGameTransition.ConcludeRound(game.decisionRevision + 1, game.tableState, null), stored.pendingTransition)
         assertEquals(stored.decisionRevision, credential?.instance)
-        assertTrue(credential!!.matches(stored))
+        assertTrue(credential!!.matches(store.getGameVersioned(game.id)))
         assertEquals(true, claimedWhenNotified)
-        assertFalse(claims.isClaimed(stored))
+        assertFalse(claims.isClaimed(store.getGameVersioned(game.id)))
+    }
+
+    /** 憑據帶採用時的載入代數：以相同內容重新載入之後，同一場、同一局、同一實例的待完成流程不再符合讀檔之前的憑據。 */
+    @Test
+    fun `a credential no longer matches after a reload`() = runTest {
+        val game = load(inRound())
+        val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
+        val credential = checkNotNull(write.credential)
+        assertTrue(credential.matches(store.getGameVersioned(game.id)))
+
+        store.load(store.snapshot())
+
+        val reloaded = store.getGameVersioned(game.id)
+        assertEquals(credential.transition, reloaded.game?.pendingTransition)
+        assertFalse(credential.matches(reloaded))
     }
 
     /** 正式與測試倉庫都把結束本局那筆寫入的交易讀到的桌況，連同憑據交給登記範圍。 */
@@ -85,7 +100,7 @@ class GameRepositoryImplConcludingTest {
 
         assertIs<PendingGameTransition.ConcludeRound>(repository.getGame(game.id)?.pendingTransition)
         assertTrue(write.credential != null)
-        assertFalse(claims.isClaimed(repository.getGame(game.id)!!))
+        assertFalse(claims.isClaimed(store.getGameVersioned(game.id)))
     }
 
     /** 不合法的結束寫入或決策修訂用完時，整筆寫入不採用、不登記，也不通知。 */

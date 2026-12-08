@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupe
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.acceptsPlayerCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
@@ -190,9 +191,9 @@ class GameFlowCoordinator(
         adoption: CommandAdoption,
         sameDecision: ((Game) -> Boolean)?,
     ): GameCommandResult {
-        val game = gameRepository.getGame(gameId)
-            ?: return if (sameDecision != null) decisionChanged(gameId) else notApplied(GameError.GameNotFound(gameId))
-        return withExpectedMatch(gameId, game.matchId) {
+        val read = gameRepository.getGameVersioned(gameId)
+        val game = read.game ?: return if (sameDecision != null) decisionChanged(gameId) else notApplied(GameError.GameNotFound(gameId))
+        return withExpectedMatch(gameId, game.matchId, read.version.loadGeneration) {
             stoppingWhenSuperseded(onSuperseded = { replacedDuring(gameId, adoption) }) {
                 if (!decisionAvailabilityService.reconcile(gameId)) {
                     return@withExpectedMatch rejectedBeforeCommand(gameId, sameDecision, GameError.UnsupportedAction(gameId, playerId, PRESENTATION_BUSY_REASON_ID))
@@ -314,7 +315,7 @@ class GameFlowCoordinator(
         adoption.claim()
         val expectation = GameExpectation.SameDecision(expected)
         return deferringCommitFailures {
-            withExpectedMatch(gameId, expected.game.matchId) {
+            withExpectedMatch(gameId, expected.game.matchId, expected.version.loadGeneration) {
                 stoppingWhenSuperseded(onSuperseded = { if (adoption.mainOutcome != null) replacedDuring(gameId, adoption) else null }) {
                     val first = gameRepository.getGameVersioned(gameId)
                     checkVenueScopes(first)
@@ -502,7 +503,7 @@ class GameFlowCoordinator(
         val receiptsBefore = chain.receiptCount
         val progressBefore = chain.progressCount
         val ruleFailures = RuleFailureLedger.open()
-        val stopped = withExpectedMatch(gameId, matchId) {
+        val stopped = withExpectedMatch(gameId, matchId, chain.loadGeneration) {
             stoppingWhenSuperseded(onSuperseded = { true }) {
                 ruleFailures.track {
                     when (val prepared = prepareAutomatedStep(gameId, matchId, ruleFailures)) {
@@ -806,8 +807,8 @@ class GameFlowCoordinator(
      */
     private suspend fun resumePending(gameId: Uuid, matchId: Uuid): ResumeResult = deferringCommitFailures {
         stoppingWhenSuperseded(onSuperseded = { ResumeResult.STOPPED }) {
-            progressing(gameId, matchId) {
-                withExpectedMatch(gameId, matchId) { resumePendingGameTransitionWithin(gameId, matchId) }
+            progressing(gameId, matchId) { chain ->
+                withExpectedMatch(gameId, matchId, chain.loadGeneration) { resumePendingGameTransitionWithin(gameId, matchId) }
             } ?: ResumeResult.STOPPED
         }
     }
@@ -837,7 +838,7 @@ class GameFlowCoordinator(
             // 排定的流程要等規則選擇視窗關閉後才接續。
             if (basis.pendingRuleDecision != null) return ResumeResult.NONE
             // 提交它的一般流程正在接續，恢復不搶先。
-            if (claims.isClaimed(basis)) return ResumeResult.NONE
+            if (claims.isClaimed(input)) return ResumeResult.NONE
             val resumed = guardProgress(input) {
                 val result = when (transition) {
                     PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis).toResumeOutcome()
@@ -901,7 +902,7 @@ class GameFlowCoordinator(
         val input = readChecked(gameId)
         val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
         val wait = basis.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation ?: return null
-        if (claims.isClaimed(basis)) return ResumeResult.NONE
+        if (claims.isClaimed(input)) return ResumeResult.NONE
         return guardProgress(input) { roundConclusionFollowUp.endContinuationPresentationWait(basis, wait).toResumeOutcome() }.toResumeResult()
     }
 
@@ -1377,10 +1378,12 @@ class GameFlowCoordinator(
                     if (expectation != null && !adoption.applied) return@withScope Chained.Stale else Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
             }
         }
-        // 沒有改變對局就回傳的命令可能沒有經過交易內的檢查：回傳前確認仍是送出者看到的決策。中止與局末的回報照原樣處理。
+        // 沒有改變對局就回傳的命令可能沒有經過交易內的檢查：回傳前確認仍是送出者看到的決策，而且權威狀態沒有重新載入。
+        // 中止與局末的回報照原樣處理。
         if (sameDecision != null && !adoption.applied && !result.reportsMatchProgress()) {
-            val after = gameRepository.getGame(gameId)
-            if (after == null || !sameDecision(after)) return@withScope decisionChanged(gameId).toChained()
+            val after = gameRepository.getGameVersioned(gameId)
+            val reloaded = expectedMatchScopeFor(gameId)?.let { it.loadGeneration != after.version.loadGeneration } == true
+            if (after.game?.let(sameDecision) != true || reloaded) return@withScope decisionChanged(gameId).toChained()
         }
         adoption.recordMainOutcome(result)
         val applied = adoption.applied

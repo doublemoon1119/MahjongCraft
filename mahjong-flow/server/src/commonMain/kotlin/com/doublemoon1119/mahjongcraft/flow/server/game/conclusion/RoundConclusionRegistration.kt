@@ -56,11 +56,17 @@ internal object RoundConclusionRegistration {
      *
      * @param previous 寫入前的對局。
      * @param candidate 寫入的候選對局。null 代表移除。
+     * @param loadGeneration 交易讀到的權威狀態的載入代數，寫進憑據。
      * @param source 這筆寫入的來源。
      * @return 要採用的對局與憑據。
      * @throws RuleContractViolationException 候選不合法時，整筆寫入不採用。
      */
-    fun register(previous: Game?, candidate: Game?, source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR): Registered {
+    fun register(
+        previous: Game?,
+        candidate: Game?,
+        loadGeneration: Long,
+        source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
+    ): Registered {
         if (candidate == null) return Registered(null, null)
         val ended = candidate.tableState.turnPhase is TurnPhase.RoundOver
         if (previous == null) {
@@ -83,7 +89,7 @@ internal object RoundConclusionRegistration {
                 else -> requireValidRoundEndDecision(previous, registered, source)
             }
         }
-        return Registered(registered, RoundConclusionCredential.of(registered))
+        return Registered(registered, RoundConclusionCredential.of(registered, loadGeneration))
     }
 
     /**

@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
@@ -219,17 +220,18 @@ class RoundConclusionFollowUp(
      *
      * @param claimed 這次登記的本局收尾與登記它的寫入讀到的桌況。
      * @return 接續的結果。
-     *   - 同一場的對局已不再掛著這一次的待完成流程時為 [RoundFollowUpResult.Handled]：同一範圍後面提交的寫入可能已取代它。
-     *   - 場地已沒有對局，或已換成另一場時為 [RoundFollowUpResult.Stale]。
+     *   - 同一次載入的同一場已不再掛著這一次的待完成流程時為 [RoundFollowUpResult.Handled]：同一範圍後面提交的寫入可能已取代它。
+     *   - 場地已沒有對局、已換成另一場，或權威狀態已重新載入時為 [RoundFollowUpResult.Stale]。
      */
     private suspend fun followUp(claimed: ClaimedRoundConclusion): RoundFollowUpResult {
         val credential = claimed.credential
         val gameId = credential.venueId
-        val read = gameRepository.getGame(gameId)
-        val current = read?.takeIf(credential::matches)
+        val read = gameRepository.getGameVersioned(gameId)
+        val current = read.game?.takeIf { credential.matches(read) }
         if (current == null) {
             winPresentationHandoff.take(credential)
-            return if (read?.matchId == credential.matchId) RoundFollowUpResult.Handled else RoundFollowUpResult.Stale
+            val sameLoadedMatch = read.version.loadGeneration == credential.loadGeneration && read.game?.matchId == credential.matchId
+            return if (sameLoadedMatch) RoundFollowUpResult.Handled else RoundFollowUpResult.Stale
         }
         return when (val transition = credential.transition) {
             is PendingGameTransition.ConcludeRound -> concludeClaimed(current, transition, credential)
