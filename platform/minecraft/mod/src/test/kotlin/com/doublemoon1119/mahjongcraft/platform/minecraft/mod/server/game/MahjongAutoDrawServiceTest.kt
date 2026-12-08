@@ -70,10 +70,9 @@ class MahjongAutoDrawServiceTest {
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         playerPresence: PlayerPresence? = null,
     ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence) {
-        val autoDrawService = MahjongAutoDrawService(
-            gameFlowCoordinator = coordinator,
-            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
-        )
+        val busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store))
+
+        val autoDrawService = MahjongAutoDrawService(gameFlowCoordinator = coordinator, busyTracker = busyTracker)
 
         /**
          * 以正式的推進流程推進 [gameId] 並在返回前跑完：推進協程在 [scope] 上立即執行，AI 策略在呼叫端直接計算。推進失敗時讓測試失敗。
@@ -394,6 +393,22 @@ class MahjongAutoDrawServiceTest {
         val state = fixtures.gameRepo.getTableState(gameId)
         assertNotNull(state)
         assertNull(state.currentPlayer.hand.lastDrawn, "AI dealer should not be auto-drawn by MahjongAutoDrawService.")
+    }
+
+    /** 驗證整桌仍有屬於這一場的呈現工作時不替真人摸牌，工作結束後才摸。 */
+    @Test
+    fun `test checkAndAutoDraw waits while the table presentation is busy`() = runTest {
+        val fixtures = Fixtures()
+        val gameId = fixtures.createStartedGame()
+        val lease = fixtures.busyTracker.beginPending(gameId, requireNotNull(fixtures.store.getGame(gameId)).matchId, "test")
+
+        assertFalse(fixtures.autoDraw(gameId))
+        assertNull(fixtures.gameRepo.getTableState(gameId)?.currentPlayer?.hand?.lastDrawn, "No tile may be drawn while the table is busy.")
+
+        lease.complete()
+
+        assertTrue(fixtures.autoDraw(gameId))
+        assertNotNull(fixtures.gameRepo.getTableState(gameId)?.currentPlayer?.hand?.lastDrawn)
     }
 
     /** 驗證已經摸過牌的玩家再次呼叫時不會重複摸牌。 */

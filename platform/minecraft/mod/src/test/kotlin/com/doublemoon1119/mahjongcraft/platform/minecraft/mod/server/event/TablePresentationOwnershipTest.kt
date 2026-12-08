@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeServerThread
@@ -292,6 +293,148 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /** 局範圍的工作已取得忙碌標記並停在等待點時佇列關閉：本體不執行，忙碌標記由結算釋放。 */
+    @Test
+    fun `round work held when the queue closes never runs and releases its lease`() {
+        val release = CompletableDeferred<Unit>()
+        var held = false
+        val fixture = Fixture(
+            hold = { _, _, _ ->
+                held = true
+                release.await()
+            },
+        )
+        val game = fixture.lookup.host(fixture.venueId)
+        var ran = false
+
+        val work = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = game.tableState.roundSerial,
+            operation = "win",
+            blocksTable = true,
+            capture = {},
+        ) { _, _, _ -> ran = true }
+        fixture.drain()
+        assertTrue(held)
+        assertTrue(fixture.busyTracker.isBusy(fixture.venueId))
+
+        fixture.queue.close()
+        fixture.drain()
+
+        assertFalse(ran)
+        assertTrue(work.isCompleted)
+        assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
+    /** 工作結算時通知本體丟出的例外（略過的工作沒有例外），通知當下忙碌標記已釋放。 */
+    @Test
+    fun `settlement listeners receive the body failure after the lease is released`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val failure = IllegalStateException("body failed")
+        val settled = mutableListOf<Triple<String, Throwable?, List<String>>>()
+        fixture.settlementListeners.register { _, _, operation, thrown ->
+            settled += Triple(operation, thrown, fixture.busyTracker.pendingOperations(fixture.venueId))
+        }
+        fun launch(name: String, roundSerial: Int, block: () -> Unit) = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = roundSerial,
+            operation = name,
+            blocksTable = true,
+            capture = {},
+        ) { _, _, _ -> block() }
+
+        var staleRan = false
+        launch("throws", game.tableState.roundSerial) { throw failure }
+        launch("skipped", game.tableState.roundSerial + 1) { staleRan = true }
+        assertEquals(listOf("skipped", "throws"), fixture.busyTracker.pendingOperations(fixture.venueId).sorted())
+        fixture.drain()
+
+        assertFalse(staleRan, "Work of another round must be skipped.")
+        assertEquals(
+            expected = listOf(Triple("throws", failure, listOf("skipped")), Triple<String, Throwable?, List<String>>("skipped", null, emptyList())),
+            actual = settled,
+        )
+    }
+
+    /** 被拒絕的加入也通知結算；通知丟錯只記錄，不傳給呼叫端，回傳的工作仍已完成。 */
+    @Test
+    fun `a refused submission notifies and a failing listener does not reach the caller`() {
+        val fixture = Fixture(start = false)
+        val game = fixture.lookup.host(fixture.venueId)
+        val notified = mutableListOf<String>()
+        fixture.settlementListeners.register { _, _, operation, _ ->
+            notified += operation
+            throw IllegalStateException("listener failed")
+        }
+
+        val work = fixture.ownership.launch(fixture.venueId, game.matchId, "refused", blocksTable = true) { _, _ -> }
+
+        assertEquals(listOf("refused"), notified)
+        assertTrue(work.isCompleted)
+        assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
+    /** 加入準備失敗而撤銷時，通知之前已放掉忙碌標記，回傳的工作已完成，本體不執行。 */
+    @Test
+    fun `a refusal after the admission preparation notifies after the lease is released`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val busyAtNotification = mutableListOf<Boolean>()
+        var pendingAtCapture = emptyList<String>()
+        fixture.settlementListeners.register { _, _, _, _ -> busyAtNotification += fixture.busyTracker.isBusy(fixture.venueId) }
+        var ran = false
+
+        val work = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = game.tableState.roundSerial,
+            operation = "win",
+            blocksTable = true,
+            capture = {
+                pendingAtCapture = fixture.busyTracker.pendingOperations(fixture.venueId)
+                throw IllegalStateException("capture failed")
+            },
+        ) { _, _, _ -> ran = true }
+
+        assertEquals(listOf("win"), pendingAtCapture, "The lease must be held when the preparation fails.")
+        assertEquals(listOf(false), busyAtNotification, "The listener must run once, after the lease rollback.")
+        assertTrue(work.isCompleted)
+        fixture.drain()
+        assertFalse(ran)
+    }
+
+    /** 佇列關閉之後才加入的局範圍工作被拒絕：不進入加入準備（不擷取、不取得忙碌標記），也不執行。 */
+    @Test
+    fun `round work submitted after the queue closed is refused without a lease`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        fixture.queue.close()
+        var ran = false
+        var captured = false
+
+        val work = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = game.tableState.roundSerial,
+            operation = "win",
+            blocksTable = true,
+            capture = { captured = true },
+        ) { _, _, _ -> ran = true }
+
+        assertTrue(work.isCompleted)
+        assertFalse(captured, "A closed queue must refuse before the admission preparation.")
+        assertEquals(emptyList<String>(), fixture.busyTracker.pendingOperations(fixture.venueId))
+        fixture.drain()
+        assertFalse(ran)
+    }
+
     /** 佇列不接受加入時，忙碌標記當場釋放，回傳的工作已完成，工作不執行。 */
     @Test
     fun `refused work releases its lease at once`() {
@@ -436,12 +579,16 @@ class TablePresentationOwnershipTest {
         /** 只依待完成工作判斷忙碌的追蹤器。 */
         val busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), lookup)
 
+        /** 工作結算的通知。 */
+        val settlementListeners = TablePresentationSettlementListeners()
+
         /** 受測物件。 */
         val ownership = TablePresentationOwnership(
             queue = queue,
             matchLookup = lookup,
             busyTracker = busyTracker,
             holds = TablePresentationHolds().apply { hold?.let(::register) },
+            settlementListeners = settlementListeners,
         )
 
         /** 測試使用的場地。 */

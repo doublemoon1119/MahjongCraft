@@ -678,6 +678,7 @@ class DebugGameScenarioTest {
             "mahjongcraft:riichi/debug/furiten_unoffered_wait",
             "mahjongcraft:riichi/debug/ippatsu_ron",
             "mahjongcraft:riichi/debug/ippatsu_tsumo",
+            "mahjongcraft:riichi/debug/ippatsu_tsumo_noten_declaration",
             "mahjongcraft:riichi/debug/meld_showcase",
             "mahjongcraft:riichi/debug/noten_declaration_exhaustive_draw",
             "mahjongcraft:riichi/debug/showcase_midgame",

@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MeldActionPopupTile
@@ -181,6 +182,7 @@ import kotlin.uuid.toJavaUuid
  * @property restoreDebts 桌中央預約移除物件後欠重擺的桌子。
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property winCelebrationAdjusters 和牌演出開始前調整展示請求。
+ * @property winPresentationProbes 開發工具觀察和牌與流局演出步驟的探針。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
  * @property presentationCleaner 新的一場開局與回房清桌時清除桌上舊場留下的暫時舞台與慶祝特效，並讓表演識別碼無效。
@@ -225,6 +227,7 @@ class ServerThreadGamePresentationPublisher(
     private val restoreDebts: TablePropRestoreDebts,
     private val spawnGateway: EntitySpawnGateway,
     private val winCelebrationAdjusters: WinCelebrationRequestAdjusters,
+    private val winPresentationProbes: WinPresentationProbes,
     private val tableEndListeners: TableEndListeners,
     private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
     private val presentationCleaner: TablePresentationCleaner,
@@ -357,8 +360,17 @@ class ServerThreadGamePresentationPublisher(
         roundSerial: Int,
         preparation: ExhaustiveDrawSettlementPreparation,
     ) {
-        val ticket = tableStateDelivery.capture(gameId)
+        val ticket = if (winPresentationProbes.suppressesExhaustiveDrawCapture(gameId)) null else tableStateDelivery.capture(gameId)
         val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
+        // 每次執行準備都先經過探針，開發工具看到的就是實際建立請求的次數。
+        val observedPreparation = if (winPresentationProbes.isActive) {
+            ExhaustiveDrawSettlementPreparation {
+                winPresentationProbes.beforeExhaustiveDrawPreparation(gameId)
+                preparation.prepare()
+            }
+        } else {
+            preparation
+        }
         ownership.launchForRound(
             venueId = gameId,
             matchId = matchId,
@@ -368,49 +380,57 @@ class ServerThreadGamePresentationPublisher(
             blocksTable = true,
             capture = { activeTablePresentations.current(gameId) },
         ) { world, presentationKey, game ->
-            val request = try {
-                preparation.prepare()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (cause: Exception) {
-                logger.warn("Skipped the exhaustive draw settlement for game {} because preparing it failed", gameId, cause)
-                return@launchForRound
-            }
-            logExhaustiveDrawSettlement(gameId, request)
-            ticket?.let { revealIsolated(gameId, "publishExhaustiveDrawSettlement") { resultPublication.revealDraw(identity, it, game, request) } }
-            if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launchForRound
-            val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launchForRound
-            val tableState = game.tableState
-            val stageInputs = exhaustiveDrawSettlementStageInputs(
-                request = request,
-                tableState = tableState,
-                cornerWidthsBySeat = cornerWidthsBySeat(gameId, matchId, tableState),
-                tileLayout = arranger.tileLayoutFor(tableState),
-                wallClearance = roundWallClearance(tableState),
-                revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
-                tileAssetRegistry = tileAssetRegistry,
-            )
-            val endGameTime = exhaustiveDrawSettlementScheduler.schedule(
-                world = resolved.world,
-                tableId = gameId,
-                presentationKey = presentationKey,
-                controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-                tableFacing = resolved.facing,
-                placement = MahjongTileTableLayout.showcaseStagePlacement(
-                    controllerX = resolved.location.x,
-                    controllerY = resolved.location.y,
-                    controllerZ = resolved.location.z,
-                ),
-                request = request,
-                waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
-                revealedTileAssetsById = stageInputs.revealedTileAssetsById,
-                handShiftsBySeat = stageInputs.handShiftsBySeat,
-            )
-            if (endGameTime == null) {
-                logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)
-            } else {
-                resolved.tableState.extendPresentationUntil(endGameTime)
-                logger.debug("Exhaustive draw settlement presentation created gameId={} endGameTime={}", gameId, endGameTime)
+            var prepared = false
+            var staged = false
+            try {
+                val request = try {
+                    observedPreparation.prepare()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (cause: Exception) {
+                    logger.warn("Skipped the exhaustive draw settlement for game {} because preparing it failed", gameId, cause)
+                    return@launchForRound
+                }
+                prepared = true
+                logExhaustiveDrawSettlement(gameId, request)
+                ticket?.let { revealIsolated(gameId, "publishExhaustiveDrawSettlement") { resultPublication.revealDraw(identity, it, game, request) } }
+                if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launchForRound
+                val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launchForRound
+                val tableState = game.tableState
+                val stageInputs = exhaustiveDrawSettlementStageInputs(
+                    request = request,
+                    tableState = tableState,
+                    cornerWidthsBySeat = cornerWidthsBySeat(gameId, matchId, tableState),
+                    tileLayout = arranger.tileLayoutFor(tableState),
+                    wallClearance = roundWallClearance(tableState),
+                    revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
+                    tileAssetRegistry = tileAssetRegistry,
+                )
+                val endGameTime = exhaustiveDrawSettlementScheduler.schedule(
+                    world = resolved.world,
+                    tableId = gameId,
+                    presentationKey = presentationKey,
+                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+                    tableFacing = resolved.facing,
+                    placement = MahjongTileTableLayout.showcaseStagePlacement(
+                        controllerX = resolved.location.x,
+                        controllerY = resolved.location.y,
+                        controllerZ = resolved.location.z,
+                    ),
+                    request = request,
+                    waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
+                    revealedTileAssetsById = stageInputs.revealedTileAssetsById,
+                    handShiftsBySeat = stageInputs.handShiftsBySeat,
+                )
+                if (endGameTime == null) {
+                    logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)
+                } else {
+                    staged = true
+                    resolved.tableState.extendPresentationUntil(endGameTime)
+                    logger.debug("Exhaustive draw settlement presentation created gameId={} endGameTime={}", gameId, endGameTime)
+                }
+            } finally {
+                winPresentationProbes.exhaustiveDrawSettled(gameId, captured = ticket != null, prepared = prepared, staged = staged)
             }
         }
     }
@@ -1870,13 +1890,21 @@ class ServerThreadGamePresentationPublisher(
             // 調整器在收尾範圍內呼叫：它同步丟出取消例外時，仍以原始請求收尾再往外丟。
             var effectiveRequest = request
             var pausesContinuingRound = false
+            var completedNormally = false
             try {
                 effectiveRequest = adjustedWinPresentation(gameId, request)
                 pausesContinuingRound = showcaseScheduler.pausesContinuingRound(effectiveRequest.celebration)
                 val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, startAt, presentationKey, progress)
                 runSettlement(gameId, resolved, state, effectiveRequest.settlement, celebration?.endGameTime ?: startAt, presentationKey, progress)
+                completedNormally = true
             } finally {
-                finishWinPresentation(resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
+                try {
+                    finishWinPresentation(gameId, resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
+                } finally {
+                    if (winPresentationProbes.isActive) {
+                        winPresentationProbes.winPresentationSettled(gameId, progress.settlement(effectiveRequest.roundContinues, completedNormally, startAt))
+                    }
+                }
             }
         }
     }
@@ -1920,6 +1948,7 @@ class ServerThreadGamePresentationPublisher(
      * - 本局結束：有安裝任何部分時，整桌時間軸延展到收尾開始的時間。不收尾手牌，下一局的重設會處理牌。
      * - 續打：展示要求等待且已生成時，整桌時間軸延展到展示結束；中途胡牌時間軸延展到蓋牌結束；之後收尾贏家手牌。
      *
+     * @param gameId 桌子識別碼。
      * @param resolved 已解析的桌子與世界。
      * @param state 用來取得贏家手牌的桌況。
      * @param request 調整後的請求。
@@ -1928,6 +1957,7 @@ class ServerThreadGamePresentationPublisher(
      * @param startGameTime 演出最早開始的絕對世界遊戲時間。
      */
     private fun finishWinPresentation(
+        gameId: Uuid,
         resolved: ResolvedTableContext,
         state: TableState,
         request: WinPresentationRequest,
@@ -1943,7 +1973,7 @@ class ServerThreadGamePresentationPublisher(
         if (pausesContinuingRound) progress.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
         val cleanupEnd = cleanupStart + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
         resolved.tableState.extendContinuingWinPresentationUntil(cleanupEnd)
-        restoreAndConcealWinnerHands(resolved, state, request, progress, cleanupStart, cleanupEnd)
+        restoreAndConcealWinnerHands(gameId, resolved, state, request, progress, cleanupStart, cleanupEnd)
     }
 
     /**
@@ -2122,7 +2152,10 @@ class ServerThreadGamePresentationPublisher(
                     winningTileAssetKey = publicFaces[request.winningTileId]?.toAssetKey(tileAssetRegistry) ?: UNKNOWN_TILE_ASSET_KEY,
                     wings = eligibleWings,
                     onStageSpawned = progress::recordShowcaseStage,
-                    onTileHidden = progress::recordHidden,
+                    onTileHidden = { tileId, hideStep ->
+                        progress.recordHidden(tileId, hideStep)
+                        winPresentationProbes.afterShowcaseTileHidden(gameId, tileId, hideStep)
+                    },
                 )
             } else {
                 null
@@ -2188,6 +2221,7 @@ class ServerThreadGamePresentationPublisher(
      * - 「動畫不阻塞全桌」租約涵蓋慶祝動到的牌、隱形的牌與蓋牌對象，到 [cleanupEndGameTime] 為止。
      * - 每張牌各自隔離一般例外，一張失敗不影響其他牌。
      *
+     * @param gameId 桌子識別碼。
      * @param resolved 已解析的桌子與世界。
      * @param state 用來取得贏家手牌的桌況。
      * @param request 決定哪些贏家需要收尾的呈現請求。
@@ -2196,6 +2230,7 @@ class ServerThreadGamePresentationPublisher(
      * @param cleanupEndGameTime 蓋牌結束的絕對世界遊戲時間。
      */
     private fun restoreAndConcealWinnerHands(
+        gameId: Uuid,
         resolved: ResolvedTableContext,
         state: TableState,
         request: WinPresentationRequest,
@@ -2217,6 +2252,7 @@ class ServerThreadGamePresentationPublisher(
             isolateTileCleanup(tileId, "restore") {
                 val tile = resolved.findTile(tileId) ?: return@isolateTileCleanup
                 try {
+                    winPresentationProbes.beforeVisibilityRestore(gameId, tileId, progress.hiddenTiles[tileId])
                     tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(cleanupStartGameTime), AnimationStep.SetInvisible(false)))
                 } catch (cancelled: CancellationException) {
                     throw cancelled

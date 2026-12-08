@@ -46,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.RoomParticipantRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantAdapter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugCueResolverFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule.DebugAutoNorthRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiFamilyMinecraftPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
@@ -128,7 +129,7 @@ internal class DebugMahjongExtension :
 
     override fun registerWinCelebrationCueResolvers(registry: WinCelebrationCueResolverRegistrar) {
         DEBUG_VARIANT_RULE_MODULE_IDS.forEach { ruleModuleId ->
-            registry.register(WinCelebrationCueResolverDefinition(ruleModuleId, RiichiWinCelebrationCueResolver))
+            registry.register(WinCelebrationCueResolverDefinition(ruleModuleId, DebugCueResolverFault.wrap(RiichiWinCelebrationCueResolver)))
         }
     }
 

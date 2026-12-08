@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationSettlement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
 import kotlin.uuid.Uuid
 
@@ -74,4 +75,23 @@ internal class WinPresentationProgress : WinCelebrationInstallRecorder {
      * @return 收尾開始的絕對世界遊戲時間。
      */
     fun cleanupStartGameTime(startGameTime: Long): Long = maxOf(startGameTime, latestEndGameTime ?: startGameTime)
+
+    /**
+     * 這份紀錄的快照，交給開發工具的探針。
+     *
+     * @param roundContinues 和牌後本局是否繼續。
+     * @param completedNormally 演出本體是否沒有丟錯就結束。
+     * @param startGameTime 演出最早開始的絕對世界遊戲時間。
+     * @return 快照。
+     */
+    fun settlement(roundContinues: Boolean, completedNormally: Boolean, startGameTime: Long): WinPresentationSettlement = WinPresentationSettlement(
+        roundContinues = roundContinues,
+        completedNormally = completedNormally,
+        startGameTime = startGameTime,
+        latestEndGameTime = latestEndGameTime,
+        showcaseEndGameTime = showcaseEndGameTime,
+        cleanupStartGameTime = cleanupStartGameTime(startGameTime),
+        celebratedTileIds = celebrated.toSet(),
+        hiddenTiles = hidden.toMap(),
+    )
 }

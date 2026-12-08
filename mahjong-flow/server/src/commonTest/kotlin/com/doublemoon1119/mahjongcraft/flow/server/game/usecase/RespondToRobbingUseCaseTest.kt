@@ -2,10 +2,15 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
@@ -23,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
@@ -71,8 +77,12 @@ class RespondToRobbingUseCaseTest {
     /** 搶槓反應者的玩家識別碼。 */
     private val robberId = Uuid.random()
 
-    /** 組成受測用例及記錄副作用的記憶體替身。 */
-    private class Fixtures {
+    /**
+     * 組成受測用例及記錄副作用的記憶體替身。
+     *
+     * @param winCelebrationCueResolverRegistry 提供和牌演出展示理由的登記表。
+     */
+    private class Fixtures(winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry()) {
         /** 保存權威桌況與歷史事實的測試資料倉庫。 */
         val gameRepo = FakeGameRepository()
 
@@ -97,7 +107,7 @@ class RespondToRobbingUseCaseTest {
             moduleRegistry = moduleRegistry,
             presentationPublisher = presentationPublisher,
             winPresentationHandoff = winPresentationHandoff,
-            winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
+            winCelebrationCueResolverRegistry = winCelebrationCueResolverRegistry,
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )
@@ -243,6 +253,50 @@ class RespondToRobbingUseCaseTest {
         )
         assertEquals(robbedWhiteTile.id, staged.celebration.winningTileId)
         assertFalse(staged.celebration.isTsumo)
+    }
+
+    /** 展示理由解析器丟錯、或回傳的清單在複製時丟錯時，搶槓照常成立，和牌演出仍交給局末接續，只是不帶展示理由。 */
+    @Test
+    fun `a failing celebration resolver still stages the robbed kan win without cues`() = runTest {
+        var faults = 0
+        val failingList = object : AbstractList<String>() {
+            override val size: Int
+                get() {
+                    faults++
+                    error("list failed")
+                }
+
+            override fun get(index: Int): String {
+                faults++
+                error("list failed")
+            }
+        }
+        val resolvers = listOf(
+            WinCelebrationCueResolver {
+                faults++
+                error("resolver failed")
+            },
+            WinCelebrationCueResolver { failingList },
+        )
+        resolvers.forEach { resolver ->
+            faults = 0
+            val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
+                register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = resolver))
+                freeze()
+            }
+            val fixtures = Fixtures(winCelebrationCueResolverRegistry = registry)
+            fixtures.gameRepo.setTableState(setUpTable())
+
+            val (result, captured) = fixtures.winPresentationHandoff.capturing(gameId) {
+                fixtures.gameRepo.runAsSingleWrite(gameId) { fixtures.useCase(gameId, robberId, GameAction.Ron(robbedWhiteTile.id)) }
+            }
+
+            assertTrue(result is Outcome.Success, "Expected Success but got $result")
+            val staged = assertNotNull(captured)
+            assertEquals(setOf(robberId), staged.winnerPlayerIds)
+            assertTrue(staged.celebration.winners.single().cueIds.isEmpty())
+            assertEquals(1, faults, "The armed fault must run exactly once.")
+        }
     }
 
     /** 回應舊視窗的過牌不影響目前的搶槓視窗：被拒絕，桌況與牌譜都不變。 */

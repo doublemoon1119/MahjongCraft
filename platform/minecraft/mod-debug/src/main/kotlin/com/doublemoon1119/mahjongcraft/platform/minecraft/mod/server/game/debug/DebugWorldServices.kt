@@ -2,7 +2,9 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
@@ -13,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinPresentationProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
@@ -46,9 +49,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property entityLifecycle 臨時 entity 的到期清除。
  * @property presentationGate 讓自動測試暫停與放行指定場地的呈現工作。
  * @property spawnFault 讓自動測試使指定牌桌的實體生成失敗。
+ * @property winPresentationProbe 讓自動測試在和牌與流局演出步驟注入失敗並讀取觀察結果。
  * @property gameAbort 讓自動測試中止對局。
  * @property tablePropPresenter 讓自動測試查詢桌中央的預約。
  * @property tablePropRestoreDebts 讓自動測試查詢桌上物件還沒重擺的牌桌。
+ * @property resultDelivery 讓自動測試查詢伺服器已收下的局結算。
+ * @property gameFlowCoordinator 讓自動測試在伺服器端送出命令與執行恢復流程。
  */
 internal class DebugWorldServices(
     val historyGeneration: HistoryGenerationController,
@@ -67,9 +73,12 @@ internal class DebugWorldServices(
     val entityLifecycle: DebugPreviewEntityLifecycle,
     val presentationGate: DebugTablePresentationGate,
     val spawnFault: DebugEntitySpawnFault,
+    val winPresentationProbe: DebugWinPresentationProbe,
     val gameAbort: GameAbortHandler,
     val tablePropPresenter: TablePropPresenter,
     val tablePropRestoreDebts: TablePropRestoreDebts,
+    val resultDelivery: ObserverResultDelivery,
+    val gameFlowCoordinator: GameFlowCoordinator,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */
     companion object {

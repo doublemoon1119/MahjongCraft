@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -43,10 +44,12 @@ import kotlin.uuid.toKotlinUuid
  *
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property server 這個世界的伺服器，以它解析桌子所在的世界。
+ * @property probes 開發工具觀察贏家手牌理牌的探針。
  */
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
     private val server: MinecraftServer,
+    private val probes: WinPresentationProbes,
 ) : MahjongPlayerAreaPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
@@ -177,6 +180,8 @@ class EntityMahjongPlayerAreaPresenter(
         } else {
             claimTile(presentation.winningTileId)
         }
+
+        if (probes.isActive) probes.afterReorderInstalled(presentation.tableId, claimedStandingTiles.keys.toList())
 
         val handLaydownEndGameTime = winningTile?.let {
             timings.winningTileLaydown?.let { winningTileLaydown ->

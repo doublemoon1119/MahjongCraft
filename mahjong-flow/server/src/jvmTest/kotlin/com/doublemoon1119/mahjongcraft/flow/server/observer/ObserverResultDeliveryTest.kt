@@ -155,7 +155,7 @@ class ObserverResultDeliveryTest {
         assertEquals(listOf<Sent>(Sent.Round(host, 0), Sent.Match(host)), fixture.sender.sent)
     }
 
-    /** 揭曉時載入代數、場次、開局世代或局已不同的結算不收下。 */
+    /** 揭曉時載入代數、場次、開局世代或局已不同的結算不收下，也不計入這一場已收下的筆數。 */
     @Test
     fun `a reveal for another load, match, opening or round is refused`() = runTest {
         val fixture = Fixture()
@@ -167,7 +167,10 @@ class ObserverResultDeliveryTest {
         assertNull(fixture.delivery.reveal(venueId, generation, Uuid.random(), game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
         assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration + 1, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
         assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial + 1, fixture.source, fixture.roundResult()))
+        assertEquals(0, fixture.delivery.revealedRoundCount(venueId, game.matchId))
         assertEquals(0, fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
+        assertEquals(1, fixture.delivery.revealedRoundCount(venueId, game.matchId))
+        assertEquals(0, fixture.delivery.revealedRoundCount(venueId, Uuid.random()))
     }
 
     /** 還沒固定終局結果、或已公告過時不公告。 */

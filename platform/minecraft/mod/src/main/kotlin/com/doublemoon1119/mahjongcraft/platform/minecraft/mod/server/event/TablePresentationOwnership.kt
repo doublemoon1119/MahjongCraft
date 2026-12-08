@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
@@ -33,12 +34,14 @@ import kotlin.uuid.Uuid
  * @property matchLookup 查詢場地目前的對局。
  * @property busyTracker 加入時取得的忙碌標記。
  * @property holds 工作確認歸屬前的等待點，供開發工具固定工作之間的先後。沒有登記時不等待。
+ * @property settlementListeners 以 [launch]、[launchSuspending] 與 [launchForRound] 加入的工作結算時通知開發工具。
  */
 class TablePresentationOwnership<W : PresentationServerThread>(
     private val queue: TablePresentationQueue<W>,
     private val matchLookup: PresentationMatchLookup,
     private val busyTracker: TablePresentationBusyTracker,
     private val holds: TablePresentationHolds,
+    private val settlementListeners: TablePresentationSettlementListeners,
 ) {
     /** 記錄因場次不符而略過的工作與被拒絕的加入。 */
     private val logger = mahjongCraftLogger(TablePresentationOwnership::class)
@@ -426,31 +429,51 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         block: suspend (OwnedPresentationWork<W>, T) -> Unit,
     ): Job {
         val settled = Job()
-        val accepted = queue.submit(operation) { preparation ->
-            preparation.onRollback("complete $operation") { settled.complete() }
-            val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
-            lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
-            val captured = capture()
-            PresentationAdmission(
-                body = { context ->
-                    onStart()
-                    holds.await(venueId, matchId, operation)
-                    if (checkAtStart && owned() == null) {
-                        logger.debug("Skipped a presentation of another match or opening: venueId={} matchId={} operation={}", venueId, matchId, operation)
-                    } else {
-                        block(OwnedPresentationWork(context, owned), captured)
-                    }
-                },
-                settlement = listOfNotNull(
-                    lease?.let { PresentationSettlementAction("release the busy lease of $operation", worldAffine = false) { it.complete() } },
-                    PresentationSettlementAction("complete $operation", worldAffine = false) { settled.complete() },
-                ),
-            )
+        val accepted = try {
+            queue.submit(operation) { preparation ->
+                val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
+                lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
+                val captured = capture()
+                var failure: Throwable? = null
+                PresentationAdmission(
+                    body = @Suppress("SuspendFunSwallowedCancellation") { context ->
+                        // 記下本體丟出的例外（含取消）給結算通知，再把同一個例外往外丟，取消沒有被吞掉。
+                        try {
+                            onStart()
+                            holds.await(venueId, matchId, operation)
+                            if (checkAtStart && owned() == null) {
+                                logger.debug("Skipped a presentation of another match or opening: venueId={} matchId={} operation={}", venueId, matchId, operation)
+                            } else {
+                                block(OwnedPresentationWork(context, owned), captured)
+                            }
+                        } catch (thrown: Throwable) {
+                            failure = thrown
+                            throw thrown
+                        }
+                    },
+                    settlement = listOfNotNull(
+                        lease?.let { PresentationSettlementAction("release the busy lease of $operation", worldAffine = false) { it.complete() } },
+                        PresentationSettlementAction("notify the settlement of $operation", worldAffine = false) {
+                            settlementListeners.notifySettled(venueId, matchId, operation, failure)
+                        },
+                        PresentationSettlementAction("complete $operation", worldAffine = false) { settled.complete() },
+                    ),
+                )
+            }
+        } catch (fatal: Throwable) {
+            settled.complete()
+            throw fatal
         }
         if (!accepted) {
-            // 佇列可能在準備之前就拒絕（例如 session 尚未開始），這時沒有撤銷可以完成它。
-            settled.complete()
             logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
+            try {
+                settlementListeners.notifySettled(venueId, matchId, operation, failure = null)
+            } catch (cause: Exception) {
+                logger.error("Notifying the refusal of presentation work '{}' failed", operation, cause)
+            } finally {
+                // 拒絕時撤銷已先放掉忙碌標記，通知之後才完成，與接受後的結算順序相同。
+                settled.complete()
+            }
         }
         return settled
     }

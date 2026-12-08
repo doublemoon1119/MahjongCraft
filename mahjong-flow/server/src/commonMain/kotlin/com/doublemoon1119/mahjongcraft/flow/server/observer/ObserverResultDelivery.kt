@@ -172,6 +172,15 @@ class ObserverResultDelivery(
     }
 
     /**
+     * 場地上這一場已收下的局結算筆數。只讀取，不同步權威狀態，也不送出。
+     *
+     * @param venueId 場地。
+     * @param matchId 場次。
+     * @return 已收下的筆數。場地最近收下結果的不是這一場時為 0。
+     */
+    fun revealedRoundCount(venueId: Uuid, matchId: Uuid): Int = venues[venueId]?.takeIf { it.matchId == matchId }?.rounds?.size ?: 0
+
+    /**
      * 公告場地上這一場的終局結果。不送出，呼叫端之後以 [deliver] 送出。
      *
      * @param venueId 場地。

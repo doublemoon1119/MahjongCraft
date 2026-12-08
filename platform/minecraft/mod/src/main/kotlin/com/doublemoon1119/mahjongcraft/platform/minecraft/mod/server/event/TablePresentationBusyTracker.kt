@@ -37,8 +37,8 @@ class TablePresentationBusyTracker(
     private val tableLocationRegistry: TableLocationRegistry,
     private val matchLookup: PresentationMatchLookup,
 ) {
-    /** 依牌桌保存尚未完成的唯一 lease ID 與它所屬的場次。 */
-    private val pendingLeasesByTable: ConcurrentHashMap<Uuid, ConcurrentHashMap<Long, Uuid>> = ConcurrentHashMap()
+    /** 依牌桌保存尚未完成的唯一 lease ID 與它的場次和工作名稱。 */
+    private val pendingLeasesByTable: ConcurrentHashMap<Uuid, ConcurrentHashMap<Long, PendingToken>> = ConcurrentHashMap()
 
     /** 跨 server session 單調遞增，避免舊 lease 遲到完成時命中新 session 的 ID。 */
     private val nextLeaseId = AtomicLong()
@@ -54,7 +54,7 @@ class TablePresentationBusyTracker(
     fun beginPending(tableId: Uuid, matchId: Uuid, operation: String): PendingLease {
         val leaseId = nextLeaseId.incrementAndGet()
         // 與完成時移除最後一張 token 在同一個 key 上互斥，不會加進已經從表中移除的集合。
-        pendingLeasesByTable.compute(tableId) { _, tokens -> (tokens ?: ConcurrentHashMap()).apply { put(leaseId, matchId) } }
+        pendingLeasesByTable.compute(tableId) { _, tokens -> (tokens ?: ConcurrentHashMap()).apply { put(leaseId, PendingToken(matchId, operation)) } }
         return PendingLease(tableId, leaseId, operation)
     }
 
@@ -71,7 +71,7 @@ class TablePresentationBusyTracker(
      */
     fun clear(tableId: Uuid, matchId: Uuid) {
         pendingLeasesByTable.computeIfPresent(tableId) { _, tokens ->
-            tokens.values.removeIf { it == matchId }
+            tokens.values.removeIf { it.matchId == matchId }
             tokens.takeIf { it.isNotEmpty() }
         }
     }
@@ -102,6 +102,14 @@ class TablePresentationBusyTracker(
     }
 
     /**
+     * 列出桌子上尚未完成的 lease 的工作名稱，不分場次。供開發工具觀察。
+     *
+     * @param tableId 要查詢的桌子。
+     * @return 工作名稱，同名的工作各列一次。沒有時為空。
+     */
+    fun pendingOperations(tableId: Uuid): List<String> = pendingLeasesByTable[tableId]?.values?.map { it.operation }.orEmpty()
+
+    /**
      * 在伺服器主執行緒查詢整桌是否仍被呈現工作或動畫占用。
      *
      * @param tableId 要查詢的桌子。
@@ -109,7 +117,7 @@ class TablePresentationBusyTracker(
      */
     fun isBusy(tableId: Uuid): Boolean {
         val currentMatchId = matchLookup.currentGame(tableId)?.matchId
-        if (currentMatchId != null && pendingLeasesByTable[tableId]?.containsValue(currentMatchId) == true) return true
+        if (currentMatchId != null && pendingLeasesByTable[tableId]?.values?.any { it.matchId == currentMatchId } == true) return true
         val location = tableLocationRegistry.get(tableId)?.location ?: return false
         val world = resolveWorld(location) ?: return false
         val controllerPos = BlockPos(location.x, location.y, location.z)
@@ -169,4 +177,12 @@ class TablePresentationBusyTracker(
         /** controller 周圍查詢管理中 entity 的垂直半徑，跟各 presenter 既有查詢半徑一致。 */
         const val TABLE_SEARCH_VERTICAL: Double = 2.0
     }
+
+    /**
+     * 一張未完成的 lease。
+     *
+     * @property matchId lease 所屬的場次。
+     * @property operation 建立 lease 時提供的工作名稱。
+     */
+    private data class PendingToken(val matchId: Uuid, val operation: String)
 }
