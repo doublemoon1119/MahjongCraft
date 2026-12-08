@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
  * [CleanupSteps] 的實作。一個實例只服務一次提交後的收尾，用完呼叫 [finish]。
  *
  * - 呼叫端的取消以建立時的 [callerJob] 判斷。步驟改在不可取消的情境中執行後，情境中的 Job 已不是呼叫端的 Job。
+ * - 步驟或回報器丟出的取消，只在 [callerJob] 已被取消時算收尾取消；記下的取消一律是 [callerJob] 的取消。
  * - 不可隔離的錯誤有 [deferral] 時記在其中，由呼叫端的 [deferringCommitFailures] 在收尾後丟出。沒有時由 [finish] 丟出。
  * - 步驟依序執行，狀態不需要同步。
  *
@@ -33,7 +34,7 @@ internal class CleanupStepRunner private constructor(
     private val callerJob: Job?,
     private val deferral: CommitFailureDeferral?,
 ) : CleanupSteps {
-    /** 第一個捕捉到的取消。之後的步驟都在不可取消的情境中執行。 */
+    /** 呼叫端的取消。記下之後的步驟都在不可取消的情境中執行。 */
     private var cancellation: CancellationException? = null
 
     /** 沒有 [deferral] 時依發生順序保留的不可隔離錯誤。 */
@@ -47,7 +48,7 @@ internal class CleanupStepRunner private constructor(
             if (cancellation == null) block() else withContext(NonCancellable) { block() }
             true
         } catch (cancelled: CancellationException) {
-            if (cancellation == null) cancellation = cancelled
+            onStepCancelled(name, recipientId, cancelled)
             false
         } catch (failure: Throwable) {
             if (failurePolicy.isIsolatable(failure)) report(name, recipientId, failure) else recordFatal(failure)
@@ -60,6 +61,9 @@ internal class CleanupStepRunner private constructor(
         return try {
             block()
             true
+        } catch (cancelled: CancellationException) {
+            onStepCancelled(name, recipientId, cancelled)
+            false
         } catch (failure: Throwable) {
             if (failurePolicy.isIsolatableInSynchronousCall(failure)) report(name, recipientId, failure) else recordFatal(failure)
             false
@@ -69,7 +73,7 @@ internal class CleanupStepRunner private constructor(
     /**
      * 呼叫回報器。回報器丟出的失敗不再回報給回報器：
      *
-     * - 取消與呼叫端被取消一樣處理，之後的步驟在不可取消的情境中執行，結束收尾時丟出。
+     * - 取消：呼叫端已被取消時記下呼叫端的取消，之後的步驟在不可取消的情境中執行，結束收尾時丟出；呼叫端仍在進行或沒有 Job 時略過。
      * - 其他可隔離的失敗略過。
      * - 不可隔離的錯誤與步驟的嚴重錯誤一起保留。
      *
@@ -78,8 +82,8 @@ internal class CleanupStepRunner private constructor(
     fun runReporter(report: () -> Unit) {
         try {
             report()
-        } catch (cancelled: CancellationException) {
-            if (cancellation == null) cancellation = cancelled
+        } catch (_: CancellationException) {
+            noteCallerCancellation()
         } catch (failure: Throwable) {
             if (!failurePolicy.isIsolatable(failure)) recordFatal(failure)
         }
@@ -88,7 +92,8 @@ internal class CleanupStepRunner private constructor(
     /**
      * 結束這次收尾，把保留的取消或錯誤往外丟。沒有時直接返回。
      *
-     * - 有取消時丟出第一個取消，未交給 [deferral] 的錯誤依序附在其 suppressed 中。
+     * - 結束前再確認一次呼叫端：之前只有錯誤、之後才被取消時，同樣丟出呼叫端的取消。
+     * - 有取消時丟出呼叫端的取消，未交給 [deferral] 的錯誤依序附在其 suppressed 中；交給 [deferral] 的由呼叫端附上。
      * - 沒有取消時丟出第一個未交給 [deferral] 的錯誤，其餘附在其 suppressed 中。
      */
     fun finish() {
@@ -101,6 +106,18 @@ internal class CleanupStepRunner private constructor(
         val first = failures.firstOrNull() ?: return
         first.attachSuppressedOnce(failures.drop(1))
         throw first
+    }
+
+    /**
+     * 步驟丟出取消時：呼叫端已被取消時記下呼叫端的取消（不回報）；呼叫端仍在進行或沒有 Job 時，當成這個步驟可隔離的失敗回報。
+     *
+     * @param name 步驟名稱。
+     * @param recipientId 步驟針對的玩家。
+     * @param cancelled 步驟丟出的取消。
+     */
+    private fun onStepCancelled(name: String, recipientId: Uuid?, cancelled: CancellationException) {
+        noteCallerCancellation()
+        if (cancellation == null) report(name, recipientId, cancelled)
     }
 
     /** 呼叫端已被取消且還沒有記下取消時，記下呼叫端的取消。 */

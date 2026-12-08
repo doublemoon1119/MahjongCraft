@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -14,6 +15,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -188,7 +192,7 @@ class CleanupStepRunnerTest {
         assertEquals(listOf<Throwable>(fatal), cancellation.suppressedExceptions)
     }
 
-    /** 不掛起的步驟丟出的取消不代表呼叫端被取消，與可隔離的失敗一樣回報。 */
+    /** 呼叫端仍在進行時，不掛起的步驟丟出的取消與可隔離的失敗一樣回報。 */
     @Test
     fun `a cancellation thrown by a synchronous step is isolated`() = runTest {
         val reporter = RecordingGameFailureDiagnosticsReporter()
@@ -251,43 +255,192 @@ class CleanupStepRunnerTest {
         assertEquals(1, reporter.cleanupFailures.size)
     }
 
-    /** 回報器丟出的取消與呼叫端被取消一樣處理：之後的步驟在不可取消的情境中執行，結束收尾時丟出同一個取消。 */
+    /** 呼叫端仍在進行時回報器丟出的取消略過，不再回報：之後的步驟照常在可取消的情境中執行，結束收尾時不丟出。 */
     @Test
-    fun `a cancellation thrown by the reporter is kept as the cancellation`() = runTest {
-        val cancelled = CancellationException("reporter")
-        val reporter = RecordingGameFailureDiagnosticsReporter(onCleanupFailure = { throw cancelled })
+    fun `a cancellation thrown by the reporter is ignored while the caller is active`() = runTest {
+        val reporter = RecordingGameFailureDiagnosticsReporter(onCleanupFailure = { throw CancellationException("reporter") })
         var laterRan = false
+        val callerJob = currentCoroutineContext()[Job]
         val steps = CleanupStepRunner.create(venueId, reporter, ExtensionFailurePolicy.Default)
 
         steps.step("failing") { error("step failed") }
         steps.step("later") {
+            assertSame(callerJob, currentCoroutineContext()[Job])
             withContext(Dispatchers.Default) { currentCoroutineContext().ensureActive() }
             laterRan = true
         }
-        val thrown = assertFailsWith<CancellationException> { steps.finish() }
+        steps.finish()
 
         assertTrue(laterRan)
-        assertSame(cancelled, thrown)
         assertEquals(1, reporter.cleanupFailures.size)
     }
 
-    /** 步驟自己的逾時丟出的取消當成呼叫端被取消：之後的步驟照常執行，結束收尾時丟出這個取消。 */
+    /** 回報器在呼叫端被取消之後丟出取消：照收尾取消處理，之後的步驟照常執行，丟出的是呼叫端的取消。 */
     @Test
-    fun `a timeout inside a step is kept as the cancellation`() = runTest {
+    fun `a cancellation thrown by the reporter after the caller is cancelled ends as the caller's cancellation`() = runTest {
         var laterRan = false
-        val steps = CleanupStepRunner.create(venueId, RecordingGameFailureDiagnosticsReporter(), ExtensionFailurePolicy.Default)
+        var thrown: Throwable? = null
+        val callerCancellation = mutableListOf<CancellationException>()
+        launch {
+            val reporter = RecordingGameFailureDiagnosticsReporter(
+                onCleanupFailure = {
+                    throw CancellationException("reporter")
+                },
+            )
+            val steps = CleanupStepRunner.create(venueId, reporter, ExtensionFailurePolicy.Default)
+            try {
+                steps.runSynchronously("failing") { error("step failed") }
+                currentCoroutineContext().cancel()
+                callerCancellation += assertIs<CancellationException>(runCatching { currentCoroutineContext().ensureActive() }.exceptionOrNull())
+                steps.runSynchronously("failing again") { error("step failed again") }
+                steps.step("later") {
+                    delay(1)
+                    laterRan = true
+                }
+                steps.finish()
+            } catch (cancelled: CancellationException) {
+                thrown = cancelled
+                throw cancelled
+            }
+        }.join()
+
+        assertTrue(laterRan)
+        assertSame(callerCancellation.single(), thrown)
+    }
+
+    /** 呼叫端仍在進行時步驟自己的逾時當成這一步可隔離的失敗回報：之後的步驟照常執行，結束收尾時不丟出。 */
+    @Test
+    fun `a timeout inside a step is reported while the caller is active`() = runTest {
+        val reporter = RecordingGameFailureDiagnosticsReporter()
+        var laterRan = false
+        val steps = CleanupStepRunner.create(venueId, reporter, ExtensionFailurePolicy.Default)
 
         assertFalse(steps.step("timeout") { withTimeout(1) { delay(10) } })
         steps.step("later") {
             delay(1)
             laterRan = true
         }
-        val thrown = assertFailsWith<TimeoutCancellationException> { steps.finish() }
+        steps.finish()
 
         assertTrue(laterRan)
-        assertNotNull(thrown)
+        assertIs<TimeoutCancellationException>(reporter.cleanupFailures.single().failure)
+    }
+
+    /** 沒有 Job 時步驟丟出的取消當成這一步可隔離的失敗回報。 */
+    @Test
+    fun `a cancellation thrown by a step without a caller job is reported`() {
+        val reporter = RecordingGameFailureDiagnosticsReporter()
+        val cancelled = CancellationException("no job")
+
+        val stepped = runWithoutJob {
+            val steps = CleanupStepRunner.create(venueId, reporter, ExtensionFailurePolicy.Default)
+            steps.step("cancelling") { throw cancelled }.also { steps.finish() }
+        }
+
+        assertFalse(stepped)
+        assertSame(cancelled, reporter.cleanupFailures.single().failure)
+    }
+
+    /**
+     * 呼叫端被取消之後，掛起與不掛起的步驟丟出別的取消：都不回報，之後的步驟照常執行，最後丟出的是呼叫端的取消，不是步驟的取消。
+     */
+    @Test
+    fun `the caller's cancellation is thrown even when a step throws another cancellation`() = runTest {
+        for (synchronous in listOf(false, true)) {
+            val reporter = RecordingGameFailureDiagnosticsReporter()
+            var laterRan = false
+            var thrown: Throwable? = null
+            val callerCancellation = mutableListOf<CancellationException>()
+            launch {
+                val steps = CleanupStepRunner.create(venueId, reporter, ExtensionFailurePolicy.Default)
+                try {
+                    val foreign = CancellationException("step")
+                    if (synchronous) {
+                        steps.runSynchronously("cancelling") {
+                            throw foreign
+                        }
+                    } else {
+                        steps.step("cancelling") {
+                            throw foreign
+                        }
+                    }
+                    currentCoroutineContext().cancel()
+                    callerCancellation += assertIs<CancellationException>(runCatching { currentCoroutineContext().ensureActive() }.exceptionOrNull())
+                    val afterCaller = CancellationException("after the caller")
+                    if (synchronous) {
+                        steps.runSynchronously("cancelled caller") { throw afterCaller }
+                    } else {
+                        steps.step("cancelled caller") { throw afterCaller }
+                    }
+                    steps.step("later") {
+                        delay(1)
+                        laterRan = true
+                    }
+                    steps.finish()
+                } catch (cancelled: CancellationException) {
+                    thrown = cancelled
+                    throw cancelled
+                }
+            }.join()
+
+            assertTrue(laterRan, "synchronous: $synchronous")
+            assertSame(callerCancellation.single(), thrown, "synchronous: $synchronous")
+            assertEquals(listOf("cancelling"), reporter.cleanupFailures.map { it.step }, "synchronous: $synchronous")
+            assertEquals(emptyList(), assertNotNull(thrown).suppressedExceptions, "synchronous: $synchronous")
+        }
+    }
+
+    /**
+     * 先有本地失敗、所有步驟之後呼叫端才被取消：結束收尾時丟出呼叫端的取消。
+     *
+     * - 已回報的本地取消（步驟逾時）只留在診斷中，不附到取消上。
+     * - 沒有提交後錯誤容器時，嚴重錯誤附在取消的 suppressed 中。
+     * - 有容器時嚴重錯誤交給容器，由容器附上一次。
+     */
+    @Test
+    fun `a caller cancelled after local failures is thrown when finishing`() = runTest {
+        for (deferred in listOf(false, true)) {
+            val reporter = RecordingGameFailureDiagnosticsReporter()
+            val fatal = TestFatalError("fatal")
+            var thrown: Throwable? = null
+            val callerCancellation = mutableListOf<CancellationException>()
+            launch {
+                val run: suspend () -> Unit = {
+                    val steps = CleanupStepRunner.create(venueId, reporter, ExtensionFailurePolicy.Default)
+                    steps.step("timeout") { withTimeout(1) { delay(10) } }
+                    steps.step("fatal") { throw fatal }
+                    currentCoroutineContext().cancel()
+                    callerCancellation += assertIs<CancellationException>(runCatching { currentCoroutineContext().ensureActive() }.exceptionOrNull())
+                    steps.finish()
+                }
+                try {
+                    if (deferred) deferringCommitFailures { run() } else run()
+                } catch (cancelled: CancellationException) {
+                    thrown = cancelled
+                    throw cancelled
+                }
+            }.join()
+
+            // 經過容器的情境邊界時，協程可能複製例外以補上堆疊，所以比較型別與訊息（訊息帶呼叫端協程的識別碼）。
+            assertEquals(callerCancellation.single().toString(), thrown.toString(), "deferred: $deferred")
+            assertEquals(listOf<Throwable>(fatal), assertNotNull(thrown).suppressedExceptions, "deferred: $deferred")
+            assertIs<TimeoutCancellationException>(reporter.cleanupFailures.single().failure, "deferred: $deferred")
+        }
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
     private class TestFatalError(message: String) : Error(message)
+
+    /**
+     * 在沒有 Job 的協程中執行不會掛起的 [block]，模擬沒有 Job 的呼叫端。
+     *
+     * @param T 結果型別。
+     * @param block 不會掛起的內容。
+     * @return [block] 的結果。
+     */
+    private fun <T> runWithoutJob(block: suspend () -> T): T {
+        var result: Result<T>? = null
+        block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+        return checkNotNull(result).getOrThrow()
+    }
 }

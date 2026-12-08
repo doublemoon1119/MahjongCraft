@@ -5395,6 +5395,112 @@ class GameFlowCoordinatorTest {
             }
     }
 
+    /**
+     * 只有真人、沒有逾時的桌子：摸牌命令在開摸牌後的規則選擇視窗之前被中斷時，平台定期推進的準備步驟為目前的局面開窗。
+     *
+     * @return 摸過牌、還沒開窗的環境與摸牌的玩家。
+     */
+    private suspend fun drawnWithoutWindow(): Pair<Fixtures, Uuid> {
+        val resolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.DRAW_FOLLOW_UP))) }
+        val fixtures = Fixtures(ruleDecisionResolvers = resolvers)
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(forcedDraw(playerId).copy(forcedAutoPlayPlayerIds = emptySet(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds))))
+        fixtures.interruptOnceAfterWriting { game -> game?.tableState?.players?.first { it.id == playerId }?.hand?.lastDrawn != null }
+        assertFailsWith<CancellationException> { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw) }
+        val drawn = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertNotNull(drawn.tableState.players.first { it.id == playerId }.hand.lastDrawn)
+        assertNull(drawn.pendingRuleDecision)
+        assertTrue(drawn.aiPlayerIds.isEmpty())
+        return fixtures to playerId
+    }
+
+    /** 摸牌命令在開窗之前被中斷：平台定期推進的準備步驟為目前的局面開摸牌後的規則選擇視窗。 */
+    @Test
+    fun `a heartbeat opens the draw follow-up window a cancelled draw left unopened`() = runTest {
+        val (fixtures, _) = drawnWithoutWindow()
+
+        fixtures.coordinator.driveAutomatedPlayers(gameId)
+
+        assertEquals(RuleDecisionTiming.DRAW_FOLLOW_UP, fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision?.timing)
+    }
+
+    /**
+     * 平台定期推進的準備步驟讀到局面之後、開窗的寫入之前，有新的命令寫入、換成新的一場或重新載入：這次不開窗、不寫入新的一場。
+     * 局面仍可開窗時，下一次推進照常開窗。
+     */
+    @Test
+    fun `a heartbeat does not open the draw follow-up window after a later write, match change or reload`() = runTest {
+        for (interposed in listOf("command", "match", "reload")) {
+            val (fixtures, playerId) = drawnWithoutWindow()
+            var interposedGame: Game? = null
+            var writes = 0
+            fixtures.gameRepo.beforeWrite = {
+                // 第一筆是決策計時的校正，第二筆才是開窗的寫入。
+                if (++writes == 2) {
+                    val current = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+                    when (interposed) {
+                        "command" -> fixtures.gameRepo.setGame(current.copy(decisionRevision = current.decisionRevision + 1))
+                        "match" -> fixtures.gameRepo.replaceWithNewMatch(aiPlayerId = playerId)
+                        else -> fixtures.gameRepo.reload()
+                    }
+                    interposedGame = fixtures.gameRepo.peekGame(gameId)
+                }
+            }
+
+            fixtures.coordinator.advanceAutomatedPlayerStep(gameId)
+
+            assertTrue(writes >= 2, "interposed: $interposed")
+            assertEquals(assertNotNull(interposedGame), fixtures.gameRepo.getGame(gameId), "interposed: $interposed")
+            if (interposed != "match") {
+                fixtures.gameRepo.beforeWrite = null
+                fixtures.coordinator.advanceAutomatedPlayerStep(gameId)
+                assertEquals(RuleDecisionTiming.DRAW_FOLLOW_UP, fixtures.gameRepo.getGame(gameId)?.pendingRuleDecision?.timing, "interposed: $interposed")
+            }
+        }
+    }
+
+    /** 摸過牌、還沒開窗，但有排定的局末流程：平台定期推進的準備步驟接續那個流程，不開摸牌後的規則選擇視窗。 */
+    @Test
+    fun `a heartbeat resumes pending round-end work instead of opening the draw follow-up window`() = runTest {
+        val (fixtures, _) = drawnWithoutWindow()
+        val drawn = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        fixtures.gameRepo.setGame(drawn.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw))
+
+        fixtures.coordinator.advanceAutomatedPlayerStep(gameId)
+
+        val advanced = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        assertNotEquals<PendingGameTransition?>(PendingGameTransition.SettleExhaustiveDraw, advanced.pendingTransition)
+        assertNotEquals(RuleDecisionTiming.DRAW_FOLLOW_UP, advanced.pendingRuleDecision?.timing)
+        fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
+    }
+
+    /** 自摸寫入之後、暫存胡牌呈現之前的桌況呈現丟出取消：沒有暫存，本局收尾由恢復接續，不發布胡牌呈現。 */
+    @Test
+    fun `a win cancelled before its presentation is staged is concluded by recovery without the presentation`() = runTest {
+        val fixtures = Fixtures()
+        val winnerId = Uuid.random()
+        val table = daisangenTsumoTable(winnerId)
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
+        var stagedWhenCancelled: Boolean? = null
+        fixtures.presentationPublisher.onPresented = { operation, presentedGameId ->
+            if (operation == "publishTableSteps" && presentedGameId == gameId && fixtures.gameRepo.peekGame(gameId)?.pendingTransition is PendingGameTransition.ConcludeRound) {
+                fixtures.presentationPublisher.onPresented = { _, _ -> }
+                stagedWhenCancelled = fixtures.winPresentationHandoff.hasStaged(gameId)
+                throw CancellationException("cancelled before staging")
+            }
+        }
+
+        assertFailsWith<CancellationException> { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo) }
+
+        assertIs<PendingGameTransition.ConcludeRound>(fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        assertEquals(false, stagedWhenCancelled)
+        assertFalse(fixtures.winPresentationHandoff.hasStaged(gameId))
+        repeat(3) { fixtures.coordinator.resumePendingGameTransition(gameId) }
+        assertEquals(table.roundSerial + 1, fixtures.gameRepo.getGame(gameId)?.tableState?.roundSerial)
+        assertTrue(fixtures.resultIdentities("publishWinPresentation").isEmpty())
+        fixtures.assertSingleSettlement(RoundSettlementKind.WIN)
+    }
+
     /** 命令有兩筆寫入時，摸牌後的規則選擇視窗依最後一筆寫入之後的局面開啟。 */
     @Test
     fun `the draw follow-up window follows the command's last write`() = runTest {
