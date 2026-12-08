@@ -12,7 +12,7 @@ import kotlin.uuid.Uuid
  * @property names 各場的名稱描述。
  */
 class ResultRetentionListener(private val names: ResultNameDescriptors) : ObserverResultDeliveryListener {
-    /** 記錄送出失敗。 */
+    /** 記錄終局收下後才揭曉的局結算與送出失敗。 */
     private val logger = mahjongCraftLogger(ResultRetentionListener::class)
 
     override fun matchRetired(venueId: Uuid, loadGeneration: Long, matchId: Uuid) {

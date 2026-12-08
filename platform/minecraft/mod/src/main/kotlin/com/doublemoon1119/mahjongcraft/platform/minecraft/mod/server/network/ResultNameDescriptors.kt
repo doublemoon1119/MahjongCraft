@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
 /**
  * 各場對局結果聊天使用的名稱描述，在揭曉局結算與收下終局時記下，送出結果時一起送給還沒收過的連線。
  *
- * - 描述包含 AI 的座位順序與該場已授權的角色描述。同一場只記第一次，之後成員或選角改變不影響已記下的描述。
+ * - 描述依對局保存的 AI 名單順序列出 AI，並附上該場已授權的角色描述。同一場只記第一次，之後成員或選角改變不影響已記下的描述。
  * - 每個場地可以同時保留多場的描述，以場次身分區分。結果交付不再保留一場時以 [forget] 移除；換伺服器工作階段時全部清掉。
  *
  * [describe] 可在任何執行緒呼叫；其他方法只在伺服器主執行緒使用。
@@ -30,7 +30,7 @@ class ResultNameDescriptors internal constructor(private val characters: () -> A
     private val descriptors = mutableMapOf<Uuid, MutableMap<ResultMatchKey, ResultNamesPayload>>()
 
     /**
-     * 以對局目前的 AI 座位順序與角色描述建立名稱描述，不記下。
+     * 以對局保存的 AI 名單順序與目前的角色描述建立名稱描述，不記下。
      *
      * @param game 對局。
      * @return 名稱描述。
@@ -45,7 +45,7 @@ class ResultNameDescriptors internal constructor(private val characters: () -> A
     }
 
     /**
-     * 記下場地上一場對局目前的名稱描述。同一場已記下時不變。
+     * 記下指定場次對局目前的名稱描述。同一場已記下時不變。
      *
      * @param key 場次身分。
      * @param game 記下當下的對局。
@@ -67,7 +67,7 @@ class ResultNameDescriptors internal constructor(private val characters: () -> A
     }
 
     /**
-     * 取得場地上一場對局的名稱描述。
+     * 取得指定場次的名稱描述。
      *
      * @param venueId 場地。
      * @param key 場次身分。
@@ -76,7 +76,7 @@ class ResultNameDescriptors internal constructor(private val characters: () -> A
     fun find(venueId: Uuid, key: ResultMatchKey): ResultNamesPayload? = descriptors[venueId]?.get(key)
 
     /**
-     * 移除場地上一場的描述。
+     * 移除指定場次的名稱描述。
      *
      * @param venueId 場地。
      * @param key 場次身分。

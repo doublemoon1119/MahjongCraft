@@ -24,29 +24,32 @@ import kotlin.uuid.Uuid
  *
  * 收件資格：
  * - 連線登記時記下兩個截止值：呼叫端在連線成為目前連線之前讀的終局水位，與當時已揭曉的局結算數。
- * - 終局事實序號大於水位、局結算在登記之後揭曉，而且玩家在該筆的受眾中，才送給這條連線。
+ * - 局結算：在登記之後揭曉，而且玩家在該筆的受眾中，才送給這條連線。
+ * - 終局：事實序號大於水位，而且玩家在該筆的受眾中，才送給這條連線。
  *
  * 每條連線在每個場地記一個位置（最後處理的事件），只往後移：
  * - 送出或永遠送不出的事件越過；暫時送不出時停在那一筆，之後重試。
  * - 沒有資格的事件直接越過，但場地目前一場的終局不越過，那一場之後揭曉的局結算照常送。
- * - 已不是場地目前一場、也沒有待取用終局事實的場次（例如中止）越過整場。
+ * - 已不是場地目前一場、也沒有待取用終局事實的場次（例如中止）：局結算照常逐筆處理，處理完後越過缺少的終局。
  * - 暫停：場地在 store 中有還沒確認的終局事實（包括已收下但還沒確認的）時，不送也不越過到場不早於它的事件，確認後再繼續。
- * - 終局已處理之後才揭曉的同一場局結算不送，只送給位置還在終局之前的連線。
+ * - 同一場較晚揭曉的局結算，只送給位置還在該場終局之前、而且有收件資格的連線。
  *
  * 終局已收下之後才揭曉的局結算，不論各連線的位置，都以 [ObserverResultDeliveryListener.lateRoundRevealed] 通知。
  *
- * 送出前確認：連線仍是玩家目前的連線、捕捉的場地來源仍是同一個（已換成別的時越過）、場地沒有待交付的失效。
+ * 送出前確認：
+ * - 處理每個待重試項目時，先確認帳本的連線仍是玩家目前的連線。
+ * - 逐筆送出前，確認捕捉的場地來源仍是同一個（已換成別的時越過），而且場地沒有待交付的失效。
  *
  * 排程：
- * - [deliver] 只把場地排進待處理場地，實際送出都在 [tick]。揭曉、收下終局、以及場地目前的一場改變或場地消失時自動排入。
+ * - [deliver] 只把場地排進待處理場地，實際送出都在 [tick]。揭曉、收下終局、以及場地目前的一場改變時自動排入；場地消失時
+ *   直接移除它的結果與位置。
  * - [tick] 先把待處理場地的每條帳本排進待重試（每刻至多 [EXPANSION_LIMIT] 條，每個場地每次至多 [EXPANSION_TURN_LIMIT] 條，
  *   輪流進行），再檢查可以移除的場次（每刻至多 [RETIREMENT_CHECK_LIMIT] 次），最後依序處理待重試項目（每刻至多
  *   [TICK_VISIT_LIMIT] 個事件、[TICK_PACKET_LIMIT] 個封包、[TICK_ITEM_LIMIT] 個項目）。
  * - 新登記的連線直接排進待重試。
  * - 一場不是場地目前一場、終局已收下或確定沒有，而且所有連線的位置都已越過它時移除。
  *
- * 載入代數改變時清掉所有結果與位置；連線保留，從載入後的結果重新開始。同一個伺服器工作階段內只在工作階段開始時讀檔，
- * 所以送出不會和讀檔交錯；若之後加入工作階段內讀檔，讀檔與實際排入封包必須在同一執行緒上排序。
+ * 載入代數改變時清掉所有結果與各連線的位置；連線與它們的截止值保留，從載入後的結果重新開始。
  *
  * 所有方法都由平台在主執行緒呼叫，不掛起；[tick] 由平台每刻呼叫。權威提交可在其他執行緒進行；每次呼叫讀到的權威樣本不會比之前呼叫讀到的舊。
  *
@@ -54,7 +57,7 @@ import kotlin.uuid.Uuid
  * @property audience 平台提供的玩家目前連線。
  * @property sender 平台提供的送出管道。
  * @property invalidations 場地是否有待交付的失效。
- * @property listener 移除場次與送出失敗的通知。
+ * @property listener 移除場次、終局收下後才揭曉的局結算與可以隔離的送出失敗的通知。
  * @property failurePolicy 判斷送出時的失敗能否隔離。不可隔離的失敗原樣往外丟。
  */
 class ObserverResultDelivery(
@@ -206,7 +209,7 @@ class ObserverResultDelivery(
     /** 結果所屬的載入代數。還沒讀過權威狀態時為 `null`。 */
     private var loadGeneration: Long? = null
 
-    /** 以場地索引、依到場序號排列的場次。移除只發生在最舊的一端。 */
+    /** 以場地索引、依到場序號排列的場次。逐場移除時從最舊的一場開始。 */
     private val histories = mutableMapOf<Uuid, ArrayDeque<MatchEntry>>()
 
     /** 每個場地已收下的最大終局事實序號。不隨場次移除，載入代數改變時清空。 */
@@ -301,7 +304,7 @@ class ObserverResultDelivery(
     }
 
     /**
-     * 場地上一場已收下的局結算筆數。只讀取，不同步權威狀態，也不送出。
+     * 指定場次已收下的局結算筆數。只讀取，不同步權威狀態，也不送出。
      *
      * @param venueId 場地。
      * @param matchId 場次。
@@ -310,7 +313,7 @@ class ObserverResultDelivery(
     fun revealedRoundCount(venueId: Uuid, matchId: Uuid): Int = histories[venueId]?.firstOrNull { it.matchId == matchId }?.rounds?.size ?: 0
 
     /**
-     * 判斷是否仍保存場地上一場的結果。只讀取，不同步權威狀態。
+     * 判斷是否仍保存指定到場序號與場次的結果。只讀取，不同步權威狀態。
      *
      * @param venueId 場地。
      * @param matchId 場次。
@@ -337,7 +340,7 @@ class ObserverResultDelivery(
      *
      * @param fact 待取用的終局事實。
      * @param source 事實登記時捕捉的場地來源。
-     * @return 這次新收下時為 true。已收下過、或事實屬於別的載入代數時為 false。
+     * @return 這次新收下時為 true。事實屬於別的載入代數，或序號不大於該場地已收下的最大序號時為 false。
      */
     fun admitMatch(fact: MatchResultFact, source: ObserverVenueSource): Boolean {
         val published = synchronize()
@@ -356,7 +359,7 @@ class ObserverResultDelivery(
     }
 
     /**
-     * 排定場地的交付，實際送出在下一次 [tick]。
+     * 把場地排進待處理場地，由之後的 [tick] 在每刻上限內處理。
      *
      * @param venueId 場地。
      */
@@ -578,8 +581,10 @@ class ObserverResultDelivery(
      * @param source 結果捕捉的場地來源。
      * @param budget 本刻剩餘的上限。
      * @param dispatch 以剩餘封包數送出這筆結果。
-     * @return 送出的結果。來源已換成別的時為 [ObserverResultSendOutcome.Skipped]；場地有待交付的失效時為沒有封包的
-     *   [ObserverResultSendOutcome.Deferred]。
+     * @return 送出的結果：
+     *   - 來源已換成別的：[ObserverResultSendOutcome.Skipped]。
+     *   - 來源相同但場地有待交付的失效：沒有封包的 [ObserverResultSendOutcome.Deferred]。
+     *   - 其他：[dispatch] 的結果。
      */
     private inline fun send(
         venueId: Uuid,

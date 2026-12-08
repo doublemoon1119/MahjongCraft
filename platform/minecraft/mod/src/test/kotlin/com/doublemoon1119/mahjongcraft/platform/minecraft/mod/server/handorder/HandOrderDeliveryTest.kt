@@ -657,7 +657,7 @@ class HandOrderDeliveryTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 依收件玩家與送出順序模擬失敗；其他封包記下玩家、頻道與文字內容。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

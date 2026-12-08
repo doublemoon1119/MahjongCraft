@@ -54,7 +54,7 @@ class ObserverViewReplicationService(
     /** 記錄同步失敗。 */
     private val logger = mahjongCraftLogger(ObserverViewReplicationService::class)
 
-    /** 連線成為目前連線之前讀到的終局水位，以玩家索引，登記帳本後移除。 */
+    /** 連線成為目前連線之前讀到的終局水位，以玩家索引。在連線通知中取出並移除，供登記帳本使用。 */
     private val connectingWatermarks = mutableMapOf<Uuid, Long>()
 
     /** 是否已有一次 tick 觸發的同步尚未結束。 */

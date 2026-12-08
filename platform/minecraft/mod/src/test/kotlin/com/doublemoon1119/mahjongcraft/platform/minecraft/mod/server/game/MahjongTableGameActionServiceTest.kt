@@ -565,7 +565,7 @@ class MahjongTableGameActionServiceTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 記下收件玩家、頻道與從封包內容讀出的文字。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

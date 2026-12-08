@@ -301,7 +301,7 @@ class AuthoritativeStateStore(
      * 取出待處理的終局事實：每個場地只取序號最小的一筆，場地輪流，取到的場地排到最後，前面的場地一直沒有確認也不會讓後面的
      * 場地取不到。不會移除事實。
      *
-     * @param limit 最多幾筆。
+     * @param limit 最多取幾個場地，每個場地一筆。必須大於 0。
      * @return 事實。
      */
     fun pendingMatchResultFacts(limit: Int): List<MatchResultFact> = matchResultInbox.pending(limit)
@@ -521,8 +521,16 @@ class AuthoritativeStateStore(
     /**
      * 採用實際變更並依序通知。狀態沒有改變時什麼都不做。
      *
-     * 依序：擷取終局事實的資料、採用新狀態、登記終局事實、交給 [receiptSink] 每個對局改變的場地的回執、標記待保存、執行
-     * [afterAdopted]、通知持久化 adapter。每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
+     * 在交易鎖內依序：
+     * 1. 擷取終局事實的資料。
+     * 2. 採用新狀態。
+     * 3. 登記終局事實。
+     * 4. 交給 [receiptSink] 每個對局改變的場地的回執。
+     * 5. 標記待保存。
+     * 6. 執行 [afterAdopted]。
+     * 7. 通知持久化 adapter。
+     *
+     * 每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
      *
      * @param nextState 完成交易的不可變快照。
      * @param failures 收集提交後的嚴重錯誤。
@@ -578,8 +586,8 @@ class AuthoritativeStateStore(
     }
 
     /**
-     * 找出這次提交第一次帶有終局結果的場次（不在 [matchResultsSeen] 中），在採用之前擷取每一筆的資料。擷取丟錯時依
-     * [notifyCommitCallback] 隔離，資料為 null。
+     * 找出這次提交第一次帶有終局結果的場次（不在 [matchResultsSeen] 中），在採用之前擷取每一筆的資料。擷取丟錯時資料為 null，
+     * 失敗依 [notifyCommitCallback] 處理：可以隔離的回報，其他依提交後失敗的規則延後丟出。
      *
      * @param sink 這次提交使用的接收者。
      * @param next 即將採用的狀態。
@@ -881,7 +889,7 @@ class AuthoritativeStateStore(
      *   沒有開局事實的新場次一律為 [HistoryRecordingDecision.EXCLUDED_NO_OPENING]，不從中途建立歷史。
      * - 協程情境中有 [CommitReceiptSink] 時，新狀態採用、登記終局事實之後，把每個對局改變的場地的回執交給它，再做其他通知。
      * - 採用之前擷取終局事實的資料，見 [setMatchResultFactSink]。
-     * - 提交後在鎖內依序：登記終局事實、回執、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
+     * - 提交後在鎖內依序：登記終局事實、回執、標記待保存、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
      *   [CommittedFactsListener.onCommitted]、以採用的狀態取得 [AuthoritativeStateUpdate.afterReleased] 的動作。
      * - 鎖釋放後依序：[CommittedFactsListener.onReleased]、[AuthoritativeStateUpdate.afterReleased] 的動作、
      *   [MatchResultFactSink.available]。這些通知不受呼叫端取消影響。

@@ -24,7 +24,6 @@ object ForgePacketTransport : PacketTransport {
         player.connection.send(packet.native as ClientboundCustomPayloadPacket)
     }
 
-    /** 對方忽略不認得的頻道，所以一律可以送。 */
     override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
 
     override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {

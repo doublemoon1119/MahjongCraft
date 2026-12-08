@@ -418,7 +418,7 @@ class ObserverCatchUpCostTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 記下收件玩家、頻道、讀出的文字與讀取前的位元組數。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

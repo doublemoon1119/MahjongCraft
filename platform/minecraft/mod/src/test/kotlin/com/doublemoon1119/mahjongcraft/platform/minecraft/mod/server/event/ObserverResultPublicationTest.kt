@@ -110,7 +110,7 @@ class ObserverResultPublicationTest {
         assertEquals(listOf("round 0"), fixture.sender.sent)
     }
 
-    /** 終局事實取用時收下並記下名稱描述，下一刻送出一次，之後確認離開收件匣。 */
+    /** 取用時收下終局事實、記下名稱描述並確認，事實離開收件匣；之後的交付只送出一次。 */
     @Test
     fun `a match result fact is taken and sent once`() = runTest {
         val fixture = fixture()
@@ -214,6 +214,7 @@ class ObserverResultPublicationTest {
     /**
      * 建立已登記真人連線、場地上有對局的測試環境。
      *
+     * @param names 建立與保存結果名稱描述的元件。
      * @return 測試環境。
      */
     private suspend fun fixture(names: ResultNameDescriptors = ResultNameDescriptors { null }): Fixture {

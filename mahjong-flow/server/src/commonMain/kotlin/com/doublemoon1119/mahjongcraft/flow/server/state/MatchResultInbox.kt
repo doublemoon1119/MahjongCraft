@@ -49,7 +49,7 @@ internal class MatchResultInbox {
     /**
      * 依輪流順序取出最前面幾個場地各自最前面的一筆，取到的場地排到最後。不會移除事實。
      *
-     * @param limit 最多幾筆。
+     * @param limit 最多取幾個場地，每個場地一筆。必須大於 0。
      * @return 事實，依取用順序排列。
      */
     fun pending(limit: Int): List<MatchResultFact> {

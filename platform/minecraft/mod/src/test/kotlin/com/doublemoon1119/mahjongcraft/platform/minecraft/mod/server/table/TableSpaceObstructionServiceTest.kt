@@ -331,7 +331,7 @@ class TableSpaceObstructionServiceTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 解碼擺牌層標示封包並記下收件玩家與內容；對指定玩家或桌子模擬排入失敗。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

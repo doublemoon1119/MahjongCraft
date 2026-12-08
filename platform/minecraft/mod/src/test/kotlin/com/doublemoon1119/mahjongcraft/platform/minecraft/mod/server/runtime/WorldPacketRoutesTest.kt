@@ -548,7 +548,7 @@ class WorldPacketRoutesTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 這個測試替身不支援送出伺服器封包，呼叫時立即丟錯。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

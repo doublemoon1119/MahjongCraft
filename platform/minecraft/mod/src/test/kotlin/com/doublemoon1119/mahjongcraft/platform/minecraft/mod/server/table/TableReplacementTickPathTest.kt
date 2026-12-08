@@ -549,7 +549,7 @@ class TableReplacementTickPathTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 解碼桌況與擺牌層標示封包，依測試設定模擬排入失敗，並記下收到的內容。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

@@ -150,7 +150,7 @@ class GameRepositoryImplConcludingTest {
         assertNull(write.credential)
     }
 
-    /** 寫入採用時，鎖釋放後的動作收到實際採用的對局（決策修訂已指定）與結果；沒有改變的寫入不取得動作。 */
+    /** 寫入採用時，以實際採用的對局（決策修訂已指定）與交易結果取得鎖釋放後的動作；沒有改變的寫入不取得動作。 */
     @Test
     fun `after released receives the adopted game`() = runTest {
         val game = load(inRound())

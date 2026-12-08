@@ -92,7 +92,7 @@ class ObserverResultDeliveryTest {
         assertEquals(listOf<Sent>(Sent.Round(connection, game.matchId, 1), Sent.Round(connection, game.matchId, 2)), fixture.sender.sent)
     }
 
-    /** 只送給結果的受眾：不在對局中的玩家收不到。 */
+    /** 局結算與終局只送給各自受眾中的連線。 */
     @Test
     fun `results only reach their own audience`() = runTest {
         val fixture = Fixture()
@@ -165,7 +165,7 @@ class ObserverResultDeliveryTest {
         assertEquals(listOf<Sent>(Sent.Match(guest, game.matchId)), fixture.sender.sent)
     }
 
-    /** 較早一場的終局還在收件匣時，較晚一場的局結算等它；收下後不必再揭曉，下一刻依序送出。 */
+    /** 較早一場的終局事實還沒確認時，較晚一場的局結算等它；收下並確認後不必再揭曉，下一刻依序送出。 */
     @Test
     fun `a later match waits for an earlier pending final and resumes after admission`() = runTest {
         val fixture = Fixture()
@@ -801,7 +801,7 @@ class ObserverResultDeliveryTest {
         /**
          * 以目前權威狀態揭曉一筆局結算。
          *
-         * @param result 局結算內容。
+         * @param result 局結算內容。省略時為包含該場所有玩家排行的局結算。
          * @return 同一場內的揭曉順序。
          */
         fun reveal(result: RoundResult? = null): Int? {
@@ -828,7 +828,7 @@ class ObserverResultDeliveryTest {
         }
 
         /**
-         * 取用收件匣中所有待取用的終局事實：收下並確認。
+         * 取用一批終局事實，最多 [DRAIN_LIMIT] 筆、每個場地至多一筆，逐筆收下並確認。
          *
          * @return 取用的筆數。
          */

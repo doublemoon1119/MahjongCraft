@@ -5,7 +5,8 @@ import kotlin.uuid.Uuid
 /** 接收 [ObserverResultDelivery] 的事件。由平台實作，在平台主執行緒呼叫，不掛起。 */
 interface ObserverResultDeliveryListener {
     /**
-     * 一場的結果已不再保留，例如所有連線都已處理完、場地消失或讀檔。平台可以一併清掉這一場的附屬資料，例如名稱描述。
+     * 一場的結果已不再保留：舊場次的移除條件成立、場地消失，或載入代數改變而清掉結果。平台可以一併清掉這一場的附屬資料，
+     * 例如名稱描述。
      *
      * @param venueId 場地。
      * @param loadGeneration 結果所屬的載入代數。

@@ -506,7 +506,7 @@ class ObserverViewPacketSenderTest {
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
         /**
-         * 處理送給玩家的一個封包。
+         * 依測試設定模擬送出失敗，並記下成功處理的收件玩家與頻道。
          *
          * @param player 收件玩家。
          * @param channelId 頻道識別碼。

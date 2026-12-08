@@ -43,20 +43,21 @@ import kotlin.uuid.Uuid
  * - 名稱描述與局結算身分是前段，最後一個封包是正文。
  *
  * 一筆結果的封包在送出任何一個之前，先全部編碼並以 [PacketTransport.prepare] 建立，再在同一次 [TableStateDelivery.sendRecorded]
- * 內依序 [PacketTransport.dispatch] 到原連線：以結果揭曉或終局事實登記時的來源確認，收件連線記入移除通知。
+ * 內依序 [PacketTransport.dispatch] 到原連線：以排定局結算時或終局事實登記時捕捉的來源確認，收件連線記入移除通知。
  *
  * 各種情況的回傳：
  * - 場地來源已換成別的、或正文超過線路上限：這一筆永遠送不出，回傳 [ObserverResultSendOutcome.Skipped]。
  * - 預算不夠排出這一筆的全部封包：一個都不送，回傳 [ObserverResultSendOutcome.BudgetShort]，封包數足夠時重試。
- * - 玩家暫時不在伺服器上、編碼或建立封包失敗、或排入時來源暫時無效（例如正在移除）：回傳 [ObserverResultSendOutcome.Deferred]，之後重試。
+ * - 玩家暫時不在伺服器上、編碼或建立封包時發生可以隔離的失敗、或排入時來源暫時無效（例如正在移除）：回傳
+ *   [ObserverResultSendOutcome.Deferred]，之後重試。
  * - 任一頻道對方不能收：一個都不送，回傳 [ObserverResultSendOutcome.Sent]，封包數為 0，與對方沒有安裝本 mod 相同。
- * - 前段送出時丟錯：不送正文，回傳 [ObserverResultSendOutcome.Deferred]，之後重試；重送前段只會覆寫客戶端以鍵保存的資料。
- * - 正文送出時丟錯：無法判斷是否已排入，記錄錯誤後回傳 [ObserverResultSendOutcome.Sent]，不重送，避免聊天出現兩次。
- * - 名稱描述超過上限：不送描述，結果照送，客戶端改用目前的名稱解析；之後的結果也不再送這一場的描述。
+ * - 前段送出時發生可以隔離的失敗：不送正文，回傳 [ObserverResultSendOutcome.Deferred]，之後重試；重送前段只會覆寫客戶端以鍵保存的資料。
+ * - 正文送出時發生可以隔離的失敗：無法判斷是否已排入，記錄錯誤後回傳 [ObserverResultSendOutcome.Sent]，不重送，避免聊天出現兩次。
+ * - 名稱描述超過上限：不送描述，結果照送，客戶端改用目前的名稱解析；這一場還在連線的名稱記號中時，之後的結果不再嘗試編碼它。
  * - 沒有這一場的名稱描述：結果照送，客戶端改用目前的名稱解析。
  *
  * 回傳的封包數是呼叫過 [PacketTransport.dispatch] 的次數，包括丟錯的那一次。來源、玩家與最少封包數都確認過之後才編碼正文。
- * 名稱記號維護與所有記錄丟出可以隔離的失敗時忽略，不改變回傳的結果。
+ * 名稱記號維護與所有記錄丟出可以隔離的失敗時忽略，不改變回傳的結果。不能隔離的失敗一律原樣往外丟。
  *
  * @property serverHolder 目前伺服器。
  * @property tableStateDelivery 桌子來源的有效性與收件連線記錄。
@@ -139,7 +140,7 @@ class ObserverResultPacketSender(
      *
      * @param connection 收件連線。
      * @param venueId 結果所屬的場地。
-     * @param source 結果揭曉或終局事實登記時捕捉的來源。
+     * @param source 排定局結算時或終局事實登記時捕捉的來源。
      * @param match 結果所屬的場次身分。
      * @param packetBudget 最多可以排出的封包數。
      * @param resultPackets 結果本身的封包數。
@@ -188,9 +189,8 @@ class ObserverResultPacketSender(
         if (!recorded) return if (tableStateDelivery.hasSameSource(ticket)) ObserverResultSendOutcome.Deferred(packets = 0) else ObserverResultSendOutcome.Skipped
         val bodyReached = dispatched == prepared.size
         val outcome = if (bodyReached) ObserverResultSendOutcome.Sent(dispatched) else ObserverResultSendOutcome.Deferred(dispatched)
-        // 結果已決定；之後的維護丟錯也不改變它，避免已排入的正文被重送。
         quietly {
-            // 描述超過上限時同樣記下，之後的結果不再重新編碼。
+            // 描述超過上限時同樣記下，記號還在時不再重新編碼。
             val namesDelivered = descriptor != null && (!hasNamesPacket || dispatched > 1 || failure == null)
             if (namesDelivered) rememberNames(minecraftConnection, match)
             failure?.let { logDispatchFailure(venueId = venueId, match = match, body = bodyReached, failure = it) }
@@ -215,7 +215,7 @@ class ObserverResultPacketSender(
     }
 
     /**
-     * 執行不影響回傳結果的維護或記錄。可以隔離的失敗忽略，不能隔離的往外丟。
+     * 執行維護或記錄。可以隔離的失敗略過，不能隔離的原樣往外丟。
      *
      * @param block 維護或記錄。
      */
@@ -228,7 +228,7 @@ class ObserverResultPacketSender(
     }
 
     /**
-     * 記下連線已收過這一場的名稱描述，每條連線只保留最近 [ResultNameDescriptors.CAPACITY] 場。
+     * 記下連線已處理這一場的名稱描述，包括因超過上限而沒送的描述。每條連線只保留最近加入的 [ResultNameDescriptors.CAPACITY] 場。
      *
      * @param connection 收件連線。
      * @param match 場次身分。

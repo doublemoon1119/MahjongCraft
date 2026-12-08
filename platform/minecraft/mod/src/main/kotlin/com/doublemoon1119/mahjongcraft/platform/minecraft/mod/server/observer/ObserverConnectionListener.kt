@@ -5,7 +5,7 @@ import kotlin.uuid.Uuid
 /** 玩家目前連線的變化。所有方法都在伺服器主執行緒呼叫，不掛起。 */
 interface ObserverConnectionListener {
     /**
-     * 玩家的新連線即將成為目前的連線。在取代之前的連線之前呼叫，之後一定接著呼叫 [connected]。
+     * 玩家的新連線即將成為目前的連線。在寫入新連線之前呼叫；登記完成後呼叫 [connected]。
      *
      * @param observerId 玩家。
      */

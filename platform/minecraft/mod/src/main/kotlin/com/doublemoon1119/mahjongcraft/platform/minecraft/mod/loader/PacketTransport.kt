@@ -33,7 +33,7 @@ interface PacketTransport {
     fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket
 
     /**
-     * 把以 [prepare] 建立的封包排入玩家的連線。丟錯時無法判斷封包是否已排入。
+     * 把以 [prepare] 建立的封包交給傳輸層送給玩家。丟錯時呼叫端不能假定封包沒有排入。
      *
      * @param player 收到封包的玩家。
      * @param packet 以 [prepare] 建立的封包。

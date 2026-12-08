@@ -84,6 +84,7 @@ class ObserverResultPacketSenderTest {
         ModPackets.install(transport)
     }
 
+    /** 第二個封包建立失敗時這次一個都不送；重試時每個封包各送一次。 */
     @Test
     fun `a failed prepare after an earlier one succeeded sends nothing and the retry sends each packet once`() {
         val (connection, ticket) = setUp()
@@ -97,6 +98,7 @@ class ObserverResultPacketSenderTest {
         assertEquals(listOf(identityChannel, roundChannel), transport.dispatched)
     }
 
+    /** 建立封包之前的步驟發生可以隔離的失敗時延後，這次不送封包。 */
     @Test
     fun `a failure while building the packets sends nothing and is retried`() {
         val (connection, ticket) = setUp()
@@ -107,6 +109,7 @@ class ObserverResultPacketSenderTest {
         assertEquals(ObserverResultSendOutcome.Sent(packets = 2), sendRound(connection, ticket))
     }
 
+    /** 名稱描述送出失敗時計入一次嘗試並停在正文之前；重試時補送描述，正文只送一次。 */
     @Test
     fun `a failed names packet is counted, holds the body and is sent again on retry`() {
         val (connection, ticket) = setUp()
@@ -119,6 +122,7 @@ class ObserverResultPacketSenderTest {
         assertEquals(1, transport.chatMessages)
     }
 
+    /** 局結算身分送出失敗時，這次不送正文。 */
     @Test
     fun `a failed round identity holds the body`() {
         val (connection, ticket) = setUp()
@@ -129,6 +133,7 @@ class ObserverResultPacketSenderTest {
         assertEquals(0, transport.chatMessages)
     }
 
+    /** 正文在原生送出之後丟錯仍算處理完；同一場之後的結果不再送名稱描述。 */
     @Test
     fun `a body that fails after the native send is reported sent and its names are not sent again`() {
         val (connection, ticket) = setUp()
@@ -140,6 +145,7 @@ class ObserverResultPacketSenderTest {
         assertEquals(listOf(namesChannel, identityChannel, roundChannel, matchChannel), transport.dispatched)
     }
 
+    /** 任一需要的頻道不能收時，這筆結果的封包不建立也不送。 */
     @Test
     fun `an unavailable channel sends nothing of the result`() {
         val (connection, ticket) = setUp()
@@ -150,6 +156,7 @@ class ObserverResultPacketSenderTest {
         assertTrue(transport.dispatched.isEmpty())
     }
 
+    /** 封包數不夠送出名稱描述與局結算時一個都不送；足夠時送出三個封包。 */
     @Test
     fun `a result short of packets sends nothing`() {
         val (connection, ticket) = setUp()
@@ -160,6 +167,7 @@ class ObserverResultPacketSenderTest {
         assertEquals(ObserverResultSendOutcome.Sent(packets = 3), sendRound(connection, ticket, packetBudget = 3))
     }
 
+    /** 來源正在移除時延後；來源換成別的之後越過。 */
     @Test
     fun `a source being removed defers and a replaced source skips`() {
         val (connection, ticket) = setUp()
@@ -172,6 +180,7 @@ class ObserverResultPacketSenderTest {
         assertTrue(transport.dispatched.isEmpty())
     }
 
+    /** 建立封包時不能隔離的失敗原樣往外丟。 */
     @Test
     fun `a failure that cannot be isolated propagates`() {
         val (connection, ticket) = setUp()
@@ -195,7 +204,11 @@ class ObserverResultPacketSenderTest {
     /** 終局結果頻道。 */
     private val matchChannel get() = MahjongChannels.matchResult.channelId
 
-    /** 建立測試桌與玩家目前的連線。 */
+    /**
+     * 建立測試桌與玩家目前的連線。
+     *
+     * @return 已登記的玩家連線與測試桌的來源。
+     */
     private fun setUp(): Pair<MinecraftObserverConnection, TableStateTicket> {
         val entry = environment.addTable(tableId)
         val player = WorldRuntimeTestSupport.player(playerId, server)
@@ -203,7 +216,14 @@ class ObserverResultPacketSenderTest {
         return connection to checkNotNull(delivery.ticketFor(entry))
     }
 
-    /** 送出一筆局結算。 */
+    /**
+     * 送出一筆局結算。
+     *
+     * @param connection 收件連線。
+     * @param ticket 測試桌的來源。
+     * @param packetBudget 這次最多可以排出的封包數。
+     * @return 送出的結果。
+     */
     private fun sendRound(connection: MinecraftObserverConnection, ticket: TableStateTicket, packetBudget: Int = BUDGET): ObserverResultSendOutcome = sender.sendRoundResult(
         connection = connection,
         venueId = tableId,
@@ -233,7 +253,13 @@ class ObserverResultPacketSenderTest {
         packetBudget = packetBudget,
     )
 
-    /** 送出這一場的終局結果。 */
+    /**
+     * 送出這一場的終局結果。
+     *
+     * @param connection 收件連線。
+     * @param ticket 測試桌的來源。
+     * @return 送出的結果。
+     */
     private fun sendFinal(connection: MinecraftObserverConnection, ticket: TableStateTicket): ObserverResultSendOutcome = sender.sendMatchResult(
         connection = connection,
         venueId = tableId,
@@ -254,7 +280,7 @@ class ObserverResultPacketSenderTest {
         /** 客戶端會顯示成聊天訊息的正文數。 */
         var chatMessages = 0
 
-        /** 從這次測試開始算第幾次建立丟錯，只丟一次。 */
+        /** 要丟錯的建立次序，從 0 起算；丟過一次就清除。 */
         var failPrepareAt: Int? = null
 
         /** 從這次測試開始算的建立次數。 */
@@ -263,7 +289,7 @@ class ObserverResultPacketSenderTest {
         /** 下一次判斷頻道時丟錯，模擬建立封包之前的步驟失敗。 */
         var failAvailability = false
 
-        /** 下一次建立丟出不能隔離的錯誤。 */
+        /** 為 true 時每次建立都丟出不能隔離的錯誤。 */
         var fatalPrepare = false
 
         /** 下一次送出時在原生送出之後丟錯的頻道，各一次。 */

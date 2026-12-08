@@ -233,7 +233,6 @@ class AuthoritativeStateStoreMatchResultFactTest {
         store.replaceGame(earlier.id) { it.copy(matchResult = earlierResult) }
         assertEquals(1L, store.matchResultWatermark())
 
-        // 讀檔後，讀到的已結束對局同樣不再登記。
         store.load(store.snapshot())
         store.replaceGame(game.id) { it.copy(matchResult = null) }
         store.replaceGame(game.id) { it.copy(matchResult = ended.matchResult) }
