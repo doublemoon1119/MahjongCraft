@@ -27,19 +27,27 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstru
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
+import net.minecraft.world.phys.shapes.CollisionContext
 import org.koin.core.context.GlobalContext
+import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -107,12 +115,19 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
         if (!context.check("Holding a one-block table", context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
         val below = TABLE.below()
-        client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        if (!context.check("Placed the table to replace", context.waitUntil(SYNC_TIMEOUT) { isTableAt(context) })) return null
+        val placement = client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
+        var registered: Uuid? = null
+        val placed = context.waitUntil(SYNC_TIMEOUT) {
+            isTableAt(context) && context.onServer { server -> registeredTableId(server) }.also { registered = it } != null
+        }
+        if (!checkWithTable(context, "The server places and registers the table to replace", placed, "local placement $placement, table $registered")) return null
+        val tableId = checkNotNull(registered)
         if (!context.clearInventory()) return null
-        rightClickTable(context)
-        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen })) return null
-        val tableId = checkNotNull(client.screen as? RoomScreen).tableId
+        client.setScreen(null)
+        val use = rightClickTable(context)
+        val opened = context.waitUntil(SYNC_TIMEOUT) { (client.screen as? RoomScreen)?.tableId == tableId }
+        val screenDetail = "expected $tableId, local use $use, screen ${screenTableId(client.screen)}"
+        if (!checkWithTable(context, "Right-clicking the table opens its room screen", opened, screenDetail)) return null
         client.setScreen(null)
         val koin = GlobalContext.get()
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Create(tableId.toString()))
@@ -456,13 +471,97 @@ internal object AutotestTableReplacementStep : AutotestStep {
     }
 
     /** 以本機玩家的視角右鍵桌子的控制方塊。 */
-    private fun rightClickTable(context: AutotestContext) {
+    private fun rightClickTable(context: AutotestContext): InteractionResult? {
         val client = context.client
-        client.gameMode?.useItemOn(checkNotNull(client.player), InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
+        return client.gameMode?.useItemOn(checkNotNull(client.player), InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
     }
 
     /** 客戶端在 [TABLE] 看到這個步驟的麻將桌時為 true。 */
     private fun isTableAt(context: AutotestContext): Boolean = BuiltInRegistries.BLOCK.getKey(checkNotNull(context.client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM
+
+    /**
+     * 伺服器在 [TABLE] 的麻將桌已登記在這個位置時的桌子 ID。
+     *
+     * @param server 伺服器。
+     * @return 桌子 ID；那裡沒有麻將桌，或它的位置登記不在主世界的 [TABLE] 時為 null。
+     */
+    private fun registeredTableId(server: MinecraftServer): Uuid? {
+        val tableId = (server.overworld().getBlockEntity(TABLE) as? MahjongTableController)?.mahjongTableState?.tableId ?: return null
+        val location = AutotestWorldServices.services(server).tableLocationRegistry.get(tableId)?.location ?: return null
+        val atTable = location.dimensionId == server.overworld().dimension().location().toString() &&
+            location.x == TABLE.x &&
+            location.y == TABLE.y &&
+            location.z == TABLE.z
+        return tableId.takeIf { atTable }
+    }
+
+    /**
+     * 記錄一項跟 [TABLE] 這一格有關的檢查，沒通過時在細節加上 [describeTable] 的描述。
+     *
+     * @param context 自動測試的環境。
+     * @param name 檢查內容。
+     * @param passed 是否通過。
+     * @param detail 不論是否通過都記下的細節。
+     * @return [passed]。
+     */
+    private suspend fun checkWithTable(context: AutotestContext, name: String, passed: Boolean, detail: String): Boolean = context.check(name, passed, if (passed) detail else "$detail; ${describeTable(context)}")
+
+    /**
+     * 描述 [TABLE] 這一格與本機玩家在客戶端和伺服器上的樣子，給沒通過的檢查當細節。
+     *
+     * - 客戶端：遊戲時間、這一格的方塊、玩家位置與主手物品。
+     * - 伺服器：遊戲時間、這一格與它下面一格的方塊、有沒有實體擋住麻將桌放進這一格、桌子 ID 與位置登記、
+     *   與這一格重疊的實體（種類與範圍，是讀取當下的樣子）、玩家位置、主手物品、遊戲模式，以及能否在這一格操作。
+     * - 伺服器上這一格的區塊沒有載入時只記下這件事，不讀取格子內容，避免讀取本身載入區塊。
+     * - 伺服器那一半在時限內讀不到或讀取時丟錯時，改記讀不到的原因，客戶端那一半照常記下。
+     *
+     * @param context 自動測試的環境。
+     * @return 一行描述。
+     */
+    private suspend fun describeTable(context: AutotestContext): String {
+        val client = context.client
+        val clientPlayer = client.player
+        val clientPart = "client time ${client.level?.gameTime}, block ${client.level?.let { blockId(it.getBlockState(TABLE)) }}, " +
+            "player ${clientPlayer?.position()}, holding ${clientPlayer?.mainHandItem}"
+        val serverPart = try {
+            withTimeoutOrNull(SYNC_TIMEOUT) { context.onServer { server -> describeServerTable(server, clientPlayer?.uuid) } } ?: "server state not read within $SYNC_TIMEOUT"
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            "server state unavailable: $cause"
+        }
+        return "$clientPart; $serverPart"
+    }
+
+    /**
+     * [describeTable] 的伺服器那一半，在伺服器執行緒上讀取。
+     *
+     * @param server 伺服器。
+     * @param playerId 本機玩家；沒有時為 null。
+     * @return 一行描述。
+     */
+    private fun describeServerTable(server: MinecraftServer, playerId: UUID?): String {
+        val level = server.overworld()
+        if (!level.isLoaded(TABLE)) return "server time ${level.gameTime}, the chunk of the cell is not loaded"
+        val tableId = (level.getBlockEntity(TABLE) as? MahjongTableController)?.mahjongTableState?.tableId
+        val location = tableId?.let { AutotestWorldServices.services(server).tableLocationRegistry.get(it) }
+        val tableBlock = BuiltInRegistries.BLOCK.firstOrNull { blockId(it.defaultBlockState()) == TABLE_ITEM }
+        val unobstructed = tableBlock?.let { level.isUnobstructed(it.defaultBlockState(), TABLE, CollisionContext.empty()) }
+        val entities = level.getEntities(null as Entity?, AABB(TABLE)).map { "${EntityType.getKey(it.type)} ${it.boundingBox}" }
+        val player = playerId?.let { server.playerList.getPlayer(it) }
+        val playerPart = player?.let {
+            "player ${it.position()}, holding ${it.mainHandItem}, mode ${it.gameMode.gameModeForPlayer}, may interact ${level.mayInteract(it, TABLE)}"
+        } ?: "player missing"
+        return "server time ${level.gameTime}, block ${level.getBlockState(TABLE)}, " +
+            "below ${level.getBlockState(TABLE.below())}, no entity blocks a table $unobstructed, table $tableId, location $location, " +
+            "entities in the cell $entities, $playerPart"
+    }
+
+    /** 方塊狀態的方塊 ID。 */
+    private fun blockId(state: BlockState): String = BuiltInRegistries.BLOCK.getKey(state.block).toString()
+
+    /** 房間畫面所屬的桌子 ID；不是房間畫面時記下畫面本身。 */
+    private fun screenTableId(screen: Screen?): String = (screen as? RoomScreen)?.let { "room ${it.tableId}" } ?: screen.toString()
 
     /** 客戶端的決策計時。 */
     private fun timers(): ClientDecisionTimerStateStore = GlobalContext.get().get()
