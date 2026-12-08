@@ -35,11 +35,12 @@ import kotlin.uuid.Uuid
  * - 局結算排出兩個封包：先 [MahjongChannels.roundResultIdentity]，緊接著 [MahjongChannels.roundResult] 的正文。
  * - 終局結果排出 [MahjongChannels.matchResult]。
  * - 連線還沒收過這一場的名稱描述時，在結果之前先排出 [MahjongChannels.resultNames]，計入封包數。
- * - 同一筆的封包在同一次 [TableStateDelivery.sendRecorded] 內依序排入原連線，以結果揭曉或公告時的來源確認，收件連線記入移除通知。
+ * - 同一筆的封包在同一次 [TableStateDelivery.sendRecorded] 內依序排入原連線，以結果揭曉或終局事實登記時的來源確認，收件連線記入移除通知。
  *
  * 各種情況的回傳：
  * - 場地來源已換成別的、或正文超過線路上限：這一筆永遠送不出，回傳 [ObserverResultSendOutcome.Skipped]。
- * - 玩家暫時不在伺服器上、預算不夠排出這一筆的全部封包、或排入時來源剛好失效：回傳 [ObserverResultSendOutcome.Deferred]，之後重試。
+ * - 預算不夠排出這一筆的全部封包：回傳 [ObserverResultSendOutcome.BudgetShort]，封包數足夠時重試。
+ * - 玩家暫時不在伺服器上、或排入時來源剛好失效：回傳 [ObserverResultSendOutcome.Deferred]，之後重試。
  * - 名稱描述超過上限：不送描述，結果照送，客戶端改用目前的名稱解析；之後的結果也不再送這一場的描述。
  * - 沒有這一場的名稱描述：結果照送，客戶端改用目前的名稱解析。
  *
@@ -75,6 +76,8 @@ class ObserverResultPacketSender(
     fun clear() {
         sentNames.clear()
     }
+
+    override fun hasSameSource(source: ObserverVenueSource): Boolean = tableStateDelivery.hasSameSource(source as TableStateTicket)
 
     override fun sendRoundResult(
         connection: ObserverConnection,
@@ -123,7 +126,7 @@ class ObserverResultPacketSender(
      *
      * @param connection 收件連線。
      * @param venueId 結果所屬的場地。
-     * @param source 結果揭曉或公告時捕捉的來源。
+     * @param source 結果揭曉或終局事實登記時捕捉的來源。
      * @param match 結果所屬的場次身分。
      * @param packetBudget 最多可以排出的封包數。
      * @param resultPackets 結果本身的封包數。
@@ -142,18 +145,18 @@ class ObserverResultPacketSender(
         val ticket = source as TableStateTicket
         if (!tableStateDelivery.hasSameSource(ticket)) return ObserverResultSendOutcome.Skipped
         val minecraftConnection = connection as MinecraftObserverConnection
-        val player = serverHolder.current()?.let(minecraftConnection::currentPlayer) ?: return ObserverResultSendOutcome.Deferred
-        if (resultPackets > packetBudget) return ObserverResultSendOutcome.Deferred
+        val player = serverHolder.current()?.let(minecraftConnection::currentPlayer) ?: return ObserverResultSendOutcome.Deferred(packets = 0)
+        if (resultPackets > packetBudget) return ObserverResultSendOutcome.BudgetShort
         val queue = encode() ?: return ObserverResultSendOutcome.Skipped
         val descriptor = if (sentNames[minecraftConnection]?.contains(match) == true) null else names.find(venueId, match)
         val namesPayload = descriptor?.let { MahjongChannels.resultNames.encode(json, match, it) }
         val packetCount = resultPackets + if (namesPayload != null) 1 else 0
-        if (packetCount > packetBudget) return ObserverResultSendOutcome.Deferred
+        if (packetCount > packetBudget) return ObserverResultSendOutcome.BudgetShort
         val sent = tableStateDelivery.sendRecorded(ticket, minecraftConnection) {
             namesPayload?.let { MahjongChannels.resultNames.send(player, it) }
             queue(player)
         }
-        if (!sent) return ObserverResultSendOutcome.Deferred
+        if (!sent) return ObserverResultSendOutcome.Deferred(packets = 0)
         // 描述超過上限時同樣記下，之後的結果不再重新編碼。
         if (descriptor != null) {
             val keys = sentNames.getOrPut(minecraftConnection) { LinkedHashSet() }

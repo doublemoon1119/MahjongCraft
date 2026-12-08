@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPu
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
@@ -122,7 +121,6 @@ class RuleOutcomeAchievementIntegrationTest {
             moduleRegistry = modules,
             handSortPreferenceStore = HandSortPreferenceStore(),
             presentationPublisher = FakeGamePresentationPublisher(),
-            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = emptyRuleDecisionResolverRegistry(),
             abortGameHandler = GameAbortHandler { _, _, _ -> false },

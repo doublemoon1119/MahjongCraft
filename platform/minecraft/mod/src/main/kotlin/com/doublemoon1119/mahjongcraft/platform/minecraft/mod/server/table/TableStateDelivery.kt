@@ -111,6 +111,21 @@ class TableStateDelivery(
         return ticket.takeIf(::isCurrent)
     }
 
+    /** 目前的伺服器工作階段。沒有時為 null。任何執行緒都可讀取。 */
+    val sessionId: Uuid? get() = environment.sessionId
+
+    /**
+     * 取得桌子目前的來源，不看移除標記，所以移除中的桌子也有來源。只讀目前的工作階段與位置條目，可在任何執行緒呼叫。
+     *
+     * @param tableId 桌子。
+     * @return 來源票據。沒有工作階段或沒有位置條目時為 null。
+     */
+    fun identify(tableId: Uuid): TableStateTicket? {
+        val sessionId = environment.sessionId ?: return null
+        val entry = environment.locationEntry(tableId) ?: return null
+        return TableStateTicket(tableId, sessionId, entry)
+    }
+
     /**
      * 為已保存的位置條目建立目前工作階段的票據，不確認條目仍有效。用在內容產生時只保存了位置條目的通道，例如桌面阻擋標示；
      * 這些通道在工作階段結束時忘記保存的條目。

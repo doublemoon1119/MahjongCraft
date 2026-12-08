@@ -3,14 +3,18 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverResultPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import kotlinx.coroutines.launch
+import kotlin.uuid.Uuid
 
 /**
  * 在伺服器工作階段期間驅動 [ObserverViewReplicator]。
@@ -26,7 +30,9 @@ import kotlinx.coroutines.launch
  * @property connections 玩家目前的連線。
  * @property holders 剛直接操作過麻將桌的玩家。
  * @property delivery 記錄式送出的收件記錄與移除標記。登記它的事件，工作階段結束時一併清除。
- * @property results 局結算與終局結果的交付。連線登記時建立帳本，每次 tick 結束時重試送不完的結果。
+ * @property results 局結算與終局結果的交付。連線登記時以連線成為目前連線之前讀到的終局水位建立帳本，每次 tick 結束時送出結果。
+ * @property store 權威狀態。提供終局水位，工作階段期間把終局事實交給 [publication]。
+ * @property publication 終局事實的擷取與取用。每次 tick 結束、送出結果之前先取用。
  * @property resultSender 結果封包的送出管道，保存各連線已收過的名稱描述。
  * @property resultNames 各場的名稱描述。
  * @property handOrders 本人手牌排列的交付。連線登記時建立交付狀態，每次 tick 結束時回收紀錄並補送落後的連線。
@@ -39,12 +45,17 @@ class ObserverViewReplicationService(
     private val holders: TableInteractionHolders,
     private val delivery: TableStateDelivery,
     private val results: ObserverResultDelivery,
+    private val store: AuthoritativeStateStore,
+    private val publication: ObserverResultPublication,
     private val resultSender: ObserverResultPacketSender,
     private val resultNames: ResultNameDescriptors,
     private val handOrders: HandOrderDelivery,
 ) {
     /** 記錄同步失敗。 */
     private val logger = mahjongCraftLogger(ObserverViewReplicationService::class)
+
+    /** 連線成為目前連線之前讀到的終局水位，以玩家索引，登記帳本後移除。 */
+    private val connectingWatermarks = mutableMapOf<Uuid, Long>()
 
     /** 是否已有一次 tick 觸發的同步尚未結束。 */
     private var tickRoundInProgress = false
@@ -57,7 +68,14 @@ class ObserverViewReplicationService(
     fun registerEvents(events: ServerEvents) {
         connections.addListener(
             listener = object : ObserverConnectionListener {
-                override fun connected(connection: MinecraftObserverConnection) = results.register(connection)
+                override fun connecting(observerId: Uuid) {
+                    connectingWatermarks[observerId] = store.matchResultWatermark()
+                }
+
+                override fun connected(connection: MinecraftObserverConnection) {
+                    val watermark = checkNotNull(connectingWatermarks.remove(connection.observerId)) { "A connection was not prepared" }
+                    results.register(connection, watermark)
+                }
 
                 override fun disconnected(connection: MinecraftObserverConnection) = results.unregister(connection)
             },
@@ -68,6 +86,7 @@ class ObserverViewReplicationService(
         resultSender.registerEvents(events)
         events.onServerTickEnd {
             try {
+                publication.drain()
                 results.tick()
             } catch (failure: Exception) {
                 logger.error("Observer result delivery failed", failure)
@@ -93,15 +112,19 @@ class ObserverViewReplicationService(
         }
     }
 
-    /** 開始同步。協程隨伺服器工作階段的作用域一起結束；一輪失敗時記錄下來，之後的變更照常觸發下一輪。 */
+    /** 開始接收終局事實並開始同步。協程隨伺服器工作階段的作用域一起結束；一輪失敗時記錄下來，之後的變更照常觸發下一輪。 */
     fun startSession() {
+        store.setMatchResultFactSink(publication)
         scope.launch(dispatchers.main) { replicator.run { failure -> logger.error("Observer view replication round failed", failure) } }
     }
 
-    /** 清除同步狀態、結果交付、手牌排列紀錄、連線、點擊記錄、收件記錄與移除標記，讓下一個工作階段從頭同步。 */
+    /** 停止接收終局事實，清除同步狀態、結果交付、手牌排列紀錄、連線、點擊記錄、收件記錄與移除標記，讓下一個工作階段從頭同步。 */
     suspend fun stopSession() {
         replicator.clearAll()
+        store.setMatchResultFactSink(MatchResultFactSink.NONE)
         results.clear()
+        publication.clear()
+        connectingWatermarks.clear()
         resultSender.clear()
         resultNames.clear()
         handOrders.clearAll()

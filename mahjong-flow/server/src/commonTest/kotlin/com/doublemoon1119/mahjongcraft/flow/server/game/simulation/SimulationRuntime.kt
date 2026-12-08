@@ -37,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTime
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -320,7 +319,6 @@ internal class SimulationRuntime(
             moduleRegistry = moduleRegistry,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
-            matchResultAnnouncer = MatchResultAnnouncer.NONE,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             resolverRegistry = ruleDecisionResolverRegistry,
             abortGameHandler = abortHandler,

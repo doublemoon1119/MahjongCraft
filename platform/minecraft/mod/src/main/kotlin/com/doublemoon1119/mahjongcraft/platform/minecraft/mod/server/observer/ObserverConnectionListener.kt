@@ -1,7 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 
+import kotlin.uuid.Uuid
+
 /** 玩家目前連線的變化。所有方法都在伺服器主執行緒呼叫，不掛起。 */
 interface ObserverConnectionListener {
+    /**
+     * 玩家的新連線即將成為目前的連線。在取代之前的連線之前呼叫，之後一定接著呼叫 [connected]。
+     *
+     * @param observerId 玩家。
+     */
+    fun connecting(observerId: Uuid) = Unit
+
     /**
      * 連線已成為玩家目前的連線，取代之前的連線。
      *

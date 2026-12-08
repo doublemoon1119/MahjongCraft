@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
@@ -25,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCom
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
@@ -90,28 +88,12 @@ class AdvanceRoundUseCaseTest {
     }
 
     /**
-     * 一次終局公告與公告當下的狀態。
-     *
-     * @property venueId 公告的場地。
-     * @property matchId 公告的場次。
-     * @property matchResult 公告當下權威對局保存的終局結果。
-     * @property settlementPublished 公告當下是否已排定終局演出。
-     */
-    private data class Announcement(
-        val venueId: Uuid,
-        val matchId: Uuid,
-        val matchResult: MatchResult?,
-        val settlementPublished: Boolean,
-    )
-
-    /**
      * 組成換局用例與同步、呈現替身的測試環境。
      *
      * @property gameRepo 保存測試對局的權威倉庫。
      * @property moduleRegistry 內建規則模組註冊中心。
      * @property handSortPreferenceStore 玩家手牌排序偏好。
      * @property presentationPublisher 記錄呈現要求的替身。
-     * @property announcements 依序記錄的終局公告。
      * @property useCase 受測換局用例。
      * @param absenceSettings 無人操作時結束對局的設定。
      * @param resolverRegistry 規則提供的局前選擇流程。
@@ -128,21 +110,11 @@ class AdvanceRoundUseCaseTest {
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val handSortPreferenceStore = HandSortPreferenceStore()
         val presentationPublisher = FakeGamePresentationPublisher()
-        val announcements = mutableListOf<Announcement>()
-        private val matchResultAnnouncer = MatchResultAnnouncer { venueId, matchId ->
-            announcements += Announcement(
-                venueId = venueId,
-                matchId = matchId,
-                matchResult = gameRepo.getGame(venueId)?.matchResult,
-                settlementPublished = presentationPublisher.getPublishedMatchSettlement(venueId) != null,
-            )
-        }
         val useCase = AdvanceRoundUseCase(
             gameRepository = gameRepo,
             moduleRegistry = moduleRegistry,
             handSortPreferenceStore = handSortPreferenceStore,
             presentationPublisher = presentationPublisher,
-            matchResultAnnouncer = matchResultAnnouncer,
             componentRegistry = componentRegistry,
             resolverRegistry = resolverRegistry,
             abortGameHandler = abortGameHandler,
@@ -725,15 +697,11 @@ class AdvanceRoundUseCaseTest {
         val completed = fixtures.gameRepo.historyDrafts.mapNotNull { it.fact as? HistoryFact.MatchCompleted }.single()
         assertEquals(mapOf(dealer.id to 1, p2.id to 2, p3.id to 3, p4.id to 4), completed.finalRanksByPlayerId)
         assertEquals(matchSettlement.players.associate { it.playerId to it.finalRank }, completed.finalRanksByPlayerId)
-        // 終局結果在提交時固定，公告在終局演出之前，名次與牌譜相同。
-        val announcement = fixtures.announcements.single()
-        assertEquals(gameId, announcement.venueId)
-        assertEquals(matchId, announcement.matchId)
-        val matchResult = assertNotNull(announcement.matchResult)
+        // 終局結果在提交時固定，名次與牌譜相同。
+        val matchResult = assertNotNull(fixtures.gameRepo.getGame(gameId)?.matchResult)
         assertEquals(matchId, matchResult.matchId)
         assertEquals(completed.finalRanksByPlayerId, matchResult.players.associate { it.playerId to it.rank })
         assertEquals(listOf(1, 2, 3, 4), matchResult.players.map { it.rank })
-        assertEquals(false, announcement.settlementPublished)
         assertEquals(
             expected = table,
             actual = advanceResult.tableState,
@@ -1181,7 +1149,7 @@ class AdvanceRoundUseCaseTest {
         fixtures.advance(gameId)
 
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(gameId))
-        assertTrue(fixtures.announcements.isEmpty())
+        assertNull(fixtures.presentationPublisher.getPublishedMatchSettlement(gameId))
     }
 
     /**

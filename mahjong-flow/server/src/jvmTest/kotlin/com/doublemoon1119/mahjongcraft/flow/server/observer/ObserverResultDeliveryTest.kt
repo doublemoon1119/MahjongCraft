@@ -13,15 +13,18 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResu
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFact
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證局結算與終局結果依序、只送給受眾，並在登記、讀檔、換場與失效時正確取捨。 */
+/** 驗證局結算與終局依序、只送給有資格的收件者，並在暫停、換場、中止、重試、上限與移除時正確取捨。 */
 class ObserverResultDeliveryTest {
     /** 場地。 */
     private val venueId = Uuid.random()
@@ -32,315 +35,594 @@ class ObserverResultDeliveryTest {
     /** 南家真人。 */
     private val guestId = Uuid.random()
 
-    /** 登記前已揭曉的結果不送；登記後揭曉的結果在交付時馬上送出，不必等任何視圖請求。 */
+    /** 登記前已揭曉的局結算不送；登記後揭曉的在下一刻送出。 */
     @Test
-    fun `results revealed before registration are not sent and later ones are sent at once`() = runTest {
+    fun `rounds revealed before registration are not sent and later ones are sent on the next tick`() = runTest {
         val fixture = Fixture()
-        fixture.start(game())
+        val game = fixture.start(game())
         fixture.reveal()
         val connection = fixture.connect(hostId)
 
-        fixture.delivery.deliver(venueId)
+        fixture.delivery.tick()
         assertTrue(fixture.sender.sent.isEmpty())
 
         assertEquals(1, fixture.reveal())
-        fixture.delivery.deliver(venueId)
-        assertEquals(listOf<Sent>(Sent.Round(connection, 1)), fixture.sender.sent)
+        assertTrue(fixture.sender.sent.isEmpty())
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(connection, game.matchId, 1)), fixture.sender.sent)
     }
 
-    /** 局結算依揭曉順序送出，終局排在該場所有局結算之後。 */
+    /** 局結算依揭曉順序送出；終局只經由收下的事實送出，排在該場所有局結算之後。 */
     @Test
-    fun `rounds are sent in order and the match result last`() = runTest {
+    fun `rounds are sent in order and the admitted final last`() = runTest {
         val fixture = Fixture()
-        fixture.start(game())
+        val game = fixture.start(game())
         val connection = fixture.connect(hostId)
         fixture.reveal()
         fixture.reveal()
         fixture.finish()
 
-        fixture.delivery.deliver(venueId)
+        fixture.delivery.tick()
+        assertTrue(fixture.sender.sent.isEmpty(), "Results wait while the match's own final is still pending")
 
-        assertEquals(listOf<Sent>(Sent.Round(connection, 0), Sent.Round(connection, 1), Sent.Match(connection)), fixture.sender.sent)
+        assertEquals(1, fixture.drain())
+        fixture.delivery.tick()
+        assertEquals(
+            listOf(Sent.Round(connection, game.matchId, 0), Sent.Round(connection, game.matchId, 1), Sent.Match(connection, game.matchId)),
+            fixture.sender.sent,
+        )
     }
 
-    /** 暫時送不出時停在那一筆，後面的局結算與終局都不先送；下一次重試從那一筆接續。 */
+    /** 暫時送不出的一筆擋住之後的結果，下一刻重試；永遠送不出的一筆越過。 */
     @Test
-    fun `a deferred round blocks later results until a retry`() = runTest {
+    fun `a deferred result blocks later ones and a skipped one is passed over`() = runTest {
         val fixture = Fixture()
-        fixture.start(game())
+        val game = fixture.start(game())
         val connection = fixture.connect(hostId)
         fixture.reveal()
         fixture.reveal()
-        fixture.finish()
-        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred
+        fixture.reveal()
+        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 0)
 
-        fixture.delivery.deliver(venueId)
+        fixture.delivery.tick()
         assertTrue(fixture.sender.sent.isEmpty())
 
-        fixture.delivery.tick()
-        assertEquals(listOf<Sent>(Sent.Round(connection, 0), Sent.Round(connection, 1), Sent.Match(connection)), fixture.sender.sent)
-    }
-
-    /** 一次重試只檢查開始時已排入的項目，仍送不出的一筆排到最後，同一次重試不再檢查。 */
-    @Test
-    fun `a tick checks a deferred item once`() = runTest {
-        val fixture = Fixture()
-        fixture.start(game())
-        fixture.connect(hostId)
-        fixture.reveal()
-        fixture.sender.outcomes += List(3) { ObserverResultSendOutcome.Deferred }
-        fixture.delivery.deliver(venueId)
-
-        fixture.delivery.tick()
-
-        assertEquals(2, fixture.sender.calls)
-        assertTrue(fixture.sender.sent.isEmpty())
-    }
-
-    /** 重試中途移除失效連線的其他項目時，同一次重試仍不會回頭再檢查已延後的項目；下一次重試再檢查。 */
-    @Test
-    fun `removing a stale connection mid tick does not recheck a deferred item`() = runTest {
-        val fixture = Fixture()
-        val stale = Uuid.random()
-        val kept = game(id = Uuid.random())
-        val staleGames = List(2) { game(id = Uuid.random(), hostId = stale) }
-        (listOf(kept) + staleGames).forEach { fixture.start(it) }
-        val connection = fixture.connect(hostId)
-        fixture.connect(stale)
-        (listOf(kept) + staleGames).forEach { fixture.reveal(it) }
-        fixture.sender.outcomes += List(3) { ObserverResultSendOutcome.Deferred }
-        (listOf(kept) + staleGames).forEach { fixture.delivery.deliver(it.id) }
-        assertEquals(3, fixture.sender.calls)
-        fixture.audience.connections.remove(stale)
-        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred
-
-        fixture.delivery.tick()
-        assertEquals(4, fixture.sender.calls)
-        assertTrue(fixture.sender.sent.isEmpty())
-
-        fixture.delivery.tick()
-        assertEquals(listOf<Sent>(Sent.Round(connection, 0)), fixture.sender.sent)
-    }
-
-    /** 永遠送不出的一筆越過，後面的結果照送，之後也不重送那一筆。 */
-    @Test
-    fun `a skipped round is passed over`() = runTest {
-        val fixture = Fixture()
-        fixture.start(game())
-        val connection = fixture.connect(hostId)
-        fixture.reveal()
-        fixture.reveal()
         fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
-
-        fixture.delivery.deliver(venueId)
         fixture.delivery.tick()
-
-        assertEquals(listOf<Sent>(Sent.Round(connection, 1)), fixture.sender.sent)
+        assertEquals(listOf<Sent>(Sent.Round(connection, game.matchId, 1), Sent.Round(connection, game.matchId, 2)), fixture.sender.sent)
     }
 
-    /** 局結算只送給結算排行中的真人，終局只送給該場的真人參與者；路過的玩家、AI 都收不到。 */
+    /** 只送給結果的受眾：不在對局中的玩家收不到。 */
     @Test
     fun `results only reach their own audience`() = runTest {
         val fixture = Fixture()
-        val aiId = Uuid.random()
-        fixture.start(game(secondId = aiId, secondIsAi = true))
+        val game = fixture.start(game())
         val host = fixture.connect(hostId)
-        fixture.connect(guestId)
-        fixture.connect(aiId)
+        fixture.connect(Uuid.random())
         fixture.reveal()
         fixture.finish()
+        fixture.drain()
 
-        fixture.delivery.deliver(venueId)
-
-        assertEquals(listOf<Sent>(Sent.Round(host, 0), Sent.Match(host)), fixture.sender.sent)
+        fixture.delivery.tick()
+        assertEquals(listOf(Sent.Round(host, game.matchId, 0), Sent.Match(host, game.matchId)), fixture.sender.sent)
     }
 
-    /** 揭曉時載入代數、場次、開局世代或局已不同的結算不收下，也不計入這一場已收下的筆數。 */
+    /** 載入代數、場次、開局世代或局與目前的權威狀態不同時不收下。 */
     @Test
     fun `a reveal for another load, match, opening or round is refused`() = runTest {
         val fixture = Fixture()
-        val game = game()
-        fixture.start(game)
+        val game = fixture.start(game())
         val generation = fixture.store.published.value.loadGeneration
+        val result = fixture.roundResult(game)
+        val source = fixture.source
 
-        assertNull(fixture.delivery.reveal(venueId, generation + 1, game.matchId, game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
-        assertNull(fixture.delivery.reveal(venueId, generation, Uuid.random(), game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
-        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration + 1, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
-        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial + 1, fixture.source, fixture.roundResult()))
-        assertEquals(0, fixture.delivery.revealedRoundCount(venueId, game.matchId))
-        assertEquals(0, fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial, fixture.source, fixture.roundResult()))
-        assertEquals(1, fixture.delivery.revealedRoundCount(venueId, game.matchId))
-        assertEquals(0, fixture.delivery.revealedRoundCount(venueId, Uuid.random()))
+        assertNull(fixture.delivery.reveal(venueId, generation + 1, game.matchId, game.openingGeneration, game.tableState.roundSerial, source, result))
+        assertNull(fixture.delivery.reveal(venueId, generation, Uuid.random(), game.openingGeneration, game.tableState.roundSerial, source, result))
+        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration + 1, game.tableState.roundSerial, source, result))
+        assertNull(fixture.delivery.reveal(venueId, generation, game.matchId, game.openingGeneration, game.tableState.roundSerial + 1, source, result))
+        assertEquals(0, fixture.reveal())
     }
 
-    /** 還沒固定終局結果、或已公告過時不公告。 */
+    /** 同一筆事實只收下一次；屬於別的載入代數的事實不收下。 */
     @Test
-    fun `a match result is published once and only after it is fixed`() = runTest {
-        val fixture = Fixture()
-        val game = game()
-        fixture.start(game)
-
-        assertNull(fixture.delivery.publishMatch(venueId, game.matchId, fixture.source))
-        fixture.store.putGame(game.copy(isMatchOver = true, matchResult = fixture.matchResult(game)))
-        assertNotNull(fixture.delivery.publishMatch(venueId, game.matchId, fixture.source))
-        assertNull(fixture.delivery.publishMatch(venueId, game.matchId, fixture.source))
-        assertNull(fixture.delivery.publishMatch(venueId, Uuid.random(), fixture.source))
-    }
-
-    /** 一次交付最多排出 32 個封包，剩下的留到重試。 */
-    @Test
-    fun `one delivery queues at most its packet limit`() = runTest {
+    fun `a fact is admitted once and only for its own load`() = runTest {
         val fixture = Fixture()
         fixture.start(game())
-        fixture.connect(hostId)
-        repeat(ObserverResultDelivery.DELIVERY_PACKET_LIMIT) { fixture.reveal() }
+        fixture.finish()
+        val fact = fixture.store.pendingMatchResultFacts(1).single()
 
-        fixture.delivery.deliver(venueId)
-        assertEquals(ObserverResultDelivery.DELIVERY_PACKET_LIMIT / ROUND_PACKETS, fixture.sender.sent.size)
-        assertEquals(ObserverResultDelivery.DELIVERY_PACKET_LIMIT, fixture.sender.packets)
-
-        fixture.delivery.tick()
-        assertEquals(ObserverResultDelivery.DELIVERY_PACKET_LIMIT, fixture.sender.sent.size)
-        assertEquals((0 until ObserverResultDelivery.DELIVERY_PACKET_LIMIT).toList(), fixture.sender.sent.map { (it as Sent.Round).sequence })
+        assertFalse(fixture.delivery.admitMatch(fact.copy(loadGeneration = fact.loadGeneration + 1), fixture.source))
+        assertTrue(fixture.delivery.admitMatch(fact, fixture.source))
+        assertFalse(fixture.delivery.admitMatch(fact, fixture.source))
     }
 
-    /** 每次重試總共最多排出 64 個封包，下一次從停下的連線接續，每條連線都能前進。 */
+    /** 終局事實不大於登記時的水位時不送給新連線；一直在線的收件者恰好收到一次。 */
     @Test
-    fun `a tick shares its packet limit and resumes where it stopped`() = runTest {
+    fun `a final registered before the watermark is not sent to a later connection`() = runTest {
         val fixture = Fixture()
-        val players = List(4) { Uuid.random() }
-        val games = players.map { playerId -> game(id = Uuid.random(), hostId = playerId) }
-        games.forEach { fixture.start(it) }
-        val connections = players.map { fixture.connect(it) }
-        games.forEach { game -> repeat(ObserverResultDelivery.DELIVERY_PACKET_LIMIT) { fixture.reveal(game) } }
-        fixture.sender.outcomes += List(games.size) { ObserverResultSendOutcome.Deferred }
-        games.forEach { fixture.delivery.deliver(it.id) }
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.finish()
+        val guest = fixture.connect(guestId)
+        fixture.drain()
+
+        repeat(3) { fixture.delivery.tick() }
+        assertEquals(listOf<Sent>(Sent.Match(host, game.matchId)), fixture.sender.sent)
+        assertTrue(fixture.sender.attempts.none { it.connection === guest })
+    }
+
+    /** 水位讀完之後才登記的終局送給新連線，即使連線登記時事實已登記。 */
+    @Test
+    fun `a final registered after the watermark is read is sent to the new connection`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val watermark = fixture.store.matchResultWatermark()
+        fixture.finish()
+        val guest = fixture.audience.connect(guestId).also { fixture.delivery.register(it, watermark) }
+        fixture.drain()
+
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Match(guest, game.matchId)), fixture.sender.sent)
+    }
+
+    /** 較早一場的終局還在收件匣時，較晚一場的局結算等它；收下後不必再揭曉，下一刻依序送出。 */
+    @Test
+    fun `a later match waits for an earlier pending final and resumes after admission`() = runTest {
+        val fixture = Fixture()
+        val first = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.reveal()
+        fixture.finish()
+        val second = fixture.start(game())
+        fixture.reveal()
+
+        repeat(2) { fixture.delivery.tick() }
         assertTrue(fixture.sender.sent.isEmpty())
 
+        fixture.drain()
         fixture.delivery.tick()
-        assertEquals(ObserverResultDelivery.TICK_PACKET_LIMIT, fixture.sender.packets)
-        assertEquals(connections.take(2).toSet(), fixture.sender.sent.map { it.connection }.toSet())
-
-        fixture.delivery.tick()
-        assertEquals(2 * ObserverResultDelivery.TICK_PACKET_LIMIT, fixture.sender.packets)
-        assertEquals(connections.toSet(), fixture.sender.sent.map { it.connection }.toSet())
+        assertEquals(
+            listOf(Sent.Round(host, first.matchId, 0), Sent.Match(host, first.matchId), Sent.Round(host, second.matchId, 0)),
+            fixture.sender.sent,
+        )
     }
 
-    /** 讀檔後結果清空、已有的終局視為已公告，每條連線從讀檔後的狀態開始；同一場從序號 0 重新揭曉照送。 */
+    /** 較早一場的終局被丟棄（只確認不收下）時，等待中的帳本不需要新的通知就恢復。 */
     @Test
-    fun `a reload starts every ledger over from the loaded state`() = runTest {
+    fun `a dropped earlier final releases the waiting ledger`() = runTest {
         val fixture = Fixture()
-        val game = game()
-        fixture.start(game)
-        val connection = fixture.connect(hostId)
+        fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.finish()
+        val second = fixture.start(game())
+        fixture.reveal()
+        fixture.delivery.tick()
+        assertTrue(fixture.sender.sent.isEmpty())
+
+        fixture.store.acknowledgeMatchResult(fixture.store.pendingMatchResultFacts(1).single().sequence)
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(host, second.matchId, 0)), fixture.sender.sent)
+    }
+
+    /** 已收下但還沒確認的事實讓同一場暫停；確認後送出一次。 */
+    @Test
+    fun `an admitted fact that is not yet acknowledged holds its match`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.finish()
+        val fact = fixture.store.pendingMatchResultFacts(1).single()
+        assertTrue(fixture.delivery.admitMatch(fact, fixture.source))
+
+        fixture.delivery.tick()
+        assertTrue(fixture.sender.sent.isEmpty())
+
+        fixture.store.acknowledgeMatchResult(fact.sequence)
+        repeat(2) { fixture.delivery.tick() }
+        assertEquals(listOf<Sent>(Sent.Match(host, game.matchId)), fixture.sender.sent)
+    }
+
+    /** 中止的一場：還沒送出的局結算先送，下一場不等它的終局，送完後中止的一場被移除。 */
+    @Test
+    fun `an aborted match is passed over after its pending rounds`() = runTest {
+        val fixture = Fixture()
+        val aborted = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.reveal()
+        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 0)
+        fixture.delivery.tick()
+
+        val next = fixture.start(game())
+        fixture.reveal()
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(host, aborted.matchId, 0), Sent.Round(host, next.matchId, 0)), fixture.sender.sent)
+
+        fixture.delivery.tick()
+        assertEquals(listOf(aborted.matchId), fixture.listener.retired)
+    }
+
+    /**
+     * 同一場較晚揭曉的局結算：終局已送出的連線不送；終局沒有資格而停在終局之前的連線照常送。
+     */
+    @Test
+    fun `a late round follows the position relative to the final`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val guest = fixture.connect(guestId)
+        fixture.reveal()
+        fixture.finish()
+        fixture.drain()
+        fixture.delivery.tick()
+        val host = fixture.connect(hostId)
+
+        assertEquals(1, fixture.reveal())
+        repeat(2) { fixture.delivery.tick() }
+        assertEquals(
+            listOf(Sent.Round(guest, game.matchId, 0), Sent.Match(guest, game.matchId), Sent.Round(host, game.matchId, 1)),
+            fixture.sender.sent,
+        )
+    }
+
+    /** 回房後，所有連線都已越過的舊場被移除並通知；沒有任何連線的場地回房後也會移除。 */
+    @Test
+    fun `finished matches are retired once every ledger has passed them`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        fixture.connect(hostId)
+        fixture.reveal()
+        fixture.finish()
+        fixture.drain()
+        fixture.delivery.tick()
+        assertTrue(fixture.listener.retired.isEmpty(), "The current match is kept")
+
+        fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)).copy(lastMatchId = game.matchId))
+        fixture.delivery.tick()
+        assertEquals(listOf(game.matchId), fixture.listener.retired)
+
+        val empty = Fixture()
+        val unattended = empty.start(game())
+        empty.reveal()
+        empty.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)))
+        empty.delivery.tick()
+        assertEquals(listOf(unattended.matchId), empty.listener.retired)
+    }
+
+    /** 一條連線一直暫時送不出時舊場保留，另一條連線照常收到；恢復後依序收到每一場的終局，之後舊場移除。 */
+    @Test
+    fun `a deferred connection keeps old matches until it catches up`() = runTest {
+        val fixture = Fixture()
+        val host = fixture.connect(hostId)
+        val guest = fixture.connect(guestId)
+        fixture.sender.script = { call -> ObserverResultSendOutcome.Deferred(packets = 0).takeIf { call.connection === guest } }
+        val matches = List(3) {
+            fixture.start(game()).also {
+                fixture.finish()
+                fixture.drain()
+                fixture.delivery.tick()
+            }
+        }
+        fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)))
+        repeat(3) { fixture.delivery.tick() }
+        assertEquals(matches.map<Game, Sent> { Sent.Match(host, it.matchId) }, fixture.sender.sent)
+        assertTrue(fixture.listener.retired.isEmpty())
+
+        fixture.sender.script = { null }
+        repeat(3) { fixture.delivery.tick() }
+        assertEquals(matches.map<Game, Sent> { Sent.Match(guest, it.matchId) }, fixture.sender.sent.filter { it.connection === guest })
+        assertEquals(matches.map { it.matchId }, fixture.listener.retired)
+    }
+
+    /** 讀檔時清掉所有結果並通知移除；同一場從揭曉順序 0 重新開始照送。 */
+    @Test
+    fun `a reload clears every result`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
         fixture.reveal()
         val ended = game.copy(isMatchOver = true, matchResult = fixture.matchResult(game))
 
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to ended)))
-        fixture.delivery.deliver(venueId)
-        assertNull(fixture.delivery.publishMatch(venueId, game.matchId, fixture.source))
+        fixture.delivery.tick()
         assertTrue(fixture.sender.sent.isEmpty())
+        assertEquals(listOf(game.matchId), fixture.listener.retired)
+        assertEquals(0, fixture.store.pendingMatchResultFacts(1).size)
 
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
         assertEquals(0, fixture.reveal())
-        fixture.delivery.deliver(venueId)
-        assertEquals(listOf<Sent>(Sent.Round(connection, 0)), fixture.sender.sent)
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
         assertEquals(fixture.store.published.value.loadGeneration, fixture.sender.loadGenerations.single())
     }
 
-    /** 回房仍是同一場，還沒送到的終局照送；房間換成另一場後，舊場的結果不再送。 */
+    /** 場地有待交付的失效時同一來源的結果先不送；來源已換成別的時直接越過，即使還有待交付的失效。 */
     @Test
-    fun `results follow the venue's latest match`() = runTest {
+    fun `an invalidation holds results but a replaced source skips them`() = runTest {
         val fixture = Fixture()
-        val game = game()
-        fixture.start(game)
-        val connection = fixture.connect(hostId)
-        fixture.reveal()
-        fixture.finish()
-        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred
-        fixture.delivery.deliver(venueId)
-
-        fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)).copy(lastMatchId = game.matchId))
-        fixture.delivery.tick()
-        assertEquals(listOf<Sent>(Sent.Round(connection, 0), Sent.Match(connection)), fixture.sender.sent)
-
-        val next = game()
-        fixture.start(next)
-        fixture.reveal(next)
-        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred
-        fixture.delivery.deliver(venueId)
-        fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)).copy(lastMatchId = Uuid.random()))
-        fixture.delivery.tick()
-        assertEquals(2, fixture.sender.sent.size)
-    }
-
-    /** 場地有待交付的失效時先不送，失效交付後的重試照送。 */
-    @Test
-    fun `a pending invalidation holds results back`() = runTest {
-        val fixture = Fixture()
-        fixture.start(game())
-        val connection = fixture.connect(hostId)
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
         fixture.reveal()
         fixture.invalidated += venueId
 
-        fixture.delivery.deliver(venueId)
         fixture.delivery.tick()
-        assertTrue(fixture.sender.sent.isEmpty())
+        assertTrue(fixture.sender.attempts.isEmpty())
 
         fixture.invalidated.clear()
         fixture.delivery.tick()
-        assertEquals(listOf<Sent>(Sent.Round(connection, 0)), fixture.sender.sent)
+        assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
+
+        fixture.reveal()
+        fixture.invalidated += venueId
+        fixture.sender.replaced += fixture.source
+        fixture.delivery.tick()
+        fixture.invalidated.clear()
+        fixture.sender.replaced.clear()
+        fixture.delivery.tick()
+        assertEquals(1, fixture.sender.attempts.size)
     }
 
-    /** 換線後新連線從當下開始，舊連線的待重試不再送；不是玩家目前連線的帳本也不送。 */
+    /** 換線後舊連線的帳本移除，新連線從登記之後開始；登出只移除那一條。 */
     @Test
-    fun `a replaced connection gets nothing and the new one starts from now`() = runTest {
+    fun `replaced and unregistered connections get nothing`() = runTest {
         val fixture = Fixture()
-        fixture.start(game())
+        val game = fixture.start(game())
         val old = fixture.connect(hostId)
+        val guest = fixture.connect(guestId)
         fixture.reveal()
-        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred
-        fixture.delivery.deliver(venueId)
-
         val replacement = fixture.connect(hostId)
+        fixture.delivery.unregister(guest)
+
+        fixture.delivery.tick()
+        assertTrue(fixture.sender.attempts.isEmpty())
+
+        fixture.reveal()
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(replacement, game.matchId, 1)), fixture.sender.sent)
+        assertTrue(fixture.sender.attempts.none { it.connection === old || it.connection === guest })
+    }
+
+    /** 待交付的工作超過一刻的封包上限時，之後幾刻依序全部送完，每刻不超過上限。 */
+    @Test
+    fun `work beyond the packet limit is spread over later ticks`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val connections = List(40) { fixture.connect(if (it == 0) hostId else Uuid.random()) }
+        fixture.reveal(result = fixture.roundResult(game).copy(ranking = connections.map { it.observerId }.toRanking()))
+
+        fixture.delivery.tick()
+        assertTrue(fixture.sender.packets <= ObserverResultDelivery.TICK_PACKET_LIMIT)
+        fixture.delivery.tick()
+        assertEquals(connections.toSet(), fixture.sender.sent.map { it.connection }.toSet())
+        assertEquals(connections.size, fixture.sender.sent.size)
+    }
+
+    /** 封包數不夠時那一項留在最前面：前面每項都丟錯用掉封包，需要兩個封包的健康結果下一刻第一個送出，恰好一次。 */
+    @Test
+    fun `a result short of packets is retried first on the next tick`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val failing = List(ObserverResultDelivery.TICK_PACKET_LIMIT - 1) { fixture.connect(Uuid.random()) }
+        val healthy = fixture.connect(hostId)
+        fixture.sender.script = { call -> ObserverResultSendOutcome.Deferred(packets = 1).takeIf { call.connection in failing } }
+        fixture.reveal(result = fixture.roundResult(game).copy(ranking = (failing + healthy).map { it.observerId }.toRanking()))
+
         fixture.delivery.tick()
         assertTrue(fixture.sender.sent.isEmpty())
-
-        fixture.reveal()
-        fixture.delivery.deliver(venueId)
-        assertEquals(listOf<Sent>(Sent.Round(replacement, 1)), fixture.sender.sent)
-        assertTrue(fixture.sender.sent.none { it.connection === old })
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(healthy, game.matchId, 0)), fixture.sender.sent)
     }
 
-    /** 離線的連線移除後不再送；同一位玩家已換新連線時，舊連線的離線不影響新連線。 */
+    /** 封包數不夠而優先處理過的項目再次不夠時排到最後，排在後面的收件者不會一直等它的積壓送完。 */
     @Test
-    fun `unregistering only removes that connection`() = runTest {
+    fun `a backlogged item does not keep the head of the queue`() = runTest {
         val fixture = Fixture()
-        fixture.start(game())
-        val old = fixture.connect(hostId)
-        val replacement = fixture.connect(hostId)
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        repeat(BACKLOG_ROUNDS) { fixture.reveal() }
+        fixture.delivery.tick()
+        val guest = fixture.connect(guestId)
+        fixture.finish()
+        fixture.drain()
 
-        fixture.delivery.unregister(old)
-        fixture.reveal()
-        fixture.delivery.deliver(venueId)
-        assertEquals(listOf<Sent>(Sent.Round(replacement, 0)), fixture.sender.sent)
+        repeat(2) { fixture.delivery.tick() }
+        assertTrue(Sent.Match(guest, game.matchId) in fixture.sender.sent)
+        assertTrue(Sent.Match(host, game.matchId) !in fixture.sender.sent, "The host still has a backlog")
+    }
 
-        fixture.delivery.unregister(replacement)
+    /** 局結算送出途中登記了同一場的終局：局結算照常送出，終局等取用後在它之後送出。 */
+    @Test
+    fun `a final committed while a round is being sent follows it`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
         fixture.reveal()
-        fixture.delivery.deliver(venueId)
-        assertEquals(1, fixture.sender.sent.size)
+        fixture.sender.script = { _ ->
+            fixture.sender.script = { null }
+            fixture.store.commitBlocking { fixture.finish() }
+            null
+        }
+
+        fixture.delivery.tick()
+        fixture.drain()
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0), Sent.Match(host, game.matchId)), fixture.sender.sent)
+    }
+
+    /** 終局永遠送不出（越過）的連線，之後揭曉的同場局結算也不送。 */
+    @Test
+    fun `a skipped final passes later rounds of its match`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.reveal()
+        fixture.finish()
+        fixture.drain()
+        fixture.sender.outcomes += ObserverResultSendOutcome.Sent(ROUND_PACKETS)
+        fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
+        fixture.delivery.tick()
+
+        fixture.reveal()
+        repeat(2) { fixture.delivery.tick() }
+        assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0), Sent.Match(host, game.matchId)), fixture.sender.attempts)
+        assertEquals(listOf(game.matchId), fixture.listener.lateRounds)
+    }
+
+    /** 場地最後一場移除時，場地的目前一場與每條連線的位置一起清掉；之後再開新的一場照常送出，場地消失時不重複通知已移除的場次。 */
+    @Test
+    fun `a venue emptied by retirement starts over cleanly`() = runTest {
+        val fixture = Fixture()
+        val first = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.reveal()
+        fixture.finish()
+        fixture.drain()
+        fixture.delivery.tick()
+        fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)))
+        fixture.delivery.tick()
+        assertEquals(listOf(first.matchId), fixture.listener.retired)
+        assertFalse(fixture.delivery.hasVenueState(venueId))
+
+        val second = fixture.start(game())
+        fixture.reveal()
+        fixture.delivery.tick()
+        fixture.store.putRoom(venueId, null)
+        fixture.delivery.tick()
+        assertEquals(Sent.Round(host, second.matchId, 0), fixture.sender.sent.last())
+        assertEquals(listOf(first.matchId, second.matchId), fixture.listener.retired)
+    }
+
+    /** 兩個場地都有大量可以移除的場次時，同一刻輪流移除，不會由一個場地用完所有檢查。 */
+    @Test
+    fun `retirement takes turns across venues`() = runTest {
+        val fixture = Fixture()
+        val host = fixture.connect(hostId)
+        fixture.sender.script = { ObserverResultSendOutcome.Deferred(packets = 0) }
+        val otherVenueId = Uuid.random()
+        val matches = listOf(venueId, otherVenueId).associateWith { id ->
+            List(ObserverResultDelivery.RETIREMENT_CHECK_LIMIT) {
+                fixture.start(game(id)).also {
+                    fixture.finish()
+                    fixture.drain()
+                    fixture.delivery.tick()
+                }.matchId
+            }.also { fixture.store.putRoom(id, testRoom(id, hostId, listOf(guestId))) }
+        }
+        fixture.delivery.unregister(host)
+
+        fixture.delivery.tick()
+        val half = ObserverResultDelivery.RETIREMENT_CHECK_LIMIT / 2
+        assertEquals(checkNotNull(matches[venueId]).take(half), fixture.listener.retired.filter { it in checkNotNull(matches[venueId]) })
+        assertEquals(checkNotNull(matches[otherVenueId]).take(half), fixture.listener.retired.filter { it in checkNotNull(matches[otherVenueId]) })
+    }
+
+    /** 一條連線保留了 300 場以上沒有資格的歷史時，新連線仍在幾刻內收到之後有資格的終局一次。 */
+    @Test
+    fun `a long ineligible history is walked within the visit limit`() = runTest {
+        val fixture = Fixture()
+        val pinned = fixture.connect(hostId)
+        fixture.sender.script = { call -> ObserverResultSendOutcome.Deferred(packets = 0).takeIf { call.connection === pinned } }
+        repeat(HISTORY_MATCHES) {
+            fixture.start(game())
+            fixture.finish()
+            fixture.drain()
+        }
+        val guest = fixture.connect(guestId)
+        val last = fixture.start(game())
+        fixture.finish()
+        fixture.drain()
+
+        repeat(4) { fixture.delivery.tick() }
+        assertEquals(listOf<Sent>(Sent.Match(guest, last.matchId)), fixture.sender.sent)
+    }
+
+    /** 一項送出丟錯時記錄並稍後重試，不影響同一刻的其他收件者。 */
+    @Test
+    fun `a failing item is isolated and retried`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        val guest = fixture.connect(guestId)
+        fixture.sender.script = { call -> if (call.connection === host) error("send failure") else null }
+        fixture.reveal()
+
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(guest, game.matchId, 0)), fixture.sender.sent)
+        assertEquals(listOf(hostId), fixture.listener.failures)
+
+        fixture.sender.script = { null }
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(guest, game.matchId, 0), Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
+    }
+
+    /** 不可隔離的失敗原樣往外丟，那一項仍在待重試中。 */
+    @Test
+    fun `a fatal failure propagates and keeps the item`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.sender.script = { throw OutOfMemoryError("fatal") }
+        fixture.reveal()
+
+        assertFailsWith<OutOfMemoryError> { fixture.delivery.tick() }
+        fixture.sender.script = { null }
+        fixture.delivery.tick()
+        assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
+    }
+
+    /** 一個場地有很多連線時，每條都依登記順序恰好收到一次。 */
+    @Test
+    fun `every ledger of a crowded venue is expanded`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val connections = List(CROWD) { fixture.connect(if (it == 0) hostId else Uuid.random()) }
+        fixture.reveal(result = fixture.roundResult(game).copy(ranking = connections.map { it.observerId }.toRanking()))
+
+        repeat(CROWD * ROUND_PACKETS / ObserverResultDelivery.TICK_PACKET_LIMIT + 2) { fixture.delivery.tick() }
+        assertEquals(connections, fixture.sender.sent.map { it.connection })
+    }
+
+    /** 場地從權威狀態消失時整個移除。 */
+    @Test
+    fun `a vanished venue is retired`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        fixture.connect(hostId)
+        fixture.reveal()
+        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 0)
+        fixture.delivery.tick()
+
+        fixture.store.putRoom(venueId, null)
+        fixture.delivery.tick()
+        assertEquals(listOf(game.matchId), fixture.listener.retired)
+        assertEquals(1, fixture.sender.attempts.size)
     }
 
     /**
-     * 建立兩人測試對局。
+     * 建立兩人對局。
      *
      * @param id 場地。
-     * @param hostId 東家真人。
-     * @param secondId 南家。
-     * @param secondIsAi 南家是否為 AI。
      * @return 對局。
      */
-    private fun game(id: Uuid = venueId, hostId: Uuid = this.hostId, secondId: Uuid = guestId, secondIsAi: Boolean = false): Game = testGame(id = id, hostId = hostId, secondId = secondId, secondIsAi = secondIsAi)
+    private fun game(id: Uuid = venueId): Game = testGame(id = id, hostId = hostId, secondId = guestId)
+
+    /**
+     * 以玩家順序為座位與名次的排行。
+     *
+     * @receiver 玩家。
+     * @return 排行。
+     */
+    private fun List<Uuid>.toRanking(): ScoreRankingPresentation = ScoreRankingPresentation(
+        players = mapIndexed { index, playerId ->
+            ScoreRankingPlayer(
+                playerId = playerId,
+                seatIndex = index,
+                isAi = false,
+                previousScore = 0,
+                currentScore = 0,
+                previousRank = index + 1,
+                currentRank = index + 1,
+            )
+        },
+    )
 
     /** 送出的一筆結果。 */
     private sealed interface Sent {
@@ -351,16 +633,18 @@ class ObserverResultDeliveryTest {
          * 一筆局結算。
          *
          * @property connection 收件連線。
-         * @property sequence 揭曉順序。
+         * @property matchId 場次。
+         * @property index 同一場內的揭曉順序。
          */
-        data class Round(override val connection: ObserverConnection, val sequence: Int) : Sent
+        data class Round(override val connection: ObserverConnection, val matchId: Uuid, val index: Int) : Sent
 
         /**
-         * 一筆終局結果。
+         * 一筆終局。
          *
          * @property connection 收件連線。
+         * @property matchId 場次。
          */
-        data class Match(override val connection: ObserverConnection) : Sent
+        data class Match(override val connection: ObserverConnection, val matchId: Uuid) : Sent
     }
 
     /** 依序記錄送出結果的送出管道。 */
@@ -368,17 +652,25 @@ class ObserverResultDeliveryTest {
         /** 依序送出的結果。 */
         val sent = mutableListOf<Sent>()
 
+        /** 每次被要求送出的結果，包括沒送出的。 */
+        val attempts = mutableListOf<Sent>()
+
         /** 送出結果時帶的載入代數。 */
         val loadGenerations = mutableListOf<Long>()
 
         /** 排出的封包總數。 */
         var packets = 0
 
-        /** 送出管道被呼叫的次數，包括暫時送不出與越過的。 */
-        var calls = 0
+        /** 已換成別的來源。 */
+        val replaced = mutableSetOf<ObserverVenueSource>()
 
-        /** 接下來幾次送出的結果。用完之後一律照預算送出。 */
+        /** 接下來幾次送出的結果。用完之後交給 [script]。 */
         val outcomes = ArrayDeque<ObserverResultSendOutcome>()
+
+        /** 依送出內容決定結果；`null` 時照預算送出。 */
+        var script: (Sent) -> ObserverResultSendOutcome? = { null }
+
+        override fun hasSameSource(source: ObserverVenueSource): Boolean = source !in replaced
 
         override fun sendRoundResult(
             connection: ObserverConnection,
@@ -389,10 +681,7 @@ class ObserverResultDeliveryTest {
             result: RoundResult,
             source: ObserverVenueSource,
             packetBudget: Int,
-        ): ObserverResultSendOutcome = send(packetBudget, ROUND_PACKETS) {
-            sent += Sent.Round(connection, sequence)
-            loadGenerations += loadGeneration
-        }
+        ): ObserverResultSendOutcome = send(Sent.Round(connection, matchId, sequence), loadGeneration, packetBudget, ROUND_PACKETS)
 
         override fun sendMatchResult(
             connection: ObserverConnection,
@@ -401,26 +690,52 @@ class ObserverResultDeliveryTest {
             result: MatchResult,
             source: ObserverVenueSource,
             packetBudget: Int,
-        ): ObserverResultSendOutcome = send(packetBudget, 1) {
-            sent += Sent.Match(connection)
-            loadGenerations += loadGeneration
-        }
+        ): ObserverResultSendOutcome = send(Sent.Match(connection, result.matchId), loadGeneration, packetBudget, 1)
 
         /**
          * 依指定結果或預算送出一筆。
          *
+         * @param call 要送出的結果。
+         * @param loadGeneration 結果所屬的載入代數。
          * @param packetBudget 最多可以排出的封包數。
          * @param needed 這一筆的封包數。
-         * @param record 送出時的記錄。
          * @return 送出的結果。
          */
-        private fun send(packetBudget: Int, needed: Int, record: () -> Unit): ObserverResultSendOutcome {
-            calls++
-            outcomes.removeFirstOrNull()?.let { return it }
-            if (packetBudget < needed) return ObserverResultSendOutcome.Deferred
-            record()
+        private fun send(call: Sent, loadGeneration: Long, packetBudget: Int, needed: Int): ObserverResultSendOutcome {
+            attempts += call
+            (outcomes.removeFirstOrNull() ?: script(call))?.let { outcome ->
+                if (outcome is ObserverResultSendOutcome.Deferred) packets += outcome.packets
+                return outcome
+            }
+            if (packetBudget < needed) return ObserverResultSendOutcome.BudgetShort
+            sent += call
+            loadGenerations += loadGeneration
             packets += needed
             return ObserverResultSendOutcome.Sent(needed)
+        }
+    }
+
+    /** 記錄移除與失敗通知。 */
+    private class RecordingListener : ObserverResultDeliveryListener {
+        /** 依序移除的場次。 */
+        val retired = mutableListOf<Uuid>()
+
+        /** 依序較晚揭曉局結算的場次。 */
+        val lateRounds = mutableListOf<Uuid>()
+
+        /** 依序送出失敗的玩家。 */
+        val failures = mutableListOf<Uuid>()
+
+        override fun matchRetired(venueId: Uuid, loadGeneration: Long, matchId: Uuid) {
+            retired += matchId
+        }
+
+        override fun lateRoundRevealed(venueId: Uuid, matchId: Uuid) {
+            lateRounds += matchId
+        }
+
+        override fun deliveryFailed(venueId: Uuid, observerId: Uuid, failure: Throwable) {
+            failures += observerId
         }
     }
 
@@ -435,49 +750,95 @@ class ObserverResultDeliveryTest {
         /** 送出管道。 */
         val sender = RecordingResultSender()
 
+        /** 移除與失敗通知。 */
+        val listener = RecordingListener()
+
         /** 有待交付失效的場地。 */
         val invalidated = mutableSetOf<Uuid>()
 
-        /** 揭曉時捕捉的來源。 */
+        /** 揭曉與登記事實時捕捉的來源。 */
         val source = TestVenueSource(Uuid.random())
 
         /** 受測的結果交付。 */
-        val delivery = ObserverResultDelivery(store = store, audience = audience, sender = sender, invalidations = { it in invalidated })
+        val delivery = ObserverResultDelivery(store = store, audience = audience, sender = sender, invalidations = { it in invalidated }, listener = listener)
 
         /** 最近開始的對局，供省略參數的揭曉使用。 */
         private var current: Game? = null
+
+        init {
+            store.setMatchResultFactSink(
+                object : MatchResultFactSink {
+                    override fun capture(venueId: Uuid, game: Game): Any = source
+
+                    override fun available() = Unit
+                },
+            )
+        }
 
         /**
          * 把對局放進場地。
          *
          * @param game 對局。
+         * @return 放進去的對局。
          */
-        suspend fun start(game: Game) {
+        suspend fun start(game: Game): Game {
             store.putGame(game)
             current = game
+            return game
         }
 
         /**
-         * 登記玩家的新連線。
+         * 登記玩家的新連線，水位在連線成為目前連線之前讀。
          *
          * @param observerId 玩家。
          * @return 新連線。
          */
-        fun connect(observerId: Uuid): ObserverConnection = audience.connect(observerId).also(delivery::register)
+        fun connect(observerId: Uuid): ObserverConnection {
+            val watermark = store.matchResultWatermark()
+            return audience.connect(observerId).also { delivery.register(it, watermark) }
+        }
 
         /**
          * 以目前權威狀態揭曉一筆局結算。
          *
-         * @param game 揭曉的對局。
-         * @return 揭曉順序。
+         * @param result 局結算內容。
+         * @return 同一場內的揭曉順序。
          */
-        fun reveal(game: Game = checkNotNull(current)): Int? = delivery.reveal(game.id, store.published.value.loadGeneration, game.matchId, game.openingGeneration, game.tableState.roundSerial, source, roundResult(game))
+        fun reveal(result: RoundResult? = null): Int? {
+            val game = checkNotNull(store.published.value.snapshot.games.values.lastOrNull { it.matchId == current?.matchId })
+            return delivery.reveal(
+                venueId = game.id,
+                loadGeneration = store.published.value.loadGeneration,
+                matchId = game.matchId,
+                openingGeneration = game.openingGeneration,
+                roundSerial = game.tableState.roundSerial,
+                source = source,
+                result = result ?: roundResult(game),
+            )
+        }
 
-        /** 固定目前對局的終局結果並公告。 */
-        suspend fun finish() {
+        /**
+         * 固定目前對局的終局結果，store 登記一筆終局事實。
+         *
+         * @param result 終局結果。省略時為所有玩家依座位排名。
+         */
+        suspend fun finish(result: MatchResult? = null) {
             val game = checkNotNull(current)
-            store.putGame(game.copy(isMatchOver = true, matchResult = matchResult(game)))
-            checkNotNull(delivery.publishMatch(game.id, game.matchId, source))
+            store.putGame(game.copy(isMatchOver = true, matchResult = result ?: matchResult(game)))
+        }
+
+        /**
+         * 取用收件匣中所有待取用的終局事實：收下並確認。
+         *
+         * @return 取用的筆數。
+         */
+        fun drain(): Int {
+            val facts: List<MatchResultFact> = store.pendingMatchResultFacts(DRAIN_LIMIT)
+            facts.forEach { fact ->
+                delivery.admitMatch(fact, fact.attachment as ObserverVenueSource)
+                store.acknowledgeMatchResult(fact.sequence)
+            }
+            return facts.size
         }
 
         /**
@@ -486,7 +847,7 @@ class ObserverResultDeliveryTest {
          * @param game 對局。
          * @return 局結算。
          */
-        fun roundResult(game: Game = checkNotNull(current)): RoundResult = RoundResult(
+        fun roundResult(game: Game): RoundResult = RoundResult(
             ruleModuleId = "test:rule",
             outcomeId = "test:outcome",
             kind = RoundResultKind.WIN,
@@ -524,5 +885,17 @@ class ObserverResultDeliveryTest {
     private companion object {
         /** 一筆局結算的封包數：身分與正文。 */
         const val ROUND_PACKETS = 2
+
+        /** 一次取用的事實上限。 */
+        const val DRAIN_LIMIT = 16
+
+        /** 保留的歷史場數。 */
+        const val HISTORY_MATCHES = 300
+
+        /** 積壓的局結算數，超過兩刻的封包上限。 */
+        const val BACKLOG_ROUNDS = 100
+
+        /** 擁擠場地的連線數。 */
+        const val CROWD = 256
     }
 }

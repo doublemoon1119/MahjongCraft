@@ -44,7 +44,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTime
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchResultAnnouncer
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -275,7 +274,6 @@ class HeadlessFlowHistoryRuntime private constructor(
                     moduleRegistry = moduleRegistry,
                     handSortPreferenceStore = handSort,
                     presentationPublisher = presentation,
-                    matchResultAnnouncer = MatchResultAnnouncer.NONE,
                     componentRegistry = registries.componentRegistry,
                     resolverRegistry = ruleDecisions,
                     abortGameHandler = abort,
