@@ -29,7 +29,10 @@ import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 
 /**
  * 使用 Minecraft 呈現一次性玩家回饋。
@@ -65,7 +68,8 @@ class PlayerFeedbackPublisher(
     private val gameConfigFormatter: GameConfigTextFormatter,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
-) : MinecraftPlayerFeedbackPublisher {
+) : MinecraftPlayerFeedbackPublisher,
+    ImmediatePlayerFeedback {
     /** 記錄包含大量 hover 資訊的正式回饋原始資料。 */
     private val logger = mahjongCraftLogger(PlayerFeedbackPublisher::class)
 
@@ -79,131 +83,147 @@ class PlayerFeedbackPublisher(
         if (serverHolder.current() == null) return
         scope.launch(dispatchers.main) {
             val player = serverHolder.findPlayer(playerId) ?: return@launch
-            when (feedback) {
-                MinecraftPlayerFeedback.GameAlreadyStarted ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_ALREADY_STARTED), true)
-                is MinecraftPlayerFeedback.GameCreated -> {
-                    feedback.location?.let { location ->
-                        logger.trace(
-                            "Game-created hover playerId={} dimension={} position=({}, {}, {})",
-                            playerId,
-                            location.dimensionId,
-                            location.x,
-                            location.y,
-                            location.z,
-                        )
-                    }
-                    player.sendSystemMessage(gameCreatedMessage(feedback.location))
-                }
-                MinecraftPlayerFeedback.GameJoined ->
-                    player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.GAME_JOINED))
-                MinecraftPlayerFeedback.PlayerNotInGame ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.PLAYER_NOT_IN_GAME), true)
-                MinecraftPlayerFeedback.PlayerNotInAnyGame ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.PLAYER_NOT_IN_ANY_GAME), true)
-                MinecraftPlayerFeedback.GameLeaveDeniedWhilePlaying ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_LEAVE_DENIED_WHILE_PLAYING), true)
-                MinecraftPlayerFeedback.GameDissolved ->
-                    player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.GAME_DISSOLVED))
-                MinecraftPlayerFeedback.GameLeft ->
-                    player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.GAME_LEFT))
-                MinecraftPlayerFeedback.GameLeaveFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_LEAVE_FAILED), true)
-                MinecraftPlayerFeedback.PlayerAlreadyInGame ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.PLAYER_ALREADY_IN_GAME), true)
-                MinecraftPlayerFeedback.GameJoinFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_JOIN_FAILED), true)
-                is MinecraftPlayerFeedback.ReadyToggled ->
-                    player.sendSystemMessage(readyToggledMessage(feedback.isReady))
-                MinecraftPlayerFeedback.HostReadyNotRequired ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.HOST_READY_NOT_REQUIRED), true)
-                MinecraftPlayerFeedback.NotGameHost ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NOT_GAME_HOST), true)
-                MinecraftPlayerFeedback.InvalidPlayerCount ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.INVALID_PLAYER_COUNT), true)
-                MinecraftPlayerFeedback.NotAllPlayersReady ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NOT_ALL_PLAYERS_READY), true)
-                MinecraftPlayerFeedback.GameStartFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_START_FAILED), true)
-                MinecraftPlayerFeedback.RuleUnavailable ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.RULE_UNAVAILABLE), true)
-                MinecraftPlayerFeedback.GameConfigInvalid ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_CONFIG_INVALID), true)
-                MinecraftPlayerFeedback.AiStrategyNotFound ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.AI_STRATEGY_NOT_FOUND), true)
-                MinecraftPlayerFeedback.RoomExclusionListFull -> player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_EXCLUSION_LIST_FULL), true)
-                MinecraftPlayerFeedback.RoomParticipantExcluded ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_PARTICIPANT_EXCLUDED), true)
-                MinecraftPlayerFeedback.RoomLayoutConflict ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_LAYOUT_CONFLICT), true)
-                MinecraftPlayerFeedback.SeatedParticipantUnavailable ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.SEATED_PARTICIPANT_UNAVAILABLE), true)
-                MinecraftPlayerFeedback.TableNotReachable ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_NOT_REACHABLE), true)
-                is MinecraftPlayerFeedback.StartBlockedByPlayers ->
-                    player.displayClientMessage(startBlockedByPlayersMessage(feedback), true)
-                MinecraftPlayerFeedback.StartBlockedByTableSpace ->
-                    player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.START_BLOCKED_TABLE_SPACE).withStyle(ChatFormatting.RED))
-                is MinecraftPlayerFeedback.AiAdded ->
-                    player.sendSystemMessage(aiAddedMessage(feedback.strategyKey))
-                MinecraftPlayerFeedback.AddAiFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ADD_AI_FAILED), true)
-                MinecraftPlayerFeedback.GameFull ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_FULL), true)
-                MinecraftPlayerFeedback.PlayerKicked ->
-                    player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.PLAYER_KICKED))
-                MinecraftPlayerFeedback.KickedFromGame ->
-                    player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.KICKED_FROM_GAME))
-                MinecraftPlayerFeedback.CannotKickSelf ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.CANNOT_KICK_SELF), true)
-                MinecraftPlayerFeedback.KickFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.KICK_FAILED), true)
-                is MinecraftPlayerFeedback.AiStrategyChanged ->
-                    player.sendSystemMessage(aiStrategyChangedMessage(feedback))
-                MinecraftPlayerFeedback.TargetNotAi ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TARGET_NOT_AI), true)
-                MinecraftPlayerFeedback.ChangeAiStrategyFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.CHANGE_AI_STRATEGY_FAILED), true)
-                is MinecraftPlayerFeedback.GameConfigChanged -> {
+            deliver(player, playerId, feedback)
+        }
+    }
+
+    override fun publishNow(server: MinecraftServer, playerId: Uuid, feedback: MinecraftPlayerFeedback) {
+        val player = server.playerList.getPlayer(playerId.toJavaUuid()) ?: return
+        deliver(player, playerId, feedback)
+    }
+
+    /**
+     * 依目前版本選定的方式把回饋送給 [player]。在伺服器主執行緒呼叫。
+     *
+     * @param player 在線的目標玩家。
+     * @param playerId 目標玩家 UUID，診斷記錄使用。
+     * @param feedback 要呈現的一次性玩家回饋。
+     */
+    private fun deliver(player: ServerPlayer, playerId: Uuid, feedback: MinecraftPlayerFeedback) {
+        when (feedback) {
+            MinecraftPlayerFeedback.GameAlreadyStarted ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_ALREADY_STARTED), true)
+            is MinecraftPlayerFeedback.GameCreated -> {
+                feedback.location?.let { location ->
                     logger.trace(
-                        "Game-config-changed hover playerId={} oldConfig={} newConfig={}",
+                        "Game-created hover playerId={} dimension={} position=({}, {}, {})",
                         playerId,
-                        feedback.oldConfigJson,
-                        feedback.newConfigJson,
+                        location.dimensionId,
+                        location.x,
+                        location.y,
+                        location.z,
                     )
-                    player.sendSystemMessage(gameConfigChangedMessage(feedback))
                 }
-                is MinecraftPlayerFeedback.GameConfigUnchanged -> {
-                    logger.trace("Game-config-unchanged hover playerId={} config={}", playerId, feedback.configJson)
-                    player.sendSystemMessage(gameConfigUnchangedMessage(feedback))
-                }
-                MinecraftPlayerFeedback.ChangeGameConfigFailed ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.CHANGE_GAME_CONFIG_FAILED), true)
-                is MinecraftPlayerFeedback.ShowGameConfig -> {
-                    logger.trace("Game-config-show hover playerId={} config={}", playerId, feedback.configJson)
-                    player.sendSystemMessage(showGameConfigMessage(feedback))
-                }
-                MinecraftPlayerFeedback.NotYourTurn ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NOT_YOUR_TURN), true)
-                MinecraftPlayerFeedback.ForcedAutoPlayActive ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.FORCED_AUTO_PLAY_ACTIVE), true)
-                MinecraftPlayerFeedback.IllegalGameAction ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ILLEGAL_GAME_ACTION), true)
-                is MinecraftPlayerFeedback.WallExhausted -> {
-                    val key = requireNotNull(ruleWordings.find(feedback.ruleModuleId, BuiltInRuleWordingIds.WALL_EXHAUSTED)) { "Wall exhausted has a built-in wording" }
-                    player.displayClientMessage(Component.translatable(key), true)
-                }
-                MinecraftPlayerFeedback.UnsupportedGameAction ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.UNSUPPORTED_GAME_ACTION), true)
-                MinecraftPlayerFeedback.TableAnimationBusy ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_ANIMATION_BUSY), true)
-                MinecraftPlayerFeedback.TableChanged ->
-                    player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_CHANGED), true)
-                is MinecraftPlayerFeedback.MatchAborted ->
-                    player.sendSystemMessage(matchAbortedMessage(feedback.reasonId))
-                is MinecraftPlayerFeedback.ShowHand ->
-                    player.sendSystemMessage(showHandMessage(feedback))
+                player.sendSystemMessage(gameCreatedMessage(feedback.location))
             }
+            MinecraftPlayerFeedback.GameJoined ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.GAME_JOINED))
+            MinecraftPlayerFeedback.PlayerNotInGame ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.PLAYER_NOT_IN_GAME), true)
+            MinecraftPlayerFeedback.PlayerNotInAnyGame ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.PLAYER_NOT_IN_ANY_GAME), true)
+            MinecraftPlayerFeedback.GameLeaveDeniedWhilePlaying ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_LEAVE_DENIED_WHILE_PLAYING), true)
+            MinecraftPlayerFeedback.GameDissolved ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.GAME_DISSOLVED))
+            MinecraftPlayerFeedback.GameLeft ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.GAME_LEFT))
+            MinecraftPlayerFeedback.GameLeaveFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_LEAVE_FAILED), true)
+            MinecraftPlayerFeedback.PlayerAlreadyInGame ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.PLAYER_ALREADY_IN_GAME), true)
+            MinecraftPlayerFeedback.GameJoinFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_JOIN_FAILED), true)
+            is MinecraftPlayerFeedback.ReadyToggled ->
+                player.sendSystemMessage(readyToggledMessage(feedback.isReady))
+            MinecraftPlayerFeedback.HostReadyNotRequired ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.HOST_READY_NOT_REQUIRED), true)
+            MinecraftPlayerFeedback.NotGameHost ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NOT_GAME_HOST), true)
+            MinecraftPlayerFeedback.InvalidPlayerCount ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.INVALID_PLAYER_COUNT), true)
+            MinecraftPlayerFeedback.NotAllPlayersReady ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NOT_ALL_PLAYERS_READY), true)
+            MinecraftPlayerFeedback.GameStartFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_START_FAILED), true)
+            MinecraftPlayerFeedback.RuleUnavailable ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.RULE_UNAVAILABLE), true)
+            MinecraftPlayerFeedback.GameConfigInvalid ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_CONFIG_INVALID), true)
+            MinecraftPlayerFeedback.AiStrategyNotFound ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.AI_STRATEGY_NOT_FOUND), true)
+            MinecraftPlayerFeedback.RoomExclusionListFull -> player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_EXCLUSION_LIST_FULL), true)
+            MinecraftPlayerFeedback.RoomParticipantExcluded ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_PARTICIPANT_EXCLUDED), true)
+            MinecraftPlayerFeedback.RoomLayoutConflict ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_LAYOUT_CONFLICT), true)
+            MinecraftPlayerFeedback.SeatedParticipantUnavailable ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.SEATED_PARTICIPANT_UNAVAILABLE), true)
+            MinecraftPlayerFeedback.TableNotReachable ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_NOT_REACHABLE), true)
+            is MinecraftPlayerFeedback.StartBlockedByPlayers ->
+                player.displayClientMessage(startBlockedByPlayersMessage(feedback), true)
+            MinecraftPlayerFeedback.StartBlockedByTableSpace ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.START_BLOCKED_TABLE_SPACE).withStyle(ChatFormatting.RED))
+            is MinecraftPlayerFeedback.AiAdded ->
+                player.sendSystemMessage(aiAddedMessage(feedback.strategyKey))
+            MinecraftPlayerFeedback.AddAiFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ADD_AI_FAILED), true)
+            MinecraftPlayerFeedback.GameFull ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_FULL), true)
+            MinecraftPlayerFeedback.PlayerKicked ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.PLAYER_KICKED))
+            MinecraftPlayerFeedback.KickedFromGame ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.KICKED_FROM_GAME))
+            MinecraftPlayerFeedback.CannotKickSelf ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.CANNOT_KICK_SELF), true)
+            MinecraftPlayerFeedback.KickFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.KICK_FAILED), true)
+            is MinecraftPlayerFeedback.AiStrategyChanged ->
+                player.sendSystemMessage(aiStrategyChangedMessage(feedback))
+            MinecraftPlayerFeedback.TargetNotAi ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TARGET_NOT_AI), true)
+            MinecraftPlayerFeedback.ChangeAiStrategyFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.CHANGE_AI_STRATEGY_FAILED), true)
+            is MinecraftPlayerFeedback.GameConfigChanged -> {
+                logger.trace(
+                    "Game-config-changed hover playerId={} oldConfig={} newConfig={}",
+                    playerId,
+                    feedback.oldConfigJson,
+                    feedback.newConfigJson,
+                )
+                player.sendSystemMessage(gameConfigChangedMessage(feedback))
+            }
+            is MinecraftPlayerFeedback.GameConfigUnchanged -> {
+                logger.trace("Game-config-unchanged hover playerId={} config={}", playerId, feedback.configJson)
+                player.sendSystemMessage(gameConfigUnchangedMessage(feedback))
+            }
+            MinecraftPlayerFeedback.ChangeGameConfigFailed ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.CHANGE_GAME_CONFIG_FAILED), true)
+            is MinecraftPlayerFeedback.ShowGameConfig -> {
+                logger.trace("Game-config-show hover playerId={} config={}", playerId, feedback.configJson)
+                player.sendSystemMessage(showGameConfigMessage(feedback))
+            }
+            MinecraftPlayerFeedback.NotYourTurn ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NOT_YOUR_TURN), true)
+            MinecraftPlayerFeedback.ForcedAutoPlayActive ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.FORCED_AUTO_PLAY_ACTIVE), true)
+            MinecraftPlayerFeedback.IllegalGameAction ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ILLEGAL_GAME_ACTION), true)
+            is MinecraftPlayerFeedback.WallExhausted -> {
+                val key = requireNotNull(ruleWordings.find(feedback.ruleModuleId, BuiltInRuleWordingIds.WALL_EXHAUSTED)) { "Wall exhausted has a built-in wording" }
+                player.displayClientMessage(Component.translatable(key), true)
+            }
+            MinecraftPlayerFeedback.UnsupportedGameAction ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.UNSUPPORTED_GAME_ACTION), true)
+            MinecraftPlayerFeedback.TableAnimationBusy ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_ANIMATION_BUSY), true)
+            MinecraftPlayerFeedback.TableChanged ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_CHANGED), true)
+            is MinecraftPlayerFeedback.MatchAborted ->
+                player.sendSystemMessage(matchAbortedMessage(feedback.reasonId))
+            is MinecraftPlayerFeedback.ShowHand ->
+                player.sendSystemMessage(showHandMessage(feedback))
         }
     }
 

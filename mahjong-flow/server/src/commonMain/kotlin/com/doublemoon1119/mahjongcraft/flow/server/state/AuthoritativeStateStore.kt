@@ -174,6 +174,28 @@ class AuthoritativeStateStore(
     private fun changedVenues(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): Set<Uuid> = (previous.games.keys + next.games.keys).filterTo(mutableSetOf()) { venueId -> previous.games[venueId] != next.games[venueId] }
 
     /**
+     * 目前交易的發行者。只在交易的 block 內呼叫，例如記下中止提交時的發行者。
+     *
+     * @return 這個 store 與目前的載入代數。
+     */
+    internal fun originInTransaction(): MatchOrigin = MatchOrigin(owner = versionOwner, loadGeneration = versionEpoch)
+
+    /**
+     * 目前載入的發行者。等候進行中的交易或載入結束後讀取。
+     *
+     * @return 這個 store 與目前的載入代數。
+     */
+    suspend fun currentOrigin(): MatchOrigin = mutex.withLock { originInTransaction() }
+
+    /**
+     * 讀一次目前的 [published]，只在它出自 [origin] 記下的發行者（這個 store、同一次載入）時回傳。
+     *
+     * @param origin 交易提交時記下的發行者。
+     * @return 目前的發布狀態；[origin] 屬於別的 store 或之後已重新載入時為 null。
+     */
+    fun publishedFrom(origin: MatchOrigin): PublishedAuthoritativeState? = published.value.takeIf { origin.owner === versionOwner && origin.loadGeneration == it.loadGeneration }
+
+    /**
      * 場地目前的版本。只在鎖內呼叫。
      *
      * @param venueId 場地。
@@ -685,7 +707,8 @@ class AuthoritativeStateStore(
      * - 清除執行期狀態。
      * - 最後才載入。
      *
-     * 否則舊工作可能把舊場的狀態套用到載入後的同一場、同一個決策。
+     * 否則舊工作可能把舊場的狀態套用到載入後的同一場、同一個決策。執行期運作中的載入（例如讀檔指令）另須先關閉並重建
+     * 呈現端的執行期狀態（呈現佇列、表演識別碼、債務與實體登記），舊的呈現工作才不會寫進載入後的內容。
      *
      * 準備載入內容失敗時（例如恢復未完成轉移時拋錯）不改任何東西：原狀態、可用性、已配發的版本與已離開的場次都維持。
      *

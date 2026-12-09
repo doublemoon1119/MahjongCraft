@@ -125,6 +125,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.Obs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.GameConfigTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ChunkTrackingObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.LoggingObserverViewProjectionFailureListener
@@ -202,6 +203,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
 import net.minecraft.server.MinecraftServer
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.scoped
 import org.koin.plugin.module.dsl.single
@@ -369,7 +371,7 @@ val modServerModule = module {
         scoped<HandOrderDelivery>()
 
         scoped<GameConfigTextFormatter>()
-        scoped<PlayerFeedbackPublisher>() bind MinecraftPlayerFeedbackPublisher::class
+        scoped<PlayerFeedbackPublisher>() binds arrayOf(MinecraftPlayerFeedbackPublisher::class, ImmediatePlayerFeedback::class)
 
         scoped<ChunkTrackingObserverAudienceSource>() bind ObserverAudienceSource::class
         scoped<ObserverViewReplicationService>()

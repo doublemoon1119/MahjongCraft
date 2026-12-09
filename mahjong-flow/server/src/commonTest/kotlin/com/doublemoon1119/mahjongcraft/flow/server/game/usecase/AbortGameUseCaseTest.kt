@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationH
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
@@ -99,7 +100,7 @@ class AbortGameUseCaseTest {
     @Test
     fun `abort effects receive the committed room`() = runTest {
         val received = mutableListOf<Triple<Game, Room, String>>()
-        val fixtures = Fixtures(effects = GameAbortEffects { game, room, reasonId, _ -> received += Triple(game, room, reasonId) })
+        val fixtures = Fixtures(effects = GameAbortEffects { game, room, _, reasonId, _ -> received += Triple(game, room, reasonId) })
         val game = fixtures.openGame()
 
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
@@ -110,10 +111,38 @@ class AbortGameUseCaseTest {
         assertEquals("test:broken", reasonId)
     }
 
-    /** 中止的提交通知丟出嚴重錯誤時，本場仍清除牌張，錯誤在收尾後才往外丟。 */
+    /**
+     * 額外收尾收到中止提交時的發行者，出自這個 store 的這一次載入；被移除的場次在額外收尾之前已交給清理入口。
+     * 之後重新載入的狀態不再出自同一個發行者。
+     */
+    @Test
+    fun `abort effects receive the commit origin after the removed match is handed over`() = runTest {
+        lateinit var fixtures: Fixtures
+        val origins = mutableListOf<MatchOrigin>()
+        val clearsBeforeEffects = mutableListOf<Int>()
+        fixtures = Fixtures(
+            effects = GameAbortEffects { game, _, origin, _, _ ->
+                origins += origin
+                clearsBeforeEffects += fixtures.presentation.getRemovedMatchClears(game.id).size
+            },
+        )
+        val game = fixtures.openGame()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        val origin = origins.single()
+        assertSame(fixtures.store.published.value, fixtures.store.publishedFrom(origin))
+        assertEquals(listOf(1), clearsBeforeEffects)
+        assertNull(AuthoritativeStateStore().publishedFrom(origin))
+        fixtures.store.load(fixtures.store.snapshot())
+        assertNull(fixtures.store.publishedFrom(origin))
+    }
+
+    /** 中止的提交通知丟出嚴重錯誤時，本場仍交出清理並執行中止通知，錯誤在收尾後才往外丟。 */
     @Test
     fun `a fatal commit notification is rethrown after the abort finishes`() = runTest {
-        val fixtures = Fixtures()
+        var effectCalls = 0
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         val game = fixtures.openGame()
         fixtures.store.setCommittedFactsListener(
             listener = object : CommittedFactsListener {
@@ -127,6 +156,7 @@ class AbortGameUseCaseTest {
 
         assertNull(fixtures.store.getGame(game.id))
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+        assertEquals(1, effectCalls)
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
@@ -135,7 +165,7 @@ class AbortGameUseCaseTest {
     /** 外部清理的可隔離失敗回報後，仍清除舊對局呈現，中止結果不變。 */
     @Test
     fun `failed external effects still clear the table`() = runTest {
-        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> error("effect failed") })
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> error("effect failed") })
         val game = fixtures.openGame()
 
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
@@ -149,7 +179,7 @@ class AbortGameUseCaseTest {
     @Test
     fun `cancellation during external effects still clears the table`() = runTest {
         val fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 currentCoroutineContext().cancel()
                 currentCoroutineContext().ensureActive()
             },
@@ -236,7 +266,7 @@ class AbortGameUseCaseTest {
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
             historyRecordingEnabled = true,
-            effects = GameAbortEffects { _, _, _, _ -> diagnosticsBeforeEffects = fixtures.diagnostics.abortedMatches.size },
+            effects = GameAbortEffects { _, _, _, _, _ -> diagnosticsBeforeEffects = fixtures.diagnostics.abortedMatches.size },
         )
         val game = fixtures.openGame()
 
@@ -264,7 +294,7 @@ class AbortGameUseCaseTest {
     fun `a room changed during the abort effects still clears the table`() = runTest {
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
             },
         )
@@ -281,7 +311,7 @@ class AbortGameUseCaseTest {
     fun `a room changed after the commit still runs the venue cleanup`() = runTest {
         var effectCalls = 0
         lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> effectCalls++ })
+        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         fixtures.venueSync.onSynchronize = { _ ->
             fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
         }
@@ -297,7 +327,7 @@ class AbortGameUseCaseTest {
     @Test
     fun `a fatal effect failure is thrown after the table is cleared`() = runTest {
         val fatal = AbortFatalError()
-        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> throw fatal })
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> throw fatal })
         val game = fixtures.openGame()
 
         val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
@@ -311,7 +341,7 @@ class AbortGameUseCaseTest {
     fun `a fatal effect failure followed by cancellation still clears the table`() = runTest {
         val fatal = AbortFatalError()
         val fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 currentCoroutineContext().cancel()
                 throw fatal
             },
@@ -352,7 +382,7 @@ class AbortGameUseCaseTest {
     @Test
     fun `a fatal commit notification stays ahead of later fatal cleanup failures`() = runTest {
         val effectFatal = AbortFatalError()
-        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> throw effectFatal })
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> throw effectFatal })
         val game = fixtures.openGame()
         val commitFatal = AbortFatalError()
         fixtures.store.setCommittedFactsListener(
@@ -708,7 +738,7 @@ class AbortGameUseCaseTest {
         var effectCalls = 0
         var reopened: Game? = null
         lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> effectCalls++ })
+        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         fixtures.venueSync.onSynchronize = { venueId ->
             if (reopened == null) {
                 fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
@@ -731,7 +761,7 @@ class AbortGameUseCaseTest {
         var reopened: Game? = null
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - fixtures.venueId), Unit) }
                 reopened = fixtures.openGame(tableId = fixtures.venueId, matchId = Uuid.random())
             },
