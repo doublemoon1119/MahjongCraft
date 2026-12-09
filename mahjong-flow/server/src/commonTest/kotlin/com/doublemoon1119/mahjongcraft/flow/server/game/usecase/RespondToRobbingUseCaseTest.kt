@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResol
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
@@ -454,10 +453,11 @@ class RespondToRobbingUseCaseTest {
         val fixtures = Fixtures()
         fixtures.gameRepo.setTableState(setUpTable(reservedWallTiles = emptyList()))
 
+        val before = checkNotNull(fixtures.gameRepo.peekGame(gameId))
         val result = fixtures.useCase(gameId, robberId, GameAction.Pass)
 
         assertTrue(result is Outcome.Error)
-        assertEquals(GameError.WallExhausted(gameId, RoundDecisionBasis.of(checkNotNull(fixtures.gameRepo.getGame(gameId)))), result.error)
+        fixtures.gameRepo.assertExhaustedWallRecorded(before, result.error)
         val unchangedState = fixtures.gameRepo.getTableState(gameId)!!
         val unchangedDeclarer = unchangedState.players.first { it.id == declarerId }
         assertEquals(MeldType.Pon, unchangedDeclarer.hand.melds.single().type, "The meld should not be applied.")

@@ -16,6 +16,19 @@ interface GamePresentationBusyGate {
     fun isBusy(gameId: Uuid): Boolean
 
     /**
+     * [gameId] 除了 [reservation] 之外是否仍在呈現需要等待的內容。
+     *
+     * - 給持有 [reservation] 的寫入核對自己的寫入：只排除這一個預備，其他預備（包括同一場的另一個預備）、排入的呈現與動畫照算。
+     * - [reservation] 是這個平台的 [GamePresentationPublisher] 配發的預備。
+     * - 預設與 [isBusy] 相同，適用於預備不讓 [isBusy] 忙碌的實作。預備會讓 [isBusy] 忙碌的實作必須覆寫。
+     *
+     * @param gameId 場地。
+     * @param reservation 要排除的預備。
+     * @return 排除 [reservation] 之後仍需要等待時為 true。
+     */
+    fun isBusyExcluding(gameId: Uuid, reservation: PresentationReservation): Boolean = isBusy(gameId)
+
+    /**
      * [gameId] 是否仍在呈現中途胡牌（本局在胡牌後繼續）。
      *
      * 與 [isBusy] 的差異：這段呈現**不**阻擋仍在本局中的玩家繼續摸打，但本局必須等它結束才能換局，否則尚未呈現完的

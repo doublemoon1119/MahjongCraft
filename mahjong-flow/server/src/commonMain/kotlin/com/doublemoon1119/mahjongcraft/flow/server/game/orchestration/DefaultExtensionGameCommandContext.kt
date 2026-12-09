@@ -7,10 +7,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.reportedExhaustedWall
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTileSetAsideUseCase
@@ -70,6 +72,8 @@ class DefaultExtensionGameCommandContext(
      * 動作的寫入表明它採用了 [playerId] 的決策，見 [ExplicitDecisionAdoption]：
      *
      * - 牌桌確實改變時才有採用的寫入；[transform] 回傳相同的牌桌時照常回傳成功並發出通知，但不算採用。
+     * - [transform] 回傳的 [GameError.WallExhausted] 的場地與依據都等於交易讀到的局面時，同一筆寫入記錄牌山已摸完，
+     *   見 [ExhaustedWallRecording]；不符時照一般錯誤處理、不寫入。
      * - 是否記錄活動另依命令的完成標記判斷，見 [CommandWriteGuard.complete]。
      * - 通知不在這個範圍內。
      */
@@ -108,7 +112,7 @@ class DefaultExtensionGameCommandContext(
         playerId: Uuid,
         action: GameAction.Extension,
         transform: (Game) -> Outcome<TableState, GameError>,
-    ): Outcome<Game, GameError> = gameRepository.updateGame<Outcome<Game, GameError>>(
+    ): Outcome<Game, GameError> = gameRepository.updateGameConcluding<Outcome<Game, GameError>>(
         gameId = gameId,
         history = { before, after, result ->
             if (result is Outcome.Success && before != null && after != null) {
@@ -117,6 +121,7 @@ class DefaultExtensionGameCommandContext(
                 emptyList()
             }
         },
+        exhaustedWall = ::reportedExhaustedWall,
     ) { game ->
         when {
             game == null -> null to Outcome.Error(GameError.GameNotFound(gameId))
@@ -128,5 +133,5 @@ class DefaultExtensionGameCommandContext(
                 is Outcome.Error -> game to result
             }
         }
-    }
+    }.result
 }

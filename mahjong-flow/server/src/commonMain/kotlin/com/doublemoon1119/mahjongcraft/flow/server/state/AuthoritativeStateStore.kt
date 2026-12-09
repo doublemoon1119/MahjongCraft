@@ -536,6 +536,8 @@ class AuthoritativeStateStore(
      * @param failures 收集提交後的嚴重錯誤。
      * @param afterAdopted 狀態實際改變時，在通知持久化之前執行，見 [AuthoritativeStateUpdate.afterAdopted]。
      * @param receiptSink 接收這筆交易回執的呼叫端。沒有時不產生回執。
+     * @param exhaustedWallVenueIds 這筆交易記下牌山已摸完的場地，回執的種類為 [VenueWriteKind.EXHAUSTED_WALL]，見
+     *   [AuthoritativeStateUpdate.exhaustedWallVenueIds]。
      * @return 採用的結果。狀態沒有改變時為 null。
      */
     private fun commit(
@@ -543,6 +545,7 @@ class AuthoritativeStateStore(
         failures: CommitFailureDeferral,
         afterAdopted: (() -> Unit)? = null,
         receiptSink: CommitReceiptSink? = null,
+        exhaustedWallVenueIds: Set<Uuid> = emptySet(),
     ): Adoption? {
         val previous = currentState
         if (nextState == previous) return null
@@ -575,6 +578,7 @@ class AuthoritativeStateStore(
                     after = currentState.games[venueId],
                     beforeVersion = beforeVersions.getValue(venueId),
                     afterVersion = versionOf(venueId),
+                    kind = if (venueId in exhaustedWallVenueIds) VenueWriteKind.EXHAUSTED_WALL else VenueWriteKind.REGULAR,
                 )
                 notifyCommitCallback(failures, CommitCallback.RECEIPT) { receiptSink.onCommitted(receipt) }
             }
@@ -1042,7 +1046,13 @@ class AuthoritativeStateStore(
                     update.state
                 }
                 val previousGames = currentState.games
-                adoption = commit(nextState = nextState, failures = failures, afterAdopted = update.afterAdopted, receiptSink = receiptSink)
+                adoption = commit(
+                    nextState = nextState,
+                    failures = failures,
+                    afterAdopted = update.afterAdopted,
+                    receiptSink = receiptSink,
+                    exhaustedWallVenueIds = update.exhaustedWallVenueIds,
+                )
                 val committedFacts = update.historyDraftsByVenueId.mapNotNull { (venueId, drafts) ->
                     val previousGame = previousGames[venueId]
                     val game = nextState.games[venueId]

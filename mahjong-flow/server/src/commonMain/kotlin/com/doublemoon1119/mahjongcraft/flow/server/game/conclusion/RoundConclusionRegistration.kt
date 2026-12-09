@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.state.hasSameDecisionBasis
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
@@ -22,7 +23,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *
  * - 同一局從進行中變成「本局已結束」的寫入（本局新結束）：
  *   - 不能同時開著規則選擇視窗，前值的待完成流程只能是沒有或排定的一般流局結算。
- *   - 這筆寫入新寫入了結算摘要時，掛上 [PendingGameTransition.BeginRoundEndDecision]；否則掛上
+ *   - 這筆寫入新寫入了結算摘要時，掛上 [PendingGameTransition.BeginRoundEndDecision]，只接受
+ *     [RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION]（寫入自己交接結算呈現）；否則掛上
  *     [PendingGameTransition.ConcludeRound]，和牌時附上從這筆寫入推導的 [ConcludedWinBasis]。
  *   - 寫入自己掛上待完成流程時，只接受同筆新寫入摘要的 [PendingGameTransition.BeginRoundEndDecision]，而且只來自
  *     一般流局結算（前值是排定的一般流局結算），或來源是 [RoundConclusionWriteSource.SPECIAL_OUTCOME]（反應後特殊結果直接結束本局）。
@@ -33,6 +35,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *     前值以和牌結束、沒有開著的規則選擇；候選回到局中、沒有結算摘要，開著的規則選擇只能是
  *     [RuleDecisionTiming.WIN_CONTINUES]。
  * - 實例編號一律是這筆寫入提交後的決策修訂。
+ * - 掛上 [PendingGameTransition.ResolveExhaustedWall] 的寫入只經由 [registerExhaustedWall]，由倉庫在接受命令的牌山摸完回報時呼叫，
+ *   而且只差這個待完成流程，見 [ExhaustedWallRecording]。[register] 一律不能新掛上它。
+ * - 前值掛著 [PendingGameTransition.ResolveExhaustedWall] 的同一局寫入只接受：
+ *   - 保留它，而且不改變決策依據（例如計時與立牌排列）。
+ *   - [RoundConclusionWriteSource.SPECIAL_OUTCOME] 換成本局結算後的待完成流程。
+ *   - [RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE] 換成 [PendingGameTransition.SettleExhaustiveDraw]。
+ *   移除對局與換局的寫入不受限制。
  * - 新建即已結束、換了局的身分卻同時結束本局的寫入一律拒絕。
  * - 移除對局不登記。前值已結束的寫入只在新掛上本局結算後的待完成流程時登記，見上一項。
  *
@@ -56,11 +65,17 @@ internal object RoundConclusionRegistration {
      *
      * @param previous 寫入前的對局。
      * @param candidate 寫入的候選對局。null 代表移除。
+     * @param loadGeneration 交易讀到的權威狀態的載入代數，寫進憑據。
      * @param source 這筆寫入的來源。
      * @return 要採用的對局與憑據。
      * @throws RuleContractViolationException 候選不合法時，整筆寫入不採用。
      */
-    fun register(previous: Game?, candidate: Game?, source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR): Registered {
+    fun register(
+        previous: Game?,
+        candidate: Game?,
+        loadGeneration: Long,
+        source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
+    ): Registered {
         if (candidate == null) return Registered(null, null)
         val ended = candidate.tableState.turnPhase is TurnPhase.RoundOver
         if (previous == null) {
@@ -74,6 +89,10 @@ internal object RoundConclusionRegistration {
             if (candidate.pendingTransition.hasInstance()) violation("A write that changes the round identity cannot carry a round conclusion transition")
             return Registered(candidate, null)
         }
+        if (candidate.pendingTransition is PendingGameTransition.ResolveExhaustedWall && candidate.pendingTransition != previous.pendingTransition) {
+            violation("Only an exhausted wall report can record the exhausted wall")
+        }
+        if (previous.pendingTransition is PendingGameTransition.ResolveExhaustedWall) requireExhaustedWallKept(previous, candidate, source)
         val registered = if (newlyEnded) registerEnd(previous, candidate, source) else candidate
         val transition = registered.pendingTransition
         if (!transition.hasInstance() || transition == previous.pendingTransition) return Registered(registered, null)
@@ -83,19 +102,38 @@ internal object RoundConclusionRegistration {
                 else -> requireValidRoundEndDecision(previous, registered, source)
             }
         }
-        return Registered(registered, RoundConclusionCredential.of(registered))
+        return Registered(registered, RoundConclusionCredential.of(registered, loadGeneration))
     }
 
     /**
-     * 以 [state] 直接取代 [game] 的桌況。局序改變時移除屬於舊局、帶實例的待完成流程，其餘欄位不變。
+     * 登記只記錄牌山已摸完的寫入。
+     *
+     * @param previous 寫入前的對局。
+     * @param candidate 掛上 [PendingGameTransition.ResolveExhaustedWall] 的候選。
+     * @param loadGeneration 交易讀到的權威狀態的載入代數，寫進憑據。
+     * @return 要採用的對局與它的憑據。
+     * @throws RuleContractViolationException 候選不是在 [previous] 上只記錄牌山已摸完的結果時，整筆寫入不採用。
+     */
+    fun registerExhaustedWall(previous: Game, candidate: Game, loadGeneration: Long): Registered {
+        if (!ExhaustedWallRecording.isRecording(previous, candidate)) violation("An exhausted wall report may only record the exhausted wall")
+        return Registered(candidate, RoundConclusionCredential.of(candidate, loadGeneration))
+    }
+
+    /**
+     * 以 [state] 直接取代 [game] 的桌況，其餘欄位不變，除了：
+     *
+     * - 局序改變時移除屬於舊局、帶實例的待完成流程。
+     * - 同一局內決策依據改變時移除 [PendingGameTransition.ResolveExhaustedWall]，本局依新的桌況繼續；決策依據不變時保留。
      *
      * @param game 目前的對局。
      * @param state 新的桌況。
      * @return 取代後的對局。
      */
     fun replaceTableState(game: Game, state: TableState): Game {
+        val replaced = game.copy(tableState = state)
         val stale = state.roundSerial != game.tableState.roundSerial && game.pendingTransition.hasInstance()
-        return game.copy(tableState = state, pendingTransition = if (stale) null else game.pendingTransition)
+        val invalidated = game.pendingTransition is PendingGameTransition.ResolveExhaustedWall && !game.hasSameDecisionBasis(replaced)
+        return if (stale || invalidated) replaced.copy(pendingTransition = null) else replaced
     }
 
     /**
@@ -109,7 +147,8 @@ internal object RoundConclusionRegistration {
     private fun registerEnd(previous: Game, candidate: Game, source: RoundConclusionWriteSource): Game {
         if (candidate.pendingRuleDecision != null) violation("A write that concludes the round cannot open a rule decision window")
         val previousTransition = previous.pendingTransition
-        if (previousTransition != null && previousTransition != PendingGameTransition.SettleExhaustiveDraw) {
+        val replacesExhaustedWall = previousTransition is PendingGameTransition.ResolveExhaustedWall && source == RoundConclusionWriteSource.SPECIAL_OUTCOME
+        if (previousTransition != null && previousTransition != PendingGameTransition.SettleExhaustiveDraw && !replacesExhaustedWall) {
             violation("A round cannot conclude while ${previousTransition::class.simpleName} is pending")
         }
         val instance = previous.nextDecisionRevision()
@@ -117,6 +156,9 @@ internal object RoundConclusionRegistration {
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance)
         return when (val transition = candidate.pendingTransition) {
             null -> if (newSummary != null) {
+                if (source != RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION) {
+                    violation("Only a write that hands over its own presentation can conclude the round with a new summary")
+                }
                 requireConsistentSummary(candidate, newSummary, source)
                 candidate.copy(pendingTransition = roundEnd)
             } else {
@@ -156,7 +198,8 @@ internal object RoundConclusionRegistration {
         val previousTransition = previous.pendingTransition
         val validSource = when (candidate.tableState.turnPhase) {
             is TurnPhase.RoundOver -> previousTransition is PendingGameTransition.ConcludeRound
-            else -> previousTransition == null && source == RoundConclusionWriteSource.SPECIAL_OUTCOME
+            else -> (previousTransition == null || previousTransition is PendingGameTransition.ResolveExhaustedWall) &&
+                source == RoundConclusionWriteSource.SPECIAL_OUTCOME
         }
         val valid = transition == PendingGameTransition.BeginRoundEndDecision(previous.nextDecisionRevision()) &&
             candidate.pendingRuleDecision == null &&
@@ -165,6 +208,23 @@ internal object RoundConclusionRegistration {
             validSource
         if (!valid) violation("A round end decision must be scheduled with a newly written summary and the next decision revision")
         requireConsistentSummary(candidate, summary, source)
+    }
+
+    /**
+     * 前值掛著 [PendingGameTransition.ResolveExhaustedWall] 的同一局寫入，確認它保留這個待完成流程而不改變決策依據，或由接手的來源取代它。
+     *
+     * @param previous 掛著 [PendingGameTransition.ResolveExhaustedWall] 的前值。
+     * @param candidate 同一局的候選。
+     * @param source 這筆寫入的來源。
+     */
+    private fun requireExhaustedWallKept(previous: Game, candidate: Game, source: RoundConclusionWriteSource) {
+        val valid = when (candidate.pendingTransition) {
+            previous.pendingTransition -> previous.hasSameDecisionBasis(candidate)
+            is PendingGameTransition.BeginRoundEndDecision -> source == RoundConclusionWriteSource.SPECIAL_OUTCOME
+            PendingGameTransition.SettleExhaustiveDraw -> source == RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE
+            else -> false
+        }
+        if (!valid) violation("A write cannot change the decision basis while the exhausted wall is pending")
     }
 
     /**
@@ -214,7 +274,10 @@ internal object RoundConclusionRegistration {
      * @return [draw]。反應後特殊結果另加它使用的分類。
      */
     private fun drawCompatible(draw: RoundCompletionClassification, source: RoundConclusionWriteSource): Set<RoundCompletionClassification> = when (source) {
-        RoundConclusionWriteSource.REGULAR -> setOf(draw)
+        RoundConclusionWriteSource.REGULAR,
+        RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION,
+        RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE,
+        -> setOf(draw)
         RoundConclusionWriteSource.SPECIAL_OUTCOME -> setOf(draw, RoundCompletionClassification.WIN, RoundCompletionClassification.EXTENSION)
     }
 

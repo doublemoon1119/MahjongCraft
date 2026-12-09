@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
@@ -471,10 +470,11 @@ class DeclareKanUseCaseTest {
         )
         fixtures.gameRepo.setTableState(table)
 
+        val before = checkNotNull(fixtures.gameRepo.peekGame(gameId))
         val result = fixtures.useCase(gameId, playerId, GameAction.KanType.CLOSED_KAN, east4.id)
 
         assertTrue(result is Outcome.Error)
-        assertEquals(GameError.WallExhausted(gameId, RoundDecisionBasis.of(checkNotNull(fixtures.gameRepo.getGame(gameId)))), result.error)
+        fixtures.gameRepo.assertExhaustedWallRecorded(before, result.error)
         val unchangedState = fixtures.gameRepo.getTableState(gameId)!!
         val unchangedPlayer = unchangedState.players.first { it.id == playerId }
         assertTrue(unchangedPlayer.hand.melds.isEmpty(), "The meld should not be applied when the replacement draw fails.")

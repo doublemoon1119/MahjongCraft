@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import java.util.concurrent.atomic.AtomicInteger
@@ -51,6 +52,30 @@ class TablePresentationBusyTrackerTest {
 
         assertEquals(0, lost.get())
         assertFalse(tracker.isBusy(tableId))
+    }
+
+    /**
+     * 排除一張 lease 的查詢只不算那一張：同一場的另一張 lease 照樣讓牌桌忙碌。
+     * 忙碌閘門以預備背後的 lease 排除，不是 lease 的預備照一般查詢。
+     */
+    @Test
+    fun `excluding a lease ignores only that lease`() {
+        val tracker = tracker()
+        val gate = TrackerGamePresentationBusyGate(tracker)
+        val tableId = Uuid.random()
+        val owned = PendingLeaseReservation(tracker.beginPending(tableId, lookup.matchOf(tableId), "round conclusion reservation"))
+
+        assertTrue(gate.isBusy(tableId))
+        assertFalse(gate.isBusyExcluding(tableId, owned))
+        assertTrue(gate.isBusyExcluding(tableId, PresentationReservation.NONE))
+
+        val other = tracker.beginPending(tableId, lookup.matchOf(tableId), "round conclusion reservation")
+        assertTrue(gate.isBusyExcluding(tableId, owned))
+        other.complete()
+        assertFalse(gate.isBusyExcluding(tableId, owned))
+
+        owned.release()
+        assertFalse(gate.isBusy(tableId))
     }
 
     /** lease 重複完成必須保持冪等，不得影響同桌其他 lease。 */

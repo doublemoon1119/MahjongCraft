@@ -2,12 +2,16 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -102,6 +106,9 @@ interface GameRepository {
      * @param history 同 [updateGame]。事實看到的是已掛上待完成流程的對局。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
      * @param afterReleased 同 [updateGame]。
+     * @param exhaustedWall 從 [block] 的結果取出它回報的牌山已摸完。回報符合 [ExhaustedWallRecording] 的條件時，這筆寫入改為只掛上
+     *   [PendingGameTransition.ResolveExhaustedWall]：不看 [source]，只有這裡能掛上它，不套用命令的完成標記，
+     *   回執標為 [VenueWriteKind.EXHAUSTED_WALL]，[block] 的結果照常回傳。
      * @param block 同 [updateGame]。
      * @return [block] 的結果與憑據。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，整筆不寫入。
@@ -111,6 +118,7 @@ interface GameRepository {
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
         afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
+        exhaustedWall: (T) -> GameError.WallExhausted? = { null },
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T>
 

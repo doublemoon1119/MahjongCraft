@@ -76,6 +76,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeServerThread
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeTickScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmissionHistory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -89,10 +94,12 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -213,6 +220,82 @@ class AuthoritativeStateRecoveryIntegrationTest {
         assertNull(after.memberships.getVenueId(first.currentPlayer.id))
         assertFalse(after.dataStatus.isMahjongAvailable)
         assertTrue(after.rejectsWrites())
+    }
+
+    /** 第一次還原被取消、脫離之後再嘗試還原：在讀取資料之前拒絕，權威狀態與麻將功能都不變。 */
+    @Test
+    fun `a restore after a cancelled attempt is rejected before loading`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        var loads = 0
+
+        assertFailsWith<CancellationException> {
+            runtime.persistence.attachOrDisable {
+                loads++
+                throw CancellationException("Server start cancelled")
+            }
+        }
+        runtime.persistence.detach()
+        assertFailsWith<IllegalStateException> {
+            runtime.persistence.attachOrDisable {
+                loads++
+                saved
+            }
+        }
+
+        assertEquals(1, loads)
+        assertEquals(AuthoritativeStateSnapshot(), runtime.snapshot())
+        assertTrue(runtime.dataStatus.isMahjongAvailable)
+        assertEquals(emptyList(), runtime.dataStatus.problems)
+    }
+
+    /** 第一次還原讀不到存檔之後再嘗試還原：在讀取資料之前拒絕，不再回報資料問題。 */
+    @Test
+    fun `a restore after a failed attempt is rejected before loading`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        var loads = 0
+
+        val attached = runtime.persistence.attachOrDisable {
+            loads++
+            throw IllegalStateException("Unreadable save")
+        }
+        assertFalse(attached)
+        val problems = runtime.dataStatus.problems
+        assertFailsWith<IllegalStateException> {
+            runtime.persistence.attachOrDisable {
+                loads++
+                saved
+            }
+        }
+
+        assertEquals(1, loads)
+        assertEquals(problems, runtime.dataStatus.problems)
+    }
+
+    /** 同一個執行期的呈現佇列開放過收件、之後關閉並處置時不還原存檔：在讀取資料之前拒絕，權威狀態與麻將功能都不變。 */
+    @Test
+    fun `a restore after presentation admission opened is rejected before loading`() = runTest {
+        val queue = TablePresentationQueue(tickScheduler = FakeTickScheduler(), sessionState = EmptySessionState)
+        queue.startSession(FakeServerThread())
+        queue.close()
+        queue.dispose(clearSession = false)
+        val runtime = RuntimeFixture(presentationAdmission = queue)
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        val before = runtime.snapshot()
+        var loads = 0
+
+        assertFailsWith<IllegalStateException> {
+            runtime.persistence.attachOrDisable {
+                loads++
+                saved
+            }
+        }
+
+        assertEquals(0, loads)
+        assertEquals(before, runtime.snapshot())
+        assertTrue(runtime.dataStatus.isMahjongAvailable)
+        assertEquals(emptyList(), runtime.dataStatus.problems)
     }
 
     /** 捨牌反應視窗經 NBT 恢復後，尚未回應的玩家應能提交 Pass。 */
@@ -504,15 +587,28 @@ class AuthoritativeStateRecoveryIntegrationTest {
         }
     }
 
+    /** 沒有任何呈現狀態可清除或修復的 session 狀態。 */
+    private object EmptySessionState : TablePresentationSessionState<FakeServerThread> {
+        override fun clearSession(): List<Pair<String, () -> Unit>> = emptyList()
+
+        override fun fatalTeardown(): List<Pair<String, () -> Unit>> = emptyList()
+
+        override fun hasRepairDebt(): Boolean = false
+
+        override fun repair(world: FakeServerThread) = Unit
+    }
+
     /**
      * 建立跨 persistence 與 server session 邊界的全新 runtime。
      *
      * @param clock 計時器使用的單調時間來源。
      * @param busyGate 重新排定決策時查詢的呈現狀態。
+     * @param presentationAdmission 這個 runtime 的呈現佇列是否曾經開放收件。
      */
     private class RuntimeFixture(
         clock: MonotonicClock = MonotonicClockImpl(),
         busyGate: GamePresentationBusyGate = FakeGamePresentationBusyGate(),
+        presentationAdmission: PresentationAdmissionHistory = PresentationAdmissionHistory { false },
     ) {
         /** 內建 persistence codec。 */
         private val codec = AuthoritativeStatePersistenceCodec(
@@ -581,6 +677,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
             ),
             characterRegistry = testCharacterRegistry(),
             dataStatus = dataStatus,
+            presentationAdmission = presentationAdmission,
         )
 
         /**

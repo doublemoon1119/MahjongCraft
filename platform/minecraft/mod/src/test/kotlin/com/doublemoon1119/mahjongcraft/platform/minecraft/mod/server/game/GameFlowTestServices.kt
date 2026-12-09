@@ -7,7 +7,10 @@ import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
@@ -183,7 +186,7 @@ internal open class GameFlowTestServices(
             winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
-        declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry),
+        declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry)),
         extensionCommandExecutor = extensionCommandExecutor,
         submitRuleDecisionUseCase = ruleDecisions.submit,
     )
@@ -278,6 +281,7 @@ internal open class GameFlowTestServices(
             failurePolicy = ExtensionFailurePolicy.Default,
         ),
         automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
+        diagnostics = FailingDiagnostics,
         ruleDecisionAiDriver = ruleDecisions.aiDriver,
         advanceAutomaticRuleDecisionUseCase = ruleDecisions.advanceAutomatic,
         beginRuleDecisionUseCase = ruleDecisions.begin,
@@ -289,6 +293,17 @@ internal open class GameFlowTestServices(
 private object FailingDiagnostics : GameFailureDiagnosticsReporter {
     override fun onMatchAborted(gameId: Uuid, matchId: Uuid, ruleModuleId: String?, reasonId: String, diagnostic: String) {
         fail("Unexpected match abort $reasonId: $diagnostic")
+    }
+
+    override fun onCommandResultNotAdopted(
+        gameId: Uuid,
+        matchId: Uuid,
+        playerId: Uuid,
+        command: GameCommand,
+        recorded: GameError.WallExhausted,
+        returned: Outcome<Unit, GameError>?,
+    ) {
+        fail("Unexpected command result not adopted after $recorded: $returned")
     }
 
     override fun onCleanupStepFailed(venueId: Uuid, step: String, recipientId: Uuid?, failure: Throwable): Unit = throw AssertionError("Unexpected cleanup failure in $step", failure)

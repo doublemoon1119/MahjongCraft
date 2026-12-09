@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -42,15 +41,12 @@ class WinPresentationHandoffTest {
     /** 結束本局那筆寫入的憑據。 */
     private val credential = credential(instance = 3L)
 
-    /** 登記憑據時交給範圍的桌況。 */
-    private val previousTableState = FakeTableStateFactory.create(id = gameId)
-
     /** 範圍登記著憑據時暫存，取走後即清空。 */
     @Test
     fun `a presentation staged for a held credential is taken once`() = runTest {
         val staged = presentationFor(winnerId)
         claims.withScope(gameId) { scope ->
-            scope.accept(credential, previousTableState)
+            scope.accept(credential)
             assertTrue(handoff.stage(credential, staged))
 
             assertSame(staged, handoff.take(credential))
@@ -63,7 +59,7 @@ class WinPresentationHandoffTest {
     fun `a presentation is not staged without a scope holding the credential`() = runTest {
         assertFalse(handoff.stage(credential, presentationFor(winnerId)))
         claims.withScope(gameId) { scope ->
-            scope.accept(credential(instance = 4L), previousTableState)
+            scope.accept(credential(instance = 4L))
             assertFalse(handoff.stage(credential, presentationFor(winnerId)))
         }
         assertNull(handoff.take(credential))
@@ -74,8 +70,8 @@ class WinPresentationHandoffTest {
     fun `another credential never receives the presentation`() = runTest {
         val other = credential(instance = 4L)
         claims.withScope(gameId) { scope ->
-            scope.accept(credential, previousTableState)
-            scope.accept(other, previousTableState)
+            scope.accept(credential)
+            scope.accept(other)
             handoff.stage(credential, presentationFor(winnerId))
 
             assertNull(handoff.take(other))
@@ -89,7 +85,7 @@ class WinPresentationHandoffTest {
         var escaped: RoundConclusionClaimScope? = null
         claims.withScope(gameId) { scope ->
             escaped = scope
-            scope.accept(credential, previousTableState)
+            scope.accept(credential)
             handoff.stage(credential, presentationFor(winnerId))
         }
         assertNull(handoff.take(credential))
@@ -107,12 +103,12 @@ class WinPresentationHandoffTest {
         val otherCredential = credential(instance = 3L, venueId = otherVenue)
         val laterMatch = credential(instance = 4L).copy(matchId = Uuid.random())
         claims.withScope(gameId) { scope ->
-            scope.accept(credential, previousTableState)
-            scope.accept(laterMatch, previousTableState)
+            scope.accept(credential)
+            scope.accept(laterMatch)
             handoff.stage(credential, presentationFor(winnerId))
             handoff.stage(laterMatch, presentationFor(winnerId))
             claims.withScope(otherVenue) { other ->
-                other.accept(otherCredential, previousTableState)
+                other.accept(otherCredential)
                 handoff.stage(otherCredential, presentationFor(winnerId))
 
                 handoff.discard(gameId, matchId)
@@ -136,6 +132,7 @@ class WinPresentationHandoffTest {
         matchId = matchId,
         roundSerial = 1,
         openingGeneration = 1L,
+        loadGeneration = 0L,
         transition = PendingGameTransition.BeginRoundEndDecision(instance),
     )
 

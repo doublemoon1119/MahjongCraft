@@ -41,7 +41,7 @@ class RoundConclusionRegistrationTest {
         val winner = previous.tableState.players.first()
         val candidate = previous.ended(RoundConclusion.Win(setOf(winner.id))) { if (it.id == winner.id) it.withAction(GameAction.Tsumo) else it }
 
-        val registered = RoundConclusionRegistration.register(previous, candidate)
+        val registered = RoundConclusionRegistration.register(previous, candidate, 0L)
 
         val transition = PendingGameTransition.ConcludeRound(
             instance = REVISION + 1,
@@ -55,7 +55,7 @@ class RoundConclusionRegistrationTest {
             ),
         )
         assertEquals(candidate.copy(pendingTransition = transition), registered.game)
-        assertEquals(RoundConclusionCredential.of(candidate.copy(pendingTransition = transition)), registered.credential)
+        assertEquals(RoundConclusionCredential.of(candidate.copy(pendingTransition = transition), 0L), registered.credential)
     }
 
     /** 兩家榮和同一張捨牌：和牌依據的反應來源與責任人都是捨牌者。 */
@@ -80,7 +80,7 @@ class RoundConclusionRegistrationTest {
         val winners = setOf(first.id, second.id)
         val candidate = previous.ended(RoundConclusion.Win(winners)) { if (it.id in winners) it.withAction(GameAction.Ron(reacted.id)) else it }
 
-        val transition = RoundConclusionRegistration.register(previous, candidate).game?.pendingTransition
+        val transition = RoundConclusionRegistration.register(previous, candidate, 0L).game?.pendingTransition
 
         assertEquals(
             expected = ConcludedWinBasis(
@@ -99,21 +99,23 @@ class RoundConclusionRegistrationTest {
     fun `a draw without a summary gets a conclude round without a basis`() {
         val previous = inRound()
 
-        val registered = RoundConclusionRegistration.register(previous, previous.ended(abortive))
+        val registered = RoundConclusionRegistration.register(previous, previous.ended(abortive), 0L)
 
         assertEquals(PendingGameTransition.ConcludeRound(REVISION + 1, previous.tableState, null), registered.game?.pendingTransition)
     }
 
-    /** 同筆寫入結算摘要的流局：直接掛上本局結算後的待完成流程。 */
+    /** 途中流局宣告同筆寫入結算摘要：直接掛上本局結算後的待完成流程；其他來源不能這樣結束本局。 */
     @Test
     fun `a draw with a summary gets the round end decision`() {
         val previous = inRound()
         val ended = previous.ended(abortive)
+        val summarized = ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW))
 
-        val registered = RoundConclusionRegistration.register(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)))
+        val registered = RoundConclusionRegistration.register(previous, summarized, 0L, RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION)
 
         assertEquals(PendingGameTransition.BeginRoundEndDecision(REVISION + 1), registered.game?.pendingTransition)
         assertEquals(REVISION + 1, registered.credential?.instance)
+        (RoundConclusionWriteSource.entries - RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION).forEach { source -> assertViolation(previous, summarized, source) }
     }
 
     /** 排定的一般流局結算換成本局結算後的待完成流程，只接受同筆寫入的摘要。 */
@@ -123,7 +125,7 @@ class RoundConclusionRegistrationTest {
         val ended = previous.ended(RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, emptySet()))
             .copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
 
-        val registered = RoundConclusionRegistration.register(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.EXHAUSTIVE_DRAW)))
+        val registered = RoundConclusionRegistration.register(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.EXHAUSTIVE_DRAW)), 0L)
 
         assertEquals(PendingGameTransition.BeginRoundEndDecision(REVISION + 1), registered.credential?.transition)
         assertViolation(previous, ended)
@@ -139,7 +141,7 @@ class RoundConclusionRegistrationTest {
         val ended = previous.ended(abortive).copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
         val candidate = ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW))
 
-        val registered = RoundConclusionRegistration.register(previous, candidate, RoundConclusionWriteSource.SPECIAL_OUTCOME)
+        val registered = RoundConclusionRegistration.register(previous, candidate, 0L, RoundConclusionWriteSource.SPECIAL_OUTCOME)
 
         assertEquals(REVISION + 1, registered.credential?.instance)
         assertViolation(previous, candidate)
@@ -154,7 +156,7 @@ class RoundConclusionRegistrationTest {
             if (it.id == winner.id) it.withAction(GameAction.Tsumo).copy(hand = Hand(tiles = listOf(drawnTile))) else it
         }
 
-        val transition = RoundConclusionRegistration.register(previous, candidate).game?.pendingTransition
+        val transition = RoundConclusionRegistration.register(previous, candidate, 0L).game?.pendingTransition
 
         assertEquals(drawnTile.id, assertIs<PendingGameTransition.ConcludeRound>(transition).winBasis?.winningTileId)
         assertViolation(previous, candidate.copy(tableState = candidate.tableState.copy(players = candidate.tableState.players.map { if (it.id == winner.id) it.copy(hand = Hand()) else it })))
@@ -168,7 +170,7 @@ class RoundConclusionRegistrationTest {
         val summary = scheduled.summary(classification = RoundCompletionClassification.ABORTIVE_DRAW)
 
         val special = RoundConclusionWriteSource.SPECIAL_OUTCOME
-        assertEquals(REVISION + 1, RoundConclusionRegistration.register(previous, scheduled.copy(roundCompletion = summary), special).credential?.instance)
+        assertEquals(REVISION + 1, RoundConclusionRegistration.register(previous, scheduled.copy(roundCompletion = summary), 0L, special).credential?.instance)
         assertViolation(previous, scheduled.copy(roundCompletion = summary))
         assertViolation(previous, scheduled, special)
         assertViolation(previous.copy(roundCompletion = summary), scheduled.copy(roundCompletion = summary), special)
@@ -185,7 +187,7 @@ class RoundConclusionRegistrationTest {
         val previous = inRound()
         val winner = previous.tableState.players.first()
         val won = previous.ended(RoundConclusion.Win(setOf(winner.id))) { if (it.id == winner.id) it.withAction(GameAction.Tsumo) else it }
-        val concluded = checkNotNull(RoundConclusionRegistration.register(previous, won).game).copy(decisionRevision = REVISION + 1)
+        val concluded = checkNotNull(RoundConclusionRegistration.register(previous, won, 0L).game).copy(decisionRevision = REVISION + 1)
         val wait = PendingGameTransition.AwaitContinuationPresentation(REVISION + 2)
         val continued = concluded.copy(tableState = previous.tableState, pendingTransition = wait)
         val window = PendingRuleDecision(
@@ -194,15 +196,15 @@ class RoundConclusionRegistrationTest {
             step = RuleDecisionStep(stepId = "test:window", stepIndex = 0, inputSpecsByPlayerId = emptyMap()),
         )
 
-        assertEquals(wait, RoundConclusionRegistration.register(concluded, continued).credential?.transition)
-        assertEquals(wait, RoundConclusionRegistration.register(concluded, continued.copy(pendingRuleDecision = window)).credential?.transition)
+        assertEquals(wait, RoundConclusionRegistration.register(concluded, continued, 0L).credential?.transition)
+        assertEquals(wait, RoundConclusionRegistration.register(concluded, continued.copy(pendingRuleDecision = window), 0L).credential?.transition)
         assertViolation(concluded, continued.copy(pendingRuleDecision = window.copy(timing = RuleDecisionTiming.ROUND_END)))
         assertViolation(concluded, continued.copy(roundCompletion = continued.summary(RoundCompletionClassification.WIN)))
         assertViolation(concluded, continued.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(REVISION + 1)))
         assertViolation(concluded, concluded.copy(pendingTransition = wait))
         assertViolation(concluded, continued.copy(tableState = continued.tableState.copy(roundSerial = continued.tableState.roundSerial + 1)))
         assertViolation(previous, previous.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(REVISION + 1)))
-        val drawn = checkNotNull(RoundConclusionRegistration.register(previous, previous.ended(abortive)).game).copy(decisionRevision = REVISION + 1)
+        val drawn = checkNotNull(RoundConclusionRegistration.register(previous, previous.ended(abortive), 0L).game).copy(decisionRevision = REVISION + 1)
         assertViolation(drawn, drawn.copy(tableState = previous.tableState, pendingTransition = wait))
         assertViolation(concluded.copy(pendingRuleDecision = window), continued)
     }
@@ -211,9 +213,9 @@ class RoundConclusionRegistrationTest {
     @Test
     fun `an unchanged transition is not registered again`() {
         val previous = inRound()
-        val concluded = assertNotNullGame(RoundConclusionRegistration.register(previous, previous.ended(abortive)).game)
+        val concluded = assertNotNullGame(RoundConclusionRegistration.register(previous, previous.ended(abortive), 0L).game)
 
-        val registered = RoundConclusionRegistration.register(concluded, concluded.copy(decisionRevision = REVISION + 1))
+        val registered = RoundConclusionRegistration.register(concluded, concluded.copy(decisionRevision = REVISION + 1), 0L)
 
         assertNull(registered.credential)
     }
@@ -246,7 +248,7 @@ class RoundConclusionRegistrationTest {
     @Test
     fun `replacing the table drops a stale round conclusion`() {
         val previous = inRound()
-        val concluded = checkNotNull(RoundConclusionRegistration.register(previous, previous.ended(abortive)).game)
+        val concluded = checkNotNull(RoundConclusionRegistration.register(previous, previous.ended(abortive), 0L).game)
         val nextRound = concluded.tableState.copy(roundSerial = concluded.tableState.roundSerial + 1, turnPhase = TurnPhase.AwaitingAction)
 
         assertNull(RoundConclusionRegistration.replaceTableState(concluded, nextRound).pendingTransition)
@@ -260,8 +262,88 @@ class RoundConclusionRegistrationTest {
     fun `an exhausted decision revision fails the write`() {
         val previous = inRound().copy(decisionRevision = Long.MAX_VALUE)
 
-        assertFailsWith<IllegalStateException> { RoundConclusionRegistration.register(previous, previous.ended(abortive)) }
+        assertFailsWith<IllegalStateException> { RoundConclusionRegistration.register(previous, previous.ended(abortive), 0L) }
     }
+
+    /** 牌山摸完的回報只在本局進行中的對局上掛上下一個修訂的意圖，其他內容不變；任何來源的一般登記都不能掛上意圖。 */
+    @Test
+    fun `an exhausted wall report records only the intent`() {
+        val previous = inRound()
+        val recorded = previous.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION + 1))
+
+        assertEquals(RoundConclusionCredential.of(recorded, 0L), RoundConclusionRegistration.registerExhaustedWall(previous, recorded, 0L).credential)
+        RoundConclusionWriteSource.entries.forEach { source -> assertViolation(previous, recorded, source) }
+        assertReportViolation(previous, recorded.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION)))
+        assertReportViolation(previous, recorded.copy(tableState = recorded.tableState.copy(currentPlayerIndex = 1)))
+        assertReportViolation(previous, previous)
+        assertReportViolation(previous, recorded.copy(tableState = recorded.tableState.copy(roundSerial = recorded.tableState.roundSerial + 1)))
+        val ended = previous.ended(abortive)
+        assertReportViolation(ended, ended.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION + 1)))
+    }
+
+    /**
+     * 掛著牌山摸完意圖的同一局只接受：
+     *
+     * - 保留意圖、只改立牌排列的寫入。
+     * - 排定一般流局結算的寫入把意圖換成一般流局結算。
+     * - 特殊結果的寫入同筆寫入摘要與本局結算後的待完成流程，本局可同時結束。
+     *
+     * 改變決策內容、移除意圖，或由其他來源做上述替換都拒絕。
+     */
+    @Test
+    fun `a pending exhausted wall keeps only writes that keep the decision`() {
+        val held = exhaustedWallHeld()
+        val schedule = RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE
+        val special = RoundConclusionWriteSource.SPECIAL_OUTCOME
+        val settle = held.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        val decided = held.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+        val ended = held.ended(abortive).copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1))
+
+        assertEquals(held.sorted(), RoundConclusionRegistration.register(held, held.sorted(), 0L).game)
+        assertEquals(settle, RoundConclusionRegistration.register(held, settle, 0L, schedule).game)
+        assertEquals(REVISION + 1, RoundConclusionRegistration.register(held, decided.copy(roundCompletion = decided.summary(RoundCompletionClassification.ABORTIVE_DRAW)), 0L, special).credential?.instance)
+        assertEquals(REVISION + 1, RoundConclusionRegistration.register(held, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)), 0L, special).credential?.instance)
+        assertViolation(held, held.copy(tableState = held.tableState.copy(currentPlayerIndex = 1)))
+        assertViolation(held, held.copy(pendingTransition = null))
+        assertViolation(held, settle)
+        assertViolation(held, settle, special)
+        assertViolation(held, decided.copy(roundCompletion = decided.summary(RoundCompletionClassification.ABORTIVE_DRAW)))
+        assertViolation(held, decided.copy(roundCompletion = decided.summary(RoundCompletionClassification.ABORTIVE_DRAW)), schedule)
+        assertViolation(held, held.ended(abortive))
+    }
+
+    /** 直接取代桌況時，決策依據改變就移除牌山摸完的意圖；只改立牌排列時保留。 */
+    @Test
+    fun `replacing the table drops the exhausted wall only when the decision changes`() {
+        val held = exhaustedWallHeld()
+
+        assertNull(RoundConclusionRegistration.replaceTableState(held, held.tableState.copy(currentPlayerIndex = 1)).pendingTransition)
+        assertEquals(held.sorted(), RoundConclusionRegistration.replaceTableState(held, held.sorted().tableState))
+    }
+
+    /**
+     * 本局進行中、第二位玩家有兩張立牌，並掛著這個修訂的牌山摸完意圖的對局。
+     *
+     * @return 對局。
+     */
+    private fun exhaustedWallHeld(): Game {
+        val base = inRound()
+        val tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.South), FakeIdentifiedTileFactory.create(Tile.Honor.West))
+        return base.copy(
+            tableState = base.tableState.copy(players = base.tableState.players.mapIndexed { index, player -> if (index == 1) player.copy(hand = Hand(tiles = tiles)) else player }),
+            pendingTransition = PendingGameTransition.ResolveExhaustedWall(REVISION),
+        )
+    }
+
+    /**
+     * 把第二位玩家的立牌倒過來排。
+     *
+     * @receiver 對局。
+     * @return 只差立牌排列的對局。
+     */
+    private fun Game.sorted(): Game = copy(
+        tableState = tableState.copy(players = tableState.players.mapIndexed { index, player -> if (index == 1) player.copy(hand = player.hand.copy(tiles = player.hand.tiles.reversed())) else player }),
+    )
 
     /**
      * 確認登記拒絕 [candidate]。
@@ -271,7 +353,17 @@ class RoundConclusionRegistrationTest {
      * @param source 這筆寫入的來源。
      */
     private fun assertViolation(previous: Game?, candidate: Game, source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR) {
-        assertFailsWith<RuleContractViolationException> { RoundConclusionRegistration.register(previous, candidate, source) }
+        assertFailsWith<RuleContractViolationException> { RoundConclusionRegistration.register(previous, candidate, 0L, source) }
+    }
+
+    /**
+     * 確認牌山摸完的回報登記拒絕 [candidate]。
+     *
+     * @param previous 寫入前的對局。
+     * @param candidate 回報的候選。
+     */
+    private fun assertReportViolation(previous: Game, candidate: Game) {
+        assertFailsWith<RuleContractViolationException> { RoundConclusionRegistration.registerExhaustedWall(previous, candidate, 0L) }
     }
 
     /**

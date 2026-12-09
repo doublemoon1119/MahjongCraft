@@ -23,6 +23,10 @@ internal data class VenueGameVersion(
     val venueId: Uuid,
     private val value: Long,
 ) {
+    /** 配發時 store 的載入代數，與 [PublishedAuthoritativeState.loadGeneration] 相同。 */
+    val loadGeneration: Long
+        get() = epoch
+
     /**
      * 判斷兩個版本是否出自同一個 store 的同一次載入、同一個場地，不比較版本序號。
      *

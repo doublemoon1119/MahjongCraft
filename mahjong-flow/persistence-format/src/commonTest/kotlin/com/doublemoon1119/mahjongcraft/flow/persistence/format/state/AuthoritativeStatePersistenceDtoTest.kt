@@ -383,7 +383,7 @@ class AuthoritativeStatePersistenceDtoTest {
         val continuationWindow = PendingRuleDecision.open(RuleDecisionStep("test:continue", 0, emptyMap()), RuleDecisionTiming.WIN_CONTINUES)
         val continuationWaits = listOf(continuationWaitGame(table), continuationWaitGame(table).copy(pendingRuleDecision = continuationWindow))
         val games = simple + listOf(roundEndDecisionGame(table), roundEndAfterDraw, olderInstance, concludedWinGame(table), concludedDrawGame(table), ruleDecisionWin) +
-            continuationWaits
+            continuationWaits + exhaustedWallGame(table)
         games.forEach { game ->
             val transition = game.pendingTransition
 
@@ -454,6 +454,25 @@ class AuthoritativeStatePersistenceDtoTest {
         }
     }
 
+    /** 驗證牌山摸完的意圖只在實例等於決策修訂、場次未結束、本局進行中、沒有結算摘要也沒有開著的規則選擇時還原。 */
+    @Test
+    fun `an exhausted wall that does not fit the game is rejected`() {
+        val table = createGame()
+        val exhausted = exhaustedWallGame(table)
+        val openWindow = PendingRuleDecision.open(RuleDecisionStep("test:open", 0, emptyMap()), RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW)
+        val cases = mapOf(
+            "older instance" to exhausted.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(instance = 6L)),
+            "instance beyond the decision revision" to exhausted.copy(decisionRevision = 6L),
+            "match over" to exhausted.copy(isMatchOver = true),
+            "round over" to exhausted.copy(tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi, emptySet())))),
+            "round completion already written" to exhausted.copy(roundCompletion = roundCompletion(table)),
+            "open rule decision" to exhausted.copy(pendingRuleDecision = openWindow),
+        )
+        cases.forEach { (label, game) ->
+            assertFailsWith<IllegalArgumentException>(label) { restore(game) }
+        }
+    }
+
     /** 驗證存檔中待完成流程的欄位與種類不符時無法還原，例如缺少必填欄位，或不帶參數的種類帶了欄位。 */
     @Test
     fun `pending transition fields must match their type`() {
@@ -479,12 +498,28 @@ class AuthoritativeStatePersistenceDtoTest {
             "advance round with instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.ADVANCE_ROUND, previousTableState = null, winBasis = null),
             "settle draw with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.SETTLE_EXHAUSTIVE_DRAW, instance = null, winBasis = null),
             "return to room with win basis" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.RETURN_TO_ROOM, instance = null, previousTableState = null),
+            "exhausted wall without instance" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.RESOLVE_EXHAUSTED_WALL, instance = null, previousTableState = null, winBasis = null),
+            "exhausted wall with previous table" to concludedDto.copy(type = PendingGameTransitionPersistenceDto.Type.RESOLVE_EXHAUSTED_WALL, winBasis = null),
         )
         invalid.forEach { (label, dto) ->
             val state = concluded.copy(gameRuntimeStates = mapOf(gameId to runtimeState.copy(pendingTransition = dto)))
             assertFailsWith<IllegalArgumentException>(label) { state.toGames() }
         }
     }
+
+    /**
+     * 建立本局進行中、牌山已摸完待收斂的對局。
+     *
+     * @param table 本局的桌況。
+     * @return 掛著實例編號 7 的 [PendingGameTransition.ResolveExhaustedWall] 的對局。
+     */
+    private fun exhaustedWallGame(table: TableState): Game = Game(
+        tableState = table,
+        flowConfig = GameFlowConfig(),
+        pendingTransition = PendingGameTransition.ResolveExhaustedWall(instance = 7L),
+        openingGeneration = 2L,
+        decisionRevision = 7L,
+    )
 
     /**
      * 建立和牌後本局繼續、等待和牌呈現的對局。

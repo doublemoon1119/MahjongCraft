@@ -29,6 +29,9 @@ internal class ProgressionChain(val gameId: Uuid, val matchId: Uuid, start: Vers
     var tip: VersionedGame = start
         private set
 
+    /** 推進開始時讀到的權威狀態的載入代數。鏈的版本核對已涵蓋載入代數，這裡供預期場次範圍使用。 */
+    val loadGeneration: Long = start.version.loadGeneration
+
     /** 開鏈的區塊已結束。 */
     @Volatile
     var closed: Boolean = false
@@ -190,7 +193,7 @@ internal suspend fun <T> withProgressionChain(start: VersionedGame, matchId: Uui
 internal suspend fun checkVenueScopes(current: VersionedGame) {
     val chain = progressionChainFor(current.venueId)
     try {
-        expectedMatchScopeFor(current.venueId)?.checkBeforeWrite(current.game)
+        expectedMatchScopeFor(current.venueId)?.checkBeforeWrite(current)
     } catch (replaced: MatchReplacedException) {
         chain?.markStale()
         throw replaced

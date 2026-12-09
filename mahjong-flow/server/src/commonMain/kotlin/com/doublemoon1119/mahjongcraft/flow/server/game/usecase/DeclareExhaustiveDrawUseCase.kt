@@ -62,17 +62,24 @@ class DeclareExhaustiveDrawUseCase(
      *
      * 規則違反契約時（規則沒有產生結算、計算丟出可隔離的失敗，或登記拒絕）不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場。
      *
+     * 結算的寫入被採用時，以採用後的對局、結算交易讀到的桌況與規則結果向 [presentation] 取得排入呈現的動作，在交易鎖釋放後、
+     * 這個用例返回之前執行；呼叫端在寫入之後被取消也照常排入。
+     *
      * @param round 決定結算時讀到的對局，只用它的場地、場次、局序與開局世代辨認同一局。
+     * @param presentation 依採用的結算建立排入呈現的動作。必須同步、只建立動作，不讀權威狀態、不呼叫規則模組。不排入時回傳 null。
      * @return 執行結果，成功時帶出第一次結算後的對局、結算前的桌況與規則結果。對局不存在、已不是待結算的同一局，或規則違反契約時
      *   讀到的對局已被取代時為 [GameError.GameNotFound]。規則違反契約而中止這一場時為 [GameError.MatchAborted]。
      */
-    suspend operator fun invoke(round: Game): Outcome<DeclaredExhaustiveDraw, GameError> {
+    suspend operator fun invoke(
+        round: Game,
+        presentation: (DeclaredExhaustiveDraw) -> (() -> Unit)? = { null },
+    ): Outcome<DeclaredExhaustiveDraw, GameError> {
         val gameId = round.id
         // 以原子方式讀取桌況、計算流局結算並寫回
         val ruleFailures = RuleFailureLedger.open()
         val outcome = try {
             ruleFailures.track {
-                settle(round)
+                settle(round, presentation)
             }
         } catch (violation: RuleContractViolationException) {
             val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
@@ -99,10 +106,14 @@ class DeclareExhaustiveDrawUseCase(
      * 在一筆寫入中結算排定的一般流局。
      *
      * @param round 決定結算時讀到的對局。
+     * @param presentation 見 [invoke]。
      * @return 結算結果，或不可結算時的錯誤。
      * @throws RuleContractViolationException 規則違反契約時。
      */
-    private suspend fun settle(round: Game): Outcome<ExhaustiveDrawResult, GameError> {
+    private suspend fun settle(
+        round: Game,
+        presentation: (DeclaredExhaustiveDraw) -> (() -> Unit)?,
+    ): Outcome<ExhaustiveDrawResult, GameError> {
         val gameId = round.id
         return gameRepository.updateGame(
             gameId = gameId,
@@ -118,6 +129,13 @@ class DeclareExhaustiveDrawUseCase(
                     )
                 } else {
                     emptyList<HistoryEventDraft>()
+                }
+            },
+            afterReleased = { adopted, result ->
+                if (adopted != null && result is Outcome.Success) {
+                    presentation(DeclaredExhaustiveDraw(adopted, result.value.previousState, result.value.settlement))
+                } else {
+                    null
                 }
             },
         ) { game ->

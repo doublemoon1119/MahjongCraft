@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ClaimedRoundConclusion
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
@@ -45,7 +44,7 @@ class GameRepositoryImplConcludingTest {
     fun `a concluding write is claimed before listeners observe it`() = runTest {
         val game = load(inRound())
         var claimedWhenNotified: Boolean? = null
-        store.setDirtyListener { snapshot -> claimedWhenNotified = snapshot.games[game.id]?.let(claims::isClaimed) }
+        store.setDirtyListener { snapshot -> claimedWhenNotified = snapshot.games[game.id]?.let { claims.isClaimed(it, store.published.value.loadGeneration) } }
 
         val credential = claims.withScope(game.id) {
             val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
@@ -55,9 +54,24 @@ class GameRepositoryImplConcludingTest {
         val stored = repository.getGame(game.id)!!
         assertEquals(PendingGameTransition.ConcludeRound(game.decisionRevision + 1, game.tableState, null), stored.pendingTransition)
         assertEquals(stored.decisionRevision, credential?.instance)
-        assertTrue(credential!!.matches(stored))
+        assertTrue(credential!!.matches(store.getGameVersioned(game.id)))
         assertEquals(true, claimedWhenNotified)
-        assertFalse(claims.isClaimed(stored))
+        assertFalse(claims.isClaimed(store.getGameVersioned(game.id)))
+    }
+
+    /** 憑據帶採用時的載入代數：以相同內容重新載入之後，同一場、同一局、同一實例的待完成流程不再符合讀檔之前的憑據。 */
+    @Test
+    fun `a credential no longer matches after a reload`() = runTest {
+        val game = load(inRound())
+        val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
+        val credential = checkNotNull(write.credential)
+        assertTrue(credential.matches(store.getGameVersioned(game.id)))
+
+        store.load(store.snapshot())
+
+        val reloaded = store.getGameVersioned(game.id)
+        assertEquals(credential.transition, reloaded.game?.pendingTransition)
+        assertFalse(credential.matches(reloaded))
     }
 
     /** 正式與測試倉庫都把結束本局那筆寫入的交易讀到的桌況，連同憑據交給登記範圍。 */
@@ -70,9 +84,9 @@ class GameRepositoryImplConcludingTest {
         listOf<GameRepository>(fake, repository).forEach { target ->
             val (credential, conclusions) = claims.withScope(game.id) { scope ->
                 val write = target.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
-                write.credential to scope.conclusions
+                write.credential to scope.credentials
             }
-            assertEquals(listOf(ClaimedRoundConclusion(checkNotNull(credential), game.tableState)), conclusions, "repository: $target")
+            assertEquals(listOf(checkNotNull(credential)), conclusions, "repository: $target")
         }
     }
 
@@ -85,7 +99,7 @@ class GameRepositoryImplConcludingTest {
 
         assertIs<PendingGameTransition.ConcludeRound>(repository.getGame(game.id)?.pendingTransition)
         assertTrue(write.credential != null)
-        assertFalse(claims.isClaimed(repository.getGame(game.id)!!))
+        assertFalse(claims.isClaimed(store.getGameVersioned(game.id)))
     }
 
     /** 不合法的結束寫入或決策修訂用完時，整筆寫入不採用、不登記，也不通知。 */
@@ -113,28 +127,28 @@ class GameRepositoryImplConcludingTest {
         }
     }
 
-    /** 流局結束時，摘要分類記為和牌或擴充只在反應後特殊結果的來源接受；一般寫入要求同一種流局。 */
+    /** 流局結束時，摘要分類記為和牌或擴充只在反應後特殊結果的來源接受；途中流局宣告要求同一種流局。 */
     @Test
     fun `only a special outcome may classify a drawn round otherwise`() = runTest {
         listOf(RoundCompletionClassification.WIN, RoundCompletionClassification.EXTENSION).forEach { classification ->
-            listOf(RoundConclusionWriteSource.REGULAR, RoundConclusionWriteSource.SPECIAL_OUTCOME).forEach { source ->
+            listOf(RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION, RoundConclusionWriteSource.SPECIAL_OUTCOME).forEach { source ->
                 val game = load(inRound())
                 val outcome = runCatching {
                     repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }, source = source) { current ->
                         val ended = checkNotNull(current).exhaustiveDraw()
-                        ended.copy(roundCompletion = ended.summary(classification)) to Unit
+                        // 特殊結果的寫入自己掛上本局結算後的待完成流程。
+                        val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = ended.decisionRevision + 1)
+                        val transition = if (source == RoundConclusionWriteSource.SPECIAL_OUTCOME) roundEnd else null
+                        ended.copy(roundCompletion = ended.summary(classification), pendingTransition = transition) to Unit
                     }
                 }
 
-                when (source) {
-                    RoundConclusionWriteSource.REGULAR -> {
-                        assertIs<RuleContractViolationException>(outcome.exceptionOrNull(), "$classification")
-                        assertSame(game, repository.getGame(game.id))
-                    }
-                    RoundConclusionWriteSource.SPECIAL_OUTCOME -> {
-                        outcome.getOrThrow()
-                        assertIs<PendingGameTransition.BeginRoundEndDecision>(repository.getGame(game.id)?.pendingTransition, "$classification")
-                    }
+                if (source == RoundConclusionWriteSource.SPECIAL_OUTCOME) {
+                    outcome.getOrThrow()
+                    assertIs<PendingGameTransition.BeginRoundEndDecision>(repository.getGame(game.id)?.pendingTransition, "$classification")
+                } else {
+                    assertIs<RuleContractViolationException>(outcome.exceptionOrNull(), "$classification")
+                    assertSame(game, repository.getGame(game.id))
                 }
             }
         }

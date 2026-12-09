@@ -2,8 +2,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
@@ -54,6 +56,7 @@ class GameRepositoryImpl(
 
     override suspend fun setTableState(state: TableState) = expectedWrite(expectedGameScopeFor(state.id)) {
         store.updateVersioned { current, versions ->
+            checkCommandLatch()
             val input = versions.versioned(current, state.id)
             checkVenueScopes(input)
             expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
@@ -71,6 +74,7 @@ class GameRepositoryImpl(
 
     override suspend fun removeTableState(gameId: Uuid) = expectedWrite(expectedGameScopeFor(gameId)) {
         store.updateVersioned { state, versions ->
+            checkCommandLatch()
             checkVenueScopes(versions.versioned(state, gameId))
             expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
             commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
@@ -80,6 +84,7 @@ class GameRepositoryImpl(
 
     override suspend fun clearAll() = expectedWrite(currentCoroutineContext()[ExpectedGameScope]) {
         store.updateVersioned { state, versions ->
+            checkCommandLatch()
             currentCoroutineContext()[ExpectedMatchScope]?.let { scope -> checkVenueScopes(versions.versioned(state, scope.gameId)) }
             currentCoroutineContext()[ProgressionChain]?.let { chain -> checkVenueScopes(versions.versioned(state, chain.gameId)) }
             currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(versions.versioned(state, scope.gameId)) }
@@ -103,6 +108,7 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         val claimScope = currentRoundConclusionClaimScope(gameId)
@@ -111,10 +117,10 @@ class GameRepositoryImpl(
         val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
             block(current).also { (next, _) -> written = next ?: current }
         }
-        val result = updateRegistered(gameId, history, source, afterReleased, matchRecordingBlock) { registered, previousTableState ->
+        val result = updateRegistered(gameId, history, source, afterReleased, exhaustedWall, matchRecordingBlock) { registered ->
             {
                 credential = registered
-                claimScope?.accept(registered, previousTableState)
+                claimScope?.accept(registered)
             }
         }
         return ConcludingWrite(result, credential, written?.matchId, written?.openingGeneration)
@@ -128,6 +134,7 @@ class GameRepositoryImpl(
      * @param history 建立事實。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
      * @param afterReleased 寫入採用時取得鎖釋放後執行的動作，見 [GameRepository.updateGame]。
+     * @param exhaustedWall 取出 [block] 回報的牌山已摸完，見 [GameRepository.updateGameConcluding]。
      * @param block 計算候選。
      * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -137,9 +144,10 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
-    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, block, onAdopted) }
+        onAdopted: (RoundConclusionCredential) -> () -> Unit,
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, exhaustedWall, block, onAdopted) }
 
     /**
      * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。
@@ -149,6 +157,7 @@ class GameRepositoryImpl(
      * @param history 建立事實。
      * @param source 這筆寫入的來源。
      * @param afterReleased 寫入採用時取得鎖釋放後執行的動作。
+     * @param exhaustedWall 取出 [block] 回報的牌山已摸完。
      * @param block 計算候選。
      * @param onAdopted 採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -158,9 +167,11 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
-        onAdopted: (RoundConclusionCredential, TableState) -> () -> Unit,
+        onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = store.updateVersioned { state, versions ->
+        checkCommandLatch()
         val input = versions.versioned(state, gameId)
         val previous = input.game
         checkVenueScopes(input)
@@ -176,17 +187,26 @@ class GameRepositoryImpl(
             } else {
                 proposed
             }
-            val completed = guard?.complete(previous, normalized) ?: CompletedCandidate(normalized, onAdopted = null)
+            // 只記錄牌山已摸完的寫入不採用命令的決策，不套用完成標記。
+            val recorded = ExhaustedWallRecording.recorded(previous, normalized, exhaustedWall(result))
+            val completed = when {
+                recorded != null -> CompletedCandidate(recorded, onAdopted = null)
+                else -> guard?.complete(previous, normalized) ?: CompletedCandidate(normalized, onAdopted = null)
+            }
             val unregistered = completed.game
-            val registration = if (unregistered != previous) RoundConclusionRegistration.register(previous, unregistered, source) else null
+            val registration = when {
+                // 有記錄時交易讀到的對局一定存在。
+                recorded != null -> RoundConclusionRegistration.registerExhaustedWall(checkNotNull(previous), recorded, input.version.loadGeneration)
+                unregistered != previous -> RoundConclusionRegistration.register(previous, unregistered, input.version.loadGeneration, source)
+                else -> null
+            }
             val next = registration?.game ?: unregistered
             if (next != previous && next != null) validateComponents(next.tableState)
-            (next to result) to (registration to completed.onAdopted)
+            Triple(next, result, recorded != null) to (registration to completed.onAdopted)
         }
-        val (next, result) = computed
+        val (next, result, recordsExhaustedWall) = computed
         val (registration, completionAdopted) = adoption
-        // 只有寫入前已有對局時才會登記憑據。
-        val registrationAdopted = registration?.credential?.let { credential -> previous?.let { onAdopted(credential, it.tableState) } }
+        val registrationAdopted = registration?.credential?.let(onAdopted)
         val games = when {
             next == null -> state.games - gameId
             else -> state.games + (gameId to next)
@@ -204,6 +224,7 @@ class GameRepositoryImpl(
             historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
             afterAdopted = afterAdoptedOf(completionAdopted, registrationAdopted),
             afterReleased = { adopted -> afterReleased(adopted.games[gameId], result) },
+            exhaustedWallVenueIds = if (recordsExhaustedWall) setOf(gameId) else emptySet(),
         )
     }
 

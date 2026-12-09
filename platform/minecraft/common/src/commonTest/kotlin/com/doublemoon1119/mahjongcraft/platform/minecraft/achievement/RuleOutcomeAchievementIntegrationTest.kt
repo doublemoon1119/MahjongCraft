@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
@@ -80,8 +81,13 @@ class RuleOutcomeAchievementIntegrationTest {
         val game = nagashiGame()
         val submitted = captureCommittedFacts(store)
         repository.updateGame(game.id, history = { _, _, _ -> emptyList() }) { game to Unit }
+        val exhaustedWall = checkNotNull(
+            repository.updateGameConcluding<GameError>(gameId = game.id, exhaustedWall = { it as? GameError.WallExhausted }) { current ->
+                current to GameError.WallExhausted(game.id, RoundDecisionBasis.of(checkNotNull(current)))
+            }.credential,
+        )
 
-        val result = useCase(RoundDecisionBasis.of(checkNotNull(repository.getGame(game.id))))
+        val result = useCase(exhaustedWall)
         assertTrue(result is ResolvePostReactionRoundOutcomeUseCase.Result.Applied && result.outcome.id == RiichiRoundOutcomeIds.NAGASHI_MANGAN)
         val facts = assertNotNull(submitted.lastOrNull())
         val winnerId = game.tableState.players.first().id

@@ -91,10 +91,10 @@ class ReturnToRoomUseCaseTest {
         val fixtures = Fixtures()
         val game = fixtures.openFinishedGame()
 
-        assertFailsWith<MatchReplacedException> { withExpectedMatch(game.id, Uuid.random()) { fixtures.useCase(game.id) } }
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(game.id, Uuid.random(), fixtures.store.getGameVersioned(game.id).version.loadGeneration) { fixtures.useCase(game.id) } }
 
         assertEquals(game, fixtures.store.getGame(game.id))
-        assertIs<Outcome.Success<*>>(withExpectedMatch(game.id, game.matchId) { fixtures.useCase(game.id) })
+        assertIs<Outcome.Success<*>>(withExpectedMatch(game.id, game.matchId, fixtures.store.getGameVersioned(game.id).version.loadGeneration) { fixtures.useCase(game.id) })
         assertNull(fixtures.store.getGame(game.id))
     }
 

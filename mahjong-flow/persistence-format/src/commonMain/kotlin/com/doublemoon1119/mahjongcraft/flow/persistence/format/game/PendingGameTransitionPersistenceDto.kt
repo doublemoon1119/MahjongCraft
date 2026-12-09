@@ -27,6 +27,9 @@ data class PendingGameTransitionPersistenceDto(
     /** 可持久化的待完成流程類型。 */
     @Serializable
     enum class Type {
+        /** 牌山已摸完，待判定反應後的特殊結果或排定一般流局結算。 */
+        RESOLVE_EXHAUSTED_WALL,
+
         /** 推進到下一局。 */
         ADVANCE_ROUND,
 

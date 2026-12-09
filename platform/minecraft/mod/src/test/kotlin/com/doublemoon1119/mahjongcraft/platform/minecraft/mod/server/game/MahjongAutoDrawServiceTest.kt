@@ -267,7 +267,7 @@ class MahjongAutoDrawServiceTest {
     }
 
     /**
-     * 一般流局從排定結算到換局的每個交接點存檔、讀回新的伺服器再接續，結果與不中斷時相同：下一局的對局內容一致，
+     * 一般流局從記下牌山已摸完、排定結算到換局的每個交接點存檔、讀回新的伺服器再接續，結果與不中斷時相同：下一局的對局內容一致，
      * 分數、供託與牌譜事實都只套用一次。分別驗證流局前與局末都開著規則選擇，以及都不開選擇。
      */
     @Test
@@ -280,13 +280,14 @@ class MahjongAutoDrawServiceTest {
         val windowTimings = setOf(RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW, RuleDecisionTiming.ROUND_END)
         val expectedLabels = mapOf(
             windowTimings to listOf(
+                "ResolveExhaustedWall",
                 "SettleExhaustiveDraw+BEFORE_EXHAUSTIVE_DRAW",
                 "SettleExhaustiveDraw",
                 "BeginRoundEndDecision",
                 "AdvanceRound+ROUND_END",
                 "AdvanceRound",
             ),
-            emptySet<RuleDecisionTiming>() to listOf("SettleExhaustiveDraw", "BeginRoundEndDecision", "AdvanceRound"),
+            emptySet<RuleDecisionTiming>() to listOf("ResolveExhaustedWall", "SettleExhaustiveDraw", "BeginRoundEndDecision", "AdvanceRound"),
         )
         expectedLabels.forEach { (timings, labels) ->
             fun fixtures() = Fixtures(
@@ -312,7 +313,8 @@ class MahjongAutoDrawServiceTest {
                 flush()
                 val game = snapshot.games[gameId] ?: return@setDirtyListener
                 val transition = game.pendingTransition
-                if (transition is PendingGameTransition.SettleExhaustiveDraw ||
+                if (transition is PendingGameTransition.ResolveExhaustedWall ||
+                    transition is PendingGameTransition.SettleExhaustiveDraw ||
                     transition is PendingGameTransition.BeginRoundEndDecision ||
                     transition is PendingGameTransition.AdvanceRound
                 ) {

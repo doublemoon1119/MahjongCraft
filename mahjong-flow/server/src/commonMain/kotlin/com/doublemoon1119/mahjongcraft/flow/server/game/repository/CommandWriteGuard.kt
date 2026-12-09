@@ -2,8 +2,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.assignGameIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.currentCoroutineContext
@@ -44,6 +46,9 @@ internal enum class CommandWriteRejection {
 
     /** 場地正在呈現需要等待的內容。 */
     PRESENTATION_BUSY,
+
+    /** 命令已記錄牌山已摸完，之後的任何寫入都拒絕，見 [CommandWriteGuard.checkLatch]。 */
+    EXHAUSTED_WALL_RECORDED,
 }
 
 /**
@@ -87,7 +92,10 @@ internal class CompletedCandidate(val game: Game?, val onAdopted: (() -> Unit)?)
  * - 每一筆寫入都不能落在等待續打的和牌呈現上。命令自己的寫入不會掛上這種等待。
  * - 命令的寫入第一次改變這個場地的對局之前，每一筆寫入都依序檢查：有 [sameDecision] 時，須仍是送出者看到的決策；須符合
  *   [acceptsPlayerCommand]；有 [forcedAutoPlayPlayerId] 時，他不能在強制自動操作名單內；有 [isBusy] 時，須在呈現閒置時發生。
+ *   呈現忙碌的核對排除這筆寫入自己的預備（[OwnedPresentationReservation]），其他預備照算。
  *   沒有改變對局的交易不算。對局改變之後的寫入可能看到命令自己開啟的規則選擇或掛上的待完成流程，不再檢查這些項目。
+ *
+ * 命令的一筆寫入記錄了牌山已摸完（回執為 [VenueWriteKind.EXHAUSTED_WALL]）之後，這個命令之後的任何寫入一律拒絕，見 [checkLatch]。
  *
  * 帶 [completion] 時，命令採用玩家決策的那一筆交易一併記下活動與解除強制自動操作，見 [complete]。
  *
@@ -96,7 +104,8 @@ internal class CompletedCandidate(val game: Game?, val onAdopted: (() -> Unit)?)
  * @property gameId 受守門的對局。
  * @property ruleSubmission 命令是否是規則選擇的提交。
  * @property forcedAutoPlayPlayerId 由自己或平台代他送出命令的真人玩家。null 時不檢查強制自動操作名單，例如伺服器替名單內的玩家代打。
- * @property isBusy 查詢場地目前是否有需要等待的呈現。在交易內呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
+ * @property isBusy 查詢場地目前是否有需要等待的呈現，收到這筆寫入自己的預備（沒有時為 null）並排除它。在交易內呼叫，必須快、
+ *   不可阻塞、不得讀寫權威狀態。null 時不檢查。
  * @property sameDecision 寫入前的對局是否仍是送出者看到的那一個決策。在交易內呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
  * @property completion 命令完成決策時要一併寫入的紀錄。null 時不寫入。
  */
@@ -104,7 +113,7 @@ internal class CommandWriteGuard(
     val gameId: Uuid,
     private val ruleSubmission: Boolean,
     private val forcedAutoPlayPlayerId: Uuid? = null,
-    private val isBusy: (() -> Boolean)? = null,
+    private val isBusy: ((owned: PresentationReservation?) -> Boolean)? = null,
     private val sameDecision: ((Game) -> Boolean)? = null,
     private val completion: CommandCompletionMark? = null,
 ) : AbstractCoroutineContextElement(Key) {
@@ -114,16 +123,30 @@ internal class CommandWriteGuard(
     /** [completion] 是否已隨一筆採用的交易寫入。 */
     private var completionAdopted = false
 
+    /** 命令的寫入是否已記錄牌山已摸完。 */
+    private var exhaustedWallRecorded = false
+
     /** 第一次拒絕寫入的原因。一旦拒絕就不會清除，即使命令攔下了例外。沒有拒絕時為 null。 */
     var rejection: CommandWriteRejection? = null
         private set
+
+    /**
+     * 在權威交易內、任何其他檢查（推進鏈、預期場次與預期對局）之前，拒絕命令記錄牌山已摸完之後的寫入。不論寫入哪個場地都拒絕。
+     *
+     * 拒絕以 [CommandWriteRejection.EXHAUSTED_WALL_RECORDED] 記下，不經其他範圍的違規處理，命令攔下例外也不影響結果。
+     */
+    fun checkLatch() {
+        if (!exhaustedWallRecorded) return
+        if (rejection == null) rejection = CommandWriteRejection.EXHAUSTED_WALL_RECORDED
+        throw RejectedCommandWriteException()
+    }
 
     /**
      * 在權威交易內、執行修改區塊之前檢查這次寫入。
      *
      * @param current 交易中目前的權威遊戲。
      */
-    fun checkBeforeWrite(current: Game?) {
+    suspend fun checkBeforeWrite(current: Game?) {
         if (rejection != null) throw RejectedCommandWriteException()
         if (current == null) return
         val rejected = when {
@@ -132,7 +155,7 @@ internal class CommandWriteGuard(
             changedGame -> null
             !acceptsPlayerCommand(current, ruleSubmission) -> CommandWriteRejection.NOT_ACCEPTED
             forcedAutoPlayPlayerId != null && forcedAutoPlayPlayerId in current.forcedAutoPlayPlayerIds -> CommandWriteRejection.FORCED_AUTO_PLAY
-            isBusy?.invoke() == true -> CommandWriteRejection.PRESENTATION_BUSY
+            isBusy?.invoke(ownedPresentationReservationFor(gameId)) == true -> CommandWriteRejection.PRESENTATION_BUSY
             else -> null
         }
         if (rejected != null) {
@@ -179,16 +202,27 @@ internal class CommandWriteGuard(
     }
 
     /**
-     * 記下命令的一筆交易已改變這個場地的對局。
+     * 記下命令的一筆交易已改變這個場地的對局：記錄牌山已摸完時閂上之後的寫入，其他寫入算改變了對局。
      *
      * @param receipt 交易的回執。其他場地的回執不算。
      */
     fun onCommitted(receipt: VenueCommitReceipt) {
-        if (receipt.venueId == gameId) changedGame = true
+        if (receipt.venueId != gameId) return
+        when (receipt.kind) {
+            VenueWriteKind.EXHAUSTED_WALL -> exhaustedWallRecorded = true
+            VenueWriteKind.REGULAR -> changedGame = true
+        }
     }
 
     /** 在協程情境中查詢 [CommandWriteGuard] 的 key。 */
     companion object Key : CoroutineContext.Key<CommandWriteGuard>
+}
+
+/**
+ * 在權威交易的最前面，拒絕目前協程中的命令記錄牌山已摸完之後的寫入，見 [CommandWriteGuard.checkLatch]。不在命令內時不做事。
+ */
+internal suspend fun checkCommandLatch() {
+    currentCoroutineContext()[CommandWriteGuard]?.checkLatch()
 }
 
 /**
@@ -210,14 +244,15 @@ internal sealed interface GuardedCommandResult<out T> {
      *
      * @property value 命令的結果。
      */
-    data class Completed<T>(val value: T) : GuardedCommandResult<T>
+    data class Completed<out T>(val value: T) : GuardedCommandResult<T>
 
     /**
      * 有一筆寫入被拒絕，被拒絕的寫入沒有發生。之前已生效的寫入保留。
      *
      * @property reason 拒絕的原因。
+     * @property returnedAfterCatching 命令攔下拒絕之後照常返回的結果，不採用，只供診斷。拒絕直接結束命令時為 null。
      */
-    data class Rejected(val reason: CommandWriteRejection) : GuardedCommandResult<Nothing>
+    data class Rejected<out T>(val reason: CommandWriteRejection, val returnedAfterCatching: Completed<T>? = null) : GuardedCommandResult<T>
 }
 
 /**
@@ -231,13 +266,13 @@ internal sealed interface GuardedCommandResult<out T> {
  * @param sameDecision 見 [CommandWriteGuard.sameDecision]。
  * @param completion 見 [CommandWriteGuard.completion]。
  * @param command 命令本身，不含命令之後的系統銜接。
- * @return 命令的結果；曾拒絕寫入時為 [GuardedCommandResult.Rejected]，即使命令攔下了例外。
+ * @return 命令的結果；曾拒絕寫入時為 [GuardedCommandResult.Rejected]，即使命令攔下了例外，此時帶著命令照常返回的結果。
  */
 internal suspend fun <T> runGuardedCommand(
     gameId: Uuid,
     ruleSubmission: Boolean,
     forcedAutoPlayPlayerId: Uuid? = null,
-    isBusy: (() -> Boolean)? = null,
+    isBusy: ((owned: PresentationReservation?) -> Boolean)? = null,
     sameDecision: ((Game) -> Boolean)? = null,
     completion: CommandCompletionMark? = null,
     command: suspend () -> T,
@@ -255,5 +290,6 @@ internal suspend fun <T> runGuardedCommand(
     } catch (_: RejectedCommandWriteException) {
         return GuardedCommandResult.Rejected(requireNotNull(guard.rejection))
     }
-    return guard.rejection?.let { GuardedCommandResult.Rejected(it) } ?: GuardedCommandResult.Completed(value)
+    val completed = GuardedCommandResult.Completed(value)
+    return guard.rejection?.let { GuardedCommandResult.Rejected(it, returnedAfterCatching = completed) } ?: completed
 }

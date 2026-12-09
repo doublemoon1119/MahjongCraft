@@ -4,9 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
@@ -49,16 +50,17 @@ class ScheduleRoundConclusionStepUseCase(
         val ruleFailures = RuleFailureLedger.open()
         val result = try {
             ruleFailures.track {
-                gameRepository.updateGame(
+                gameRepository.updateGameConcluding(
                     gameId = gameId,
                     history = { _, _, update -> update.historyDrafts },
+                    source = step.source,
                 ) { game ->
                     val applicable = game != null &&
-                        step.isCurrent(game) &&
+                        step.isCurrent(game, gameRepository.loadGeneration()) &&
                         step.expects(game.pendingTransition) &&
                         game.pendingRuleDecision == null &&
                         (!step.requiresRoundInProgress || game.tableState.turnPhase !is TurnPhase.RoundOver)
-                    if (!applicable) return@updateGame game to Update(Result.NotApplicable, emptyList())
+                    if (!applicable) return@updateGameConcluding game to Update(Result.NotApplicable, emptyList())
                     val scheduled = game.copy(pendingTransition = step.scheduled)
                     val opened = failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening the ${step.timing} rule decision failed" }) {
                         RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
@@ -66,7 +68,7 @@ class ScheduleRoundConclusionStepUseCase(
                     // 排定一定改變待完成流程，這筆寫入提交後的決策修訂是下一個。
                     val outcome = if (opened.game.pendingRuleDecision != null) Result.Opened else Result.Scheduled(opened.game.copy(decisionRevision = game.nextDecisionRevision()))
                     opened.game to Update(outcome, opened.historyDrafts)
-                }
+                }.result
             }
         } catch (violation: RuleContractViolationException) {
             val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
@@ -81,19 +83,22 @@ class ScheduleRoundConclusionStepUseCase(
      * @property scheduled 排定的待完成流程。
      * @property timing 同一筆寫入中開啟規則選擇的時間點。
      * @property requiresRoundInProgress 本局必須尚未結束才能排定。
+     * @property source 排定的寫入來源，見 [RoundConclusionWriteSource]。
      */
     sealed interface Step {
         val scheduled: PendingGameTransition
         val timing: RuleDecisionTiming
         val requiresRoundInProgress: Boolean
+        val source: RoundConclusionWriteSource
 
         /**
          * 判斷 [game] 是否仍是決定進行這一步時的同一個局面。
          *
          * @param game 交易讀到的對局。
+         * @param loadGeneration 交易讀到的狀態所屬的載入代數。
          * @return 仍是同一個局面時為 true。
          */
-        fun isCurrent(game: Game): Boolean
+        fun isCurrent(game: Game, loadGeneration: Long): Boolean
 
         /**
          * 判斷對局目前掛著的待完成流程是否就是這一步要接手的。
@@ -104,19 +109,20 @@ class ScheduleRoundConclusionStepUseCase(
         fun expects(pending: PendingGameTransition?): Boolean
 
         /**
-         * 牌山摸盡、本局沒有以其他方式結束時排定一般流局結算，先開啟結算前的規則選擇。
-         * 沒有開啟選擇時呼叫端接著結算。要求對局仍是 [basis] 的局面、目前沒有待完成流程，而且本局尚無結算摘要。
+         * 牌山已摸完、反應後的特殊結果不成立時，把 [exhaustedWall] 換成一般流局結算，先開啟結算前的規則選擇。
+         * 沒有開啟選擇時呼叫端接著結算。要求同一次載入的對局仍掛著同一次牌山已摸完，而且本局尚無結算摘要。
          *
-         * @property basis 發現牌山摸盡的交易讀到的局與決策修訂。
+         * @property exhaustedWall 要接手的 [PendingGameTransition.ResolveExhaustedWall]。
          */
-        data class ExhaustiveDrawSettlement(val basis: RoundDecisionBasis) : Step {
+        data class ExhaustiveDrawSettlement(val exhaustedWall: RoundConclusionCredential) : Step {
             override val scheduled: PendingGameTransition = PendingGameTransition.SettleExhaustiveDraw
             override val timing: RuleDecisionTiming = RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW
             override val requiresRoundInProgress: Boolean = true
+            override val source: RoundConclusionWriteSource = RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE
 
-            override fun isCurrent(game: Game): Boolean = basis.matches(game) && game.roundCompletion == null
+            override fun isCurrent(game: Game, loadGeneration: Long): Boolean = exhaustedWall.isHeldBy(game, loadGeneration) && game.roundCompletion == null
 
-            override fun expects(pending: PendingGameTransition?): Boolean = pending == null
+            override fun expects(pending: PendingGameTransition?): Boolean = pending is PendingGameTransition.ResolveExhaustedWall && pending == exhaustedWall.transition
         }
 
         /**
@@ -130,8 +136,9 @@ class ScheduleRoundConclusionStepUseCase(
             override val scheduled: PendingGameTransition = PendingGameTransition.AdvanceRound
             override val timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_END
             override val requiresRoundInProgress: Boolean = false
+            override val source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR
 
-            override fun isCurrent(game: Game): Boolean = game.isSameRoundAs(round)
+            override fun isCurrent(game: Game, loadGeneration: Long): Boolean = game.isSameRoundAs(round)
 
             override fun expects(pending: PendingGameTransition?): Boolean = pending == transition
         }

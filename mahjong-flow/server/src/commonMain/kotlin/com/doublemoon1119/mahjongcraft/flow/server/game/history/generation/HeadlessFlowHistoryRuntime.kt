@@ -212,7 +212,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = registries.componentRegistry),
                 respondToDiscardUseCase = RespondToDiscardUseCase(gameRepository, moduleRegistry, handSort, presentation, winHandoff, createCue, winDetails, postAction, componentRegistry = registries.componentRegistry),
                 respondToRobbingUseCase = RespondToRobbingUseCase(gameRepository, moduleRegistry, presentation, winHandoff, createCue, winDetails, componentRegistry = registries.componentRegistry),
-                declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry),
+                declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry, presentation, ExhaustiveDrawSettlementPresentationService(presentation, moduleRegistry)),
                 extensionCommandExecutor = commands,
                 submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
                     gameRepository = gameRepository,
@@ -291,6 +291,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 presentationBusyGate = busy,
                 abortGameUseCase = abort,
                 automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
+                diagnostics = GameFailureDiagnosticsReporter.NONE,
                 ruleDecisionAiDriver = RuleDecisionAiDriver(moduleRegistry, ruleDecisions, aiStrategies, aiPolicy, decisionExecutor),
                 advanceAutomaticRuleDecisionUseCase = AdvanceAutomaticRuleDecisionUseCase(
                     gameRepository = gameRepository,

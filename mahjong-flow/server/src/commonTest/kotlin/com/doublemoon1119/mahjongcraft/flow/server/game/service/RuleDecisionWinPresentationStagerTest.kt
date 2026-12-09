@@ -104,10 +104,11 @@ class RuleDecisionWinPresentationStagerTest {
             matchId = Uuid.random(),
             roundSerial = current.roundSerial,
             openingGeneration = 1L,
+            loadGeneration = 0L,
             transition = PendingGameTransition.BeginRoundEndDecision(1L),
         )
         val staged = RoundConclusionClaims().withScope(previous.id) { scope ->
-            scope.accept(credential, previous)
+            scope.accept(credential)
             stager.stage(credential = credential, currentState = current, win = hidden, settlement = hiddenSettlement)
             assertNotNull(handoff.take(credential))
         }

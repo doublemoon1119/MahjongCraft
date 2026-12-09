@@ -232,7 +232,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
                 componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry),
+            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry)),
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = ruleDecisions.submit,
         )
@@ -327,6 +327,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
             automaticCommandResolver = AutomaticGameCommandResolver(moduleRegistry),
+            diagnostics = GameFailureDiagnosticsReporter.NONE,
             ruleDecisionAiDriver = ruleDecisions.aiDriver,
             advanceAutomaticRuleDecisionUseCase = ruleDecisions.advanceAutomatic,
             beginRuleDecisionUseCase = ruleDecisions.begin,

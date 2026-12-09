@@ -122,10 +122,10 @@ class BeginRuleDecisionUseCaseTest {
         repository.setGame(game)
         val resolvers = RuleDecisionResolverRegistry().apply { register(PlayerResolver) }
 
-        assertFailsWith<MatchReplacedException> { withExpectedMatch(game.id, Uuid.random()) { invoke(repository, resolvers) } }
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(game.id, Uuid.random(), repository.getGameVersioned(game.id).version.loadGeneration) { invoke(repository, resolvers) } }
 
         assertSame(game, repository.getGame(game.tableState.id))
-        assertEquals(Outcome.Success(true), withExpectedMatch(game.id, game.matchId) { invoke(repository, resolvers) })
+        assertEquals(Outcome.Success(true), withExpectedMatch(game.id, game.matchId, repository.getGameVersioned(game.id).version.loadGeneration) { invoke(repository, resolvers) })
     }
 
     /** 帶開窗依據時，對局已推進決策修訂就不開窗，結果為局面已改變，對局維持原物件；仍是同一局面時照常開窗。 */

@@ -84,6 +84,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.openi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationSessionState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmissionHistory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutoDrawAutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutomaticControlUpdateService
@@ -291,7 +292,7 @@ val modServerModule = module {
             )
         }
         scoped<MinecraftTablePresentationSessionState>() bind TablePresentationSessionState::class
-        scoped<MinecraftTablePresentationQueue>()
+        scoped<MinecraftTablePresentationQueue>() bind PresentationAdmissionHistory::class
 
         scoped<AutomaticControlUpdateService>()
         scoped<LoggingAiDecisionReporter>() bind AiDecisionReporter::class

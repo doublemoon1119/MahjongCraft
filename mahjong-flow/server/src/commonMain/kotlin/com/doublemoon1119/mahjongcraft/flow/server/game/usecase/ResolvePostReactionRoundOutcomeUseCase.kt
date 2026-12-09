@@ -7,10 +7,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
@@ -45,11 +46,11 @@ class ResolvePostReactionRoundOutcomeUseCase(
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
     /**
-     * 只在對局仍是 [basis] 的局面時，原子判定並寫回特殊結果。
+     * 只在對局仍掛著 [exhaustedWall] 這一次的牌山已摸完時，原子判定並寫回特殊結果。
      *
-     * - 對局必須仍是 [basis] 的局面（[RoundDecisionBasis.matches]），沒有待完成流程、沒有開著的規則選擇、本局尚無結算摘要，
-     *   而且本局尚未結束。不符時不呼叫規則，回傳 [Result.Stale]。
-     * - 成立時同一筆寫入寫入結算摘要，並掛上 [PendingGameTransition.BeginRoundEndDecision]，實例取這筆寫入提交後的決策修訂。
+     * - 交易讀到的對局必須屬於同一次載入，且仍掛著同一次 [PendingGameTransition.ResolveExhaustedWall]（[RoundConclusionCredential.isHeldBy]），沒有開著的規則選擇、
+     *   本局尚無結算摘要，而且本局尚未結束。不符時不呼叫規則，回傳 [Result.Stale]。掛著它時局面不會改變，見 [RoundConclusionRegistration]。
+     * - 成立時同一筆寫入寫入結算摘要，並把牌山已摸完換成 [PendingGameTransition.BeginRoundEndDecision]，實例取這筆寫入提交後的決策修訂。
      *   本局的階段照規則給的桌況保存，可能仍在局中，也可能已是「本局已結束」。
      * - 胡牌等價結果的結算呈現在交易內建立一次，規則詳情只解析一次，牌譜與畫面共用。詳情解析丟出可隔離的失敗時
      *   照 [WinSettlementDetailResolverRegistry] 的處理改用空詳情並標記無法取得，結果照常寫入。
@@ -58,16 +59,24 @@ class ResolvePostReactionRoundOutcomeUseCase(
      *   - 改變場地、局序或玩家名單，或分數變化與宣告不符。
      *   - 登記拒絕這筆寫入。
      * - 解析器與排名比較丟出取消或不可隔離的錯誤時原樣傳出。
+     * - 寫入被採用時，以採用後的對局與套用的結果向 [presentation] 取得排入呈現的動作，在交易鎖釋放後、這個用例返回之前執行；
+     *   呼叫端在寫入之後被取消也照常排入。
      *
-     * @param basis 發現牌山摸盡的交易讀到的局與決策修訂。
+     * @param exhaustedWall 要接手的牌山已摸完。
+     * @param presentation 依採用後的對局與套用的結果建立排入呈現的動作。必須同步、只建立動作，不讀權威狀態、不呼叫規則模組。
+     *   不排入時回傳 null。
      * @return 這次判定的結果。
      */
-    suspend operator fun invoke(basis: RoundDecisionBasis): Result {
+    suspend operator fun invoke(
+        exhaustedWall: RoundConclusionCredential,
+        presentation: (adopted: Game, applied: Result.Applied) -> (() -> Unit)? = { _, _ -> null },
+    ): Result {
+        val gameId = exhaustedWall.venueId
         val ruleFailures = RuleFailureLedger.open()
         val result = try {
             ruleFailures.track {
                 gameRepository.updateGameConcluding(
-                    gameId = basis.gameId,
+                    gameId = gameId,
                     source = RoundConclusionWriteSource.SPECIAL_OUTCOME,
                     history = { previous, next, outcome ->
                         val applied = outcome as? Result.Applied
@@ -88,14 +97,15 @@ class ResolvePostReactionRoundOutcomeUseCase(
                             )
                         }
                     },
+                    afterReleased = { adopted, outcome -> if (adopted != null && outcome is Result.Applied) presentation(adopted, outcome) else null },
                 ) { game ->
-                    if (game == null || !isEligible(game, basis)) return@updateGameConcluding game to Result.Stale
+                    if (game == null || !isEligible(game, exhaustedWall)) return@updateGameConcluding game to Result.Stale
                     val applied = resolve(game) ?: return@updateGameConcluding game to Result.NoOutcome
                     applied.game to applied
                 }.result
             }
         } catch (violation: RuleContractViolationException) {
-            val evidence = ruleFailures.claim(violation, basis.gameId) ?: throw violation
+            val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
             return if (abortGameHandler.abortIfCurrent(evidence, violation.reasonId, violation)) Result.Aborted(violation.reasonId) else Result.Stale
         }
         return result
@@ -105,11 +115,11 @@ class ResolvePostReactionRoundOutcomeUseCase(
      * 對局是否仍可判定反應後的特殊結果。
      *
      * @param game 交易讀到的對局。
-     * @param basis 發現牌山摸盡時的依據。
+     * @param exhaustedWall 要接手的牌山已摸完。
      * @return 可以判定時為 true。
      */
-    private fun isEligible(game: Game, basis: RoundDecisionBasis): Boolean = basis.matches(game) &&
-        game.pendingTransition == null &&
+    private fun isEligible(game: Game, exhaustedWall: RoundConclusionCredential): Boolean = exhaustedWall.isHeldBy(game, gameRepository.loadGeneration()) &&
+        exhaustedWall.transition is PendingGameTransition.ResolveExhaustedWall &&
         game.pendingRuleDecision == null &&
         game.roundCompletion == null &&
         game.tableState.turnPhase !is TurnPhase.RoundOver

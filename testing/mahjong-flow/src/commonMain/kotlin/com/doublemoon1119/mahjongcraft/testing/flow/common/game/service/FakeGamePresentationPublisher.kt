@@ -48,6 +48,9 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      */
     fun getPresentedMatches(gameId: Uuid): List<PresentedMatch> = presentedMatches.filter { it.gameId == gameId }
 
+    /** 每次帶場次的呈現記下之後收到方法名稱與場地，供測試在排入當下檢查狀態或插入其他流程。預備的取得不算。 */
+    var onPresented: (operation: String, gameId: Uuid) -> Unit = { _, _ -> }
+
     /** 依呼叫順序記錄帶開局世代的呈現呼叫。 */
     private val presentedOpenings = mutableListOf<PresentedOpening>()
 
@@ -82,6 +85,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     private fun recordOpening(operation: String, gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int? = null) {
         presentedMatches += PresentedMatch(operation, gameId, matchId)
         presentedOpenings += PresentedOpening(operation, gameId, matchId, openingGeneration, roundSerial)
+        onPresented(operation, gameId)
     }
 
     override fun clearForRoom(roomId: Uuid) {
@@ -132,10 +136,10 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 依對局 Uuid 依序紀錄本局結算呈現預備的取得與釋放。 */
     private val roundConclusionReservationEvents = mutableMapOf<Uuid, MutableList<String>>()
 
-    /** 依對局 Uuid 記錄尚未釋放的本局結算呈現預備數。 */
-    private val activeRoundConclusionReservations = mutableMapOf<Uuid, Int>()
+    /** 依對局 Uuid 記錄尚未釋放的本局結算呈現預備。 */
+    private val activeRoundConclusionReservations = mutableMapOf<Uuid, MutableList<PresentationReservation>>()
 
-    /** 取得本局結算呈現預備時呼叫，供測試檢查當下的權威狀態。 */
+    /** 取得本局結算呈現預備時呼叫，供測試檢查當下的權威狀態、插入其他流程或模擬取得失敗。 */
     var onReserveRoundConclusion: (Uuid) -> Unit = {}
 
     /**
@@ -150,15 +154,19 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         onReserveRoundConclusion(gameId)
         val events = roundConclusionReservationEvents.getOrPut(gameId, ::mutableListOf)
         events += RESERVED
-        activeRoundConclusionReservations[gameId] = (activeRoundConclusionReservations[gameId] ?: 0) + 1
+        val active = activeRoundConclusionReservations.getOrPut(gameId, ::mutableListOf)
         var released = false
-        return PresentationReservation {
-            if (!released) {
-                released = true
-                events += RELEASED
-                activeRoundConclusionReservations[gameId] = (activeRoundConclusionReservations[gameId] ?: 1) - 1
+        val reservation = object : PresentationReservation {
+            override fun release() {
+                if (!released) {
+                    released = true
+                    events += RELEASED
+                    active -= this
+                }
             }
         }
+        active += reservation
+        return reservation
     }
 
     /**
@@ -175,7 +183,16 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
      * @param gameId 對局識別碼。
      * @return 有尚未釋放的預備時為 true。
      */
-    fun isRoundConclusionReserved(gameId: Uuid): Boolean = (activeRoundConclusionReservations[gameId] ?: 0) > 0
+    fun isRoundConclusionReserved(gameId: Uuid): Boolean = activeRoundConclusionReservations[gameId].orEmpty().isNotEmpty()
+
+    /**
+     * 除了 [reservation] 之外是否仍有尚未釋放的本局結算呈現預備。
+     *
+     * @param gameId 對局識別碼。
+     * @param reservation 不算的預備。
+     * @return 有其他尚未釋放的預備時為 true。
+     */
+    fun isRoundConclusionReservedExcluding(gameId: Uuid, reservation: PresentationReservation): Boolean = activeRoundConclusionReservations[gameId].orEmpty().any { it !== reservation }
 
     /** 依對局 Uuid 依序紀錄每次收到的桌況步驟。 */
     private val tableStepBatches = mutableMapOf<Uuid, MutableList<List<TableStep>>>()
@@ -190,6 +207,9 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     /** 依對局 Uuid 紀錄最後一次統一流局結算呈現。 */
     private val exhaustiveDrawSettlements = mutableMapOf<Uuid, ExhaustiveDrawSettlementPresentationRequest>()
+
+    /** 各場地排入流局結算呈現的次數。 */
+    private val exhaustiveDrawSettlementCounts = mutableMapOf<Uuid, Int>()
 
     /** 依對局 Uuid 紀錄最後一次收到的擲骰結果。 */
     private val diceRolls = mutableMapOf<Uuid, List<OpeningDiceRoll>>()
@@ -246,6 +266,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     ) {
         recordOpening("publishExhaustiveDrawSettlement", gameId, matchId, openingGeneration, roundSerial)
         onPublishExhaustiveDrawSettlement(gameId)
+        exhaustiveDrawSettlementCounts[gameId] = getExhaustiveDrawSettlementCount(gameId) + 1
         if (holdsExhaustiveDrawPreparations) {
             heldExhaustiveDrawPreparations += preparation
         } else {
@@ -256,6 +277,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) {
         presentedMatches += PresentedMatch("publishMatchSettlement", gameId, matchId)
         matchSettlements[gameId] = request
+        onPresented("publishMatchSettlement", gameId)
     }
 
     override fun publishOpeningRolls(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, rolls: List<OpeningDiceRoll>) {
@@ -404,6 +426,14 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     /** 取得指定對局最後一次統一流局結算呈現。 */
     fun getPublishedExhaustiveDrawSettlement(gameId: Uuid): ExhaustiveDrawSettlementPresentationRequest? = exhaustiveDrawSettlements[gameId]
+
+    /**
+     * [gameId] 排入流局結算呈現的次數。
+     *
+     * @param gameId 場地。
+     * @return 排入的次數。
+     */
+    fun getExhaustiveDrawSettlementCount(gameId: Uuid): Int = exhaustiveDrawSettlementCounts[gameId] ?: 0
 
     /** 取得指定對局最後一次終局結算呈現。 */
     fun getPublishedMatchSettlement(gameId: Uuid): MatchSettlementPresentationRequest? = matchSettlements[gameId]

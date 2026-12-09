@@ -264,7 +264,7 @@ class GameDecisionAvailabilityServiceTest {
         busyGate.setBusy(next.id, true)
         synchronizer.synchronizations.clear()
 
-        assertFailsWith<MatchReplacedException> { withExpectedMatch(replaced.id, replaced.matchId) { service.reconcile(replaced.id) } }
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(replaced.id, replaced.matchId, repository.getGameVersioned(replaced.id).version.loadGeneration) { service.reconcile(replaced.id) } }
 
         assertEquals(shown, timerManager.samples.value)
         assertEquals(emptyList(), synchronizer.synchronizations)
@@ -285,7 +285,7 @@ class GameDecisionAvailabilityServiceTest {
         assertTrue(pause.update(next.id))
 
         clock.now = 10_000.milliseconds
-        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId) { pause.update(first.id) } }
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId, repository.getGameVersioned(first.id).version.loadGeneration) { pause.update(first.id) } }
 
         clock.now = 11_000.milliseconds
         assertTrue(pause.update(next.id))
@@ -304,7 +304,7 @@ class GameDecisionAvailabilityServiceTest {
         repository.setGame(first.copy(matchId = Uuid.random()))
         val pause = OfflineMatchPause(repository, { false }, clock)
 
-        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId) { pause.update(first.id) } }
+        assertFailsWith<MatchReplacedException> { withExpectedMatch(first.id, first.matchId, repository.getGameVersioned(first.id).version.loadGeneration) { pause.update(first.id) } }
         assertFalse(pause.isPaused(first.id))
     }
 

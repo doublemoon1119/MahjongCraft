@@ -55,17 +55,30 @@ class ConcludeRoundUseCase(
     /**
      * 接手 [transition]。
      *
+     * 補上摘要或判定續局的寫入被採用時，以採用後的對局與結果向 [presentation] 取得排入呈現的動作，在交易鎖釋放後、這個用例返回之前執行；
+     * 呼叫端在寫入之後被取消也照常排入。
+     *
      * @param round 讀到 [transition] 時的對局，只用它的場地、場次、局序與開局世代辨認同一局。
      * @param transition 要接手的待完成流程。
+     * @param presentation 依採用後的對局與 [Result.Ended] 或 [Result.Continued] 建立排入呈現的動作。必須同步、只建立動作，
+     *   不讀權威狀態、不呼叫規則模組。不排入時回傳 null。
      * @return 這次接手的結果。
      */
-    suspend operator fun invoke(round: Game, transition: PendingGameTransition.ConcludeRound): Result {
+    suspend operator fun invoke(
+        round: Game,
+        transition: PendingGameTransition.ConcludeRound,
+        presentation: (adopted: Game, result: Result) -> (() -> Unit)? = { _, _ -> null },
+    ): Result {
         val ruleFailures = RuleFailureLedger.open()
         val update = try {
             ruleFailures.track {
                 gameRepository.updateGameConcluding(
                     gameId = round.id,
                     history = { _, _, update -> update.historyDrafts },
+                    afterReleased = { adopted, update ->
+                        val outcome = update.outcome
+                        if (adopted != null && (outcome is Result.Ended || outcome is Result.Continued)) presentation(adopted, outcome) else null
+                    },
                 ) { game ->
                     val applicable = game != null &&
                         game.isSameRoundAs(round) &&

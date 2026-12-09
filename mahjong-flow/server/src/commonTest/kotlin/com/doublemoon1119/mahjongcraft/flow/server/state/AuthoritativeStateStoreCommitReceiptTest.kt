@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -45,8 +46,8 @@ class AuthoritativeStateStoreCommitReceiptTest {
         assertEquals(original, third.game)
         assertEquals(
             expected = listOf(
-                VenueCommitReceipt(original.id, original, changed, first.version, second.version),
-                VenueCommitReceipt(original.id, changed, original, second.version, third.version),
+                VenueCommitReceipt(original.id, original, changed, first.version, second.version, VenueWriteKind.REGULAR),
+                VenueCommitReceipt(original.id, changed, original, second.version, third.version, VenueWriteKind.REGULAR),
             ),
             actual = sink.receipts,
         )
@@ -102,8 +103,8 @@ class AuthoritativeStateStoreCommitReceiptTest {
 
         assertNull(removed.game)
         assertEquals(3, setOf(present.version, removed.version, reappeared.version).size)
-        assertEquals(VenueCommitReceipt(game.id, game, null, present.version, removed.version), sink.receipts.first())
-        assertEquals(VenueCommitReceipt(game.id, null, next, removed.version, reappeared.version), sink.receipts.last())
+        assertEquals(VenueCommitReceipt(game.id, game, null, present.version, removed.version, VenueWriteKind.REGULAR), sink.receipts.first())
+        assertEquals(VenueCommitReceipt(game.id, null, next, removed.version, reappeared.version, VenueWriteKind.REGULAR), sink.receipts.last())
     }
 
     /** 重新載入後，之前讀到的版本都不再相等，即使載入的內容相同，或場地一直沒有對局。 */
