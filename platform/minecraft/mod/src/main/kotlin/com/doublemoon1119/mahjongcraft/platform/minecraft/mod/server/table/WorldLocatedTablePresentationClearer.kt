@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
 /**
  * 由位置解析世界後，以 [TablePresentationCleaner] 清除桌子的暫時呈現。
  *
- * - 先讓桌子目前的表演識別碼無效，世界無法解析或控制方塊屬於別張桌子時也一樣，清不到的舊表演之後不再顯示。
+ * - 先處理表演識別碼，世界無法解析或控制方塊屬於別張桌子時也一樣：桌子已消失時全部移除，否則修剪不屬於目前場次的識別碼。
  * - 世界無法解析時不移除載入中的實體，只記錄警告。
  * - 控制方塊已屬於別張桌子時不移除載入中的實體。桌子已消失時照常移除舊呈現。
  *
@@ -25,8 +25,8 @@ class WorldLocatedTablePresentationClearer(
     /** 記錄略過的清除與清除數量。 */
     private val logger = mahjongCraftLogger(WorldLocatedTablePresentationClearer::class)
 
-    override fun clear(server: MinecraftServer, tableId: Uuid, location: TableLocation) {
-        presentationCleaner.invalidate(tableId)
+    override fun clear(server: MinecraftServer, tableId: Uuid, location: TableLocation, tableGone: Boolean) {
+        if (tableGone) presentationCleaner.removeVenue(tableId) else presentationCleaner.retireStale(tableId)
         val dimension = ResourceLocation.tryParse(location.dimensionId)
         if (dimension == null) {
             logger.warn("Could not clear the presentation of table {}: invalid dimension {}", tableId, location.dimensionId)

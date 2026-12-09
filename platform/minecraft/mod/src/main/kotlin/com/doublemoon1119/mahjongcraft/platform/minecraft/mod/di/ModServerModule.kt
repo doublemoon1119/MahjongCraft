@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchro
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjectionFailureListener
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
@@ -260,7 +261,10 @@ val modServerModule = module {
 
         scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
         scoped<ActiveDiceRolls>()
-        scoped<ActiveTablePresentations>()
+        scoped {
+            val store = get<AuthoritativeStateStore>()
+            ActiveTablePresentations(currentMatch = { tableId -> store.state.value.games[tableId]?.matchId })
+        }
 
         scoped<EntitySpawnGateway>()
         scoped<EntitySpawnRefusals>()

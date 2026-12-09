@@ -280,7 +280,7 @@ class TableLifecycleServiceTest {
             tileSelectionConfirmPresenter = tileSelectionConfirmPresenter,
             presentationCleaner = TablePresentationCleaner(
                 winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals())),
-                activeTablePresentations = ActiveTablePresentations(),
+                activeTablePresentations = ActiveTablePresentations { null },
             ),
             dataStatus = dataStatus,
         )

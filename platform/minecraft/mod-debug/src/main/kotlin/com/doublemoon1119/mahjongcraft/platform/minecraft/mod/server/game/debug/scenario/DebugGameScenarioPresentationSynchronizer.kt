@@ -42,7 +42,8 @@ class DebugGameScenarioPresentationSynchronizer(
         val dimensionId = requireNotNull(ResourceLocation.tryParse(location.dimensionId)) { "Invalid table dimension ID" }
         val worldKey = ResourceKey.create(Registries.DIMENSION, dimensionId)
         val world = requireNotNull(serverHolder.current()?.getLevel(worldKey)) { "Table world is not loaded" }
-        presentationCleaner.clear(world, game.id, BlockPos(location.x, location.y, location.z))
+        presentationCleaner.invalidateMatch(game.id, game.matchId)
+        presentationCleaner.removeLoaded(world, game.id, BlockPos(location.x, location.y, location.z))
         presentationPublisher.publish(result)
         return DebugGameScenarioSynchronization.PRESENTED
     }

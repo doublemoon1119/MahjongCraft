@@ -105,7 +105,7 @@ class TablePresentationGameAbortEffects(
                 if (tableId in store.state.value.games) {
                     logger.debug("Skipped clearing aborted game presentation gameId={} reason={}: the table has a match again", tableId, reasonId)
                 } else {
-                    presentationClearer.clear(server, tableId, found)
+                    presentationClearer.clear(server, tableId, found, tableGone = false)
                 }
             }
         } else if (lookedUp) {

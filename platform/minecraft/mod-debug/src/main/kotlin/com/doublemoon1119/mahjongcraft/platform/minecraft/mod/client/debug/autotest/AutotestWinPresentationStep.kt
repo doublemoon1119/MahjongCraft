@@ -362,7 +362,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkSkipped(tableId: Uuid) {
         val held = holdTsumo("skipped", tableId) ?: return
-        onServer { _ -> AutotestWorldServices.services().activeTablePresentations.invalidate(tableId) }
+        onServer { _ -> AutotestWorldServices.services().activeTablePresentations.invalidate(tableId, held.matchId) }
         val settled = release(held, runsBody = false) ?: return
         check("[skipped] The body ends without failure", settled.settled.failure == null, settled.settled.failure.toString())
         check("[skipped] The adjusters are not called", AutotestWorldServices.debug().winPresentationProbe.observations(tableId).adjusterCalls == 0)

@@ -40,7 +40,7 @@ class TableLocationValidationServiceTest {
             playerAreaPresenter = unused(MahjongPlayerAreaPresenter::class.java),
             tablePropPresenter = unused(TablePropPresenter::class.java),
             tablePropRefreshQueue = TablePropRefreshQueue(),
-            presentationClearer = { _, _, _ -> error("unused") },
+            presentationClearer = { _, _, _, _ -> error("unused") },
         )
         val chunkChecks = mutableListOf<Pair<Int, Int>>()
         service.isChunkLoaded = { _, chunkX, chunkZ -> false.also { chunkChecks += chunkX to chunkZ } }

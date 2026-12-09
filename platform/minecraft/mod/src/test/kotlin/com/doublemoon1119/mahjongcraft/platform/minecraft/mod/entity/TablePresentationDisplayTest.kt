@@ -12,9 +12,9 @@ class TablePresentationDisplayTest {
     /** 識別碼仍是桌子目前的識別碼且未到截止時間：確認。 */
     @Test
     fun `a current key before its deadline is confirmed`() {
-        val active = ActiveTablePresentations()
+        val active = ActiveTablePresentations { null }
         val tableId = Uuid.random()
-        val key = active.current(tableId)
+        val key = active.previewKey(tableId)
 
         assertEquals(DisplayVerdict.Confirm, verdict(tableId, key, deadline = 100L, gameTime = 99L, active = active))
     }
@@ -22,16 +22,16 @@ class TablePresentationDisplayTest {
     /** 識別碼已無效、屬於別張桌子、剛好到截止時間或已過截止時間：移除。 */
     @Test
     fun `an invalid or expired key is discarded`() {
-        val active = ActiveTablePresentations()
+        val active = ActiveTablePresentations { null }
         val tableId = Uuid.random()
         val otherTableId = Uuid.random()
-        val key = active.current(tableId)
-        active.current(otherTableId)
+        val key = active.previewKey(tableId)
+        active.previewKey(otherTableId)
 
         assertEquals(DisplayVerdict.Discard, verdict(otherTableId, key, deadline = 100L, gameTime = 0L, active = active))
         assertEquals(DisplayVerdict.Discard, verdict(tableId, key, deadline = 100L, gameTime = 100L, active = active))
         assertEquals(DisplayVerdict.Discard, verdict(tableId, key, deadline = 100L, gameTime = 150L, active = active))
-        active.invalidate(tableId)
+        active.endPreview(tableId)
         assertEquals(DisplayVerdict.Discard, verdict(tableId, key, deadline = 100L, gameTime = 0L, active = active))
     }
 
@@ -39,20 +39,20 @@ class TablePresentationDisplayTest {
     @Test
     fun `a key loaded into a new session is discarded`() {
         val tableId = Uuid.random()
-        val savedKey = ActiveTablePresentations().current(tableId)
-        val newSession = ActiveTablePresentations()
+        val savedKey = ActiveTablePresentations { null }.previewKey(tableId)
+        val newSession = ActiveTablePresentations { null }
 
         assertEquals(DisplayVerdict.Discard, verdict(tableId, savedKey, deadline = 100L, gameTime = 0L, active = newSession))
-        newSession.current(tableId)
+        newSession.previewKey(tableId)
         assertEquals(DisplayVerdict.Discard, verdict(tableId, savedKey, deadline = 100L, gameTime = 0L, active = newSession))
     }
 
     /** 缺少桌子、識別碼或截止時間時一律移除。 */
     @Test
     fun `missing data is discarded`() {
-        val active = ActiveTablePresentations()
+        val active = ActiveTablePresentations { null }
         val tableId = Uuid.random()
-        val key = active.current(tableId)
+        val key = active.previewKey(tableId)
 
         assertEquals(DisplayVerdict.Discard, verdict(null, key, deadline = 100L, gameTime = 0L, active = active))
         assertEquals(DisplayVerdict.Discard, verdict(tableId, null, deadline = 100L, gameTime = 0L, active = active))

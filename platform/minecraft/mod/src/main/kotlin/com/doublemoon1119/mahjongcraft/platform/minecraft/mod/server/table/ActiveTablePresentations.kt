@@ -1,44 +1,131 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 
 /**
- * 各張桌子目前的表演識別碼：一次性的桌上表演實體只在它帶的識別碼仍是桌子目前的識別碼時顯示。
+ * 各張桌子各場次的表演識別碼：一次性的桌上表演實體只在它帶的識別碼仍有效時顯示。
  *
- * - 一張桌子一個識別碼。表演在生成時（發布器的工作在加入佇列時）取得目前的識別碼。
- * - 清除桌子的暫時呈現時讓識別碼無效，之前生成的表演（包括所在區塊沒有載入、清不到的）之後一律移除。
+ * - 一張桌子的每一場各有一個識別碼。表演在生成時（發布器的工作在加入佇列時）以 [admit] 取得。
+ * - 識別碼有效的條件：紀錄還在，而且紀錄的場次是場地目前的場次（讀 [currentMatch]）。場地換場或回到等待室後，
+ *   舊場的識別碼立即無效，之前生成的表演（包括所在區塊沒有載入的）之後一律移除，不必等紀錄被修剪。
+ * - 晚到的舊場工作：場地已不是它的場次時 [admit] 回傳 null，工作不生成表演，也不影響新的一場。
+ * - debug 預覽與自動測試的展示桌沒有對局，以 [previewKey] 取得預覽識別碼，到 session 結束或 [endPreview] 為止有效。
  * - 一個伺服器 session 一份。新的 session 從空的開始，所以伺服器重開後舊的表演一律無效。
- * - 開發工具的預覽以合成的桌子識別碼取得識別碼，每次預覽留一筆到 session 結束。
- * - 加入佇列的準備在提交的執行緒，清除與實體 tick 在伺服器執行緒，各項操作都是單一的原子操作。
+ * - 加入佇列的準備在提交的執行緒，清除與實體 tick 在伺服器執行緒；讀取、比對、移除與插入在同一個鎖內完成。
+ *
+ * @property currentMatch 讀已發布的權威狀態中場地目前的場次。場地沒有對局時為 null。
  */
-class ActiveTablePresentations {
-    /** 各張桌子目前的識別碼。 */
-    private val current = ConcurrentHashMap<Uuid, Uuid>()
+class ActiveTablePresentations(private val currentMatch: (Uuid) -> Uuid?) {
+    /** 各張桌子各場次的識別碼。 */
+    private val keys = mutableMapOf<Uuid, MutableMap<Uuid, Uuid>>()
+
+    /** 沒有對局的展示桌的預覽識別碼。 */
+    private val previews = mutableMapOf<Uuid, Uuid>()
 
     /**
-     * 取得桌子目前的識別碼，沒有時建立。
+     * 取得 [matchId] 這一場的識別碼，沒有時建立；同時移除這張桌子不屬於目前場次的紀錄。
      *
      * @param tableId 桌子。
-     * @return 目前的識別碼。
+     * @param matchId 表演所屬的場次。
+     * @return 識別碼。場地目前的場次不是 [matchId] 時為 null。
      */
-    fun current(tableId: Uuid): Uuid = current.computeIfAbsent(tableId) { Uuid.random() }
-
-    /**
-     * 讓桌子目前的識別碼無效，之後的 [current] 建立新的識別碼。
-     *
-     * @param tableId 桌子。
-     */
-    fun invalidate(tableId: Uuid) {
-        current.remove(tableId)
+    fun admit(tableId: Uuid, matchId: Uuid): Uuid? = synchronized(this) {
+        val current = currentMatch(tableId)
+        pruneLocked(tableId, current)
+        if (current != matchId) return null
+        keys.getOrPut(tableId) { mutableMapOf() }.getOrPut(matchId) { Uuid.random() }
     }
 
     /**
-     * 識別碼是否仍是桌子目前的識別碼。
+     * 場地目前這一場的識別碼，沒有時建立。同 [admit]，場次取場地目前的場次。
      *
      * @param tableId 桌子。
-     * @param key 表演帶的識別碼。
-     * @return 仍是目前的識別碼時為 true。
+     * @return 識別碼。場地沒有對局時為 null。
      */
-    fun isActive(tableId: Uuid, key: Uuid): Boolean = current[tableId] == key
+    fun current(tableId: Uuid): Uuid? = synchronized(this) { currentMatch(tableId)?.let { matchId -> admit(tableId, matchId) } }
+
+    /**
+     * 讓 [matchId] 這一場目前的識別碼無效，之後的 [admit] 建立新的識別碼。用在同一場內替換表演。
+     *
+     * @param tableId 桌子。
+     * @param matchId 場次。
+     */
+    fun invalidate(tableId: Uuid, matchId: Uuid) {
+        synchronized(this) { removeLocked(tableId, matchId) }
+    }
+
+    /**
+     * 移除這張桌子不屬於場地目前場次的紀錄。場地沒有對局時全部移除。
+     *
+     * @param tableId 桌子。
+     */
+    fun prune(tableId: Uuid) {
+        synchronized(this) { pruneLocked(tableId, currentMatch(tableId)) }
+    }
+
+    /**
+     * 移除這張桌子的所有紀錄，包括目前場次的與預覽的。只在桌子確定消失時呼叫。
+     *
+     * @param tableId 桌子。
+     */
+    fun removeVenue(tableId: Uuid) {
+        synchronized(this) {
+            keys.remove(tableId)
+            previews.remove(tableId)
+        }
+    }
+
+    /**
+     * 取得展示桌的預覽識別碼，沒有時建立。
+     *
+     * @param previewId 展示桌的合成識別碼，不是任何對局的場地。
+     * @return 預覽識別碼。
+     */
+    fun previewKey(previewId: Uuid): Uuid = synchronized(this) { previews.getOrPut(previewId) { Uuid.random() } }
+
+    /**
+     * 結束展示桌的預覽，之前生成的預覽表演之後一律移除。
+     *
+     * @param previewId 展示桌的合成識別碼。
+     */
+    fun endPreview(previewId: Uuid) {
+        synchronized(this) { previews.remove(previewId) }
+    }
+
+    /**
+     * 識別碼是否仍有效：是場地目前這一場的識別碼，或是仍在進行的預覽識別碼。
+     *
+     * @param tableId 桌子或展示桌。
+     * @param key 表演帶的識別碼。
+     * @return 仍有效時為 true。
+     */
+    fun isActive(tableId: Uuid, key: Uuid): Boolean = synchronized(this) {
+        if (previews[tableId] == key) return true
+        val matchId = currentMatch(tableId) ?: return false
+        keys[tableId]?.get(matchId) == key
+    }
+
+    /**
+     * 移除不屬於 [current] 的紀錄。呼叫端持有鎖。
+     *
+     * @param tableId 桌子。
+     * @param current 場地目前的場次。沒有對局時為 null。
+     */
+    private fun pruneLocked(tableId: Uuid, current: Uuid?) {
+        val byMatch = keys[tableId] ?: return
+        byMatch.keys.retainAll { it == current }
+        if (byMatch.isEmpty()) keys.remove(tableId)
+    }
+
+    /**
+     * 移除一場的紀錄。呼叫端持有鎖。
+     *
+     * @param tableId 桌子。
+     * @param matchId 場次。
+     */
+    private fun removeLocked(tableId: Uuid, matchId: Uuid) {
+        val byMatch = keys[tableId] ?: return
+        byMatch.remove(matchId)
+        if (byMatch.isEmpty()) keys.remove(tableId)
+    }
 }

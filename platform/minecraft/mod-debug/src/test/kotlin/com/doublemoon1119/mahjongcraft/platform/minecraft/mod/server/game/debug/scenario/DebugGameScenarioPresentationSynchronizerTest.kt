@@ -80,7 +80,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
             tableLocationRegistry = TableLocationRegistry(),
             presentationCleaner = TablePresentationCleaner(
                 winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals())),
-                activeTablePresentations = ActiveTablePresentations(),
+                activeTablePresentations = ActiveTablePresentations { null },
             ),
             presentationPublisher = DebugGameScenarioPresentationPublisher(
                 publisher = publisher,

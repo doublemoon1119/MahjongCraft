@@ -194,7 +194,7 @@ class TableLocationValidationService(
      *   [TableLifecycleService.onBlockReplaced] 是兩條獨立的桌子消失偵測，都代表這張桌子的 3D 呈現不該再存在。
      * - 清除順序比照 `onBlockReplaced`：先清掉 presenter 管理的 entity（骰子、牌牆、手牌區含摸牌位與副露、規則桌面物件、牌河），
      *   再清權威 Room／Game 狀態。只清權威狀態會讓已經生成的麻將牌 entity 失去權威資料，永遠留在世界存檔裡。
-     * - 暫時呈現（結算面板、慶祝特效等）也在這裡清除，並讓桌子的表演識別碼無效，權威清理留下對局時也一樣。
+     * - 暫時呈現（結算面板、慶祝特效等）也在這裡清除，並移除桌子的全部表演識別碼，權威清理留下對局時也一樣。
      * - presenter 清除在主執行緒當場完成。權威清理排入 [cleanupQueue] 後立即返回，不在主執行緒等待權威狀態的鎖。
      *
      * @param server 確認缺失的伺服器 session。
@@ -210,7 +210,7 @@ class TableLocationValidationService(
         val removedWallTileCount = tileWallPresenter.clearTable(entry.tableId, entry.location)
         val removedPlayerAreaTileCount = playerAreaPresenter.clearTable(entry.tableId, entry.location)
         val removedTablePropCount = tablePropPresenter.clearTable(entry.tableId, entry.location)
-        presentationClearer.clear(server, entry.tableId, entry.location)
+        presentationClearer.clear(server, entry.tableId, entry.location, tableGone = true)
         logger.debug(
             "Removed {} managed dice, {} managed wall tiles, {} managed player area tiles and {} managed table props for missing Mahjong table {}",
             removedDiceCount,

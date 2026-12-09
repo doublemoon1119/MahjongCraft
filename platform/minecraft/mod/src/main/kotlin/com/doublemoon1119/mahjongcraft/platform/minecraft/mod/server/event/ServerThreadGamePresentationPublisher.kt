@@ -265,15 +265,16 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 加入佇列時擷取的表演識別碼是否仍有效。桌子在工作等待期間清除過暫時呈現時無效，工作不生成一次性的表演。
+     * 加入佇列時擷取的表演識別碼是否仍有效。加入時場地已不是這一場、或等待期間場地換場或這一場的識別碼被作廢時無效，
+     * 工作不生成一次性的表演。
      *
      * @param gameId 桌子識別碼。
-     * @param presentationKey 加入佇列時擷取的表演識別碼。
+     * @param presentationKey 加入佇列時擷取的表演識別碼。加入時場地已不是這一場時為 null。
      * @param operation 診斷記錄使用的名稱。
      * @return 仍有效時為 true。
      */
-    private fun presentationStillActive(gameId: Uuid, presentationKey: Uuid, operation: String): Boolean {
-        val active = activeTablePresentations.isActive(gameId, presentationKey)
+    private fun presentationStillActive(gameId: Uuid, presentationKey: Uuid?, operation: String): Boolean {
+        val active = presentationKey != null && activeTablePresentations.isActive(gameId, presentationKey)
         if (!active) logger.debug("Skipped a table presentation cleared after it was queued: gameId={} operation={}", gameId, operation)
         return active
     }
@@ -287,7 +288,7 @@ class ServerThreadGamePresentationPublisher(
      * @param actorId 執行動作的玩家。
      * @param action 已成立的動作。
      * @param playAtGameTime 播放的遊戲時間。
-     * @param presentationKey 加入佇列時擷取的表演識別碼。已無效時不生成。
+     * @param presentationKey 加入佇列時擷取的表演識別碼。已無效或沒有取得時不生成。
      */
     private fun spawnActionSound(
         gameId: Uuid,
@@ -296,9 +297,9 @@ class ServerThreadGamePresentationPublisher(
         actorId: Uuid,
         action: GameAction,
         playAtGameTime: Long,
-        presentationKey: Uuid,
+        presentationKey: Uuid?,
     ) {
-        if (!presentationStillActive(gameId, presentationKey, "game-action-sound")) return
+        if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "game-action-sound")) return
         val actorSeatIndex = state.players.indexOfFirst { player -> player.id == actorId }
         if (actorSeatIndex < 0) return
         val ruleModuleId = moduleRegistry.getModule(state.config).id
@@ -381,7 +382,7 @@ class ServerThreadGamePresentationPublisher(
             roundSerial = roundSerial,
             operation = "publishExhaustiveDrawSettlement",
             blocksTable = true,
-            capture = { activeTablePresentations.current(gameId) },
+            capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { world, presentationKey, game ->
             var prepared = false
             var staged = false
@@ -397,7 +398,7 @@ class ServerThreadGamePresentationPublisher(
                 prepared = true
                 logExhaustiveDrawSettlement(gameId, request)
                 ticket?.let { revealIsolated(gameId, "publishExhaustiveDrawSettlement") { resultPublication.revealDraw(identity, it, game, request) } }
-                if (!presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launchForRound
+                if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launchForRound
                 val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launchForRound
                 val tableState = game.tableState
                 val stageInputs = exhaustiveDrawSettlementStageInputs(
@@ -488,11 +489,11 @@ class ServerThreadGamePresentationPublisher(
             matchId = matchId,
             operation = "publishMatchSettlement",
             blocksTable = true,
-            capture = { activeTablePresentations.current(gameId) },
+            capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { world, presentationKey, _ ->
             // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
             tableEndListeners.notifyTableEnded(gameId)
-            if (!presentationStillActive(gameId, presentationKey, "publishMatchSettlement")) return@launch
+            if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "publishMatchSettlement")) return@launch
             try {
                 val resolved = tableContexts.resolve(world.server, gameId, "publishMatchSettlement") ?: return@launch
                 val end = matchSettlementScheduler.schedule(
@@ -1022,7 +1023,7 @@ class ServerThreadGamePresentationPublisher(
             matchId = null,
             steps = listOf(
                 "clear dice" to { diceRollPresenter.clear(gameId, location) },
-                "invalidate presentation key" to { presentationCleaner.invalidate(gameId) },
+                "retire presentation keys of other matches" to { presentationCleaner.retireStale(gameId) },
                 "clear temporary presentation" to { presentationCleaner.removeLoaded(world, gameId, BlockPos(location.x, location.y, location.z)) },
                 "discard presentation of other matches" to { presentedTables.keepMatch(gameId, matchId) },
             ),
@@ -1165,7 +1166,7 @@ class ServerThreadGamePresentationPublisher(
             operation = "publishTableSteps",
             blocksTable = true,
             onStart = { dealBarrier = openingControls.dealBarrier(gameId, matchId, openingGeneration, steps.first().tableState.roundSerial) },
-            capture = { activeTablePresentations.current(gameId) },
+            capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { work, presentationKey ->
             dealBarrier?.join()
             val server = work.world.server
@@ -1196,7 +1197,7 @@ class ServerThreadGamePresentationPublisher(
      * @param resolved 已解析的桌子與世界。
      * @param step 要呈現的步驟。
      * @param startGameTime 這一步開始的遊戲時間。
-     * @param presentationKey 加入佇列時擷取的表演識別碼，動作音效以它生成。
+     * @param presentationKey 加入佇列時擷取的表演識別碼，動作音效以它生成。加入時場地已不是這一場時為 null。
      * @return 這一步結束的遊戲時間。略過時為 [startGameTime]。
      */
     private fun presentStep(
@@ -1208,7 +1209,7 @@ class ServerThreadGamePresentationPublisher(
         resolved: ResolvedTableContext,
         step: TableStep,
         startGameTime: Long,
-        presentationKey: Uuid,
+        presentationKey: Uuid?,
     ): Long {
         val state = step.tableState
         if (!ownership.hosts(gameId, matchId, openingGeneration)) {
@@ -1729,7 +1730,7 @@ class ServerThreadGamePresentationPublisher(
      */
     private fun clearRoom(server: MinecraftServer, roomId: Uuid, capturedControl: OpeningControl?, capturedPresented: PresentedTable?) {
         if (venueHasGame(roomId)) return
-        clearStep(roomId, "presentation key") { presentationCleaner.invalidate(roomId) }
+        clearStep(roomId, "presentation key") { presentationCleaner.retireStale(roomId) }
         capturedControl?.let { control -> clearStep(roomId, "opening") { openingControls.retire(control) } }
         capturedPresented?.let { presented -> clearStep(roomId, "presentation cache") { presentedTables.removeIfSame(roomId, presented) } }
         val location = tableLocationRegistry.get(roomId)?.location
@@ -2031,11 +2032,11 @@ class ServerThreadGamePresentationPublisher(
             roundSerial = roundSerial,
             operation = operation,
             blocksTable = true,
-            capture = { activeTablePresentations.current(gameId) },
+            capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { world, presentationKey, game ->
             try {
                 ticket?.let { revealIsolated(gameId, operation) { onOwned(it, game) } }
-                if (!presentationStillActive(gameId, presentationKey, operation)) return@launchForRound
+                if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return@launchForRound
                 val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launchForRound
                 val startAt = maxOf(
                     a = resolved.world.gameTime,

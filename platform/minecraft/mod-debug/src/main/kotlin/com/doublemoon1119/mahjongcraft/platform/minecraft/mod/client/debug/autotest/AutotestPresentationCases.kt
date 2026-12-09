@@ -278,10 +278,10 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
  *
  * @param name 案例名稱。
  * @param tableId 牌桌。
- * @param presentationBefore 回到房間之前的表演識別碼。
+ * @param presentationBefore 回到房間之前那一場的表演識別碼。那一場沒有識別碼時為 null。
  * @return 時限內收乾淨時為 true。
  */
-internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid): Boolean {
+internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid?): Boolean {
     val services = AutotestWorldServices.services()
     val gate = AutotestWorldServices.debug().presentationGate
     if (!check("[$name] The presentation queue reaches a barrier after the room return", awaitPresentationQueueBarrier())) return false
@@ -294,7 +294,7 @@ internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uu
             val presentations = level.getEntitiesOfClass(Entity::class.java, area) { (it as? TableOwnedPresentationEntity)?.managedTableId == tableId }.size
             val pending = services.presentationBusyTracker.pendingOperations(tableId)
             val held = gate.held(tableId)
-            val keyChanged = services.activeTablePresentations.current(tableId) != presentationBefore
+            val keyChanged = presentationBefore == null || !services.activeTablePresentations.isActive(tableId, presentationBefore)
             "tiles=$tiles presentations=$presentations pending=$pending held=$held keyChanged=$keyChanged"
                 .takeUnless { tiles == 0 && presentations == 0 && pending.isEmpty() && held.isEmpty() && keyChanged }
         }

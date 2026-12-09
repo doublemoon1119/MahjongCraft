@@ -14,8 +14,9 @@ import kotlin.uuid.Uuid
 /**
  * 集中清除指定麻將桌擁有的暫時性舞台與仍在執行的演出工作。
  *
- * - 清除讓桌子目前的表演識別碼無效，清不到的舊表演（例如所在區塊沒有載入）之後也不再顯示。
- * - 已經讓識別碼無效的呼叫端以 [removeLoaded] 只移除載入中的實體，不再讓之後取得的識別碼無效。
+ * - 桌子確定消失時（[clear]、[clearIn]）移除桌子的全部表演識別碼，清不到的舊表演（例如所在區塊沒有載入）之後也不再顯示。
+ * - 場地仍在時以 [retireStale] 只修剪不屬於目前場次的識別碼；舊場的表演在換場時已經無效，目前這一場的表演不受影響。
+ * - 已經處理識別碼的呼叫端以 [removeLoaded] 只移除載入中的實體。
  *
  * @property winCelebrationEffectScheduler 取消該桌尚未完成的和牌演出工作。
  * @property activeTablePresentations 各張桌子目前的表演識別碼。
@@ -25,16 +26,35 @@ class TablePresentationCleaner(
     private val activeTablePresentations: ActiveTablePresentations,
 ) : TableWorldEntityClearer {
     /**
-     * 讓桌子目前的表演識別碼無效。不需要世界與位置。
+     * 修剪桌子不屬於場地目前場次的表演識別碼。不需要世界與位置。
      *
      * @param tableId 目標桌子 UUID。
      */
-    fun invalidate(tableId: Uuid) {
-        activeTablePresentations.invalidate(tableId)
+    fun retireStale(tableId: Uuid) {
+        activeTablePresentations.prune(tableId)
     }
 
     /**
-     * 立即停止指定桌子的所有暫時性呈現，並回傳移除的世界實體數量。
+     * 讓 [matchId] 這一場目前的表演識別碼無效，例如重建進行中對局的桌面。不需要世界與位置。
+     *
+     * @param tableId 目標桌子 UUID。
+     * @param matchId 場次。
+     */
+    fun invalidateMatch(tableId: Uuid, matchId: Uuid) {
+        activeTablePresentations.invalidate(tableId, matchId)
+    }
+
+    /**
+     * 移除桌子的全部表演識別碼。只在桌子確定消失時呼叫。不需要世界與位置。
+     *
+     * @param tableId 目標桌子 UUID。
+     */
+    fun removeVenue(tableId: Uuid) {
+        activeTablePresentations.removeVenue(tableId)
+    }
+
+    /**
+     * 桌子確定消失時立即停止它的所有暫時性呈現，並回傳移除的世界實體數量。
      *
      * @param world 搜尋暫時呈現實體的伺服器世界。
      * @param tableId 目標桌子 UUID。
@@ -52,12 +72,12 @@ class TablePresentationCleaner(
      * @return 實際移除的 entity 數量。
      */
     override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        invalidate(tableId)
+        removeVenue(tableId)
         return removeLoaded(world, tableId, controllerPos)
     }
 
     /**
-     * 只移除載入中的暫時呈現實體並取消演出工作，不讓表演識別碼無效。呼叫端已經以 [invalidate] 讓識別碼無效。
+     * 只移除載入中的暫時呈現實體並取消演出工作，不動表演識別碼。
      *
      * @param world 搜尋暫時呈現實體的伺服器世界。
      * @param tableId 目標桌子 UUID。

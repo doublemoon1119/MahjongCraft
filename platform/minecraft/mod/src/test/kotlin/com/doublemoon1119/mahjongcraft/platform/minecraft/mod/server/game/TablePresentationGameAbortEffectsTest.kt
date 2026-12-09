@@ -234,7 +234,10 @@ class TablePresentationGameAbortEffectsTest {
             store = store,
             serverHolder = serverHolder,
             locations = TableLocationRegistry().apply { put(game.id, TableLocation("minecraft:overworld", 0, 64, 0)) },
-            presentationClearer = { _, tableId, _ -> clearedEntities += tableId },
+            presentationClearer = { _, tableId, _, tableGone ->
+                check(!tableGone) { "An aborted match keeps its table" }
+                clearedEntities += tableId
+            },
             busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
             openingControls = openingControls,
             presentedTables = presentedTables,
