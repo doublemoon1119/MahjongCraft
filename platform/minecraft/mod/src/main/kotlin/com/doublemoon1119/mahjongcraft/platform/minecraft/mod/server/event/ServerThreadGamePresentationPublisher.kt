@@ -76,7 +76,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
@@ -149,13 +148,13 @@ import kotlin.uuid.Uuid
  *
  * - 每個請求屬於「場地 + 場次」。改動世界、平台暫存或送出封包的每一段工作都在佇列的效果區段內執行，區段的條件是場地仍是
  *   這一場（帶開局世代的請求還要是同一個開局世代；和牌與流局的結果還要是產生結果的那一局；開局項目還要是同一局，且是這個開局的控制；
- *   回房清桌與刷新不限定場次），不符就略過，見 [TablePresentationOwnership]。開局結果的完成（座位結果、擲骰失敗、
+ *   清除被移除的場次與刷新不限定場次），不符就略過，見 [TablePresentationOwnership]。開局結果的完成（座位結果、擲骰失敗、
  *   發牌屏障）是記憶體內的信號，在本體的 `finally` 與結算動作各做一次。
  * - 所有呈現工作經 [ownership] 加入存檔的呈現佇列，依發布順序在主執行緒開始。開局的座位、牌牆、擲骰與發牌各是一個項目，
  *   以 [openingControls] 中這個開局的控制交接依賴結果：擲骰與發牌等牌牆結果，桌況步驟等發牌屏障。
- * - 開局的牌牆在呈現前做一次重設：換成新的一場時清除兩條呈現時間軸、舊場的擲骰與呈現暫存，並釋放前一個開局留下的桌中央預約，
- *   見 [resetOpening]。同一場換局不重設時間軸。
- * - 回房清桌以 [clearForRoom] 確認場地沒有對局後才清。
+ * - 開局的牌牆在呈現前做一次重設：換成新的一場時重設兩條呈現時間軸，並履行前一個開局留下、轉給這個開局的清理
+ *   （例如它的骰子與桌中央預約），見 [resetOpening]。同一場換局不重設時間軸。舊場的實體依擁有者自行退休。
+ * - 對局移除後以 [clearRemovedMatch] 只清除被移除的那一場。
  *
  * @property characters 世界角色的名冊收斂入口。
  * @property aiDisplayNames 以當場角色描述及房間順序解析 AI 名稱。
@@ -186,7 +185,7 @@ import kotlin.uuid.Uuid
  * @property winPresentationProbes 開發工具觀察和牌與流局演出步驟的探針。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
- * @property presentationCleaner 新的一場開局與回房清桌時清除桌上舊場留下的暫時舞台與慶祝特效，並讓表演識別碼無效。
+ * @property removedMatchCleanup 對局移除後清除被移除的那一場留下的資源。
  * @property moduleRegistry 解析對局採用的規則模組，取得 [publishWinCelebration] 算牌序需要的 `tileOrder`。
  * @property effectScheduler 胡牌慶祝演出降臨特效（粒子聚合光柱）的排程器。
  * @property showcaseScheduler 胡牌手牌展示排程器。
@@ -231,7 +230,7 @@ class ServerThreadGamePresentationPublisher(
     private val winPresentationProbes: WinPresentationProbes,
     private val tableEndListeners: TableEndListeners,
     private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
-    private val presentationCleaner: TablePresentationCleaner,
+    private val removedMatchCleanup: RemovedMatchCleanup,
     private val moduleRegistry: MahjongModuleRegistry,
     private val effectScheduler: WinCelebrationEffectScheduler,
     private val showcaseScheduler: WinCelebrationShowcaseScheduler,
@@ -847,11 +846,7 @@ class ServerThreadGamePresentationPublisher(
             }
             else -> ownership.launch(gameId, matchId, openingGeneration, "publishWallStructure", blocksTable = true) { world, game ->
                 val resolved = tableContexts.resolve(world.server, gameId, "publishWallStructure") ?: return@launch
-                if (resolved.tableState.presentedMatchId != matchId) {
-                    val reset = matchReset(gameId, resolved, matchId)
-                    resolved.tableState.beginMatch(matchId)
-                    reset.fulfil { step, failure -> logger.warn("Table reset step failed: gameId={} step={}", gameId, step, failure) }
-                }
+                if (resolved.tableState.presentedMatchId != matchId) resolved.tableState.beginMatch(matchId)
                 val result = tileWallPresenter.present(wallPresentation(gameId, matchId, resolved, game.tableState, content, animateOpening = false))
                 if (result != MahjongTileWallPresentationResult.PRESENTED) {
                     logger.warn("Static tile wall presentation gameId={} failed: result={}", gameId, result)
@@ -867,7 +862,7 @@ class ServerThreadGamePresentationPublisher(
      * - 開始時（第一個掛起點前）：這個開局沒有座位項目時把座位記為沒有；記錄落地時長；實體牌牆有擲骰時登記這個開局待生效的桌中央預約，
      *   待生效的預約不影響桌上物件。
      * - 等座位結果、holds，前後各確認一次仍是這個開局；不論座位結果，仍是這個開局就繼續。
-     * - 一次性重設：換場時先把換場重設記為義務才推進桌子的場次，再履行全部義務（繼承的預約釋放與換場重設），見 [resetOpening]。
+     * - 一次性重設：換場時推進桌子的場次，再履行繼承的清理，見 [resetOpening]。
      * - 實體牌牆：呈現前讓預約生效（移除桌中央的物件）；呈現成功時記錄開門資料並把預約交給擲骰。
      * - 沒有實體牌牆：清除桌上的牌牆。
      * - 結算時牌牆結果尚未設定就記為失敗，釋放沒有交出的預約。
@@ -982,9 +977,9 @@ class ServerThreadGamePresentationPublisher(
     /**
      * 開局的一次性重設，在牌牆呈現之前執行。
      *
-     * - 桌子呈現的場次與開局不同時，先把換場重設記為 [control] 的義務，成功後才推進桌子的場次並重設時間軸；
-     *   控制已不是目前的開局就不推進，牌牆放棄。
-     * - 履行 [control] 全部的義務：從前一個控制繼承的預約釋放與換場重設。每項完成才移除，失敗的留給之後的控制重試。
+     * - 桌子呈現的場次與開局不同時推進桌子的場次並重設時間軸；控制已不是目前的開局就不推進，牌牆放棄。
+     * - 履行 [control] 全部的義務：從前一個控制繼承的骰子清除與預約釋放，各自只作用於所屬的場次。每項完成才移除，
+     *   失敗的留給之後的控制重試。
      *
      * @param control 開局控制。
      * @param resolved 已解析的桌子與世界。
@@ -993,41 +988,13 @@ class ServerThreadGamePresentationPublisher(
     private fun resetOpening(control: OpeningControl, resolved: ResolvedTableContext): Boolean {
         if (control.resetDone) return true
         if (resolved.tableState.presentedMatchId != control.matchId) {
-            if (!openingControls.addObligation(control, matchReset(control.venueId, resolved, control.matchId))) return false
+            if (!openingControls.isCurrent(control)) return false
             resolved.tableState.beginMatch(control.matchId)
             logger.debug("Table presentation reset for a new match: gameId={} matchId={}", control.venueId, control.matchId)
         }
         openingControls.obligations(control).forEach { obligation -> openingControls.fulfil(control, obligation) }
         openingControls.markResetDone(control)
         return true
-    }
-
-    /**
-     * 換場時桌子的重設，各步驟只作用於擷取的桌子位置與世界：
-     *
-     * - 清除舊場的骰子。
-     * - 讓桌子的表演識別碼無效，舊場的一次性表演之後不再顯示；這一項完成後重試不再執行。
-     * - 清除舊場的結算舞台等暫時呈現與尚未完成的慶祝特效。舊場仍在動的牌由新場的開局重新擺放或移除。
-     * - 丟棄不屬於新場的呈現結果。
-     *
-     * @param gameId 桌子識別碼。
-     * @param resolved 已解析的桌子與世界。
-     * @param matchId 新的場次。
-     * @return 重設義務。
-     */
-    private fun matchReset(gameId: Uuid, resolved: ResolvedTableContext, matchId: Uuid): RetirementObligation {
-        val location = resolved.location
-        val world = resolved.world
-        return RetirementObligation(
-            name = "match reset to $matchId",
-            matchId = null,
-            steps = listOf(
-                "clear dice" to { diceRollPresenter.clear(gameId, location) },
-                "retire presentation keys of other matches" to { presentationCleaner.retireStale(gameId) },
-                "clear temporary presentation" to { presentationCleaner.removeLoaded(world, gameId, BlockPos(location.x, location.y, location.z)) },
-                "discard presentation of other matches" to { presentedTables.keepMatch(gameId, matchId) },
-            ),
-        )
     }
 
     /**
@@ -1697,91 +1664,18 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 回房清桌：清除牌牆、所有玩家的牌、規則桌面物件、局況與玩家資訊，並丟棄開局暫存。
+     * 對局移除後清除 [matchId] 這一場留下的資源，見 [GamePresentationPublisher.clearRemovedMatch]。
      *
-     * - 加入時擷取場地上的開局控制與呈現結果（佇列的加入準備內）。
-     * - 在主執行緒確認場地沒有對局才清，已開新場時略過。房間之後的修改（例如有人離開）不影響清桌。
-     * - 邏輯清理與位置索引無關：讓桌子的表演識別碼無效（結算面板等一次性表演之後不再顯示），
-     *   退休擷取的控制（清除這個開局的骰子、補上掛起項目的結果、釋放桌中央預約並重擺），只移除擷取的那一份呈現結果。
-     * - 世界清除需要位置，位置索引沒有這張桌子時略過。每一項清除之前再確認場地沒有對局，有就略過剩下的。
-     * - 每項清除各自執行，一項失敗不影響其他項。
+     * - 一個不限定場次的佇列項目，在效果區段內執行 [RemovedMatchCleanup.clear]。
+     * - 佇列拒收（例如停機）時不執行；記憶體狀態由 session 清理或之後的開局處理，實體依擁有者自行退休。
      */
-    override fun clearForRoom(roomId: Uuid) {
+    override fun clearRemovedMatch(venueId: Uuid, matchId: Uuid) {
         if (serverHolder.current() == null) {
-            logger.debug("Skipped a table presentation for room {} because the server is not running (step: clearForRoom)", roomId)
+            logger.debug("Skipped clearing removed match {} of venue {} because the server is not running", matchId, venueId)
             return
         }
-        ownership.launchForVenue(
-            venueId = roomId,
-            operation = "clearForRoom",
-            capture = { openingControls.current(roomId) to presentedTables[roomId] },
-        ) { context, (capturedControl, capturedPresented) ->
-            context.effect { clearRoom(context.world.server, roomId, capturedControl, capturedPresented) }
-        }
-    }
-
-    /**
-     * 回房清桌在效果區段內的工作，見 [clearForRoom]。
-     *
-     * @param server 項目擷取的伺服器。
-     * @param roomId 房間所在的場地。
-     * @param capturedControl 加入時擷取的開局控制。
-     * @param capturedPresented 加入時擷取的呈現結果。
-     */
-    private fun clearRoom(server: MinecraftServer, roomId: Uuid, capturedControl: OpeningControl?, capturedPresented: PresentedTable?) {
-        if (venueHasGame(roomId)) return
-        clearStep(roomId, "presentation key") { presentationCleaner.retireStale(roomId) }
-        capturedControl?.let { control -> clearStep(roomId, "opening") { openingControls.retire(control) } }
-        capturedPresented?.let { presented -> clearStep(roomId, "presentation cache") { presentedTables.removeIfSame(roomId, presented) } }
-        val location = tableLocationRegistry.get(roomId)?.location
-        if (location == null) {
-            logger.warn("Skipped clearing the table of room {} because the table location is not recorded", roomId)
-            return
-        }
-        val worldSteps = listOf<Pair<String, () -> Unit>>(
-            "wall" to { tileWallPresenter.clearTable(roomId, location) },
-            "player-tiles" to { playerAreaPresenter.clearTable(roomId, location) },
-            "table-props" to { tablePropPresenter.clearTable(roomId, location) },
-            "round-info" to { roundInfoPresenter.clearTable(roomId, location) },
-            "player-info" to { playerInfoPresenter.clearTable(roomId, location) },
-            "temporary presentation" to {
-                tableContexts.resolveWorld(server, location)?.let { world ->
-                    presentationCleaner.removeLoaded(world, roomId, BlockPos(location.x, location.y, location.z))
-                }
-            },
-        )
-        for ((step, clear) in worldSteps) {
-            if (venueHasGame(roomId)) return
-            clearStep(roomId, step, clear)
-        }
-    }
-
-    /**
-     * 場地是否又有對局（例如已開新場）。有時回房清桌略過剩下的清除。
-     *
-     * @param roomId 房間所在的場地。
-     * @return 場地有對局時為 true。
-     */
-    private fun venueHasGame(roomId: Uuid): Boolean {
-        val hasGame = ownership.currentGame(roomId) != null
-        if (hasGame) logger.debug("Skipped clearing a table that has a match again: roomId={}", roomId)
-        return hasGame
-    }
-
-    /**
-     * 執行回房清桌的一項清除。失敗時記錄警告，不影響其他項。
-     *
-     * @param roomId 房間所在的場地。
-     * @param step 清除項目名稱。
-     * @param block 清除工作。
-     */
-    private inline fun clearStep(roomId: Uuid, step: String, block: () -> Unit) {
-        try {
-            block()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (cause: Exception) {
-            logger.warn("Failed to clear the table of room {} (step: {})", roomId, step, cause)
+        ownership.launchForVenue(venueId = venueId, operation = "clearRemovedMatch") { context ->
+            context.effect { removedMatchCleanup.clear(venueId, matchId) }
         }
     }
 

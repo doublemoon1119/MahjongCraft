@@ -57,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -230,6 +231,7 @@ class TableLifecycleServiceTest {
             configState = configState,
             removalNotifier = removalNotifier,
             restoreDebts = TablePropRestoreDebts(),
+            presentation = FakeGamePresentationPublisher(),
         )
 
         /** 記錄清理呼叫的骰子 presenter fake。 */

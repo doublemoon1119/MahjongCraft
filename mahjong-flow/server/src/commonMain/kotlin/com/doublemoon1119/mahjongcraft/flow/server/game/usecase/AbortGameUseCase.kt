@@ -328,8 +328,8 @@ class AbortGameUseCase(
             )
         }
         GameRoomRestoration.clearPresentation(
-            store = store,
             venueId = gameId,
+            matchId = game.matchId,
             presentation = presentation,
             steps = steps,
         )

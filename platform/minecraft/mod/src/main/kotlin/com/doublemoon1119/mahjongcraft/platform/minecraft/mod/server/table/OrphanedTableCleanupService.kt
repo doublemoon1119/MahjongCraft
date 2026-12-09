@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -25,6 +26,7 @@ import kotlin.uuid.Uuid
  * @property configState 提供目前缺失桌子清理政策的伺服器設定狀態。
  * @property removalNotifier 清理前捕捉接收者，清理後安排桌級失效通知。
  * @property restoreDebts 欠桌面物件重擺的桌子；位置刪除時還清這張桌子的債務。
+ * @property presentation 移除對局後清除被移除的那一場留下的呈現資源。
  */
 class OrphanedTableCleanupService(
     private val store: AuthoritativeStateStore,
@@ -33,6 +35,7 @@ class OrphanedTableCleanupService(
     private val configState: MinecraftServerConfigState,
     private val removalNotifier: TableRemovalNotifier,
     private val restoreDebts: TablePropRestoreDebts,
+    private val presentation: GamePresentationPublisher,
 ) {
     /** 用於記錄缺失桌子與實際採取的清理政策。 */
     private val logger = mahjongCraftLogger(OrphanedTableCleanupService::class)
@@ -123,6 +126,7 @@ class OrphanedTableCleanupService(
                         result = CleanupDecision.removeGame(
                             playerIds = removedGame.tableState.players.map { it.id }.toSet(),
                             humanPlayerIds = removedGame.humanPlayerIds,
+                            removedMatchId = removedGame.matchId,
                         ),
                         historyDraftsByVenueId = if (removedGame.isMatchOver) {
                             emptyMap()
@@ -142,6 +146,8 @@ class OrphanedTableCleanupService(
         }
 
         if (decision.result == OrphanedTableCleanupResult.STALE_REQUEST) return decision.result
+        // 對局已在交易中移除：之後的步驟即使發現請求過期，被移除的那一場也恰好交出一次。
+        decision.removedMatchId?.let { matchId -> presentation.clearRemovedMatch(tableId, matchId) }
         if (decision.result == OrphanedTableCleanupResult.RETAINED) {
             logger.info(
                 "Retained orphaned Mahjong table state {} at {} because policy is {}",
@@ -196,11 +202,13 @@ class OrphanedTableCleanupService(
      * @property result 對外回報的清理結果。
      * @property playerIds 需要釋放 membership 的玩家。
      * @property humanPlayerIds 交易移除的房間或對局中的真人，也是移除通知的額外收件者。
+     * @property removedMatchId 交易移除的對局的場次。沒有移除對局時為 null。
      */
     private data class CleanupDecision(
         val result: OrphanedTableCleanupResult,
         val playerIds: Set<Uuid>,
         val humanPlayerIds: Set<Uuid>,
+        val removedMatchId: Uuid? = null,
     ) {
         /** 建立固定清理決策。 */
         companion object {
@@ -230,11 +238,13 @@ class OrphanedTableCleanupService(
              *
              * @param playerIds 需釋放 membership 的玩家 UUID。
              * @param humanPlayerIds 對局中的真人。
+             * @param removedMatchId 被移除的場次。
              */
-            fun removeGame(playerIds: Set<Uuid>, humanPlayerIds: Set<Uuid>): CleanupDecision = CleanupDecision(
+            fun removeGame(playerIds: Set<Uuid>, humanPlayerIds: Set<Uuid>, removedMatchId: Uuid): CleanupDecision = CleanupDecision(
                 result = OrphanedTableCleanupResult.REMOVED_GAME,
                 playerIds = playerIds,
                 humanPlayerIds = humanPlayerIds,
+                removedMatchId = removedMatchId,
             )
         }
     }

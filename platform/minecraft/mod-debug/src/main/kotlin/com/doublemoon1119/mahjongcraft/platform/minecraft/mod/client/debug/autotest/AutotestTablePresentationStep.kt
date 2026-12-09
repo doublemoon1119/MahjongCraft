@@ -343,20 +343,22 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val saved = onServer { server -> winSettlements(server, tableId).map(::saveTablePresentation) }
         if (!check("The win settlement is on the server", saved.isNotEmpty())) return
         val matchKey = checkNotNull(onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) })
+        val endedMatchId = checkNotNull(onServer { _ -> AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]?.matchId })
         if (!check("The table returns to its room", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest aborts during the win settlement"))) return
         check("The win settlement is removed with the match", waitUntil(SYNC_TIMEOUT) { onServer { server -> winSettlements(server, tableId).isEmpty() } })
         checkReloadedTablePresentationsNeverShown(saved, "of an aborted match")
-        checkRoomClear(tableId, matchKey)
+        checkRoomClear(tableId, endedMatchId, matchKey)
     }
 
     /**
      * 回到房間後，結束那一場的識別碼無效：房間沒有目前的場次，也沒有識別碼。以那一場的識別碼存下一個很久以後才播放的
-     * 聲音時間線，房間清桌（回到房間時的同一個入口）後重新載入，移除，客戶端從未把它當成已確認的。
+     * 聲音時間線，再次清除結束的那一場（對局移除後的同一個入口）後重新載入，移除，客戶端從未把它當成已確認的。
      *
      * @param tableId 牌桌識別碼。牌桌是房間。
+     * @param matchId 結束的那一場。
      * @param key 結束那一場的識別碼。
      */
-    private suspend fun AutotestContext.checkRoomClear(tableId: Uuid, key: Uuid) {
+    private suspend fun AutotestContext.checkRoomClear(tableId: Uuid, matchId: Uuid, key: Uuid) {
         val services = AutotestWorldServices.services()
         check("A room has no current presentation key", onServer { _ -> services.activeTablePresentations.current(tableId) } == null)
         val saved = onServer { server ->
@@ -369,7 +371,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             }
             saveTablePresentation(template)
         }
-        services.gamePresentationPublisher.clearForRoom(tableId)
+        services.gamePresentationPublisher.clearRemovedMatch(tableId, matchId)
         val invalidated = waitUntil(SYNC_TIMEOUT) { onServer { _ -> !services.activeTablePresentations.isActive(tableId, key) } }
         check("The ended match's presentation key stays invalid after the room's table is cleared", invalidated)
         checkReloadedTablePresentationsNeverShown(listOf(saved), "after the room's table was cleared")

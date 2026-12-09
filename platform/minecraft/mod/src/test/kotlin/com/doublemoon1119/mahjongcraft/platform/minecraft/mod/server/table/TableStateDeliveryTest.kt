@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -628,6 +629,7 @@ class TableStateDeliveryTest {
             ),
             removalNotifier = notifier,
             restoreDebts = TablePropRestoreDebts(),
+            presentation = FakeGamePresentationPublisher(),
         )
 
         val oldTicket = delivery.capture(tableId) ?: error("table ticket missing")

@@ -13,6 +13,7 @@ class LoadedEntityRechecksTest {
     }
 
     private val checked = mutableListOf<String>()
+    private val failed = mutableListOf<String>()
     private var onCheck: (FakeEntity) -> Unit = {}
     private val rechecks = LoadedEntityRechecks<FakeEntity>(
         venueOf = { it.venue },
@@ -21,6 +22,7 @@ class LoadedEntityRechecksTest {
             checked += it.name
             onCheck(it)
         },
+        onFailure = { entity, _ -> failed += entity.name },
     )
     private val venue = Uuid.random()
     private val otherVenue = Uuid.random()
@@ -111,5 +113,43 @@ class LoadedEntityRechecksTest {
 
         assertEquals(0, rechecks.size)
         assertEquals(emptyList(), checked)
+    }
+
+    /** 立即判斷一個場地只判斷目前屬於它的實體；其他場地與全部判斷的待判斷工作留到之後的 [LoadedEntityRechecks.run]。 */
+    @Test
+    fun `an immediate venue check leaves other pending work queued`() {
+        FakeEntity(venue, "a").also(rechecks::register)
+        val b = FakeEntity(otherVenue, "b").also(rechecks::register)
+        rechecks.markEntity(b)
+        rechecks.markVenues(setOf(otherVenue))
+
+        rechecks.runVenue(venue)
+        assertEquals(listOf("a"), checked)
+
+        rechecks.run()
+        assertEquals(listOf("a", "b"), checked)
+
+        rechecks.markAll()
+        rechecks.runVenue(otherVenue)
+        assertEquals(listOf("a", "b", "b"), checked)
+        rechecks.run()
+        assertEquals(setOf("a", "b"), checked.drop(3).toSet())
+    }
+
+    /** 一個實體判斷失敗交給失敗回呼，之後的實體照常判斷；立即判斷場地時也一樣。 */
+    @Test
+    fun `a failing entity does not stop the others`() {
+        listOf(FakeEntity(venue, "a"), FakeEntity(venue, "bad"), FakeEntity(venue, "c")).forEach(rechecks::register)
+        onCheck = { entity -> check(entity.name != "bad") { "recheck failed" } }
+
+        rechecks.markAll()
+        rechecks.run()
+        assertEquals(setOf("a", "bad", "c"), checked.toSet())
+        assertEquals(listOf("bad"), failed)
+
+        checked.clear()
+        rechecks.runVenue(venue)
+        assertEquals(setOf("a", "bad", "c"), checked.toSet())
+        assertEquals(listOf("bad", "bad"), failed)
     }
 }

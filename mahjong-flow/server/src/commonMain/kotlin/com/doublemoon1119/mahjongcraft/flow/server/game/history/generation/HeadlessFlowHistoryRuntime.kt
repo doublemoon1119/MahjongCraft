@@ -385,7 +385,7 @@ private class NoOpPresentation : GamePresentationPublisher {
     override fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long) = Unit
 
     /** 丟棄回房清桌的要求。 */
-    override fun clearForRoom(roomId: Uuid) = Unit
+    override fun clearRemovedMatch(venueId: Uuid, matchId: Uuid) = Unit
 
     /** 丟棄開局通知。 */
     override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) = Unit

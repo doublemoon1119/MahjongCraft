@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlin.uuid.Uuid
 
 /** 正常終局與提前中止共用的房間還原資料與呈現，不決定何時結束對局。 */
@@ -30,31 +29,21 @@ internal object GameRoomRestoration {
     )
 
     /**
-     * 場地目前是否沒有對局。對局移出後場地已開新場時為 false。
+     * 在權威轉移後清除被移除的那一場的呈現，為收尾的一個步驟。
      *
-     * @param store 權威狀態。
-     * @param venueId 場地。
-     * @return 場地沒有對局時為 true。
-     */
-    fun hasNoGame(store: AuthoritativeStateStore, venueId: Uuid): Boolean = venueId !in store.state.value.games
-
-    /**
-     * 在權威轉移後清除舊對局的呈現，為收尾的一個步驟。
+     * 不論場地之後是否已開新場都交出一次；平台只動這一場的資源，見 [GamePresentationPublisher.clearRemovedMatch]。
      *
-     * - 場地已開新場時略過，不清掉新場的呈現，見 [hasNoGame]。房間之後的修改（例如有人離開）不影響清桌。
-     * - 呈現出口在實際清除時再確認場地沒有對局。
-     *
-     * @param store 權威狀態，用於確認場地沒有對局。
      * @param venueId 對局所在的場地。
+     * @param matchId 被移除的場次。
      * @param presentation 清除舊對局呈現的出口。
      * @param steps 本次收尾的步驟執行器。
      */
     suspend fun clearPresentation(
-        store: AuthoritativeStateStore,
         venueId: Uuid,
+        matchId: Uuid,
         presentation: GamePresentationPublisher,
         steps: CleanupSteps,
     ) {
-        if (hasNoGame(store, venueId)) steps.step("clear-table") { presentation.clearForRoom(venueId) }
+        steps.step("clear-removed-match") { presentation.clearRemovedMatch(venueId, matchId) }
     }
 }

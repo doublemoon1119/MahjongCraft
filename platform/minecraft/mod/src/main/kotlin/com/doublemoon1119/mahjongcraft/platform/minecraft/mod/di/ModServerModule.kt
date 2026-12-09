@@ -71,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Loggi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RemovedMatchCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ResultRetentionListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
@@ -279,6 +280,7 @@ val modServerModule = module {
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
         scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
+        scoped<RemovedMatchCleanup>()
         scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>()

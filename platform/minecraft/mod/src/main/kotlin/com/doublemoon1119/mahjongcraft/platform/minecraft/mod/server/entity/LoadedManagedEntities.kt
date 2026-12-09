@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
@@ -41,7 +42,10 @@ class LoadedManagedEntities(
     private val diceRolls: ActiveDiceRolls,
 ) {
     /** 登記中的實體與待判斷的工作。 */
-    private val rechecks = LoadedEntityRechecks(venueOf = ::venueOf, isRemoved = Entity::isRemoved, recheck = ::recheck)
+    private val rechecks = LoadedEntityRechecks(venueOf = ::venueOf, isRemoved = Entity::isRemoved, recheck = ::recheck, onFailure = ::reportFailure)
+
+    /** 記錄判斷失敗的實體。 */
+    private val logger = mahjongCraftLogger(LoadedManagedEntities::class)
 
     /** 已發布狀態中各場地的擁有者。 */
     private val owners = PublishedVenueOwners()
@@ -83,6 +87,27 @@ class LoadedManagedEntities(
         diceRolls.drainRetiredVenues()
         started = true
         rechecks.markAll()
+    }
+
+    /**
+     * 立即重新判斷場地上登記中的實體，例如對局移除之後；不屬於場地目前場次的實體移除。其他場地與已排定的工作
+     * 留到 tick 結束。開始判斷之前不做任何事。
+     *
+     * @param venueId 場地。
+     */
+    fun recheckVenue(venueId: Uuid) {
+        if (!started) return
+        rechecks.runVenue(venueId)
+    }
+
+    /**
+     * 記錄一個實體判斷失敗。
+     *
+     * @param entity 判斷失敗的實體。
+     * @param cause 失敗原因。
+     */
+    private fun reportFailure(entity: Entity, cause: Exception) {
+        logger.warn("Failed to recheck managed entity {} at venue {}", entity.uuid, venueOf(entity), cause)
     }
 
     /** tick 結束時找出擁有者改變的場地，執行所有待判斷的工作。 */

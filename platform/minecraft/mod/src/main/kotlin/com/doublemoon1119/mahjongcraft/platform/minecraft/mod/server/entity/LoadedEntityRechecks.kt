@@ -11,17 +11,21 @@ import kotlin.uuid.Uuid
  * - 登記與移除以實例為準：同一個 UUID 的新實例已登記時，移除舊實例不影響新的。已移出世界的實例不登記
  *   （加入通知可能在它已經移出之後才到）。
  * - 待判斷分三種：單一實體、整個場地、全部。[run] 一次處理並清空；場地以判斷當下實體的所屬場地比對。
- * - 判斷可能讓實體移出世界並同步移除登記，所以 [run] 走訪的是複本。
+ * - [runVenue] 立即判斷一個場地的實體，不處理也不清除其他待判斷的工作。
+ * - 判斷可能讓實體移出世界並同步移除登記，所以走訪的是複本。
+ * - 每個實體各自判斷：一個實體判斷失敗交給 [onFailure]，其餘照常判斷。
  *
  * @param T 實體型別。
  * @property venueOf 讀取實體目前的所屬場地。
  * @property isRemoved 實體是否已移出世界。
  * @property recheck 重新判斷一個實體。
+ * @property onFailure 收到判斷失敗的實體與原因。
  */
 internal class LoadedEntityRechecks<T : Any>(
     private val venueOf: (T) -> Uuid?,
     private val isRemoved: (T) -> Boolean,
     private val recheck: (T) -> Unit,
+    private val onFailure: (T, Exception) -> Unit,
 ) {
     /** 登記中的實體。 */
     private val loaded: MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
@@ -91,7 +95,32 @@ internal class LoadedEntityRechecks<T : Any>(
         pendingAll = false
         pendingVenues.clear()
         pendingEntities.clear()
-        targets.forEach { entity -> if (!isRemoved(entity)) recheck(entity) }
+        recheckAll(targets)
+    }
+
+    /**
+     * 立即重新判斷目前屬於 [venueId] 的登記中實體。其他待判斷的工作留著，等 [run]。
+     *
+     * @param venueId 場地。
+     */
+    fun runVenue(venueId: Uuid) {
+        recheckAll(loaded.filter { venueOf(it) == venueId })
+    }
+
+    /**
+     * 逐一判斷還在世界裡的實體，一個失敗不影響其他。
+     *
+     * @param targets 要判斷的實體。
+     */
+    private fun recheckAll(targets: List<T>) {
+        targets.forEach { entity ->
+            if (isRemoved(entity)) return@forEach
+            try {
+                recheck(entity)
+            } catch (cause: Exception) {
+                onFailure(entity, cause)
+            }
+        }
     }
 }
 

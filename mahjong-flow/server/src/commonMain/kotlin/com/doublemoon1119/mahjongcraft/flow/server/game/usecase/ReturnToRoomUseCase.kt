@@ -101,12 +101,15 @@ class ReturnToRoomUseCase(
         val newRoom = (outcome as Outcome.Success).value
 
         val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
-        GameRoomRestoration.clearPresentation(
-            store = authoritativeStateStore,
-            venueId = newRoom.id,
-            presentation = presentationPublisher,
-            steps = steps,
-        )
+        // 回房的房間記下被移除的場次，見 [GameRoomRestoration.roomFor]。
+        newRoom.lastMatchId?.let { removedMatchId ->
+            GameRoomRestoration.clearPresentation(
+                venueId = newRoom.id,
+                matchId = removedMatchId,
+                presentation = presentationPublisher,
+                steps = steps,
+            )
+        }
         steps.finish()
 
         return Outcome.Success(newRoom)

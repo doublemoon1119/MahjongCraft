@@ -64,6 +64,14 @@ interface TablePropPresenter {
     fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int
 
     /**
+     * 對局移除後丟棄 [matchId] 這一場在記憶體中的紀錄，不動世界中的實體（它們依擁有者自行退休）。
+     *
+     * @param tableId 麻將桌 UUID。
+     * @param matchId 被移除的場次。
+     */
+    fun forgetMatch(tableId: Uuid, matchId: Uuid) = Unit
+
+    /**
      * 清除這張桌子的全部規則桌面物件。
      *
      * 不分場次移除這張桌子的全部 entity。只在桌子本身確定被拆除或替換時使用。

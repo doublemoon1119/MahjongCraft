@@ -210,6 +210,10 @@ class EntityTablePropPresenter(
         return TablePropPresentationResult.SPAWN_FAILED
     }
 
+    override fun forgetMatch(tableId: Uuid, matchId: Uuid) {
+        if (scenes[tableId]?.matchId == matchId) forgetTable(tableId)
+    }
+
     /**
      * 清除指定 controller 周圍、屬於 [matchId] 這一場的全部規則桌面物件。記憶體中的場景紀錄只在它屬於這一場時移除。
      *
