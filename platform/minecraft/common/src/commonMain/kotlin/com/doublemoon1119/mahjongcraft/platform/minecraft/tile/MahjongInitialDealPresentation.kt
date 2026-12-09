@@ -10,6 +10,7 @@ import kotlin.uuid.Uuid
  * 已由伺服器決定的開局發牌動畫呈現資料。只涵蓋立牌本身，不含摸牌位、副露與角落物件，因為開局當下沒有人摸牌、也沒有副露。
  *
  * @property tableId 所屬麻將桌的穩定 UUID。
+ * @property matchId 這份呈現所屬的場次。建立的 entity 記下它，只尋找、更新與清除這一場的 entity。
  * @property tableLocation 麻將桌 controller 的位置。
  * @property tableFacing 麻將桌 controller 的世界水平朝向。
  * @property seatLayout 這桌玩家席位對應的固定桌面布局。
@@ -33,6 +34,7 @@ import kotlin.uuid.Uuid
  */
 data class MahjongInitialDealPresentation(
     val tableId: Uuid,
+    val matchId: Uuid,
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,
     val seatLayout: MahjongTableSeatLayout,

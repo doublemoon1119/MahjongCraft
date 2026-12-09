@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresentationResult
@@ -41,9 +42,9 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
             ?.takeIf { it.facing == tableFacing }
             ?: return MahjongPlayerInfoPresentationResult.TABLE_NOT_FOUND
 
-        val entity = find(world, presentation.tableId, controllerPos) ?: MahjongPlayerInfoEntity(world = world).apply {
+        val entity = find(world, presentation.tableId, presentation.matchId, controllerPos) ?: MahjongPlayerInfoEntity(world = world).apply {
             moveTo(controllerPos.x + 0.5, controllerPos.y.toDouble(), controllerPos.z + 0.5, 0f, 0f)
-            assignToTable(presentation.tableId, controllerPos)
+            assignToTable(presentation.tableId, presentation.matchId, controllerPos)
             if (!spawnGateway.spawn(world, this, "player-info", presentation.tableId)) return MahjongPlayerInfoPresentationResult.SPAWN_FAILED
         }
         entity.players = presentation.players
@@ -53,19 +54,23 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
         return MahjongPlayerInfoPresentationResult.PRESENTED
     }
 
-    override fun hideUntil(tableId: Uuid, tableLocation: TableLocation, gameTime: Long) {
+    override fun hideUntil(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, gameTime: Long) {
         val world = resolveWorld(tableLocation) ?: return
-        find(world, tableId, tableLocation.toBlockPos())?.hideUntil(gameTime)
+        find(world, tableId, matchId, tableLocation.toBlockPos())?.hideUntil(gameTime)
     }
 
-    override fun showScoreChanges(tableId: Uuid, tableLocation: TableLocation, changes: List<MahjongPlayerScoreChange>) {
+    override fun showScoreChanges(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, changes: List<MahjongPlayerScoreChange>) {
         if (changes.isEmpty()) return
         val world = resolveWorld(tableLocation) ?: return
-        val entity = find(world, tableId, tableLocation.toBlockPos()) ?: return
+        val entity = find(world, tableId, matchId, tableLocation.toBlockPos()) ?: return
         entity.scoreChanges = entity.scoreChanges.filter { it.endGameTime > world.gameTime } + changes
     }
 
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+        findAll(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongPlayerInfoEntity::discard).size
+    } ?: 0
+
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
      * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
@@ -76,7 +81,7 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
      * @return 移除的實體數量。
      */
     override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val displays = findAll(world, tableId, controllerPos)
+        val displays = findAll(world, tableId, matchId = null, pos = controllerPos)
         displays.forEach(MahjongPlayerInfoEntity::discard)
         return displays.size
     }
@@ -93,27 +98,30 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
     }
 
     /**
-     * 找出桌子附近第一個由該桌管理的玩家資訊 entity。
+     * 找出桌子附近第一個由該桌這一場管理的玩家資訊 entity。
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 場次。
      * @param pos 桌子 controller 方塊位置。
      * @return 找到的 entity。不存在時為 null。
      */
-    private fun find(world: ServerLevel, tableId: Uuid, pos: BlockPos): MahjongPlayerInfoEntity? = findAll(world, tableId, pos).firstOrNull()
+    private fun find(world: ServerLevel, tableId: Uuid, matchId: Uuid, pos: BlockPos): MahjongPlayerInfoEntity? = findAll(world, tableId, matchId, pos).firstOrNull()
 
     /**
-     * 搜尋桌子 controller 附近且 table UUID 相符的玩家資訊 entity。
+     * 搜尋桌子 controller 附近且 table UUID（與場次）相符的玩家資訊 entity。
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
      * @param pos 桌子 controller 方塊位置。
-     * @return 符合桌子 UUID 的 entity 清單。
+     * @return 符合的 entity 清單。
      */
-    private fun findAll(world: ServerLevel, tableId: Uuid, pos: BlockPos): List<MahjongPlayerInfoEntity> = world.getEntitiesOfClass(
+    private fun findAll(world: ServerLevel, tableId: Uuid, matchId: Uuid?, pos: BlockPos): List<MahjongPlayerInfoEntity> = world.getEntitiesOfClass(
         MahjongPlayerInfoEntity::class.java,
         AABB(pos).inflate(TableOverlayEntitySearch.HORIZONTAL_RADIUS, TableOverlayEntitySearch.VERTICAL_RADIUS, TableOverlayEntitySearch.HORIZONTAL_RADIUS),
     ) { it.managedTableId == tableId }
+        .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongPlayerInfoEntity::managedMatchId) }
 
     /**
      * 將版本無關桌子位置轉為 Minecraft 方塊位置。

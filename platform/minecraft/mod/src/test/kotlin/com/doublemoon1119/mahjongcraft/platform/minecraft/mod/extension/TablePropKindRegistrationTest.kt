@@ -80,7 +80,7 @@ class TablePropKindRegistrationTest {
 
         override fun contentOf(entity: Entity): TablePropContent? = null
 
-        override fun create(world: ServerLevel, tableId: Uuid, target: TablePropTarget): Entity? = null
+        override fun create(world: ServerLevel, target: TablePropTarget): Entity? = null
     }
 
     /**

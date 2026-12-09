@@ -16,6 +16,7 @@ import kotlin.uuid.Uuid
  * 一張桌子此刻應有的全部規則桌面物件，座位與中央物件共用占用檢查。
  *
  * @property tableId 所屬麻將桌的穩定 UUID。
+ * @property matchId 這份呈現所屬的場次。建立的 entity 記下它，只尋找、更新與清除這一場的 entity。
  * @property ruleModuleId 產生描述的規則模組，用來選擇公開外觀。
  * @property tableLocation 麻將桌的基準方塊位置。
  * @property tableFacing 桌子的水平朝向。
@@ -25,6 +26,7 @@ import kotlin.uuid.Uuid
  */
 data class TablePropPresentation(
     val tableId: Uuid,
+    val matchId: Uuid,
     val ruleModuleId: String,
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,

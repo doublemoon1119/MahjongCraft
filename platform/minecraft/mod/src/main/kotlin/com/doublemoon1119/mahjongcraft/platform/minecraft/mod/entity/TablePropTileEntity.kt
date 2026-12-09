@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
@@ -7,6 +8,7 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import kotlin.uuid.Uuid
@@ -23,9 +25,15 @@ import kotlin.uuid.Uuid
 class TablePropTileEntity(
     type: EntityType<out TablePropTileEntity> = ModEntities.tablePropTile,
     world: Level,
-) : MahjongEntity(type, world) {
+) : MahjongEntity(type, world),
+    MatchOwnedTableProp {
     /** 所屬桌子。未指派或保存資料無效時為 null。 */
-    var managedTableId: Uuid? = null
+    override var managedTableId: Uuid? = null
+        private set
+
+    /** 所屬場次。未指派或保存資料無效時為 null。 */
+    override var managedMatchId: Uuid? = null
+        private set
 
     /** 規則給定的穩定物件 ID。不使用正式牌張身分。 */
     var placementId: String = ""
@@ -51,6 +59,17 @@ class TablePropTileEntity(
         noPhysics = true
     }
 
+    override fun assignMatchOwner(tableId: Uuid, matchId: Uuid) {
+        managedTableId = tableId
+        managedMatchId = matchId
+    }
+
+    /** 伺服器端每個 tick 確認擁有者仍是場地目前的場次，不是就移除自己。 */
+    override fun tick() {
+        if (!level().isClientSide && MatchOwnedTableProp.isOwnerGone(level() as ServerLevel, this)) return discard()
+        super.tick()
+    }
+
     /** 展示副本不阻擋物件。 */
     override fun canBeCollidedWith(): Boolean = false
 
@@ -73,6 +92,7 @@ class TablePropTileEntity(
      */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
         ManagedTableNbt.write(nbt, managedTableId)
+        ManagedMatchNbt.write(nbt, managedMatchId)
         TablePropIdentityNbt.write(nbt, placementId, tablePropRuleModuleId)
         nbt.putString(NBT_KEY_FACE, faceData)
         nbt.putString(NBT_KEY_ASSET_KEY, assetKey)
@@ -86,6 +106,7 @@ class TablePropTileEntity(
      */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
         managedTableId = ManagedTableNbt.read(nbt)
+        managedMatchId = ManagedMatchNbt.read(nbt)
         val identity = TablePropIdentityNbt.read(nbt)
         placementId = identity?.placementId.orEmpty()
         tablePropRuleModuleId = identity?.ruleModuleId.orEmpty()

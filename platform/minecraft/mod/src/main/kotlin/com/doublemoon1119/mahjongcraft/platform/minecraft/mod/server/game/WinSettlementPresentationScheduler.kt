@@ -49,6 +49,7 @@ class WinSettlementPresentationScheduler(
      *
      * @param world 生成舞台的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param matchId 演出所屬的場次。只隱藏這一場的桌上資訊。
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param placement 舞台的位置與朝向。
@@ -61,6 +62,7 @@ class WinSettlementPresentationScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid,
         presentationKey: Uuid,
         controllerPos: BlockPos,
         placement: MahjongTileWallPlacement,
@@ -145,9 +147,9 @@ class WinSettlementPresentationScheduler(
         if (!spawnGateway.spawn(world, stage, "win-settlement", tableId)) return null
         onSpawned(stage.endGameTime)
         if (!request.includesWinnerDetails) {
-            overlays.hideUntil(world, tableId, controllerPos, stage.endGameTime + BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS)
+            overlays.hideUntil(world, tableId, matchId, controllerPos, stage.endGameTime + BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS)
         } else {
-            overlays.hideUntilRemoved(world, tableId, controllerPos)
+            overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         }
         return stage.endGameTime
     }

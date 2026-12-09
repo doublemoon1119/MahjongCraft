@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
@@ -101,7 +102,8 @@ class EntityMahjongPlayerAreaPresenter(
         var missingTileCount = 0
 
         fun claimTile(tileId: Uuid): MahjongTileEntity? {
-            val tile = world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity
+            val tile = (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
+                ?.takeIf { it.managedTableId == presentation.tableId && it.managedMatchId == presentation.matchId }
             if (tile == null) {
                 missingTileCount++
                 logger.debug(
@@ -153,7 +155,7 @@ class EntityMahjongPlayerAreaPresenter(
                 tileIndex = standingHandTileIds.size - 1 - orderIndex,
                 handShift = handShift,
             )
-            tile.assignToTable(presentation.tableId)
+            tile.assignToTable(presentation.tableId, presentation.matchId)
             TileAnimationSteps.scheduleInstantReorder(tile, placement, reorderStartGameTime)
         }
 
@@ -170,7 +172,7 @@ class EntityMahjongPlayerAreaPresenter(
                     standingTileCount = standingHandTileIds.size,
                     handShift = handShift,
                 )
-                tile.assignToTable(presentation.tableId)
+                tile.assignToTable(presentation.tableId, presentation.matchId)
                 TileAnimationSteps.scheduleInstantReorder(
                     tile = tile,
                     finalPlacement = placement,
@@ -239,7 +241,7 @@ class EntityMahjongPlayerAreaPresenter(
 
         if (!presentation.hasPhysicalWall) {
             val dealTileIds = presentation.handTileIdsBySeatIndex.values.flatten().toSet()
-            findManagedTiles(world, presentation.tableId, controllerPos)
+            findManagedTiles(world, presentation.tableId, presentation.matchId, controllerPos)
                 .filter { tile -> tile.uuid.toKotlinUuid() !in dealTileIds }
                 .forEach(MahjongTileEntity::discard)
         }
@@ -247,7 +249,8 @@ class EntityMahjongPlayerAreaPresenter(
         var missingTileCount = 0
 
         fun claimTile(tileId: Uuid): MahjongTileEntity? {
-            val tile = world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity
+            val tile = (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
+                ?.takeIf { it.managedTableId == presentation.tableId && it.managedMatchId == presentation.matchId }
             if (tile == null) {
                 missingTileCount++
                 logger.debug(
@@ -303,7 +306,8 @@ class EntityMahjongPlayerAreaPresenter(
                         claimTile(tileId)
                     } else {
                         (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
-                            ?: spawnTableTile(spawnGateway, world, presentation.tableId, tileId, placement)
+                            ?.takeIf { it.managedTableId == presentation.tableId && it.managedMatchId == presentation.matchId }
+                            ?: spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
                                 .also { if (it == null) missingTileCount++ }
                     } ?: return@forEachIndexed
                     val postFlipOrderIndex = postFlipOrderIndexBySeat.getValue(seatIndex).getValue(tileId)
@@ -318,7 +322,7 @@ class EntityMahjongPlayerAreaPresenter(
                         tileIndex = tileIds.size - 1 - postFlipOrderIndex,
                         handShift = handShiftBySeat.getValue(seatIndex),
                     )
-                    tile.assignToTable(presentation.tableId)
+                    tile.assignToTable(presentation.tableId, presentation.matchId)
                     TileAnimationSteps.scheduleDealBatch(
                         tile = tile,
                         finalPlacement = placement,
@@ -350,16 +354,28 @@ class EntityMahjongPlayerAreaPresenter(
     }
 
     /**
-     * 清除指定 controller 周圍且 table UUID 相符的所有正式管理中麻將牌——跟
-     * [EntityMahjongTileWallPresenter.clear] 效果相同（都是清這張桌子的全部管理中麻將牌，不分子
+     * 清除指定 controller 周圍、屬於 [matchId] 這一場的所有正式管理中麻將牌——跟
+     * [EntityMahjongTileWallPresenter.clear] 效果相同（都是清這一場的全部管理中麻將牌，不分子
      * 系統），保留成獨立方法只是維持介面對稱，呼叫端仍可能只想觸發這條路徑的清除。角落物件不在這裡清除
      * （見 [TablePropPresenter]）。
+     *
+     * @param tableId 桌子 UUID。
+     * @param matchId 要清除的場次。
+     * @param tableLocation 桌子位置。
+     * @return 移除的管理中牌 entity 數量。
+     */
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+        findManagedTiles(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongTileEntity::discard).size
+    } ?: 0
+
+    /**
+     * 清除指定 controller 周圍且 table UUID 相符的所有正式管理中麻將牌，不分場次。
      *
      * @param tableId 桌子 UUID。
      * @param tableLocation 桌子位置。
      * @return 移除的管理中牌 entity 數量。
      */
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
      * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
@@ -370,7 +386,7 @@ class EntityMahjongPlayerAreaPresenter(
      * @return 移除的實體數量。
      */
     override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val tiles = findManagedTiles(world, tableId, controllerPos)
+        val tiles = findManagedTiles(world, tableId, matchId = null, controllerPos = controllerPos)
         tiles.forEach(MahjongTileEntity::discard)
         return tiles.size
     }
@@ -392,17 +408,20 @@ class EntityMahjongPlayerAreaPresenter(
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
      * @param controllerPos controller 方塊位置。
-     * @return 由該桌管理的牌 entity。
+     * @return 由該桌（與該場次）管理的牌 entity。
      */
     private fun findManagedTiles(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid?,
         controllerPos: BlockPos,
     ): List<MahjongTileEntity> = world.getEntitiesOfClass(
         MahjongTileEntity::class.java,
         AABB(controllerPos).inflate(TILE_SEARCH_HORIZONTAL, TILE_SEARCH_VERTICAL, TILE_SEARCH_HORIZONTAL),
     ) { tile -> tile.managedTableId == tableId }
+        .let { tiles -> ManagedEntityOwnership.scopeToMatch(world, tiles, tableId, matchId, MahjongTileEntity::managedMatchId) }
 
     /**
      * 將版本無關 table location 轉回 Minecraft 方塊座標。

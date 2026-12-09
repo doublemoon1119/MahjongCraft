@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -62,7 +63,14 @@ class EntityMahjongDiceRollPresenter(
             rollSequence = presentation.rollSequence,
             diceCount = presentation.dice.size,
         )
-        val oldDice = findManagedDice(world, presentation.tableId, controllerPos)
+        // 這一場的舊骰子與擁有者已不在場地的別場骰子，都等新的骰子生成成功後才移除。
+        val oldDice = ManagedEntityOwnership.classify(
+            level = world,
+            entities = findManagedDice(world, presentation.tableId, controllerPos),
+            tableId = presentation.tableId,
+            matchId = presentation.matchId,
+            matchOf = MahjongDiceEntity::managedMatchId,
+        ).let { scoped -> scoped.requested + scoped.retired }
         val oldStages = findManagedStages(world, presentation.tableId, controllerPos)
         val revealGameTime = world.gameTime + presentation.extraLeadDelayTicks +
             MahjongDiceTableLayout.maxStartDelayTicks(presentation.dice.size) + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS
@@ -77,7 +85,7 @@ class EntityMahjongDiceRollPresenter(
                     world.random.nextFloat() * FULL_YAW_DEGREES,
                     0.0f,
                 )
-                assignToTable(presentation.tableId, presentation.rollKey)
+                assignToTable(presentation.tableId, presentation.matchId, presentation.rollKey)
                 confirmDisplay()
                 startRoll(
                     finalPoint = MahjongDicePoint.fromValueOrDefault(dicePresentation.point),

@@ -21,18 +21,33 @@ interface MahjongTileSelectionConfirmPresenter {
      * 清除指定玩家的確認面板（選牌送出或情境失效時使用）。
      *
      * @param tableId 麻將桌 UUID。
+     * @param matchId 面板所屬場次。只清這一場的面板。
      * @param tableLocation 麻將桌位置。
      * @param holderId 確認面板持有者的玩家 UUID。
      * @return 實際移除的 entity 數量。
      */
-    fun clearForPlayer(tableId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int
+    fun clearForPlayer(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int
 
     /**
-     * 清除指定桌子（任何持有者）目前的確認面板。桌子被移除時使用。
+     * 清除這一場（任何持有者）的確認面板。
+     *
+     * 只移除擁有者是 [matchId] 的 entity；別場的 entity 留給它們自己的擁有者判斷移除。
      *
      * @param tableId 麻將桌 UUID。
-     * @param tableLocation 麻將桌位置。
+     * @param matchId 要清除的場次。
+     * @param tableLocation 麻將桌目前位置。
      * @return 實際移除的 entity 數量。
      */
-    fun clear(tableId: Uuid, tableLocation: TableLocation): Int
+    fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int
+
+    /**
+     * 清除這張桌子（任何持有者、任何場次）的確認面板。
+     *
+     * 不分場次移除這張桌子的全部 entity。只在桌子本身確定被拆除或替換時使用。
+     *
+     * @param tableId 麻將桌 UUID。
+     * @param tableLocation 麻將桌目前位置。
+     * @return 實際移除的 entity 數量。
+     */
+    fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int
 }

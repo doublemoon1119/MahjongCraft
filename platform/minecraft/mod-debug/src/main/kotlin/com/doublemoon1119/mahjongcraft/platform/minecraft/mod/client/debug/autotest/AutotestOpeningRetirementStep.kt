@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
@@ -28,9 +30,11 @@ import kotlin.uuid.toKotlinUuid
  * - 回到房間後以房主身分開一場新的對局，本機玩家坐回原本的起家座位；等到這張牌桌的骰子出現、桌中央預約生效時中止對局回到房間。
  *   骰子第一次出現在客戶端時是隱藏的，等牌牆落下後才開始擲。
  * - 回到房間後：桌旁沒有這張牌桌的骰子與點數面板，桌中央沒有生效的預約，沒有還沒重擺的桌上物件，被中止的開局已不在牌桌上。
- * - 模擬重新載入：骰子與點數面板經過存檔再載入，載入後是未確認的，見 [checkReloadedEntities]。
+ * - 緊接著載入被中止那一次投擲存下的骰子與點數面板，兩者都移除、從未顯示，見 [checkReloadedAbortedRoll]。
+ * - 開新的一場，照常擲骰、發牌到可以操作。
+ * - 在新的一場進行中模擬重新載入：屬於這一場的骰子與點數面板經過存檔再載入，載入後是未確認的，見 [checkReloadedRolls]。
  * - 同一個實體停止追蹤再重新追蹤時也是未確認的，見 [checkRetrackedEntities]。
- * - 最後開新的一場，照常擲骰、發牌到可以操作。
+ * - 屬於新的一場的牌與點棒在那一場進行中保留，那一場結束後自己移除，見 [spawnMatchOwnedEntities]。
  * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間。
  */
 internal object AutotestOpeningRetirementStep : AutotestStep {
@@ -40,15 +44,65 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
+        var matchOwned: List<Entity>? = null
         val retired = context.abortDuringDice(tableId)
         if (retired != null) {
             context.checkRetiredOpening(tableId, retired)
-            context.checkReloadedEntities(tableId, retired)
-            context.checkRetrackedEntities(tableId)
-            context.check("A new match opens and can take the next action", context.ensureGameRunning())
+            context.checkReloadedAbortedRoll(retired)
+            // 骰子屬於場地目前的那一場才會留下，所以之後建立的骰子屬於新的一場。
+            if (context.check("A new match opens and can take the next action", context.ensureGameRunning())) {
+                val matchId = context.onServer { server -> AutotestWorldServices.services(server).authoritativeStore.state.value.games[tableId]?.matchId }
+                context.check("The table has a current match", matchId != null)
+                matchId?.let { current ->
+                    context.checkReloadedRolls(tableId, current)
+                    context.checkRetrackedEntities(tableId, current)
+                    matchOwned = context.spawnMatchOwnedEntities(tableId, current)
+                }
+            }
         }
         val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the opening retirement step")
         context.check("The table is a room at the end of the step", inRoom)
+        matchOwned?.let { entities ->
+            val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { _ -> entities.all(Entity::isRemoved) } }
+            context.check("A tile and a point stick of the ended match remove themselves", removed)
+            context.onServer { _ -> entities.forEach(Entity::discard) }
+        }
+    }
+
+    /**
+     * 在牌桌旁邊的區塊建立屬於 [matchId] 的牌與點棒，等它們經過伺服器的擁有者判斷仍保留。
+     *
+     * 位置在各呈現機制的搜尋範圍之外，對局結束時的清除找不到它們，只能由自己的擁有者判斷移除。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 牌桌目前的場次。
+     * @return 加入世界的牌與點棒。檢查失敗時為 null。
+     */
+    private suspend fun AutotestContext.spawnMatchOwnedEntities(tableId: Uuid, matchId: Uuid): List<Entity>? {
+        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
+        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val origin = Vec3(tableCenter.x + MATCH_OWNED_OFFSET, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
+        val entities = onServer { server ->
+            val level = server.overworld()
+            if (!entitySectionManager(level).canPositionTick(chunk)) return@onServer null
+            listOf(
+                MahjongTileEntity(world = level).apply { assignToTable(tableId, matchId) },
+                MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, matchId) },
+            ).mapIndexed { index, entity ->
+                entity.moveTo(origin.x + index, origin.y, origin.z, 0f, 0f)
+                entity.takeIf { level.addFreshEntity(it) }
+            }
+        }
+        if (!check("The match-owned tile and point stick enter a ticking chunk", entities != null && entities.all { it != null })) {
+            onServer { _ -> entities?.filterNotNull()?.forEach(Entity::discard) }
+            return null
+        }
+        val added = checkNotNull(entities).filterNotNull()
+        // 遊戲刻在呼叫 tick 前遞增 tickCount，到 2 時第一個遊戲刻的判斷已經跑過。
+        val ticked = waitUntil(SYNC_TIMEOUT) { onServer { _ -> added.all { it.isRemoved || it.tickCount >= 2 } } }
+        check("A tile and a point stick of the current match stay", ticked && onServer { _ -> added.none(Entity::isRemoved) })
+        return added
     }
 
     /**
@@ -131,35 +185,58 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     }
 
     /**
-     * 模擬重新載入：骰子與點數面板經過存檔再載入（換新的識別碼），載入後是未確認的，由伺服器依存檔中的投擲與截止時間決定：
+     * 在清理後、牌桌還是房間時立刻載入被中止那一次投擲存下的骰子與點數面板（沿用存檔中的識別碼），兩者都移除，
+     * 客戶端從未把它們當成已確認的：
      *
-     * - 仍有效的投擲、截止時間在之後：確認並顯示，讓那次投擲無效後移除。
-     * - 已無效的投擲：移除，客戶端從未把它當成已確認的。
-     * - 仍有效的投擲、截止時間已過：移除，客戶端從未把它當成已確認的。
-     * - 被中止那一次投擲存下的骰子與點數面板（沿用存檔中的識別碼）：移除，客戶端從未把它當成已確認的。
+     * - 骰子屬於被中止的那一場，場地已沒有那一場，所以移除。
+     * - 點數面板以投擲判斷，在存下的截止時間之前就移除，表示是因投擲已無效而移除，不是到期。
      *
-     * 中止那一次投擲的在清理後立刻載入，那時它存下的截止時間還沒到，所以只能因投擲已無效而移除。其餘三種以目前的世界時間建立再存檔。
-     *
-     * @param tableId 牌桌識別碼。
      * @param opening 中止的開局。
      */
-    private suspend fun AutotestContext.checkReloadedEntities(tableId: Uuid, opening: AbortedOpening) {
-        val rolls = AutotestWorldServices.services().activeDiceRolls
+    private suspend fun AutotestContext.checkReloadedAbortedRoll(opening: AbortedOpening) {
         val replay = onServer { server ->
             val level = server.overworld()
             val end = DiceRollPresentationEntity(world = level).apply { load(opening.savedStage) }.endGameTime
             AbortedReplay(deadline = end, deadlineAhead = end > level.gameTime, ids = reload(server, opening.savedDice, opening.savedStage, fresh = false))
         }
         check("The aborted roll's saved deadline is still ahead when it is reloaded", replay.deadlineAhead)
-        // 骰子與點數面板共用同一個截止時間；在它之前就已移除，表示是因投擲已無效而移除，不是到期。
-        var removedAt: Long? = null
-        val serverRemoved = waitUntil(SYNC_TIMEOUT) {
-            removedAt = onServer { server -> server.overworld().gameTime.takeIf { replay.ids.none { id -> server.overworld().getEntity(id) != null } } }
-            removedAt != null
+        // 從載入後的第一次檢查起，同一段觀察裡記下點數面板離開伺服器的時刻與客戶端是否曾確認。
+        var stageRemovedAt: Long? = null
+        var everConfirmed = false
+        val removed = waitUntil(SYNC_TIMEOUT) {
+            everConfirmed = everConfirmed || replay.ids.any { id -> clientConfirmed(id) == true }
+            val serverRemoved = onServer { server ->
+                val level = server.overworld()
+                if (stageRemovedAt == null && level.getEntity(replay.stageId) == null) stageRemovedAt = level.gameTime
+                replay.ids.none { id -> level.getEntity(id) != null }
+            }
+            serverRemoved && replay.ids.none { id -> clientEntity(id) != null }
         }
-        check("The reloaded aborted roll leaves the server before its saved deadline", serverRemoved && checkNotNull(removedAt) < replay.deadline, "removed by $removedAt, deadline ${replay.deadline}")
-        checkNeverShown(replay.ids, "of the aborted roll")
+        check("A reloaded dice and result stage of the aborted roll are removed", removed)
+        check(
+            name = "The reloaded result stage of the aborted roll leaves the server before its saved deadline",
+            passed = stageRemovedAt?.let { it < replay.deadline } == true,
+            detail = "removed by $stageRemovedAt, deadline ${replay.deadline}",
+        )
+        check("The client never shows the reloaded dice and result stage of the aborted roll", !everConfirmed)
+    }
 
+    /**
+     * 模擬重新載入：屬於牌桌目前場次的骰子與點數面板經過存檔再載入（換新的識別碼），載入後是未確認的，
+     * 由伺服器依存檔中的投擲與截止時間決定：
+     *
+     * - 仍有效的投擲、截止時間在之後：確認並顯示，讓那次投擲無效後移除。
+     * - 同樣的投擲條件，但骰子屬於已換掉的場次：移除，客戶端從未把它當成已確認的。
+     * - 已無效的投擲：移除，客戶端從未把它當成已確認的。
+     * - 仍有效的投擲、截止時間已過：移除，客戶端從未把它當成已確認的。
+     *
+     * 三種都以目前的世界時間建立再存檔。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 牌桌目前的場次，建立的骰子屬於它。
+     */
+    private suspend fun AutotestContext.checkReloadedRolls(tableId: Uuid, matchId: Uuid) {
+        val rolls = AutotestWorldServices.services().activeDiceRolls
         val activeKey = Uuid.random()
         val invalidKey = Uuid.random()
         val expiredKey = Uuid.random()
@@ -170,16 +247,37 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
             rolls.invalidate(invalidKey)
             rolls.registerFormal(expiredKey)
             val deadline = server.overworld().gameTime + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
-            saved(diceTemplate(server, tableId, expiredKey)) to deadline
+            saved(diceTemplate(server, tableId, matchId, expiredKey)) to deadline
         }
 
-        val active = onServer { server -> reload(server, saved(diceTemplate(server, tableId, activeKey)), saved(stageTemplate(server, tableId, activeKey, ending = FUTURE)), fresh = true) }
+        val active = onServer { server -> reload(server, saved(diceTemplate(server, tableId, matchId, activeKey)), saved(stageTemplate(server, tableId, activeKey, ending = FUTURE)), fresh = true) }
         val shown = waitUntil(SYNC_TIMEOUT) { active.all { id -> clientConfirmed(id) == true } }
         check("A reloaded dice and result stage of an active roll are confirmed and shown", shown)
+        // 與上面同樣是仍有效的投擲、截止時間在之後，只差骰子屬於已換掉的場次，所以只能因擁有者不在而移除。
+        // 延後開始擲，截止時間遠在等待時間之後；在投擲仍有效、截止時間之前離開伺服器，才是因擁有者不在而移除。
+        val ownerGoneKey = Uuid.random()
+        val ownerGone = onServer { server ->
+            rolls.registerFormal(ownerGoneKey)
+            val deadline = server.overworld().gameTime + RETRACK_DELAY_TICKS + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS +
+                DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
+            reloadDie(server, saved(diceTemplate(server, tableId, Uuid.random(), ownerGoneKey, startDelayTicks = RETRACK_DELAY_TICKS))) to deadline
+        }
+        var ownerGoneRemovedAt: Long? = null
+        val ownerGoneRemoved = waitUntil(SYNC_TIMEOUT) {
+            ownerGoneRemovedAt = onServer { server -> server.overworld().gameTime.takeIf { server.overworld().getEntity(ownerGone.first) == null } }
+            ownerGoneRemovedAt != null
+        }
+        check(
+            name = "A reloaded die of a replaced match leaves the server while its roll is active and before its deadline",
+            passed = ownerGoneRemoved && checkNotNull(ownerGoneRemovedAt) < ownerGone.second,
+            detail = "removed by $ownerGoneRemovedAt, deadline ${ownerGone.second}",
+        )
+        checkNeverShown(listOf(ownerGone.first), "of a replaced match with an active roll")
+        onServer { _ -> rolls.invalidate(ownerGoneKey) }
         onServer { _ -> rolls.invalidate(activeKey) }
         check("They are removed once their roll is no longer active", waitUntilRemoved(active).removed)
 
-        val invalid = onServer { server -> reload(server, saved(diceTemplate(server, tableId, invalidKey)), saved(stageTemplate(server, tableId, invalidKey, ending = FUTURE)), fresh = true) }
+        val invalid = onServer { server -> reload(server, saved(diceTemplate(server, tableId, matchId, invalidKey)), saved(stageTemplate(server, tableId, invalidKey, ending = FUTURE)), fresh = true) }
         checkNeverShown(invalid, "of an invalidated roll")
 
         val passed = waitUntil(SYNC_TIMEOUT) { onServer { server -> server.overworld().gameTime > expiring.second } }
@@ -246,6 +344,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      *
      * @param server 伺服器。
      * @param tableId 牌桌識別碼。
+     * @param matchId 所屬場次。
      * @param rollKey 所屬投擲。
      * @param position 骰子的位置。
      * @param startDelayTicks 開始擲之前等待的遊戲刻數，截止時間跟著延後。
@@ -254,12 +353,13 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     private fun diceTemplate(
         server: MinecraftServer,
         tableId: Uuid,
+        matchId: Uuid,
         rollKey: Uuid,
         position: Vec3 = Vec3.atCenterOf(AutotestTable.POSITION).add(0.0, 1.0, 0.0),
         startDelayTicks: Int = 0,
     ): MahjongDiceEntity = MahjongDiceEntity(world = server.overworld()).apply {
         moveTo(position.x, position.y, position.z, 0f, 0f)
-        assignToTable(tableId = tableId, rollKey = rollKey)
+        assignToTable(tableId = tableId, matchId = matchId, rollKey = rollKey)
         confirmDisplay()
         startRoll(finalPoint = MahjongDicePoint.ONE, seed = 0L, startDelayTicks = startDelayTicks, startOffset = DiceAnimationVector(x = 0.0, y = 0.0, z = 0.0))
     }
@@ -305,6 +405,20 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     private fun saved(entity: Entity): CompoundTag = CompoundTag().also(entity::saveWithoutId)
 
     /**
+     * 以存檔資料載入一顆骰子並加入世界（換新的識別碼），像從存檔載入一樣是未確認的。
+     *
+     * @param server 伺服器。
+     * @param dice 骰子的存檔資料。
+     * @return 加入世界的骰子識別碼。
+     */
+    private fun reloadDie(server: MinecraftServer, dice: CompoundTag): UUID {
+        val die = MahjongDiceEntity(world = server.overworld()).apply { load(dice) }
+        die.setUUID(UUID.randomUUID())
+        check(server.overworld().addFreshEntity(die)) { "The reloaded ${die.type} was not added" }
+        return die.uuid
+    }
+
+    /**
      * 以存檔資料載入一顆骰子與一個點數面板並加入世界，像從存檔載入一樣是未確認的。
      *
      * @param server 伺服器。
@@ -332,8 +446,9 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * 實體放在牌桌區塊旁邊的區塊、靠近交界處，仍在玩家的追蹤距離內；那個區塊沒有玩家與牌桌，停止追蹤不影響它們。
      *
      * @param tableId 牌桌識別碼。
+     * @param matchId 牌桌目前的場次，建立的骰子屬於它。
      */
-    private suspend fun AutotestContext.checkRetrackedEntities(tableId: Uuid) {
+    private suspend fun AutotestContext.checkRetrackedEntities(tableId: Uuid, matchId: Uuid) {
         val rolls = AutotestWorldServices.services().activeDiceRolls
         val staleKey = Uuid.random()
         val liveKey = Uuid.random()
@@ -349,7 +464,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
             listOf(staleKey, liveKey).associateWith { key ->
                 val offset = if (key == staleKey) 0.0 else 1.0
                 listOf(
-                    diceTemplate(server, tableId, key, position = origin.add(offset, 0.0, 0.0), startDelayTicks = RETRACK_DELAY_TICKS),
+                    diceTemplate(server, tableId, matchId, key, position = origin.add(offset, 0.0, 0.0), startDelayTicks = RETRACK_DELAY_TICKS),
                     stageTemplate(server, tableId, key, ending = FUTURE, position = origin.add(offset, 1.0, 0.0)),
                 ).onEach { entity -> check(server.overworld().addFreshEntity(entity)) { "The ${entity.type} was not added" } }
             }
@@ -494,7 +609,10 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * @property deadlineAhead 載入時存下的截止時間是否還沒到。
      * @property ids 載入的骰子與點數面板識別碼。
      */
-    private data class AbortedReplay(val deadline: Long, val deadlineAhead: Boolean, val ids: List<UUID>)
+    private data class AbortedReplay(val deadline: Long, val deadlineAhead: Boolean, val ids: List<UUID>) {
+        /** 載入的點數面板識別碼。 */
+        val stageId: UUID get() = ids.last()
+    }
 
     /**
      * 停止追蹤再重新追蹤後，伺服器上的實體狀態。
@@ -521,6 +639,9 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
 
     /** 重新追蹤檢查的實體離所在區塊靠牌桌那一側邊界的距離。 */
     private const val RETRACK_INSET = 1.5
+
+    /** 屬於場次的牌與點棒放在重新追蹤的實體旁邊，沿 x 方向錯開的距離。 */
+    private const val MATCH_OWNED_OFFSET = 3.0
 
     /** 重新追蹤檢查的骰子開始擲之前等待的遊戲刻數，讓截止時間遠在檢查結束之後。 */
     private const val RETRACK_DELAY_TICKS = 400

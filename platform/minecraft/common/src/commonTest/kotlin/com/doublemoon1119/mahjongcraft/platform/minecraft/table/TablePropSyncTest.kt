@@ -126,6 +126,7 @@ class TablePropSyncTest {
         val presentation = TablePropPresentation(
             ruleModuleId = "example:rule",
             tableId = Uuid.random(),
+            matchId = Uuid.random(),
             tableLocation = TableLocation(dimensionId = "minecraft:overworld", x = 12, y = 64, z = -7),
             tableFacing = MahjongTableFacing.EAST,
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,

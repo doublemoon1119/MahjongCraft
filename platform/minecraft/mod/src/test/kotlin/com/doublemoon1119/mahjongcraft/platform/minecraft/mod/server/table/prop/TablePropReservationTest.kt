@@ -63,7 +63,7 @@ class TablePropReservationTest {
         presenter.reserveCenterPending(reservation)
         presenter.activateCenter(reservation)
 
-        presenter.clear(reservation.tableId, TableLocation("minecraft:overworld", 0, 64, 0))
+        presenter.clearTable(reservation.tableId, TableLocation("minecraft:overworld", 0, 64, 0))
 
         assertTrue(presenter.releaseCenter(reservation))
     }

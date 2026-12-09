@@ -103,6 +103,7 @@ class WinCelebrationShowcaseScheduler(
      *
      * @param world 生成舞台與查找真實牌 entity 的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param matchId 演出所屬的場次。只隱藏這一場的桌上資訊。
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param stagePlacement showcase 舞台位置與朝向。
@@ -118,6 +119,7 @@ class WinCelebrationShowcaseScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid,
         presentationKey: Uuid,
         controllerPos: BlockPos,
         stagePlacement: MahjongTileWallPlacement,
@@ -191,7 +193,7 @@ class WinCelebrationShowcaseScheduler(
             moveTo(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-celebration-showcase", tableId)) return null
-        overlays.hideUntil(world, tableId, controllerPos, endGameTime)
+        overlays.hideUntil(world, tableId, matchId, controllerPos, endGameTime)
         onStageSpawned(endGameTime)
 
         wings.flatMap { it.cards }.map { it.tileId }.plus(winningTileId).distinct().forEach { tileId ->

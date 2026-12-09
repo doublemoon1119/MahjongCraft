@@ -165,8 +165,8 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
         val controllerTable = (level.getBlockEntity(target.position) as? MahjongTableController)?.mahjongTableState?.tableId
         val authorityBefore = open.services.authoritativeStore.state.value
         // 停止收尾會先移除部分演出實體，兩張桌子這時附近不一定還有實體；各放一張屬於該桌的牌，讓前提固定成立。
-        val targetTile = addOwnedTile(server, target)
-        val otherTile = addOwnedTile(server, other)
+        val targetTile = addOwnedTile(server, target, authorityBefore.games[checkNotNull(target.tableId)]?.matchId ?: Uuid.random())
+        val otherTile = addOwnedTile(server, other, authorityBefore.games[checkNotNull(other.tableId)]?.matchId ?: Uuid.random())
         val before = tableEntities(server, target)
         val otherBefore = tableEntities(server, other)
         level.setBlock(target.position, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL)
@@ -233,13 +233,14 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
      *
      * @param server 伺服器。
      * @param table 桌子。
+     * @param matchId 牌所屬的場次，即桌子目前的那一場；桌子沒有對局時是任意的場次。
      * @return 放上的牌的 UUID；沒有加入世界時為 null。
      */
-    private fun addOwnedTile(server: MinecraftServer, table: AutotestServerTable): UUID? {
+    private fun addOwnedTile(server: MinecraftServer, table: AutotestServerTable, matchId: Uuid): UUID? {
         val level = server.overworld()
         val pos = table.position.above()
         val tile = MahjongTileEntity(world = level).apply {
-            assignToTable(checkNotNull(table.tableId))
+            assignToTable(checkNotNull(table.tableId), matchId)
             moveTo(pos.x + 0.5, pos.y.toDouble(), pos.z + 0.5, 0f, 0f)
         }
         return tile.uuid.takeIf { level.addFreshEntity(tile) }

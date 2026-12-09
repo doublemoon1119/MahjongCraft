@@ -54,6 +54,10 @@ class MahjongDiceEntity(
             ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
+    /** 正式骰子所屬場次。自由放置骰子為 null。只在伺服器端使用。 */
+    var managedMatchId: Uuid? = null
+        private set
+
     /** 是否正在播放由伺服器啟動的投擲動畫。 */
     var rolling: Boolean
         get() = entityData[ROLLING]
@@ -224,12 +228,14 @@ class MahjongDiceEntity(
      * 將骰子標記為指定正式牌局桌子的一次投擲管理。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param matchId 所屬場次 UUID。
      * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls] 登記。
      */
-    fun assignToTable(tableId: Uuid, rollKey: Uuid) {
+    fun assignToTable(tableId: Uuid, matchId: Uuid, rollKey: Uuid) {
         check(!level().isClientSide) { "Managed dice must be assigned by the server" }
         managedByGame = true
         managedTableId = tableId
+        managedMatchId = matchId
         this.rollKey = rollKey
     }
 
@@ -253,13 +259,20 @@ class MahjongDiceEntity(
      * 等待會被算進存在時間，動畫（含尾端觀看緩衝）還沒播完就消失。以佇列是否還有東西判斷沒有這個落差，
      * 也沿用佇列跨世界重新載入的持久化，不必另外處理重新載入時一次補跑大量 tick 的情況。
      *
-     * 管理中的骰子在推進佇列之前先依 [DiceRollDisplay.verdict] 確認所屬投擲：
+     * 管理中的骰子先確認所屬場次仍是場地目前的場次（見 [ManagedEntityOwnership]），不是就移除；
+     * 再依 [DiceRollDisplay.verdict] 確認所屬投擲：
      * - 仍有效、未到截止時間：確認並照常推進。
      * - 已無效、已到截止時間或資料不完整：移除，不推進。
      * - 世界執行期間的服務無法取得：不確認也不推進。
      */
     override fun tick() {
-        if (!level().isClientSide && managedByGame && !confirmManagedRoll()) return
+        if (!level().isClientSide && managedByGame) {
+            when (ManagedEntityOwnership.ofMatch(level() as ServerLevel, managedTableId, managedMatchId)) {
+                ManagedOwnership.GONE -> return discard()
+                ManagedOwnership.UNKNOWN -> return
+                ManagedOwnership.CURRENT -> if (!confirmManagedRoll()) return
+            }
+        }
         super.tick()
         if (level().isClientSide) return
         if (managedByGame && !isAnimating) discard()
@@ -317,6 +330,7 @@ class MahjongDiceEntity(
         val management = GameManagedEntityNbt.read(nbt)
         managedByGame = management.managedByGame
         managedTableId = management.tableId
+        managedMatchId = management.matchId
         entityData.set(ANIMATION_SEED, nbt.getLong(NBT_KEY_ANIMATION_SEED))
         entityData.set(ANIMATION_START_OFFSET_X, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_X))
         entityData.set(ANIMATION_START_OFFSET_Y, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_Y))
@@ -331,7 +345,7 @@ class MahjongDiceEntity(
     /** 將點數、管理狀態、動畫佇列與投擲動畫本身的參數寫入世界存檔，理由同 [readAdditionalSaveData]。 */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
         nbt.putInt(NBT_KEY_POINT, point.value)
-        GameManagedEntityNbt.write(nbt, managedByGame, managedTableId)
+        GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
         nbt.putLong(NBT_KEY_ANIMATION_SEED, animationSeed)
         nbt.putFloat(NBT_KEY_ANIMATION_START_OFFSET_X, entityData[ANIMATION_START_OFFSET_X])
         nbt.putFloat(NBT_KEY_ANIMATION_START_OFFSET_Y, entityData[ANIMATION_START_OFFSET_Y])

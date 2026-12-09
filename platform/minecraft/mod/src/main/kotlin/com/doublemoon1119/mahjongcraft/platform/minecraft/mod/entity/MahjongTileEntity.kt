@@ -147,12 +147,21 @@ class MahjongTileEntity(
         get() = entityData[MANAGED_BY_GAME]
         set(value) = entityData.set(MANAGED_BY_GAME, value)
 
+    /** 每個 tick 都會讀的同步桌號，只在同步字串改變時重新解析。 */
+    private val parsedTableId = SyncedUuidCache()
+
+    /** 每個 tick 都會讀的同步場次，只在同步字串改變時重新解析。 */
+    private val parsedMatchId = SyncedUuidCache()
+
     /** 正式牌局所屬麻將桌。自由放置牌為 null。 */
     var managedTableId: Uuid?
-        get() = entityData[MANAGED_TABLE_ID]
-            .takeIf(String::isNotBlank)
-            ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
+        get() = parsedTableId.of(entityData[MANAGED_TABLE_ID])
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
+
+    /** 正式牌局所屬場次。自由放置牌為 null。同步給客戶端，讓舊場的牌不會被對應到新場的牌面與操作。 */
+    var managedMatchId: Uuid?
+        get() = parsedMatchId.of(entityData[MANAGED_MATCH_ID])
+        private set(value) = entityData.set(MANAGED_MATCH_ID, value?.toString().orEmpty())
 
     /** 最近一次捨牌或鳴牌落地後的短暫提示種類。 */
     val actionPopupKind: TileActionPopupKind get() = TileActionPopupKind.fromNameOrDefault(entityData[ACTION_POPUP_KIND])
@@ -296,9 +305,6 @@ class MahjongTileEntity(
     val animationLeanDegrees: Float
         get() = entityData[ANIMATION_LEAN]
 
-    /** 這個 entity 是否已經做過一次 [validateStillManagedByActiveGame] 檢查。只需要做一次。 */
-    private var hasValidatedManagedState = false
-
     init {
         setNoGravity(true)
     }
@@ -339,30 +345,29 @@ class MahjongTileEntity(
     override fun deserializeCustomStep(nbt: CompoundTag): MahjongTilePose = MahjongTilePose.fromNameOrDefault(nbt.getString(NBT_KEY_POSE))
 
     /**
-     * 將牌標記為指定正式牌局桌子管理。[tileAssetKey] 的 setter 會因此自動鎖定為 [UNKNOWN_TILE_ASSET_KEY]。
+     * 將牌標記為指定正式牌局桌子與場次管理。[tileAssetKey] 的 setter 會因此自動鎖定為 [UNKNOWN_TILE_ASSET_KEY]。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param matchId 所屬場次 UUID。
      */
-    fun assignToTable(tableId: Uuid) {
+    fun assignToTable(tableId: Uuid, matchId: Uuid) {
         check(!level().isClientSide) { "Managed tiles must be assigned by the server" }
         managedByGame = true
         managedTableId = tableId
+        managedMatchId = matchId
     }
 
     /**
-     * 管理中的牌只在存在後的第一個 server tick 確認所屬對局還在，查不到就移除自己，見 [ManagedEntityOwnership]。
+     * 管理中的牌以所屬場次判斷擁有者，見 [ManagedEntityOwnership]；自由放置的牌不受管理。
      *
-     * - 只查這個 tableId 是否還有對局，不比對這張牌的 UUID 是否還在牌牆、手牌、牌河或副露。
-     *   對局還在時，由每局重建時整批清空重新生成的機制換掉舊局的牌，見 [EntityMahjongTileWallPresenter.present] KDoc。
-     * - 一場遊戲可能有上百張管理中的牌，因此不每個 tick 都查。之後的清除都走明確的清除路徑，例如
-     *   `MahjongTileWallPresenter.clear()`／`MahjongPlayerAreaPresenter.clear()`。
+     * - 只比對場次，不比對這張牌是否還在牌牆、手牌、牌河或副露。同一場內換局時，由每局重建時整批清空重新生成的機制
+     *   換掉舊局的牌，見 [EntityMahjongTileWallPresenter.present] KDoc。
+     * - 判斷只讀已發布的權威狀態，不等鎖。
      */
-    override fun tick() {
-        super.tick()
-        if (level().isClientSide) return
-        if (!managedByGame || hasValidatedManagedState) return
-        hasValidatedManagedState = true
-        if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) discard()
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership? = if (managedByGame) {
+        ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
+    } else {
+        null
     }
 
     /** 依 server policy 決定是否提供物理阻擋。展示交接後的隱形牌不得繼續形成看不見的牆。 */
@@ -490,6 +495,7 @@ class MahjongTileEntity(
         data.define(PHYSICAL_COLLISION_ENABLED, true)
         data.define(MANAGED_BY_GAME, false)
         data.define(MANAGED_TABLE_ID, "")
+        data.define(MANAGED_MATCH_ID, "")
         data.define(ANIMATING, false)
         data.define(ANIMATION_START_GAME_TIME, 0L)
         data.define(ANIMATION_DURATION_TICKS, 1)
@@ -518,6 +524,7 @@ class MahjongTileEntity(
         val management = GameManagedEntityNbt.read(nbt)
         managedByGame = management.managedByGame
         managedTableId = management.tableId
+        managedMatchId = management.matchId
         tileAssetKey = nbt.getString(NBT_KEY_TILE)
         tilePose = MahjongTilePose.fromNameOrDefault(nbt.getString(NBT_KEY_POSE))
         entityData.set(ACTION_POPUP_KIND, TileActionPopupKindNbt.read(nbt, NBT_KEY_ACTION_POPUP_KIND).name)
@@ -532,7 +539,7 @@ class MahjongTileEntity(
     override fun addAdditionalSaveData(nbt: CompoundTag) {
         nbt.putString(NBT_KEY_TILE, tileAssetKey)
         nbt.putString(NBT_KEY_POSE, tilePose.name)
-        GameManagedEntityNbt.write(nbt, managedByGame, managedTableId)
+        GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
         TileActionPopupKindNbt.write(nbt, NBT_KEY_ACTION_POPUP_KIND, actionPopupKind)
         nbt.putLong(NBT_KEY_ACTION_POPUP_START_GAME_TIME, actionPopupStartGameTime)
         nbt.putLong(NBT_KEY_ACTION_POPUP_END_GAME_TIME, actionPopupEndGameTime)
@@ -605,6 +612,10 @@ class MahjongTileEntity(
         private val MANAGED_TABLE_ID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
 
+        /** 同步正式牌局所屬場次 UUID。空字串表示自由放置。 */
+        private val MANAGED_MATCH_ID: EntityDataAccessor<String> =
+            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
+
         /** 同步是否正在播放運動動畫。 */
         private val ANIMATING: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.BOOLEAN)
@@ -656,5 +667,28 @@ class MahjongTileEntity(
         /** 同步動畫途中往前進方向傾斜的角度。 */
         private val ANIMATION_LEAN: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
+    }
+}
+
+/** 同步字串形式的 UUID，只在字串改變時重新解析。空字串或格式錯誤時為 null。 */
+internal class SyncedUuidCache {
+    /** 上次解析的同步字串。 */
+    private var encoded: String? = null
+
+    /** 上次解析的結果。 */
+    private var value: Uuid? = null
+
+    /**
+     * 取得 [current] 對應的 UUID。
+     *
+     * @param current 目前的同步字串。
+     * @return 解析結果。
+     */
+    fun of(current: String): Uuid? {
+        if (current != encoded) {
+            encoded = current
+            value = current.takeIf(String::isNotBlank)?.let(::parseCanonicalUuidOrNull)
+        }
+        return value
     }
 }

@@ -207,9 +207,9 @@ class TableLocationValidationService(
             entry.location,
         )
         val removedDiceCount = diceRollPresenter.clear(entry.tableId, entry.location)
-        val removedWallTileCount = tileWallPresenter.clear(entry.tableId, entry.location)
-        val removedPlayerAreaTileCount = playerAreaPresenter.clear(entry.tableId, entry.location)
-        val removedTablePropCount = tablePropPresenter.clear(entry.tableId, entry.location)
+        val removedWallTileCount = tileWallPresenter.clearTable(entry.tableId, entry.location)
+        val removedPlayerAreaTileCount = playerAreaPresenter.clearTable(entry.tableId, entry.location)
+        val removedTablePropCount = tablePropPresenter.clearTable(entry.tableId, entry.location)
         presentationClearer.clear(server, entry.tableId, entry.location)
         logger.debug(
             "Removed {} managed dice, {} managed wall tiles, {} managed player area tiles and {} managed table props for missing Mahjong table {}",

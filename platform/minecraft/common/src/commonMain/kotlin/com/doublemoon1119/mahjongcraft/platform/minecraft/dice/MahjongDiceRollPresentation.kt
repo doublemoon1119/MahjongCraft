@@ -10,6 +10,7 @@ import kotlin.uuid.Uuid
  * 正式擲骰呈現所需的版本無關資料。
  *
  * @property tableId 所屬麻將桌的穩定 UUID。
+ * @property matchId 這次投擲所屬的場次。骰子記下它，只取代這一場先前的骰子。
  * @property tableLocation 麻將桌 controller 的位置。
  * @property tableFacing 麻將桌 controller 的世界水平朝向。
  * @property throwSide 擲骰者相對麻將桌的局部側面。
@@ -22,6 +23,7 @@ import kotlin.uuid.Uuid
  */
 data class MahjongDiceRollPresentation(
     val tableId: Uuid,
+    val matchId: Uuid,
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,
     val throwSide: MahjongTableSide,

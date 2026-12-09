@@ -4,8 +4,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
@@ -97,7 +99,7 @@ class EntityTablePropPresenter(
     private fun clearCenter(tableId: Uuid) {
         val scene = scenes[tableId] ?: return
         val world = resolveWorld(scene.tableLocation) ?: return
-        findManagedProps(world, tableId, scene.tableLocation.toBlockPos()).forEach { prop ->
+        findManagedProps(world, tableId, scene.matchId, scene.tableLocation.toBlockPos()).forEach { prop ->
             val target = prop.target() ?: return@forEach
             val dimensions = kindRegistry.definitions[target.kind]?.dimensions ?: return@forEach
             if (intersectsTablePropCenter(scene.tableLocation, target, dimensions)) prop.entity.discard()
@@ -126,7 +128,7 @@ class EntityTablePropPresenter(
         val spawned = mutableListOf<Entity>()
         val preparedKinds = mutableMapOf<Entity, TablePropKind>()
         try {
-            existing = findManagedProps(world, presentation.tableId, controllerPos)
+            existing = findManagedProps(world, presentation.tableId, presentation.matchId, controllerPos)
             scenes[presentation.tableId] = presentation
             val layout = presentation.targets(kindRegistry.definitions)
             if (layout is TablePropLayoutResult.Invalid) {
@@ -145,9 +147,15 @@ class EntityTablePropPresenter(
                 targetOf = { entity -> existing.first { it.entity === entity }.target() },
                 create = { target ->
                     val kind = checkNotNull(kindRegistry.find(target.kind))
-                    kind.create(world, presentation.tableId, target)?.also {
-                        spawned += it
-                        preparedKinds[it] = kind
+                    kind.create(world, target)?.let { entity ->
+                        if (entity !is MatchOwnedTableProp) {
+                            logger.warn("Table prop kind {} created {} without match ownership; not spawning it", kind.id, entity.javaClass.name)
+                            return@let null
+                        }
+                        entity.assignMatchOwner(presentation.tableId, presentation.matchId)
+                        spawned += entity
+                        preparedKinds[entity] = kind
+                        entity
                     }
                 },
                 spawn = { spawnGateway.spawn(world, it, "table-prop", presentation.tableId) },
@@ -203,13 +211,29 @@ class EntityTablePropPresenter(
     }
 
     /**
-     * 清除指定 controller 周圍、由這張桌子管理的全部規則桌面物件。
+     * 清除指定 controller 周圍、屬於 [matchId] 這一場的全部規則桌面物件。記憶體中的場景紀錄只在它屬於這一場時移除。
+     *
+     * @param tableId 桌子 UUID。
+     * @param matchId 要清除的場次。
+     * @param tableLocation 桌子位置。
+     * @return 被移除的桌面物件數量。
+     */
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int {
+        if (scenes[tableId]?.matchId == matchId) forgetTable(tableId)
+        val world = resolveWorld(tableLocation) ?: return 0
+        val props = findManagedProps(world, tableId, matchId, tableLocation.toBlockPos())
+        props.forEach { prop -> prop.entity.discard() }
+        return props.size
+    }
+
+    /**
+     * 清除指定 controller 周圍、由這張桌子管理的全部規則桌面物件，不分場次。
      *
      * @param tableId 桌子 UUID。
      * @param tableLocation 桌子位置。
      * @return 被移除的桌面物件數量。
      */
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int {
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int {
         forgetTable(tableId)
         return resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
     }
@@ -224,7 +248,7 @@ class EntityTablePropPresenter(
      */
     override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
         forgetTable(tableId)
-        val props = findManagedProps(world, tableId, controllerPos)
+        val props = findManagedProps(world, tableId, matchId = null, controllerPos = controllerPos)
         props.forEach { prop -> prop.entity.discard() }
         return props.size
     }
@@ -240,17 +264,23 @@ class EntityTablePropPresenter(
     }
 
     /**
-     * 查詢每個已登記種類在桌子結構附近、由這張桌子管理的 entity。
+     * 查詢每個已登記種類在桌子結構附近、由這張桌子（與這一場）管理的 entity。
+     *
+     * 種類回傳的 entity 再以 [MatchOwnedTableProp] 核對擁有者，見 [ManagedEntityOwnership.scopeToMatch]；沒有實作的 entity
+     * 不屬於任何一場，在請求場次的查詢裡移除。
      *
      * @param world 桌子所在伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
      * @param controllerPos controller 方塊位置。
      * @return entity 與負責種類配對的清單。
      */
-    private fun findManagedProps(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<ManagedProp> {
+    private fun findManagedProps(world: ServerLevel, tableId: Uuid, matchId: Uuid?, controllerPos: BlockPos): List<ManagedProp> {
         val searchBox = TablePropSearchArea.box(controllerPos)
         return kindRegistry.kinds.flatMap { kind ->
-            kind.findManaged(world, tableId, searchBox).map { entity -> ManagedProp(kind, entity) }
+            ManagedEntityOwnership.scopeToMatch(world, kind.findManaged(world, tableId, searchBox), tableId, matchId) { entity ->
+                (entity as? MatchOwnedTableProp)?.managedMatchId
+            }.map { entity -> ManagedProp(kind, entity) }
         }
     }
 

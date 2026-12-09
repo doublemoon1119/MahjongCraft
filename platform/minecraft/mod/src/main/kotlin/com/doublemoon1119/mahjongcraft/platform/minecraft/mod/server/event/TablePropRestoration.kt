@@ -53,10 +53,11 @@ class TablePropRestoration(
      *
      * @param server 呼叫端擷取的伺服器。
      * @param gameId 桌子識別碼。
+     * @param matchId 桌況所屬的場次。
      * @param state 決定擺放內容的桌況。
      */
-    fun present(server: MinecraftServer, gameId: Uuid, state: TableState) {
-        restore(server, gameId, "presentTableProps", scheduleRetry = true) { outcome(server, gameId, state, "presentTableProps") }
+    fun present(server: MinecraftServer, gameId: Uuid, matchId: Uuid, state: TableState) {
+        restore(server, gameId, "presentTableProps", scheduleRetry = true) { outcome(server, gameId, matchId, state, "presentTableProps") }
     }
 
     /**
@@ -76,7 +77,7 @@ class TablePropRestoration(
             val resolved = tableContexts.resolve(server, gameId, methodName) ?: return@restore TablePropRestoreOutcome.Settled
             // 解析期間可能已提交新的對局，清除之前再確認一次。
             matchLookup.currentGame(gameId)?.let { game -> return@restore presentCurrent(server, gameId, game, methodName) }
-            tablePropPresenter.clear(gameId, resolved.location)
+            tablePropPresenter.clearTable(gameId, resolved.location)
             // 桌中央仍被預約時保留債務，由預約釋放時的重擺還清。
             if (tablePropPresenter.hasActiveCenterReservation(gameId)) TablePropRestoreOutcome.Pending else TablePropRestoreOutcome.Settled
         }
@@ -105,7 +106,7 @@ class TablePropRestoration(
      */
     private fun presentCurrent(server: MinecraftServer, gameId: Uuid, game: Game, methodName: String): TablePropRestoreOutcome {
         val presented = presentedTables[gameId]?.takeIf { it.matchId == game.matchId && it.openingGeneration == game.openingGeneration }
-        return outcome(server, gameId, presented?.tableState ?: game.tableState, methodName)
+        return outcome(server, gameId, game.matchId, presented?.tableState ?: game.tableState, methodName)
     }
 
     /**
@@ -117,16 +118,18 @@ class TablePropRestoration(
      *
      * @param server 呼叫端擷取的伺服器。
      * @param gameId 桌子識別碼。
+     * @param matchId 桌況所屬的場次。
      * @param state 決定擺放內容的桌況。
      * @param methodName 寫入診斷記錄的呼叫端名稱。
      * @return 對債務的意義。
      */
-    private fun outcome(server: MinecraftServer, gameId: Uuid, state: TableState, methodName: String): TablePropRestoreOutcome {
+    private fun outcome(server: MinecraftServer, gameId: Uuid, matchId: Uuid, state: TableState, methodName: String): TablePropRestoreOutcome {
         unavailableOutcome(server, gameId)?.let { return it }
         val resolved = tableContexts.resolve(server, gameId, methodName) ?: return TablePropRestoreOutcome.Settled
         val result = tablePropPresenter.present(
             presentation = TablePropPresentation(
                 tableId = gameId,
+                matchId = matchId,
                 ruleModuleId = moduleRegistry.getModule(state.config).id,
                 tableLocation = resolved.location,
                 tableFacing = resolved.facing,

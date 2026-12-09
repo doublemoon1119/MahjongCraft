@@ -142,13 +142,27 @@ abstract class AnimatedMahjongEntity<C>(
      *
      * [activeStepEndGameTime] 存絕對 `level().gameTime`，不是剩餘 tick 數——`level().gameTime` 本身是持久化、
      * 跨存讀檔正確恢復的單調計數器，重新載入後從中斷點繼續判斷即可，不需要額外的補丁欄位。
+     *
+     * 伺服器端在其他處理之前先以 [managedOwnership] 判斷擁有者：已不在場地時移除自己，不推進動畫；無法判斷時保留，
+     * 但不推進動畫。子類別覆寫時在呼叫這個方法之後先確認 [isRemoved]。
      */
     override fun tick() {
+        val serverLevel = level() as? ServerLevel
+        val ownership = serverLevel?.let(::managedOwnership)
+        if (ownership == ManagedOwnership.GONE) return discard()
         super.tick()
-        if (level().isClientSide) return
-        drainAnimationQueue()
+        if (serverLevel == null) return
+        if (ownership != ManagedOwnership.UNKNOWN) drainAnimationQueue()
         resyncTrackerIfDue()
     }
+
+    /**
+     * 伺服器端每個 tick 判斷這個 entity 的擁有者，見 [ManagedEntityOwnership]。
+     *
+     * @param level entity 所在的伺服器世界。
+     * @return 受管理時的判斷結果；不受管理（例如自由放置）時為 null，照常推進。
+     */
+    protected open fun managedOwnership(level: ServerLevel): ManagedOwnership? = null
 
     /**
      * 用戶端收到新位置時直接停在新位置，不在上一個 tick 的位置與新位置之間做畫面補間。

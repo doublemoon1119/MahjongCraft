@@ -69,6 +69,7 @@ class MahjongDiceRollPresentationTest {
         stageEntityId: Uuid = Uuid.random(),
     ): MahjongDiceRollPresentation = MahjongDiceRollPresentation(
         tableId = TABLE_ID,
+        matchId = Uuid.random(),
         tableLocation = TableLocation("minecraft:overworld", 0, 64, 0),
         tableFacing = MahjongTableFacing.NORTH,
         throwSide = MahjongTableSide.SOUTH,

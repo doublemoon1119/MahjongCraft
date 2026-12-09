@@ -336,6 +336,7 @@ class TablePropLayoutTest {
     ) = TablePropPresentation(
         ruleModuleId = "example:rule",
         tableId = Uuid.random(),
+        matchId = Uuid.random(),
         tableLocation = TableLocation(dimensionId = "minecraft:overworld", x = 0, y = 64, z = 0),
         tableFacing = tableFacing,
         seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,

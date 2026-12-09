@@ -224,6 +224,8 @@ class DebugPresentationCommand(
         showcaseScheduler.schedule(
             world = world,
             tableId = tableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(tableId),
             controllerPos = controllerPos,
             stagePlacement = layout.showcaseStagePlacement(),
@@ -330,6 +332,8 @@ class DebugPresentationCommand(
         showcaseScheduler.schedule(
             world = world,
             tableId = previewTableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             stagePlacement = layout.showcaseStagePlacement(),
@@ -509,6 +513,8 @@ class DebugPresentationCommand(
         val end = exhaustiveDrawSettlementScheduler.schedule(
             world = player.serverLevel(),
             tableId = previewTableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             tableFacing = layout.tableFacing,
@@ -564,6 +570,8 @@ class DebugPresentationCommand(
         val end = matchSettlementScheduler.schedule(
             world = world,
             tableId = previewTableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             placement = layout.showcaseStagePlacement(),
@@ -726,6 +734,8 @@ class DebugPresentationCommand(
             winSettlementScheduler.schedule(
                 world = world,
                 tableId = previewTableId,
+                // 預覽桌沒有對局，演出屬於一個不存在的場次。
+                matchId = Uuid.random(),
                 presentationKey = activeTablePresentations.current(previewTableId),
                 controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
                 placement = layout.showcaseStagePlacement(),
@@ -856,6 +866,8 @@ class DebugPresentationCommand(
             winSettlementScheduler.schedule(
                 world = world,
                 tableId = previewTableId,
+                // 預覽桌沒有對局，演出屬於一個不存在的場次。
+                matchId = Uuid.random(),
                 presentationKey = activeTablePresentations.current(previewTableId),
                 controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
                 placement = layout.showcaseStagePlacement(),

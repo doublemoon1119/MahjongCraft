@@ -39,11 +39,10 @@ internal class FaceUpTileTablePropKind(
         ?.let { prop -> faceCodec.decode(prop.faceData) }
         ?.let(TablePropContent::FaceUpTile)
 
-    override fun create(world: ServerLevel, tableId: Uuid, target: TablePropTarget): Entity? {
+    override fun create(world: ServerLevel, target: TablePropTarget): Entity? {
         val content = target.content as? TablePropContent.FaceUpTile ?: return null
         val appearance = tileAssets.findAppearanceForRule(target.ruleModuleId) ?: return null
         return TablePropTileEntity(world = world).apply {
-            managedTableId = tableId
             placementId = target.id
             faceData = faceCodec.encode(content.face)
             assetKey = content.face.toAssetKey(tileAssets)
