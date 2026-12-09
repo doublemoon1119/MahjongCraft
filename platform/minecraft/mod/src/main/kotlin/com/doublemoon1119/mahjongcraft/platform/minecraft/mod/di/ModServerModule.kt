@@ -63,6 +63,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.EntityMahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
@@ -260,7 +261,10 @@ val modServerModule = module {
         scoped<ServerConfigManager>()
 
         scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
-        scoped<ActiveDiceRolls>()
+        scoped {
+            val store = get<AuthoritativeStateStore>()
+            ActiveDiceRolls(currentMatch = { tableId -> store.state.value.games[tableId]?.matchId })
+        }
         scoped {
             val store = get<AuthoritativeStateStore>()
             ActiveTablePresentations(currentMatch = { tableId -> store.state.value.games[tableId]?.matchId })
@@ -269,6 +273,7 @@ val modServerModule = module {
         scoped<EntitySpawnGateway>()
         scoped<EntitySpawnRefusals>()
         scoped<MahjongTileCollisionService>()
+        scoped<LoadedManagedEntities>()
 
         scoped<CommittedFactsDispatcher>()
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class

@@ -20,7 +20,8 @@ class MahjongLobbyInfoEntity(
     type: EntityType<out MahjongLobbyInfoEntity> = ModEntities.mahjongLobbyInfo,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    RecheckedManagedEntity {
     /** 等待中遊戲使用的規則模組 ID。 */
     var ruleModuleId: String
         get() = entityData[RULE_MODULE_ID]
@@ -37,7 +38,7 @@ class MahjongLobbyInfoEntity(
         set(value) = entityData.set(MAXIMUM_PLAYER_COUNT, value)
 
     /** 所屬麻將桌。尚未指派或資料損壞時為 `null`。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 

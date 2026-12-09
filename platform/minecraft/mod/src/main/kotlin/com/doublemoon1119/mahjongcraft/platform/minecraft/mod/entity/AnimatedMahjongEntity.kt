@@ -165,6 +165,15 @@ abstract class AnimatedMahjongEntity<C>(
     protected open fun managedOwnership(level: ServerLevel): ManagedOwnership? = null
 
     /**
+     * 依 [managedOwnership] 重新判斷，已不在場地時移除自己；不推進動畫。實作 [RecheckedManagedEntity] 的子類別沿用它。
+     *
+     * @param level entity 所在的伺服器世界。
+     */
+    open fun recheckManagement(level: ServerLevel) {
+        if (managedOwnership(level) == ManagedOwnership.GONE) discard()
+    }
+
+    /**
      * 用戶端收到新位置時直接停在新位置，不在上一個 tick 的位置與新位置之間做畫面補間。
      *
      * 這類實體只會因伺服器排定的傳送而改變位置，看得到的移動都由自己的動畫繪製。

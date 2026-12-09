@@ -36,7 +36,8 @@ import kotlin.uuid.Uuid
 class MahjongTileSelectionConfirmEntity(
     type: EntityType<out MahjongTileSelectionConfirmEntity> = ModEntities.mahjongTileSelectionConfirm,
     world: Level,
-) : AnimatedMahjongEntity<Nothing>(type, world) {
+) : AnimatedMahjongEntity<Nothing>(type, world),
+    RecheckedManagedEntity {
     /**
      * 這個確認面板屬於哪位玩家。透過原版 entity tracking 廣播給範圍內所有玩家（Minecraft 沒有內建的
      * per-player 專屬同步機制），只有本人的 client 才會實際畫出來——其他人的 client 什麼都不畫，等於
@@ -52,7 +53,7 @@ class MahjongTileSelectionConfirmEntity(
         private set(value) = entityData.set(HOLDER_ID, value?.toString().orEmpty())
 
     /** 正式牌局所屬麻將桌。未指派時為 `null`，供伺服器端依 [MahjongRoundInfoEntity.managedTableId] 同款模式查找既有 entity。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 

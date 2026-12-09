@@ -654,7 +654,7 @@ class ServerThreadGamePresentationPublisher(
         }
         if (!recorded) return null
         previousRollKey?.let(activeDiceRolls::invalidate)
-        activeDiceRolls.registerFormal(rollKey)
+        activeDiceRolls.registerFormal(rollKey = rollKey, tableId = gameId, matchId = control.matchId)
         val presentation = MahjongDiceRollPresentation(
             tableId = gameId,
             matchId = control.matchId,

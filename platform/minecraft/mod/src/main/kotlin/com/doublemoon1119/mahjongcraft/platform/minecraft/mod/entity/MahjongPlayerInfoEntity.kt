@@ -37,7 +37,8 @@ class MahjongPlayerInfoEntity(
     type: EntityType<out MahjongPlayerInfoEntity> = ModEntities.mahjongPlayerInfo,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    RecheckedManagedEntity {
     /** 同一份解不出來的玩家資料只記錄一次警告。 */
     private val unreadablePlayers = DistinctFailureGate<String>()
 
@@ -76,7 +77,7 @@ class MahjongPlayerInfoEntity(
         set(value) = entityData.set(TABLE_FACING, value.name)
 
     /** 所屬麻將桌。尚未指派或資料損壞時為 `null`。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 

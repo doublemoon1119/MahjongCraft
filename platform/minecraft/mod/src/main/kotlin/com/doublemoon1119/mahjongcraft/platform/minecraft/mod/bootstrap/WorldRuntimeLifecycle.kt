@@ -212,6 +212,7 @@ class WorldRuntimeLifecycle(
         worldEvents.onServerTickEnd { server -> services.presentationQueue.onTickEnd(server) }
         services.winCelebrationEffects.registerEvents(worldEvents)
         services.tileCollisionService.registerEvents(worldEvents)
+        services.loadedManagedEntities.registerEvents(worldEvents)
         services.observerReplication.registerEvents(worldEvents)
         worldEvents.onServerStarted { server -> startWorld(runtime, server) }
         worldEvents.onServerStopping { stopWorld(runtime) }
@@ -272,6 +273,7 @@ class WorldRuntimeLifecycle(
         if (mahjongAvailable) services.tablePropRefresh.startSession(server)
         if (mahjongAvailable) services.tableSpaceObstruction.startSession(server)
         if (mahjongAvailable) services.gamePresentationPublisher.startTablePropSession()
+        if (mahjongAvailable) services.loadedManagedEntities.startSession(server)
         services.serverHolder.set(server)
         services.playerIdentityStore.refresh()
         services.appScope.startSession()

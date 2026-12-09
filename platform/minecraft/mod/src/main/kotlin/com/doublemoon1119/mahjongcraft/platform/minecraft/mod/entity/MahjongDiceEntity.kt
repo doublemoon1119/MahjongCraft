@@ -36,6 +36,7 @@ class MahjongDiceEntity(
     type: EntityType<out MahjongDiceEntity> = ModEntities.mahjongDice,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
+    RecheckedManagedEntity,
     ServerConfirmedDisplayEntity {
     /** 目前朝上的點數。非法 tracked value 使用一點。 */
     var point: MahjongDicePoint
@@ -48,7 +49,7 @@ class MahjongDiceEntity(
         set(value) = entityData.set(MANAGED_BY_GAME, value)
 
     /** 正式骰子所屬麻將桌。自由放置骰子為 null。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
             ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
@@ -276,6 +277,16 @@ class MahjongDiceEntity(
         super.tick()
         if (level().isClientSide) return
         if (managedByGame && !isAnimating) discard()
+    }
+
+    /** 管理中的骰子依 [tick] 的擁有者與投擲判斷處理，不推進。 */
+    override fun recheckManagement(level: ServerLevel) {
+        if (!managedByGame) return
+        when (ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)) {
+            ManagedOwnership.GONE -> discard()
+            ManagedOwnership.UNKNOWN -> Unit
+            ManagedOwnership.CURRENT -> confirmManagedRoll()
+        }
     }
 
     /**

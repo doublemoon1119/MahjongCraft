@@ -57,7 +57,8 @@ import kotlin.uuid.toKotlinUuid
 class MahjongTileEntity(
     type: EntityType<out MahjongTileEntity> = ModEntities.mahjongTile,
     world: Level,
-) : AnimatedMahjongEntity<MahjongTilePose>(type, world) {
+) : AnimatedMahjongEntity<MahjongTilePose>(type, world),
+    RecheckedManagedEntity {
     /** 僅供本地 client 同種牌提示使用的原版 outline RGB。不追蹤也不持久化。 */
     private var matchingHighlightColor: Int? = null
 
@@ -68,7 +69,7 @@ class MahjongTileEntity(
     private var latestDiscardHighlightColor: Int? = null
 
     /** 原版或其他來源未啟用 glowing 時，加入本地選牌提示、同種牌提示或最新捨牌標示狀態。 */
-    override fun isCurrentlyGlowing(): Boolean = super.isCurrentlyGlowing ||
+    override fun isCurrentlyGlowing(): Boolean = super<AnimatedMahjongEntity>.isCurrentlyGlowing() ||
         selectionHighlightColor != null ||
         matchingHighlightColor != null ||
         latestDiscardHighlightColor != null
@@ -76,10 +77,10 @@ class MahjongTileEntity(
     /**
      * 原版 glowing 優先。其次是選牌提示（比同種牌提示更即時可動作），再來是同種牌提示，最後才是一直亮著的最新捨牌標示。
      */
-    override fun getTeamColor(): Int = if (super.isCurrentlyGlowing) {
-        super.teamColor
+    override fun getTeamColor(): Int = if (super<AnimatedMahjongEntity>.isCurrentlyGlowing()) {
+        super<AnimatedMahjongEntity>.getTeamColor()
     } else {
-        selectionHighlightColor ?: matchingHighlightColor ?: latestDiscardHighlightColor ?: super.teamColor
+        selectionHighlightColor ?: matchingHighlightColor ?: latestDiscardHighlightColor ?: super<AnimatedMahjongEntity>.getTeamColor()
     }
 
     /** 設定僅供目前 client 使用的同種牌描邊色彩。 */
@@ -158,7 +159,7 @@ class MahjongTileEntity(
     private val parsedLogicalTileId = SyncedUuidCache()
 
     /** 正式牌局所屬麻將桌。自由放置牌為 null。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = parsedTableId.of(entityData[MANAGED_TABLE_ID])
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 

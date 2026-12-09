@@ -37,7 +37,8 @@ class MahjongScoringStickEntity(
     type: EntityType<out MahjongScoringStickEntity> = ModEntities.mahjongScoringStick,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    MatchOwnedTableProp {
+    MatchOwnedTableProp,
+    RecheckedManagedEntity {
     /** 目前的點棒面額。 */
     var denomination: MahjongScoringStickDenomination
         get() = MahjongScoringStickDenomination.fromNameOrDefault(entityData[DENOMINATION])

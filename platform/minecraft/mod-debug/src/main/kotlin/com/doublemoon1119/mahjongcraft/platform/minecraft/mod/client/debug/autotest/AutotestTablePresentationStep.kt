@@ -9,8 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
@@ -28,6 +30,7 @@ import kotlin.uuid.Uuid
  *
  * - 聲音時間線在最後一個聲音的到期時間當 tick 仍會播放，播放後同一個 tick 移除；過了到期時間不播放，見 [checkLastTickSound]。
  * - 同一個實體停止追蹤再重新追蹤時是未確認的，由伺服器重新決定，見 [checkRetrackedPresentations]。
+ * - 所在區塊被追蹤但沒有 tick 的表演，識別碼結束時也移除，見 [checkUntickedPresentationRetired]。
  * - 桌子經延遲確認已消失時，桌子的識別碼無效，到了播放時間的舊聲音也不播放，見 [checkMissingTable]。
  * - 加入佇列後停下的工作在桌子清除暫時呈現後放行，不生成一次性表演；之後的工作照常生成，見 [checkHeldWorkAfterClear]。
  * - 中止對局回到房間後，以及房間再清一次桌時，結束那一場的識別碼無效，見 [checkHeldWorkAfterClear]。
@@ -44,6 +47,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         try {
             context.checkLastTickSound(tableId)
             context.checkRetrackedPresentations()
+            context.checkUntickedPresentationRetired()
             context.checkMissingTable(tableId)
             context.checkHeldWorkAfterClear(tableId)
         } finally {
@@ -166,6 +170,70 @@ internal object AutotestTablePresentationStep : AutotestStep {
         check("A re-tracked sound timeline of an active key is confirmed again", reconfirmed)
         onServer { _ -> active.endPreview(liveTable) }
         check("It is removed once its key is invalidated", waitUntilTablePresentationsRemoved(listOf(live)).removed)
+    }
+
+    /**
+     * 所在區塊被追蹤但沒有 tick 的表演：在牌桌區塊旁邊的區塊擺一個很久以後才播放、屬於一張合成桌子的聲音時間線，
+     * 確認後把區塊設為只追蹤、不 tick。
+     *
+     * - 識別碼仍有效時留著，期間沒有 tick。
+     * - 結束識別碼後，實體自己沒有 tick 也在下一個 tick 結束之前移除，客戶端也收到移除。
+     * - 結束時（包括檢查失敗）把區塊設回可 tick。
+     */
+    private suspend fun AutotestContext.checkUntickedPresentationRetired() {
+        val active = AutotestWorldServices.services().activeTablePresentations
+        val table = Uuid.random()
+        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
+        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
+        val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
+        if (!check("The unticked chunk is loaded and ticking before the check", ticking)) return
+        val entity = onServer { server ->
+            val level = server.overworld()
+            MahjongSoundTimelineEntity(world = level).apply {
+                moveTo(origin.x, origin.y, origin.z, 0f, 0f)
+                configure(tableId = table, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
+                bindPresentation(active.previewKey(table))
+                check(level.addFreshEntity(this)) { "The sound timeline was not added" }
+            }
+        }
+        try {
+            val shown = waitUntil(SYNC_TIMEOUT) { clientTablePresentation(entity.uuid)?.displayConfirmed == true }
+            if (!check("The client has the sound timeline confirmed", shown)) return
+            val untickedAt = onServer { server ->
+                val manager = entitySectionManager(server.overworld())
+                manager.updateChunkStatus(chunk, Visibility.TRACKED)
+                entity.tickCount.takeIf { !manager.canPositionTick(chunk) }
+            }
+            if (!check("The chunk is tracked without ticking", untickedAt != null)) return
+            waitTicks(UNTICKED_WAIT_TICKS)
+            val kept = onServer { _ -> !entity.isRemoved && entity.tickCount == untickedAt }
+            if (!check("An unticked presentation of an active key stays and does not tick", kept)) return
+            if (!check("The client still has the unticked sound timeline", clientTablePresentation(entity.uuid) != null)) return
+            // 在下一個 tick 結束之後、再下一個 tick 開始時（世界時間比結束時多一）記下實體是否已移除。
+            val removedByNextTickEnd = CompletableDeferred<Boolean>()
+            onServer { server ->
+                active.endPreview(table)
+                val endedAt = server.overworld().gameTime
+                AutotestWorldServices.runtime(server).events.onServerTickStart { ticking ->
+                    if (!removedByNextTickEnd.isCompleted && ticking.overworld().gameTime >= endedAt + 1) removedByNextTickEnd.complete(entity.isRemoved)
+                }
+            }
+            val removedInTime = withTimeoutOrNull(SYNC_TIMEOUT) { removedByNextTickEnd.await() }
+            if (!check("The tick after the next one starts", removedInTime != null)) return
+            check("An unticked presentation is removed by the end of the next tick once its key ends", removedInTime == true)
+            check("It was removed without ticking", onServer { _ -> entity.tickCount == untickedAt })
+            check("The client receives the removal", waitUntil(SYNC_TIMEOUT) { clientTablePresentation(entity.uuid) == null })
+        } finally {
+            withContext(NonCancellable) {
+                onServer { server ->
+                    entitySectionManager(server.overworld()).updateChunkStatus(chunk, Visibility.TICKING)
+                    active.endPreview(table)
+                    if (!entity.isRemoved) entity.discard()
+                }
+            }
+        }
     }
 
     /**
@@ -359,6 +427,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
 
     /** 重新追蹤與桌子消失檢查的聲音時間線，播放時間距離目前世界時間的遊戲刻數，遠在檢查結束之後。 */
     private const val RETRACK_PLAY_TICKS = 2_000L
+
+    /** 區塊設為只追蹤後，確認有效的表演留著且沒有 tick 前等待的遊戲刻數。 */
+    private const val UNTICKED_WAIT_TICKS = 5
 
     /** 重新追蹤檢查的實體離所在區塊靠牌桌那一側邊界的距離。 */
     private const val RETRACK_INSET = 1.5

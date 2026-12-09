@@ -242,10 +242,10 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val expiredKey = Uuid.random()
         // 骰子的截止時間由開始擲的時間算出，不能直接設成過去，所以先存下一份，等它過了截止時間再載入。
         val expiring = onServer { server ->
-            rolls.registerFormal(activeKey)
-            rolls.registerFormal(invalidKey)
+            rolls.registerFormal(activeKey, tableId, matchId)
+            rolls.registerFormal(invalidKey, tableId, matchId)
             rolls.invalidate(invalidKey)
-            rolls.registerFormal(expiredKey)
+            rolls.registerFormal(expiredKey, tableId, matchId)
             val deadline = server.overworld().gameTime + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
             saved(diceTemplate(server, tableId, matchId, expiredKey)) to deadline
         }
@@ -257,7 +257,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         // 延後開始擲，截止時間遠在等待時間之後；在投擲仍有效、截止時間之前離開伺服器，才是因擁有者不在而移除。
         val ownerGoneKey = Uuid.random()
         val ownerGone = onServer { server ->
-            rolls.registerFormal(ownerGoneKey)
+            rolls.registerFormal(ownerGoneKey, tableId, matchId)
             val deadline = server.overworld().gameTime + RETRACK_DELAY_TICKS + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS +
                 DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
             reloadDie(server, saved(diceTemplate(server, tableId, Uuid.random(), ownerGoneKey, startDelayTicks = RETRACK_DELAY_TICKS))) to deadline
@@ -459,8 +459,8 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
         if (!check("The re-track chunk is loaded and ticking", ticking)) return
         val spawned = onServer { server ->
-            rolls.registerFormal(staleKey)
-            rolls.registerFormal(liveKey)
+            rolls.registerFormal(staleKey, tableId, matchId)
+            rolls.registerFormal(liveKey, tableId, matchId)
             listOf(staleKey, liveKey).associateWith { key ->
                 val offset = if (key == staleKey) 0.0 else 1.0
                 listOf(

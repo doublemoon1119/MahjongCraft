@@ -117,6 +117,28 @@ class ActiveTablePresentationsTest {
         assertFalse(active.isActive(tableId, key))
     }
 
+    /** 明確作廢、移除桌子或結束預覽時記下桌子，取出一次後清空；修剪與沒有紀錄的作廢不記。 */
+    @Test
+    fun `explicit retirements are drained once`() {
+        val match = Uuid.random().also { matches[tableId] = it }
+        assertNotNull(active.admit(tableId, match))
+        val previewTable = Uuid.random()
+        active.previewKey(previewTable)
+        active.prune(tableId)
+        active.invalidate(otherTableId, Uuid.random())
+        assertEquals(emptySet(), active.drainRetiredVenues())
+
+        active.invalidate(tableId, match)
+        active.endPreview(previewTable)
+
+        assertEquals(setOf(tableId, previewTable), active.drainRetiredVenues())
+        assertEquals(emptySet(), active.drainRetiredVenues())
+        assertNotNull(active.admit(tableId, match))
+        active.removeVenue(tableId)
+        active.removeVenue(otherTableId)
+        assertEquals(setOf(tableId), active.drainRetiredVenues())
+    }
+
     /** 還沒取得識別碼的桌子沒有有效的識別碼。 */
     @Test
     fun `a table without a key has no active key`() {

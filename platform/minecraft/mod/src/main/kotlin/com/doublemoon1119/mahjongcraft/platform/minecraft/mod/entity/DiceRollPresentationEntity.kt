@@ -25,9 +25,10 @@ class DiceRollPresentationEntity(
     type: EntityType<out DiceRollPresentationEntity> = ModEntities.diceRollPresentation,
     world: Level,
 ) : MahjongEntity(type, world),
+    RecheckedManagedEntity,
     ServerConfirmedDisplayEntity {
     /** 所屬麻將桌。未完成設定或資料損壞時為 `null`。 */
-    val managedTableId: Uuid?
+    override val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
 
     /** 本次擲骰的最終點數，依投擲順序排列。 */
@@ -126,17 +127,37 @@ class DiceRollPresentationEntity(
      */
     override fun tick() {
         if (level().isClientSide) return super.tick()
-        val level = level() as ServerLevel
+        if (!applyVerdict(level() as ServerLevel)) return
+        super.tick()
+    }
+
+    /** 依 [tick] 的檢查處理，不推進。 */
+    override fun recheckManagement(level: ServerLevel) {
+        applyVerdict(level)
+    }
+
+    /**
+     * 檢查舞台並設定確認狀態或移除自己，見 [tick]。
+     *
+     * @param level 實體所在的伺服器世界。
+     * @return 確認、可以照常推進時為 true。
+     */
+    private fun applyVerdict(level: ServerLevel): Boolean {
         val valid = managedTableId != null &&
             points.size in SUPPORTED_DICE_COUNTS &&
             endGameTime - revealGameTime == DiceRollAnimationSpec.EXTRA_VIEWING_TICKS.toLong()
         val verdict = if (valid) DiceRollDisplay.verdict(rollKey, endGameTime, level.gameTime, DiceRollDisplay.activeRolls(level)) else DisplayVerdict.Discard
-        when (verdict) {
-            DisplayVerdict.Confirm -> if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
-            DisplayVerdict.Discard -> return discard()
-            DisplayVerdict.Wait -> return
+        return when (verdict) {
+            DisplayVerdict.Confirm -> {
+                if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
+                true
+            }
+            DisplayVerdict.Discard -> {
+                discard()
+                false
+            }
+            DisplayVerdict.Wait -> false
         }
-        super.tick()
     }
 
     /** 初始化 client/server 同步欄位。 */
