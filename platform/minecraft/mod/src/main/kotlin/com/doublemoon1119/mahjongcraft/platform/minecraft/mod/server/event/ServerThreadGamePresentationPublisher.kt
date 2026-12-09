@@ -76,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
@@ -743,7 +744,7 @@ class ServerThreadGamePresentationPublisher(
         val center = centerReservationOf(control)
         val step = CenterReservationRelease(
             release = { tablePropPresenter.releaseCenter(center) },
-            repaint = { tableProps.repaint(server, gameId, "centerReservation", scheduleRetry = true) },
+            repaint = { tableProps.repaintOwned(server, gameId, control.matchId, "centerReservation", scheduleRetry = true) },
         )
         return RetirementObligation(
             name = "center reservation $controlId",
@@ -787,7 +788,7 @@ class ServerThreadGamePresentationPublisher(
      * @param control 開局控制。
      * @return 預約。
      */
-    private fun centerReservationOf(control: OpeningControl): CenterReservation = CenterReservation(control.venueId, control.controlId)
+    private fun centerReservationOf(control: OpeningControl): CenterReservation = CenterReservation(control.venueId, control.matchId, control.controlId)
 
     /** 以一張待執行 lease 預備開局呈現；開局呈現排入時各自取得 lease，之後才釋放這一張。 */
     override fun reserveOpening(gameId: Uuid, matchId: Uuid): PresentationReservation = PendingLeaseReservation(busyTracker.beginPending(gameId, matchId, "opening reservation"))
@@ -959,7 +960,7 @@ class ServerThreadGamePresentationPublisher(
         }
         if (reservation.get() != null) {
             // 生效會移除桌中央的物件，先記下這張桌子欠一次重擺。
-            restoreDebts.owe(gameId)
+            restoreDebts.owe(gameId, control.matchId)
             tablePropPresenter.activateCenter(centerReservationOf(control))
         }
         val wallStartGameTime = resolved.world.gameTime
@@ -1298,15 +1299,14 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 依場地目前那一場、那個開局最後呈現的桌況重新擺放桌上物件。那個開局沒有呈現過時使用它目前的權威桌況，場地沒有對局時清除。
-     * 供桌子環境改變時重新整理使用，執行時才決定是哪一場。
+     * 在效果區段內執行重擺佇列取出的請求，取樣當下才決定是哪一場，見 [TablePropRestoration.repaintRequested]。
      *
-     * @param gameId 桌子識別碼。
+     * @param request 合併後的請求。
      */
-    fun refreshTableProps(gameId: Uuid) {
+    fun refreshTableProps(request: TablePropRefreshRequest) {
         if (serverHolder.current() == null) return
-        ownership.launchForVenue(gameId, "refreshTableProps") { context ->
-            context.effect { tableProps.repaint(context.world.server, gameId, "refreshTableProps", scheduleRetry = true) }
+        ownership.launchForVenue(request.tableId, "refreshTableProps") { context ->
+            context.effect { tableProps.repaintRequested(context.world.server, request) }
         }
     }
 

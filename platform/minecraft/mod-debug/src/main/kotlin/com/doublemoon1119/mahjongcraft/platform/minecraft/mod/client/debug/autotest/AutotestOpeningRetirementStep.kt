@@ -178,7 +178,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val remaining = onServer { server -> opening.diceIds.count { id -> server.overworld().getEntity(id) != null } }
         check("The dice of the aborted opening are removed", remaining == 0, "$remaining of ${opening.diceIds.size} remain")
         check("The table center is no longer reserved", onServer { _ -> !centerReserved(tableId) })
-        val repaid = waitUntil(SYNC_TIMEOUT) { onServer { _ -> tableId !in AutotestWorldServices.debug().tablePropRestoreDebts.owedTables() } }
+        val repaid = waitUntil(SYNC_TIMEOUT) { onServer { _ -> AutotestWorldServices.debug().tablePropRestoreDebts.owedDebts().none { it.tableId == tableId } } }
         check("The table owes no table prop restore", repaid)
         val wall = onServer { server -> AutotestWorldServices.services(server).openingControls.wallState(tableId, opening.matchId) }
         check("The aborted opening is no longer at the table", wall == null, "wall $wall")
@@ -534,12 +534,15 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     private fun AutotestContext.clientEntity(id: UUID): Entity? = client.level?.entitiesForRendering()?.firstOrNull { it.uuid == id }
 
     /**
-     * 桌中央是否有生效的預約。在伺服器執行緒呼叫。
+     * 桌中央是否有場地目前那一場生效的預約。在伺服器執行緒呼叫。
      *
      * @param tableId 牌桌識別碼。
-     * @return 有生效的預約時為 true。
+     * @return 有生效的預約時為 true。場地沒有對局時為 false。
      */
-    private fun centerReserved(tableId: Uuid): Boolean = AutotestWorldServices.debug().tablePropPresenter.hasActiveCenterReservation(tableId)
+    private fun centerReserved(tableId: Uuid): Boolean {
+        val matchId = AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]?.matchId ?: return false
+        return AutotestWorldServices.debug().tablePropPresenter.hasActiveCenterReservation(tableId, matchId)
+    }
 
     /**
      * 桌旁屬於這張牌桌的骰子。

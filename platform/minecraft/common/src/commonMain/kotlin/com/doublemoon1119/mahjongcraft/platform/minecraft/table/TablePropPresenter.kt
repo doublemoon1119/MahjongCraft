@@ -20,7 +20,7 @@ interface TablePropPresenter {
     fun reserveCenterPending(reservation: CenterReservation) = Unit
 
     /**
-     * 讓待生效的預約生效：之後的擺放不在桌中央放規則桌面物件，並立即移除已在桌中央的物件。
+     * 讓待生效的預約生效：之後這一場的擺放不在桌中央放規則桌面物件，並立即移除這一場已在桌中央的物件。
      *
      * @param reservation 預約。
      * @return 預約已生效時為 `true`。預約沒有登記或已釋放時為 `false`。
@@ -31,17 +31,18 @@ interface TablePropPresenter {
      * 釋放一份預約，待生效或已生效都可以。
      *
      * @param reservation 預約。
-     * @return 釋放的是已生效的預約，且這張桌子已沒有其他生效中的預約時為 `true`；這時桌中央的物件需要重擺。
+     * @return 釋放的是已生效的預約，且這張桌子已沒有同一場其他生效中的預約時為 `true`；這時那一場桌中央的物件需要重擺。
      */
     fun releaseCenter(reservation: CenterReservation): Boolean = false
 
     /**
-     * 桌子是否有生效中的桌中央預約；有時擺放會避開桌中央。
+     * 桌子是否有 [matchId] 這一場生效中的桌中央預約；有時這一場的擺放會避開桌中央。別場的預約不算。
      *
      * @param tableId 麻將桌 UUID。
-     * @return 有生效中的預約時為 `true`。
+     * @param matchId 場次。
+     * @return 有這一場生效中的預約時為 `true`。
      */
-    fun hasActiveCenterReservation(tableId: Uuid): Boolean = false
+    fun hasActiveCenterReservation(tableId: Uuid, matchId: Uuid): Boolean = false
 
     /**
      * 把指定桌子的規則桌面物件同步為 [presentation] 描述的完整清單。

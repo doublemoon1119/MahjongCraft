@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropSearchArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
@@ -20,7 +21,9 @@ import kotlin.uuid.Uuid
 /**
  * 擺放規則的桌上物件（例如點棒），並依結果更新桌子的重擺債務。在伺服器執行緒直接執行，不經呈現佇列。
  *
- * - 呈現發布器在呈現時擺放、在刷新與桌中央預約釋放時重擺；呈現佇列在致命退休後的修復時重擺每一張欠重擺的桌子。
+ * - 呈現發布器在呈現時擺放、在桌中央預約釋放時重擺那一場、在重擺佇列取出請求時重擺；呈現佇列在致命退休後的修復時
+ *   處理每一筆欠下的重擺。
+ * - 每次擺放都屬於一場：寫入與結果都只作用於那一場，那一場已不是場地目前的場次時不擺放，只退休它的債務。
  * - 不依賴呈現佇列、呈現歸屬或呈現發布器，所以 session 呈現狀態可以直接使用它。
  * - 解析、等待範圍判斷與排刷新都使用呼叫端擷取的伺服器。
  *
@@ -31,7 +34,7 @@ import kotlin.uuid.Uuid
  * @property matchLookup 場地目前的對局。
  * @property presentedTables 各桌最後一次呈現的結果。
  * @property restoreDebts 欠桌面物件重擺的桌子。
- * @property tablePropRefreshQueue 重擺失敗或等待範圍載入時排定下一次桌面物件刷新。
+ * @property tablePropRefreshQueue 重擺失敗或等待範圍載入時交出延後請求；佇列取出的環境請求需要重新取樣時放回。
  * @property tableLocationRegistry 麻將桌最後已知位置索引。
  */
 class TablePropRestoration(
@@ -49,7 +52,7 @@ class TablePropRestoration(
     private val logger = mahjongCraftLogger(TablePropRestoration::class)
 
     /**
-     * 依桌況擺放規則的桌上物件。結果也更新這張桌子的重擺債務，見 [restore]。
+     * 依 [matchId] 這一場的桌況擺放規則的桌上物件。結果更新這一場的重擺債務，見 [restore]。
      *
      * @param server 呼叫端擷取的伺服器。
      * @param gameId 桌子識別碼。
@@ -57,42 +60,102 @@ class TablePropRestoration(
      * @param state 決定擺放內容的桌況。
      */
     fun present(server: MinecraftServer, gameId: Uuid, matchId: Uuid, state: TableState) {
-        restore(server, gameId, "presentTableProps", scheduleRetry = true) { outcome(server, gameId, matchId, state, "presentTableProps") }
+        restore(server, gameId, matchId, "presentTableProps", scheduleRetry = true) { outcome(server, gameId, matchId, state, "presentTableProps") }
     }
 
     /**
-     * 依場地目前那一場、那個開局最後呈現的桌況重新擺放桌上物件，那個開局沒有呈現過時使用它目前的權威桌況；場地沒有對局時清除。
-     * 結果也更新這張桌子的重擺債務，見 [restore]。
+     * [owner] 這一場要求的重擺，例如它的桌中央預約釋放或修復它的債務。
+     *
+     * - [owner] 仍是場地目前的場次時，依它最後呈現的桌況重擺，結果更新它的債務，見 [restore]。
+     * - 不是時不重擺，只退休這張桌子不屬於目前場次的債務（包括 [owner] 的）。
      *
      * @param server 呼叫端擷取的伺服器。
      * @param gameId 桌子識別碼。
+     * @param owner 要求重擺的場次。
      * @param methodName 寫入診斷記錄的呼叫端名稱。
-     * @param scheduleRetry 失敗且還要再試，或等待範圍載入時，是否排到下一次桌面物件刷新。
+     * @param scheduleRetry 失敗且還要再試，或等待範圍載入時，是否交出一個 [owner] 的延後請求。
      */
-    fun repaint(server: MinecraftServer, gameId: Uuid, methodName: String, scheduleRetry: Boolean) {
-        restore(server, gameId, methodName, scheduleRetry) {
-            matchLookup.currentGame(gameId)?.let { game -> return@restore presentCurrent(server, gameId, game, methodName) }
-            // 清除前確認搜尋範圍已載入，否則還沒讀回的物件會漏清。
-            unavailableOutcome(server, gameId)?.let { return@restore it }
-            val resolved = tableContexts.resolve(server, gameId, methodName) ?: return@restore TablePropRestoreOutcome.Settled
-            // 解析期間可能已提交新的對局，清除之前再確認一次。
-            matchLookup.currentGame(gameId)?.let { game -> return@restore presentCurrent(server, gameId, game, methodName) }
-            tablePropPresenter.clearTable(gameId, resolved.location)
-            // 桌中央仍被預約時保留債務，由預約釋放時的重擺還清。
-            if (tablePropPresenter.hasActiveCenterReservation(gameId)) TablePropRestoreOutcome.Pending else TablePropRestoreOutcome.Settled
+    fun repaintOwned(server: MinecraftServer, gameId: Uuid, owner: Uuid, methodName: String, scheduleRetry: Boolean) {
+        val game = matchLookup.currentGame(gameId)
+        if (game?.matchId != owner) {
+            restoreDebts.retireStale(gameId, game?.matchId)
+            return
+        }
+        restore(server, gameId, owner, methodName, scheduleRetry) { presentCurrent(server, gameId, game, methodName) }
+    }
+
+    /**
+     * 執行重擺佇列取出的請求，執行時才決定是哪一場，見 [TablePropRefreshRequest]。
+     *
+     * - 先退休這張桌子不屬於目前場次的債務。
+     * - 場地有對局、且請求要畫這一場時重擺它；擺放期間場次又變了，環境請求放回佇列重新取樣，擁有者請求結束。
+     * - 場地沒有對局時不清桌面物件（舊場的物件依擁有者自行退休）：搜尋範圍未就緒時環境請求放回佇列；桌子解析期間開了
+     *   新的一場且請求要畫它時畫它；其餘情況請求完成。
+     *
+     * @param server 佇列消費端擷取的伺服器。
+     * @param request 合併後的請求。
+     */
+    fun repaintRequested(server: MinecraftServer, request: TablePropRefreshRequest) {
+        val gameId = request.tableId
+        val environmentOnly = TablePropRefreshRequest(gameId, environment = request.environment, owners = emptySet())
+        val requeueEnvironment = { if (request.environment) tablePropRefreshQueue.requeue(server, environmentOnly) }
+        val game = matchLookup.currentGame(gameId)
+        restoreDebts.retireStale(gameId, game?.matchId)
+        if (game != null) {
+            if (request.drawsMatch(game.matchId)) repaintAs(server, game, request, requeueEnvironment)
+            return
+        }
+        when (unavailableOutcome(server, gameId)) {
+            TablePropRestoreOutcome.WaitingForArea -> return requeueEnvironment()
+            null -> Unit
+            else -> return
+        }
+        tableContexts.resolve(server, gameId, REFRESH_METHOD) ?: return
+        // 解析期間可能已提交新的對局。
+        val appeared = matchLookup.currentGame(gameId) ?: return
+        if (request.drawsMatch(appeared.matchId)) repaintAs(server, appeared, request, requeueEnvironment)
+    }
+
+    /**
+     * 以 [game] 這一場重擺佇列取出的請求。搜尋範圍未就緒時，把請求中仍有效的部分（環境請求與這一場的擁有者請求）原樣放回，
+     * 不只交出這一場的延後請求。
+     *
+     * @param server 佇列消費端擷取的伺服器。
+     * @param game 場地目前的對局。
+     * @param request 合併後的請求。
+     * @param requeueEnvironment 擺放期間場次變了時，把環境請求放回佇列。
+     */
+    private fun repaintAs(server: MinecraftServer, game: Game, request: TablePropRefreshRequest, requeueEnvironment: () -> Unit) {
+        val waiting = request.keepingOwner(game.matchId)
+        restore(server, request.tableId, game.matchId, REFRESH_METHOD, scheduleRetry = true, waitingRequest = waiting, onStale = requeueEnvironment) {
+            presentCurrent(server, request.tableId, game, REFRESH_METHOD)
         }
     }
 
     /**
-     * 重試每一張欠重擺的桌子一次，供呈現佇列致命退休後的修復使用。
+     * 排程器取出請求時的場次核對：以同一次取樣退休這張桌子不屬於目前場次的債務，再只留下目前場次的擁有者請求。
+     * 被丟棄的擁有者請求可能是它的債務唯一的訊號，所以退休在丟棄之前，不論請求是否留下。
      *
-     * - 失敗計入重擺債務的次數上限（桌中央仍被預約時的失敗不計），由之後的修復重試。
-     * - 這一層不排桌面物件刷新；呈現器發現區塊未載入時仍會自己排刷新。
+     * @param request 取出的請求。
+     * @return 留下的請求。環境請求與擁有者請求都沒有剩下時為 null。
+     */
+    fun claimRequest(request: TablePropRefreshRequest): TablePropRefreshRequest? {
+        val currentMatchId = matchLookup.currentGame(request.tableId)?.matchId
+        restoreDebts.retireStale(request.tableId, currentMatchId)
+        return request.keepingOwner(currentMatchId)
+    }
+
+    /**
+     * 修復每一筆欠下的重擺一次，供呈現佇列致命退休後的修復使用，見 [repaintOwned]。
+     *
+     * - 欠債的場次已不是目前場次時退休，不重擺；只有目前場次的債務重擺。
+     * - 失敗計入重擺債務的次數上限（桌中央仍被這一場預約時的失敗不計），由之後的修復重試。
+     * - 這一層不交出延後請求。
      *
      * @param server 呈現佇列擷取的伺服器。
      */
     fun repairOwed(server: MinecraftServer) {
-        restoreDebts.owedTables().forEach { tableId -> repaint(server, tableId, "repairTableProps", scheduleRetry = false) }
+        restoreDebts.owedDebts().forEach { debt -> repaintOwned(server, debt.tableId, debt.matchId, "repairTableProps", scheduleRetry = false) }
     }
 
     /**
@@ -114,7 +177,8 @@ class TablePropRestoration(
      *
      * - 桌子位置已從索引移除，或搜尋範圍已載入但桌子已不存在或屬於別的對局時還清。
      * - 世界或搜尋範圍的區塊與保存實體尚未載入時等待範圍載入。
-     * - 完整擺好且桌中央沒有生效中的預約時還清，仍被預約時保留；生成失敗時為失敗。
+     * - 解析桌子之後 [matchId] 已不是場地目前的場次時為過時，不擺放。
+     * - 完整擺好且桌中央沒有這一場生效中的預約時還清，仍被預約時保留；生成失敗時為失敗。
      *
      * @param server 呼叫端擷取的伺服器。
      * @param gameId 桌子識別碼。
@@ -126,6 +190,7 @@ class TablePropRestoration(
     private fun outcome(server: MinecraftServer, gameId: Uuid, matchId: Uuid, state: TableState, methodName: String): TablePropRestoreOutcome {
         unavailableOutcome(server, gameId)?.let { return it }
         val resolved = tableContexts.resolve(server, gameId, methodName) ?: return TablePropRestoreOutcome.Settled
+        if (matchLookup.currentGame(gameId)?.matchId != matchId) return TablePropRestoreOutcome.Stale
         val result = tablePropPresenter.present(
             presentation = TablePropPresentation(
                 tableId = gameId,
@@ -141,7 +206,7 @@ class TablePropRestoration(
             ),
         )
         return when (result) {
-            TablePropPresentationResult.PRESENTED -> if (tablePropPresenter.hasActiveCenterReservation(gameId)) TablePropRestoreOutcome.Pending else TablePropRestoreOutcome.Settled
+            TablePropPresentationResult.PRESENTED -> if (tablePropPresenter.hasActiveCenterReservation(gameId, matchId)) TablePropRestoreOutcome.Pending else TablePropRestoreOutcome.Settled
             TablePropPresentationResult.TABLE_NOT_FOUND -> TablePropRestoreOutcome.Settled
             TablePropPresentationResult.WAITING_FOR_CHUNKS -> TablePropRestoreOutcome.WaitingForArea
             TablePropPresentationResult.SPAWN_FAILED -> TablePropRestoreOutcome.Failed
@@ -162,19 +227,34 @@ class TablePropRestoration(
     }
 
     /**
-     * 執行一次擺放並依結果更新重擺債務。
+     * 執行一次 [matchId] 這一場的擺放，並依結果更新這一場的重擺債務。
      *
      * - [attempt] 丟出的一般例外記錄 warning 並當成失敗；取消與 [Error] 照常往外丟。
-     * - 桌中央仍被預約時，失敗不計入次數也不重試，保留債務，由最後一份預約釋放時的完整重擺處理。
-     * - [scheduleRetry] 為 true 時，失敗且還要再試，或等待範圍載入（不論是否欠重擺）時，排到下一次桌面物件刷新；刷新等範圍載入後才重擺。
+     * - 桌中央仍被這一場預約時，失敗不計入次數也不重試，保留債務，由最後一份預約釋放時的完整重擺處理。
+     * - [scheduleRetry] 為 true 時，失敗且還要再試，或等待範圍載入（不論是否欠重擺）時，交出一個這一場的延後請求；
+     *   佇列消費端等範圍載入後才重擺。
+     * - 擺放時這一場已不是目前的場次：退休它的債務，不重試，並執行 [onStale]。
+     * - 有 [waitingRequest] 時，等待範圍載入改為把它放回佇列，保留它的環境請求。
      *
-     * @param server 呼叫端擷取的伺服器，排刷新使用。
+     * @param server 呼叫端擷取的伺服器，交出延後請求使用。
      * @param gameId 桌子識別碼。
+     * @param matchId 擺放的場次。
      * @param methodName 寫入診斷記錄的呼叫端名稱。
-     * @param scheduleRetry 失敗且還要再試，或等待範圍載入時，是否排到下一次桌面物件刷新。
+     * @param scheduleRetry 失敗且還要再試，或等待範圍載入時，是否交出延後請求。
+     * @param waitingRequest 佇列消費端的請求，等待範圍載入時原樣放回。其他呼叫端為 null。
+     * @param onStale 擺放時這一場已不是目前的場次時執行。
      * @param attempt 擺放並回傳結果。
      */
-    private inline fun restore(server: MinecraftServer, gameId: Uuid, methodName: String, scheduleRetry: Boolean, attempt: () -> TablePropRestoreOutcome) {
+    private inline fun restore(
+        server: MinecraftServer,
+        gameId: Uuid,
+        matchId: Uuid,
+        methodName: String,
+        scheduleRetry: Boolean,
+        waitingRequest: TablePropRefreshRequest? = null,
+        onStale: () -> Unit = {},
+        attempt: () -> TablePropRestoreOutcome,
+    ) {
         val outcome = try {
             attempt()
         } catch (cancelled: CancellationException) {
@@ -183,7 +263,18 @@ class TablePropRestoration(
             logger.warn("Failed to present the table props of table {} (step: {})", gameId, methodName, failure)
             TablePropRestoreOutcome.Failed
         }
-        val retry = restoreDebts.record(gameId, outcome, centerReserved = tablePropPresenter.hasActiveCenterReservation(gameId))
-        if (scheduleRetry && (retry || outcome == TablePropRestoreOutcome.WaitingForArea)) tablePropRefreshQueue.enqueue(server, gameId)
+        val retry = restoreDebts.record(gameId, matchId, outcome, centerReserved = tablePropPresenter.hasActiveCenterReservation(gameId, matchId))
+        if (outcome == TablePropRestoreOutcome.Stale) onStale()
+        val waiting = outcome == TablePropRestoreOutcome.WaitingForArea
+        when {
+            waiting && waitingRequest != null -> tablePropRefreshQueue.requeue(server, waitingRequest)
+            scheduleRetry && (retry || waiting) -> tablePropRefreshQueue.enqueueOwned(server, gameId, matchId)
+        }
+    }
+
+    /** 常數。 */
+    private companion object {
+        /** 佇列消費端寫入診斷記錄的呼叫端名稱。 */
+        const val REFRESH_METHOD = "refreshTableProps"
     }
 }

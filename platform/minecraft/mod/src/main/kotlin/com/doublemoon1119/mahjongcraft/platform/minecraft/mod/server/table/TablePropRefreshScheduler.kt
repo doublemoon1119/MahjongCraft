@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropSearchArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import net.minecraft.core.BlockPos
@@ -12,17 +13,22 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 
 /**
- * 在桌子及其規則物件搜尋範圍的 chunk 都可用後，重新請求桌面物件呈現。
+ * 在桌子及其規則物件搜尋範圍的 chunk 都可用後，交出桌面物件重擺的請求。
  *
- * 不強制載入 chunk。實體尚未載入時下一個 tick 再試，已移除索引或世界的要求則捨棄。
+ * - 取出時先丟棄提出者已不是場地目前場次的擁有者請求並退休它們的債務，剩下的合併請求交給發布端，見
+ *   [TablePropRestoration.claimRequest]。
+ * - 不強制載入 chunk。實體尚未載入時原樣放回、下一個 tick 再試；這是等搜尋範圍就緒的唯一重新排入處。
+ * - 已移除索引或世界的請求捨棄。
  *
- * @property queue 桌子載入後產生的刷新請求。
+ * @property queue 重擺請求。
  * @property locations 桌子的最後已知位置索引。
- * @property publisher 依最新桌況建立桌面物件呈現資料的 publisher。
+ * @property tableProps 取出請求時核對場次並退休過時的債務。
+ * @property publisher 在效果區段內執行重擺的 publisher。
  */
 class TablePropRefreshScheduler(
     private val queue: TablePropRefreshQueue,
     private val locations: TableLocationRegistry,
+    private val tableProps: TablePropRestoration,
     private val publisher: ServerThreadGamePresentationPublisher,
 ) {
     /** 目前接收刷新的伺服器 session。 */
@@ -59,14 +65,15 @@ class TablePropRefreshScheduler(
      * @param server 目前伺服器。
      */
     private fun drain(server: MinecraftServer) {
-        queue.drain(server).forEach { tableId ->
-            val entry = locations.get(tableId) ?: return@forEach
+        queue.drain(server).forEach { drained ->
+            val request = tableProps.claimRequest(drained) ?: return@forEach
+            val entry = locations.get(request.tableId) ?: return@forEach
             val world = resolveWorld(server, entry.location.dimensionId) ?: return@forEach
             if (!TablePropSearchArea.entitiesLoaded(world, BlockPos(entry.location.x, entry.location.y, entry.location.z))) {
-                queue.enqueue(server, tableId)
+                queue.requeue(server, request)
                 return@forEach
             }
-            publisher.refreshTableProps(tableId)
+            publisher.refreshTableProps(request)
         }
     }
 

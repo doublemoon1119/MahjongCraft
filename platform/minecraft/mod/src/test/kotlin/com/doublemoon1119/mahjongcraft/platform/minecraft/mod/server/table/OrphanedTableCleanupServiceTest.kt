@@ -91,9 +91,9 @@ class OrphanedTableCleanupServiceTest {
     fun `test removing the location settles the table prop restore debt`() = runTest {
         val kept = Fixture(OrphanedTablePolicy.KEEP_AND_WARN)
         kept.gameRepository.setTableState(FakeTableStateFactory.create(id = kept.tableId))
-        kept.restoreDebts.owe(kept.tableId)
+        kept.restoreDebts.owe(kept.tableId, Uuid.random())
         val removed = Fixture(OrphanedTablePolicy.REMOVE_ALL)
-        removed.restoreDebts.owe(removed.tableId)
+        removed.restoreDebts.owe(removed.tableId, Uuid.random())
 
         assertEquals(OrphanedTableCleanupResult.RETAINED, kept.service.cleanupMissing(kept.entry))
         assertEquals(OrphanedTableCleanupResult.REMOVED_LOCATION, removed.service.cleanupMissing(removed.entry))

@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlin.uuid.Uuid
@@ -177,7 +176,7 @@ class OrphanedTableCleanupService(
             }
             // 刪除位置與確定移除在同一次主執行緒執行內完成；位置沒有實際刪除時不確定移除。
             if (!isStillValid() || !locations.remove(tableId, entry.revision)) return OrphanedTableCleanupResult.STALE_REQUEST
-            restoreDebts.record(tableId, TablePropRestoreOutcome.Settled)
+            restoreDebts.settleTable(tableId)
             notification?.let { removalNotifier.completeRemoval(it, decision.humanPlayerIds) }
             notificationScheduled = true
             if (decision.result == OrphanedTableCleanupResult.REMOVED_LOCATION) {
