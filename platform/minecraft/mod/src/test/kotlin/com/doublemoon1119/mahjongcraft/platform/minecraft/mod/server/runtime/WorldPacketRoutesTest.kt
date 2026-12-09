@@ -246,6 +246,7 @@ class WorldPacketRoutesTest {
                     token = "action",
                     tileIds = listOf("tile-1"),
                     submissionId = "submission",
+                    panelMatchId = null,
                 ),
             ),
             Sample(channel = MahjongChannels.requestSnapshot, serializer = Unit.serializer(), value = Unit),

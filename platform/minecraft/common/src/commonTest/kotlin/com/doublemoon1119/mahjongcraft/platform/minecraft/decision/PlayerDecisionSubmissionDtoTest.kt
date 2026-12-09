@@ -16,6 +16,7 @@ class PlayerDecisionSubmissionDtoTest {
             token = "action",
             tileIds = listOf("tile-1", "tile-2"),
             submissionId = "submission",
+            panelMatchId = null,
         )
 
         val encoded = Json.encodeToString(PlayerDecisionSelectionDto.serializer(), expected)
@@ -44,6 +45,7 @@ class PlayerDecisionSubmissionDtoTest {
             token = null,
             tileIds = emptyList(),
             submissionId = "",
+            panelMatchId = null,
         )
 
         val encoded = Json.encodeToString(PlayerDecisionSelectionDto.serializer(), expected)

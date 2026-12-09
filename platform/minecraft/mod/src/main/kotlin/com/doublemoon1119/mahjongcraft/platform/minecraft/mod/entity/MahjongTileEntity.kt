@@ -472,11 +472,16 @@ class MahjongTileEntity(
         val playerId = player.uuid.toKotlinUuid()
         val tileId = logicalTileId ?: return InteractionResult.PASS
         val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services ?: return InteractionResult.PASS
-        val isOwnHandTile = services.authoritativeStore.state.value.games[tableId]
-            ?.takeIf { game -> game.matchId == managedMatchId }
-            ?.tableState
-            ?.players
-            ?.firstOrNull { it.id == playerId }
+        val matchId = managedMatchId ?: return InteractionResult.PASS
+        val game = services.authoritativeStore.state.value.games[tableId]
+        if (game?.matchId != matchId) {
+            // 牌屬於已經結束的那一場：與派送時才發現換場一樣回報桌況已改變。
+            services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
+            return InteractionResult.CONSUME
+        }
+        val isOwnHandTile = game.tableState
+            .players
+            .firstOrNull { it.id == playerId }
             ?.hand
             ?.standingTiles
             ?.any { it.id == tileId } == true
@@ -485,7 +490,7 @@ class MahjongTileEntity(
             return InteractionResult.CONSUME
         }
 
-        services.gameActionService.interactWithHandTile(serverPlayer, tileId)
+        services.gameActionService.interactWithHandTile(serverPlayer, tileId, matchId)
         return InteractionResult.CONSUME
     }
 

@@ -96,6 +96,7 @@ class PlayerDecisionPromptFactory(
         }
         val trigger = state.triggerContext(playerId)
         val prompt = PlayerDecisionPromptDto(
+            matchId = identity.matchId.toString(),
             ruleModuleId = resolvedCandidates.ruleModuleId,
             decisionKey = buildPlayerDecisionKey(
                 gameId = gameId,

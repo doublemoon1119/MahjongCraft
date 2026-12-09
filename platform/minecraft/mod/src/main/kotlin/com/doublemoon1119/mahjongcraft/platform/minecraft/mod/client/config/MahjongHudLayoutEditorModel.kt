@@ -168,6 +168,7 @@ internal fun previewPrompt(
     ruleModuleId: String? = BuiltInRuleModuleIds.RIICHI,
     triggerPlayerName: String = PREVIEW_TRIGGER_PLAYER_NAME,
 ): PlayerDecisionPromptDto = PlayerDecisionPromptDto(
+    matchId = null,
     decisionKey = "hud_layout_preview",
     ruleModuleId = ruleModuleId,
     actions = actions,

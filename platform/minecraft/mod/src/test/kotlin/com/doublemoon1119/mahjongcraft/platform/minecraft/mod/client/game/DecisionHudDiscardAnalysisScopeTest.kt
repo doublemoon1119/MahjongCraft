@@ -18,6 +18,7 @@ class DecisionHudDiscardAnalysisScopeTest {
         val ordinary = analysis("ordinary")
         val riichi = analysis("riichi")
         val prompt = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = "decision",
             actions = listOf(
                 element = PlayerDecisionActionDto(
@@ -53,6 +54,7 @@ class DecisionHudDiscardAnalysisScopeTest {
     fun `test absent action analyses fall back to prompt analyses`() {
         val ordinary = analysis("ordinary")
         val prompt = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = "decision",
             actions = listOf(
                 element = PlayerDecisionActionDto(
@@ -89,6 +91,7 @@ class DecisionHudDiscardAnalysisScopeTest {
         val projected = analysis("tile")
         val current = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = null)
         val prompt = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = "decision",
             ruleModuleId = "mahjongcraft:riichi",
             discardAnalyses = listOf(projected),

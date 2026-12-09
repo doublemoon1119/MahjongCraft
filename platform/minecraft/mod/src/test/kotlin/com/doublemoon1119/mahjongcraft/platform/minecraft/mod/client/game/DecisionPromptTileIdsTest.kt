@@ -12,9 +12,9 @@ class DecisionPromptTileIdsTest {
     private val logical = Uuid.random()
     private val entity = Uuid.random()
 
-    private fun managed(tableId: Uuid = venue, matchId: Uuid? = match, venueMatchId: Uuid? = match) = promptTileIdOf(
+    private fun managed(tableId: Uuid = venue, matchId: Uuid? = match, promptMatchId: Uuid? = match) = promptTileIdOf(
         venueId = venue,
-        venueMatchId = venueMatchId,
+        promptMatchId = promptMatchId,
         managedByGame = true,
         tableId = tableId,
         matchId = matchId,
@@ -34,19 +34,19 @@ class DecisionPromptTileIdsTest {
         assertNull(managed(tableId = Uuid.random()))
     }
 
-    /** 同一張桌子上一場留下的牌不對應提示。 */
+    /** 同一張桌子別場的牌不對應提示，包含提示沒有場次時。 */
     @Test
     fun `a previous match's tile does not map`() {
         assertNull(managed(matchId = Uuid.random()))
-        assertNull(managed(venueMatchId = null))
+        assertNull(managed(promptMatchId = null))
     }
 
-    /** debug 決策預覽的場地沒有對局，自由放置的牌以實體 UUID 對應；場地有對局時自由放置的牌不對應。 */
+    /** debug 決策預覽的提示沒有場次，自由放置的牌以實體 UUID 對應；提示有場次時自由放置的牌不對應。 */
     @Test
     fun `a free tile maps by entity id only without a match`() {
-        fun free(venueMatchId: Uuid?) = promptTileIdOf(venue, venueMatchId, managedByGame = false, tableId = null, matchId = null, logicalTileId = null, entityId = entity)
+        fun free(promptMatchId: Uuid?) = promptTileIdOf(venue, promptMatchId, managedByGame = false, tableId = null, matchId = null, logicalTileId = null, entityId = entity)
 
-        assertEquals(entity.toString(), free(venueMatchId = null))
-        assertNull(free(venueMatchId = match))
+        assertEquals(entity.toString(), free(promptMatchId = null))
+        assertNull(free(promptMatchId = match))
     }
 }

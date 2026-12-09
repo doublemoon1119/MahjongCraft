@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property token 動作候選 token。選擇步驟可為 null。
  * @property tileIds 額外選取的實體牌 ID。
  * @property submissionId 客戶端產生的提交識別碼。
+ * @property panelMatchId 經選牌確認面板送出時，面板所屬的場次；伺服器核對它是提示與場地目前的場次。其他送出為 null。
  */
 @Serializable
 data class PlayerDecisionSelectionDto(
@@ -20,4 +21,5 @@ data class PlayerDecisionSelectionDto(
     val token: String?,
     val tileIds: List<String>,
     val submissionId: String,
+    val panelMatchId: String?,
 )

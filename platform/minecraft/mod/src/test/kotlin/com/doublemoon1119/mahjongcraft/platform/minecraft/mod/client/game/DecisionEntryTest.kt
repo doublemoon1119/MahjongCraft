@@ -53,6 +53,7 @@ class DecisionEntryTest {
     @Test
     fun `starts a tile selection for an action that needs one`() {
         val prompt = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = DECISION_KEY,
             actions = listOf(
                 element = PlayerDecisionActionDto(
@@ -82,6 +83,7 @@ class DecisionEntryTest {
     @Test
     fun `carries the rule description of an action`() {
         val prompt = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = DECISION_KEY,
             ruleModuleId = BuiltInRuleModuleIds.RIICHI,
             actions = listOf(
@@ -107,6 +109,7 @@ class DecisionEntryTest {
     @Test
     fun `carries the preview tiles and the claimed index of its action`() {
         val prompt = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = DECISION_KEY,
             actions = listOf(
                 element = PlayerDecisionActionDto(
@@ -207,7 +210,7 @@ class DecisionEntryTest {
     /** 沒有動作也沒有規則選擇時沒有任何卡片。 */
     @Test
     fun `builds no card for an empty prompt`() {
-        assertEquals(emptyList(), decisionEntriesFrom(texts, PlayerDecisionPromptDto(decisionKey = DECISION_KEY, ruleModuleId = null, actions = emptyList(), triggerTileAssetKey = null, triggerPlayerId = null, triggerPlayerName = null, triggerPlayerRelation = null, triggerActionId = null, ruleDecision = null, discardAnalyses = emptyList())))
+        assertEquals(emptyList(), decisionEntriesFrom(texts, PlayerDecisionPromptDto(matchId = null, decisionKey = DECISION_KEY, ruleModuleId = null, actions = emptyList(), triggerTileAssetKey = null, triggerPlayerId = null, triggerPlayerName = null, triggerPlayerRelation = null, triggerActionId = null, ruleDecision = null, discardAnalyses = emptyList())))
     }
 
     /** 未知的動作 ID 排在內建動作之後並維持原始相對順序。 */
@@ -236,6 +239,7 @@ class DecisionEntryTest {
      * @return 使用測試決策鍵與指定動作的 prompt。
      */
     private fun promptOf(vararg actionIds: String) = PlayerDecisionPromptDto(
+        matchId = null,
         decisionKey = DECISION_KEY,
         ruleModuleId = BuiltInRuleModuleIds.RIICHI,
         actions = actionIds.map { PlayerDecisionActionDto(token = "token-$it", actionId = it, referenceTileAssetKey = null, previewTileAssetKeys = emptyList(), claimedTileIndex = null, tileSelection = null) },
@@ -255,6 +259,7 @@ class DecisionEntryTest {
      * @return 使用測試決策鍵的 prompt。
      */
     private fun ruleDecisionPrompt(ruleDecision: RuleDecisionPromptDto) = PlayerDecisionPromptDto(
+        matchId = null,
         decisionKey = DECISION_KEY,
         ruleModuleId = BuiltInRuleModuleIds.RIICHI,
         ruleDecision = ruleDecision,

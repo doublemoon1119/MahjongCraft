@@ -331,6 +331,7 @@ class DecisionTileSelectionStateTest {
      * @return 使用固定候選牌與測試決策鍵的 prompt。
      */
     private fun ruleDecisionPrompt(minCount: Int = 1, maxCount: Int = 1) = PlayerDecisionPromptDto(
+        matchId = null,
         decisionKey = DECISION_KEY,
         ruleDecision = RuleDecisionPromptDto.TileSelection(
             eligibleTileIds = listOf(TILE_A, TILE_B, TILE_C),
@@ -356,6 +357,7 @@ class DecisionTileSelectionStateTest {
      * @return 含固定動作 token 與候選牌的 prompt。
      */
     private fun actionPrompt(minCount: Int, maxCount: Int) = PlayerDecisionPromptDto(
+        matchId = null,
         decisionKey = DECISION_KEY,
         actions = listOf(
             element = PlayerDecisionActionDto(

@@ -2136,6 +2136,7 @@ class ServerThreadGamePresentationPublisher(
             effectScheduler.schedule(
                 world = resolved.world,
                 tableId = gameId,
+                matchId = matchId,
                 tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
                 presentationKey = presentationKey,
                 targetTileId = request.winningTileId,

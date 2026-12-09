@@ -398,6 +398,7 @@ class DebugDecisionCommand(
          * @return 包含動作或 rule decision 選項的提示。
          */
         fun prompt(decisionKey: String, analysisTileId: String?): PlayerDecisionPromptDto = PlayerDecisionPromptDto(
+            matchId = null,
             decisionKey = decisionKey,
             ruleModuleId = ruleGroup.ruleModuleId,
             actions = actions(),

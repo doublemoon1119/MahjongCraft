@@ -611,6 +611,6 @@ class MahjongTileEntityRenderer(
     private fun MahjongTileEntity.isDimmedByTileSelection(): Boolean {
         if (!managedByGame) return false
         val legalTileIds = decisionPromptStore.activeTileSelectionEligibleTileIds()
-        return legalTileIds.isNotEmpty() && decisionPromptStore.promptTileId(this, stateStore) !in legalTileIds
+        return legalTileIds.isNotEmpty() && decisionPromptStore.promptTileId(this) !in legalTileIds
     }
 }

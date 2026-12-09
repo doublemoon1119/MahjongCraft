@@ -130,6 +130,60 @@ class MahjongTableGameActionServiceTest {
         assertTrue(fixture.advanced.isEmpty())
     }
 
+    /**
+     * 右鍵打牌帶著被點的牌所屬的場次：
+     *
+     * - 場地已換成別場時不執行，新的一場不變，也不請求推進。
+     * - 場地仍是那一場時照常打出。
+     */
+    @Test
+    fun `a hand tile interaction only discards in the tile's match`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val dealerId = fixture.dealerId(gameId)
+        val original = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val drawnTileId = assertNotNull(original.tableState.currentPlayer.hand.lastDrawn).id
+        fixture.gameRepo.updateGame(gameId) { original.copy(matchId = Uuid.random()) to Unit }
+        val replaced = assertNotNull(fixture.gameRepo.getGame(gameId))
+
+        fixture.interact(gameId, drawnTileId, original.matchId)
+
+        assertEquals(replaced, fixture.gameRepo.getGame(gameId))
+        assertTrue(fixture.advanced.isEmpty())
+        assertTrue(MinecraftPlayerFeedback.TableChanged in fixture.feedback, "feedback: ${fixture.feedback}")
+
+        fixture.interact(gameId, drawnTileId, replaced.matchId)
+
+        assertNull(fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id == dealerId }.hand.lastDrawn)
+        assertEquals(listOf(gameId), fixture.advanced)
+    }
+
+    /**
+     * 經選牌確認面板送出時，面板必須屬於提示的場次：
+     *
+     * - 面板屬於別的場次或場次無法解析時回覆拒絕（讓客戶端解除提交鎖），對局不變，沒有發布選牌結束，也沒有請求推進。
+     * - 之後以這一場的面板送出同一個選擇時照常採用。
+     */
+    @Test
+    fun `a panel submission only applies in the panel's match`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val game = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val selection = fixture.riichiSelection(gameId)
+
+        val stale = selection.copy(panelMatchId = Uuid.random().toString())
+        assertEquals(stale.replyOf(PlayerDecisionSubmissionResultKindDto.REJECTED), fixture.submit(gameId, stale))
+        val malformed = selection.copy(panelMatchId = "not-a-match")
+        assertEquals(malformed.replyOf(PlayerDecisionSubmissionResultKindDto.REJECTED), fixture.submit(gameId, malformed))
+        assertEquals(game, fixture.gameRepo.getGame(gameId))
+        assertTrue(fixture.tileSelectionEnded.isEmpty())
+        assertTrue(fixture.advanced.isEmpty())
+
+        val current = selection.copy(panelMatchId = game.matchId.toString())
+        assertEquals(current.replyOf(PlayerDecisionSubmissionResultKindDto.ACCEPTED), fixture.submit(gameId, current), "feedback: ${fixture.feedback}")
+        assertEquals(listOf(gameId), fixture.advanced)
+    }
+
     /** 決策提示的投影只替對局正在等的決策產生提示，同一位玩家的其他決策沒有提示。 */
     @Test
     fun `the decision prompt projection only covers the current decision`() = runBlocking {
@@ -463,6 +517,20 @@ class MahjongTableGameActionServiceTest {
         }
 
         /**
+         * 莊家以連線中的玩家右鍵一張手牌，跑完背景與主執行緒上的工作。
+         *
+         * @param gameId 場地。
+         * @param tileId 被點的牌。
+         * @param matchId 被點的牌所屬的場次。
+         */
+        suspend fun interact(gameId: Uuid, tileId: Uuid, matchId: Uuid) {
+            val player = WorldRuntimeTestSupport.player(dealerId(gameId), runtime.server).also { WorldRuntimeTestSupport.connect(it, runtime.server) }
+            service.interactWithHandTile(player, tileId, matchId)
+            main.drain()
+            assertTrue(failures.isEmpty(), "background failures: $failures")
+        }
+
+        /**
          * 莊家。
          *
          * @param gameId 場地。
@@ -479,15 +547,24 @@ class MahjongTableGameActionServiceTest {
      * @param kind 提交種類。
      * @param token 動作或選項。
      * @param tileIds 選的牌。
+     * @param panelMatchId 經選牌確認面板送出時面板的場次。
      * @return 提交。
      */
-    private fun selection(gameId: Uuid, decisionKey: String, kind: PlayerDecisionSelectionKindDto, token: String?, tileIds: List<Uuid>) = PlayerDecisionSelectionDto(
+    private fun selection(
+        gameId: Uuid,
+        decisionKey: String,
+        kind: PlayerDecisionSelectionKindDto,
+        token: String?,
+        tileIds: List<Uuid>,
+        panelMatchId: Uuid? = null,
+    ) = PlayerDecisionSelectionDto(
         gameId = gameId.toString(),
         decisionKey = decisionKey,
         kind = kind,
         token = token,
         tileIds = tileIds.map(Uuid::toString),
         submissionId = "submission-1",
+        panelMatchId = panelMatchId?.toString(),
     )
 
     /**

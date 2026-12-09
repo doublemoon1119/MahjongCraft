@@ -232,7 +232,7 @@ class PlayerDecisionHudController(
      */
     private fun toggleTile(entity: MahjongTileEntity): Boolean {
         val prompt = promptStore.prompt ?: return false
-        val tileId = promptStore.promptTileId(entity, stateStore) ?: return false
+        val tileId = promptStore.promptTileId(entity) ?: return false
         return applyOutcome(prompt, tileSelection.toggle(prompt, tileId, promptStore.isTileSelectionActive()))
     }
 
@@ -258,17 +258,19 @@ class PlayerDecisionHudController(
     }
 
     /**
-     * 處理右鍵多選確認面板。沒有待確認提交時，只處理屬於本機玩家的面板。
+     * 處理右鍵多選確認面板。沒有待確認提交時，只處理屬於本機玩家的面板；面板不屬於提示的場次時不送出。
      *
      * @param entity 被右鍵的確認面板。
-     * @return 是否消費互動。已有待確認提交時直接消費，其他未處理情況回傳 false 供事件繼續傳遞。
+     * @return 是否消費互動。已有待確認提交或面板屬於別場時直接消費，其他未處理情況回傳 false 供事件繼續傳遞。
      */
     private fun confirmTileSelection(entity: MahjongTileSelectionConfirmEntity): Boolean {
         if (submissionTracker.isPending()) return true
         val prompt = promptStore.prompt ?: return false
         val localPlayerId = Minecraft.getInstance().player?.uuid?.toKotlinUuid() ?: return false
         if (entity.holderId != localPlayerId) return false
-        return applyOutcome(prompt, tileSelection.confirm(prompt, promptStore.isTileSelectionActive()))
+        // 別場留下的面板不送出，也不讓它的點擊落到其他處理。
+        if (entity.managedMatchId?.toString() != prompt.matchId) return true
+        return applyOutcome(prompt, tileSelection.confirm(prompt, promptStore.isTileSelectionActive()), panelMatchId = entity.managedMatchId)
     }
 
     /**
@@ -276,12 +278,17 @@ class PlayerDecisionHudController(
      *
      * @param prompt 選擇所屬的決策提示。
      * @param outcome 選牌狀態機的處理結果。
+     * @param panelMatchId 經選牌確認面板送出時，面板所屬的場次。
      * @return 狀態機是否已消費互動，不代表封包已成功送出。
      */
-    private fun applyOutcome(prompt: PlayerDecisionPromptDto, outcome: DecisionTileSelectionState.Outcome): Boolean = when (outcome) {
+    private fun applyOutcome(
+        prompt: PlayerDecisionPromptDto,
+        outcome: DecisionTileSelectionState.Outcome,
+        panelMatchId: Uuid? = null,
+    ): Boolean = when (outcome) {
         DecisionTileSelectionState.Outcome.Ignored -> false
         is DecisionTileSelectionState.Outcome.Consumed -> {
-            outcome.selection?.let { sendFinalSelection(prompt, it.kind, it.token, it.tileIds) }
+            outcome.selection?.let { sendFinalSelection(prompt, it.kind, it.token, it.tileIds, panelMatchId) }
             true
         }
     }
@@ -308,7 +315,7 @@ class PlayerDecisionHudController(
         val gameId = timerStore.state?.gameId ?: return
         MahjongChannels.decisionSelection.sendToServer(
             json = json,
-            value = PlayerDecisionSelectionDto(gameId.toString(), prompt.decisionKey, kind, token, tileIds, submissionId = ""),
+            value = PlayerDecisionSelectionDto(gameId.toString(), prompt.decisionKey, kind, token, tileIds, submissionId = "", panelMatchId = null),
         )
     }
 
@@ -320,12 +327,14 @@ class PlayerDecisionHudController(
      * @param kind 選擇種類。
      * @param token 動作或規則選擇選項識別。不需要時為 null。
      * @param tileIds 選取的牌實體 UUID 字串。
+     * @param panelMatchId 經選牌確認面板送出時，面板所屬的場次。
      */
     private fun sendFinalSelection(
         prompt: PlayerDecisionPromptDto,
         kind: PlayerDecisionSelectionKindDto,
         token: String?,
         tileIds: List<String>,
+        panelMatchId: Uuid? = null,
     ) {
         if (submissionTracker.isPending()) return
         val gameId = timerStore.state?.gameId ?: return
@@ -333,7 +342,7 @@ class PlayerDecisionHudController(
         if (!submissionTracker.begin(gameId.toString(), prompt.decisionKey, submissionId)) return
         MahjongChannels.decisionSelection.sendToServer(
             json = json,
-            value = PlayerDecisionSelectionDto(gameId.toString(), prompt.decisionKey, kind, token, tileIds, submissionId),
+            value = PlayerDecisionSelectionDto(gameId.toString(), prompt.decisionKey, kind, token, tileIds, submissionId, panelMatchId?.toString()),
         )
         (Minecraft.getInstance().screen as? PlayerDecisionScreen)?.refreshSubmissionState()
     }
@@ -430,7 +439,7 @@ class PlayerDecisionHudController(
         val selectedIds = tileSelection.highlightedTileIds()
         val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
         tiles.forEach { tile ->
-            if (promptStore.promptTileId(tile, stateStore) in selectedIds) {
+            if (promptStore.promptTileId(tile) in selectedIds) {
                 tile.setSelectionHighlight(SELECTION_HIGHLIGHT_COLOR)
             } else {
                 tile.clearSelectionHighlight()
@@ -663,7 +672,7 @@ class PlayerDecisionHudController(
         val selection = selectHandAnalysis(
             prompt = prompt,
             activeActionToken = tileSelection.activeActionToken,
-            pointedTileId = pointedTile?.let { promptStore.promptTileId(it, stateStore) },
+            pointedTileId = pointedTile?.let { promptStore.promptTileId(it) },
             currentAnalysis = tableId?.let(stateStore::handReadinessAnalysis),
         ) ?: return
         val content = when (selection) {

@@ -953,6 +953,8 @@ class DebugPresentationCommand(
         effectScheduler.schedule(
             world = world,
             tableId = previewTableId,
+            // 預覽桌沒有對局，效果屬於一個不存在的場次。
+            matchId = Uuid.random(),
             tiles = TileEntityLookup.byEntityId(world),
             presentationKey = activeTablePresentations.previewKey(previewTableId),
             targetTileId = winningTile.uuid.toKotlinUuid(),

@@ -30,6 +30,7 @@ class DecisionPreviewPayloadDtoTest {
             baseRemaining = 4_000.milliseconds,
             reserveRemaining = 20_000.milliseconds,
             prompt = PlayerDecisionPromptDto(
+                matchId = null,
                 decisionKey = "game:player:own-turn:tile",
                 actions = listOf(
                     PlayerDecisionActionDto(
@@ -114,6 +115,7 @@ class DecisionPreviewPayloadDtoTest {
                 baseRemaining = 1_000.milliseconds,
                 reserveRemaining = 2_000.milliseconds,
                 prompt = PlayerDecisionPromptDto(
+                    matchId = null,
                     decisionKey = "key",
                     actions = listOf(PlayerDecisionActionDto(token = "pass", actionId = "mahjongcraft:pass", referenceTileAssetKey = null, previewTileAssetKeys = emptyList(), claimedTileIndex = null, tileSelection = null)),
                     triggerPlayerRelation = DecisionPlayerRelationDto.ACROSS,
@@ -130,7 +132,7 @@ class DecisionPreviewPayloadDtoTest {
 
         assertEquals(
             expected = """{"previewId":"game","status":{"phase":"OWN_TURN","baseRemaining":"PT1S","reserveRemaining":"PT2S",""" +
-                """"prompt":{"decisionKey":"key","ruleModuleId":null,""" +
+                """"prompt":{"decisionKey":"key","matchId":null,"ruleModuleId":null,""" +
                 """"actions":[{"token":"pass","actionId":"mahjongcraft:pass","referenceTileAssetKey":null,"previewTileAssetKeys":[],""" +
                 """"claimedTileIndex":null,"tileSelection":null}],""" +
                 """"triggerTileAssetKey":null,"triggerPlayerId":null,"triggerPlayerName":null,"triggerPlayerRelation":"ACROSS",""" +

@@ -279,7 +279,7 @@ class TableLifecycleServiceTest {
             lobbyInfoPresenter = MahjongLobbyInfoPresenter(WorldRuntimeTestSupport.server(), locations, EntitySpawnGateway(EntitySpawnRefusals()), MahjongModuleRegistryImpl()),
             tileSelectionConfirmPresenter = tileSelectionConfirmPresenter,
             presentationCleaner = TablePresentationCleaner(
-                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals())),
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), ActiveTablePresentations { null }),
                 activeTablePresentations = ActiveTablePresentations { null },
             ),
             dataStatus = dataStatus,

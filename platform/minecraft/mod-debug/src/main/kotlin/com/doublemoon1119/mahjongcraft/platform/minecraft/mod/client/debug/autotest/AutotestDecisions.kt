@@ -97,6 +97,7 @@ internal suspend fun AutotestContext.submit(decision: AutotestDecision): Boolean
             token = decision.action.token,
             tileIds = tileIds,
             submissionId = Uuid.random().toString(),
+            panelMatchId = null,
         ),
     )
     return waitUntil(DECISION_TIMEOUT) { currentPrompt?.decisionKey != decision.prompt.decisionKey }
