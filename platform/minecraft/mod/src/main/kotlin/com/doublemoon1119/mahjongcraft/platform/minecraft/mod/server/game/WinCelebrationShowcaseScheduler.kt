@@ -21,7 +21,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import kotlin.random.Random
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 胡牌加碼 showcase 舞台的生成與真實牌／局況顯示交接服務。
@@ -104,6 +103,7 @@ class WinCelebrationShowcaseScheduler(
      * @param world 生成舞台與查找真實牌 entity 的世界。
      * @param tableId 對局所在牌桌識別碼。
      * @param matchId 演出所屬的場次。只隱藏這一場的桌上資訊。
+     * @param tiles 依牌識別碼找桌上的牌實體。
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param stagePlacement showcase 舞台位置與朝向。
@@ -120,6 +120,7 @@ class WinCelebrationShowcaseScheduler(
         world: ServerLevel,
         tableId: Uuid,
         matchId: Uuid,
+        tiles: TileEntityLookup,
         presentationKey: Uuid,
         controllerPos: BlockPos,
         stagePlacement: MahjongTileWallPlacement,
@@ -136,7 +137,7 @@ class WinCelebrationShowcaseScheduler(
         }
         val showcaseDurationTicks = definitions.maxOf { it.showcaseDurationTicks }
         val endGameTime = startGameTime + WinCelebrationShowcaseEntity.totalDurationTicks(showcaseDurationTicks)
-        val winningTile = world.getEntity(winningTileId.toJavaUuid()) as? MahjongTileEntity
+        val winningTile = tiles.find(winningTileId)
         if (winningTile == null) {
             logger.warn("Win celebration showcase cancelled on table {}: winning tile entity {} is missing", tableId, winningTileId)
             return null
@@ -154,7 +155,7 @@ class WinCelebrationShowcaseScheduler(
                 seatIndex = wing.seatIndex,
                 cueKey = definitions[wingIndex].cueKey,
                 cards = wing.cards.mapIndexedNotNull { order, card ->
-                    val tile = world.getEntity(card.tileId.toJavaUuid()) as? MahjongTileEntity
+                    val tile = tiles.find(card.tileId)
                     if (tile == null) {
                         missingBySeat.getOrPut(wing.seatIndex, ::mutableListOf) += card.tileId
                         return@mapIndexedNotNull null
@@ -197,7 +198,7 @@ class WinCelebrationShowcaseScheduler(
         onStageSpawned(endGameTime)
 
         wings.flatMap { it.cards }.map { it.tileId }.plus(winningTileId).distinct().forEach { tileId ->
-            val tile = world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity ?: return@forEach
+            val tile = tiles.find(tileId) ?: return@forEach
             // 每張牌各自一個步驟物件，收尾失敗時才能只移除這次排入的隱形。
             val hideStep = AnimationStep.SetInvisible(true)
             tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(startGameTime), hideStep))

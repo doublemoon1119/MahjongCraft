@@ -100,7 +100,10 @@ class PlayerDecisionHudController(
         events.onHudRenderBeforeChat(::renderBeforeChat)
         events.onClientUseEntity { _, _, _, entity ->
             if (entity is MahjongTileEntity && entity.managedByGame) {
-                if (submissionTracker.isPending()) {
+                if (stateStore.snapshotTileId(entity) == null) {
+                    // 不屬於所在桌子目前這一場的牌交給伺服器判斷，不開啟或操作這一場的決策。
+                    InteractionResult.PASS
+                } else if (submissionTracker.isPending()) {
                     InteractionResult.SUCCESS
                 } else if (toggleTile(entity)) {
                     InteractionResult.SUCCESS
@@ -229,7 +232,8 @@ class PlayerDecisionHudController(
      */
     private fun toggleTile(entity: MahjongTileEntity): Boolean {
         val prompt = promptStore.prompt ?: return false
-        return applyOutcome(prompt, tileSelection.toggle(prompt, entity.uuid.toString(), promptStore.isTileSelectionActive()))
+        val tileId = promptStore.promptTileId(entity, stateStore) ?: return false
+        return applyOutcome(prompt, tileSelection.toggle(prompt, tileId, promptStore.isTileSelectionActive()))
     }
 
     /** 目前選牌是否落在合法範圍內、右鍵確認面板會不會真的送出。沒有進行中的選牌時回傳 `null`。 */
@@ -426,7 +430,7 @@ class PlayerDecisionHudController(
         val selectedIds = tileSelection.highlightedTileIds()
         val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
         tiles.forEach { tile ->
-            if (tile.uuid.toString() in selectedIds) {
+            if (promptStore.promptTileId(tile, stateStore) in selectedIds) {
                 tile.setSelectionHighlight(SELECTION_HIGHLIGHT_COLOR)
             } else {
                 tile.clearSelectionHighlight()
@@ -659,7 +663,7 @@ class PlayerDecisionHudController(
         val selection = selectHandAnalysis(
             prompt = prompt,
             activeActionToken = tileSelection.activeActionToken,
-            pointedTileId = pointedTile?.uuid?.toString(),
+            pointedTileId = pointedTile?.let { promptStore.promptTileId(it, stateStore) },
             currentAnalysis = tableId?.let(stateStore::handReadinessAnalysis),
         ) ?: return
         val content = when (selection) {

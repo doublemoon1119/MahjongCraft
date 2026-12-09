@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import kotlinx.coroutines.NonCancellable
@@ -18,7 +19,6 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 下一局的牌牆生成失敗時，上一局的牌不留在桌上，新的一局直接把牌發到手牌。
@@ -182,7 +182,7 @@ internal object AutotestWallFailureStep : AutotestStep {
      * @param game 牌牆失敗的那個開局。
      * @return 有任何一張手牌的實體時為 true。
      */
-    private fun hasHandTiles(server: MinecraftServer, game: Game): Boolean = game.tableState.players.any { player -> player.hand.tiles.any { tile -> server.overworld().getEntity(tile.id.toJavaUuid()) is MahjongTileEntity } }
+    private fun hasHandTiles(server: MinecraftServer, game: Game): Boolean = game.tableState.players.any { player -> player.hand.tiles.any { tile -> ManagedTileEntityIds.find(server.overworld(), game.matchId, tile.id) != null } }
 
     /** 牌牆生成的來源識別。 */
     private const val WALL_SOURCE = "tile-wall"

@@ -14,6 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.associateByLogicalTileId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
@@ -37,8 +39,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 使用 Minecraft entity 呈現並替換指定麻將桌的正式牌牆。
@@ -108,15 +108,13 @@ class EntityMahjongTileWallPresenter(
                 stacksPerSide = stacksPerSide,
                 placement = if (restoresFinalStateImmediately) finalPlacement else TileWallPlacement(assemblyPosition),
             )
-            assemblyPosition to MahjongTileEntity(world = world).apply {
-                setUUID(tileId.toJavaUuid())
+            assemblyPosition to ManagedTileEntityIds.create(world, presentation.tableId, presentation.matchId, tileId).apply {
                 moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
                 tilePose = if (restoresFinalStateImmediately && tileId in presentation.revealedTileIds) {
                     MahjongTilePose.FACE_UP
                 } else {
                     MahjongTilePose.FACE_DOWN
                 }
-                assignToTable(presentation.tableId, presentation.matchId)
             }
         }
         val spawnedTiles = mutableListOf<MahjongTileEntity>()
@@ -162,7 +160,7 @@ class EntityMahjongTileWallPresenter(
         val requiredIds = plan.phases.flatMapTo(mutableSetOf()) { phase -> phase.motions.map { it.tileId } } +
             request.revealedTileIds
         val tilesById = findManagedTiles(world, request.tableId, request.matchId, controllerPos)
-            .associateBy { tile -> tile.uuid.toKotlinUuid() }
+            .associateByLogicalTileId()
         if (!tilesById.keys.containsAll(requiredIds)) return MahjongTileWallPresentationResult.TILE_NOT_FOUND
 
         val stepsByTile = TileWallTransitionAnimationCompiler.compile(
@@ -221,7 +219,7 @@ class EntityMahjongTileWallPresenter(
             ?: return MahjongTileWallTransitionResult.INVALID_PATH
         val tileIds = presentation.phases.flatMapTo(mutableSetOf()) { phase -> phase.moves.map { it.tileId } }
         val tilesById = findManagedTiles(world, presentation.tableId, presentation.matchId, controllerPos)
-            .associateBy { tile -> tile.uuid.toKotlinUuid() }
+            .associateByLogicalTileId()
         if (!tilesById.keys.containsAll(tileIds)) return MahjongTileWallTransitionResult.TILE_NOT_FOUND
 
         val stepsByTile = TileWallTransitionAnimationCompiler.compile(
@@ -261,7 +259,7 @@ class EntityMahjongTileWallPresenter(
         }
 
         val tilesById = findManagedTiles(world, tableId, matchId, controllerPos)
-            .associateBy { tile -> tile.uuid.toKotlinUuid() }
+            .associateByLogicalTileId()
         if (!tilesById.keys.containsAll(layout.placements.keys)) {
             return MahjongTileWallPresentationResult.TILE_NOT_FOUND
         }
@@ -269,7 +267,7 @@ class EntityMahjongTileWallPresenter(
         val worldPlacements = layout.placements.mapValues { (_, placement) -> context.project(placement) }
         worldPlacements.forEach { (tileId, worldPlacement) ->
             val tile = tilesById.getValue(tileId)
-            tile.assignToTable(tableId, matchId)
+            tile.assignToTable(tableId, matchId, tileId)
             tile.tilePose = if (tileId in revealedTileIds) MahjongTilePose.FACE_UP else MahjongTilePose.FACE_DOWN
             tile.teleportExistingManagedTile(worldPlacement)
         }
@@ -472,8 +470,8 @@ class EntityMahjongTileWallPresenter(
         val world = resolveWorld(tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         val controllerPos = tableLocation.toBlockPos()
         val managedTiles = findManagedTiles(world, tableId, matchId, controllerPos)
-            .filter { tile -> tile.uuid.toKotlinUuid() in revealedTileIds }
-            .associateBy { tile -> tile.uuid.toKotlinUuid() }
+            .associateByLogicalTileId()
+            .filterKeys { tileId -> tileId in revealedTileIds }
         managedTiles.values.forEachIndexed { index, tile ->
             val soundGameTime = if (index == 0) world.gameTime + REVEAL_LIFT_DURATION_TICKS else null
             tile.enqueueAll(revealFlipAnimationSteps(tile.x, tile.y, tile.z, tile.yRot, soundGameTime))

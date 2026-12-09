@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.promptTileId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
@@ -35,7 +36,6 @@ import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Quaternionf
 import kotlin.uuid.toJavaUuid
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 使用既有麻將牌 item model 呈現牌張的 client renderer。自由放置與牌局管理中的牌共用同一個 entity
@@ -310,8 +310,14 @@ class MahjongTileEntityRenderer(
         val popupTiles = entity.meldActionPopupTiles
         val managedTiles = (entity.level() as? ClientLevel)?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
         val entries = popupTiles.map { popupTile ->
-            val javaTileId = popupTile.tileId.toJavaUuid()
-            val tile = managedTiles.firstOrNull { it.uuid == javaTileId } ?: return
+            // 對局的牌以邏輯牌識別碼加場次對應；不屬於對局的預覽牌以實體 UUID 對應。
+            val tile = managedTiles.firstOrNull { candidate ->
+                if (entity.managedByGame) {
+                    candidate.logicalTileId == popupTile.tileId && candidate.managedMatchId == entity.managedMatchId
+                } else {
+                    candidate.uuid == popupTile.tileId.toJavaUuid()
+                }
+            } ?: return
             TileGroupPreviewEntry(tile.resolvedTileAssetKey(), popupTile.claimed)
         }
         val layout = TileGroupPreviewLayoutCalculator.calculate(
@@ -450,8 +456,7 @@ class MahjongTileEntityRenderer(
      */
     private fun MahjongTileEntity.resolvedTileAssetKey(): String {
         if (!managedByGame) return tileAssetKey
-        val tableId = managedTableId ?: return UNKNOWN_TILE_ASSET_KEY
-        val face = stateStore.findManagedTileSnapshot(tableId, uuid.toKotlinUuid())?.face ?: return UNKNOWN_TILE_ASSET_KEY
+        val face = stateStore.findManagedTileSnapshot(this)?.face ?: return UNKNOWN_TILE_ASSET_KEY
         return face.toAssetKey(tileAssetRegistry)
     }
 
@@ -474,7 +479,7 @@ class MahjongTileEntityRenderer(
         if (!managedByGame) return false
         if (tilePose == MahjongTilePose.FACE_DOWN || animating) return false
         val tableId = managedTableId ?: return false
-        val face = stateStore.findManagedTileSnapshot(tableId, uuid.toKotlinUuid())?.face ?: return false
+        val face = stateStore.findManagedTileSnapshot(this)?.face ?: return false
         val snapshot = stateStore.gameSnapshot(tableId) ?: return false
         val module = moduleRegistry.getModule(snapshot.config)
         return module.isBonusTile(face, snapshot.tileWall.tiles.mapNotNull { it.face })
@@ -606,6 +611,6 @@ class MahjongTileEntityRenderer(
     private fun MahjongTileEntity.isDimmedByTileSelection(): Boolean {
         if (!managedByGame) return false
         val legalTileIds = decisionPromptStore.activeTileSelectionEligibleTileIds()
-        return legalTileIds.isNotEmpty() && uuid.toString() !in legalTileIds
+        return legalTileIds.isNotEmpty() && decisionPromptStore.promptTileId(this, stateStore) !in legalTileIds
     }
 }

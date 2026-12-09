@@ -3,10 +3,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
+import net.minecraft.client.Minecraft
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -132,7 +134,22 @@ internal fun isSettledAt(sample: HandOrderSample, time: Double?): Boolean = time
 private fun HandOrderSample.tileIds(): List<Uuid> = order.standing.filterNotNull() + listOfNotNull(order.drawnId)
 
 /** 用戶端世界中的牌，依 UUID。 */
-private fun AutotestContext.tileEntities(): Map<Uuid, MahjongTileEntity> = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty().associateBy { it.uuid.toKotlinUuid() }
+private fun AutotestContext.tileEntities(): Map<Uuid, MahjongTileEntity> = currentMatchTiles(client, checkNotNull(AutotestTable.tableId))
+
+/**
+ * 客戶端載入的牌中，屬於 [tableId] 這張桌子目前那一場的牌。
+ *
+ * @param client 客戶端。
+ * @param tableId 桌子。
+ * @return 以邏輯牌識別碼為鍵的牌。
+ */
+internal fun currentMatchTiles(client: Minecraft, tableId: Uuid): Map<Uuid, MahjongTileEntity> {
+    val matchId = GlobalContext.get().get<ClientMahjongStateStore>().matchId(tableId)
+    return client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
+        .filter { tile -> !tile.isRemoved && tile.managedTableId == tableId }
+        .mapNotNull { tile -> tile.snapshotTileId(matchId)?.let { it to tile } }
+        .toMap()
+}
 
 /**
  * 讀取本人在這張桌子的手牌排列。

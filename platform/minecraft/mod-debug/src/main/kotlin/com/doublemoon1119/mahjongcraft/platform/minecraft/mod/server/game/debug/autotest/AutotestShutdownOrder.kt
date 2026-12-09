@@ -5,7 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
@@ -239,8 +239,7 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
     private fun addOwnedTile(server: MinecraftServer, table: AutotestServerTable, matchId: Uuid): UUID? {
         val level = server.overworld()
         val pos = table.position.above()
-        val tile = MahjongTileEntity(world = level).apply {
-            assignToTable(checkNotNull(table.tableId), matchId)
+        val tile = ManagedTileEntityIds.create(level, checkNotNull(table.tableId), matchId, Uuid.random()).apply {
             moveTo(pos.x + 0.5, pos.y.toDouble(), pos.z + 0.5, 0f, 0f)
         }
         return tile.uuid.takeIf { level.addFreshEntity(tile) }

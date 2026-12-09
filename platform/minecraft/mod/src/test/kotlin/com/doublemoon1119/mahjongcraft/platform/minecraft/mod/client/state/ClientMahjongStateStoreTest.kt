@@ -162,7 +162,7 @@ class ClientMahjongStateStoreTest {
 
         assertNull(store.tableOccupancy(tableId))
         assertNull(store.gameSnapshot(tableId))
-        assertNull(store.findManagedTileSnapshot(tableId, tile.id))
+        assertNull(store.findManagedTileSnapshot(tableId, TEST_MATCH_ID, tile.id))
         assertNotEquals(generation, store.accessGeneration(tableId))
     }
 
@@ -502,7 +502,26 @@ class ClientMahjongStateStoreTest {
 
         store.applyGameView(snapshot, revision = 1L, registries = registries)
 
-        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, north.id)?.tile)
+        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, TEST_MATCH_ID, north.id)?.tile)
+    }
+
+    /** 牌所屬的場次不是快照的場次時，同一個邏輯牌識別碼也不對應快照的牌。 */
+    @Test
+    fun `managed tile index ignores tiles of another match`() {
+        val store = syncedStore()
+        val north = IdentifiedTile(Uuid.random(), Tile.Honor.North)
+        val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()).copy(
+            tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)),
+        )
+        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+            .toSnapshot(visibleHandPlayerIds = emptySet())
+
+        store.applyGameView(snapshot, revision = 1L, registries = registries)
+
+        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, TEST_MATCH_ID, north.id)?.tile)
+        assertNull(store.findManagedTileSnapshot(snapshot.id, Uuid.random(), north.id))
+        assertNull(store.findManagedTileSnapshot(snapshot.id, null, north.id))
+        assertNull(store.findManagedTileSnapshot(snapshot.id, TEST_MATCH_ID, null))
     }
 
     /** 移出區不代表牌面必定公開，客戶端不得自行補出已被伺服器隱藏的牌面。 */
@@ -520,7 +539,7 @@ class ClientMahjongStateStoreTest {
         )
         store.applyGameView(snapshot, revision = 1L, registries = registries)
 
-        val indexed = assertNotNull(store.findManagedTileSnapshot(snapshot.id, tileId))
+        val indexed = assertNotNull(store.findManagedTileSnapshot(snapshot.id, TEST_MATCH_ID, tileId))
         assertNull(indexed.face)
     }
 
@@ -537,7 +556,7 @@ class ClientMahjongStateStoreTest {
 
         store.applyGameView(snapshot, revision = 1L, registries = registries)
 
-        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, north.id)?.tile)
+        assertEquals(Tile.Honor.North, store.findManagedTileSnapshot(snapshot.id, TEST_MATCH_ID, north.id)?.tile)
     }
 
     /** 已開始 [TEST_EPOCH] 的客戶端儲存。 */

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileRegistry
 import net.minecraft.client.Minecraft
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 逐 client tick 讓每桌最後打出、仍留在牌河的那張牌外框發光。規則的 [TableTileLayoutProfile.highlightsLatestDiscard]
@@ -49,8 +48,10 @@ class LatestDiscardHighlightController(
         tiles.asSequence()
             .filter { tile -> tile.managedByGame && !tile.animating }
             .filter { tile ->
-                val tileId = tile.uuid.toKotlinUuid()
-                tile.managedTableId?.let { tableId -> (tableId to tileId) in latestDiscards && settlement.isSettled(tableId, tileId) } == true
+                val tableId = tile.managedTableId ?: return@filter false
+                val matchId = stateStore.matchId(tableId) ?: return@filter false
+                val tileId = tile.snapshotTileId(matchId) ?: return@filter false
+                (tableId to tileId) in latestDiscards && settlement.isSettled(tableId, matchId, tileId)
             }
             .forEach { tile -> tile.setLatestDiscardHighlight(HIGHLIGHT_COLOR) }
     }

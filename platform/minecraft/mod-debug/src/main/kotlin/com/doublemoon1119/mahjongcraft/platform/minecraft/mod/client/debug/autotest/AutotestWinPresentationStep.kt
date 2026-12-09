@@ -25,8 +25,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugSettledWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableGameSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTileKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTileSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinSettledSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.rotationDegrees
@@ -131,8 +133,10 @@ internal object AutotestWinPresentationStep : AutotestStep {
         if (!check("[$name] The table is a room at the end of the case", inRoom)) return false
         if (cleanupStep(name, "check the table is cleared") { checkTableCleared(name, tableId, presentationBefore) } != true) return false
         val sentinelRemoved = cleanupStep(name, "check the test sentinel") {
-            val sentinelTileId = debug.winPresentationProbe.observations(tableId).restoreFault?.targetTileId ?: return@cleanupStep true
-            val removed = waitUntil(SYNC_TIMEOUT) { onServer { server -> findTile(server, sentinelTileId) == null } }
+            val fault = debug.winPresentationProbe.observations(tableId).restoreFault
+            val sentinelTileId = fault?.targetTileId ?: return@cleanupStep true
+            val sentinelMatchId = checkNotNull(fault.targetMatchId)
+            val removed = waitUntil(SYNC_TIMEOUT) { onServer { server -> findManagedTile(server, sentinelMatchId, sentinelTileId) == null } }
             check("[$name] The tile carrying the test sentinel is removed with the match", removed)
         } == true
         cleaned = sentinelRemoved && cleaned
@@ -471,7 +475,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val baselineMark = markTableRecording(tableId)
         val baseline = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)
         if (!check("[$name] The server marks the table before the advance", baselineMark != null && baseline != null) || baselineMark == null || baseline == null) return
-        val baselineStates = winnerTileIds.associateWith { id -> baseline.tiles[id]?.lastOrNull { it.sequence <= baselineMark.sequence }?.state }
+        val baselineStates = winnerTileIds.associateWith { id -> baseline.tiles[DebugTileKey(held.matchId, id)]?.lastOrNull { it.sequence <= baselineMark.sequence }?.state }
         if (!check("[$name] The winner's tiles are on the table", baselineStates.values.none { it == null }, baselineStates.toString())) return
         check("[$name] The server has accepted no round result while held", revealedRounds(tableId, held.matchId) == held.revealedAtSubmit)
         if (!advanceRoundIdentity(name, tableId, expected, advance)) return
@@ -482,7 +486,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         check("[$name] No settlement panel spawns", settled.entities.panels.isEmpty())
         val after = tableRecordingAfterNow(tableId)
         val changed = after?.let { recording ->
-            winnerTileIds.associateWith { id -> recording.tiles[id].orEmpty().filter { it.sequence > baselineMark.sequence && it.state != baselineStates[id] } }.filterValues { it.isNotEmpty() }
+            winnerTileIds.associateWith { id -> recording.tiles[DebugTileKey(held.matchId, id)].orEmpty().filter { it.sequence > baselineMark.sequence && it.state != baselineStates[id] } }.filterValues { it.isNotEmpty() }
         }
         check("[$name] The winner's tiles keep their place and queue", changed?.isEmpty() == true, "before=$baselineStates changes=$changed")
         check("[$name] The server accepts no round result", revealedRounds(tableId, held.matchId) == held.revealedAtSubmit)
@@ -557,7 +561,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         )
         val recording = tableRecordingUntil(tableId, latestEnd, SETTLEMENT_TIMEOUT)
         if (!check("[$name] The server samples the table until the latest presentation end", recording != null) || recording == null) return
-        val visibility = visibilitySince(recording.tiles[tileId].orEmpty(), settled.release)
+        val visibility = visibilitySince(recording.tiles[DebugTileKey(held.matchId, tileId)].orEmpty(), settled.release)
         val detail = "visibility=$visibility latest=$latestEnd"
         check(
             name = "[$name] The tile is visible on the table when the gate opens",

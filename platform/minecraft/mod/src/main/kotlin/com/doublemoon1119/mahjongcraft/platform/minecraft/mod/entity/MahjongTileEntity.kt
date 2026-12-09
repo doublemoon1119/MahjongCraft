@@ -41,6 +41,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -153,6 +154,9 @@ class MahjongTileEntity(
     /** 每個 tick 都會讀的同步場次，只在同步字串改變時重新解析。 */
     private val parsedMatchId = SyncedUuidCache()
 
+    /** 同步的邏輯牌識別碼，只在同步字串改變時重新解析。 */
+    private val parsedLogicalTileId = SyncedUuidCache()
+
     /** 正式牌局所屬麻將桌。自由放置牌為 null。 */
     var managedTableId: Uuid?
         get() = parsedTableId.of(entityData[MANAGED_TABLE_ID])
@@ -162,6 +166,22 @@ class MahjongTileEntity(
     var managedMatchId: Uuid?
         get() = parsedMatchId.of(entityData[MANAGED_MATCH_ID])
         private set(value) = entityData.set(MANAGED_MATCH_ID, value?.toString().orEmpty())
+
+    /**
+     * 正式牌局中這張牌的邏輯牌識別碼，與權威狀態裡的牌對應。實體 UUID 由場次與它導出，見 [ManagedTileEntityIds]。
+     * 自由放置牌為 null。同步給客戶端，客戶端以它加 [managedMatchId] 對應快照。
+     */
+    var logicalTileId: Uuid?
+        get() = parsedLogicalTileId.of(entityData[MANAGED_TILE_ID])
+        private set(value) = entityData.set(MANAGED_TILE_ID, value?.toString().orEmpty())
+
+    /**
+     * 這張牌在 [snapshotMatchId] 那一場快照中的牌識別碼。
+     *
+     * @param snapshotMatchId 快照所屬的場次。沒有對局時為 null。
+     * @return 邏輯牌識別碼。牌不受管理、不屬於那一場或沒有快照場次時為 null。
+     */
+    fun snapshotTileId(snapshotMatchId: Uuid?): Uuid? = logicalTileId?.takeIf { snapshotMatchId != null && managedMatchId == snapshotMatchId }
 
     /** 最近一次捨牌或鳴牌落地後的短暫提示種類。 */
     val actionPopupKind: TileActionPopupKind get() = TileActionPopupKind.fromNameOrDefault(entityData[ACTION_POPUP_KIND])
@@ -347,14 +367,19 @@ class MahjongTileEntity(
     /**
      * 將牌標記為指定正式牌局桌子與場次管理。[tileAssetKey] 的 setter 會因此自動鎖定為 [UNKNOWN_TILE_ASSET_KEY]。
      *
+     * 實體 UUID 必須是由 [matchId] 與 [tileId] 導出的那一個，見 [ManagedTileEntityIds.entityId]。
+     *
      * @param tableId 所屬麻將桌 UUID。
      * @param matchId 所屬場次 UUID。
+     * @param tileId 邏輯牌識別碼。
      */
-    fun assignToTable(tableId: Uuid, matchId: Uuid) {
+    fun assignToTable(tableId: Uuid, matchId: Uuid, tileId: Uuid) {
         check(!level().isClientSide) { "Managed tiles must be assigned by the server" }
+        check(uuid == ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()) { "A managed tile must use the entity id derived from its match and tile" }
         managedByGame = true
         managedTableId = tableId
         managedMatchId = matchId
+        logicalTileId = tileId
     }
 
     /**
@@ -364,10 +389,10 @@ class MahjongTileEntity(
      *   換掉舊局的牌，見 [EntityMahjongTileWallPresenter.present] KDoc。
      * - 判斷只讀已發布的權威狀態，不等鎖。
      */
-    override fun managedOwnership(level: ServerLevel): ManagedOwnership? = if (managedByGame) {
-        ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
-    } else {
-        null
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership? = when {
+        !managedByGame -> null
+        logicalTileId == null -> ManagedOwnership.GONE
+        else -> ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
     }
 
     /** 依 server policy 決定是否提供物理阻擋。展示交接後的隱形牌不得繼續形成看不見的牆。 */
@@ -444,9 +469,10 @@ class MahjongTileEntity(
         val tableId = managedTableId ?: return InteractionResult.PASS
 
         val playerId = player.uuid.toKotlinUuid()
-        val tileId = uuid.toKotlinUuid()
+        val tileId = logicalTileId ?: return InteractionResult.PASS
         val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services ?: return InteractionResult.PASS
         val isOwnHandTile = services.authoritativeStore.state.value.games[tableId]
+            ?.takeIf { game -> game.matchId == managedMatchId }
             ?.tableState
             ?.players
             ?.firstOrNull { it.id == playerId }
@@ -496,6 +522,7 @@ class MahjongTileEntity(
         data.define(MANAGED_BY_GAME, false)
         data.define(MANAGED_TABLE_ID, "")
         data.define(MANAGED_MATCH_ID, "")
+        data.define(MANAGED_TILE_ID, "")
         data.define(ANIMATING, false)
         data.define(ANIMATION_START_GAME_TIME, 0L)
         data.define(ANIMATION_DURATION_TICKS, 1)
@@ -525,6 +552,7 @@ class MahjongTileEntity(
         managedByGame = management.managedByGame
         managedTableId = management.tableId
         managedMatchId = management.matchId
+        logicalTileId = nbt.getString(NBT_KEY_LOGICAL_TILE_ID).takeIf(String::isNotBlank)?.let(::parseCanonicalUuidOrNull)
         tileAssetKey = nbt.getString(NBT_KEY_TILE)
         tilePose = MahjongTilePose.fromNameOrDefault(nbt.getString(NBT_KEY_POSE))
         entityData.set(ACTION_POPUP_KIND, TileActionPopupKindNbt.read(nbt, NBT_KEY_ACTION_POPUP_KIND).name)
@@ -540,6 +568,7 @@ class MahjongTileEntity(
         nbt.putString(NBT_KEY_TILE, tileAssetKey)
         nbt.putString(NBT_KEY_POSE, tilePose.name)
         GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
+        logicalTileId?.let { nbt.putString(NBT_KEY_LOGICAL_TILE_ID, it.toString()) }
         TileActionPopupKindNbt.write(nbt, NBT_KEY_ACTION_POPUP_KIND, actionPopupKind)
         nbt.putLong(NBT_KEY_ACTION_POPUP_START_GAME_TIME, actionPopupStartGameTime)
         nbt.putLong(NBT_KEY_ACTION_POPUP_END_GAME_TIME, actionPopupEndGameTime)
@@ -563,6 +592,9 @@ class MahjongTileEntity(
 
         /** 姿態世界存檔 key。 */
         private const val NBT_KEY_POSE = "Pose"
+
+        /** 邏輯牌識別碼的保存鍵。 */
+        private const val NBT_KEY_LOGICAL_TILE_ID = "LogicalTileId"
 
         /** 捨牌或鳴牌提示種類的世界存檔 key。 */
         private const val NBT_KEY_ACTION_POPUP_KIND = "ActionPopupKind"
@@ -614,6 +646,10 @@ class MahjongTileEntity(
 
         /** 同步正式牌局所屬場次 UUID。空字串表示自由放置。 */
         private val MANAGED_MATCH_ID: EntityDataAccessor<String> =
+            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 同步正式牌局的邏輯牌識別碼。空字串表示自由放置。 */
+        private val MANAGED_TILE_ID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
 
         /** 同步是否正在播放運動動畫。 */

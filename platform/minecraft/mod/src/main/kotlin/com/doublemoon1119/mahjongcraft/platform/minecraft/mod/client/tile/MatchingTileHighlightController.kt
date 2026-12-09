@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.frameParti
 import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.EntityHitResult
 import kotlin.math.sin
-import kotlin.uuid.toKotlinUuid
 
 /** 逐 client tick 更新同桌同種牌的本地原版 glowing 狀態。 */
 class MatchingTileHighlightController(
@@ -38,7 +37,7 @@ class MatchingTileHighlightController(
         val target = (client.hitResult as? EntityHitResult)?.entity as? MahjongTileEntity ?: return
         if (!target.canParticipate()) return
         val tableId = target.managedTableId ?: return
-        val targetTile = stateStore.findManagedTileSnapshot(tableId, target.uuid.toKotlinUuid())?.tile ?: return
+        val targetTile = stateStore.findManagedTileSnapshot(target)?.tile ?: return
         val snapshot = stateStore.gameSnapshot(tableId) ?: return
         val interpretation = moduleRegistry.getModule(snapshot.config).createTileInterpretationPolicy()
         val canonicalTarget = interpretation.canonicalize(targetTile)
@@ -48,7 +47,7 @@ class MatchingTileHighlightController(
         tiles.asSequence()
             .filter { tile -> tile.managedTableId == tableId && tile.canParticipate() }
             .filter { tile ->
-                stateStore.findManagedTileSnapshot(tableId, tile.uuid.toKotlinUuid())?.tile?.let(interpretation::canonicalize) == canonicalTarget
+                stateStore.findManagedTileSnapshot(tile)?.tile?.let(interpretation::canonicalize) == canonicalTarget
             }
             .forEach { tile -> tile.setMatchingHighlight(if (tile.uuid == target.uuid) targetColor else otherMatchColor) }
     }
@@ -56,7 +55,7 @@ class MatchingTileHighlightController(
     /** 只有停止動畫的正式牌局牌可參與同種牌提示。牌面姿態不影響判斷，未知牌的快照本身就是 null。 */
     private fun MahjongTileEntity.canParticipate(): Boolean = managedByGame &&
         !animating &&
-        managedTableId?.let { tableId -> stateStore.findManagedTileSnapshot(tableId, uuid.toKotlinUuid())?.tile != null } == true
+        stateStore.findManagedTileSnapshot(this)?.tile != null
 
     /** 呼吸光的顏色與速度。其他畫面重現同種牌提示時共用。 */
     internal companion object {

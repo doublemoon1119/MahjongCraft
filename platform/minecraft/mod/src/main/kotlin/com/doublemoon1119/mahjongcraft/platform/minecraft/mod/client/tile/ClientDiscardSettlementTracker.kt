@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvent
 import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.Vec3
 import kotlin.uuid.Uuid
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 逐 client tick 追蹤各桌的捨牌是否已經落到牌河，見 [DiscardSettlementState]。捨牌的標示與說明只在牌落定後顯示。
@@ -32,10 +31,11 @@ class ClientDiscardSettlementTracker(
      * 判斷一張牌是否已經落到牌河。
      *
      * @param tableId 桌子。
+     * @param matchId 牌所屬的場次。
      * @param tileId 牌。
      * @return 已經落定時為 true。
      */
-    fun isSettled(tableId: Uuid, tileId: Uuid): Boolean = state.isSettled(tableId, tileId)
+    fun isSettled(tableId: Uuid, matchId: Uuid, tileId: Uuid): Boolean = state.isSettled(tableId, matchId, tileId)
 
     /**
      * 依各桌的牌河紀錄與牌實體更新落定狀態。
@@ -45,12 +45,15 @@ class ClientDiscardSettlementTracker(
     private fun tick(client: Minecraft) {
         val tableIds = stateStore.gameTableIds()
         state.retainTables(tableIds)
-        val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>()?.associateBy { it.uuid.toKotlinUuid() }.orEmpty()
+        val tilesByTable = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>()?.groupBy { it.managedTableId }.orEmpty()
         tableIds.forEach { tableId ->
             val snapshot = stateStore.gameSnapshot(tableId) ?: return@forEach
+            val matchId = stateStore.matchId(tableId) ?: return@forEach
+            val tiles = tilesByTable[tableId].orEmpty().mapNotNull { tile -> tile.snapshotTileId(matchId)?.let { it to tile } }.toMap()
             val discardTileIds = snapshot.players.flatMapTo(mutableSetOf()) { player -> player.discardPile.entries.map { it.tile.id } }
             state.update(
                 tableId = tableId,
+                matchId = matchId,
                 discardTileIds = discardTileIds,
                 positionOf = { tileId -> tiles[tileId]?.position() },
                 isMoving = { tileId -> tiles[tileId]?.animating == true },

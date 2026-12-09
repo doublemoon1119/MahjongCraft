@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import kotlin.uuid.Uuid
@@ -215,12 +216,36 @@ class ClientMahjongStateStore(
     fun handReadinessAnalysis(tableId: Uuid): HandReadinessAnalysisDto? = tables[tableId]?.handReadinessAnalysis
 
     /**
-     * 依管理中麻將牌 entity UUID 查詢指定桌子目前快照中的可見性與牌面。查不到代表這張牌不在目前對局範圍內。
+     * 依邏輯牌識別碼查詢指定桌子目前快照中的可見性與牌面。牌所屬的場次不是快照的場次時，視為不在目前對局範圍內。
      *
      * @param tableId 桌子 UUID。
-     * @param tileEntityId 麻將牌 entity UUID。
+     * @param matchId 牌所屬的場次。未知時為 null。
+     * @param tileId 邏輯牌識別碼。未知時為 null。
+     * @return 快照中的牌。查不到時為 null。
      */
-    fun findManagedTileSnapshot(tableId: Uuid, tileEntityId: Uuid): IdentifiedTileSnapshot? = tables[tableId]?.managedTileSnapshotsByTileId?.get(tileEntityId)
+    fun findManagedTileSnapshot(tableId: Uuid, matchId: Uuid?, tileId: Uuid?): IdentifiedTileSnapshot? {
+        val state = tables[tableId] ?: return null
+        if (matchId == null || tileId == null || state.matchId != matchId) return null
+        return state.managedTileSnapshotsByTileId[tileId]
+    }
+
+    /**
+     * 查詢一張管理中麻將牌實體在所屬桌子目前快照中的可見性與牌面。
+     *
+     * @param tile 管理中的麻將牌實體。
+     * @return 快照中的牌。自由放置、不屬於快照的場次或查不到時為 null。
+     */
+    fun findManagedTileSnapshot(tile: MahjongTileEntity): IdentifiedTileSnapshot? = tile.managedTableId?.let { tableId ->
+        findManagedTileSnapshot(tableId, tile.managedMatchId, tile.logicalTileId)
+    }
+
+    /**
+     * 一張管理中麻將牌實體在所屬桌子目前快照中的牌識別碼。
+     *
+     * @param tile 麻將牌實體。
+     * @return 邏輯牌識別碼。自由放置或不屬於快照的場次時為 null。
+     */
+    fun snapshotTileId(tile: MahjongTileEntity): Uuid? = tile.managedTableId?.let { tableId -> tile.snapshotTileId(matchId(tableId)) }
 
     /**
      * 找出本地玩家目前真正身處（不是被動旁觀）的桌子 ID。等待室階段看 [RoomSnapshot.isInRoom]，

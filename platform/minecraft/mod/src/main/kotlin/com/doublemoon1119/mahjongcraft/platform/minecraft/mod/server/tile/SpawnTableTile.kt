@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
 import net.minecraft.server.level.ServerLevel
@@ -22,15 +23,13 @@ internal fun spawnTableTile(
     tileId: Uuid,
     placement: MahjongTileWallPlacement,
 ): MahjongTileEntity? {
-    (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
+    (world.getEntity(ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()) as? MahjongTileEntity)
         ?.takeIf { occupant ->
             isStaleOccupant(occupant.managedByGame) { ManagedEntityOwnership.ofMatch(world, occupant.managedTableId, occupant.managedMatchId) }
         }
         ?.discard()
-    val tile = MahjongTileEntity(world = world).apply {
-        setUUID(tileId.toJavaUuid())
+    val tile = ManagedTileEntityIds.create(world, tableId, matchId, tileId).apply {
         moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
-        assignToTable(tableId, matchId)
         isInvisible = true
     }
     return tile.takeIf { gateway.spawn(world, it, "table-tile", tableId) }

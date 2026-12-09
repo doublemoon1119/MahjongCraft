@@ -34,8 +34,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobb
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
@@ -710,7 +710,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         checkOwnership(server, table, matchId = matchId) { tableId, ownerMatchId ->
             val level = server.overworld()
             listOf(
-                "tile" to MahjongTileEntity(world = level).apply { assignToTable(tableId, ownerMatchId) },
+                "tile" to ManagedTileEntityIds.create(level, tableId, ownerMatchId, Uuid.random()),
                 "point stick" to MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
                 "round info" to MahjongRoundInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId) },
                 "player info" to MahjongPlayerInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },

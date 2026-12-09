@@ -43,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
@@ -224,6 +225,7 @@ class DebugPresentationCommand(
         showcaseScheduler.schedule(
             world = world,
             tableId = tableId,
+            tiles = TileEntityLookup.byEntityId(world),
             // 預覽桌沒有對局，演出屬於一個不存在的場次。
             matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(tableId),
@@ -332,6 +334,7 @@ class DebugPresentationCommand(
         showcaseScheduler.schedule(
             world = world,
             tableId = previewTableId,
+            tiles = TileEntityLookup.byEntityId(world),
             // 預覽桌沒有對局，演出屬於一個不存在的場次。
             matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(previewTableId),
@@ -513,6 +516,7 @@ class DebugPresentationCommand(
         val end = exhaustiveDrawSettlementScheduler.schedule(
             world = player.serverLevel(),
             tableId = previewTableId,
+            tiles = TileEntityLookup.byEntityId(player.serverLevel()),
             // 預覽桌沒有對局，演出屬於一個不存在的場次。
             matchId = Uuid.random(),
             presentationKey = activeTablePresentations.current(previewTableId),
@@ -948,6 +952,7 @@ class DebugPresentationCommand(
         effectScheduler.schedule(
             world = world,
             tableId = previewTableId,
+            tiles = TileEntityLookup.byEntityId(world),
             presentationKey = activeTablePresentations.current(previewTableId),
             targetTileId = winningTile.uuid.toKotlinUuid(),
             startGameTime = effectStartGameTime,

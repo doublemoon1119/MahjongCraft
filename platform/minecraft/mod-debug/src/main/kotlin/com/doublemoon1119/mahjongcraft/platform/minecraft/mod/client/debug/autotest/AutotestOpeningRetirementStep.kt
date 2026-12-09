@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DiceRollPre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
@@ -87,7 +87,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
             val level = server.overworld()
             if (!entitySectionManager(level).canPositionTick(chunk)) return@onServer null
             listOf(
-                MahjongTileEntity(world = level).apply { assignToTable(tableId, matchId) },
+                ManagedTileEntityIds.create(level, tableId, matchId, Uuid.random()),
                 MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, matchId) },
             ).mapIndexed { index, entity ->
                 entity.moveTo(origin.x + index, origin.y, origin.z, 0f, 0f)

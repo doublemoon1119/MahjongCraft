@@ -38,8 +38,9 @@ class DiscardSourceHudRenderer(
         val tile = (client.hitResult as? EntityHitResult)?.entity as? MahjongTileEntity ?: return
         if (!tile.managedByGame || tile.animating) return
         val tableId = tile.managedTableId ?: return
-        val tileId = tile.uuid.toKotlinUuid()
-        if (!settlement.isSettled(tableId, tileId)) return
+        val matchId = stateStore.matchId(tableId) ?: return
+        val tileId = tile.snapshotTileId(matchId) ?: return
+        if (!settlement.isSettled(tableId, matchId, tileId)) return
         val snapshot = stateStore.gameSnapshot(tableId) ?: return
         val source = DiscardSource.of(snapshot, tileId, client.player?.uuid?.toKotlinUuid()) ?: return
         val text = discardSourceText(source.relation) { playerNames.resolve(tableId, source.discarderId.toString()) }

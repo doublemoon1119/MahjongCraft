@@ -42,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MeldActionPopupTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TileActionPopupKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -63,6 +64,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
@@ -141,7 +143,6 @@ import net.minecraft.world.phys.Vec3
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 將對局呈現請求交給 Minecraft 呈現元件。世界與實體操作在伺服器主執行緒執行。
@@ -412,6 +413,7 @@ class ServerThreadGamePresentationPublisher(
                     world = resolved.world,
                     tableId = gameId,
                     matchId = matchId,
+                    tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
                     presentationKey = presentationKey,
                     controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
                     tableFacing = resolved.facing,
@@ -1236,7 +1238,7 @@ class ServerThreadGamePresentationPublisher(
             val tile = resolved.findTile(motion.tileId, matchId) ?: (
                 if (motion.kind == TileMotionKind.DROP) spawnTableTile(spawnGateway, resolved.world, gameId, matchId, motion.tileId, motion.to) else null
                 ) ?: return@forEach
-            tile.assignToTable(gameId, matchId)
+            tile.assignToTable(gameId, matchId, motion.tileId)
             TileAnimationSteps.schedule(tile, tileSteps.getValue(motion.tileId))
         }
         if (handOrderSource != null) {
@@ -1260,7 +1262,7 @@ class ServerThreadGamePresentationPublisher(
         rearrangements.forEach { event ->
             presentWallTransition(gameId, matchId, resolved, state, event.phases, arrivalStart)?.let { end -> endGameTime = maxOf(endGameTime, end) }
         }
-        presentLandings(server, gameId, state, motions, startGameTime)
+        presentLandings(server, gameId, matchId, state, motions, startGameTime)
         step.events.forEach { event ->
             when (event) {
                 is TableStepEvent.ActionDeclared -> spawnActionSound(gameId, resolved, state, event.actorId, event.action, startGameTime, presentationKey)
@@ -1284,20 +1286,28 @@ class ServerThreadGamePresentationPublisher(
      *
      * @param server 項目擷取的伺服器。
      * @param gameId 桌子識別碼。
+     * @param matchId 這一步所屬的場次。
      * @param state 這一步的桌況。
      * @param motions 這一步的動作。
      * @param startGameTime 這一步開始的遊戲時間。
      */
-    private fun presentLandings(server: MinecraftServer, gameId: Uuid, state: TableState, motions: List<PlannedTileMotion>, startGameTime: Long) {
+    private fun presentLandings(
+        server: MinecraftServer,
+        gameId: Uuid,
+        matchId: Uuid,
+        state: TableState,
+        motions: List<PlannedTileMotion>,
+        startGameTime: Long,
+    ) {
         val world = serverWorldOf(server, gameId) ?: return
         val landingTime = startGameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
         val flights = motions.filter { it.kind == TileMotionKind.FLIGHT }
         flights.filter { it.toRow.region == TileRegion.DISCARD }.forEach { motion ->
-            val tile = world.getEntity(motion.tileId.toJavaUuid()) as? MahjongTileEntity ?: return@forEach
+            val tile = ManagedTileEntityIds.find(world, matchId, motion.tileId) ?: return@forEach
             tile.showActionPopup(TileActionPopupKind.DISCARD, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
             val seatIndex = state.players.indexOfFirst { it.id == motion.toRow.ownerId }
             if (seatIndex >= 0) {
-                characters.onDiscard(tableId = gameId, seatIndex = seatIndex, tileId = motion.tileId, target = Vec3(motion.to.x, motion.to.y, motion.to.z))
+                characters.onDiscard(tableId = gameId, matchId = matchId, seatIndex = seatIndex, tileId = motion.tileId, target = Vec3(motion.to.x, motion.to.y, motion.to.z))
             }
         }
         flights.filter { it.toRow.region == TileRegion.MELD || it.toRow.region == TileRegion.SET_ASIDE }
@@ -1314,7 +1324,7 @@ class ServerThreadGamePresentationPublisher(
                     }
                     else -> landed.map { MeldActionPopupTile(tileId = it.tileId, claimed = false) }
                 }
-                val anchor = world.getEntity(landed.first().tileId.toJavaUuid()) as? MahjongTileEntity ?: return@forEach
+                val anchor = ManagedTileEntityIds.find(world, matchId, landed.first().tileId) ?: return@forEach
                 anchor.showMeldActionPopup(popupTiles, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
             }
     }
@@ -2125,6 +2135,7 @@ class ServerThreadGamePresentationPublisher(
             effectScheduler.schedule(
                 world = resolved.world,
                 tableId = gameId,
+                tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
                 presentationKey = presentationKey,
                 targetTileId = request.winningTileId,
                 startGameTime = effectStartGameTime,
@@ -2153,6 +2164,7 @@ class ServerThreadGamePresentationPublisher(
                     world = resolved.world,
                     tableId = gameId,
                     matchId = matchId,
+                    tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
                     presentationKey = presentationKey,
                     controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
                     stagePlacement = MahjongTileTableLayout.showcaseStagePlacement(
@@ -2307,14 +2319,13 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 依 UUID 查詢桌子所在世界中屬於 [matchId] 這一場的牌實體。別場的牌視為不存在。
+     * 以邏輯牌識別碼查詢桌子所在世界中屬於 [matchId] 這一場的牌實體，見 [ManagedTileEntityIds.find]。別場的牌視為不存在。
      *
-     * @param tileId 要查詢的實體識別碼。
+     * @param tileId 邏輯牌識別碼。
      * @param matchId 請求所屬的場次。
      * @return 對應的麻將牌實體。不存在、實體類型不符或屬於別場時為 null。
      */
-    private fun ResolvedTableContext.findTile(tileId: Uuid, matchId: Uuid): MahjongTileEntity? = (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
-        ?.takeIf { tile -> tile.managedMatchId == matchId }
+    private fun ResolvedTableContext.findTile(tileId: Uuid, matchId: Uuid): MahjongTileEntity? = ManagedTileEntityIds.find(world, matchId, tileId)
 
     /**
      * 牌牆在這一局剩下時間裡可能佔到的範圍，依規則回報的位置建立。
@@ -2343,7 +2354,7 @@ class ServerThreadGamePresentationPublisher(
         arrangement.values.filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }.forEachIndexed { index, arranged ->
             val existing = resolved.findTile(arranged.tileId, matchId)
             val tile = existing ?: spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement) ?: return@forEachIndexed
-            tile.assignToTable(gameId, matchId)
+            tile.assignToTable(gameId, matchId, arranged.tileId)
             val motion = PlannedTileMotion(
                 tileId = arranged.tileId,
                 kind = if (existing == null) TileMotionKind.DROP else TileMotionKind.PLACE,

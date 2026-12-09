@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
@@ -33,8 +34,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 使用 Minecraft entity 呈現正式的手牌、摸牌位與副露。
@@ -102,8 +101,8 @@ class EntityMahjongPlayerAreaPresenter(
         var missingTileCount = 0
 
         fun claimTile(tileId: Uuid): MahjongTileEntity? {
-            val tile = (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
-                ?.takeIf { it.managedTableId == presentation.tableId && it.managedMatchId == presentation.matchId }
+            val tile = ManagedTileEntityIds.find(world, presentation.matchId, tileId)
+                ?.takeIf { it.managedTableId == presentation.tableId }
             if (tile == null) {
                 missingTileCount++
                 logger.debug(
@@ -155,7 +154,7 @@ class EntityMahjongPlayerAreaPresenter(
                 tileIndex = standingHandTileIds.size - 1 - orderIndex,
                 handShift = handShift,
             )
-            tile.assignToTable(presentation.tableId, presentation.matchId)
+            tile.assignToTable(presentation.tableId, presentation.matchId, tileId)
             TileAnimationSteps.scheduleInstantReorder(tile, placement, reorderStartGameTime)
         }
 
@@ -172,7 +171,7 @@ class EntityMahjongPlayerAreaPresenter(
                     standingTileCount = standingHandTileIds.size,
                     handShift = handShift,
                 )
-                tile.assignToTable(presentation.tableId, presentation.matchId)
+                tile.assignToTable(presentation.tableId, presentation.matchId, presentation.winningTileId)
                 TileAnimationSteps.scheduleInstantReorder(
                     tile = tile,
                     finalPlacement = placement,
@@ -242,15 +241,15 @@ class EntityMahjongPlayerAreaPresenter(
         if (!presentation.hasPhysicalWall) {
             val dealTileIds = presentation.handTileIdsBySeatIndex.values.flatten().toSet()
             findManagedTiles(world, presentation.tableId, presentation.matchId, controllerPos)
-                .filter { tile -> tile.uuid.toKotlinUuid() !in dealTileIds }
+                .filter { tile -> tile.logicalTileId !in dealTileIds }
                 .forEach(MahjongTileEntity::discard)
         }
 
         var missingTileCount = 0
 
         fun claimTile(tileId: Uuid): MahjongTileEntity? {
-            val tile = (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
-                ?.takeIf { it.managedTableId == presentation.tableId && it.managedMatchId == presentation.matchId }
+            val tile = ManagedTileEntityIds.find(world, presentation.matchId, tileId)
+                ?.takeIf { it.managedTableId == presentation.tableId }
             if (tile == null) {
                 missingTileCount++
                 logger.debug(
@@ -305,8 +304,8 @@ class EntityMahjongPlayerAreaPresenter(
                     val tile = if (presentation.hasPhysicalWall) {
                         claimTile(tileId)
                     } else {
-                        (world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)
-                            ?.takeIf { it.managedTableId == presentation.tableId && it.managedMatchId == presentation.matchId }
+                        ManagedTileEntityIds.find(world, presentation.matchId, tileId)
+                            ?.takeIf { it.managedTableId == presentation.tableId }
                             ?: spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
                                 .also { if (it == null) missingTileCount++ }
                     } ?: return@forEachIndexed
@@ -322,7 +321,7 @@ class EntityMahjongPlayerAreaPresenter(
                         tileIndex = tileIds.size - 1 - postFlipOrderIndex,
                         handShift = handShiftBySeat.getValue(seatIndex),
                     )
-                    tile.assignToTable(presentation.tableId, presentation.matchId)
+                    tile.assignToTable(presentation.tableId, presentation.matchId, tileId)
                     TileAnimationSteps.scheduleDealBatch(
                         tile = tile,
                         finalPlacement = placement,
