@@ -1,0 +1,24 @@
+# Sets up Gradle and makes dependency downloads retry longer.
+# Gradle retries a repository request that times out or answers 408, 429 or 5xx, doubling the wait each time, and
+# stops using that repository for the rest of the build once the attempts run out. Maven Central rate-limits busy
+# CI runners with 429, so the attempts and the first wait are raised: six attempts wait up to about a minute in all.
+# The properties go into the Gradle user home's gradle.properties because the daemon resolves dependencies, and
+# GRADLE_OPTS only reaches the client JVM.
+name: Set up Gradle
+description: Sets up Gradle with longer retries for dependency downloads.
+
+runs:
+  using: composite
+  steps:
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ github.event_name == 'pull_request' }}
+    - name: Retry dependency downloads longer
+      shell: bash
+      run: |
+        properties="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+        mkdir -p "$(dirname "$properties")"
+        {
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=6"
+          echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
+        } >> "$properties"
