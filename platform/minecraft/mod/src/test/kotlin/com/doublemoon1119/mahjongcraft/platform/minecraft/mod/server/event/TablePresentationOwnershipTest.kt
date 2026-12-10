@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeTickScheduler
@@ -788,7 +787,7 @@ class TablePresentationOwnershipTest {
         val lookup = FakePresentationMatchLookup()
 
         /** 只依待完成工作判斷忙碌的追蹤器。 */
-        val busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), lookup)
+        val busyTracker = TablePresentationBusyTracker(lookup, TableLocationRegistry()).apply { markSeeded() }
 
         /** 工作結算的通知。 */
         val settlementListeners = TablePresentationSettlementListeners()

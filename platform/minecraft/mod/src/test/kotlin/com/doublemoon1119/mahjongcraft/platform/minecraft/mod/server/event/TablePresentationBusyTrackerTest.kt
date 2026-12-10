@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -14,7 +13,7 @@ import kotlin.uuid.Uuid
 /**
  * 驗證牌桌呈現忙碌追蹤器的 lease 生命週期與桌間隔離。
  *
- * 測試使用不存在的牌桌位置，因此只會命中 pending lease 判斷，不需要啟動 Minecraft 世界。
+ * 測試沒有登記任何世界來源，因此只會命中 pending lease 判斷，不需要啟動 Minecraft 世界。
  */
 class TablePresentationBusyTrackerTest {
     /** 同一桌的任一 lease 尚未完成時，牌桌必須保持忙碌。 */
@@ -206,7 +205,7 @@ class TablePresentationBusyTrackerTest {
      *
      * @return 僅依待完成工作判斷忙碌狀態的測試追蹤器。
      */
-    private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), lookup)
+    private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(lookup, TableLocationRegistry()).apply { markSeeded() }
 
     /** 測試決定的各桌目前場次。每張桌子第一次用到時開始一場。 */
     private val lookup = FakePresentationMatchLookup()

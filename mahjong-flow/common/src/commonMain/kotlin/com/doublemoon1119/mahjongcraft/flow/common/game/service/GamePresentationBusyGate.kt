@@ -16,6 +16,18 @@ interface GamePresentationBusyGate {
     fun isBusy(gameId: Uuid): Boolean
 
     /**
+     * [gameId] 目前是否仍在呈現需要等待的內容，平台的預備只算屬於 [matchId] 的那些，例如寫入交易自己讀到的對局。
+     *
+     * - 會在權威狀態的交易內呼叫：只讀已發布的狀態，須快、不可掛起、不得丟錯，不得查詢權威狀態。
+     * - 預設與 [isBusy] 相同。
+     *
+     * @param gameId 場地。
+     * @param matchId 算預備的場次。
+     * @return 仍需要等待時為 true。
+     */
+    fun isBusyFor(gameId: Uuid, matchId: Uuid): Boolean = isBusy(gameId)
+
+    /**
      * [gameId] 除了 [reservation] 之外是否仍在呈現需要等待的內容。
      *
      * - 給持有 [reservation] 的寫入核對自己的寫入：只排除這一個預備，其他預備（包括同一場的另一個預備）、排入的呈現與動畫照算。

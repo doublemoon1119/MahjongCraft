@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
@@ -120,7 +119,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
             ownership = TablePresentationOwnership(
                 queue = TablePresentationQueue(tickScheduler = { _, _ -> DisposableHandle {} }, sessionState = NoSessionState),
                 matchLookup = matchLookup,
-                busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), matchLookup),
+                busyTracker = TablePresentationBusyTracker(matchLookup, TableLocationRegistry()).apply { markSeeded() },
                 holds = TablePresentationHolds(),
                 settlementListeners = TablePresentationSettlementListeners(),
             ),

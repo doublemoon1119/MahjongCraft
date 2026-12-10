@@ -12,6 +12,8 @@ import kotlin.uuid.Uuid
 class TrackerGamePresentationBusyGate(private val tracker: TablePresentationBusyTracker) : GamePresentationBusyGate {
     override fun isBusy(gameId: Uuid): Boolean = tracker.isBusy(gameId)
 
+    override fun isBusyFor(gameId: Uuid, matchId: Uuid): Boolean = tracker.isBusyFor(gameId, matchId)
+
     /** 只排除 [reservation] 背後的那張 lease；不是 [PendingLeaseReservation] 的預備沒有 lease，照 [isBusy]。 */
     override fun isBusyExcluding(gameId: Uuid, reservation: PresentationReservation): Boolean = tracker.isBusy(gameId, excluding = (reservation as? PendingLeaseReservation)?.lease)
 

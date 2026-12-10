@@ -78,9 +78,9 @@ class GameDecisionTimeoutServiceTest {
         gate.complete(Unit)
     }
 
-    /** 計時校正之後、認領之前才開始播放呈現時不認領：對局不進入強制自動操作，也不請求推進。 */
+    /** 呈現在認領交易寫入之前才開始播放時不認領：對局不進入強制自動操作，也不請求推進。 */
     @Test
-    fun `a presentation that starts after the reconcile keeps the decision`() = runTest {
+    fun `a presentation that starts right before the claim keeps the decision`() = runTest {
         val repository = FakeGameRepository()
         val clock = ManualClock()
         val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
@@ -95,7 +95,7 @@ class GameDecisionTimeoutServiceTest {
         repository.setGame(game)
         timers.reconcile(game.id)
         clock.now = 25_000.milliseconds
-        busyGate.setBusy(game.id, true)
+        repository.beforeWrite = { busyGate.setBusy(game.id, true) }
 
         val claimed = GameDecisionTimeoutService(timers, advances, busyGate).processExpiredDecisions(game.id)
 

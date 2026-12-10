@@ -279,12 +279,12 @@ class GameDecisionTimerManager(
      * - 決策已換掉或失去計時資格的逾時計時器不認領，留給下一次 [reconcile] 結算。
      * - 交易讀到的對局正在等待續打的和牌呈現，或計時器屬於已被取代的場次時，不認領，也不改變對局與計時器。
      * - 場地已沒有對局時移除已逾時的計時器，不交出任何認領。
-     * - 持有這個場地的鎖、開始認領交易之前 [canClaim] 回答 false（例如呈現剛開始或所有真人剛離線）時不認領，也不改變對局與計時器。
-     *   這個確認不在 store 的交易臨界區內執行，因為它可能查詢平台的世界狀態。
+     * - 交易內 [canClaim] 對交易讀到的對局回答 false（例如呈現剛開始或所有真人剛離線）時不認領，也不改變對局與計時器。
      * - 交易被採用（含採用後才取消或丟錯）時，先換上計時器，再把認領交給 [onClaimed]。
      *
      * @param gameId 場地。
-     * @param canClaim 開始認領交易前最後一次確認這個場地目前可以認領逾時。不可掛起、不得丟錯。
+     * @param canClaim 交易內最後一次確認交易讀到的對局目前可以認領逾時。在 store 的交易臨界區內呼叫，只能讀已發布的狀態：
+     *   須快、不可掛起、不得丟錯、不得查詢世界。
      * @param onClaimed 接收已採用的認領，只在認領不為空時呼叫。在持有這個場地的鎖時同步呼叫，須快、不可掛起、不得丟錯、
      *   不得重入本管理器。
      * @return 這一場交出的認領。
@@ -292,7 +292,7 @@ class GameDecisionTimerManager(
      */
     suspend fun claimTimedOutDecisions(
         gameId: Uuid,
-        canClaim: (Uuid) -> Boolean = { true },
+        canClaim: (Game) -> Boolean = { true },
         onClaimed: (gameId: Uuid, claimed: List<TimedOutPlayerDecision>) -> Unit,
     ): List<TimedOutPlayerDecision> {
         checkOutsideCommand()
@@ -301,7 +301,7 @@ class GameDecisionTimerManager(
             val claimed = mutableListOf<TimedOutPlayerDecision>()
             val timers = snapshot.timersOf(gameId)
             val timedOut = timers.filterValues { it.timer.statusAt(now).isTimedOut }
-            if (timedOut.isEmpty() || !canClaim(gameId)) return@locked claimed
+            if (timedOut.isEmpty()) return@locked claimed
             val deliver = { claims: List<TimedOutPlayerDecision> ->
                 if (claims.isNotEmpty()) {
                     claimed += claims
@@ -323,7 +323,7 @@ class GameDecisionTimerManager(
                 if (timedOut.values.any { it.decision.matchId != currentGame.matchId }) {
                     return@updateWithHandoff Planned(game = currentGame, result = emptyList(), index = null)
                 }
-                if (currentGame.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) {
+                if (currentGame.pendingTransition is PendingGameTransition.AwaitContinuationPresentation || !canClaim(currentGame)) {
                     return@updateWithHandoff Planned(game = currentGame, result = emptyList(), index = null)
                 }
                 val targets = authorityResolver.resolve(currentGame)

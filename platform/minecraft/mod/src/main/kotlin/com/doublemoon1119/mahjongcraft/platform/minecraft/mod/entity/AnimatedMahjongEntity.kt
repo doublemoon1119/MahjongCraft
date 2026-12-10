@@ -71,6 +71,7 @@ abstract class AnimatedMahjongEntity<C>(
         val normalizedQueue = AnimationQueueDriver.append(queue, steps)
         queue.clear()
         queue.addAll(normalizedQueue)
+        onAnimationQueueChanged()
     }
 
     /**
@@ -101,8 +102,15 @@ abstract class AnimatedMahjongEntity<C>(
         val remaining = AnimationQueueDriver.withoutStep(queue, step) ?: return false
         queue.clear()
         queue.addAll(remaining)
+        onAnimationQueueChanged()
         return true
     }
+
+    /**
+     * 伺服器端的佇列改變之後呼叫：排入或移除步驟，以及播放到佇列由有變空。從存檔讀入佇列時不呼叫，由子類別讀完整份資料後自己處理。
+     * 預設不做任何事。
+     */
+    protected open fun onAnimationQueueChanged() {}
 
     /** 套用 [AnimationStep.Custom] 攜帶的實體專屬瞬間動作。 */
     protected abstract fun applyCustomStep(step: C)
@@ -198,6 +206,7 @@ abstract class AnimatedMahjongEntity<C>(
      * [AnimationQueueDriver] KDoc。
      */
     private fun drainAnimationQueue() {
+        val wasAnimating = queue.isNotEmpty()
         val result = AnimationQueueDriver.tick(queue, activeStepEndGameTime, level().gameTime)
         result.appliedInstantSteps.forEach { step ->
             when (step) {
@@ -222,6 +231,7 @@ abstract class AnimatedMahjongEntity<C>(
         queue.clear()
         queue.addAll(result.remainingQueue)
         activeStepEndGameTime = result.activeStepEndGameTime
+        if (wasAnimating && queue.isEmpty()) onAnimationQueueChanged()
     }
 
     /** 播放尚未過期且可由目前 Minecraft registry 解析的動畫聲音。 */

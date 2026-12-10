@@ -161,6 +161,7 @@ class WorldRuntimeLifecycle(
         val presentationQueue = services.presentationQueue
         resources.registerFence("retire presentation queue") { presentationQueue.dispose(clearSession = false) }
         resources.registerCompensation("retire presentation queue") { presentationQueue.dispose(clearSession = false) }
+        resources.registerFence("close presentation busy registry") { services.presentationBusyTracker.close() }
         val runtime = WorldRuntime(server = server, services = services, resources = resources)
         onCreated(runtime)
         registerWorldEvents(runtime)
@@ -218,6 +219,7 @@ class WorldRuntimeLifecycle(
         services.winCelebrationEffects.registerEvents(worldEvents)
         services.tileCollisionService.registerEvents(worldEvents)
         services.loadedManagedEntities.registerEvents(worldEvents)
+        services.presentationBusySources.registerEvents(worldEvents)
         services.observerReplication.registerEvents(worldEvents)
         worldEvents.onServerStarted { server -> startWorld(runtime, server) }
         worldEvents.onServerStopping { stopWorld(runtime) }
@@ -264,6 +266,7 @@ class WorldRuntimeLifecycle(
         if (mahjongAvailable) services.tableSpaceObstruction.startSession(server)
         if (mahjongAvailable) services.gamePresentationPublisher.startTablePropSession()
         if (mahjongAvailable) services.loadedManagedEntities.startSession(server)
+        if (mahjongAvailable) services.presentationBusySources.startSession(server)
         services.serverHolder.set(server)
         services.playerIdentityStore.refresh()
         services.appScope.startSession()
@@ -402,6 +405,7 @@ class WorldRuntimeLifecycle(
         }
         // 前一組逾時也一定執行：退休佇列並清除呈現狀態，與發布已處置在同一個處置交易內。
         failures.attempt { presentationQueue.dispose(clearSession = true) }
+        failures.attempt { services.presentationBusyTracker.close() }
         failures.attempt {
             stopRunner.runReporting(
                 onWaitFailure = failures::add,

@@ -35,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -71,7 +70,7 @@ class MahjongAutoDrawServiceTest {
         playerPresence: PlayerPresence? = null,
         startsInitializing: Boolean = false,
     ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence, startsInitializing = startsInitializing) {
-        val busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store))
+        val busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() }
 
         val autoDrawService = MahjongAutoDrawService(gameFlowCoordinator = coordinator, busyTracker = busyTracker)
 
