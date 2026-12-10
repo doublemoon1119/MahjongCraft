@@ -36,7 +36,8 @@ import kotlin.uuid.Uuid
  *   - 公開入口 [abort]、[abortAfterFailure] 在交易內比對對局的值。
  *   - 流程內部的 [abortIfCurrent] 在交易內比對對局的版本，同值的後續寫入也不會被誤認為原本的狀態。
  * - 沒有被採用時，依 [AbortNotAdoptedReason] 的順序判定原因，連同原本的診斷交給 [GameFailureDiagnosticsReporter.onAbortNotAdopted]。
- * - 權威資料先完成轉移，再處理診斷、呈現與通知。
+ * - 權威資料先完成轉移，再處理診斷、呈現與通知。被移除的場次在交易採用時、仍持有場地寫入中交出（見 [RemovedMatchClear]），
+ *   比計時退休與診斷早；結果在收尾的原步驟位置重放。
  * - 提交後的收尾逐步執行，見 [CleanupSteps]。一步失敗或呼叫端被取消都不會跳過其餘收尾，也不改變已提交的結果。
  * - 管理診斷在其他收尾之前回報。
  * - 按場地進行的清理與通知只在場地沒有對局時執行，不清掉後來的新場次。
@@ -204,28 +205,33 @@ class AbortGameUseCase(
     ): Boolean {
         val gameId = basis.id
         val chain = progressionChainFor(gameId)
-        val adoption = store.updateVersioned { state, versions ->
-            val current = state.games[gameId]
-            val notAdopted = when {
-                current == null -> AbortNotAdoptedReason.REMOVED
-                !current.isSameRoundAs(basis) -> AbortNotAdoptedReason.REPLACED
-                current.isMatchOver -> AbortNotAdoptedReason.MATCH_OVER
-                // 開鏈的推進已結束、已斷或已知過期時，不能以鏈內較早核對過的依據中止。
-                chain != null && !chain.isIntact -> AbortNotAdoptedReason.SUPERSEDED
-                !isBasis(current, versions) -> AbortNotAdoptedReason.SUPERSEDED
-                else -> null
+        var clear: RemovedMatchClear? = null
+        val adoption = store.writeVenue(gameId) { proof ->
+            store.updateVersioned(held = proof) { state, versions ->
+                val current = state.games[gameId]
+                val notAdopted = when {
+                    current == null -> AbortNotAdoptedReason.REMOVED
+                    !current.isSameRoundAs(basis) -> AbortNotAdoptedReason.REPLACED
+                    current.isMatchOver -> AbortNotAdoptedReason.MATCH_OVER
+                    // 開鏈的推進已結束、已斷或已知過期時，不能以鏈內較早核對過的依據中止。
+                    chain != null && !chain.isIntact -> AbortNotAdoptedReason.SUPERSEDED
+                    !isBasis(current, versions) -> AbortNotAdoptedReason.SUPERSEDED
+                    else -> null
+                }
+                if (current == null || notAdopted != null) {
+                    return@updateVersioned AuthoritativeStateUpdate(state, AbortAdoption.NotAdopted(notAdopted ?: AbortNotAdoptedReason.REMOVED))
+                }
+                val restored = GameRoomRestoration.roomFor(current)
+                val removedMatchClear = RemovedMatchClear(presentation, gameId, current.matchId).also { clear = it }
+                AuthoritativeStateUpdate(
+                    state = state.copy(games = state.games - gameId, rooms = state.rooms + (gameId to restored)),
+                    result = AbortAdoption.Adopted(game = current, room = restored, origin = store.originInTransaction()),
+                    historyDraftsByVenueId = mapOf(
+                        pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
+                    ),
+                    afterReleased = removedMatchClear.afterReleased(),
+                )
             }
-            if (current == null || notAdopted != null) {
-                return@updateVersioned AuthoritativeStateUpdate(state, AbortAdoption.NotAdopted(notAdopted ?: AbortNotAdoptedReason.REMOVED))
-            }
-            val restored = GameRoomRestoration.roomFor(current)
-            AuthoritativeStateUpdate(
-                state = state.copy(games = state.games - gameId, rooms = state.rooms + (gameId to restored)),
-                result = AbortAdoption.Adopted(game = current, room = restored, origin = store.originInTransaction()),
-                historyDraftsByVenueId = mapOf(
-                    pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
-                ),
-            )
         }
         when (adoption) {
             is AbortAdoption.NotAdopted -> {
@@ -242,7 +248,7 @@ class AbortGameUseCase(
             }
 
             is AbortAdoption.Adopted -> {
-                cleanUpAdopted(adoption = adoption, reasonId = reasonId, diagnostic = diagnostic)
+                cleanUpAdopted(adoption = adoption, clear = checkNotNull(clear), reasonId = reasonId, diagnostic = diagnostic)
                 return true
             }
         }
@@ -297,14 +303,20 @@ class AbortGameUseCase(
     }
 
     /**
-     * 完成已提交中止的收尾，依序：診斷、和牌暫存丟棄、計時退休、交出被移除的場次、中止通知。
+     * 完成已提交中止的收尾，依序：診斷、和牌暫存丟棄、計時退休、重放清桌的結果、中止通知。
      * 通知不等清理執行，與桌面沒有依賴。
      *
      * @param adoption 已提交的中止。
+     * @param clear 交易採用時已執行的清桌，在原本的步驟位置重放結果。
      * @param reasonId 終止原因識別碼。
      * @param diagnostic 產生管理診斷。
      */
-    private suspend fun cleanUpAdopted(adoption: AbortAdoption.Adopted, reasonId: String, diagnostic: (CleanupStepRunner) -> String) {
+    private suspend fun cleanUpAdopted(
+        adoption: AbortAdoption.Adopted,
+        clear: RemovedMatchClear,
+        reasonId: String,
+        diagnostic: (CleanupStepRunner) -> String,
+    ) {
         val game = adoption.game
         val gameId = game.id
         val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
@@ -321,12 +333,7 @@ class AbortGameUseCase(
         }
         steps.step("discard-win-handoff") { winHandoff.discard(gameId, game.matchId) }
         steps.step("retire-decisions") { availability.retireRemovedMatch(gameId, game.matchId) }
-        GameRoomRestoration.clearPresentation(
-            venueId = gameId,
-            matchId = game.matchId,
-            presentation = presentation,
-            steps = steps,
-        )
+        clear.replay(steps)
         steps.step("abort-effects") {
             effects.apply(
                 game = game,

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RemovedMatchClear
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -102,51 +103,55 @@ class OrphanedTableCleanupService(
         val notification = removalNotifier.capture(tableId)
         if (notification != null && notification.ticket.entry !== entry) return OrphanedTableCleanupResult.STALE_REQUEST
 
-        val decision = store.update { state ->
-            if (locations.get(tableId) !== entry || (notification != null && !removalNotifier.isCurrent(notification))) {
-                return@update AuthoritativeStateUpdate(state, CleanupDecision.stale())
-            }
-            val room = state.rooms[tableId]
-            val game = state.games[tableId]
-            when {
-                room == null && game == null -> AuthoritativeStateUpdate(state, CleanupDecision.removeLocation())
-                policy == OrphanedTablePolicy.KEEP_AND_WARN ->
-                    AuthoritativeStateUpdate(state, CleanupDecision.retain())
-                game != null && policy == OrphanedTablePolicy.REMOVE_WAITING_ROOM ->
-                    AuthoritativeStateUpdate(state, CleanupDecision.retain())
-                room != null -> AuthoritativeStateUpdate(
-                    state = state.copy(rooms = state.rooms - tableId),
-                    result = CleanupDecision.removeRoom(playerIds = room.playerIds.toSet(), humanPlayerIds = room.humanPlayerIds.toSet()),
-                )
-                else -> {
-                    val removedGame = checkNotNull(game)
-                    AuthoritativeStateUpdate(
-                        state = state.copy(games = state.games - tableId),
-                        result = CleanupDecision.removeGame(
-                            playerIds = removedGame.tableState.players.map { it.id }.toSet(),
-                            humanPlayerIds = removedGame.humanPlayerIds,
-                            removedMatchId = removedGame.matchId,
-                        ),
-                        historyDraftsByVenueId = if (removedGame.isMatchOver) {
-                            emptyMap()
-                        } else {
-                            mapOf(
-                                pair = tableId to listOf(
-                                    element = HistoryEventDraft(
-                                        actorPlayerId = null,
-                                        fact = HistoryFact.MatchAborted(abortReasonId),
-                                    ),
-                                ),
-                            )
-                        },
+        var clear: RemovedMatchClear? = null
+        val decision = store.writeVenue(tableId) { proof ->
+            store.update(held = proof) { state ->
+                if (locations.get(tableId) !== entry || (notification != null && !removalNotifier.isCurrent(notification))) {
+                    return@update AuthoritativeStateUpdate(state, CleanupDecision.stale())
+                }
+                val room = state.rooms[tableId]
+                val game = state.games[tableId]
+                when {
+                    room == null && game == null -> AuthoritativeStateUpdate(state, CleanupDecision.removeLocation())
+                    policy == OrphanedTablePolicy.KEEP_AND_WARN ->
+                        AuthoritativeStateUpdate(state, CleanupDecision.retain())
+                    game != null && policy == OrphanedTablePolicy.REMOVE_WAITING_ROOM ->
+                        AuthoritativeStateUpdate(state, CleanupDecision.retain())
+                    room != null -> AuthoritativeStateUpdate(
+                        state = state.copy(rooms = state.rooms - tableId),
+                        result = CleanupDecision.removeRoom(playerIds = room.playerIds.toSet(), humanPlayerIds = room.humanPlayerIds.toSet()),
                     )
+                    else -> {
+                        val removedGame = checkNotNull(game)
+                        val removedMatchClear = RemovedMatchClear(presentation, tableId, removedGame.matchId).also { clear = it }
+                        AuthoritativeStateUpdate(
+                            state = state.copy(games = state.games - tableId),
+                            afterReleased = removedMatchClear.afterReleased(),
+                            result = CleanupDecision.removeGame(
+                                playerIds = removedGame.tableState.players.map { it.id }.toSet(),
+                                humanPlayerIds = removedGame.humanPlayerIds,
+                            ),
+                            historyDraftsByVenueId = if (removedGame.isMatchOver) {
+                                emptyMap()
+                            } else {
+                                mapOf(
+                                    pair = tableId to listOf(
+                                        element = HistoryEventDraft(
+                                            actorPlayerId = null,
+                                            fact = HistoryFact.MatchAborted(abortReasonId),
+                                        ),
+                                    ),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
 
         if (decision.result == OrphanedTableCleanupResult.STALE_REQUEST) return decision.result
-        // 對局已在交易中移除：之後的步驟即使發現請求過期，被移除的那一場也恰好交出一次。
-        decision.removedMatchId?.let { matchId -> presentation.clearRemovedMatch(tableId, matchId) }
+        // 對局已在交易中移除，被移除的那一場已在持有場地寫入中恰好交出一次；清桌失敗時在這裡丟出，不做之後的位置與移除處理。
+        clear?.rethrow()
         if (decision.result == OrphanedTableCleanupResult.RETAINED) {
             logger.info(
                 "Retained orphaned Mahjong table state {} at {} because policy is {}",
@@ -201,13 +206,11 @@ class OrphanedTableCleanupService(
      * @property result 對外回報的清理結果。
      * @property playerIds 需要釋放 membership 的玩家。
      * @property humanPlayerIds 交易移除的房間或對局中的真人，也是移除通知的額外收件者。
-     * @property removedMatchId 交易移除的對局的場次。沒有移除對局時為 null。
      */
     private data class CleanupDecision(
         val result: OrphanedTableCleanupResult,
         val playerIds: Set<Uuid>,
         val humanPlayerIds: Set<Uuid>,
-        val removedMatchId: Uuid? = null,
     ) {
         /** 建立固定清理決策。 */
         companion object {
@@ -237,13 +240,11 @@ class OrphanedTableCleanupService(
              *
              * @param playerIds 需釋放 membership 的玩家 UUID。
              * @param humanPlayerIds 對局中的真人。
-             * @param removedMatchId 被移除的場次。
              */
-            fun removeGame(playerIds: Set<Uuid>, humanPlayerIds: Set<Uuid>, removedMatchId: Uuid): CleanupDecision = CleanupDecision(
+            fun removeGame(playerIds: Set<Uuid>, humanPlayerIds: Set<Uuid>): CleanupDecision = CleanupDecision(
                 result = OrphanedTableCleanupResult.REMOVED_GAME,
                 playerIds = playerIds,
                 humanPlayerIds = humanPlayerIds,
-                removedMatchId = removedMatchId,
             )
         }
     }

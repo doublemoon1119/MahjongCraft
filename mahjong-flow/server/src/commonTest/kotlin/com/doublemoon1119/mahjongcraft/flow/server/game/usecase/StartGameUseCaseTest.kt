@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
@@ -42,6 +44,10 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleM
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -92,15 +98,17 @@ class StartGameUseCaseTest {
      * @param historyRecordingEnabled 是否記錄本次開局的歷史事實。
      * @param resolverRegistry 規則提供的局前選擇流程。
      * @param componentRegistry 開局使用的組件定義。
+     * @param seatFailure 排入入座呈現時丟出的失敗。null 時照常排入。
      */
     private class Fixtures(
         val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
         historyRecordingEnabled: Boolean = false,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         componentRegistry: ComponentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        seatFailure: Throwable? = null,
     ) {
         /** 同時保存測試房間與對局的權威狀態。 */
-        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, enforcesVenueWriteProofs = true)
 
         /** 測試用房間資料倉庫。 */
         val roomRepo = RoomRepositoryImpl(store)
@@ -119,7 +127,12 @@ class StartGameUseCaseTest {
             authoritativeStateStore = store,
             moduleRegistry = moduleRegistry,
             handSortPreferenceStore = handSortPreferenceStore,
-            presentationPublisher = presentationPublisher,
+            presentationPublisher = object : GamePresentationPublisher by presentationPublisher {
+                override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) {
+                    seatFailure?.let { throw it }
+                    presentationPublisher.publishGameStarted(gameId, matchId, openingGeneration, roundSerial, seatedPlayerIds)
+                }
+            },
             componentRegistry = componentRegistry,
             resolverRegistry = resolverRegistry,
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -160,6 +173,44 @@ class StartGameUseCaseTest {
         assertNull(fixtures.gameRepo.getGame(roomId))
         assertNull(fixtures.presentationPublisher.getPublishedWallStructureContext(roomId))
         assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+    }
+
+    /** 要求立即提交時，權威狀態忙碌就立即拒絕開局，不等待、不寫入，房間維持原狀。 */
+    @Test
+    fun `an immediate start refuses a busy store without waiting`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) {
+            fixtures.store.update { state ->
+                release.await()
+                AuthoritativeStateUpdate(state, Unit)
+            }
+        }
+        try {
+            val starting = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+
+            assertTrue(starting.isCompleted, "An immediate start must not wait for the authoritative lock")
+            assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), starting.await())
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+    }
+
+    /** 排入入座呈現時丟出一般失敗：開局已提交並回報成功，失敗只交給權威狀態的回報。 */
+    @Test
+    fun `an ordinary opening publish failure keeps the committed start`() = runTest {
+        val fixtures = Fixtures(seatFailure = IllegalStateException("seat publish failed"))
+        fixtures.roomRepo.setRoom(readyRoom())
+
+        assertEquals(Outcome.Success(roomId), fixtures.useCase(roomId, hostId))
+
+        assertNotNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(fixtures.roomRepo.getRoom(roomId))
     }
 
     /** 規則不砌實體牌牆時不查詢開局就公開的牌牆牌，開局照常。 */

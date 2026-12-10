@@ -35,7 +35,7 @@ class ExternalRoomAdmissionTest {
     /** 忙碌時立即拒絕外部入房，交易結束後不會遲到地提交舊預檢。 */
     @Test
     fun `external admission refuses a busy store without waiting or publishing`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val rooms = RoomRepositoryImpl(store)
         val room = room()
         rooms.setRoom(room)
@@ -65,7 +65,7 @@ class ExternalRoomAdmissionTest {
     /** 同一來源跨房間與換成員編號仍只能加入一次。 */
     @Test
     fun `same external identity cannot join another room with a new player id`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val rooms = RoomRepositoryImpl(store)
         val join = JoinExternalRoomParticipantUseCase(store, strategies)
         val first = room()
@@ -84,7 +84,7 @@ class ExternalRoomAdmissionTest {
     /** 解散重建或被踢後更換成員編號都不會越過權威檢查。 */
     @Test
     fun `stale room and excluded source refuse admission without partial member`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val rooms = RoomRepositoryImpl(store)
         val join = JoinExternalRoomParticipantUseCase(store, strategies)
         val before = room()

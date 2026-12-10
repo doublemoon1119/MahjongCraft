@@ -14,14 +14,15 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplaced
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChainBrokenException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +30,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
 /** 驗證正常終局回房的收尾隔離與提交後錯誤的傳遞順序。 */
@@ -51,6 +53,36 @@ class ReturnToRoomUseCaseTest {
         assertNull(fixtures.store.getGame(game.id))
     }
 
+    /** 清桌丟出取消而呼叫端沒有被取消時，與一般失敗一樣只回報這一步，回房照常成功。 */
+    @Test
+    fun `a cancelled table clear is reported as that step`() = runTest {
+        val clearCancellation = CancellationException("clear cancelled")
+        val fixtures = Fixtures(clearFailure = clearCancellation)
+        val game = fixtures.openFinishedGame()
+
+        assertIs<Outcome.Success<*>>(fixtures.useCase(game.id))
+
+        assertEquals(
+            expected = listOf(RecordingGameFailureDiagnosticsReporter.CleanupFailure(game.id, "clear-removed-match", null, clearCancellation)),
+            actual = fixtures.diagnostics.cleanupFailures,
+        )
+        assertNotNull(fixtures.store.getRoom(game.id))
+    }
+
+    /** 清桌丟出嚴重錯誤時，回房已提交，錯誤在收尾結束後丟出，不回報為可隔離的失敗。 */
+    @Test
+    fun `a fatal table clear is thrown after the return is committed`() = runTest {
+        val clearFatal = ReturnFatalError()
+        val fixtures = Fixtures(clearFailure = clearFatal)
+        val game = fixtures.openFinishedGame()
+
+        assertSame(clearFatal, assertFailsWith<ReturnFatalError> { fixtures.useCase(game.id) })
+
+        assertEquals(emptyList(), fixtures.diagnostics.cleanupFailures)
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertNull(fixtures.store.getGame(game.id))
+    }
+
     /** 回房的提交通知丟出嚴重錯誤時，清桌照常完成，錯誤在收尾後才丟出。 */
     @Test
     fun `a fatal commit notification is rethrown after the room is published`() = runTest {
@@ -69,20 +101,18 @@ class ReturnToRoomUseCaseTest {
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
-    /** 回房恰好交出一次被移除的場次。之後房間被修改或已開新場時，清除步驟仍只交出指定的那一場。 */
+    /** 回房在交易採用時恰好交出一次被移除的場次；之後房間被修改或已開新場都不再交出。 */
     @Test
-    fun `the removed match is handed over regardless of later edits or a new match`() = runTest {
+    fun `the removed match is handed over once when the return is adopted`() = runTest {
         val fixtures = Fixtures()
         val game = fixtures.openFinishedGame()
         assertIs<Outcome.Success<*>>(fixtures.useCase(game.id))
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
-        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
+        fixtures.store.updateVenue(game.id) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
         val next = game.copy(matchId = Uuid.random(), isMatchOver = false)
-        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - game.id, games = state.games + (game.id to next)), Unit) }
+        fixtures.store.updateVenue(game.id) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - game.id, games = state.games + (game.id to next)), Unit) }
 
-        fixtures.clearTable(game.id, game.matchId)
-
-        assertEquals(listOf(game.matchId, game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
         assertEquals(next, fixtures.store.getGame(game.id))
     }
 
@@ -126,7 +156,7 @@ class ReturnToRoomUseCaseTest {
         assertEquals(game, fixtures.store.getGame(game.id))
 
         val scheduled = game.copy(pendingTransition = PendingGameTransition.ReturnToRoom)
-        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to scheduled)), Unit) }
+        fixtures.store.updateVenue(game.id) { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to scheduled)), Unit) }
         assertIs<Outcome.Success<*>>(fixtures.useCase(game.id, pendingOnly = true))
         assertNull(fixtures.store.getGame(game.id))
     }
@@ -140,7 +170,7 @@ class ReturnToRoomUseCaseTest {
      * @param clearFailure 清桌時丟出的失敗。null 時照常清桌。
      */
     private class Fixtures(clearFailure: Throwable? = null) {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val presentation = FakeGamePresentationPublisher()
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val useCase = ReturnToRoomUseCase(
@@ -150,18 +180,6 @@ class ReturnToRoomUseCaseTest {
             failurePolicy = ExtensionFailurePolicy.Default,
         )
 
-        /**
-         * 以回房收尾的清除步驟清除 [venueId] 上 [matchId] 這一場的呈現。
-         *
-         * @param venueId 場地。
-         * @param matchId 被移除的場次。
-         */
-        suspend fun clearTable(venueId: Uuid, matchId: Uuid) {
-            val steps = CleanupStepRunner.create(venueId = venueId, reporter = diagnostics, failurePolicy = ExtensionFailurePolicy.Default)
-            GameRoomRestoration.clearPresentation(venueId = venueId, matchId = matchId, presentation = presentation, steps = steps)
-            steps.finish()
-        }
-
         /** 建立一場已結束、等待回房的對局。 */
         suspend fun openFinishedGame(): Game {
             val game = Game(
@@ -169,7 +187,7 @@ class ReturnToRoomUseCaseTest {
                 flowConfig = GameFlowConfig(),
                 isMatchOver = true,
             )
-            return store.update { state ->
+            return store.updateVenue(game.id) { state ->
                 AuthoritativeStateUpdate(
                     state = state.copy(games = state.games + (game.id to game)),
                     result = game,
@@ -193,7 +211,7 @@ class ReturnToRoomUseCaseTest {
  * @property delegate 實際記錄呈現的出口。
  * @property failure 清桌時丟出的失敗。null 時照 [delegate] 清桌。
  */
-private class FailingClearPresentation(
+internal class FailingClearPresentation(
     private val delegate: GamePresentationPublisher,
     private val failure: Throwable?,
 ) : GamePresentationPublisher by delegate {

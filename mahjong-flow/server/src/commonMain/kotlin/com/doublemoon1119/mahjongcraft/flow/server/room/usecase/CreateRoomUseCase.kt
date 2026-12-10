@@ -45,26 +45,28 @@ class CreateRoomUseCase(
             keepClaim = { authoritativeStateStore.state.value.publishedVenue(roomId).isParticipant(hostId) },
         ) {
             // 在同一筆 store 交易中檢查 Room／Game 並建立 Room，避免巢狀 repository 鎖與競態條件。
-            authoritativeStateStore.update { state ->
-                when {
-                    state.rooms[roomId] != null ->
-                        AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomAlreadyExists(roomId)))
-                    state.games[roomId] != null ->
-                        AuthoritativeStateUpdate(state, Outcome.Error(RoomError.GameAlreadyInProgress(roomId)))
-                    else -> {
-                        // 房主不參與準備集合；AI 房主只保存策略，與其餘 AI 的準備狀態分開。
-                        val newRoom = Room(
-                            id = roomId,
-                            hostId = hostId,
-                            gameConfig = gameConfig,
-                            playerIds = listOf(hostId),
-                            readyPlayerIds = emptyList(),
-                            aiPlayerStrategyKeys = if (hostAiStrategyKey == null) emptyMap() else mapOf(hostId to hostAiStrategyKey),
-                        )
-                        AuthoritativeStateUpdate(
-                            state = state.copy(rooms = state.rooms + (roomId to newRoom)),
-                            result = Outcome.Success(newRoom),
-                        )
+            authoritativeStateStore.writeVenue(roomId) { proof ->
+                authoritativeStateStore.update(held = proof) { state ->
+                    when {
+                        state.rooms[roomId] != null ->
+                            AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomAlreadyExists(roomId)))
+                        state.games[roomId] != null ->
+                            AuthoritativeStateUpdate(state, Outcome.Error(RoomError.GameAlreadyInProgress(roomId)))
+                        else -> {
+                            // 房主不參與準備集合；AI 房主只保存策略，與其餘 AI 的準備狀態分開。
+                            val newRoom = Room(
+                                id = roomId,
+                                hostId = hostId,
+                                gameConfig = gameConfig,
+                                playerIds = listOf(hostId),
+                                readyPlayerIds = emptyList(),
+                                aiPlayerStrategyKeys = if (hostAiStrategyKey == null) emptyMap() else mapOf(hostId to hostAiStrategyKey),
+                            )
+                            AuthoritativeStateUpdate(
+                                state = state.copy(rooms = state.rooms + (roomId to newRoom)),
+                                result = Outcome.Success(newRoom),
+                            )
+                        }
                     }
                 }
             }

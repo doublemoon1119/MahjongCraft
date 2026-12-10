@@ -63,6 +63,39 @@ class AuthoritativeStateStore(
     /** 這個執行階段取得場地寫入的入口。寫入對局或房間的流程都經它取得證明。 */
     internal val venueWrites: VenueWriteAccess = VenueWriteAccess(writeLease)
 
+    /**
+     * 持有 [venueId] 的寫入執行 [block]，直接寫入對局或房間的流程用它取得證明，交給 [update] 的 `held`。
+     *
+     * - 區塊只包條件讀取、交易與同步排入；交易之後的清理、通知與會再寫入的處理在返回之後進行。
+     * - 證明只在 [block] 的協程中、執行期間可用；目前協程已持有 [venueId] 時立即失敗。
+     *
+     * @param T 結果型別。
+     * @param venueId 要寫入的場地。
+     * @param block 持有寫入時執行的動作。
+     * @return [block] 的結果。
+     */
+    suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T = venueWrites.write(venueId, block)
+
+    /**
+     * 同 [writeVenue]；[immediate] 為 true 時不等待：場地正被持有或已有登記的等待者時立即拒絕，不執行 [block]。
+     *
+     * @param T 結果型別。
+     * @param venueId 要寫入的場地。
+     * @param immediate 是否只允許立即取得。
+     * @param block 持有寫入時執行的動作。
+     * @return [block] 的結果。
+     * @throws AuthoritativeStateBusyException [immediate] 為 true 且場地忙碌時。
+     * @throws VenueWriteSequenceClosedException 寫入入口已關閉時。
+     */
+    internal suspend fun <T> writeVenueFor(venueId: Uuid, immediate: Boolean, block: suspend (VenueWriteProof) -> T): T {
+        if (!immediate) return venueWrites.write(venueId, block)
+        return when (val attempt = venueWrites.tryWrite(venueId, block)) {
+            is ImmediateVenueWrite.Acquired -> attempt.value
+            ImmediateVenueWrite.Contended -> throw AuthoritativeStateBusyException()
+            ImmediateVenueWrite.Closed -> throw VenueWriteSequenceClosedException()
+        }
+    }
+
     init {
         require(maxPendingHistoryEvents >= 0) { "Pending history capacity must not be negative" }
     }
@@ -935,6 +968,7 @@ class AuthoritativeStateStore(
      *
      * @param T 交易回傳結果的型別。
      * @param waitForLock 是否等待其他交易。false 時忙碌即拒絕，避免沿用等待前的外部預檢。
+     * @param held 呼叫端持有的場地寫入證明，[block] 沒有帶證明時附在交易上，見 [writeVenue]。
      * @param block 在交易鎖內根據目前狀態產生新狀態、事實與結果。
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
@@ -944,19 +978,22 @@ class AuthoritativeStateStore(
      */
     suspend fun <T> update(
         waitForLock: Boolean = true,
+        held: VenueWriteProof? = null,
         block: suspend (AuthoritativeStateSnapshot) -> AuthoritativeStateUpdate<T>,
-    ): T = updateVersioned(waitForLock) { state, _ -> block(state) }
+    ): T = updateVersioned(waitForLock, held) { state, _ -> block(state) }
 
     /**
      * 同 [update]，另外讓 [block] 取得交易前各場地的對局版本，與讀到的狀態出自同一把鎖。
      *
      * @param T 交易回傳結果的型別。
      * @param waitForLock 同 [update]。
+     * @param held 同 [update]。
      * @param block 在交易鎖內根據目前狀態與其版本產生新狀態、事實與結果。版本查詢只在 [block] 執行期間有效。
      * @return [block] 產生的交易結果。
      */
     internal suspend fun <T> updateVersioned(
         waitForLock: Boolean = true,
+        held: VenueWriteProof? = null,
         block: suspend (AuthoritativeStateSnapshot, TransactionVersions) -> AuthoritativeStateUpdate<T>,
     ): T = withCommitFailures { failures ->
         var notification: CommittedFactsNotification? = null
@@ -968,7 +1005,10 @@ class AuthoritativeStateStore(
                 if (!isAvailable) throw AuthoritativeStateUnavailableException()
                 // 對局身分在牌譜、發布與提交通知之前指定，三者看到同一份已指定的對局。
                 val proposed = block(currentState, TransactionVersions(::versionOf))
-                val update = proposed.copy(state = assignGameIdentities(previous = currentState, next = proposed.state))
+                val update = proposed.copy(
+                    state = assignGameIdentities(previous = currentState, next = proposed.state),
+                    writeProof = proposed.writeProof ?: held,
+                )
                 checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
                 if (enforcesVenueWriteProofs) checkWriteProof(update, previous = currentState)
                 var recording = restoreDecisions(update.state)
