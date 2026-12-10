@@ -11,6 +11,8 @@ import kotlin.uuid.Uuid
  * - [release] 放行一場的工作，包含之後才到達的。其他場次的工作繼續停著。
  * - [open] 放行場地上所有工作，之後的工作不再停下。
  * - 沒有關上的場地不受影響。
+ * - 放行時在 monitor 內只選出並移除要放行的工作，離開 monitor 之後才送出放行訊號：被放行的工作可能在同一執行緒上
+ *   直接接續，不能在 monitor 內執行。
  */
 internal class DebugTablePresentationGate : TablePresentationHold {
     /** 各個關上的場地。 */
@@ -50,14 +52,13 @@ internal class DebugTablePresentationGate : TablePresentationHold {
      * @param venueId 場地。
      * @param matchId 要放行的場次。
      */
-    @Synchronized
     fun release(venueId: Uuid, matchId: Uuid) {
-        val gate = gates[venueId] ?: return
-        gate.released += matchId
-        gate.waiting.filter { it.presentation.matchId == matchId }.forEach { waiter ->
-            gate.waiting -= waiter
-            waiter.signal.complete(Unit)
+        val released = synchronized(this) {
+            val gate = gates[venueId] ?: return
+            gate.released += matchId
+            gate.waiting.filter { it.presentation.matchId == matchId }.also { gate.waiting -= it.toSet() }
         }
+        released.forEach { it.signal.complete(Unit) }
     }
 
     /**
@@ -65,9 +66,9 @@ internal class DebugTablePresentationGate : TablePresentationHold {
      *
      * @param venueId 場地。
      */
-    @Synchronized
     fun open(venueId: Uuid) {
-        gates.remove(venueId)?.waiting?.forEach { it.signal.complete(Unit) }
+        val released = synchronized(this) { gates.remove(venueId)?.waiting?.toList().orEmpty() }
+        released.forEach { it.signal.complete(Unit) }
     }
 
     override suspend fun await(venueId: Uuid, matchId: Uuid, operation: String) {

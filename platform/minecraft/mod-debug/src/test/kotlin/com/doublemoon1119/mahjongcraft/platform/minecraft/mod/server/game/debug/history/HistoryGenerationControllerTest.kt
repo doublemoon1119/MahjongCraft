@@ -23,15 +23,21 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleM
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -121,6 +127,63 @@ class HistoryGenerationControllerTest {
             scope.cancel()
             writer.detach()
             assertEquals(null, controller.snapshot())
+        }
+    }
+
+    /**
+     * 換 session 後的開始要求在鎖外等前一個 session 的批次結束（包括取消後的收尾）：等待期間，帶舊 session 的要求立即被拒絕，
+     * 不排在等待後面；同一 session 的第二個要求也等收尾完；之後只有一個開始，另一個回報 busy。
+     */
+    @Test
+    fun `waiting for the previous session's batch does not hold the start lock`() = runBlocking {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = true, includeAiMatches = true)))
+        val writer = writer(store, config)
+        val firstPath = createTempDirectory("history-controller-stale-").resolve("history.sqlite")
+        val secondPath = createTempDirectory("history-controller-fresh-").resolve("history.sqlite")
+        writer.attach(firstPath)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val scope = TestAppScope()
+        val controller = HistoryGenerationController(
+            writer = writer,
+            runtimeFactory = HistoryGenerationRuntimeFactory {
+                if (!entered.isCompleted) {
+                    entered.complete(Unit)
+                    // 舊批次被取消時仍要等放行才結束，模擬收尾很慢的舊批次。
+                    withContext(NonCancellable) { release.await() }
+                }
+                awaitCancellation()
+            },
+            fixtureRuntimeFactory = HistoryFixtureRuntimeFactory { error("runtime must not be created") },
+            store = store,
+            configState = config,
+            scope = scope,
+            dispatchers = TestDispatchers,
+        )
+        try {
+            val staleSession = checkNotNull(writer.currentSessionId)
+            assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
+            withTimeout(5.seconds) { entered.await() }
+            writer.detach()
+            writer.attach(secondPath)
+            // 立即執行到它開始等前一個 session 的批次為止。
+            val freshStart = async(start = CoroutineStart.UNDISPATCHED) { controller.start("mahjongcraft:riichi/history_scenario/east", 1) }
+
+            // 舊批次已取消、還在收尾；同一 session 的第二個開始要求也要等它收尾完，不能先發布。
+            val secondStart = async(start = CoroutineStart.UNDISPATCHED) { controller.start("mahjongcraft:riichi/history_scenario/east", 1) }
+            val staleStart = withTimeout(5.seconds) { controller.start("mahjongcraft:riichi/history_scenario/east", 1, expectedSessionId = staleSession) }
+
+            assertEquals(HistoryGenerationStartResult.SessionUnavailable, staleStart)
+            assertFalse(freshStart.isCompleted, "The fresh start still waits for the previous batch")
+            assertFalse(secondStart.isCompleted, "The second start still waits for the previous batch's cleanup")
+            release.complete(Unit)
+            val results = withTimeout(30.seconds) { listOf(freshStart.await(), secondStart.await()) }
+            assertEquals(setOf(HistoryGenerationStartResult.Started, HistoryGenerationStartResult.Busy), results.toSet())
+        } finally {
+            release.complete(Unit)
+            scope.cancel()
+            writer.detach()
         }
     }
 

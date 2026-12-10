@@ -36,16 +36,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTimeSeriesRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingAccumulator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import net.minecraft.server.MinecraftServer
 import java.io.IOException
 import java.time.LocalDateTime
@@ -142,14 +142,21 @@ class StressTestController(
     @Volatile private var run: StressRun? = null
 
     /** 最近一次已停止的報告。 */
-    private var lastReport: StressTestReport? = null
+    @Volatile private var lastReport: StressTestReport? = null
 
     /**
-     * 讓開始、停止、清除、安全閥觸發的停止與關服時的停止依序執行：檢查、等待資料庫關閉、發布新環境與寫入報告不交錯。
+     * 進行中的開始、停止或清除。結束時完成。同一時間只有一項，由 [transitionLock] 保護。
      *
-     * 關服時關閉資料環境不取這把鎖，改由資料庫只做一次、不需要伺服器執行緒的關閉決定，與進行中的清除得到同一個結果。
+     * - 開始與清除等前一項結束後才保留；等待在 monitor 外。
+     * - 停止不等：執行中的那一輪存在時一定沒有進行中的轉換（開始在同一個 monitor 區段發布那一輪並結束保留）。
+     * - 等待資料庫關閉或開啟、刪除檔案、移除桌與關閉時間序列檔都在保留期間、monitor 外進行。
+     *
+     * 關服時關閉資料環境不取保留，改由資料庫只做一次、不需要伺服器執行緒的關閉決定，與進行中的清除得到同一個結果。
      */
-    private val operations = Mutex()
+    private var transition: CompletableDeferred<Unit>? = null
+
+    /** 保護 [transition] 與 [run] 的發布，只做核對與發布，不等待。 */
+    private val transitionLock = Any()
 
     /** 本 tick 開始的時刻。 */
     private var tickStart = TimeSource.Monotonic.markNow()
@@ -179,11 +186,70 @@ class StressTestController(
     }
 
     /**
-     * 關服時停止執行中的測試，之後不再開始新的一輪。等進行中的開始、停止或清除結束後才停止，在途的開始不會在之後發布新的一輪。
+     * 關服時停止執行中的測試，之後不再開始新的一輪：先停止已發布的那一輪，再等進行中的開始、停止或清除結束。
+     *
+     * 在途的開始與這裡在同一個 monitor 比較誰先：
+     * - 開始先發布時，這裡接著取下那一輪並停止它。
+     * - 這裡先設下旗標並取下時，開始看到旗標就不發布，在保留結束前收掉它開啟的資源；這裡等到那時才返回。
      */
     suspend fun stopForShutdown() {
         shuttingDown = true
-        operations.withLock { stopRun(StressStopReason.SERVER_STOPPING) }
+        stopRun(StressStopReason.SERVER_STOPPING)
+        // 進行中的開始在發布前看到關服旗標，不發布並自己收掉；等它結束。
+        while (true) {
+            val pending = synchronized(transitionLock) { transition } ?: return
+            pending.await()
+        }
+    }
+
+    /**
+     * 等前一項開始、停止或清除結束後保留轉換。等待在 monitor 外。有執行中的那一輪時不保留。
+     *
+     * @return 這次的保留，結束時交給 [finishTransition]。有執行中的那一輪時為 null。
+     */
+    private suspend fun reserveTransition(): CompletableDeferred<Unit>? {
+        while (true) {
+            val pending = synchronized(transitionLock) {
+                if (run != null) return null
+                transition ?: return CompletableDeferred<Unit>().also { transition = it }
+            }
+            pending.await()
+        }
+    }
+
+    /**
+     * 結束 [reserved] 這次保留。已經結束時再呼叫沒有作用。
+     *
+     * @param reserved 要結束的保留。
+     */
+    private fun finishTransition(reserved: CompletableDeferred<Unit>) {
+        synchronized(transitionLock) {
+            if (transition === reserved) transition = null
+        }
+        reserved.complete(Unit)
+    }
+
+    /**
+     * 發布開始的那一輪並在同一個 monitor 區段結束 [reserved]：之後看到執行中的那一輪時，一定沒有進行中的轉換。
+     *
+     * 關服旗標在這裡重新核對：關服的停止若先取下執行中的那一輪，這裡一定看到旗標。這時不發布、保留不結束，
+     * 由開始收掉資源之後才結束保留，讓關服等到收尾完成。
+     *
+     * @param reserved 這次開始的保留。
+     * @param opened 這一輪的資料環境。
+     * @param started 這一輪。
+     * @return 已發布時為 true。
+     */
+    private fun publishRun(reserved: CompletableDeferred<Unit>, opened: StressTestEnvironment, started: StressRun): Boolean {
+        synchronized(transitionLock) {
+            if (shuttingDown || transition !== reserved) return false
+            environment = opened
+            lastReport = null
+            run = started
+            transition = null
+        }
+        reserved.complete(Unit)
+        return true
     }
 
     /**
@@ -214,27 +280,36 @@ class StressTestController(
         mode: StressTestMode,
         options: StressRunOptions,
         starterId: Uuid?,
-    ): StressTestStartResult = operations.withLock { startLocked(server, scenarioId, mode, options, starterId) }
+    ): StressTestStartResult {
+        if (abandoned || shuttingDown) return StressTestStartResult.StorageUnavailable
+        val reserved = reserveTransition() ?: return StressTestStartResult.Busy
+        try {
+            return startReserved(server, scenarioId, mode, options, starterId, reserved)
+        } finally {
+            finishTransition(reserved)
+        }
+    }
 
     /**
-     * [start] 在 [operations] 鎖內的內容。
+     * [start] 保留轉換之後的內容。發布那一輪時在同一個 monitor 區段結束保留；沒有發布時保留到 [start] 結束，收尾在保留期間完成。
      *
      * @param server 執行中的伺服器。
      * @param scenarioId 對局情境識別碼。
      * @param mode 桌數安排。
      * @param options 節奏、歷史處理方式、卡頓門檻與暖機秒數。
      * @param starterId 下指令的玩家。
+     * @param reserved 這次開始的保留。
      * @return 開始的結果。
      */
-    private suspend fun startLocked(
+    private suspend fun startReserved(
         server: MinecraftServer,
         scenarioId: String,
         mode: StressTestMode,
         options: StressRunOptions,
         starterId: Uuid?,
+        reserved: CompletableDeferred<Unit>,
     ): StressTestStartResult {
         if (abandoned || shuttingDown) return StressTestStartResult.StorageUnavailable
-        if (run != null) return StressTestStartResult.Busy
         val scenario = HeadlessHistoryScenario.entries.firstOrNull { it.identifier == scenarioId } ?: return StressTestStartResult.InvalidScenario
         environment?.closeAndDelete()
         environment = null
@@ -245,11 +320,16 @@ class StressTestController(
             opened.closeAndDelete()
             return StressTestStartResult.StorageUnavailable
         }
-        environment = opened
-        lastReport = null
         val timeSeries = openTimeSeries(server, scenario, options.pace, options.historyMode)
         val seed = options.seed ?: Random.nextLong()
-        run = StressRun(scenario, mode, options, StressSeed(seed), opened, starterId, timeSeries).also { it.startDecisionWatch() }
+        val started = StressRun(scenario, mode, options, StressSeed(seed), opened, starterId, timeSeries)
+        if (!publishRun(reserved, opened, started)) {
+            // 保留仍在：關服等這裡收掉資源之後才繼續。
+            started.discardUnpublished()
+            opened.closeAndDelete()
+            return StressTestStartResult.StorageUnavailable
+        }
+        started.startDecisionWatch()
         // 開始途中存檔已撤除時，放棄可能沒看到剛發布的資源；發布後再檢查一次，由這裡收掉。
         if (abandoned) {
             abandon()
@@ -283,9 +363,9 @@ class StressTestController(
     /**
      * 要求停止執行中的壓力測試。沒有執行中的測試時回傳 false。
      *
-     * @return 有停止執行中的測試時為 `true`。
+     * @return 有停止執行中的測試時為 `true`。開始還在進行、那一輪尚未發布時為 false，不等待那次開始；它之後仍可能成功。
      */
-    suspend fun stop(): Boolean = operations.withLock { stopRun(StressStopReason.REQUESTED) != null }
+    suspend fun stop(): Boolean = stopRun(StressStopReason.REQUESTED) != null
 
     /**
      * 目前或最近一次的報告。從未執行過時為 null。
@@ -299,13 +379,17 @@ class StressTestController(
      *
      * @return 已刪除、有檔案保留、無資料庫可刪，或因測試執行中而未刪除的結果。
      */
-    suspend fun clear(): StressTestClearResult = operations.withLock {
-        if (run != null) return@withLock StressTestClearResult.RUNNING
-        val current = environment ?: return@withLock StressTestClearResult.NOTHING_TO_CLEAR
-        val deleted = current.closeAndDelete()
-        environment = null
-        lastReport = null
-        if (deleted) StressTestClearResult.CLEARED else StressTestClearResult.FILES_KEPT
+    suspend fun clear(): StressTestClearResult {
+        val reserved = reserveTransition() ?: return StressTestClearResult.RUNNING
+        try {
+            val current = environment ?: return StressTestClearResult.NOTHING_TO_CLEAR
+            val deleted = current.closeAndDelete()
+            environment = null
+            lastReport = null
+            return if (deleted) StressTestClearResult.CLEARED else StressTestClearResult.FILES_KEPT
+        } finally {
+            finishTransition(reserved)
+        }
     }
 
     /**
@@ -363,7 +447,7 @@ class StressTestController(
     }
 
     /**
-     * 安全閥或 tick 失敗時，在 [operations] 鎖內停止 [current]，並把報告送給下指令的玩家。[current] 已經不是執行中的測試
+     * 安全閥或 tick 失敗時停止 [current]，並把報告送給下指令的玩家。[current] 已經不是執行中的測試
      * （例如推進途中已被指令停止，又開始了新的一輪）時不做任何事。
      *
      * @param server 目前執行的伺服器。
@@ -371,7 +455,7 @@ class StressTestController(
      * @param reason 停止原因。
      */
     private suspend fun stopOwnRun(server: MinecraftServer, current: StressRun, reason: StressStopReason) {
-        val report = operations.withLock { stopRun(reason, expected = current) } ?: return
+        val report = stopRun(reason, expected = current) ?: return
         notifyStarter(server, current.starterId, report)
     }
 
@@ -383,8 +467,28 @@ class StressTestController(
      * @return 停止後的報告。沒有執行中的測試，或執行中的不是 [expected] 時為 null。
      */
     private suspend fun stopRun(reason: StressStopReason, expected: StressRun? = null): StressTestReport? {
-        val current = run?.takeIf { expected == null || it === expected } ?: return null
-        run = null
+        // 取下那一輪並保留轉換，不等待：執行中的那一輪存在時沒有進行中的轉換。
+        val (current, reserved) = synchronized(transitionLock) {
+            val current = run?.takeIf { expected == null || it === expected } ?: return null
+            check(transition == null) { "A stress test transition is in progress while a run is published" }
+            run = null
+            current to CompletableDeferred<Unit>().also { transition = it }
+        }
+        try {
+            return stopReserved(current, reason)
+        } finally {
+            finishTransition(reserved)
+        }
+    }
+
+    /**
+     * 停止已取下的 [current] 並保留報告，在 [stopRun] 的保留期間、monitor 外執行。
+     *
+     * @param current 已取下的那一輪。
+     * @param reason 停止原因。
+     * @return 停止後的報告。
+     */
+    private suspend fun stopReserved(current: StressRun, reason: StressStopReason): StressTestReport {
         val report = current.report(running = false, stopReason = reason)
         current.closeTimeSeries()
         current.stopDecisionWatch()
@@ -586,8 +690,23 @@ class StressTestController(
         /** 第一次判定持續卡頓時的桌數。 */
         private var stutterTables: Int? = null
 
-        /** 檢查進行中 AI 決策的背景工作。 */
-        private var decisionWatch: Job? = null
+        /**
+         * 每秒檢查各桌進行中的 AI 決策的背景工作。同一次決策只記錄一次。建立這一輪時就建立但不啟動：發布之後才
+         * [startDecisionWatch]，在那之前停止的那一輪取消它之後就不會啟動。
+         */
+        private val decisionWatch: Job = scope.launch(dispatchers.main, start = CoroutineStart.LAZY) {
+            val reported = mutableSetOf<OngoingAiDecision>()
+            while (isActive) {
+                delay(DECISION_WATCH_INTERVAL)
+                val ongoing = tables.values.mapNotNullTo(mutableSetOf()) { it.timer.ongoingAiDecision }
+                reported.retainAll(ongoing)
+                ongoing.forEach { decision ->
+                    val elapsed = decision.startedAt.elapsedNow()
+                    if (elapsed < STUCK_DECISION_LOG_THRESHOLD || !reported.add(decision)) return@forEach
+                    logger.warn("Stress test AI decision still running after {} s: {}", elapsed.inWholeSeconds, stressAiDecisionLogText(decision.context))
+                }
+            }
+        }
 
         /** 目前這一列時間序列的彙總。 */
         private var bucket = TimeSeriesBucket()
@@ -769,27 +888,14 @@ class StressTestController(
             )
         }
 
-        /** 開始每秒檢查各桌進行中的 AI 決策。同一次決策只記錄一次。 */
+        /** 開始每秒檢查各桌進行中的 AI 決策。已經 [stopDecisionWatch] 時不會啟動。 */
         fun startDecisionWatch() {
-            decisionWatch = scope.launch(dispatchers.main) {
-                val reported = mutableSetOf<OngoingAiDecision>()
-                while (isActive) {
-                    delay(DECISION_WATCH_INTERVAL)
-                    val ongoing = tables.values.mapNotNullTo(mutableSetOf()) { it.timer.ongoingAiDecision }
-                    reported.retainAll(ongoing)
-                    ongoing.forEach { decision ->
-                        val elapsed = decision.startedAt.elapsedNow()
-                        if (elapsed < STUCK_DECISION_LOG_THRESHOLD || !reported.add(decision)) return@forEach
-                        logger.warn("Stress test AI decision still running after {} s: {}", elapsed.inWholeSeconds, stressAiDecisionLogText(decision.context))
-                    }
-                }
-            }
+            decisionWatch.start()
         }
 
-        /** 停止檢查進行中的 AI 決策。 */
+        /** 停止檢查進行中的 AI 決策；還沒啟動時之後也不會啟動。 */
         fun stopDecisionWatch() {
-            decisionWatch?.cancel()
-            decisionWatch = null
+            decisionWatch.cancel()
         }
 
         /**
@@ -875,6 +981,13 @@ class StressTestController(
                 logger.warn("Stress test time series could not be written; continuing without it", error)
                 closeTimeSeries()
             }
+        }
+
+        /** 收掉沒有發布的這一輪：取消還沒啟動的決策檢查與各桌推進的上層工作，關閉時間序列檔。這時還沒有任何桌。 */
+        fun discardUnpublished() {
+            stopDecisionWatch()
+            stepJob.cancel()
+            closeTimeSeries()
         }
 
         /** 取消各桌推進，並在背景關閉時間序列檔（等在途的寫入結束），不等待推進或檔案。可從任何執行緒呼叫。 */
