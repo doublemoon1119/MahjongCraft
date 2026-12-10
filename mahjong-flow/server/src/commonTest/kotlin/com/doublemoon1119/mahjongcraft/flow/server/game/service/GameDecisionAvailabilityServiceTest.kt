@@ -99,15 +99,15 @@ class GameDecisionAvailabilityServiceTest {
         )
         val venueId = Uuid.random()
         val release = CompletableDeferred<Unit>()
-        synchronizer.onSynchronize = {
-            synchronizer.onSynchronize = null
+        repository.beforeWrite = {
+            repository.beforeWrite = null
             release.await()
         }
         val first = launch { service.reconcile(venueId) }
         val second = launch { service.reconcile(venueId) }
         runCurrent()
 
-        assertEquals(1, synchronizer.synchronizations.size, "The second caller waits for the venue lock")
+        assertEquals(0, repository.writeCount, "The second caller waits for the venue lock")
         assertEquals(2, service.venueLocks.usersOf(venueId))
         release.complete(Unit)
         first.join()
@@ -115,6 +115,35 @@ class GameDecisionAvailabilityServiceTest {
 
         assertEquals(2, synchronizer.synchronizations.size)
         assertEquals(0, service.venueLocks.size)
+    }
+
+    /** 同步在放開場地鎖之後才執行：一次同步卡住時，同一個場地之後的交接照常完成，最後仍同步一次最新的狀態。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a stuck synchronization does not hold the venue lock`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val synchronizer = RecordingObserverVenueSynchronizer()
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock),
+            synchronizer = synchronizer,
+        )
+        val venueId = Uuid.random()
+        val release = CompletableDeferred<Unit>()
+        synchronizer.onSynchronize = {
+            synchronizer.onSynchronize = null
+            release.await()
+        }
+        val stuck = launch { service.reconcile(venueId) }
+        runCurrent()
+
+        assertTrue(withTimeout(1.seconds) { service.reconcile(venueId) })
+
+        assertEquals(0, service.venueLocks.size)
+        release.complete(Unit)
+        stuck.join()
+        assertEquals(2, synchronizer.synchronizations.size)
     }
 
     /** 驗證所有真人離線時停止計時並累計暫停時間，有人回來後從原剩餘時間繼續，並回報目前是否暫停。 */

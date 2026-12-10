@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
@@ -67,7 +68,7 @@ class GameDecisionTimeoutServiceTest {
         timers.reconcile(game.id)
         clock.now = 25_000.milliseconds
 
-        val scheduled = GameDecisionTimeoutService(timers, advances).processExpiredDecisions()
+        val scheduled = GameDecisionTimeoutService(timers, advances, FakeGamePresentationBusyGate()).processExpiredDecisions()
 
         assertEquals(setOf(game.id), scheduled)
         assertTrue(advances.isAdvancing(game.id), "The advance is requested")
@@ -75,6 +76,32 @@ class GameDecisionTimeoutServiceTest {
         assertEquals(listOf(game.id), advanced)
         assertTrue(advances.isAdvancing(game.id), "Processing returned before the advance finished")
         gate.complete(Unit)
+    }
+
+    /** 計時校正之後、認領之前才開始播放呈現時不認領：對局不進入強制自動操作，也不請求推進。 */
+    @Test
+    fun `a presentation that starts after the reconcile keeps the decision`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = ManualClock()
+        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val busyGate = FakeGamePresentationBusyGate()
+        val advances = AutomatedAdvanceManager(
+            scope = backgroundScope,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            advanceOnce = { false },
+            failureReporter = { _, error -> throw error },
+        )
+        val game = reactionGame()
+        repository.setGame(game)
+        timers.reconcile(game.id)
+        clock.now = 25_000.milliseconds
+        busyGate.setBusy(game.id, true)
+
+        val claimed = GameDecisionTimeoutService(timers, advances, busyGate).processExpiredDecisions(game.id)
+
+        assertEquals(false, claimed)
+        assertEquals(emptySet(), repository.getGame(game.id)!!.forcedAutoPlayPlayerIds)
+        assertEquals(false, advances.isAdvancing(game.id))
     }
 
     /** 之後的對局認領失敗時，已認領的對局已請求推進；重試只為失敗的對局請求推進。 */
@@ -102,7 +129,7 @@ class GameDecisionTimeoutServiceTest {
         clock.now = 25_000.milliseconds
         var writes = 0
         repository.beforeWrite = { if (++writes == 2) throw IllegalStateException("second game failed") }
-        val service = GameDecisionTimeoutService(timers, advances)
+        val service = GameDecisionTimeoutService(timers, advances, FakeGamePresentationBusyGate())
 
         assertFailsWith<IllegalStateException> { service.processExpiredDecisions() }
         testScheduler.runCurrent()
@@ -144,7 +171,7 @@ class GameDecisionTimeoutServiceTest {
         repository.updateGame(game.id) { game to Unit }
         timers.reconcile(game.id)
         clock.now = 25_000.milliseconds
-        val service = GameDecisionTimeoutService(timers, advances)
+        val service = GameDecisionTimeoutService(timers, advances, FakeGamePresentationBusyGate())
         lateinit var claimer: Job
         store.setDirtyListener { claimer.cancel() }
 
@@ -186,7 +213,7 @@ class GameDecisionTimeoutServiceTest {
         repository.updateGame(game.id) { game to Unit }
         timers.reconcile(game.id)
         clock.now = 25_000.milliseconds
-        val service = GameDecisionTimeoutService(timers, advances)
+        val service = GameDecisionTimeoutService(timers, advances, FakeGamePresentationBusyGate())
         store.setDirtyListener { throw PostCommitError() }
 
         assertFailsWith<PostCommitError> { service.processExpiredDecisions() }
@@ -239,7 +266,7 @@ class GameDecisionTimeoutServiceTest {
         val evaluating = second.copy(enabledAutomaticControlIdsByPlayerId = mapOf(secondId to setOf(BuiltInAutomaticControlIds.DECLINE_CALLS)))
         repository.setGame(evaluating)
         clock.now = 25_000.milliseconds
-        val service = GameDecisionTimeoutService(timers, advances)
+        val service = GameDecisionTimeoutService(timers, advances, FakeGamePresentationBusyGate())
 
         assertEquals("evaluation failed", assertFailsWith<IllegalStateException> { service.processExpiredDecisions() }.message)
         testScheduler.runCurrent()

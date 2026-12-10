@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import kotlin.uuid.Uuid
 
@@ -8,10 +9,14 @@ import kotlin.uuid.Uuid
  *
  * @property timerManager 原子取得並標記尚未處理的逾時決策。
  * @property advanceManager 為受影響的對局排程推進，由推進代打已進入強制自動操作的玩家並接續既有 AI 流程。
+ * @property busyGate 認領交易開始前最後一次確認呈現沒有在播放。
+ * @property offlinePause 認領交易開始前最後一次確認對局沒有因所有真人離線而暫停。null 時不因離線而不認領。
  */
 class GameDecisionTimeoutService(
     private val timerManager: GameDecisionTimerManager,
     private val advanceManager: AutomatedAdvanceManager,
+    private val busyGate: GamePresentationBusyGate,
+    private val offlinePause: OfflineMatchPause? = null,
 ) {
     /**
      * 處理目前所有已完整逾時的決策：認領逾時並為受影響的對局請求推進，不等待推進完成。
@@ -21,7 +26,35 @@ class GameDecisionTimeoutService(
      * @return 本次已請求推進的對局 Uuid 集合。呼叫端可據此略過同一輪對這些對局的重複請求。
      */
     suspend fun processExpiredDecisions(): Set<Uuid> {
-        val timedOutDecisions = timerManager.claimTimedOutDecisions(onClaimed = { gameId, _ -> advanceManager.request(gameId) })
+        val timedOutDecisions = timerManager.venueIds().flatMap { gameId -> claim(gameId) }
         return timedOutDecisions.map(TimedOutPlayerDecision::gameId).toSet()
     }
+
+    /**
+     * 處理 [gameId] 目前已完整逾時的決策：認領逾時並請求推進這一局，不等待推進完成。
+     *
+     * @param gameId 場地。
+     * @return 已認領並請求推進時為 true。
+     */
+    suspend fun processExpiredDecisions(gameId: Uuid): Boolean = claim(gameId).isNotEmpty()
+
+    /**
+     * 認領 [gameId] 已逾時的決策：開始認領交易前最後一次確認場地可用，被採用時請求推進。
+     *
+     * @param gameId 場地。
+     * @return 交出的認領。
+     */
+    private suspend fun claim(gameId: Uuid): List<TimedOutPlayerDecision> = timerManager.claimTimedOutDecisions(
+        gameId = gameId,
+        canClaim = ::isAvailable,
+        onClaimed = { claimedGameId, _ -> advanceManager.request(claimedGameId) },
+    )
+
+    /**
+     * 場地目前是否可以認領逾時：呈現沒有在播放，也沒有因所有真人離線而暫停。
+     *
+     * @param gameId 場地。
+     * @return 可以認領時為 true。
+     */
+    private fun isAvailable(gameId: Uuid): Boolean = !busyGate.isBusy(gameId) && offlinePause?.isPaused(gameId) != true
 }

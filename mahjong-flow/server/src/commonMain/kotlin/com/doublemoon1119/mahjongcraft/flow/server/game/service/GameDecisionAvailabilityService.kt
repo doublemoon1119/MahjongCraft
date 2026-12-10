@@ -15,8 +15,9 @@ import kotlin.uuid.Uuid
  * 所有真人都離線時（見 [OfflineMatchPause]）與呈現忙碌相同地暫停：計時器停止並寫回剩餘時間，自動推進、代打與 AI 都不進行。
  * 任何一位真人重新在線後，下一次 reconcile 就從暫停前的剩餘時間繼續。
  *
- * 同一個場地的計時交接與之後的同步在同一把場地鎖內依序完成：上一次交接的結果（例如暫停時的隱藏）送出之前，下一次交接
- * （例如恢復）不會開始。場地鎖只在有人使用時存在，最後一位使用者離開時移除。
+ * 同一個場地的計時交接在同一把場地鎖內依序完成；場地鎖只在有人使用時存在，最後一位使用者離開時移除（見 [VenueLocks]）。
+ * 交接之後的同步在放開場地鎖之後才執行：同步送出的是同步當下已發布的最新狀態，所以多次交接的同步即使交錯，最後送出的仍是
+ * 最新的狀態；同步卡住時也不會擋住同一個場地之後的交接。
  *
  * @property busyGate 查詢目前是否有阻擋遊戲流程的呈現。
  * @property timerManager 管理 runtime timer 及其中斷狀態。
@@ -38,12 +39,15 @@ class GameDecisionAvailabilityService(
      * @param gameId 欲調整的遊戲識別碼。
      * @return 呈現目前是否閒置，可否繼續接受或自動推進遊戲操作。
      */
-    suspend fun reconcile(gameId: Uuid): Boolean = withVenueLock(gameId) {
-        val isOffline = offlinePause?.update(gameId) == true
-        val isAvailable = !busyGate.isBusy(gameId) && !isOffline
-        if (isAvailable) timerManager.reconcile(gameId) else timerManager.pause(gameId)
+    suspend fun reconcile(gameId: Uuid): Boolean {
+        val isAvailable = withVenueLock(gameId) {
+            val isOffline = offlinePause?.update(gameId) == true
+            val isAvailable = !busyGate.isBusy(gameId) && !isOffline
+            if (isAvailable) timerManager.reconcile(gameId) else timerManager.pause(gameId)
+            isAvailable
+        }
         synchronizer.synchronize(gameId, correctDecision = false)
-        isAvailable
+        return isAvailable
     }
 
     /**
@@ -53,8 +57,8 @@ class GameDecisionAvailabilityService(
      * @param gameId 場地。
      * @param matchId 已移除的場次。
      */
-    suspend fun retireRemovedMatch(gameId: Uuid, matchId: Uuid) = withVenueLock(gameId) {
-        timerManager.discardMatch(gameId, matchId)
+    suspend fun retireRemovedMatch(gameId: Uuid, matchId: Uuid) {
+        withVenueLock(gameId) { timerManager.discardMatch(gameId, matchId) }
         synchronizer.synchronize(gameId, correctDecision = false)
     }
 

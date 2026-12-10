@@ -1,132 +1,131 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
-/** 驗證決策計時排程每個 tick 的接線：busy 與推進中略過、逾時去重、全域處理的順序與頻率。 */
+/** 驗證決策計時排程每個 tick 的接線：每張桌各自的工作、同一張桌不重疊、全域處理的頻率，以及卡住的桌不影響其他桌。 */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DecisionTickProcessorTest {
-    /** 全域處理先暫停所有 busy 桌、再判定逾時，請求推進輪到的對局後最後校正倒數。請求不等待推進完成。 */
+    /** 每張桌每個週期在自己的 tick 處理一次，全域處理每個週期一次。 */
     @Test
-    fun `global work wraps the advance requests in order`() = runBlocking {
-        val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
-        val (first, second) = fixture.games
+    fun `each table is processed once per cycle on its own tick`() = runTest {
+        val fixture = Fixture(this, cycleTicks = 20, games = games(2))
 
-        fixture.tick()
-
-        assertEquals(
-            expected = listOf("reconcile $first", "reconcile $second", "timeouts", "request $first", "request $second", "correct"),
-            actual = fixture.events,
-        )
-    }
-
-    /** 呈現播放中的對局這一輪不請求推進。 */
-    @Test
-    fun `busy games are not requested`() = runBlocking {
-        val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
-        val (busy, idle) = fixture.games
-        fixture.busy += busy
-
-        fixture.tick()
-
-        assertEquals(listOf("request $idle"), fixture.requests())
-    }
-
-    /** 已在推進中的對局這一輪不再請求，留待下一次輪到它。 */
-    @Test
-    fun `games already advancing are not requested`() = runBlocking {
-        val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
-        val (advancing, idle) = fixture.games
-        fixture.advancing += advancing
-
-        fixture.tick()
-
-        assertEquals(listOf("request $idle"), fixture.requests())
-    }
-
-    /** 逾時處理已請求推進的對局，同一輪不再請求。 */
-    @Test
-    fun `games requested by a timeout are not requested again`() = runBlocking {
-        val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
-        val (timedOut, other) = fixture.games
-        fixture.timedOut += timedOut
-
-        fixture.tick()
-
-        assertEquals(listOf("request $other"), fixture.requests())
-    }
-
-    /** 逾時被認領的對局在請求推進其他對局之前先同步，讓客戶端立即收到新的決策狀態。 */
-    @Test
-    fun `games with claimed timeouts are synchronized right after the claim`() = runBlocking {
-        val fixture = Fixture.registered(cycleTicks = 1, games = games(2))
-        val (timedOut, other) = fixture.games
-        fixture.timedOut += timedOut
-
-        fixture.tick()
-
-        assertEquals(
-            expected = listOf("reconcile $timedOut", "reconcile $other", "timeouts", "synchronize $timedOut", "request $other", "correct"),
-            actual = fixture.events,
-        )
-    }
-
-    /** 一個週期內全域處理只做一次，每局只請求一次，請求分散在不同 tick。 */
-    @Test
-    fun `global work runs once per cycle while games are requested on their own ticks`() = runBlocking {
-        val fixture = Fixture.registered(cycleTicks = 20, games = games(2))
-
-        val requestsPerTick = List(20) {
-            fixture.events.clear()
+        val processedPerTick = List(20) {
+            fixture.processed.clear()
             fixture.tick()
-            fixture.requests().size to fixture.events.count { it == "correct" }
+            fixture.processed.size
         }
 
-        assertEquals(listOf(1, 1), requestsPerTick.map { it.first }.filter { it > 0 }, "Each game is requested once, on its own tick.")
-        assertEquals(1, requestsPerTick.sumOf { it.second }, "Timers are corrected once per cycle.")
+        assertEquals(listOf(1, 1), processedPerTick.filter { it > 0 }, "Each table is processed once, on its own tick.")
+        assertEquals(1, fixture.globalRuns)
     }
 
-    /** 記錄每個呼叫的假資料。 */
-    private class Fixture(cycleTicks: Int, val games: List<Uuid>) {
-        val events = mutableListOf<String>()
-        val busy = mutableSetOf<Uuid>()
-        val advancing = mutableSetOf<Uuid>()
-        val timedOut = mutableSetOf<Uuid>()
+    /** 一張桌的工作卡住時，其他桌與全域處理照常進行；卡住的桌在工作結束前不會再啟動第二個工作。 */
+    @Test
+    fun `a stuck table neither blocks others nor runs twice`() = runTest {
+        val fixture = Fixture(this, cycleTicks = 1, games = games(2))
+        val (stuck, other) = fixture.games
+        val release = CompletableDeferred<Unit>()
+        fixture.gates[stuck] = release
 
+        repeat(3) { fixture.tick() }
+
+        assertEquals(1, fixture.started.count { it == stuck }, "A stuck table is not started again while its work runs.")
+        assertEquals(3, fixture.processed.count { it == other })
+        assertEquals(3, fixture.globalRuns)
+        release.complete(Unit)
+        runCurrent()
+        fixture.tick()
+        assertEquals(2, fixture.started.count { it == stuck }, "The table runs again once its work has ended.")
+    }
+
+    /** 全域處理卡住時不重疊，也不擋住各桌的處理。 */
+    @Test
+    fun `a stuck global work does not overlap or block the tables`() = runTest {
+        val fixture = Fixture(this, cycleTicks = 1, games = games(1))
+        val release = CompletableDeferred<Unit>()
+        fixture.globalGate = release
+
+        repeat(3) { fixture.tick() }
+
+        assertEquals(1, fixture.globalRuns)
+        assertEquals(3, fixture.processed.size)
+        release.complete(Unit)
+        runCurrent()
+    }
+
+    /** 對局移除後以同一 ID 重建時，舊工作還在跑就不啟動新的工作，避免同一張桌同時跑兩個。 */
+    @Test
+    fun `a table recreated while its old work runs waits for that work`() = runTest {
+        val gameId = Uuid.random()
+        val fixture = Fixture(this, cycleTicks = 1, games = listOf(gameId))
+        val release = CompletableDeferred<Unit>()
+        fixture.gates[gameId] = release
+        fixture.tick()
+
+        fixture.games = emptyList()
+        fixture.tick()
+        fixture.games = listOf(gameId)
+        fixture.tick()
+
+        assertEquals(1, fixture.started.count { it == gameId })
+        release.complete(Unit)
+        runCurrent()
+        fixture.tick()
+        assertEquals(2, fixture.started.count { it == gameId })
+    }
+
+    /**
+     * 記錄每個呼叫的假資料。
+     *
+     * @property scope 啟動工作的測試作用域。
+     * @param cycleTicks 一個週期的 tick 數。
+     * @property games 目前進行中的對局。
+     */
+    private class Fixture(private val scope: TestScope, cycleTicks: Int, var games: List<Uuid>) {
+        /** 已開始處理的桌，依開始順序。 */
+        val started = mutableListOf<Uuid>()
+
+        /** 已處理完的桌，依完成順序。 */
+        val processed = mutableListOf<Uuid>()
+
+        /** 處理到一半要等待的桌。 */
+        val gates = mutableMapOf<Uuid, CompletableDeferred<Unit>>()
+
+        /** 全域處理開始的次數。 */
+        var globalRuns = 0
+
+        /** 全域處理要等待時的訊號。 */
+        var globalGate: CompletableDeferred<Unit>? = null
+
+        /** 受測的處理。 */
         val processor = DecisionTickProcessor(
             rotation = GameAdvanceRotation(cycleTicks),
+            launch = { block -> scope.launch { block() } },
             listGames = { games },
-            reconcile = { gameId -> events += "reconcile $gameId" },
-            settleTimeouts = {
-                events += "timeouts"
-                timedOut.toList()
+            processTable = { gameId ->
+                started += gameId
+                gates[gameId]?.await()
+                processed += gameId
             },
-            synchronize = { gameId -> events += "synchronize $gameId" },
-            isBusy = { gameId -> gameId in busy },
-            isAdvancing = { gameId -> gameId in advancing },
-            requestAdvance = { gameId -> events += "request $gameId" },
-            correctAll = { events += "correct" },
+            globalWork = {
+                globalRuns++
+                globalGate?.await()
+            },
         )
 
-        /** 前進一個 tick 並執行這個 tick 的處理。 */
-        suspend fun tick() {
-            processor.advanceTick()
-            processor.process()
-        }
-
-        /** 這次記錄到的推進請求。 */
-        fun requests(): List<String> = events.filter { it.startsWith("request") }
-
-        companion object {
-            /**
-             * 建立假資料並先跑一個 tick 讓對局登記到輪轉中：對局在處理時才登記，登記前的位置已標記過，因此新對局在下一次
-             * 輪到它的位置才請求推進（一個週期內）。登記那個 tick 的呼叫紀錄會清除。
-             */
-            suspend fun registered(cycleTicks: Int, games: List<Uuid>): Fixture = Fixture(cycleTicks, games).apply {
-                tick()
-                events.clear()
-            }
+        /** 執行一個 tick，並讓這個 tick 啟動的工作跑到暫停點。 */
+        fun tick() {
+            processor.tick()
+            scope.runCurrent()
         }
     }
 

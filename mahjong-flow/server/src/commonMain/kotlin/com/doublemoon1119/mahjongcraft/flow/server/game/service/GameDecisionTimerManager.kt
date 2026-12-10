@@ -256,6 +256,9 @@ class GameDecisionTimerManager(
         return venues.mapValues { (_, venue) -> statusesAt(venue.timers, now) }
     }
 
+    /** 目前有計時器的場地。 */
+    fun venueIds(): Set<Uuid> = mutableSamples.value.venues.keys
+
     /**
      * 認領目前所有完整逾時的決策：逐場各自取鎖，以 [claimTimedOutDecisions] 處理每一場。某一場失敗時例外照常丟出，已交出的場次不會再被認領。
      *
@@ -265,7 +268,7 @@ class GameDecisionTimerManager(
      */
     suspend fun claimTimedOutDecisions(onClaimed: (gameId: Uuid, claimed: List<TimedOutPlayerDecision>) -> Unit): List<TimedOutPlayerDecision> {
         checkOutsideCommand()
-        return mutableSamples.value.venues.keys.flatMap { gameId -> claimTimedOutDecisions(gameId, onClaimed) }
+        return mutableSamples.value.venues.keys.flatMap { gameId -> claimTimedOutDecisions(gameId, onClaimed = onClaimed) }
     }
 
     /**
@@ -276,22 +279,29 @@ class GameDecisionTimerManager(
      * - 決策已換掉或失去計時資格的逾時計時器不認領，留給下一次 [reconcile] 結算。
      * - 交易讀到的對局正在等待續打的和牌呈現，或計時器屬於已被取代的場次時，不認領，也不改變對局與計時器。
      * - 場地已沒有對局時移除已逾時的計時器，不交出任何認領。
+     * - 持有這個場地的鎖、開始認領交易之前 [canClaim] 回答 false（例如呈現剛開始或所有真人剛離線）時不認領，也不改變對局與計時器。
+     *   這個確認不在 store 的交易臨界區內執行，因為它可能查詢平台的世界狀態。
      * - 交易被採用（含採用後才取消或丟錯）時，先換上計時器，再把認領交給 [onClaimed]。
      *
      * @param gameId 場地。
+     * @param canClaim 開始認領交易前最後一次確認這個場地目前可以認領逾時。不可掛起、不得丟錯。
      * @param onClaimed 接收已採用的認領，只在認領不為空時呼叫。在持有這個場地的鎖時同步呼叫，須快、不可掛起、不得丟錯、
      *   不得重入本管理器。
      * @return 這一場交出的認領。
      * @throws IllegalStateException 在命令的寫入範圍內呼叫時。
      */
-    suspend fun claimTimedOutDecisions(gameId: Uuid, onClaimed: (gameId: Uuid, claimed: List<TimedOutPlayerDecision>) -> Unit): List<TimedOutPlayerDecision> {
+    suspend fun claimTimedOutDecisions(
+        gameId: Uuid,
+        canClaim: (Uuid) -> Boolean = { true },
+        onClaimed: (gameId: Uuid, claimed: List<TimedOutPlayerDecision>) -> Unit,
+    ): List<TimedOutPlayerDecision> {
         checkOutsideCommand()
         return locked(gameId) { snapshot ->
             val now = clock.now()
             val claimed = mutableListOf<TimedOutPlayerDecision>()
             val timers = snapshot.timersOf(gameId)
             val timedOut = timers.filterValues { it.timer.statusAt(now).isTimedOut }
-            if (timedOut.isEmpty()) return@locked claimed
+            if (timedOut.isEmpty() || !canClaim(gameId)) return@locked claimed
             val deliver = { claims: List<TimedOutPlayerDecision> ->
                 if (claims.isNotEmpty()) {
                     claimed += claims
