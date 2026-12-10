@@ -116,7 +116,7 @@ class RoundConclusionFollowUp(
                 }
             }
             when (special) {
-                is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd))
+                is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd, exhaustedWall.loadGeneration))
                 ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
                 is ResolvePostReactionRoundOutcomeUseCase.Result.Aborted ->
                     return RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, special.reasonId)))
@@ -124,7 +124,7 @@ class RoundConclusionFollowUp(
             }
             val step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(exhaustedWall)
             return when (val scheduled = scheduleRoundConclusionStepUseCase(gameId, step)) {
-                is ScheduleRoundConclusionStepUseCase.Result.Scheduled -> settleReservedExhaustiveDraw(scheduled.game)
+                is ScheduleRoundConclusionStepUseCase.Result.Scheduled -> settleReservedExhaustiveDraw(scheduled.game, exhaustedWall.loadGeneration)
                 ScheduleRoundConclusionStepUseCase.Result.Opened -> RoundFollowUpResult.Handled
                 ScheduleRoundConclusionStepUseCase.Result.NotApplicable -> RoundFollowUpResult.Stale
                 is ScheduleRoundConclusionStepUseCase.Result.Aborted ->
@@ -246,7 +246,7 @@ class RoundConclusionFollowUp(
             is PendingGameTransition.ConcludeRound -> concludeClaimed(current, transition, credential)
 
             // 掛上它的寫入已自己排入結算呈現，這裡只排定換局。
-            is PendingGameTransition.BeginRoundEndDecision -> followUpOf(current, scheduleRoundChange(current, transition))
+            is PendingGameTransition.BeginRoundEndDecision -> followUpOf(current, scheduleRoundChange(current, transition, credential.loadGeneration))
 
             else -> RoundFollowUpResult.Handled
         }
@@ -273,7 +273,7 @@ class RoundConclusionFollowUp(
         val presentation = winPresentationHandoff.take(credential)
         val reservation = presentationPublisher.reserveRoundConclusion(gameId, current.matchId)
         try {
-            val concluded = concludeRoundUseCase(current, transition) { adopted, result ->
+            val concluded = concludeRoundUseCase(current, transition, credential.loadGeneration) { adopted, result ->
                 when (result) {
                     is ConcludeRoundUseCase.Result.Ended -> if (presentation != null) {
                         winPresentation(adopted, presentation, continuing = null)
@@ -287,9 +287,9 @@ class RoundConclusionFollowUp(
                 }
             }
             return when (concluded) {
-                is ConcludeRoundUseCase.Result.Ended -> followUpOf(concluded.game, scheduleRoundChange(concluded.game, concluded.roundEnd))
+                is ConcludeRoundUseCase.Result.Ended -> followUpOf(concluded.game, scheduleRoundChange(concluded.game, concluded.roundEnd, credential.loadGeneration))
 
-                is ConcludeRoundUseCase.Result.Continued -> endWait(current, concluded.wait)
+                is ConcludeRoundUseCase.Result.Continued -> endWait(current, concluded.wait, credential.loadGeneration)
 
                 ConcludeRoundUseCase.Result.Stale -> RoundFollowUpResult.Stale
 
@@ -310,13 +310,14 @@ class RoundConclusionFollowUp(
      * - 結算呈現排入的可隔離失敗只交給 [diagnostics]，照常接續。
      *
      * @param round 決定結算時讀到的對局，用來辨認同一局。
-     * @return 接續的結果。對局已不是待結算的同一局，或本局結算後的換局排定已不適用時為 [RoundFollowUpResult.Stale]。
+     * @param loadGeneration 讀到 [round] 時權威狀態的載入代數，結算與換局排定都以它核對。
+     * @return 接續的結果。對局已不是待結算的同一局（包括權威狀態已重新載入），或本局結算後的換局排定已不適用時為 [RoundFollowUpResult.Stale]。
      * @throws RuleContractViolationException 同 [settleReservedExhaustiveDraw]。
      */
-    internal suspend fun settleExhaustiveDraw(round: Game): RoundFollowUpResult {
+    internal suspend fun settleExhaustiveDraw(round: Game, loadGeneration: Long): RoundFollowUpResult {
         val reservation = presentationPublisher.reserveRoundConclusion(round.id, round.matchId)
         try {
-            return settleReservedExhaustiveDraw(round)
+            return settleReservedExhaustiveDraw(round, loadGeneration)
         } finally {
             reservation.release()
         }
@@ -326,17 +327,18 @@ class RoundConclusionFollowUp(
      * 在呼叫端持有本局結算呈現的預備時結算排定的一般流局，見 [settleExhaustiveDraw]。
      *
      * @param round 決定結算時讀到的對局，用來辨認同一局。
+     * @param loadGeneration 讀到 [round] 時權威狀態的載入代數，見 [settleExhaustiveDraw]。
      * @return 結算或其後的規則選擇中止這一場時為 [RoundFollowUpResult.Aborted]；對局已不是待結算的同一局，或本局結算後的換局
      *   排定已不適用時為 [RoundFollowUpResult.Stale]；其餘為 [RoundFollowUpResult.Handled]。
      * @throws RuleContractViolationException 結算提交後沒有排定本局結算後的待完成流程時，附上結算最後一筆
      *   交易的後像，見 [RuleFailureLedger]。
      * @throws IllegalStateException 結算回報 [DeclareExhaustiveDrawUseCase] 約定以外的錯誤時。這是流程本身的缺陷，不當成規則失敗中止。
      */
-    private suspend fun settleReservedExhaustiveDraw(round: Game): RoundFollowUpResult {
+    private suspend fun settleReservedExhaustiveDraw(round: Game, loadGeneration: Long): RoundFollowUpResult {
         val gameId = round.id
         var settledReceipt: VenueCommitReceipt? = null
         val exhaustiveDraw = collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) settledReceipt = receipt }) {
-            declareExhaustiveDrawUseCase(round) { declared ->
+            declareExhaustiveDrawUseCase(round, loadGeneration) { declared ->
                 val settled = declared.game
                 val settlement = declared.settlement
                 presenting(gameId, EXHAUSTIVE_DRAW_PRESENTATION_STEP) {
@@ -368,7 +370,7 @@ class RoundConclusionFollowUp(
                 reasonId = GameAbortReasonIds.MISSING_DRAW_SETTLEMENT,
                 diagnostic = "Exhaustive draw settlement must schedule the round end decision",
             ).also { violation -> settledReceipt?.let { violation.attributeToRule(it.afterImage) } }
-        return followUpOf(settled, scheduleRoundChange(settled, roundEnd))
+        return followUpOf(settled, scheduleRoundChange(settled, roundEnd, loadGeneration))
     }
 
     /**
@@ -380,14 +382,16 @@ class RoundConclusionFollowUp(
      *
      * @param round 讀到 [transition] 時的對局，用來辨認同一局。
      * @param transition 要接手的待完成流程。
-     * @return 接續的結果。對局已改變時不做任何事，為 [RoundFollowUpResult.Stale]。
+     * @param loadGeneration 讀到 [round] 時權威狀態的載入代數。補摘要、排定換局與移除續打等待都以它核對。
+     * @return 接續的結果。對局已改變（包括權威狀態已重新載入）時不做任何事，為 [RoundFollowUpResult.Stale]。
      */
     internal suspend fun concludeRound(
         round: Game,
         transition: PendingGameTransition.ConcludeRound,
-    ): RoundFollowUpResult = when (val concluded = concludeRoundUseCase(round, transition)) {
-        is ConcludeRoundUseCase.Result.Ended -> beginRoundEndDecision(concluded.game, concluded.roundEnd)
-        is ConcludeRoundUseCase.Result.Continued -> endWait(round, concluded.wait)
+        loadGeneration: Long,
+    ): RoundFollowUpResult = when (val concluded = concludeRoundUseCase(round, transition, loadGeneration)) {
+        is ConcludeRoundUseCase.Result.Ended -> beginRoundEndDecision(concluded.game, concluded.roundEnd, loadGeneration)
+        is ConcludeRoundUseCase.Result.Continued -> endWait(round, concluded.wait, loadGeneration)
         ConcludeRoundUseCase.Result.Stale -> RoundFollowUpResult.Stale
         is ConcludeRoundUseCase.Result.Aborted -> RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(round.id, concluded.reasonId)))
     }
@@ -397,45 +401,59 @@ class RoundConclusionFollowUp(
      *
      * @param round 讀到 [wait] 時的對局，用來辨認同一局。
      * @param wait 要移除的等待。
-     * @return 接續的結果。對局已不再掛著這一次等待時不做任何事，為 [RoundFollowUpResult.Stale]。
+     * @param loadGeneration 讀到 [wait] 時權威狀態的載入代數。
+     * @return 接續的結果。對局已不再掛著這一次等待（包括權威狀態已重新載入）時不做任何事，為 [RoundFollowUpResult.Stale]。
      */
     internal suspend fun endContinuationPresentationWait(
         round: Game,
         wait: PendingGameTransition.AwaitContinuationPresentation,
-    ): RoundFollowUpResult = endWait(round, wait)
+        loadGeneration: Long,
+    ): RoundFollowUpResult = endWait(round, wait, loadGeneration)
 
     /**
      * 移除續打等待。
      *
      * @param round 讀到 [wait] 時的對局。
      * @param wait 要移除的等待。
+     * @param loadGeneration 讀到或採用 [wait] 時權威狀態的載入代數。
      * @return 確實移除時為 [RoundFollowUpResult.Handled]，否則為 [RoundFollowUpResult.Stale]。
      */
-    private suspend fun endWait(round: Game, wait: PendingGameTransition.AwaitContinuationPresentation): RoundFollowUpResult = if (endContinuationPresentationWaitUseCase(round, wait)) RoundFollowUpResult.Handled else RoundFollowUpResult.Stale
+    private suspend fun endWait(
+        round: Game,
+        wait: PendingGameTransition.AwaitContinuationPresentation,
+        loadGeneration: Long,
+    ): RoundFollowUpResult = if (endContinuationPresentationWaitUseCase(round, wait, loadGeneration)) RoundFollowUpResult.Handled else RoundFollowUpResult.Stale
 
     /**
      * 接續已結算的本局：開啟本局結算後的規則選擇並排定換局，不重新發布結算呈現。
      *
      * @param round 讀到 [transition] 時的對局，用來辨認同一局。
      * @param transition 要接手的本局結算後待完成流程。對局已不再掛著這一次登記時不做任何事。
-     * @return 接續的結果。排定已不適用（對局已改變、另一個工作已接手，或中止未被採用）時為 [RoundFollowUpResult.Stale]。
+     * @param loadGeneration 讀到 [transition] 時權威狀態的載入代數。
+     * @return 接續的結果。排定已不適用（對局已改變、權威狀態已重新載入、另一個工作已接手，或中止未被採用）時為 [RoundFollowUpResult.Stale]。
      */
     internal suspend fun beginRoundEndDecision(
         round: Game,
         transition: PendingGameTransition.BeginRoundEndDecision,
-    ): RoundFollowUpResult = followUpOf(round, scheduleRoundChange(round, transition))
+        loadGeneration: Long,
+    ): RoundFollowUpResult = followUpOf(round, scheduleRoundChange(round, transition, loadGeneration))
 
     /**
      * 開啟本局結算後的規則選擇並排定換局，見 [beginRoundEndDecision]。
      *
      * @param round 讀到 [transition] 時的對局。
      * @param transition 要接手的本局結算後待完成流程。
+     * @param loadGeneration 讀到或採用 [transition] 時權威狀態的載入代數。
      * @return 排定的結果。
      */
     private suspend fun scheduleRoundChange(
         round: Game,
         transition: PendingGameTransition.BeginRoundEndDecision,
-    ): ScheduleRoundConclusionStepUseCase.Result = scheduleRoundConclusionStepUseCase(round.id, ScheduleRoundConclusionStepUseCase.Step.RoundChange(round, transition))
+        loadGeneration: Long,
+    ): ScheduleRoundConclusionStepUseCase.Result = scheduleRoundConclusionStepUseCase(
+        gameId = round.id,
+        step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(round = round, transition = transition, loadGeneration = loadGeneration),
+    )
 
     /**
      * 建立排入胡牌呈現的動作。

@@ -131,14 +131,19 @@ class ScheduleRoundConclusionStepUseCase(
          *
          * @property round 讀到 [transition] 時的對局，只用它的場地、場次、局序與開局世代辨認同一局。
          * @property transition 這一步要接手的本局結算後待完成流程。
+         * @property loadGeneration 讀到或採用 [transition] 時權威狀態的載入代數。排定的交易讀到另一次載入時不排定，讀檔後重現的相同待完成流程也被拒。
          */
-        data class RoundChange(val round: Game, val transition: PendingGameTransition.BeginRoundEndDecision) : Step {
+        data class RoundChange(
+            val round: Game,
+            val transition: PendingGameTransition.BeginRoundEndDecision,
+            val loadGeneration: Long,
+        ) : Step {
             override val scheduled: PendingGameTransition = PendingGameTransition.AdvanceRound
             override val timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_END
             override val requiresRoundInProgress: Boolean = false
             override val source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR
 
-            override fun isCurrent(game: Game, loadGeneration: Long): Boolean = game.isSameRoundAs(round)
+            override fun isCurrent(game: Game, loadGeneration: Long): Boolean = loadGeneration == this.loadGeneration && game.isSameRoundAs(round)
 
             override fun expects(pending: PendingGameTransition?): Boolean = pending == transition
         }

@@ -167,13 +167,14 @@ class ExamplePairingPublicApiIntegrationTest {
                 ),
             ),
         )
-        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(scheduled.game)).value.game
+        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.declareExhaustiveDrawUseCase(scheduled.game, fixtures.gameRepository.loadGeneration())).value.game
         assertIs<ScheduleRoundConclusionStepUseCase.Result.Scheduled>(
             value = fixtures.scheduleRoundConclusionStepUseCase(
                 gameId = roomId,
                 step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(
                     round = settled,
                     transition = assertIs<PendingGameTransition.BeginRoundEndDecision>(settled.pendingTransition),
+                    loadGeneration = fixtures.gameRepository.loadGeneration(),
                 ),
             ),
         )

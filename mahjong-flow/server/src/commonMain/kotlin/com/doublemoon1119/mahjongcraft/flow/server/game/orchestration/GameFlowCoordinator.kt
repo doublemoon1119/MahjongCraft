@@ -890,14 +890,14 @@ class GameFlowCoordinator(
                     is PendingGameTransition.ResolveExhaustedWall ->
                         roundConclusionFollowUp.resolveExhaustedWall(RoundConclusionCredential.of(basis, input.version.loadGeneration)).toResumeOutcome()
 
-                    PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis).toResumeOutcome()
+                    PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, input.version.loadGeneration).toResumeOutcome()
 
-                    is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition).toResumeOutcome()
+                    is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition, input.version.loadGeneration).toResumeOutcome()
 
-                    is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition).toResumeOutcome()
+                    is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition, input.version.loadGeneration).toResumeOutcome()
 
                     is PendingGameTransition.AwaitContinuationPresentation ->
-                        roundConclusionFollowUp.endContinuationPresentationWait(basis, transition).toResumeOutcome()
+                        roundConclusionFollowUp.endContinuationPresentationWait(basis, transition, input.version.loadGeneration).toResumeOutcome()
 
                     PendingGameTransition.AdvanceRound -> {
                         when (val result = advanceRoundUseCase(basis)) {
@@ -953,7 +953,7 @@ class GameFlowCoordinator(
         val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
         val wait = basis.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation ?: return null
         if (claims.isClaimed(input)) return ResumeResult.NONE
-        return guardProgress(input) { roundConclusionFollowUp.endContinuationPresentationWait(basis, wait).toResumeOutcome() }.toResumeResult()
+        return guardProgress(input) { roundConclusionFollowUp.endContinuationPresentationWait(basis, wait, input.version.loadGeneration).toResumeOutcome() }.toResumeResult()
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
@@ -8,10 +9,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.savedBase
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -58,7 +61,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         val waiting = waitingGame()
         repository.setGame(waiting)
 
-        assertTrue(useCase(waiting, WAIT))
+        assertTrue(useCase(waiting, WAIT, repository.loadGeneration()))
 
         assertEquals(waiting.copy(pendingTransition = null), repository.getGame(waiting.id)?.copy(decisionRevision = waiting.decisionRevision))
     }
@@ -76,11 +79,61 @@ class EndContinuationPresentationWaitUseCaseTest {
         replacements.forEach { replaced ->
             repository.setGame(replaced)
 
-            assertFalse(useCase(waiting, WAIT))
+            assertFalse(useCase(waiting, WAIT, repository.loadGeneration()))
             assertEquals(replaced, repository.getGame(waiting.id))
         }
         repository.removeTableState(waiting.id)
-        assertFalse(useCase(waiting, WAIT))
+        assertFalse(useCase(waiting, WAIT, repository.loadGeneration()))
+    }
+
+    /** 讀到等待之後權威狀態以同樣內容重新載入：重現的相同等待不移除，保存的基本思考時間也不淘汰。 */
+    @Test
+    fun `a wait reappearing after a reload is left alone`() = runTest {
+        val playerId = Uuid.random()
+        val turn = turnGame(playerId)
+        val waiting = turn.copy(
+            pendingTransition = WAIT,
+            decisionRevision = WAIT.instance,
+            interruptedBaseByPlayerId = mapOf(playerId to savedBase(turn, playerId, 3.seconds)),
+        )
+        repository.setGame(waiting)
+        val readGeneration = repository.loadGeneration()
+        repository.reload()
+
+        assertFalse(useCase(waiting, WAIT, readGeneration))
+        assertEquals(waiting, repository.getGame(waiting.id))
+    }
+
+    /** 淘汰計時之後、移除等待之前權威狀態以同樣內容重新載入：移除的交易也拒絕舊的代數，重現的等待留給之後的恢復。 */
+    @Test
+    fun `a wait reloaded between retirement and removal is left for recovery`() = runTest {
+        val waiting = waitingGame()
+        val writes = FakeGameRepository().apply { setGame(waiting) }
+        var writeCount = 0
+        val reloading = object : GameRepository by writes {
+            override suspend fun <T> updateGame(
+                gameId: Uuid,
+                history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+                afterReleased: (Game?, T) -> (() -> Unit)?,
+                held: VenueWriteProof?,
+                block: suspend (Game?) -> Pair<Game?, T>,
+            ): T {
+                // 第二筆寫入就是移除等待，進入交易前重新載入。
+                if (++writeCount == 2) writes.reload()
+                return writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held, block = block)
+            }
+        }
+        val timers = GameDecisionTimerManager(
+            gameRepository = reloading,
+            authorityResolver = GameDecisionAuthorityResolver(),
+            timerFactory = PlayerDecisionTimerFactory(clock),
+            clock = clock,
+        )
+        val readGeneration = writes.loadGeneration()
+
+        assertFalse(EndContinuationPresentationWaitUseCase(reloading, timers)(waiting, WAIT, readGeneration))
+        assertEquals(2, writeCount)
+        assertEquals(WAIT, writes.getGame(waiting.id)?.pendingTransition)
     }
 
     /**
@@ -97,7 +150,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         repository.setGame(waiting)
         clock.now += 1.hours
 
-        assertTrue(useCase(waiting, WAIT))
+        assertTrue(useCase(waiting, WAIT, repository.loadGeneration()))
 
         assertTrue(timerManager.claimTimedOutDecisions(onClaimed = { _, _ -> }).isEmpty())
         assertEquals(emptySet(), repository.getGame(turn.id)?.forcedAutoPlayPlayerIds)
@@ -124,7 +177,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         replacements.forEach { replaced ->
             repository.setGame(replaced)
 
-            assertFalse(useCase(turn.copy(pendingTransition = WAIT, decisionRevision = WAIT.instance), WAIT))
+            assertFalse(useCase(turn.copy(pendingTransition = WAIT, decisionRevision = WAIT.instance), WAIT, repository.loadGeneration()))
 
             assertEquals(replaced, repository.getGame(turn.id))
             assertEquals(running, timerManager.getStatuses(turn.id))
@@ -142,7 +195,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         val waiting = turn.copy(pendingTransition = WAIT, decisionRevision = WAIT.instance, interruptedBaseByPlayerId = mapOf(playerId to savedBase(turn, playerId, 1.seconds)))
         repository.setGame(waiting)
 
-        assertTrue(useCase(waiting, WAIT))
+        assertTrue(useCase(waiting, WAIT, repository.loadGeneration()))
 
         assertEquals(emptyMap(), repository.getGame(turn.id)?.interruptedBaseByPlayerId)
         assertEquals(full, timerManager.reconcile(turn.id).getValue(playerId).time.baseRemaining)
@@ -168,7 +221,7 @@ class EndContinuationPresentationWaitUseCaseTest {
             val saved = assertNotNull(repository.getGame(turn.id))
             assertEquals(emptyMap(), saved.interruptedBaseByPlayerId, "after $elapsed")
             assertEquals(emptySet(), saved.forcedAutoPlayPlayerIds, "after $elapsed")
-            assertTrue(useCase(saved, WAIT))
+            assertTrue(useCase(saved, WAIT, repository.loadGeneration()))
             assertEquals(full, timerManager.reconcile(turn.id).getValue(playerId).time.baseRemaining, "after $elapsed")
             timerManager.clearAll()
         }

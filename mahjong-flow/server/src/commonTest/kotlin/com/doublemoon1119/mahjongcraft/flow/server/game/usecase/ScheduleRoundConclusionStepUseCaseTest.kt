@@ -172,6 +172,21 @@ class ScheduleRoundConclusionStepUseCaseTest {
         assertIs<Result.Scheduled>(result)
     }
 
+    /** 讀到換局待辦之後權威狀態以同樣內容重新載入：重現的相同待辦不排定，對局不變。 */
+    @Test
+    fun `a round change reappearing after a reload is not scheduled`() = runTest {
+        val roundChange = waitingGame(StepKind.ROUND_CHANGE)
+        val repository = FakeGameRepository()
+        repository.setGame(roundChange)
+        repository.reload()
+
+        // 步驟帶的是重新載入前讀到的代數。
+        val result = invoke(repository, RuleDecisionResolverRegistry(), round = roundChange, step = StepKind.ROUND_CHANGE)
+
+        assertEquals(Result.NotApplicable, result)
+        assertEquals(roundChange, repository.getGame(testGameId))
+    }
+
     /** 本局已以其他方式結束時不排定一般流局結算，也不改變對局；換局本來就在本局結束後排定，不受影響。 */
     @Test
     fun `a draw settlement is not scheduled once the round has ended another way`() = runTest {
@@ -385,11 +400,11 @@ class ScheduleRoundConclusionStepUseCaseTest {
                 matchId = round.matchId,
                 roundSerial = round.tableState.roundSerial,
                 openingGeneration = round.openingGeneration,
-                loadGeneration = 0L,
+                loadGeneration = INITIAL_LOAD_GENERATION,
                 transition = exhaustedWall,
             ),
         )
-        StepKind.ROUND_CHANGE -> Step.RoundChange(round, roundEnd)
+        StepKind.ROUND_CHANGE -> Step.RoundChange(round, roundEnd, loadGeneration = INITIAL_LOAD_GENERATION)
     }
 
     /** 受測的步驟種類。 */
@@ -402,6 +417,9 @@ class ScheduleRoundConclusionStepUseCaseTest {
     }
 
     private companion object {
+        /** 新建的測試倉庫的載入代數，步驟以它作為讀到的代數。 */
+        const val INITIAL_LOAD_GENERATION = 0L
+
         /** 換局步驟要接手的本局結算後待完成流程。 */
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L)
 

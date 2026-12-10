@@ -60,6 +60,7 @@ class ConcludeRoundUseCase(
      *
      * @param round 讀到 [transition] 時的對局，只用它的場地、場次、局序與開局世代辨認同一局。
      * @param transition 要接手的待完成流程。
+     * @param loadGeneration 讀到 [round] 時權威狀態的載入代數。交易讀到的狀態已是另一次載入時不處理，讀檔後重現的相同局面也被拒。
      * @param presentation 依採用後的對局與 [Result.Ended] 或 [Result.Continued] 建立排入呈現的動作。必須同步、只建立動作，
      *   不讀權威狀態、不呼叫規則模組。不排入時回傳 null。
      * @return 這次接手的結果。
@@ -67,6 +68,7 @@ class ConcludeRoundUseCase(
     suspend operator fun invoke(
         round: Game,
         transition: PendingGameTransition.ConcludeRound,
+        loadGeneration: Long,
         presentation: (adopted: Game, result: Result) -> (() -> Unit)? = { _, _ -> null },
     ): Result {
         val ruleFailures = RuleFailureLedger.open()
@@ -81,6 +83,7 @@ class ConcludeRoundUseCase(
                     },
                 ) { game ->
                     val applicable = game != null &&
+                        gameRepository.loadGeneration() == loadGeneration &&
                         game.isSameRoundAs(round) &&
                         game.pendingTransition == transition &&
                         game.pendingRuleDecision == null &&

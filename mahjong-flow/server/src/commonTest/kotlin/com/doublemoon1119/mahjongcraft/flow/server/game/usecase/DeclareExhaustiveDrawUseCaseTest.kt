@@ -88,7 +88,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         suspend fun settleScheduled(gameId: Uuid): Outcome<DeclaredExhaustiveDraw, GameError> {
             val scheduled = checkNotNull(gameRepo.peekGame(gameId)).copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
             gameRepo.setGame(scheduled)
-            return useCase(scheduled)
+            return useCase(scheduled, gameRepo.loadGeneration())
         }
     }
 
@@ -103,7 +103,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         )
         fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw))
 
-        assertIs<Outcome.Success<*>>(fixtures.useCase(assertNotNull(fixtures.gameRepo.getGame(gameId))))
+        assertIs<Outcome.Success<*>>(fixtures.useCase(assertNotNull(fixtures.gameRepo.getGame(gameId)), fixtures.gameRepo.loadGeneration()))
 
         val game = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(PendingGameTransition.BeginRoundEndDecision(game.decisionRevision), game.pendingTransition)
@@ -123,7 +123,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val stored = read.copy(tableState = table.copy(players = table.players.map { it.copy(score = it.score + 100) }), decisionRevision = read.decisionRevision + 1)
         fixtures.gameRepo.setGame(stored)
 
-        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.useCase(read)).value
+        val settled = assertIs<Outcome.Success<DeclaredExhaustiveDraw>>(fixtures.useCase(read, fixtures.gameRepo.loadGeneration())).value
 
         assertEquals(stored.tableState, settled.previousState)
     }
@@ -143,7 +143,7 @@ class DeclareExhaustiveDrawUseCaseTest {
             fixtures.gameRepo.setGame(scheduled)
             val stored = checkNotNull(fixtures.gameRepo.peekGame(gameId))
 
-            val result = fixtures.useCase(scheduled)
+            val result = fixtures.useCase(scheduled, fixtures.gameRepo.loadGeneration())
 
             val expected = if (adopted) GameError.MatchAborted(gameId, GameAbortReasonIds.RULE_EXECUTION_FAILED) else GameError.GameNotFound(gameId)
             assertEquals(Outcome.Error(expected), result)
@@ -178,7 +178,7 @@ class DeclareExhaustiveDrawUseCaseTest {
             val fixtures = Fixtures()
             fixtures.gameRepo.setGame(stored)
 
-            assertEquals(Outcome.Error(GameError.GameNotFound(gameId)), fixtures.useCase(read), label)
+            assertEquals(Outcome.Error(GameError.GameNotFound(gameId)), fixtures.useCase(read, fixtures.gameRepo.loadGeneration()), label)
 
             assertEquals(stored, fixtures.gameRepo.getGame(gameId), label)
             assertTrue(fixtures.gameRepo.historyDrafts.isEmpty(), label)
@@ -380,6 +380,20 @@ class DeclareExhaustiveDrawUseCaseTest {
         assertEquals(dealerTileIds, dealerView.publicTileIds.intersect(dealerView.players.flatMap { it.hand.standingTiles }.map { it.id }.toSet()))
     }
 
+    /** 讀到排定的結算之後權威狀態以同樣內容重新載入：重現的相同待辦不結算，對局不變、不記錄事實。 */
+    @Test
+    fun `a settlement reappearing after a reload is not settled`() = runTest {
+        val fixtures = Fixtures()
+        val scheduled = Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        fixtures.gameRepo.setGame(scheduled)
+        val readGeneration = fixtures.gameRepo.loadGeneration()
+        fixtures.gameRepo.reload()
+
+        assertEquals(Outcome.Error(GameError.GameNotFound(gameId)), fixtures.useCase(scheduled, readGeneration))
+        assertEquals(scheduled, fixtures.gameRepo.getGame(gameId))
+        assertTrue(fixtures.gameRepo.historyDrafts.isEmpty())
+    }
+
     /**
      * 驗證對局不存在時回傳 [GameError.GameNotFound]。
      */
@@ -387,7 +401,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     fun `test declare exhaustive draw fails when game not found`() = runTest {
         val fixtures = Fixtures()
 
-        val result = fixtures.useCase(Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw))
+        val result = fixtures.useCase(Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw), fixtures.gameRepo.loadGeneration())
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)
