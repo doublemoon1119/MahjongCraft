@@ -1,8 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import net.minecraft.server.MinecraftServer
+import kotlin.uuid.Uuid
 
 /**
  * 將單次 Minecraft server session 與桌子位置 [MahjongTableLocationsSavedData] 接起來。
@@ -23,6 +25,10 @@ class TableLocationPersistence(
     /** 目前 server session 使用的位置 saved data。 */
     private var savedData: MahjongTableLocationsSavedData? = null
 
+    /** 解除時的位置索引快照，供解除之後停止收尾的移除判斷；下一次載入時清除。 */
+    @Volatile
+    private var detachedSnapshot: Map<Uuid, TableLocationEntry>? = null
+
     /**
      * 載入 [server] 的位置索引並開始轉送 dirty snapshot。
      *
@@ -30,6 +36,7 @@ class TableLocationPersistence(
      */
     fun attach(server: MinecraftServer) {
         check(savedData == null) { "Table location persistence is already attached to a server session" }
+        detachedSnapshot = null
         try {
             val state = attachPersistenceState(
                 load = { loadOrRebuild(server) },
@@ -87,9 +94,18 @@ class TableLocationPersistence(
         }
     }
 
-    /** 解除 dirty listener 並清除目前 session 的位置索引記憶體。 */
+    /**
+     * 停止收尾期間可用的位置索引。只在伺服器主執行緒呼叫，與載入、解除同一條執行緒。
+     *
+     * @return 已載入時為即時索引的快照；解除之後為解除當下的快照；從未載入成功時為 null。
+     */
+    fun locationsWhileStopping(): Map<Uuid, TableLocationEntry>? = if (savedData != null) registry.snapshot() else detachedSnapshot
+
+    /** 解除 dirty listener 並清除目前 session 的位置索引記憶體，保留解除當下的快照（見 [locationsWhileStopping]）。 */
     fun detach() {
-        val locationCount = registry.snapshot().size
+        val snapshot = registry.snapshot()
+        if (savedData != null) detachedSnapshot = snapshot
+        val locationCount = snapshot.size
         registry.setDirtyListener {}
         registry.clear()
         savedData = null

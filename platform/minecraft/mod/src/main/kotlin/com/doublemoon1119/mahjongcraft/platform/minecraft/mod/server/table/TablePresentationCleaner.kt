@@ -63,6 +63,12 @@ class TablePresentationCleaner(
      */
     fun clear(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = clearIn(world, tableId, controllerPos)
 
+    /** 見 [TableWorldEntityClearer.findIn]。搜尋範圍為 [SEARCH_RADIUS]，以實體碰撞箱與範圍相交判斷。 */
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = world.getEntitiesOfClass(
+        Entity::class.java,
+        AABB(controllerPos).inflate(SEARCH_RADIUS),
+    ) { entity -> (entity as? TableOwnedPresentationEntity)?.managedTableId == tableId }
+
     /**
      * 與 [clear] 相同。
      *
@@ -85,10 +91,7 @@ class TablePresentationCleaner(
      * @return 實際移除的 entity 數量。
      */
     fun removeLoaded(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val presentations = world.getEntitiesOfClass(
-            Entity::class.java,
-            AABB(controllerPos).inflate(SEARCH_RADIUS),
-        ) { entity -> (entity as? TableOwnedPresentationEntity)?.managedTableId == tableId }
+        val presentations = findIn(world, tableId, controllerPos)
         presentations.forEach(Entity::discard)
         winCelebrationEffectScheduler.cancel(tableId)
         return presentations.size

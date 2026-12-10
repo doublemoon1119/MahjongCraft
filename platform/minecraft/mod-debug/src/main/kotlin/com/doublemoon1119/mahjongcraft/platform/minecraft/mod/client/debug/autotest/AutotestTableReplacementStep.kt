@@ -21,8 +21,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.Client
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -66,7 +68,10 @@ import kotlin.uuid.toKotlinUuid
  *   放行後舊畫面關掉、換成新桌的房間畫面。
  * - 第二輪的舊桌是本機玩家與三位 AI 的對局，決策時限拉長：擋住期間客戶端仍有舊局的視圖，操作提示、計時與自動操作都跟換桌前
  *   相同；放行後全部清掉。
- * - 最後清掉阻擋、讓第二輪的新桌開局，確認本機玩家收到第一個操作提示與計時，之後中止對局並移除這張桌子。
+ * - 清掉阻擋、讓第二輪的新桌開局，確認本機玩家收到第一個操作提示與計時。
+ * - 最後中止這一局，在東邊兩格（兩張桌子的搜尋範圍重疊）複製一張同 ID 的桌子；複製的桌子登記後開局，確認有些牌也在舊桌附近，
+ *   再以非玩家的方式拆掉原位置的舊桌：複製的桌子仍是同一個位置登記項目、同一局還在、它的牌一張都沒被移除。之後中止對局並移除
+ *   複製的桌子。
  */
 internal object AutotestTableReplacementStep : AutotestStep {
     override val id: String = "table-replacement"
@@ -84,8 +89,71 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!replace(context, tableId, match, secondObstruction)) return
         if (!clearObstruction(context, tableId, secondObstruction)) return
         if (!startMatch(context, tableId)) return
+        if (!removeStaleCopy(context, tableId)) return
         cleanUp(context, tableId)
     }
+
+    /**
+     * 中止 [TABLE] 的對局，在 [COPY] 複製同 ID 的桌子並等它登記、開局，再拆掉 [TABLE] 的舊桌，確認複製的桌子不受影響。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 兩張桌子共用的 ID。
+     * @return 每一項都成立時為 true。
+     */
+    private suspend fun removeStaleCopy(context: AutotestContext, tableId: Uuid): Boolean {
+        if (!context.check("The match before the copy returns to its room", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the match before copying the table"))) return false
+        context.onServer { server -> placeReplacement(server, tableId, server.overworld().getBlockState(TABLE), COPY) }
+        val moved = context.waitUntil(SYNC_TIMEOUT) {
+            context.onServer { server -> AutotestWorldServices.services(server).tableLocationRegistry.get(tableId)?.location == locationOf(server, COPY) }
+        }
+        if (!context.check("The copied table registers at its own position", moved)) return false
+        if (!startMatch(context, tableId)) return false
+        val before = context.onServer { server ->
+            val services = AutotestWorldServices.services(server)
+            Triple(services.tableLocationRegistry.get(tableId), services.authoritativeStore.state.value.games[tableId]?.matchId, managedTiles(server, tableId))
+        }
+        val (entryBefore, matchBefore, tilesBefore) = before
+        // 舊桌附近也找得到的牌：只有排除目前那張桌子找得到的實體，這些牌才會留下。
+        val sharedTiles = tilesBefore.filter { tile -> tile.boundingBox.intersects(AABB(TABLE).inflate(SHARED_TILE_RADIUS)) }
+        if (!context.check("The copied table's match has tiles next to the old table", sharedTiles.isNotEmpty(), "tiles ${tilesBefore.size}")) return false
+        context.onServer { server -> server.overworld().setBlock(TABLE, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL) }
+        val after = context.onServer { server ->
+            val services = AutotestWorldServices.services(server)
+            val remaining = managedTiles(server, tableId).map { it.uuid }.toSet()
+            listOf(
+                services.tableLocationRegistry.get(tableId) === entryBefore,
+                matchBefore != null && services.authoritativeStore.state.value.games[tableId]?.matchId == matchBefore,
+                server.overworld().getBlockEntity(COPY) is MahjongTableController,
+                remaining.containsAll(tilesBefore.map { it.uuid }),
+            )
+        }
+        return context.check(
+            name = "Removing the stale table keeps the copy's location, match, block and tiles",
+            passed = after.all { it },
+            detail = "location, match, block, tiles: $after",
+        )
+    }
+
+    /**
+     * 找出兩張桌子附近屬於這個 ID 的牌。
+     *
+     * @param server 伺服器。
+     * @param tableId 桌子 ID。
+     * @return 還在世界中的牌。
+     */
+    private fun managedTiles(server: MinecraftServer, tableId: Uuid): List<MahjongTileEntity> = server.overworld().getEntitiesOfClass(
+        MahjongTileEntity::class.java,
+        AABB(TABLE).minmax(AABB(COPY)).inflate(TILE_SEARCH_RADIUS),
+    ) { tile -> !tile.isRemoved && tile.managedTableId == tableId }
+
+    /**
+     * 主世界中一格的桌子位置。
+     *
+     * @param server 伺服器。
+     * @param pos 方塊位置。
+     * @return 桌子位置。
+     */
+    private fun locationOf(server: MinecraftServer, pos: BlockPos): TableLocation = TableLocation(server.overworld().dimension().location().toString(), pos.x, pos.y, pos.z)
 
     /**
      * 以真的離開封包離開本機玩家所在的房間。
@@ -326,22 +394,23 @@ internal object AutotestTableReplacementStep : AutotestStep {
     }
 
     /**
-     * 在 [TABLE] 放回控制方塊、寫回 [tableId]，並以放置流程觸發位置登記。登記完成由呼叫端另外等待。
+     * 在 [pos] 放回控制方塊、寫回 [tableId]，並以放置流程觸發位置登記。登記完成由呼叫端另外等待。
      *
      * @param server 整合伺服器。
      * @param tableId 沿用的桌子 ID。
      * @param placedState 舊桌的方塊狀態。
+     * @param pos 放置的位置。
      */
-    private fun placeReplacement(server: MinecraftServer, tableId: Uuid, placedState: BlockState) {
+    private fun placeReplacement(server: MinecraftServer, tableId: Uuid, placedState: BlockState, pos: BlockPos = TABLE) {
         val level = server.overworld()
-        level.setBlock(TABLE, placedState, Block.UPDATE_ALL)
-        checkNotNull(level.getBlockEntity(TABLE) as? MahjongTableController).mahjongTableState.restore(
+        level.setBlock(pos, placedState, Block.UPDATE_ALL)
+        checkNotNull(level.getBlockEntity(pos) as? MahjongTableController).mahjongTableState.restore(
             tableId = tableId,
             presentationBusyUntilGameTime = 0L,
             continuingWinPresentationBusyUntilGameTime = 0L,
             presentedMatchId = null,
         )
-        placedState.block.setPlacedBy(level, TABLE, placedState, null, ItemStack.EMPTY)
+        placedState.block.setPlacedBy(level, pos, placedState, null, ItemStack.EMPTY)
     }
 
     /**
@@ -433,17 +502,17 @@ internal object AutotestTableReplacementStep : AutotestStep {
     }
 
     /**
-     * 中止新桌的對局、離開房間並移除這張桌子，不留給之後的步驟。
+     * 中止複製的桌子的對局、離開房間並移除它，不留給之後的步驟。
      *
      * @param context 自動測試的環境。
      * @param tableId 桌子 ID。
      */
     private suspend fun cleanUp(context: AutotestContext, tableId: Uuid) {
-        if (!context.check("The replacement match returns to its room", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the replacement match"))) return
+        if (!context.check("The copied table's match returns to its room", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the copied table's match"))) return
         if (!leaveRooms(context)) return
-        if (!context.runCheckedCommand("setblock ${TABLE.x} ${TABLE.y} ${TABLE.z} minecraft:air")) return
-        val forgotten = context.waitUntil(SYNC_TIMEOUT) { GlobalContext.get().get<ClientMahjongStateStore>().tableOccupancy(tableId) == null && !isTableAt(context) }
-        context.check("The client forgets the replacement table", forgotten)
+        if (!context.runCheckedCommand("setblock ${COPY.x} ${COPY.y} ${COPY.z} minecraft:air")) return
+        val forgotten = context.waitUntil(SYNC_TIMEOUT) { GlobalContext.get().get<ClientMahjongStateStore>().tableOccupancy(tableId) == null && !isTableAt(context, COPY) }
+        context.check("The client forgets the copied table", forgotten)
     }
 
     /**
@@ -476,8 +545,8 @@ internal object AutotestTableReplacementStep : AutotestStep {
         return client.gameMode?.useItemOn(checkNotNull(client.player), InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
     }
 
-    /** 客戶端在 [TABLE] 看到這個步驟的麻將桌時為 true。 */
-    private fun isTableAt(context: AutotestContext): Boolean = BuiltInRegistries.BLOCK.getKey(checkNotNull(context.client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM
+    /** 客戶端在 [pos] 看到這個步驟的麻將桌時為 true。 */
+    private fun isTableAt(context: AutotestContext, pos: BlockPos = TABLE): Boolean = BuiltInRegistries.BLOCK.getKey(checkNotNull(context.client.level).getBlockState(pos).block).toString() == TABLE_ITEM
 
     /**
      * 伺服器在 [TABLE] 的麻將桌已登記在這個位置時的桌子 ID。
@@ -672,6 +741,15 @@ internal object AutotestTableReplacementStep : AutotestStep {
 
     /** 這個步驟的麻將桌位置，離其他步驟的桌子夠遠。 */
     private val TABLE: BlockPos = BlockPos(14, -60, 6)
+
+    /** 同 ID 複製桌的位置，與 [TABLE] 的搜尋範圍重疊。 */
+    private val COPY: BlockPos = TABLE.east(2)
+
+    /** 判斷一張牌在舊桌附近的範圍，在正式搜尋牌的範圍之內。 */
+    private const val SHARED_TILE_RADIUS = 1.0
+
+    /** 找牌的範圍，涵蓋桌面與牌河。 */
+    private const val TILE_SEARCH_RADIUS = 8.0
 
     /** 這個步驟的麻將桌所在的維度。 */
     private const val OVERWORLD = "minecraft:overworld"

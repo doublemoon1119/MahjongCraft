@@ -49,6 +49,16 @@ The block entity passes the state to the `readNbt` and `writeNbt` functions from
 methods; MahjongCraft chooses the NBT keys. `MahjongTables.playSpaceCells` lists the play layer for
 checking a model during design. These functions are the same on every loader.
 
+When removing one block also removes the rest of a multi-block table, remove only the blocks whose
+own state still points back to the same controller. A copy tool can place another table with the
+same ID so that its blocks fill cells this table expects; checking the part stored in each block
+leaves that table whole.
+
+A table that keeps working with a block missing keeps its controller; a table that cannot work
+without the removed block must remove its controller, which calls `onControllerRemoved`. When a
+player breaks a block of a table whose controller is still there, MahjongCraft keeps the table's
+room or match.
+
 ## Seat providers
 
 Integrations register a fixed-seat provider through `NativeMahjongExtension.registerSeatProviders`

@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -81,8 +82,11 @@ object MahjongTables {
      *
      * - 客戶端呼叫不做任何事。
      * - 就緒時清理：清除世界中的呈現、登記位置並排入權威清理。
+     * - 過期副本：同一個 UUID 的桌子已登記在別的位置時（例如以複製工具複製桌子），被移除的這張只清除只屬於它的世界實體，
+     *   不登記位置也不排入權威清理，登記在別處的那張桌子不受影響。就緒與停止時都一樣。
      * - 停止時只清世界：存檔已開始停止、而且這次開啟的權威資料已成功載入時，只清除這張桌子在世界中的實體；權威狀態不動，
-     *   留給下一次開啟的桌位驗證收斂（需要位置索引仍有這張桌子，並載入它所在的區塊）。
+     *   留給下一次開啟的桌位驗證收斂（需要位置索引仍有這張桌子，並載入它所在的區塊）。判斷過期副本用的位置索引在解除後
+     *   改用解除當下的快照；沒有可用的位置索引時不清除。
      * - 略過：存檔還沒就緒、停止時權威資料沒有成功載入、已經清理或沒有開啟時，記錄一則 debug 訊息，不做清理。
      *
      * @param world 控制方塊所在世界。
@@ -109,7 +113,7 @@ object MahjongTables {
         if (stopping) {
             runtime.services.replacedTableWorldCleanup.clear(world, table.tableId, table.pos)
         } else {
-            runtime.services.tableLifecycle.onBlockReplaced(world, table)
+            runtime.services.tableLifecycle.onBlockReplaced(world, TableControllerRef(table.tableId, table.pos.immutable()))
         }
     }
 

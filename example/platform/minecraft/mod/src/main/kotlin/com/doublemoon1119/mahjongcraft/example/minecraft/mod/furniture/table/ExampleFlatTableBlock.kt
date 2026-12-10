@@ -131,8 +131,10 @@ class ExampleFlatTableBlock(
         if (!removingCenters.add(centerPos)) return
         try {
             MahjongTables.onControllerRemoved(world, centerPos)
-            ExampleFlatTableStructure.placements(centerPos).values.forEach { partPos ->
-                if (partPos != pos && world.getBlockState(partPos).`is`(this)) world.removeBlock(partPos, false)
+            // 只拆推回同一個中央方塊的格位：複製工具可能讓另一張桌子的方塊佔用這張桌子的格位。
+            ExampleFlatTableStructure.placements(centerPos).forEach { (part, partPos) ->
+                val partState = world.getBlockState(partPos)
+                if (partPos != pos && partState.`is`(this) && partState.getValue(PART) == part) world.removeBlock(partPos, false)
             }
         } finally {
             removingCenters.remove(centerPos)
