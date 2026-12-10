@@ -12,10 +12,10 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
-/** [SessionStopProgress] 決定停止世界時能不能結算計時器與在原地清除的測試。 */
+/** [SessionStopProgress] 決定停止世界時能不能結算計時器與清除衍生狀態的測試。 */
 class SessionStopProgressTest {
     /**
-     * 只有工作全部結束、計時器全部結算而且場地寫入已排空時才在原地清除；工作沒有結束時不結算計時器。
+     * 只有工作全部結束、計時器全部結算而且場地寫入已排空時才清除衍生狀態；工作沒有結束時不結算計時器。
      */
     @Test
     fun `only a fully finished stop clears in place`(): Unit = runBlocking {

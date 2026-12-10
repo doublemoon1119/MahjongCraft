@@ -24,11 +24,11 @@ import kotlin.test.assertNull
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
-/** [ServerSessionStateCleaner] 清除權威狀態與 membership 的整合測試。 */
+/** 權威狀態退休加上 [ServerSessionStateCleaner] 清除衍生狀態的整合測試。 */
 class ServerSessionStateCleanerTest {
-    /** 切換 server session 後所有 repository 都不得殘留前一個世界的資料。 */
+    /** 退休並清除之後，所有 repository 都不得殘留這個世界的資料，也不留下待保存的變更。 */
     @Test
-    fun `test clear removes rooms games and memberships from the previous server session`() = runTest {
+    fun `retirement and clear leave no rooms games or memberships from the server session`() = runTest {
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
         val gameRepository = componentValidatedGameRepository(store)
@@ -41,7 +41,6 @@ class ServerSessionStateCleanerTest {
             clock = clock,
         )
         val cleaner = ServerSessionStateCleaner(
-            authoritativeStateStore = store,
             membershipRepository = memberships,
             decisionTimerManager = decisionTimerManager,
             offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
@@ -63,6 +62,7 @@ class ServerSessionStateCleanerTest {
         )
         memberships.claim(playerId, room.id)
 
+        store.retire()
         cleaner.clear()
 
         assertNull(roomRepository.getRoom(room.id))

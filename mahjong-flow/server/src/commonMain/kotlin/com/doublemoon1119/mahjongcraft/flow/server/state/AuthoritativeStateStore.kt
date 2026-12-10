@@ -38,7 +38,6 @@ import kotlin.uuid.Uuid
  *
  * - 所有變更都透過 [update] 提交，Room → Game 等跨集合操作能在單次交易內完成。
  * - 變更後的狀態同時發布到 [state]，供需要在狀態改變時反應的服務訂閱。
- * - 已保存資料無法讀取時，以 [markUnavailable] 拒絕所有寫入，直到下一次 [load]。
  * - 存檔發布與私有狀態的指派都在場地寫入租約的發布許可內；[state] 與 [published] 在許可結束之後才發出。
  * - 執行階段結束時先撤銷租約（[revokeWrites]），再關閉存檔目標（[closeSaveTarget]）與退休（[retire]），之後的寫入以
  *   [AuthoritativeRuntimeEndedException] 失敗。
@@ -96,12 +95,12 @@ class AuthoritativeStateStore(
         venueWrites.close()
     }
 
-    /** 同 [closeVenueWrites]，並放棄等待持有中的寫入：之後不再允許原地 [load]，整個 store 隨執行階段丟棄。可重複呼叫。 */
+    /** 同 [closeVenueWrites]，並放棄等待持有中的寫入：之後 [venueWritesClosedAndDrained] 不再為 true。可重複呼叫。 */
     fun abortVenueWrites() {
         venueWrites.abort()
     }
 
-    /** 場地寫入已關閉（不是中止），而且沒有持有中或排隊中的寫入；這時才能原地 [load] 清除。 */
+    /** 場地寫入已關閉（不是中止），而且沒有持有中或排隊中的寫入。停止流程據此決定能不能清除衍生的 session 狀態。 */
     val venueWritesClosedAndDrained: Boolean
         get() = venueWrites.isClosedAndDrained
 
@@ -158,17 +157,9 @@ class AuthoritativeStateStore(
     @Volatile var isHistoryStorageAvailable: Boolean = true
         private set
 
-    /**
-     * 目前 session 的權威資料是否可用。
-     *
-     * - 已保存資料無法讀取（[markUnavailable]）時為 false，寫入拋出 [AuthoritativeStateUnavailableException]，[load] 恢復。
-     * - 執行階段已退休（[retire]）時也為 false，寫入拋出 [AuthoritativeRuntimeEndedException]，不會恢復。
-     */
+    /** 目前 session 的權威資料是否可用。執行階段已退休（[retire]）時為 false，寫入拋出 [AuthoritativeRuntimeEndedException]，不會恢復。 */
     val isAvailable: Boolean
-        get() = !retired && availableFlag
-
-    /** 已保存資料是否可讀。[markUnavailable] 設為 false，[load] 恢復。 */
-    @Volatile private var availableFlag: Boolean = true
+        get() = !retired
 
     /** 是否已退休，見 [retire]。退休不能撤回。 */
     @Volatile private var retired: Boolean = false
@@ -353,11 +344,9 @@ class AuthoritativeStateStore(
      * 確認可以寫入。
      *
      * @throws AuthoritativeRuntimeEndedException 已退休或租約已撤銷。
-     * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load]。
      */
     private fun checkWritable() {
         if (retired || writeLease.isRevoked) throw AuthoritativeRuntimeEndedException()
-        if (!availableFlag) throw AuthoritativeStateUnavailableException()
     }
 
     /**
@@ -508,6 +497,14 @@ class AuthoritativeStateStore(
      * @return 進行中的許可都已結束時為 true。逾時為 false：之後醒來的持有者可能仍完成它已開始的發布，存檔可能遺失，由呼叫端回報。
      */
     suspend fun revokeWrites(timeout: Duration): Boolean = writeLease.revoke(timeout)
+
+    /**
+     * 撤銷寫入租約但不等待：之後不再發出發布許可，採用、載入與存檔發布以 [AuthoritativeRuntimeEndedException] 失敗；已在許可內的
+     * 發布照常完成。不發出狀態、不取任何鎖，可在任何執行緒呼叫，可重複呼叫。
+     */
+    fun revokeWritesWithoutWaiting() {
+        writeLease.beginRevoke()
+    }
 
     /**
      * 退休這個執行階段：撤銷租約（不等待），之後讀到空狀態、[isAvailable] 為 false，[state] 與 [published] 換成空狀態且不再發布。
@@ -953,17 +950,9 @@ class AuthoritativeStateStore(
     }
 
     /**
-     * 標記目前 session 的已保存資料無法讀取，之後所有寫入都拋出 [AuthoritativeStateUnavailableException]，直到下一次 [load]。
-     *
-     * 讀取不受影響。此時的狀態是清空後的空狀態，不代表已保存的資料。
-     */
-    suspend fun markUnavailable() = mutex.withLock { availableFlag = false }
-
-    /**
      * 載入已保存的完整狀態。隔離來源不會重啟，未完成轉移固定為中止。
      *
-     * 一般載入維持乾淨。轉移恢復產生的新終點標記為待保存，但不呼叫前一 session 的 callback。載入後狀態恢復可用，
-     * 解除 [markUnavailable]。載入前配發的 [VenueGameVersion] 全部失效，即使載入的對局與原本相同。載入後開始新的一代，
+     * 一般載入維持乾淨。轉移恢復產生的新終點標記為待保存，但不呼叫前一 session 的 callback。載入前配發的 [VenueGameVersion] 全部失效，即使載入的對局與原本相同。載入後開始新的一代，
      * 之前離開權威狀態的場次可以再出現。
      *
      * 執行期狀態（決策計時器、計時同步、離線暫停標記等）不在權威狀態內，載入不會清除它們，而且它們以場次識別，跨載入時無法分辨。
@@ -975,7 +964,7 @@ class AuthoritativeStateStore(
      * 否則舊工作可能把舊場的狀態套用到載入後的同一場、同一個決策。執行期運作中的載入（例如讀檔指令）另須先關閉並重建
      * 呈現端的執行期狀態（呈現佇列、表演識別碼、債務與實體登記），舊的呈現工作才不會寫進載入後的內容。
      *
-     * 準備載入內容失敗時（例如恢復未完成轉移時拋錯）不改任何東西：原狀態、可用性、已配發的版本與已離開的場次都維持。
+     * 準備載入內容失敗時（例如恢復未完成轉移時拋錯）不改任何東西：原狀態、已配發的版本與已離開的場次都維持。
      *
      * 載入清空終局事實收件匣，讀到的對局重新指定到場序號，讀到的已結束對局不登記終局事實，見 [setMatchResultFactSink]。
      *
@@ -1000,7 +989,6 @@ class AuthoritativeStateStore(
         val seen = loaded.games.values.filter { it.matchResult != null }.mapTo(mutableSetOf()) { it.matchId }
         val published = PublishedAuthoritativeState(loadGeneration = epoch, snapshot = staged.snapshot, arrivalSequences = staged.arrivals.mapValues { (_, arrival) -> arrival.sequence })
         publishInPermit(published, prepared = null) {
-            availableFlag = true
             versionEpoch = epoch
             venueVersions.clear()
             retiredMatchIds.clear()
@@ -1208,7 +1196,6 @@ class AuthoritativeStateStore(
      * @param block 在交易鎖內根據目前狀態產生新狀態、事實與結果。
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
-     * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load] 時拋出。
      * @throws AuthoritativeRuntimeEndedException 租約已撤銷、已退休或存檔容器已凍結時拋出，不寫入任何變更。
      * @throws IllegalStateException 任一對局的開局世代不符規則、決策修訂需要加一卻已是 [Long] 的最大值，或重用了這一代用過的場次時拋出，
      *   不寫入任何變更。

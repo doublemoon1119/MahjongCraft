@@ -164,6 +164,12 @@ class WorldRuntimeLifecycle(
         resources.registerFence("retire presentation queue") { presentationQueue.dispose(clearSession = false) }
         resources.registerCompensation("retire presentation queue") { presentationQueue.dispose(clearSession = false) }
         resources.registerFence("close presentation busy registry") { services.presentationBusyTracker.close() }
+        // 漏收停止事件的執行環境直接關閉時不經停止流程，這道柵欄仍擋下權威寫入並凍結保存容器；不等待、不通知訂閱者，
+        // 在補償（含牌譜寫入器）之前執行。先擋下寫入再中止場地寫入：被拒絕的排隊寫入可能直接在這條執行緒上恢復，那時已無法寫入。
+        resources.registerFence("fence authority") {
+            services.statePersistence.fenceWithoutWaiting()
+            services.authoritativeStore.abortVenueWrites()
+        }
         val runtime = WorldRuntime(server = server, services = services, resources = resources)
         onCreated(runtime)
         registerWorldEvents(runtime)
@@ -236,7 +242,7 @@ class WorldRuntimeLifecycle(
      * - 房間與對局無法讀取時不中斷啟動：世界照常進入，權威狀態拒絕寫入，依賴它的服務本次不啟動。
      * - 權威狀態接上成功後，在執行環境記下這次開啟的權威資料已成功載入（停止期間的清理據此判斷，見 [WorldRuntime.authorityLoaded]）。
      * - 場地寫入在接上的過程中都在初始化階段，只有還原與接上本身能寫入。接上成功才開放一般寫入；接不上、失敗或被取消時關閉，
-     *   排隊中的寫入一律失敗，不會在清除後的狀態上執行。
+     *   排隊中的寫入一律失敗，並結束權威寫入（[retireAuthority]）：世界照常進入，權威狀態讀到空狀態、之後的寫入一律失敗。
      *
      * @param runtime 這次開啟的執行環境。
      * @param server 啟動完成的伺服器。
@@ -245,23 +251,20 @@ class WorldRuntimeLifecycle(
         val services = runtime.services
         val statePersistence = services.statePersistence
         services.dataStatus.clear()
-        initializeServerConfig(services.configManager, services.tileCollisionService, server)
         val store = services.authoritativeStore
-        var opened = false
         val mahjongAvailable = try {
+            initializeServerConfig(services.configManager, services.tileCollisionService, server)
             runBlocking {
                 store.initializeVenueWrites {
-                    statePersistence.attachOrDisable(server) && attachSessionStorage(services, server)
+                    statePersistence.attachOrDisable(server, PUBLISH_PERMIT_REVOKE_TIMEOUT) && attachSessionStorage(services, server)
                 }
-            }.also { available ->
-                if (available) {
-                    store.openVenueWrites()
-                    opened = true
-                }
-            }
-        } finally {
-            if (!opened) store.closeVenueWrites()
+            }.also { available -> if (available) store.openVenueWrites() }
+        } catch (failure: Throwable) {
+            // 接上路徑失敗時已經結束權威寫入；這裡也涵蓋設定載入、取消與接上之後的失敗，重複結束沒有作用。結束本身的失敗附在原始例外上。
+            runCatching { withWaitThread { waits -> retireAuthority(services, waitDispatcher = waits) } }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
         }
+        if (!mahjongAvailable) withWaitThread { waits -> retireAuthority(services, waitDispatcher = waits) }
         if (mahjongAvailable) runtime.markAuthorityLoaded()
         if (mahjongAvailable) services.tableLocationValidation.startSession(server)
         if (mahjongAvailable) services.tablePropRefresh.startSession(server)
@@ -288,7 +291,7 @@ class WorldRuntimeLifecycle(
     /**
      * 權威狀態接上之後，接上牌桌位置索引與牌譜寫入器。牌譜寫入器接不上時記錄資料問題並繼續。
      *
-     * 牌桌位置接不上時解除這次的接線、清除記憶體，並讓權威狀態拒絕之後的寫入：清除之後的空狀態不能被當成存檔內容繼續使用。
+     * 牌桌位置接不上時先結束權威寫入（撤銷、拆下存檔、退休），再解除其餘接線並清除衍生記憶體：權威狀態不會在之後被當成存檔內容繼續使用。
      *
      * @param services 這次開啟的世界服務。
      * @param server 啟動完成的伺服器。
@@ -314,13 +317,13 @@ class WorldRuntimeLifecycle(
                 }
             },
             cleanupFailedAttach = {
-                // 啟動失敗只解除接線及記憶體；先停 listener，避免清理被寫成空存檔。
+                // 先結束權威寫入，之後才做可能卡住的解除接線；清理不會寫進存檔。
                 withContext(NonCancellable) {
+                    services.authoritativeStore.closeVenueWrites()
+                    if (!services.statePersistence.retire(PUBLISH_PERMIT_REVOKE_TIMEOUT)) reportUnrevokedPermits()
                     historyWriter.detach()
                     tableLocationPersistence.detach()
-                    services.statePersistence.detach()
                     services.stateCleaner.clear()
-                    services.authoritativeStore.markUnavailable()
                 }
             },
         )
@@ -337,6 +340,7 @@ class WorldRuntimeLifecycle(
      *   - 最後步驟各自計時，前一步逾時也照樣執行下一步。
      * - 同步步驟的失敗與等待本身拋出的例外在全部執行後一次拋出，由事件路由與其他失敗一起平鋪合併；收尾步驟的失敗與逾時只記錄。
      * - 每一步對沒有開始 session 或沒有接上的服務不做事或冪等，因此沒收到 started 的存檔也能安全執行。
+     * - 不論前面的步驟逾時、失敗或伺服器是否綁定，都在關閉場地寫入之後結束權威寫入（[retireAuthority]），之後才清除衍生狀態與釋放牌譜寫入器。
      * - 組裝時附加的關服步驟在本體收尾之前、以自己的時限執行，最後步驟排在本體的最後步驟之前；主執行緒派送器沒有綁定伺服器
      *   時不執行。
      * - 呈現佇列：
@@ -350,12 +354,21 @@ class WorldRuntimeLifecycle(
     private fun stopWorld(runtime: WorldRuntime) {
         // 等待工作結束、結算計時器與等場地寫入排空都以現實時間計時，在只用來等待的專屬執行緒上：主執行緒的計時跟著不再前進的
         // 遊戲 tick；共用執行緒池可能被卡住的工作佔滿，時限就無法接續。
-        val stopWaits = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, STOP_WAIT_THREAD_NAME).apply { isDaemon = true } }
+        withWaitThread { stopWaits -> stopWorld(runtime, stopWaits) }
+    }
+
+    /**
+     * 以只用來等待的專屬執行緒執行 [block]，結束後關閉它。
+     *
+     * @param block 使用這條執行緒的步驟。
+     */
+    private inline fun withWaitThread(block: (CoroutineDispatcher) -> Unit) {
+        val waits = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, STOP_WAIT_THREAD_NAME).apply { isDaemon = true } }
             .asCoroutineDispatcher()
         try {
-            stopWorld(runtime, stopWaits)
+            block(waits)
         } finally {
-            stopWaits.close()
+            waits.close()
         }
     }
 
@@ -374,7 +387,7 @@ class WorldRuntimeLifecycle(
         val failures = WorldFailures()
         val serverBound = services.serverHolder.current() != null
         val extensionFinalSteps = if (serverBound) runtime.stopSteps.final else emptyList()
-        // 只有關閉場地寫入那一步親自確認排空才設定；那一步逾時、被取消或還沒恢復都不算，之後不原地清除。
+        // 只有關閉場地寫入那一步親自確認排空才設定；那一步逾時、被取消或還沒恢復都不算，之後不清除衍生狀態。
         val venueWritesDrained = AtomicBoolean(false)
         val stopProgress = SessionStopProgress(waitDispatcher = stopWaits)
         if (serverBound) {
@@ -404,8 +417,8 @@ class WorldRuntimeLifecycle(
                 onWaitFailure = failures::add,
                 steps = listOf(
                     // appScope.shutdown() 必須先結束：已開始的權威工作（例如等鎖中的摸牌或反應結果）完成後，
-                    // 才結算計時器並解除 persistence dirty listener，避免該次權威狀態變更在中途被取消而遺失。
-                    // 各步驟共用時限，逾時時跳過後面的一般步驟；權威存檔的解除接線在最後的步驟另外執行。
+                    // 才結算計時器，之後才結束權威寫入，避免該次權威狀態變更在中途被取消而遺失。
+                    // 各步驟共用時限，逾時時跳過後面的一般步驟；權威寫入在這組步驟之外另外結束。
                     StopStep("shutdown application scope") { stopProgress.shutdownApplicationWork(services.appScope) },
                     StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
@@ -433,10 +446,17 @@ class WorldRuntimeLifecycle(
                 onWaitFailure = failures::add,
                 steps = emptyList(),
                 // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
-                // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
-                finalSteps = extensionFinalSteps + listOf(
-                    StopStep("close venue writes") { if (closeVenueWrites(services.authoritativeStore, stopWaits)) venueWritesDrained.set(true) },
-                    StopStep("detach authoritative state") { services.statePersistence.detach() },
+                finalSteps = extensionFinalSteps + StopStep("close venue writes") { if (closeVenueWrites(services.authoritativeStore, stopWaits)) venueWritesDrained.set(true) },
+            )
+        }
+        // 不經步驟執行器：前面的步驟失敗或被取消也一定執行。權威存檔不依賴牌譜資料庫，在釋放牌譜寫入器之前結束，
+        // 牌譜寫入器即使卡在資料庫 I/O 也不影響它。
+        failures.attempt { retireAuthority(services, waitDispatcher = stopWaits) }
+        failures.attempt {
+            stopRunner.runReporting(
+                onWaitFailure = failures::add,
+                steps = emptyList(),
+                finalSteps = listOf(
                     StopStep("clear session state") { if (stopProgress.canClearInPlace(venueWritesDrained.get())) clearSessionStateIfDrained(services) },
                     StopStep("release history writer") { historyWriter.releaseSession() },
                 ),
@@ -453,7 +473,7 @@ class WorldRuntimeLifecycle(
      * 停止接受場地寫入，並有上限地等待已開始的寫入結束。
      *
      * - 等待以現實時間計時，不依賴停止期間不再前進的遊戲 tick。
-     * - 沒有確認排空時（逾時、或這一步被停止流程取消）中止：之後不在原地清除，整個權威狀態隨世界作用域丟棄。
+     * - 沒有確認排空時（逾時、或這一步被停止流程取消）中止：之後不清除衍生狀態，隨世界作用域丟棄。
      *
      * @param store 這個世界的權威狀態。
      * @param dispatcher 以現實時間計時等待的調度器。
@@ -474,7 +494,44 @@ class WorldRuntimeLifecycle(
     }
 
     /**
-     * 關閉那一步確認排空之後呼叫：場地寫入仍是已關閉並排空時清除 session 狀態；否則不清除，權威狀態隨世界作用域丟棄。
+     * 結束這個執行階段的權威寫入，依序：
+     * 1. 關閉場地寫入；還沒確認排空時中止。
+     * 2. 撤銷寫入租約，有上限地等待進行中的發布許可；逾時時回報可能遺失的存檔。
+     * 3. 拆下存檔接線並凍結保存容器。
+     * 4. 讓權威狀態退休。
+     *
+     * 不取權威交易鎖，可重複呼叫。等待在 [waitDispatcher] 上以現實時間計時；退休也從那裡呼叫，伺服器執行緒上的訂閱者經派送恢復。
+     * 等待在開始之前或途中被中斷時，改在呼叫端執行緒不等待地做第 2、3 步，不退休：權威狀態讀取照舊，寫入一律失敗。
+     *
+     * @param services 這次開啟的世界服務。
+     * @param waitDispatcher 等待與退休使用的調度器，不是伺服器執行緒。
+     */
+    private fun retireAuthority(services: WorldEntryServices, waitDispatcher: CoroutineDispatcher) {
+        val store = services.authoritativeStore
+        val persistence = services.statePersistence
+        store.closeVenueWrites()
+        if (!store.venueWritesClosedAndDrained) store.abortVenueWrites()
+        var revoked: Boolean? = null
+        try {
+            revoked = runBlocking(waitDispatcher) { persistence.retire(PUBLISH_PERMIT_REVOKE_TIMEOUT) }
+        } finally {
+            // 等待在開始之前或途中被中斷時，在這條執行緒上擋下寫入並凍結保存容器；不在這裡退休，避免在伺服器執行緒上直接通知訂閱者。
+            persistence.fenceWithoutWaiting()
+            when (revoked) {
+                true -> Unit
+                false -> reportUnrevokedPermits()
+                null -> logger.error("Waiting for authoritative publish permits was interrupted; writes are fenced and the save frozen, but a change in flight may be missing from the world save")
+            }
+        }
+    }
+
+    /** 回報撤銷時仍有發布許可沒有結束：之後才醒來的寫入碰上已凍結的保存容器，那次變更可能沒有存進世界。 */
+    private fun reportUnrevokedPermits() {
+        logger.error("Authoritative publish permits were still in flight after {}; a change may be missing from the world save", PUBLISH_PERMIT_REVOKE_TIMEOUT)
+    }
+
+    /**
+     * 結束權威寫入之後呼叫：場地寫入仍是已關閉並排空時清除衍生的 session 狀態；否則不清除，隨世界作用域丟棄。
      *
      * @param services 這次開啟的世界服務。
      */
@@ -579,6 +636,9 @@ class WorldRuntimeLifecycle(
     private companion object {
         /** 停止時等待持有中的場地寫入結束的上限，短於最後步驟各自的時限。 */
         val VENUE_WRITE_DRAIN_TIMEOUT: Duration = 4.seconds
+
+        /** 結束權威寫入時等待進行中發布許可的上限。許可內只有存檔交接與指派，不會掛起。 */
+        val PUBLISH_PERMIT_REVOKE_TIMEOUT: Duration = 2.seconds
 
         /** 停止流程中只用來等待的專屬執行緒名稱。 */
         const val STOP_WAIT_THREAD_NAME = "MahjongCraft Stop Waits"

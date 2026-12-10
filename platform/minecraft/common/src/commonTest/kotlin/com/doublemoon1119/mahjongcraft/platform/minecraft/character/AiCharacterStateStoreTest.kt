@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
@@ -14,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASS
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -74,6 +76,30 @@ class AiCharacterStateStoreTest {
         assertSame(frozen, state.snapshot())
         assertSame(frozen, state.close())
         assertEquals(changesBefore, changes)
+    }
+
+    /** 寫入之後、標記待保存的通知結束之前被關閉時，更新已寫入，回報可能沒有進入最後一次存檔。 */
+    @Test
+    fun `a close during the change notification reports a late publication`() {
+        lateinit var state: AiCharacterStateStore
+        state = AiCharacterStateStore(registry) { state.close() }.apply { restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap())) }
+        val next = AuthoritativeStateSnapshot(rooms = mapOf(room.id to room))
+
+        assertEquals(AuthoritativeSavePublication.PUBLISHED_LATE, state.publish(checkNotNull(state.prepareUpdate(next))))
+        assertEquals(next, state.snapshot().authoritative)
+        assertTrue(state.isClosed)
+    }
+
+    /** 準備與發布之間有別的寫入時，發布失敗而不覆寫它：所有寫入都應在同一個權威交易內準備與發布。 */
+    @Test
+    fun `a publish after a foreign write fails without overwriting it`() {
+        val state = AiCharacterStateStore(registry) {}.apply { restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap())) }
+        val prepared = checkNotNull(state.prepareUpdate(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room))))
+        state.update(AuthoritativeStateSnapshot())
+        val written = state.snapshot()
+
+        assertFailsWith<IllegalStateException> { state.publish(prepared) }
+        assertSame(written, state.snapshot())
     }
 
     /** 角色切換讀到開放的內容之後、套用之前被關閉時，切換不生效，凍結的內容不被取代。 */

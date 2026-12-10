@@ -112,17 +112,26 @@ class MahjongAuthoritativeSavedData private constructor(
     }
 
     /**
-     * 在已持有權威交易時更新等待成員的公開外觀，不改寫已開始場次。
+     * 在已持有權威交易時更新等待成員的公開外觀，不改寫已開始場次。新的封套在許可之外準備，只有寫入經 [withinPermit]。
      *
      * @param authoritative 同一交易目前的完整狀態。
      * @param capture 已在世界執行緒驗證的描述。
-     * @return 已刷新時為 true。同一房間已有擷取時為 false，下輪再試；已經 [close] 時也為 false。
+     * @param withinPermit 在權威儲存的發布許可內執行寫入；許可已撤銷時回傳 null、不執行。
+     * @return 已刷新時為 true。同一房間已有擷取時為 false，下輪再試；已經 [close] 或許可已撤銷時也為 false，容器不變。
      */
-    internal fun refreshParticipant(authoritative: AuthoritativeStateSnapshot, capture: AiCharacterParticipantCapture): Boolean = participantCaptureScopes.tryWithScope(capture.roomInstanceId) {
+    internal fun refreshParticipant(
+        authoritative: AuthoritativeStateSnapshot,
+        capture: AiCharacterParticipantCapture,
+        withinPermit: (() -> AuthoritativeSavePublication) -> AuthoritativeSavePublication?,
+    ): Boolean = participantCaptureScopes.tryWithScope(capture.roomInstanceId) {
         characterState.prepareParticipant(capture)
         try {
-            characterState.update(authoritative).also { applied ->
-                if (!applied) logger.warn("Ignored a waiting character refresh that arrived after the save was frozen")
+            val prepared = characterState.prepareUpdate(authoritative)
+            val published = prepared?.let { withinPermit { characterState.publish(it) } }
+            when (published) {
+                AuthoritativeSavePublication.PUBLISHED -> true
+                AuthoritativeSavePublication.PUBLISHED_LATE -> true.also { logger.warn("A waiting character refresh may have missed the final world save") }
+                AuthoritativeSavePublication.FROZEN, null -> false.also { logger.warn("Ignored a waiting character refresh that arrived after the save was frozen or the runtime ended") }
             }
         } finally {
             characterState.releaseParticipant(capture.playerId)
@@ -130,22 +139,22 @@ class MahjongAuthoritativeSavedData private constructor(
     } ?: false
 
     /**
-     * 更新牌局並擷取新場次的角色，不呼叫世界或第三方工廠。
+     * 直接更新牌局並擷取新場次的角色，不經權威儲存的發布許可。只供沒有權威儲存的情境（例如測試）使用；執行期的寫入經 [saveTarget]。
      *
-     * @param snapshot 同一權威提交的最新狀態。已經 [close] 時不生效並記錄。
+     * @param snapshot 最新的權威狀態。已經 [close] 時不生效。
      * @return 寫入時為 true；已經 [close] 時為 false。
      */
-    fun update(snapshot: AuthoritativeStateSnapshot): Boolean = characterState.update(snapshot).also { applied ->
-        if (!applied) logger.warn("Ignored an authoritative state change that arrived after the save was frozen")
-    }
+    internal fun update(snapshot: AuthoritativeStateSnapshot): Boolean = characterState.update(snapshot)
 
     /**
-     * 以這個容器作為權威狀態的存檔目標：發布時以 [update] 寫入，容器已凍結時回報 [AuthoritativeSavePublication.FROZEN]。
+     * 以這個容器作為權威狀態的存檔目標：準備時算好牌局與角色的新封套（中繼資料調和、建立索引），發布時只做一次比較交換與標記待保存。
+     * 準備與發布之間封套只可能被 [close] 改變：容器已凍結時準備出的內容發布為 [AuthoritativeSavePublication.FROZEN]。
      *
      * @return 存檔目標。
      */
     fun saveTarget(): AuthoritativeStateSaveTarget = AuthoritativeStateSaveTarget { snapshot ->
-        PreparedAuthoritativeSave { if (update(snapshot)) AuthoritativeSavePublication.PUBLISHED else AuthoritativeSavePublication.FROZEN }
+        val prepared = characterState.prepareUpdate(snapshot)
+        PreparedAuthoritativeSave { prepared?.let(characterState::publish) ?: AuthoritativeSavePublication.FROZEN }
     }
 
     /**
@@ -163,7 +172,8 @@ class MahjongAuthoritativeSavedData private constructor(
      * @param playerId 該房間的 AI。
      * @param operatorId 發起選擇的玩家。
      * @param characterId 登記的角色 ID。
-     * @return 權限與變更結果。已經 [close] 時為 [AiCharacterSelectionResult.DATA_UNAVAILABLE]。
+     * @param withinPermit 在權威儲存的發布許可內執行變更；許可已撤銷時回傳 null、不執行。
+     * @return 權限與變更結果。已經 [close] 或許可已撤銷時為 [AiCharacterSelectionResult.DATA_UNAVAILABLE]，容器不變。
      */
     internal fun selectCharacter(
         authoritative: AuthoritativeStateSnapshot,
@@ -171,10 +181,20 @@ class MahjongAuthoritativeSavedData private constructor(
         playerId: Uuid,
         operatorId: Uuid,
         characterId: String,
-    ): AiCharacterSelectionResult = characterState.select(authoritative, tableId, playerId, operatorId, characterId).also { result ->
-        if (result == AiCharacterSelectionResult.DATA_UNAVAILABLE && characterState.isClosed) {
-            logger.warn("Ignored a character selection that arrived after the save was frozen")
+        withinPermit: (() -> AiCharacterSelectionResult) -> AiCharacterSelectionResult?,
+    ): AiCharacterSelectionResult {
+        var late = false
+        val result = withinPermit {
+            characterState.select(authoritative, tableId, playerId, operatorId, characterId).also { selected ->
+                // 許可內就凍結：寫入與標記待保存之間凍結時，最後一次存檔可能沒有包含這次選擇。
+                late = selected == AiCharacterSelectionResult.ACCEPTED && characterState.isClosed
+            }
         }
+        if (late) logger.warn("A character selection may have missed the final world save")
+        if (result == null || (result == AiCharacterSelectionResult.DATA_UNAVAILABLE && characterState.isClosed)) {
+            logger.warn("Ignored a character selection that arrived after the save was frozen or the runtime ended")
+        }
+        return result ?: AiCharacterSelectionResult.DATA_UNAVAILABLE
     }
 
     /**

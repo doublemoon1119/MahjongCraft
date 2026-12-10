@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -9,8 +10,8 @@ import kotlin.uuid.Uuid
 /**
  * 將角色選擇、開局外觀與牌局合成同一份不可變快照。
  *
- * 牌局更新由權威儲存的同步保存接點呼叫，只做記憶體計算，不呼叫角色工廠。
- * 角色切換與牌局提交以同一個原子參考比對，不能覆寫交錯完成的更新。
+ * 牌局更新由權威儲存的同步保存接點呼叫，只做記憶體計算，不呼叫角色工廠。分兩步：[prepareUpdate] 在發布許可之外算好新的封套，
+ * [publish] 在許可內只做一次比較交換與標記待保存。角色切換與牌局提交以同一個原子參考比對，不能覆寫交錯完成的更新。
  *
  * [close] 之後內容凍結：之後的牌局更新與角色切換都不生效，[snapshot] 一直回傳關閉當下的內容，直到 [restore] 載入
  * 另一個 session 並重新開放。
@@ -106,31 +107,56 @@ class AiCharacterStateStore(
     }
 
     /**
-     * 擷取同一次提交的牌局與開局外觀，保留歷史仍引用的場次。
+     * 擷取同一次提交的牌局與開局外觀，保留歷史仍引用的場次。等同 [prepareUpdate] 後立即 [publish]，不經發布許可。
      *
      * @param authoritative 新的權威牌局。
      * @return 已套用時為 true。已經 [close] 時為 false，內容不變。
      */
     fun update(authoritative: AuthoritativeStateSnapshot): Boolean {
-        while (true) {
-            val envelope = state.load()
-            if (envelope.closed) return false
-            val before = envelope.snapshot
-            val reconcileNeeded = preparedParticipants.load().isNotEmpty() || needsReconcile(before.authoritative, authoritative)
-            val metadata = before.characters?.let {
-                if (reconcileNeeded) reconcile(it, authoritative) else it
-            }
-            val after = before.copy(
-                authoritative = authoritative,
-                characters = metadata,
-                revision = nextRevision(before),
-                claimedParticipants = if (reconcileNeeded) claimedParticipants(authoritative) else before.claimedParticipants,
-            )
-            if (state.compareAndSet(envelope, Envelope(after, closed = false))) {
-                changed()
-                return true
-            }
+        val prepared = prepareUpdate(authoritative) ?: return false
+        return publish(prepared) != AuthoritativeSavePublication.FROZEN
+    }
+
+    /**
+     * 依目前封套算好擷取 [authoritative] 之後的封套，不寫入。
+     *
+     * 呼叫端在同一個權威交易內接著 [publish]：所有寫入者都在權威交易內，準備與發布之間封套只可能被 [close] 改變。
+     *
+     * @param authoritative 新的權威牌局。
+     * @return 準備好的更新。已經 [close] 時為 null。
+     */
+    fun prepareUpdate(authoritative: AuthoritativeStateSnapshot): PreparedCharacterUpdate? {
+        val envelope = state.load()
+        if (envelope.closed) return null
+        val before = envelope.snapshot
+        val reconcileNeeded = preparedParticipants.load().isNotEmpty() || needsReconcile(before.authoritative, authoritative)
+        val metadata = before.characters?.let {
+            if (reconcileNeeded) reconcile(it, authoritative) else it
         }
+        val after = before.copy(
+            authoritative = authoritative,
+            characters = metadata,
+            revision = nextRevision(before),
+            claimedParticipants = if (reconcileNeeded) claimedParticipants(authoritative) else before.claimedParticipants,
+        )
+        return PreparedCharacterUpdate(expected = envelope, next = Envelope(after, closed = false))
+    }
+
+    /**
+     * 以一次比較交換寫入 [prepared] 並標記待保存。不掛起、不呼叫 store。
+     *
+     * @param prepared [prepareUpdate] 準備好的更新。
+     * @return 寫入並標記時為 [AuthoritativeSavePublication.PUBLISHED]；封套已凍結、沒有寫入時為 [AuthoritativeSavePublication.FROZEN]；
+     *   寫入之後、標記完成之前凍結時為 [AuthoritativeSavePublication.PUBLISHED_LATE]，最後一次存檔可能沒有包含它。
+     * @throws IllegalStateException 封套在準備之後被 [close] 以外的寫入改變，代表呼叫端沒有在權威交易內準備與發布。
+     */
+    fun publish(prepared: PreparedCharacterUpdate): AuthoritativeSavePublication {
+        if (!state.compareAndSet(prepared.expected, prepared.next)) {
+            check(state.load().closed) { "Character state changed between preparing and publishing an update" }
+            return AuthoritativeSavePublication.FROZEN
+        }
+        changed()
+        return if (state.load().closed) AuthoritativeSavePublication.PUBLISHED_LATE else AuthoritativeSavePublication.PUBLISHED
     }
 
     /**
@@ -281,10 +307,10 @@ class AiCharacterStateStore(
     }
 
     /**
-     * 保存封套與凍結狀態，以同一個原子參考比對。
+     * 保存封套與凍結狀態，以同一個原子參考比對（比對參照，不比對內容）。
      *
      * @property snapshot 目前或凍結的內容。
      * @property closed 已凍結時為 true。
      */
-    private data class Envelope(val snapshot: AiCharacterStateSnapshot, val closed: Boolean)
+    internal data class Envelope(val snapshot: AiCharacterStateSnapshot, val closed: Boolean)
 }

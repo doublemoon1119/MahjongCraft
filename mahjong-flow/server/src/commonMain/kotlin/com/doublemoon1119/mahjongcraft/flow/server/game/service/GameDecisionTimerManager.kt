@@ -381,7 +381,7 @@ class GameDecisionTimerManager(
      * 1. 停止新的遊戲命令。呼叫端先停止接受新工作，再用 [AppCoroutineScope.shutdown] 等現有工作自然跑完，
      *    不直接 `cancel()` 還在等鎖或執行到一半的協程。`shutdown` 本身不拒絕新工作，只有它回報工作全部結束時才繼續。
      * 2. 呼叫本方法。每場遊戲各自以一次 repository 交易寫回所有玩家的剩餘保留思考時間。
-     * 3. 解除 persistence dirty listener。
+     * 3. 結束權威寫入：撤銷寫入、拆下存檔接線。
      *
      * 照這個順序，最後使用的保留思考時間才會進入平台已快取的權威存檔快照。
      *

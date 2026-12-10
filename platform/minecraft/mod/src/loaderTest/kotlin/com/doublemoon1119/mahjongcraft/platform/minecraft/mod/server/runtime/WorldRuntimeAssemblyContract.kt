@@ -258,9 +258,11 @@ abstract class WorldRuntimeAssemblyContract {
         val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
         runtime.events.onServerStopping { tool.observed += "stopping listener: bound ${runtime.services.serverHolder.current() != null}" }
         runtime.services.serverHolder.set(server)
+        val store = runtime.services.authoritativeStore
 
         loader.fire("onServerStopped", server)
 
+        assertAuthorityRetired(store)
         assertEquals(
             expected = listOf(
                 "step: server thread true, bound true, app scope active true",
@@ -282,12 +284,14 @@ abstract class WorldRuntimeAssemblyContract {
         val server = schedulingServer(ConcurrentLinkedQueue())
         loader.fire("onServerAboutToStart", server)
         val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
+        val store = runtime.services.authoritativeStore
 
         // 本體部分停止處理可能需要真實的世界而失敗；這裡只看附加步驟與清理，不看本體的失敗。
         runCatching { loader.fire("onServerStopped", server) }
 
         assertEquals(emptyList(), tool.observed)
         assertTrue(runtime.resources.isReleased, "the world that never started was not cleaned up")
+        assertAuthorityRetired(store)
     }
 
     /**
@@ -457,6 +461,16 @@ abstract class WorldRuntimeAssemblyContract {
         }
     }
 
+    /**
+     * 確認權威寫入已經結束：權威狀態已退休，也不再發出發布許可。
+     *
+     * @param store 執行環境的權威狀態。
+     */
+    private fun assertAuthorityRetired(store: AuthoritativeStateStore) {
+        assertFalse(store.isAvailable, "the authoritative state was not retired")
+        assertNull(store.withinPublishPermit { Unit }, "a publish permit was still granted")
+    }
+
     /** [WorldServerEvents] 保存各種事件監聽器的類別。 */
     private val listenersClass: Class<*> = Class.forName("${WorldServerEvents::class.java.name}\$Listeners")
 
@@ -477,6 +491,7 @@ abstract class WorldRuntimeAssemblyContract {
         val staleScopeId = checkNotNull(stale.resources.scopeId)
         val staleTicks = mutableListOf<Unit>()
         stale.events.onServerTickEnd { staleTicks += Unit }
+        val staleStore = stale.services.authoritativeStore
 
         FailingDevelopmentTool.Phase.entries.forEach { phase ->
             tool.failIn = phase
@@ -494,6 +509,7 @@ abstract class WorldRuntimeAssemblyContract {
         }
         assertTrue(staleTicks.isEmpty())
         assertTrue(stale.resources.isReleased)
+        assertNull(staleStore.withinPublishPermit { Unit }, "the discarded world still granted a publish permit")
         assertNull(koin.getScopeOrNull(staleScopeId))
 
         tool.failIn = null

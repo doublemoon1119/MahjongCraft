@@ -104,7 +104,7 @@ class AiCharacterPersistenceIntegrationTest {
         val room = Room(Uuid.random(), Uuid.random(), GameConfig(RiichiRuleConfig()))
         val updated = AuthoritativeStateSnapshot(rooms = mapOf(room.id to room))
         restored.update(updated)
-        assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, restored.selectCharacter(updated, room.id, Uuid.random(), room.hostId, BuiltInAiCharacters.TILE_MASCOT_ID))
+        assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, restored.selectCharacter(updated, room.id, Uuid.random(), room.hostId, BuiltInAiCharacters.TILE_MASCOT_ID) { select -> select() })
         val written = restored.writeData(CompoundTag())
         assertContentEquals(damaged, written.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
         assertEquals(updated, MahjongAuthoritativeSavedData.fromNbt(written, codec, testCharacterRegistry()).snapshot)

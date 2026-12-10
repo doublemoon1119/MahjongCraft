@@ -59,6 +59,33 @@ class AuthoritativeStateStoreLeaseTest {
         assertNull(store.published.value.snapshot.rooms[room.id])
     }
 
+    /** 不經交易的直接發布：撤銷等進行中的區塊結束；撤銷之後不再執行區塊。 */
+    @Test
+    fun `revocation waits for a direct publish and refuses later ones`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val direct = async(Dispatchers.IO) {
+            store.withinPublishPermit {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                "published"
+            }
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        val revoked = async(Dispatchers.Default) { store.revokeWrites(5.seconds) }
+        delay(200.milliseconds)
+        assertFalse(revoked.isCompleted, "Revocation waits for the direct publish")
+        release.countDown()
+
+        assertTrue(withTimeout(5.seconds) { revoked.await() })
+        assertEquals("published", direct.await())
+        val ran = AtomicBoolean(false)
+        assertNull(store.withinPublishPermit { ran.set(true) })
+        assertFalse(ran.get())
+    }
+
     /** 已把存檔交給容器、還沒指派權威狀態的寫入：撤銷等它完成，兩者都完成後才返回。 */
     @Test
     fun `revocation waits for a holder between the save and the assignment`() = runBlocking<Unit> {
