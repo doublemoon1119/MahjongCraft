@@ -58,16 +58,22 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCa
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
+import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
@@ -79,6 +85,14 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.RuleDecisionTestUseCases
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -407,6 +421,85 @@ class RoomToRoomFullLifecycleIntegrationTest {
 
         val facts = fixtures.store.snapshot().historyRecordingState.pendingEvents.map { it.fact }
         assertRoundStartHandledBeforeActions(facts.drop(facts.indexOfFirst { it is HistoryFact.RoundStarted }))
+    }
+
+    /**
+     * 結束本局的和牌補摘要的寫入採用之後，和牌呈現在仍持有場地時同步排入。排入當下開始的同一場地換場寫入要等這次持有結束，
+     * 所以舊的一場的和牌呈現一定在換場採用之前排入；之後舊的換局排定讀到新的一場，不改變它。
+     */
+    @Test
+    fun `a concluded win is presented before a replacement queued at its hand off is adopted`() = runTest {
+        val fixtures = Fixtures()
+        val gameId = Uuid.random()
+        val winnerId = Uuid.random()
+        val seeded = Game(tableState = daisangenTsumoTable(gameId, winnerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0))
+        fixtures.store.updateVenue(gameId) { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (gameId to seeded)), Unit) }
+        fixtures.recordCommits()
+        val events = mutableListOf<String>()
+        var replacement: Deferred<Game>? = null
+        var replacementWaitedAtHandOff: Boolean? = null
+        fixtures.presentationPublisher.onPresented = { operation, presentedGameId ->
+            if (operation == "publishWinPresentation" && presentedGameId == gameId) {
+                events += "presented"
+                // 排入當下另起一筆同一場地的換場寫入，執行到第一次掛起為止。
+                val replacing = async(start = CoroutineStart.UNDISPATCHED) {
+                    fixtures.store.updateVenue(gameId) { state ->
+                        val replaced = checkNotNull(state.games[gameId]).copy(matchId = Uuid.random())
+                        AuthoritativeStateUpdate(state.copy(games = state.games + (gameId to replaced)), replaced)
+                    }.also { events += "replaced" }
+                }
+                replacementWaitedAtHandOff = !replacing.isCompleted
+                replacement = replacing
+            }
+        }
+
+        val result = fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo)
+
+        assertTrue(result.applied)
+        assertEquals(true, replacementWaitedAtHandOff, "The replacement should wait for the venue held at the hand off")
+        val replaced = assertNotNull(replacement).await()
+        assertEquals(listOf("presented", "replaced"), events)
+        assertEquals(listOf(seeded.matchId), fixtures.presentationPublisher.getPresentedMatches(gameId).filter { it.operation == "publishWinPresentation" }.map { it.matchId })
+        // 換場提交之後沒有任何寫入改變新的一場。
+        assertEquals(fixtures.firstCommitted(gameId) { it.matchId == replaced.matchId }, fixtures.store.getGame(gameId))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /**
+     * 東家輪到自己、摸到紅中可自摸大三元的四人桌，東風戰。
+     *
+     * @param tableId 桌子。
+     * @param winnerId 東家。
+     * @return 桌況。
+     */
+    private fun daisangenTsumoTable(tableId: Uuid, winnerId: Uuid): TableState {
+        // 中中、發發發、白白白、123m、55p，摸到中。
+        val tiles = listOf(
+            Tile.Honor.Red, Tile.Honor.Red,
+            Tile.Honor.Green, Tile.Honor.Green, Tile.Honor.Green,
+            Tile.Honor.White, Tile.Honor.White, Tile.Honor.White,
+            Tile.Numeric(Tile.Suit.Character, 1),
+            Tile.Numeric(Tile.Suit.Character, 2),
+            Tile.Numeric(Tile.Suit.Character, 3),
+            Tile.Numeric(Tile.Suit.Dot, 5),
+            Tile.Numeric(Tile.Suit.Dot, 5),
+        )
+        val winner = FakeMahjongPlayerFactory.create(
+            id = winnerId,
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = tiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.Red)),
+            discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
+            components = riichiDeclarationComponents(),
+        ).copy(score = 25000)
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
+            FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
+        }
+        return FakeTableStateFactory.create(
+            id = tableId,
+            players = listOf(winner) + others,
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            currentPlayerIndex = 0,
+        )
     }
 
     /**

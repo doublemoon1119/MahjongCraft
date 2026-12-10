@@ -134,6 +134,14 @@ class GameFlowCoordinator(
     /** 避免玩家命令與恢復心跳同時重複執行同一個待完成流程。每張桌各自一把，一張桌的恢復卡住時不影響其他桌。 */
     private val pendingTransitionLocks = VenueLocks()
 
+    /**
+     * 目前等待或持有 [gameId] 恢復鎖的呼叫數。
+     *
+     * @param gameId 對局。
+     * @return 呼叫數。沒有呼叫時為 0。
+     */
+    internal fun recoveryLockUsers(gameId: Uuid): Int = pendingTransitionLocks.usersOf(gameId)
+
     /** 依桌況解析操作權，用來確認對局仍在等玩家看到的決策。 */
     private val actionContexts = PlayerActionContextResolver()
 

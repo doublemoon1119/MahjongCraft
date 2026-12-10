@@ -61,6 +61,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
@@ -6379,6 +6380,81 @@ class GameFlowCoordinatorTest {
     }
 
     /**
+     * 和牌後本局繼續的寫入採用並排入呈現之後、返回之前中斷：等待留給恢復。兩個恢復入口同時接手，先開始的停在淘汰計時的寫入時，
+     * 另一個等著同一張桌的決策計時鎖；兩種先後都只由其中一個移除一次等待，不重新排入呈現，不需要任何玩家輸入就讓續打開始，桌況不變。
+     */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a continuation interrupted before its wait is removed is ended once by either recovery entry`() = runTest {
+        for (resumeFirst in listOf(true, false)) {
+            val case = "resumeFirst: $resumeFirst"
+            val winnerId = Uuid.random()
+            val otherId = Uuid.random()
+            val fixtures = continuingWinFixtures(
+                winnerId = winnerId,
+                otherId = otherId,
+                winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+                settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+            )
+            var interrupted: Game? = null
+            fixtures.gameRepo.afterUpdateGame = {
+                val current = fixtures.gameRepo.peekGame(gameId)
+                if (current?.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) {
+                    fixtures.gameRepo.afterUpdateGame = null
+                    interrupted = current
+                    throw CancellationException("interrupted before the wait is removed")
+                }
+            }
+
+            assertFailsWith<CancellationException> { fixtures.coordinator.dispatch(gameId, winnerId, GameCommand.Tsumo) }
+            val waiting = assertNotNull(interrupted, case)
+            assertEquals(waiting, fixtures.gameRepo.getGame(gameId), case)
+            assertEquals(1, fixtures.presentationPublisher.getPublishedWinPresentations(gameId).size, case)
+
+            // 先開始的恢復停在淘汰計時的寫入開始時，另一個入口在這段期間開始。
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            fixtures.gameRepo.beforeWrite = {
+                if (fixtures.gameRepo.peekGame(gameId)?.pendingTransition is PendingGameTransition.AwaitContinuationPresentation) {
+                    fixtures.gameRepo.beforeWrite = null
+                    entered.complete(Unit)
+                    release.await()
+                }
+            }
+            val removals = mutableListOf<String>()
+            val recording: suspend (String, suspend () -> Unit) -> Unit = { entry, block ->
+                collectingCommitReceipts(
+                    onReceipt = { receipt ->
+                        if (receipt.before?.pendingTransition == waiting.pendingTransition && receipt.after?.pendingTransition == null) removals += entry
+                    },
+                ) { block() }
+            }
+            val resume: suspend () -> Unit = { recording("resume") { fixtures.coordinator.resumePendingGameTransition(gameId) } }
+            val advance: suspend () -> Unit = { recording("advance") { fixtures.coordinator.advanceAutomatedPlayerStep(gameId) } }
+            val (first, second) = if (resumeFirst) resume to advance else advance to resume
+            val firstRun = async { first() }
+            entered.await()
+            val secondRun = async { second() }
+            runCurrent()
+
+            assertFalse(secondRun.isCompleted, "The second entry waits while the first ends the wait: $case")
+            assertEquals(waiting, fixtures.gameRepo.getGame(gameId), case)
+            release.complete(Unit)
+            firstRun.await()
+            secondRun.await()
+
+            val continued = assertNotNull(fixtures.gameRepo.getGame(gameId), case)
+            assertNull(continued.pendingTransition, case)
+            assertEquals(1, removals.size, "Exactly one entry removes the wait: $case $removals")
+            assertEquals(waiting.tableState, continued.tableState, case)
+            assertEquals(waiting.pendingRuleDecision, continued.pendingRuleDecision, case)
+            assertEquals(1, fixtures.presentationPublisher.getPublishedWinPresentations(gameId).size, case)
+            assertEquals(0, fixtures.abortCount, case)
+            assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatch(gameId, otherId, GameCommand.Draw).outcome, case)
+        }
+    }
+
+    /**
      * 驗證和牌後本局繼續的寫入在返回之前已排入和牌呈現；之後到等待移除之前，其他入口都不搶先，也不中止：
      *
      * - 真人摸牌與規則選擇的提交被拒，平台代摸過期。
@@ -7012,6 +7088,48 @@ class GameFlowCoordinatorTest {
         assertEquals(assertNotNull(replacement), fixtures.gameRepo.peekGame(gameId))
         assertEquals(0, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
         assertEquals(listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED), fixtures.presentationPublisher.getRoundConclusionReservationEvents(gameId))
+    }
+
+    /**
+     * 途中流局宣告掛上換局之前的待完成流程後，接續讀到仍有效的憑證、排定換局之前，場地換成同一局內容的新的一場：
+     * 舊的接續不排定換局，也不改變新的一場；流局呈現只有宣告自己排入的那一次。
+     */
+    @Test
+    fun `a match replaced after the round end follow up reads a valid credential is left untouched`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setTableState(kyuushuTable(playerId))
+        var replacement: Game? = null
+
+        /** 命令之外、登記範圍仍持有目前對局（掛著換局之前的待完成流程）的憑證。 */
+        suspend fun holdsCurrentCredential(): Boolean {
+            val current = fixtures.gameRepo.peekGame(gameId)?.takeIf { it.pendingTransition is PendingGameTransition.BeginRoundEndDecision } ?: return false
+            val credential = RoundConclusionCredential.of(current, fixtures.gameRepo.loadGeneration())
+            return currentCoroutineContext()[CommandWriteGuard] == null && currentRoundConclusionClaimScope(gameId)?.holds(credential) == true
+        }
+        // 命令之後的第一筆寫入是摸牌後選擇視窗的嘗試（本局已結束，不開窗）；之後的第一次讀取就是接續讀取它登記的憑證，讀完立刻換場。
+        fixtures.gameRepo.beforeWrite = {
+            if (holdsCurrentCredential()) {
+                fixtures.gameRepo.beforeWrite = null
+                fixtures.gameRepo.afterGetGame = {
+                    if (holdsCurrentCredential()) {
+                        fixtures.gameRepo.afterGetGame = null
+                        fixtures.gameRepo.replaceWithNewMatch(aiPlayerId = playerId)
+                        replacement = fixtures.gameRepo.peekGame(gameId)
+                    }
+                }
+            }
+        }
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai))
+
+        assertTrue(result.applied)
+        val replaced = assertNotNull(replacement, "The follow up should read its own credential")
+        assertIs<PendingGameTransition.BeginRoundEndDecision>(replaced.pendingTransition)
+        assertEquals(replaced, fixtures.gameRepo.peekGame(gameId))
+        assertEquals(0, fixtures.abortCount)
+        assertEquals(1, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+        fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
     }
 
     /**
@@ -8747,6 +8865,99 @@ class GameFlowCoordinatorTest {
             assertEquals(table.roundSerial, waiting.tableState.roundSerial, "heartbeat: $heartbeat")
             assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
             assertEquals(table.roundSerial + 1, fixtures.gameRepo.getGame(gameId)?.tableState?.roundSerial, "heartbeat: $heartbeat")
+        }
+    }
+
+    /**
+     * 驗證恢復把第一次讀取時的載入代數帶到換局排定：已重新載入過一次的權威狀態，讀到本局結算後的待完成流程之後又以同樣內容
+     * 重新載入時，這一輪不排定換局，對局不變；之後的恢復以新的代數照常排定。心跳的推進與單獨的恢復入口各驗一次。
+     */
+    @Test
+    fun `a reload after the first read stops the round change scheduled by recovery`() = runTest {
+        for (heartbeat in listOf(true, false)) {
+            val case = "heartbeat: $heartbeat"
+            val fixtures = Fixtures()
+            val table = exhaustedWallTable(Uuid.random())
+            val waiting = Game(
+                tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))),
+                flowConfig = GameFlowConfig(),
+                matchSeed = testMatchSeed(0),
+                pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 1L),
+                decisionRevision = 1L,
+            )
+            fixtures.gameRepo.setGame(waiting)
+            fixtures.gameRepo.reload()
+            val captured = fixtures.gameRepo.loadGeneration()
+            fixtures.gameRepo.afterGetGame = {
+                fixtures.gameRepo.afterGetGame = null
+                fixtures.gameRepo.reload()
+            }
+
+            if (heartbeat) fixtures.coordinator.driveAutomatedPlayers(gameId) else fixtures.coordinator.resumePendingGameTransition(gameId)
+
+            assertTrue(captured > 0L, case)
+            assertEquals(captured + 1, fixtures.gameRepo.loadGeneration(), case)
+            assertEquals(waiting, fixtures.gameRepo.peekGame(gameId), case)
+            assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId), case)
+            assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition, case)
+            assertEquals(0, fixtures.abortCount, case)
+        }
+    }
+
+    /**
+     * 兩個恢復入口同時收斂同一個本局結算後的待完成流程：先開始的取得恢復鎖、讀到對局後停住，另一個排在同一把恢復鎖後面，
+     * 不改變對局。放開後換局只排定一次，沒有中止。心跳的推進與單獨的恢復入口兩種先後各驗一次。
+     */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a second recovery entry waits for the recovery lock and schedules nothing twice`() = runTest {
+        for (heartbeatFirst in listOf(true, false)) {
+            val case = "heartbeatFirst: $heartbeatFirst"
+            val fixtures = Fixtures()
+            val table = exhaustedWallTable(Uuid.random())
+            val waiting = Game(
+                tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))),
+                flowConfig = GameFlowConfig(),
+                matchSeed = testMatchSeed(0),
+                pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 1L),
+                decisionRevision = 1L,
+            )
+            fixtures.gameRepo.setGame(waiting)
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            // 恢復鎖內的第一次讀取：只有持有鎖的那一個呼叫時停住。
+            fixtures.gameRepo.afterGetGame = {
+                if (fixtures.coordinator.recoveryLockUsers(gameId) == 1) {
+                    fixtures.gameRepo.afterGetGame = null
+                    entered.complete(Unit)
+                    release.await()
+                }
+            }
+            val schedules = mutableListOf<VenueCommitReceipt>()
+            val recording: suspend (suspend () -> Unit) -> Unit = { block ->
+                collectingCommitReceipts(
+                    onReceipt = { receipt -> if (receipt.before?.pendingTransition == waiting.pendingTransition && receipt.after?.pendingTransition != waiting.pendingTransition) schedules += receipt },
+                ) { block() }
+            }
+            val heartbeat: suspend () -> Unit = { recording { fixtures.coordinator.driveAutomatedPlayers(gameId) } }
+            val resume: suspend () -> Unit = { recording { fixtures.coordinator.resumePendingGameTransition(gameId) } }
+            val (first, second) = if (heartbeatFirst) heartbeat to resume else resume to heartbeat
+            val firstRun = async { first() }
+            entered.await()
+            val secondRun = async { second() }
+            runCurrent()
+
+            assertFalse(secondRun.isCompleted, case)
+            assertEquals(2, fixtures.coordinator.recoveryLockUsers(gameId), "The second entry waits for the recovery lock: $case")
+            assertEquals(waiting, fixtures.gameRepo.peekGame(gameId), case)
+            release.complete(Unit)
+            firstRun.await()
+            secondRun.await()
+
+            assertEquals(1, schedules.size, "Only one entry schedules the round change: $case")
+            assertEquals(PendingGameTransition.AdvanceRound, schedules.single().after?.pendingTransition, case)
+            assertEquals(0, fixtures.abortCount, case)
+            assertEquals(0, fixtures.coordinator.recoveryLockUsers(gameId), case)
         }
     }
 
