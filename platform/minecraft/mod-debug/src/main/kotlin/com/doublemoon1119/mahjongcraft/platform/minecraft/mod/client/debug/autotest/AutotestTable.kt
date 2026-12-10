@@ -291,7 +291,8 @@ private suspend fun AutotestContext.requestNextMatchAtAnotherSeat(tableId: Uuid)
  * 中止 [venueId] 上的對局，等場地回到房間。
  *
  * - 中止以讀到的對局為依據，對局在讀取後又有更新時不會被採用，這時重讀再試，最多 [ABORT_ATTEMPTS] 次。
- * - 對局可能剛好自己結束回房，最後以場地是否回到房間為準。
+ * - 對局可能剛好自己結束：中止不被採用，改等它照一般流程回房。一般回房要先播完整場結算，所以等待上限是
+ *   [NATURAL_RETURN_TIMEOUT]；中止被採用時是 [SYNC_TIMEOUT]。最後以場地是否回到房間為準。
  *
  * @param venueId 場地識別碼。
  * @param reasonId 中止原因。
@@ -299,11 +300,14 @@ private suspend fun AutotestContext.requestNextMatchAtAnotherSeat(tableId: Uuid)
  * @return 場地在時限內是房間時為 true。
  */
 internal suspend fun AutotestContext.endMatchAt(venueId: Uuid, reasonId: String, diagnostic: String): Boolean {
+    var aborted = false
     for (attempt in 1..ABORT_ATTEMPTS) {
         val game = AutotestWorldServices.services().gameRepository.getGame(venueId) ?: break
-        if (AutotestWorldServices.debug().gameAbort.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)) break
+        aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)
+        if (aborted) break
     }
-    return waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(venueId) != null }
+    val timeout = if (aborted) SYNC_TIMEOUT else NATURAL_RETURN_TIMEOUT
+    return waitUntil(timeout) { AutotestWorldServices.services().roomRepository.getRoom(venueId) != null }
 }
 
 /**
@@ -389,6 +393,9 @@ private const val ABORT_ATTEMPTS = 3
 
 /** 等用戶端收到伺服器狀態的最長時間。 */
 private val SYNC_TIMEOUT = 10.seconds
+
+/** 對局自己結束時，等它播完整場結算、照一般流程回房的上限。 */
+private val NATURAL_RETURN_TIMEOUT = 1.minutes
 
 /** 玩家或 AI 角色與座位中心水平距離的容許值，與正式入座檢查座位位置的容許值相同。 */
 private const val SEAT_TOLERANCE = 0.25
