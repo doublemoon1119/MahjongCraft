@@ -24,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,6 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** [GameDecisionAvailabilityService] 的呈現忙碌暫停與恢復測試。 */
@@ -106,13 +108,13 @@ class GameDecisionAvailabilityServiceTest {
         runCurrent()
 
         assertEquals(1, synchronizer.synchronizations.size, "The second caller waits for the venue lock")
-        assertEquals(2, service.venueLocks.getValue(venueId).users)
+        assertEquals(2, service.venueLocks.usersOf(venueId))
         release.complete(Unit)
         first.join()
         second.join()
 
         assertEquals(2, synchronizer.synchronizations.size)
-        assertEquals(emptyMap(), service.venueLocks)
+        assertEquals(0, service.venueLocks.size)
     }
 
     /** 驗證所有真人離線時停止計時並累計暫停時間，有人回來後從原剩餘時間繼續，並回報目前是否暫停。 */
@@ -445,6 +447,66 @@ class GameDecisionAvailabilityServiceTest {
         assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
     }
 
+    /** 清掃列出對局之後，同一個場地重新開始的暫停保留，不被清掃丟掉。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an offline sweep keeps a pause started after it listed the games`() = runTest {
+        val repository = FakeGameRepository()
+        val pause = OfflineMatchPause(repository, { false }, MutableAvailabilityClock())
+        val recreated = Game(tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())), flowConfig = GameFlowConfig())
+        val sweeping = Game(tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())), flowConfig = GameFlowConfig())
+        repository.setGame(recreated)
+        check(pause.update(recreated.id))
+        repository.removeGame(recreated.id)
+        repository.setGame(sweeping)
+        val listed = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        repository.afterGetAllGameIds = {
+            repository.afterGetAllGameIds = null
+            listed.complete(Unit)
+            release.await()
+        }
+        val sweep = launch { pause.update(sweeping.id) }
+        listed.await()
+
+        val replacement = recreated.copy(matchId = Uuid.random())
+        repository.setGame(replacement)
+        check(pause.update(replacement.id))
+        release.complete(Unit)
+        sweep.join()
+
+        assertTrue(pause.isPaused(replacement.id))
+    }
+
+    /** 一個場地的離線暫停累加卡住時，另一個場地照常判斷與累加。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a stuck offline pause does not hold up another venue`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val pause = OfflineMatchPause(repository, { false }, clock)
+        val games = List(2) { Game(tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())), flowConfig = GameFlowConfig()) }
+        games.forEach { game ->
+            repository.setGame(game)
+            check(pause.update(game.id))
+        }
+        clock.now = 1.seconds
+        val gate = CompletableDeferred<Unit>()
+        repository.beforeWrite = {
+            repository.beforeWrite = null
+            gate.await()
+        }
+        val stuck = launch { pause.update(games[0].id) }
+        runCurrent()
+
+        assertTrue(withTimeout(1.seconds) { pause.update(games[1].id) })
+
+        assertEquals(1.seconds, repository.peekGame(games[1].id)?.offlinePauseElapsed)
+        assertTrue(stuck.isActive)
+        gate.complete(Unit)
+        stuck.join()
+    }
+
     /** 持有場地寫入的協程（包括它的子協程）不能再取得可用性場地鎖、計時鎖或離線暫停鎖，立即失敗而不是等待。 */
     @Test
     fun `outer locks are refused while a venue write is held`() = runTest {
@@ -463,9 +525,9 @@ class GameDecisionAvailabilityServiceTest {
 
         AuthoritativeStateStore().venueWrites.write(game.id) {
             assertFailsWith<IllegalStateException> { service.reconcile(game.id) }
-            assertFailsWith<IllegalStateException> { timerManager.getStatuses(game.id) }
+            assertFailsWith<IllegalStateException> { timerManager.reconcile(game.id) }
             assertFailsWith<IllegalStateException> { pause.update(game.id) }
-            coroutineScope { launch { assertFailsWith<IllegalStateException> { timerManager.getStatuses(game.id) } } }
+            coroutineScope { launch { assertFailsWith<IllegalStateException> { timerManager.reconcile(game.id) } } }
         }
 
         service.reconcile(game.id)

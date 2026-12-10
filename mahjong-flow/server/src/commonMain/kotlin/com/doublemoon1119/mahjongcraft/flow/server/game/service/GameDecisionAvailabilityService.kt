@@ -2,11 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
-import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueLocks
 import kotlin.uuid.Uuid
 
 /**
@@ -33,11 +29,8 @@ class GameDecisionAvailabilityService(
     private val synchronizer: ObserverVenueSynchronizer,
     private val offlinePause: OfflineMatchPause? = null,
 ) {
-    /** 保護場地鎖索引。 */
-    private val venueLocksMutex = Mutex()
-
-    /** 以場地索引、正在使用的交接與同步鎖。 */
-    internal val venueLocks = mutableMapOf<Uuid, VenueLock>()
+    /** 每個場地的交接與同步鎖。 */
+    internal val venueLocks = VenueLocks()
 
     /**
      * 依目前呈現狀態調整指定遊戲的決策 availability，並在返回前同步這個場地的決策提示與倒數。
@@ -66,29 +59,11 @@ class GameDecisionAvailabilityService(
     }
 
     /**
-     * 持有場地的交接與同步鎖執行 [block]。等待與持有鎖的期間都算使用者；最後一位使用者離開時移除這把鎖。
+     * 持有場地的交接與同步鎖執行 [block]，見 [VenueLocks.withLock]。
      *
      * @param gameId 場地。
      * @param block 持有鎖時執行的動作。
      * @return [block] 的結果。
      */
-    private suspend fun <T> withVenueLock(gameId: Uuid, block: suspend () -> T): T {
-        requireNoHeldVenueWrite()
-        val lock = venueLocksMutex.withLock { venueLocks.getOrPut(gameId) { VenueLock() }.also { it.users++ } }
-        try {
-            return lock.mutex.withLock { block() }
-        } finally {
-            withContext(NonCancellable) {
-                venueLocksMutex.withLock { if (--lock.users == 0) venueLocks.remove(gameId) }
-            }
-        }
-    }
-
-    /**
-     * 一個場地的交接與同步鎖。
-     *
-     * @property mutex 鎖本身。
-     * @property users 等待或持有這把鎖的呼叫數。只在持有 [venueLocksMutex] 時存取。
-     */
-    internal class VenueLock(val mutex: Mutex = Mutex(), var users: Int = 0)
+    private suspend fun <T> withVenueLock(gameId: Uuid, block: suspend () -> T): T = venueLocks.withLock(gameId, block)
 }

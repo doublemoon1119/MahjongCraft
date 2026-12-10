@@ -51,13 +51,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.abortIfCurrent
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueLocks
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
-import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
 import kotlin.uuid.Uuid
 
 /**
@@ -130,8 +129,8 @@ class GameFlowCoordinator(
     private val claims: RoundConclusionClaims,
     private val returnToRoomHold: ReturnToRoomHold,
 ) {
-    /** 避免玩家命令與恢復心跳同時重複執行同一個待完成流程。 */
-    private val pendingTransitionMutex = Mutex()
+    /** 避免玩家命令與恢復心跳同時重複執行同一個待完成流程。每張桌各自一把，一張桌的恢復卡住時不影響其他桌。 */
+    private val pendingTransitionLocks = VenueLocks()
 
     /** 依桌況解析操作權，用來確認對局仍在等玩家看到的決策。 */
     private val actionContexts = PlayerActionContextResolver()
@@ -871,62 +870,67 @@ class GameFlowCoordinator(
         // 中途胡牌的呈現不一定阻塞其他玩家繼續摸打（因此 driveAutomatedPlayers 刻意不查這一項），但本局要等
         // 它結束才真的換局，否則尚未呈現完的結算會被新一局的開局呈現取代。
         if (presentationBusyGate.isPresentingContinuingWin(gameId)) return ResumeResult.NONE
-        requireNoHeldVenueWrite()
-        pendingTransitionMutex.lock()
-        try {
-            val input = gameRepository.getGameVersioned(gameId)
-            val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
-            // 等鎖或讀取期間，其他工作可能已預備結算呈現並提交結算；讀到對局後再確認一次，呈現排入前不接續。
-            if (presentationBusyGate.isBusy(gameId) || presentationBusyGate.isPresentingContinuingWin(gameId)) return ResumeResult.NONE
-            // 收斂以這份對局為依據；等鎖期間推進鏈之外有寫入時停止。
-            checkVenueScopes(input)
-            val transition = basis.pendingTransition ?: return ResumeResult.NONE
-            // 排定的流程要等規則選擇視窗關閉後才接續。
-            if (basis.pendingRuleDecision != null) return ResumeResult.NONE
-            // 提交它的一般流程正在接續，恢復不搶先。
-            if (claims.isClaimed(input)) return ResumeResult.NONE
-            val resumed = guardProgress(input) {
-                val result = when (transition) {
-                    is PendingGameTransition.ResolveExhaustedWall ->
-                        roundConclusionFollowUp.resolveExhaustedWall(RoundConclusionCredential.of(basis, input.version.loadGeneration)).toResumeOutcome()
+        return pendingTransitionLocks.withLock(gameId) { resumeLocked(gameId, matchId) }
+    }
 
-                    PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, input.version.loadGeneration).toResumeOutcome()
+    /**
+     * 持有這張桌的恢復鎖收斂一次待完成流程，見 [resumePendingGameTransitionWithin]。
+     *
+     * @param gameId 欲收斂待完成流程的對局。
+     * @param matchId 只收斂這一場的待完成流程。
+     * @return 收斂的結果。
+     */
+    private suspend fun resumeLocked(gameId: Uuid, matchId: Uuid): ResumeResult {
+        val input = gameRepository.getGameVersioned(gameId)
+        val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
+        // 等鎖或讀取期間，其他工作可能已預備結算呈現並提交結算；讀到對局後再確認一次，呈現排入前不接續。
+        if (presentationBusyGate.isBusy(gameId) || presentationBusyGate.isPresentingContinuingWin(gameId)) return ResumeResult.NONE
+        // 收斂以這份對局為依據；等鎖期間推進鏈之外有寫入時停止。
+        checkVenueScopes(input)
+        val transition = basis.pendingTransition ?: return ResumeResult.NONE
+        // 排定的流程要等規則選擇視窗關閉後才接續。
+        if (basis.pendingRuleDecision != null) return ResumeResult.NONE
+        // 提交它的一般流程正在接續，恢復不搶先。
+        if (claims.isClaimed(input)) return ResumeResult.NONE
+        val resumed = guardProgress(input) {
+            val result = when (transition) {
+                is PendingGameTransition.ResolveExhaustedWall ->
+                    roundConclusionFollowUp.resolveExhaustedWall(RoundConclusionCredential.of(basis, input.version.loadGeneration)).toResumeOutcome()
 
-                    is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition, input.version.loadGeneration).toResumeOutcome()
+                PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, input.version.loadGeneration).toResumeOutcome()
 
-                    is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition, input.version.loadGeneration).toResumeOutcome()
+                is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition, input.version.loadGeneration).toResumeOutcome()
 
-                    is PendingGameTransition.AwaitContinuationPresentation ->
-                        roundConclusionFollowUp.endContinuationPresentationWait(basis, transition, input.version.loadGeneration).toResumeOutcome()
+                is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition, input.version.loadGeneration).toResumeOutcome()
 
-                    PendingGameTransition.AdvanceRound -> {
-                        when (val result = advanceRoundUseCase(basis)) {
-                            is Outcome.Success -> Outcome.Success(Unit)
-                            is Outcome.Error -> result
-                        }
-                    }
+                is PendingGameTransition.AwaitContinuationPresentation ->
+                    roundConclusionFollowUp.endContinuationPresentationWait(basis, transition, input.version.loadGeneration).toResumeOutcome()
 
-                    PendingGameTransition.ReturnToRoom -> {
-                        returnToRoomHold.beforeReturn(gameId, matchId)
-                        when (val result = returnToRoomUseCase(gameId, pendingOnly = true)) {
-                            is Outcome.Success -> Outcome.Success(Unit)
-                            is Outcome.Error -> result
-                        }
+                PendingGameTransition.AdvanceRound -> {
+                    when (val result = advanceRoundUseCase(basis)) {
+                        is Outcome.Success -> Outcome.Success(Unit)
+                        is Outcome.Error -> result
                     }
                 }
-                // 結算、補摘要、開窗或換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
-                if (result is Outcome.Error && result.error !is GameError.GameNotFound && result.error !is GameError.MatchAborted) {
-                    throw RuleContractViolationException(
-                        reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
-                        diagnostic = "Pending transition ${transition::class.simpleName} was rejected: ${result.error::class.simpleName}",
-                    ).also { it.attributeToRule(input) }
+
+                PendingGameTransition.ReturnToRoom -> {
+                    returnToRoomHold.beforeReturn(gameId, matchId)
+                    when (val result = returnToRoomUseCase(gameId, pendingOnly = true)) {
+                        is Outcome.Success -> Outcome.Success(Unit)
+                        is Outcome.Error -> result
+                    }
                 }
-                result
             }
-            return resumed.toResumeResult()
-        } finally {
-            pendingTransitionMutex.unlock()
+            // 結算、補摘要、開窗或換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
+            if (result is Outcome.Error && result.error !is GameError.GameNotFound && result.error !is GameError.MatchAborted) {
+                throw RuleContractViolationException(
+                    reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
+                    diagnostic = "Pending transition ${transition::class.simpleName} was rejected: ${result.error::class.simpleName}",
+                ).also { it.attributeToRule(input) }
+            }
+            result
         }
+        return resumed.toResumeResult()
     }
 
     /**

@@ -188,6 +188,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -1096,6 +1097,38 @@ class GameFlowCoordinatorTest {
         val scheduled = assertNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(PendingGameTransition.AdvanceRound, scheduled.pendingTransition)
         assertEquals(table.roundSerial, scheduled.tableState.roundSerial)
+    }
+
+    /** 一張桌的恢復卡在接續中時，另一張桌的恢復照常結算並排定換局。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a resume stuck on one table does not hold up another table`() = runTest {
+        val fixtures = Fixtures()
+        val otherId = Uuid.random()
+        listOf(gameId, otherId).forEach { id ->
+            fixtures.gameRepo.setGame(
+                game = Game(
+                    tableState = exhaustedWallTable(Uuid.random()).copy(id = id),
+                    flowConfig = GameFlowConfig(),
+                    matchSeed = testMatchSeed(0),
+                    pendingTransition = PendingGameTransition.SettleExhaustiveDraw,
+                ),
+            )
+        }
+        val release = CompletableDeferred<Unit>()
+        fixtures.gameRepo.afterUpdateGame = {
+            fixtures.gameRepo.afterUpdateGame = null
+            release.await()
+        }
+        val stuck = async { fixtures.coordinator.resumePendingGameTransition(gameId) }
+        runCurrent()
+
+        assertTrue(withTimeout(1.seconds) { fixtures.coordinator.resumePendingGameTransition(otherId) })
+
+        assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(otherId)?.pendingTransition)
+        assertFalse(stuck.isCompleted)
+        release.complete(Unit)
+        assertTrue(stuck.await())
     }
 
     /**

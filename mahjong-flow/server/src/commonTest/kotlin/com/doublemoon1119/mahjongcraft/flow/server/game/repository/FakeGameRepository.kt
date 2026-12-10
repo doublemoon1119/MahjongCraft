@@ -157,7 +157,10 @@ internal class FakeGameRepository :
      */
     fun peekGame(gameId: Uuid): Game? = games[gameId]
 
-    override suspend fun getAllGameIds(): Set<Uuid> = games.keys.toSet()
+    /** 每次 [getAllGameIds] 列出對局之後、回傳之前執行，供測試在列出之後插入其他寫入。 */
+    var afterGetAllGameIds: (suspend () -> Unit)? = null
+
+    override suspend fun getAllGameIds(): Set<Uuid> = games.keys.toSet().also { afterGetAllGameIds?.invoke() }
 
     /**
      * 直接寫入包含流程設定的 [Game]，不計入權威寫入次數。

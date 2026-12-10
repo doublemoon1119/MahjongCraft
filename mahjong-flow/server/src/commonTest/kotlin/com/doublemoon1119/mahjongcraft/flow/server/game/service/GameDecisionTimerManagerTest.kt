@@ -26,8 +26,13 @@ import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,6 +46,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** [GameDecisionTimerManager] 的決策保留與剩餘思考時間結算測試。 */
+@OptIn(ExperimentalCoroutinesApi::class)
 class GameDecisionTimerManagerTest {
     /** 一位玩家回應之後，他的計時器結算保留思考時間；另一位還在等的玩家沿用原本的計時器。 */
     @Test
@@ -817,6 +823,67 @@ class GameDecisionTimerManagerTest {
         assertNotEquals(paused.keyOf(removed.id), swept.keyOf(removed.id))
     }
 
+    /** 全部結算以開始時的時間點為準：前一個場地卡住期間經過的時間，不算進後面的場地。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `settling all uses one cutoff even when an earlier venue stalls`() = runTest {
+        val fixtures = Fixtures()
+        val laterPlayerId = Uuid.random()
+        val earlier = fixtures.reactionGame(Uuid.random())
+        val later = fixtures.reactionGame(laterPlayerId)
+        listOf(earlier, later).forEach { game ->
+            fixtures.repository.setGame(game)
+            fixtures.manager.reconcile(game.id)
+        }
+        val stalled = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        fixtures.repository.beforeWrite = {
+            fixtures.repository.beforeWrite = null
+            stalled.complete(Unit)
+            release.await()
+        }
+        val settling = launch { fixtures.manager.settleAll() }
+        stalled.await()
+
+        fixtures.clock.now = 25_000.milliseconds
+        release.complete(Unit)
+        settling.join()
+
+        val settled = fixtures.repository.getGame(later.id)!!
+        assertEquals(emptySet(), settled.forcedAutoPlayPlayerIds)
+        assertEquals(20_000.milliseconds, settled.remainingReserveByPlayerId.getValue(laterPlayerId))
+    }
+
+    /** 清掃列出對局之後，同一個場地重新建立對局並再次移除計時器時，新的紀錄保留，不被清掃丟掉。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a sweep keeps a removal recorded after it listed the games`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.ownTurnGame(Uuid.random())
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.manager.pause(game.id)
+        fixtures.repository.removeGame(game.id)
+        val listed = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        fixtures.repository.afterGetAllGameIds = {
+            fixtures.repository.afterGetAllGameIds = null
+            listed.complete(Unit)
+            release.await()
+        }
+        val sweep = launch { fixtures.manager.forgetRemovedVenues() }
+        listed.await()
+
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.manager.pause(game.id)
+        val recreated = fixtures.manager.samples.value.keyOf(game.id)
+        release.complete(Unit)
+        sweep.join()
+
+        assertEquals(recreated, fixtures.manager.samples.value.keyOf(game.id))
+    }
+
     /** 計時器記下建立時讀到的權威狀態載入代數。 */
     @Test
     fun `a timer carries the load generation it was built from`() = runTest {
@@ -847,6 +914,58 @@ class GameDecisionTimerManagerTest {
         assertEquals(before.clearGeneration + 1, cleared.clearGeneration)
         assertEquals(emptyMap(), cleared.timersOf(game.id))
         assertNotEquals(before.keyOf(game.id), cleared.keyOf(game.id))
+    }
+
+    /** 一個場地的計時交易卡住時，另一個場地照常校正與認領逾時。 */
+    @Test
+    fun `a stuck venue does not hold up the timers of another venue`() = runTest {
+        val fixtures = Fixtures()
+        val stuck = fixtures.reactionGame(Uuid.random())
+        val otherPlayerId = Uuid.random()
+        val other = fixtures.reactionGame(otherPlayerId)
+        fixtures.repository.setGame(stuck)
+        fixtures.repository.setGame(other)
+        val gate = CompletableDeferred<Unit>()
+        fixtures.repository.beforeWrite = {
+            fixtures.repository.beforeWrite = null
+            gate.await()
+        }
+        val blocked = launch { fixtures.manager.reconcile(stuck.id) }
+        runCurrent()
+
+        withTimeout(1.seconds) {
+            assertEquals(setOf(otherPlayerId), fixtures.manager.reconcile(other.id).keys)
+            fixtures.clock.now = 25_000.milliseconds
+            assertEquals(listOf(otherPlayerId), fixtures.manager.claimTimedOutDecisions(other.id) { _, _ -> }.map { it.playerId })
+        }
+        assertTrue(blocked.isActive)
+        gate.complete(Unit)
+        blocked.join()
+
+        val samples = fixtures.manager.samples.value
+        assertEquals(setOf(stuck.id), samples.venues.keys, "The stuck venue still installs its timers")
+        assertEquals(setOf(other.id), samples.removedVersions.keys, "The other venue's claim stays published")
+    }
+
+    /** 清除全部計時器之前開始、清除之後才完成的校正不換上計時器。 */
+    @Test
+    fun `a reconcile finishing after clearing all timers installs nothing`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.reactionGame(Uuid.random())
+        fixtures.repository.setGame(game)
+        val gate = CompletableDeferred<Unit>()
+        fixtures.repository.beforeWrite = {
+            fixtures.repository.beforeWrite = null
+            gate.await()
+        }
+        val running = launch { fixtures.manager.reconcile(game.id) }
+        runCurrent()
+
+        fixtures.manager.clearAll()
+        gate.complete(Unit)
+        running.join()
+
+        assertEquals(emptyMap(), fixtures.manager.samples.value.timersOf(game.id))
     }
 
     /** 不需要寫入的校正沒有回執、不換版本，仍換上新的計時器。 */
