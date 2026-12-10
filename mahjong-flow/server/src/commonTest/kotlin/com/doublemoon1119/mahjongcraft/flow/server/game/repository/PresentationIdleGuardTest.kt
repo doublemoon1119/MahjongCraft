@@ -33,7 +33,7 @@ class PresentationIdleGuardTest {
             val checked = mutableListOf<Game>()
 
             assertFailsWith<PresentationBusyDeferredException> {
-                whenPresentationIdle(game.id, isBusy = { current, _ ->
+                whenPresentationIdle(venueId = game.id, isBusy = { current, _ ->
                     checked += current
                     true
                 }) { write(game) }
@@ -88,7 +88,7 @@ class PresentationIdleGuardTest {
         val received = mutableListOf<PresentationReservation?>()
 
         listOf(game.id, Uuid.random()).forEach { venue ->
-            whenPresentationIdle(game.id, isBusy = { _, reservation ->
+            whenPresentationIdle(venueId = game.id, isBusy = { _, reservation ->
                 received += reservation
                 true
             }) {

@@ -160,7 +160,7 @@ class ReturnToRoomUseCaseTest {
         val checked = mutableListOf<Game>()
 
         assertFailsWith<PresentationBusyDeferredException> {
-            whenPresentationIdle(game.id, isBusy = { current, _ ->
+            whenPresentationIdle(venueId = game.id, isBusy = { current, _ ->
                 checked += current
                 true
             }) { fixtures.useCase(game.id, pendingOnly = true) }
