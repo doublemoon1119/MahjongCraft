@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCa
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -497,7 +498,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
     }
 
     /** 開始記錄之後每次提交的權威狀態，見 [Fixtures.commits]。 */
-    private suspend fun Fixtures.recordCommits() = store.setDirtyListener { commits += it }
+    private suspend fun Fixtures.recordCommits() = store.installRecordingSaveTarget { commits += it }
 
     /**
      * 開始記錄之後，第一次提交出符合 [condition] 的 [venueId] 對局時的對局內容。

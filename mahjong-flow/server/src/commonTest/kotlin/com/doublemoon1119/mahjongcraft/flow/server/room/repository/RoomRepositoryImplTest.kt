@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +72,7 @@ class RoomRepositoryImplTest {
         val room = Room(id = Uuid.random(), hostId = hostId, gameConfig = GameConfig(FakeMahjongRuleConfig()), playerIds = listOf(hostId))
         repository.setRoom(room)
         lateinit var caller: Job
-        store.setDirtyListener { caller.cancel() }
+        store.installRecordingSaveTarget().onPublish = { caller.cancel() }
         val removed = CompletableDeferred<Room?>()
 
         caller = launch { removed.complete(repository.update(room.id) { current -> null to current }) }

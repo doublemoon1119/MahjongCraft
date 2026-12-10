@@ -58,7 +58,7 @@ class AiCharacterPersistenceIntegrationTest {
         val saved = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         store.load(saved.snapshot)
-        store.setDirtyListener(saved::update)
+        store.installSaveTarget(saved.saveTarget())
         store.update { AuthoritativeStateUpdate(it.copy(rooms = mapOf(room.id to room)), Unit) }
         var observed = false
         store.setCommittedFactsListener(

@@ -24,9 +24,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.TimeSource
@@ -38,6 +39,9 @@ import kotlin.uuid.Uuid
  * - 所有變更都透過 [update] 提交，Room → Game 等跨集合操作能在單次交易內完成。
  * - 變更後的狀態同時發布到 [state]，供需要在狀態改變時反應的服務訂閱。
  * - 已保存資料無法讀取時，以 [markUnavailable] 拒絕所有寫入，直到下一次 [load]。
+ * - 存檔發布與私有狀態的指派都在場地寫入租約的發布許可內；[state] 與 [published] 在許可結束之後才發出。
+ * - 執行階段結束時先撤銷租約（[revokeWrites]），再關閉存檔目標（[closeSaveTarget]）與退休（[retire]），之後的寫入以
+ *   [AuthoritativeRuntimeEndedException] 失敗。
  *
  * @param historyRecordingEnabled 建立時的新場記錄預設。正式政策由伺服器組合入口套用，與儲存連線無關。
  * @property historyClock 產生歷史事件 UTC 時間戳的時鐘。事件順序仍由序號決定。
@@ -50,6 +54,7 @@ import kotlin.uuid.Uuid
  *   要求時，整份 [load] 只能在場地寫入初始化期間，或關閉並排空之後。正式執行階段一律要求；不要求只給直接改寫狀態的測試治具。
  * @param startsInitializing 場地寫入是否從初始化階段開始：只有 [initializeVenueWrites] 區塊內能取得場地，[openVenueWrites] 之後才接受一般寫入。
  */
+@OptIn(ExperimentalAtomicApi::class)
 class AuthoritativeStateStore(
     historyRecordingEnabled: Boolean = false,
     private val historyClock: Clock = Clock.System,
@@ -153,35 +158,50 @@ class AuthoritativeStateStore(
     @Volatile var isHistoryStorageAvailable: Boolean = true
         private set
 
-    /** 目前 session 的權威資料是否可用。不可用時任何寫入都會拋出 [AuthoritativeStateUnavailableException]。 */
-    @Volatile var isAvailable: Boolean = true
-        private set
+    /**
+     * 目前 session 的權威資料是否可用。
+     *
+     * - 已保存資料無法讀取（[markUnavailable]）時為 false，寫入拋出 [AuthoritativeStateUnavailableException]，[load] 恢復。
+     * - 執行階段已退休（[retire]）時也為 false，寫入拋出 [AuthoritativeRuntimeEndedException]，不會恢復。
+     */
+    val isAvailable: Boolean
+        get() = !retired && availableFlag
+
+    /** 已保存資料是否可讀。[markUnavailable] 設為 false，[load] 恢復。 */
+    @Volatile private var availableFlag: Boolean = true
+
+    /** 是否已退休，見 [retire]。退休不能撤回。 */
+    @Volatile private var retired: Boolean = false
 
     /** 目前是否記錄歷史事件。 */
     val isHistoryRecordingEnabled: Boolean get() = recordingPolicy.enabled
 
-    /** 保護狀態、dirty flag 與 dirty listener 的互斥鎖。 */
+    /** 保護狀態與 dirty flag 的交易鎖。 */
     private val mutex = Mutex()
 
-    /** 目前的不可變伺服器權威狀態。 */
-    private val mutableState = MutableStateFlow(AuthoritativeStateSnapshot())
+    /** 寫入端的目前狀態。只在鎖內讀寫，只在發布許可內指派，見 [publishInPermit]。 */
+    private var liveState = AuthoritativeStateSnapshot()
 
     /**
-     * 目前狀態，並在每次實際變更後發出新值。
-     *
-     * 訂閱者取得的是已提交的狀態。發出時機在 [update] 的交易內，因此不會觀察到中間狀態。
+     * 對外發布的來源，[state] 與 [published] 都由它投影。發布端在鎖內、發布許可之後以參照比較交換，只有 [retire] 在鎖外寫入。
      */
-    val state: StateFlow<AuthoritativeStateSnapshot> = mutableState.asStateFlow()
+    private val publication = MutableStateFlow<AuthoritativePublication>(
+        value = AuthoritativePublication.Live(PublishedAuthoritativeState(loadGeneration = 0L, snapshot = liveState, arrivalSequences = emptyMap())),
+    )
 
-    /** 目前狀態與其載入代數的配對，與 [state] 在同一個寫入點替換。 */
-    private val mutablePublished = MutableStateFlow(PublishedAuthoritativeState(loadGeneration = 0L, snapshot = mutableState.value, arrivalSequences = emptyMap()))
+    /**
+     * 目前狀態，並在每次實際變更後發出新值。退休之後為空狀態。分開讀 [state] 與 [published] 可能跨過一次發布，需要一致的配對時讀 [published]。
+     *
+     * 訂閱者取得的是已提交的狀態。發出時機在 [update] 的交易內、發布許可之後，因此不會觀察到中間狀態。
+     */
+    val state: StateFlow<AuthoritativeStateSnapshot> = ProjectedStateFlow(publication) { it.publishedState().snapshot }
 
     /**
      * 目前狀態與它所屬的載入代數，並在每次實際變更或載入後發出新值。
      *
      * 與 [state] 在同一個寫入點替換，讀一次就得到一致的配對。依權威狀態對外送出內容、需要判斷計算後是否發生過載入替換的一方使用這個值。
      */
-    val published: StateFlow<PublishedAuthoritativeState> = mutablePublished.asStateFlow()
+    val published: StateFlow<PublishedAuthoritativeState> = ProjectedStateFlow(publication) { it.publishedState() }
 
     /** 已提交事實的接收者。同一交易的提交與釋放通知使用同一個接收者快照。 */
     @Volatile private var committedFactsListener: CommittedFactsListener = CommittedFactsListener.NONE
@@ -228,28 +248,117 @@ class AuthoritativeStateStore(
      */
     private val matchResultsSeen = mutableSetOf<Uuid>()
 
+    /** 目前狀態的內部存取捷徑。退休之後為空狀態。指派見 [publishInPermit]。 */
+    private val currentState: AuthoritativeStateSnapshot
+        get() = if (retired) RETIRED_PUBLISHED_STATE.snapshot else liveState
+
     /**
-     * 目前狀態的內部存取捷徑。寫入時：
-     * - 依對局共同內容的來源是否變動重新指定 [AuthoritativeStateSnapshot.gameRevisions]。
-     * - 對局改變的場地換新版本，見 [VenueGameVersion]。
-     * - 以新的場次出現在場地上的對局取得到場序號，見 [PublishedAuthoritativeState.arrivalSequences]。
+     * 一次採用預先算好的版本、到場序號與下一個配發值。在發布許可之前計算，許可內才以 [apply] 寫回，被拒絕的寫入不消耗任何序號。
+     *
+     * @property snapshot 帶有對局版本的狀態。
+     * @property arrivals 採用後每個場地的場次與到場序號。
+     * @property venueVersions 對局改變的場地與它們的新版本。
+     * @property nextGameRevision 採用後的下一個對局版本。
+     * @property nextArrivalSequence 採用後的下一個到場序號。
+     * @property nextVenueVersion 採用後的下一個場地版本序號。
      */
-    private var currentState: AuthoritativeStateSnapshot
-        get() = mutableState.value
-        set(value) {
-            if (!isAvailable) throw AuthoritativeStateUnavailableException()
-            val previous = mutableState.value
-            mutableState.value = withGameRevisions(previous = previous, next = value)
-            matchArrivals = value.games.mapValues { (venueId, game) ->
-                matchArrivals[venueId]?.takeIf { it.matchId == game.matchId } ?: MatchArrival(matchId = game.matchId, sequence = nextArrivalSequence++)
-            }
-            mutablePublished.value = PublishedAuthoritativeState(
-                loadGeneration = versionEpoch,
-                snapshot = mutableState.value,
-                arrivalSequences = matchArrivals.mapValues { (_, arrival) -> arrival.sequence },
-            )
-            changedVenues(previous, value).forEach { venueId -> venueVersions[venueId] = nextVenueVersion++ }
+    private class StagedAdoption(
+        val snapshot: AuthoritativeStateSnapshot,
+        val arrivals: Map<Uuid, MatchArrival>,
+        val venueVersions: Map<Uuid, Long>,
+        val nextGameRevision: Long,
+        val nextArrivalSequence: Long,
+        val nextVenueVersion: Long,
+    )
+
+    /**
+     * 預先算好採用 [next] 時的版本與序號，不改變任何欄位。
+     *
+     * 對局新出現，或 [hasSamePublicContent] 判斷共同內容的來源改變時取得新的對局版本，其餘沿用原本的版本。判斷看的是共同內容的來源，
+     * 不是裁切後的結果，因此偏保守；只改不屬於這些來源的資料（例如尚未收齊的規則選擇）時版本不變，其他觀察者不會從版本推測出別人做了什麼。
+     *
+     * @param previous 目前的狀態。
+     * @param next 即將採用的狀態。
+     * @param currentArrivals 沿用到場序號的依據；載入時為空。
+     * @return 預先算好的採用內容。
+     */
+    private fun stage(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot, currentArrivals: Map<Uuid, MatchArrival>): StagedAdoption {
+        var revision = nextGameRevision
+        val revisions = next.games.mapValues { (id, game) ->
+            val before = previous.games[id]
+            previous.gameRevisions[id]?.takeIf { before != null && before.hasSamePublicContent(game) } ?: revision++
         }
+        var arrival = nextArrivalSequence
+        val arrivals = next.games.mapValues { (venueId, game) ->
+            currentArrivals[venueId]?.takeIf { it.matchId == game.matchId } ?: MatchArrival(matchId = game.matchId, sequence = arrival++)
+        }
+        var version = nextVenueVersion
+        val versions = changedVenues(previous, next).associateWith { version++ }
+        return StagedAdoption(
+            snapshot = if (revisions == next.gameRevisions) next else next.copy(gameRevisions = revisions),
+            arrivals = arrivals,
+            venueVersions = versions,
+            nextGameRevision = revision,
+            nextArrivalSequence = arrival,
+            nextVenueVersion = version,
+        )
+    }
+
+    /**
+     * 寫回 [staged]：私有狀態、到場序號、場地版本與下一個配發值。只在發布許可內呼叫。
+     *
+     * @param staged 預先算好的採用內容。
+     */
+    private fun apply(staged: StagedAdoption) {
+        liveState = staged.snapshot
+        matchArrivals = staged.arrivals
+        venueVersions.putAll(staged.venueVersions)
+        nextGameRevision = staged.nextGameRevision
+        nextArrivalSequence = staged.nextArrivalSequence
+        nextVenueVersion = staged.nextVenueVersion
+    }
+
+    /**
+     * 在發布許可內採用新狀態，許可之後更新 [state] 與 [published]。
+     *
+     * - 許可之前不改變任何可見的東西：發布已退休或租約已撤銷時拋出 [AuthoritativeRuntimeEndedException]。
+     * - 許可內只做兩件不掛起、不呼叫任意回呼的事：[prepared] 的發布，以及 [apply] 的私有指派。存檔容器已凍結時不指派，
+     *   回傳 [AuthoritativeSavePublication.FROZEN]，由呼叫端在許可之外回報並拒絕寫入。
+     * - 許可之後以參照比較交換發布來源：期間已退休時交換失敗，不覆蓋退休。
+     *
+     * @param published 採用後對外的狀態與載入代數。
+     * @param prepared 已準備好的存檔內容。沒有存檔目標或準備失敗時為 null。
+     * @param apply 指派私有狀態。
+     * @return 存檔發布的結果。沒有存檔內容時為 null；[AuthoritativeSavePublication.FROZEN] 時沒有指派也沒有發出。
+     */
+    private inline fun publishInPermit(
+        published: PublishedAuthoritativeState,
+        prepared: PreparedAuthoritativeSave?,
+        apply: () -> Unit,
+    ): AuthoritativeSavePublication? {
+        val expected = publication.value as? AuthoritativePublication.Live ?: throw AuthoritativeRuntimeEndedException()
+        if (!writeLease.tryBeginPublish()) throw AuthoritativeRuntimeEndedException()
+        val saved = try {
+            val saved = prepared?.publish()
+            if (saved != AuthoritativeSavePublication.FROZEN) apply()
+            saved
+        } finally {
+            writeLease.endPublish()
+        }
+        if (saved != AuthoritativeSavePublication.FROZEN) publication.compareAndSet(expected, AuthoritativePublication.Live(published))
+        return saved
+    }
+
+    /**
+     * 確認可以寫入。
+     *
+     * @throws AuthoritativeRuntimeEndedException 已退休或租約已撤銷。
+     * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load]。
+     */
+    private fun checkWritable() {
+        if (retired || writeLease.isRevoked) throw AuthoritativeRuntimeEndedException()
+        if (!availableFlag) throw AuthoritativeStateUnavailableException()
+    }
 
     /**
      * 找出兩個狀態之間對局改變的場地，包括對局出現與移除。
@@ -296,25 +405,6 @@ class AuthoritativeStateStore(
     )
 
     /**
-     * 為下一個狀態指定對局版本。對局新出現，或 [hasSamePublicContent] 判斷共同內容的來源改變時取得新的版本，其餘沿用原本的版本。
-     *
-     * 判斷看的是共同內容的來源，不是裁切後的結果，因此偏保守：例如桌況換了實例、對局設定的計時改了，即使觀察者看到的內容相同也會換版本。
-     * 反過來，只改不屬於這些來源的資料（例如尚未收齊的規則選擇）時版本不變，其他觀察者收到的內容與版本都和之前相同，
-     * 不會從版本推測出別人做了什麼。
-     *
-     * @param previous 目前發布的狀態。
-     * @param next 即將發布的狀態。
-     * @return 帶有對局版本的下一個狀態。
-     */
-    private fun withGameRevisions(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): AuthoritativeStateSnapshot {
-        val revisions = next.games.mapValues { (id, game) ->
-            val before = previous.games[id]
-            previous.gameRevisions[id]?.takeIf { before != null && before.hasSamePublicContent(game) } ?: nextGameRevision++
-        }
-        return if (revisions == next.gameRevisions) next else next.copy(gameRevisions = revisions)
-    }
-
-    /**
      * 判斷兩個對局狀態給所有觀察者的共同內容的來源是否相同。
      *
      * 來源包含：
@@ -340,8 +430,8 @@ class AuthoritativeStateStore(
     /** 目前狀態是否包含尚未由平台保存的變更。 */
     private var dirty = false
 
-    /** 狀態實際變更時通知平台 adapter 的非阻塞 callback。 */
-    private var dirtyListener: (AuthoritativeStateSnapshot) -> Unit = {}
+    /** 存檔目標。[installSaveTarget] 安裝，[closeSaveTarget] 關閉後不能再安裝。 */
+    private val saveTargetSlot = AtomicReference<SaveTargetSlot>(SaveTargetSlot.Empty)
 
     /** 取得目前完整狀態的不可變快照。 */
     suspend fun snapshot(): AuthoritativeStateSnapshot = mutex.withLock { currentState }
@@ -367,12 +457,69 @@ class AuthoritativeStateStore(
     suspend fun markClean() = mutex.withLock { dirty = false }
 
     /**
-     * 登記狀態變更 callback，供平台將對應的存檔容器標記為 dirty。
+     * 安裝這個執行階段的存檔目標。目前狀態有尚未保存的變更（例如開檔還原的調整）時，先在發布許可內交給它。
      *
-     * callback 在 store mutex 內同步執行，不得阻塞或再次呼叫 store。丟錯時依提交後通知的規則處理，見 [update]。
+     * 準備在許可之外；發布成功後才讓之後的交易看到這個目標。之後每次採用新狀態都先交給它，見 [update]。
+     *
+     * @param target 存檔目標。
+     * @throws IllegalStateException 已經安裝過。
+     * @throws AuthoritativeRuntimeEndedException 租約已撤銷、目標已關閉或容器已凍結；目標沒有安裝。
      */
-    suspend fun setDirtyListener(listener: (AuthoritativeStateSnapshot) -> Unit) = mutex.withLock {
-        dirtyListener = listener
+    suspend fun installSaveTarget(target: AuthoritativeStateSaveTarget) = mutex.withLock {
+        val slot = saveTargetSlot.load()
+        if (slot == SaveTargetSlot.Closed) throw AuthoritativeRuntimeEndedException()
+        check(slot === SaveTargetSlot.Empty) { "A save target is already installed" }
+        val prepared = if (dirty) target.prepare(currentState) else null
+        if (!writeLease.tryBeginPublish()) throw AuthoritativeRuntimeEndedException()
+        try {
+            if (prepared != null && prepared.publish() != AuthoritativeSavePublication.PUBLISHED) throw AuthoritativeRuntimeEndedException()
+            if (!saveTargetSlot.compareAndSet(SaveTargetSlot.Empty, SaveTargetSlot.Installed(target))) throw AuthoritativeRuntimeEndedException()
+        } finally {
+            writeLease.endPublish()
+        }
+    }
+
+    /** 關閉存檔目標，之後的交易不再交出存檔，也不能再安裝。不取交易鎖，可在任何執行緒呼叫；可重複呼叫。 */
+    fun closeSaveTarget() {
+        saveTargetSlot.exchange(SaveTargetSlot.Closed)
+    }
+
+    /**
+     * 在發布許可內執行 [block]，例如不經交易採用處、直接寫入存檔容器的發布。[block] 不得掛起或呼叫 store。
+     *
+     * @param T 結果型別。
+     * @param block 許可內的發布。
+     * @return [block] 的結果；租約已撤銷時為 null，不執行 [block]。
+     */
+    fun <T> withinPublishPermit(block: () -> T): T? {
+        if (!writeLease.tryBeginPublish()) return null
+        try {
+            return block()
+        } finally {
+            writeLease.endPublish()
+        }
+    }
+
+    /**
+     * 撤銷這個執行階段的寫入租約，並有上限地等待進行中的發布許可結束。之後採用、載入與存檔發布一律以
+     * [AuthoritativeRuntimeEndedException] 失敗。不取交易鎖：卡在候選計算中的交易不會擋住撤銷。可重複呼叫。
+     *
+     * @param timeout 最長等待時間，以呼叫端協程情境的時間計算；停機以真實時間的派送器呼叫。
+     * @return 進行中的許可都已結束時為 true。逾時為 false：之後醒來的持有者可能仍完成它已開始的發布，存檔可能遺失，由呼叫端回報。
+     */
+    suspend fun revokeWrites(timeout: Duration): Boolean = writeLease.revoke(timeout)
+
+    /**
+     * 退休這個執行階段：撤銷租約（不等待），之後讀到空狀態、[isAvailable] 為 false，[state] 與 [published] 換成空狀態且不再發布。
+     *
+     * 不取任何鎖，也不等待已經在執行的訂閱者；退休勝過之後任何發布。退休本身的發出可能在呼叫端的執行緒上直接恢復
+     * 不需派送的訂閱者，所以伺服器執行緒上的訂閱者應從別的執行緒退休，讓它們的恢復經派送進行。
+     * 可重複呼叫。
+     */
+    fun retire() {
+        writeLease.beginRevoke()
+        retired = true
+        publication.value = AuthoritativePublication.Retired
     }
 
     /**
@@ -632,12 +779,12 @@ class AuthoritativeStateStore(
      *
      * 在交易鎖內依序：
      * 1. 擷取終局事實的資料。
-     * 2. 採用新狀態。
-     * 3. 登記終局事實。
-     * 4. 交給 [receiptSink] 每個對局改變的場地的回執。
-     * 5. 標記待保存。
-     * 6. 執行 [afterAdopted]。
-     * 7. 通知持久化 adapter。
+     * 2. 準備存檔內容，見 [prepareSave]。
+     * 3. 在發布許可內把存檔交給存檔目標、採用新狀態，見 [publishInPermit]。
+     * 4. 登記終局事實。
+     * 5. 交給 [receiptSink] 每個對局改變的場地的回執。
+     * 6. 標記待保存。
+     * 7. 執行 [afterAdopted]。
      *
      * 每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
      *
@@ -648,6 +795,7 @@ class AuthoritativeStateStore(
      * @param exhaustedWallVenueIds 這筆交易記下牌山已摸完的場地，回執的種類為 [VenueWriteKind.EXHAUSTED_WALL]，見
      *   [AuthoritativeStateUpdate.exhaustedWallVenueIds]。
      * @return 採用的結果。狀態沒有改變時為 null。
+     * @throws AuthoritativeRuntimeEndedException 租約已撤銷或存檔容器已凍結，沒有採用。
      */
     private fun commit(
         nextState: AuthoritativeStateSnapshot,
@@ -663,7 +811,19 @@ class AuthoritativeStateStore(
         val sink = matchResultFactSink
         val captures = if (sink === MatchResultFactSink.NONE) emptyList() else captureMatchResults(sink, nextState, changed, failures)
         check(nextMatchResultSequence <= Long.MAX_VALUE - captures.size) { "Match result sequence exhausted" }
-        currentState = nextState
+        checkWritable()
+        val staged = stage(previous = previous, next = nextState, currentArrivals = matchArrivals)
+        val published = PublishedAuthoritativeState(loadGeneration = versionEpoch, snapshot = staged.snapshot, arrivalSequences = staged.arrivals.mapValues { (_, arrival) -> arrival.sequence })
+        val prepared = prepareSave(staged.snapshot, failures)
+        when (publishInPermit(published, prepared) { apply(staged) }) {
+            AuthoritativeSavePublication.FROZEN -> {
+                notifyCommitCallback(failures, CommitCallback.SAVE_HAND_OFF) { throw IllegalStateException("The save container was frozen before this write; the write was not adopted") }
+                throw AuthoritativeRuntimeEndedException()
+            }
+            AuthoritativeSavePublication.PUBLISHED_LATE ->
+                notifyCommitCallback(failures, CommitCallback.SAVE_HAND_OFF) { throw IllegalStateException("The save hand-off may have missed the final world save") }
+            AuthoritativeSavePublication.PUBLISHED, null -> Unit
+        }
         val departed = departedMatchIds(previous, nextState)
         retiredMatchIds += departed
         matchResultsSeen -= departed
@@ -684,7 +844,7 @@ class AuthoritativeStateStore(
                 val receipt = VenueCommitReceipt(
                     venueId = venueId,
                     before = previous.games[venueId],
-                    after = currentState.games[venueId],
+                    after = staged.snapshot.games[venueId],
                     beforeVersion = beforeVersions.getValue(venueId),
                     afterVersion = versionOf(venueId),
                     kind = if (venueId in exhaustedWallVenueIds) VenueWriteKind.EXHAUSTED_WALL else VenueWriteKind.REGULAR,
@@ -694,8 +854,26 @@ class AuthoritativeStateStore(
         }
         dirty = true
         if (afterAdopted != null) notifyCommitCallback(failures, CommitCallback.AFTER_ADOPTED, afterAdopted)
-        notifyCommitCallback(failures, CommitCallback.DIRTY_LISTENER) { dirtyListener(currentState) }
         return Adoption(matchResultSink = sink.takeIf { facts.isNotEmpty() })
+    }
+
+    /**
+     * 為即將採用的狀態準備存檔內容。可隔離的失敗回報後照常採用、不交出存檔，狀態維持待保存，由之後成功的交接補上；
+     * 其他失敗在採用之前往外丟。
+     *
+     * @param snapshot 即將採用的狀態。
+     * @param failures 收集回報器本身不可隔離的失敗。
+     * @return 準備好的存檔內容。沒有存檔目標或準備失敗時為 null。
+     */
+    private fun prepareSave(snapshot: AuthoritativeStateSnapshot, failures: CommitFailureDeferral): PreparedAuthoritativeSave? {
+        val target = (saveTargetSlot.load() as? SaveTargetSlot.Installed)?.target ?: return null
+        return try {
+            target.prepare(snapshot)
+        } catch (failure: Throwable) {
+            if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
+            notifyCommitCallback(failures, CommitCallback.SAVE_HAND_OFF) { throw failure }
+            null
+        }
     }
 
     /**
@@ -779,7 +957,7 @@ class AuthoritativeStateStore(
      *
      * 讀取不受影響。此時的狀態是清空後的空狀態，不代表已保存的資料。
      */
-    suspend fun markUnavailable() = mutex.withLock { isAvailable = false }
+    suspend fun markUnavailable() = mutex.withLock { availableFlag = false }
 
     /**
      * 載入已保存的完整狀態。隔離來源不會重啟，未完成轉移固定為中止。
@@ -803,6 +981,7 @@ class AuthoritativeStateStore(
      *
      * @param state 經 schema migration 與 DTO 驗證後的狀態。
      * @throws IllegalStateException 要求寫入證明，而場地寫入既不在初始化階段，也不是已關閉並排空。
+     * @throws AuthoritativeRuntimeEndedException 租約已撤銷或已退休；不改任何東西。
      */
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {
         if (enforcesVenueWriteProofs) {
@@ -815,16 +994,22 @@ class AuthoritativeStateStore(
             )
         }
         val loaded = state.copy(historyRecordingState = recording.copy(transfersByMatchId = emptyMap()))
-        isAvailable = true
-        versionEpoch++
-        venueVersions.clear()
-        retiredMatchIds.clear()
-        matchArrivals = emptyMap()
-        matchResultInbox.clear()
-        matchResultsSeen.clear()
-        loaded.games.values.filter { it.matchResult != null }.mapTo(matchResultsSeen) { it.matchId }
-        currentState = loaded
-        dirty = loaded != state
+        if (retired || writeLease.isRevoked) throw AuthoritativeRuntimeEndedException()
+        val staged = stage(previous = currentState, next = loaded, currentArrivals = emptyMap())
+        val epoch = versionEpoch + 1
+        val seen = loaded.games.values.filter { it.matchResult != null }.mapTo(mutableSetOf()) { it.matchId }
+        val published = PublishedAuthoritativeState(loadGeneration = epoch, snapshot = staged.snapshot, arrivalSequences = staged.arrivals.mapValues { (_, arrival) -> arrival.sequence })
+        publishInPermit(published, prepared = null) {
+            availableFlag = true
+            versionEpoch = epoch
+            venueVersions.clear()
+            retiredMatchIds.clear()
+            matchResultInbox.clear()
+            matchResultsSeen.clear()
+            matchResultsSeen.addAll(seen)
+            apply(staged)
+            dirty = loaded != state
+        }
     }
 
     /**
@@ -1007,7 +1192,8 @@ class AuthoritativeStateStore(
      *   沒有開局事實的新場次一律為 [HistoryRecordingDecision.EXCLUDED_NO_OPENING]，不從中途建立歷史。
      * - 協程情境中有 [CommitReceiptSink] 時，新狀態採用、登記終局事實之後，把每個對局改變的場地的回執交給它，再做其他通知。
      * - 採用之前擷取終局事實的資料，見 [setMatchResultFactSink]。
-     * - 提交後在鎖內依序：登記終局事實、回執、標記待保存、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
+     * - 採用之前準備存檔內容，在發布許可內先交給存檔目標再採用，見 [installSaveTarget]。
+     * - 提交後在鎖內依序：登記終局事實、回執、標記待保存、[AuthoritativeStateUpdate.afterAdopted]、逐場地的
      *   [CommittedFactsListener.onCommitted]、以採用的狀態取得 [AuthoritativeStateUpdate.afterReleased] 的動作。
      *   狀態沒有改變時改以目前的狀態取得 [AuthoritativeStateUpdate.afterUnchanged] 的動作。
      * - 鎖釋放後依序：[CommittedFactsListener.onReleased]、取得的動作、
@@ -1023,6 +1209,7 @@ class AuthoritativeStateStore(
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
      * @throws AuthoritativeStateUnavailableException 已呼叫 [markUnavailable] 且尚未重新 [load] 時拋出。
+     * @throws AuthoritativeRuntimeEndedException 租約已撤銷、已退休或存檔容器已凍結時拋出，不寫入任何變更。
      * @throws IllegalStateException 任一對局的開局世代不符規則、決策修訂需要加一卻已是 [Long] 的最大值，或重用了這一代用過的場次時拋出，
      *   不寫入任何變更。
      */
@@ -1052,7 +1239,7 @@ class AuthoritativeStateStore(
         val receiptSink = currentCoroutineContext()[CommitReceiptSink]
         try {
             withWriteLock(waitForLock) {
-                if (!isAvailable) throw AuthoritativeStateUnavailableException()
+                checkWritable()
                 // 對局身分在牌譜、發布與提交通知之前指定，三者看到同一份已指定的對局。
                 val proposed = block(currentState, TransactionVersions(::versionOf))
                 val update = proposed.copy(
@@ -1199,7 +1386,9 @@ class AuthoritativeStateStore(
                 }
                 val prepare = if (adoption != null) update.afterReleased else update.afterUnchanged
                 if (prepare != null) {
-                    notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED) { afterReleased = prepare(currentState) }
+                    // 採用之後以採用的狀態準備：之後才退休時讀到的目前狀態已是空的，不代表這筆寫入。
+                    val adopted = if (adoption != null) liveState else currentState
+                    notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED) { afterReleased = prepare(adopted) }
                 }
                 update.result
             }
@@ -1313,3 +1502,19 @@ private fun HistoryRecordingState.withEndedMatches(previous: AuthoritativeStateS
             ),
         )
     }
+
+/** [AuthoritativeStateStore] 的存檔目標狀態。 */
+private sealed interface SaveTargetSlot {
+    /** 尚未安裝。 */
+    data object Empty : SaveTargetSlot
+
+    /**
+     * 已安裝。
+     *
+     * @property target 安裝的目標。
+     */
+    class Installed(val target: AuthoritativeStateSaveTarget) : SaveTargetSlot
+
+    /** 已關閉，不能再安裝。 */
+    data object Closed : SaveTargetSlot
+}

@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSaveTarget
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.state.PreparedAuthoritativeSave
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
@@ -130,9 +133,19 @@ class MahjongAuthoritativeSavedData private constructor(
      * 更新牌局並擷取新場次的角色，不呼叫世界或第三方工廠。
      *
      * @param snapshot 同一權威提交的最新狀態。已經 [close] 時不生效並記錄。
+     * @return 寫入時為 true；已經 [close] 時為 false。
      */
-    fun update(snapshot: AuthoritativeStateSnapshot) {
-        if (!characterState.update(snapshot)) logger.warn("Ignored an authoritative state change that arrived after the save was frozen")
+    fun update(snapshot: AuthoritativeStateSnapshot): Boolean = characterState.update(snapshot).also { applied ->
+        if (!applied) logger.warn("Ignored an authoritative state change that arrived after the save was frozen")
+    }
+
+    /**
+     * 以這個容器作為權威狀態的存檔目標：發布時以 [update] 寫入，容器已凍結時回報 [AuthoritativeSavePublication.FROZEN]。
+     *
+     * @return 存檔目標。
+     */
+    fun saveTarget(): AuthoritativeStateSaveTarget = AuthoritativeStateSaveTarget { snapshot ->
+        PreparedAuthoritativeSave { if (update(snapshot)) AuthoritativeSavePublication.PUBLISHED else AuthoritativeSavePublication.FROZEN }
     }
 
     /**

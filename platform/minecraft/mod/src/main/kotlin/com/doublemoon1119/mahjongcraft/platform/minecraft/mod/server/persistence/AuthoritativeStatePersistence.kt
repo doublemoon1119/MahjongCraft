@@ -83,21 +83,20 @@ class AuthoritativeStatePersistence(
                             conflict.venueIds,
                         )
                     }
-                    store.setDirtyListener(state::update)
                     logger.debug(
                         "Attached authoritative persistence with {} room(s), {} game(s), and {} membership conflict(s)",
                         state.snapshot.rooms.size,
                         state.snapshot.games.size,
                         restoreResult.membershipConflicts.size,
                     )
-                    // 完整還原成功後才將合法的還原調整交給世界保存容器。
-                    if (store.isDirty()) state.update(store.snapshot())
+                    // 完整還原成功後才安裝存檔目標，合法的還原調整在安裝時交給世界保存容器。
+                    store.installSaveTarget(state.saveTarget())
                 },
                 cleanupFailedAttach = {
                     // 先凍結保存容器，清除記憶體時的變更不會寫進原檔。
                     loaded?.close()
                     withContext(NonCancellable) {
-                        store.setDirtyListener {}
+                        store.closeSaveTarget()
                         stateCleaner.clear()
                     }
                 },
@@ -183,14 +182,14 @@ class AuthoritativeStatePersistence(
     }
 
     /**
-     * 凍結保存容器並停止 dirty 轉送。Minecraft 仍持有容器，會在既有世界保存流程中寫出凍結的內容；
+     * 凍結保存容器並關閉存檔目標。Minecraft 仍持有容器，會在既有世界保存流程中寫出凍結的內容；
      * 之後才到的提交、等待角色刷新與角色切換都不生效。
      */
-    suspend fun detach() {
+    fun detach() {
         // 先凍結再解除本 session 的保存容器，等待鎖時被取消也不會留下仍接著的保存容器。
         savedData?.close()
         savedData = null
-        store.setDirtyListener {}
+        store.closeSaveTarget()
         logger.debug("Detached authoritative persistence from the current server session")
     }
 

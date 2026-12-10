@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
@@ -8,6 +11,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -39,15 +44,23 @@ class GameRepositoryImplConcludingTest {
     /** 登記表。 */
     private val claims = RoundConclusionClaims()
 
-    /** 範圍內結束本局的寫入：回傳憑據，採用後、通知 dirty listener 之前就已登記，範圍結束時移除。 */
+    /** 範圍內結束本局的寫入：回傳憑據，採用後、通知已提交事實的接收者之前就已登記，範圍結束時移除。 */
     @Test
-    fun `a concluding write is claimed before listeners observe it`() = runTest {
+    fun `a concluding write is claimed before observers see it`() = runTest {
         val game = load(inRound())
         var claimedWhenNotified: Boolean? = null
-        store.setDirtyListener { snapshot -> claimedWhenNotified = snapshot.games[game.id]?.let { claims.isClaimed(it, store.published.value.loadGeneration) } }
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
+                    claimedWhenNotified = store.published.value.snapshot.games[game.id]?.let { claims.isClaimed(it, store.published.value.loadGeneration) }
+                }
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
 
         val credential = claims.withScope(game.id) {
-            val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
+            val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) }) { it?.endRound() to Unit }
             write.credential
         }
 
@@ -109,10 +122,11 @@ class GameRepositoryImplConcludingTest {
             inRound().copy(pendingTransition = PendingGameTransition.AdvanceRound) to RuleContractViolationException::class,
             inRound().copy(decisionRevision = Long.MAX_VALUE) to IllegalStateException::class,
         )
+        var notifications = 0
+        store.installRecordingSaveTarget { notifications++ }
         cases.forEach { (seeded, expected) ->
             val game = load(seeded)
-            var notifications = 0
-            store.setDirtyListener { notifications++ }
+            notifications = 0
 
             val failure = runCatching {
                 claims.withScope(game.id) {

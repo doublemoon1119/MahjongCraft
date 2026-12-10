@@ -21,8 +21,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.PreparedAuthoritativeSave
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
@@ -310,9 +312,9 @@ class MahjongAutoDrawServiceTest {
                 pending?.let { (label, encoded) -> saves += SavePoint(label, encoded, facts.size) }
                 pending = null
             }
-            reference.store.setDirtyListener { snapshot ->
+            fun record(snapshot: AuthoritativeStateSnapshot) {
                 flush()
-                val game = snapshot.games[gameId] ?: return@setDirtyListener
+                val game = snapshot.games[gameId] ?: return
                 val transition = game.pendingTransition
                 if (transition is PendingGameTransition.ResolveExhaustedWall ||
                     transition is PendingGameTransition.SettleExhaustiveDraw ||
@@ -325,6 +327,14 @@ class MahjongAutoDrawServiceTest {
                 if (transition is PendingGameTransition.BeginRoundEndDecision) {
                     assertDrawSettled(initialScores, dealerId, game, "Settled round")
                     assertTrue(game.tableState.players.first { it.id == dealerId }.actionHistory.last() is GameAction.ExhaustiveDraw, "The tenpai dealer should record the draw")
+                }
+            }
+            // 已記下的起點不再交出一次。
+            reference.store.markClean()
+            reference.store.installSaveTarget { snapshot ->
+                PreparedAuthoritativeSave {
+                    record(snapshot)
+                    AuthoritativeSavePublication.PUBLISHED
                 }
             }
             reference.finishRoundEnd(this, gameId, roundSerial)

@@ -177,7 +177,7 @@ class AuthoritativeStateStoreTest {
     fun `reads and unchanged updates remain clean`() = runTest {
         val store = AuthoritativeStateStore()
         var notifications = 0
-        store.setDirtyListener { notifications++ }
+        store.installRecordingSaveTarget { notifications++ }
 
         store.getRoom(Uuid.random())
         store.snapshot()
@@ -193,7 +193,7 @@ class AuthoritativeStateStoreTest {
         val store = AuthoritativeStateStore()
         val repository = RoomRepositoryImpl(store)
         var notifications = 0
-        store.setDirtyListener { notifications++ }
+        store.installRecordingSaveTarget { notifications++ }
 
         repository.setRoom(createRoom())
 
@@ -236,7 +236,7 @@ class AuthoritativeStateStoreTest {
         val tableState = FakeTableStateFactory.create(id = room.id)
         val game = Game(tableState, GameFlowConfig())
         var notifications = 0
-        store.setDirtyListener { notifications++ }
+        store.installRecordingSaveTarget { notifications++ }
 
         store.update { state ->
             AuthoritativeStateUpdate(
