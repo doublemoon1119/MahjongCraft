@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Mah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -87,6 +88,7 @@ import java.util.Collections
 import java.util.Queue
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.concurrent.thread
 import kotlin.reflect.KClass
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -293,10 +295,10 @@ abstract class WorldRuntimeAssemblyContract {
      */
     @Test
     fun `a stop whose application work never finishes aborts venue writes and keeps derived state`() {
-        val outcome = stopWithApplicationWork { scope, release, started ->
-            scope.launch {
-                started.complete(Unit)
-                withContext(NonCancellable) { release.await() }
+        val outcome = stopWithApplicationWork { work ->
+            work.scope.launch {
+                work.started.complete(Unit)
+                withContext(NonCancellable) { work.release.await() }
             }
         }
 
@@ -310,10 +312,10 @@ abstract class WorldRuntimeAssemblyContract {
     @Test
     fun `a stop whose application work ends within the cancellation grace clears derived state`() {
         val cancelled = CompletableDeferred<Unit>()
-        val outcome = stopWithApplicationWork { scope, _, started ->
-            scope.launch {
+        val outcome = stopWithApplicationWork { work ->
+            work.scope.launch {
                 try {
-                    started.complete(Unit)
+                    work.started.complete(Unit)
                     awaitCancellation()
                 } finally {
                     cancelled.complete(Unit)
@@ -331,7 +333,7 @@ abstract class WorldRuntimeAssemblyContract {
     /** 應用作用域沒有工作時，正常停止：場地寫入排空，權威寫入結束，衍生狀態清除。 */
     @Test
     fun `a normal stop drains venue writes, retires authority and clears derived state`() {
-        val outcome = stopWithApplicationWork { _, _, started -> started.complete(Unit) }
+        val outcome = stopWithApplicationWork { work -> work.started.complete(Unit) }
 
         assertTrue(outcome.venueWritesDrained)
         assertTrue(outcome.authorityRetired)
@@ -339,12 +341,32 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
+     * 停止時有發布許可在撤銷時限之後仍沒有結束：其他條件都成立（應用工作結束、場地寫入排空），權威寫入照常擋下，
+     * 但退休沒有確認完成，衍生狀態不清除。
+     */
+    @Test
+    fun `a stop whose publish permit outlives the revoke deadline keeps derived state`() {
+        val outcome = stopWithApplicationWork { work ->
+            work.helper = thread(isDaemon = true, name = "held publish permit") {
+                work.store.withinPublishPermit {
+                    work.started.complete(Unit)
+                    runBlocking { work.release.await() }
+                }
+            }
+        }
+
+        assertTrue(outcome.venueWritesDrained)
+        assertTrue(outcome.authorityRetired, "authority is retired and refuses new permits even though one was still held")
+        assertTrue(outcome.membershipKept, "derived state is discarded with the world scope instead of cleared")
+    }
+
+    /**
      * 以短時限停止一個綁定伺服器的存檔，在停止前於應用作用域啟動 [work]，並記下玩家場地歸屬是否保留。
      *
-     * @param work 在應用作用域啟動的工作；第二個參數在停止結束後完成，第三個參數由工作開始時完成，停止前等它完成。
+     * @param work 停止前啟動的工作，見 [StopWork]；停止前等它開始。
      * @return 停止結果。
      */
-    private fun stopWithApplicationWork(work: (AppCoroutineScope, CompletableDeferred<Unit>, CompletableDeferred<Unit>) -> Unit): StopOutcome {
+    private fun stopWithApplicationWork(work: (StopWork) -> Unit): StopOutcome {
         val koin = startProduction()
         val loader = CapturingServerEvents()
         val tool = StopStepDevelopmentTool()
@@ -361,29 +383,54 @@ abstract class WorldRuntimeAssemblyContract {
         val store = services.authoritativeStore
         // 存檔清理時的柵欄一律中止場地寫入；在清理之前的 stopped 監聽器記下停止流程留下的狀態。
         var drainedAtStopped = false
-        runtime.events.onServerStopped { drainedAtStopped = store.venueWritesClosedAndDrained }
+        var retiredAtStopped = false
+        runtime.events.onServerStopped {
+            drainedAtStopped = store.venueWritesClosedAndDrained
+            retiredAtStopped = !store.isAvailable && store.withinPublishPermit { Unit } == null
+        }
         val release = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
-        work(services.appScope, release, started)
-        runBlocking { withTimeout(5.seconds) { started.await() } }
+        val work = StopWork(services.appScope, store, release, started)
         try {
+            work(work)
+            runBlocking { withTimeout(5.seconds) { started.await() } }
             loader.fire("onServerStopped", server)
         } finally {
             release.complete(Unit)
+            work.helper?.join(5.seconds.inWholeMilliseconds)
         }
+        assertFalse(work.helper?.isAlive == true, "the helper thread ended after the release")
         return StopOutcome(
             venueWritesDrained = drainedAtStopped,
-            authorityRetired = !store.isAvailable && store.withinPublishPermit { Unit } == null,
+            authorityRetired = retiredAtStopped,
             membershipKept = runBlocking { memberships.getVenueId(playerId) } != null,
             toolSteps = tool.observed.map { it.substringBefore(":") },
         )
     }
 
     /**
+     * 停止前啟動的工作可用的對象。
+     *
+     * @property scope 存檔的應用作用域。
+     * @property store 存檔的權威狀態。
+     * @property release 停止結束後完成。
+     * @property started 工作開始時由工作完成。
+     */
+    private class StopWork(
+        val scope: AppCoroutineScope,
+        val store: AuthoritativeStateStore,
+        val release: CompletableDeferred<Unit>,
+        val started: CompletableDeferred<Unit>,
+    ) {
+        /** 工作另外開的執行緒；停止後放行時等它結束。 */
+        var helper: Thread? = null
+    }
+
+    /**
      * 一次停止的結果。
      *
      * @property venueWritesDrained 停止流程結束時（存檔清理之前），場地寫入已關閉並排空，不是中止。
-     * @property authorityRetired 權威狀態已退休，不再發出發布許可。
+     * @property authorityRetired 停止流程結束時（存檔清理之前），權威狀態已退休，不再發出發布許可。
      * @property membershipKept 玩家場地歸屬沒有被清除。
      * @property toolSteps 開發工具的柵欄與步驟依序執行的種類。
      */
@@ -582,6 +629,16 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
+     * 確認存檔的自動推進停止柵欄已執行：自動推進不再接受推進。應用作用域的准入在柵欄當下的觀察見
+     * `a writer queued on a stale world is refused once the next opening fences it`；清理之後它反正已取消，這裡不另外檢查。
+     *
+     * @param services 那次開啟的世界服務。
+     */
+    private fun assertStoppingFencesRan(services: WorldEntryServices) {
+        assertNull(runBlocking { services.advanceManager.runExclusive(Uuid.random()) { Unit } }, "automatic advances are still accepted")
+    }
+
+    /**
      * 確認權威寫入已經結束：權威狀態已退休，也不再發出發布許可。
      *
      * @param store 執行環境的權威狀態。
@@ -612,6 +669,7 @@ abstract class WorldRuntimeAssemblyContract {
         val staleTicks = mutableListOf<Unit>()
         stale.events.onServerTickEnd { staleTicks += Unit }
         val staleStore = stale.services.authoritativeStore
+        val staleServices = stale.services
 
         FailingDevelopmentTool.Phase.entries.forEach { phase ->
             tool.failIn = phase
@@ -620,7 +678,9 @@ abstract class WorldRuntimeAssemblyContract {
             val failure = assertFailsWith<InvocationTargetException> { loader.fire("onServerAboutToStart", failedServer) }
             assertEquals("Injected $phase failure", failure.targetException.message)
             if (phase == FailingDevelopmentTool.Phase.INITIALIZE) {
-                assertEquals(WorldAdmission.CLEANED, assertNotNull(tool.initialized).admission)
+                val failed = assertNotNull(tool.initialized)
+                assertEquals(WorldAdmission.CLEANED, failed.admission)
+                assertStoppingFencesRan(failed.services)
             }
             assertNull(holder.findOwnedBy(failedServer))
             assertEquals(emptyList(), worldScopeIds(koin), "the $phase failure kept its scope")
@@ -629,6 +689,7 @@ abstract class WorldRuntimeAssemblyContract {
         }
         assertTrue(staleTicks.isEmpty())
         assertTrue(stale.resources.isReleased)
+        assertStoppingFencesRan(staleServices)
         assertNull(staleStore.withinPublishPermit { Unit }, "the discarded world still granted a publish permit")
         assertNull(koin.getScopeOrNull(staleScopeId))
 
@@ -636,6 +697,73 @@ abstract class WorldRuntimeAssemblyContract {
         val nextServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", nextServer)
         assertNotSame(stale, assertNotNull(holder.findOwnedBy(nextServer)))
+    }
+
+    /**
+     * 上一次漏收停止事件、下一次開啟撤除殘留的執行環境時：
+     *
+     * - 殘留存檔中已排隊等待場地寫入的寫入者被拒絕；拒絕發生的當下，權威狀態已不再發出發布許可。
+     * - 正持有場地的寫入者不被等待。
+     * - 停止柵欄執行時，應用作用域交給新工作的已是取消的 Job，原本的 session 還在（之後才由清理取消）。
+     * - 新存檔的呈現佇列是另一個實例。
+     */
+    @Test
+    fun `a writer queued on a stale world is refused once the next opening fences it`() {
+        val koin = startProduction()
+        val holder = koin.get<WorldRuntimeHolder>()
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        val staleServer = allocate(DedicatedServer::class.java)
+        loader.fire("onServerAboutToStart", staleServer)
+        val stale = assertNotNull(holder.findOwnedBy(staleServer))
+        val staleServices = stale.services
+        val staleStore = staleServices.authoritativeStore
+        // 正常開服時存檔載入完成後才開放場地寫入；這裡沒有 started，直接開放。
+        staleStore.openVenueWrites()
+        val originalSession = checkNotNull(staleServices.appScope.coroutineContext[Job])
+        var admissionAtFence: Pair<Boolean, Boolean>? = null
+        stale.registerStoppingFence("observe the application admission") {
+            val offered = staleServices.appScope.coroutineContext[Job]
+            admissionAtFence = (offered !== originalSession && offered?.isCancelled == true) to originalSession.isActive
+        }
+        assertNotNull(staleStore.withinPublishPermit { Unit }, "the stale world starts with a usable lease")
+        val venueId = Uuid.random()
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var queuedRan = false
+        var refusal: Pair<String, Unit?>? = null
+        runBlocking(Dispatchers.Default) {
+            val holding = launch {
+                staleStore.writeVenue(venueId) {
+                    held.complete(Unit)
+                    release.await()
+                }
+            }
+            try {
+                withTimeout(5.seconds) { held.await() }
+                // 不經派送、就地登記並暫停在被持有的場地上；被拒絕時在中止的執行緒上就地記下當下的發布許可。
+                val queued = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        staleStore.writeVenue(venueId) { queuedRan = true }
+                    } catch (failure: IllegalStateException) {
+                        refusal = failure.javaClass.simpleName to staleStore.withinPublishPermit { Unit }
+                    }
+                }
+                assertTrue(queued.isActive, "the writer queued behind the holder")
+
+                val nextServer = allocate(DedicatedServer::class.java)
+                loader.fire("onServerAboutToStart", nextServer)
+
+                assertEquals("VenueWriteSequenceClosedException" to null, refusal, "refused by the closed sequence after the lease was revoked")
+                assertFalse(queuedRan)
+                assertTrue(holding.isActive, "the next opening does not wait for the stale holder")
+                assertEquals(true to true, admissionAtFence, "the fence closed admission before the session was cancelled")
+                assertNotSame(staleServices.presentationQueue, assertNotNull(holder.findOwnedBy(nextServer)).services.presentationQueue)
+            } finally {
+                release.complete(Unit)
+            }
+            withTimeout(5.seconds) { holding.join() }
+        }
     }
 
     /** 發布前有競爭者先發布時，發布失敗的這次開啟經由執行環境的關閉清理自己的 scope 並轉為 CLEANED；競爭者仍保持發布。 */
@@ -659,6 +787,7 @@ abstract class WorldRuntimeAssemblyContract {
         assertSame(competitor, holder.findOwnedBy(competitor.server))
         assertNull(koin.getScopeOrNull(scopeIds.single()))
         assertEquals(WorldAdmission.CLEANED, lost.single().admission)
+        assertStoppingFencesRan(lost.single().services)
         assertEquals(WorldAdmission.EARLY, competitor.admission)
     }
 

@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteSequenceClosedException
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
@@ -199,6 +200,58 @@ class StartGameUseCaseTest {
         }
         assertEquals(room, fixtures.roomRepo.getRoom(roomId))
         assertNull(fixtures.gameRepo.getGame(roomId))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount, "the refused attempt released its venue")
+    }
+
+    /** 另一個場地的寫入正持有權威狀態的交易時，立即開局不等待、回報版面衝突，也不留下自己場地的登記；交易結束後同一個開局成功。 */
+    @Test
+    fun `an immediate start refuses store contention from another venue and succeeds afterwards`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val otherVenue = Uuid.random()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) {
+            fixtures.store.venueWrites.write(otherVenue) {
+                fixtures.store.update { state ->
+                    release.await()
+                    AuthoritativeStateUpdate(state, Unit)
+                }
+            }
+        }
+
+        val starting = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+
+        assertTrue(starting.isCompleted, "An immediate start must not wait for another venue's transaction")
+        assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), starting.await())
+        assertEquals(1, fixtures.store.venueWrites.registeredVenueCount, "only the other venue stays registered")
+        release.complete(Unit)
+        holder.join()
+        assertEquals(Outcome.Success(roomId), fixtures.useCase(roomId, hostId, requireImmediateCommit = true))
+        assertNotNull(fixtures.gameRepo.getGame(roomId))
+    }
+
+    /** 同一個場地正被其他寫入持有時，立即開局不等待、回報版面衝突，也不打斷持有者；寫入關閉後改為丟出關閉，不當成忙碌。 */
+    @Test
+    fun `an immediate start reports a held venue as busy and a closed sequence as closed`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) { fixtures.store.venueWrites.write(roomId) { release.await() } }
+
+        val starting = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+
+        assertTrue(starting.isCompleted, "An immediate start must not wait for the venue")
+        assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), starting.await())
+        assertTrue(holder.isActive)
+        release.complete(Unit)
+        holder.join()
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+
+        fixtures.store.venueWrites.close()
+        assertFailsWith<VenueWriteSequenceClosedException> { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
     }
 
     /** 排入入座呈現時丟出一般失敗：開局已提交並回報成功，失敗只交給權威狀態的回報。 */

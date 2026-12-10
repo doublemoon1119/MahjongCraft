@@ -1,12 +1,16 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -159,6 +163,28 @@ class VenueWriteAccessTest {
 
         waiter.join()
         assertEquals(ImmediateVenueWrite.Acquired(1), access.tryWrite(venueId) { 1 })
+    }
+
+    /**
+     * 呼叫端已被取消時，不等待的取得在檢查場地之前就丟出取消：不執行區塊、不留下登記；入口已關閉時也是取消，不回報關閉。
+     */
+    @Test
+    fun `an immediate write of a cancelled caller neither runs nor registers`() = runTest {
+        var ran = false
+        val outcomes = mutableListOf<Throwable?>()
+        val callers = launch(start = CoroutineStart.UNDISPATCHED) {
+            currentCoroutineContext().job.cancel()
+            outcomes += runCatching { access.tryWrite(venueId) { ran = true } }.exceptionOrNull()
+            access.close()
+            outcomes += runCatching { access.tryWrite(venueId) { ran = true } }.exceptionOrNull()
+        }
+        callers.join()
+
+        assertEquals(2, outcomes.size)
+        assertTrue(outcomes.all { it is CancellationException }, outcomes.toString())
+        assertFalse(ran)
+        assertEquals(0, access.registeredVenueCount)
+        assertEquals(ImmediateVenueWrite.Closed, access.tryWrite(venueId) { error("must not run") })
     }
 
     /** 等待中被取消的寫入不執行，後面的等待者照常取得。 */
