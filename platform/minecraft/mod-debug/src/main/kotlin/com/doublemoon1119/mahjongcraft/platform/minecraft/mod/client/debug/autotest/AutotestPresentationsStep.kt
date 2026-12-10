@@ -144,7 +144,7 @@ internal object AutotestPresentationsStep : AutotestStep {
         Presentation(name = "win-tsumo", command = "mahjongcraft debug win tsumo", captureTicks = 50),
         Presentation(name = "showcase-ron", command = "mahjongcraft debug showcase ron", captureTicks = 160),
         Presentation(name = "win-settlement", command = "mahjongcraft debug win_settlement riichi tsumo", captureTicks = 160),
-        Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi normal 2", captureTicks = 160),
+        Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 160),
         Presentation(name = "match-settlement", command = "mahjongcraft debug match_settlement", captureTicks = 160),
     )
 }

@@ -48,6 +48,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
@@ -377,6 +378,22 @@ class DebugPresentationCommand(
     }
 
     /**
+     * 依選項預覽日麻的一般流局結算。
+     *
+     * @param source 指令來源。
+     * @param options 預覽選項。
+     * @return 成功預覽時為成功碼。
+     */
+    private fun previewRiichiExhaustiveDraw(source: CommandSourceStack, options: RiichiExhaustiveDrawPreviewOptions): Int = previewSettlement(
+        source = source,
+        reasonId = RiichiExhaustiveDrawReason.Normal.id,
+        tenpaiCount = options.tenpai,
+        scoreDelta = options.score,
+        playerCount = options.players,
+        meldCount = options.melds,
+    )
+
+    /**
      * 使用正式持久化舞台預覽流局排行榜。分數與牌面是示意資料，不執行規則結算。
      *
      * @param source 指令發起來源。
@@ -399,7 +416,7 @@ class DebugPresentationCommand(
     ): Int {
         if (':' !in reasonId) return COMMAND_FAILURE
         if (playerCount !in 2..4 || tenpaiCount !in 0..playerCount) return COMMAND_FAILURE
-        if (meldCount !in 0..MAX_DEBUG_MELD_COUNT) return COMMAND_FAILURE
+        if (meldCount !in 0..RiichiExhaustiveDrawPreviewOptions.MAX_MELDS) return COMMAND_FAILURE
         val player = source.player ?: return COMMAND_FAILURE
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
@@ -408,7 +425,7 @@ class DebugPresentationCommand(
             tableFacing = player.direction.toMahjongTableFacing(),
             seatLayout = MahjongTableSeatLayout.forPlayerCount(playerCount),
         )
-        val previousScores = if (scoreDelta == 0) List(playerCount) { 25_000 } else List(playerCount) { index -> 28_000 - index * 2_000 }
+        val previousScores = if (scoreDelta == 0) List(playerCount) { 25_000 } else List(playerCount) { index -> RiichiExhaustiveDrawPreviewOptions.HIGHEST_PREVIOUS_SCORE - index * 2_000 }
         val currentScores = previousScores.toMutableList()
         if (scoreDelta != 0) {
             val lastPlaceSeat = previousScores.lastIndex
@@ -1159,59 +1176,20 @@ class DebugPresentationCommand(
             )
 
         /**
-         * 建立 `exhaustive_draw_settlement riichi`：日麻的一般、副露、九種九牌與分數變動預覽。
+         * 建立 `exhaustive_draw_settlement riichi`：日麻的流局結算預覽，選項見 [RiichiExhaustiveDrawPreviewOptions]，例如
+         * `riichi [tenpai=2,melds=1,score=9000]`；`riichi kyuushu` 另外預覽九種九牌。
          *
          * @return 日麻流局結算預覽的子指令節點。
          */
         private fun buildRiichiExhaustiveDrawSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(RIICHI_ARGUMENT)
-            .then(
-                literal(NORMAL_ARGUMENT).then(
-                    argument(TENPAI_COUNT_ARGUMENT, IntegerArgumentType.integer(0, 4)).executesIn { context ->
-                        previewSettlement(
-                            source = context.source,
-                            reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                            tenpaiCount = IntegerArgumentType.getInteger(context, TENPAI_COUNT_ARGUMENT),
-                        )
-                    }.then(
-                        argument(PLAYER_COUNT_ARGUMENT, IntegerArgumentType.integer(2, 4)).executesIn { context ->
-                            previewSettlement(
-                                source = context.source,
-                                reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                                tenpaiCount = IntegerArgumentType.getInteger(context, TENPAI_COUNT_ARGUMENT),
-                                playerCount = IntegerArgumentType.getInteger(context, PLAYER_COUNT_ARGUMENT),
-                            )
-                        },
-                    ),
-                ),
-            )
-            .then(
-                literal(MELDS_ARGUMENT).then(
-                    argument(MELD_COUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_DEBUG_MELD_COUNT))
-                        .suggests(::suggestDebugMeldCounts)
-                        .executesIn { context ->
-                            previewSettlement(
-                                source = context.source,
-                                reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                                tenpaiCount = 1,
-                                meldCount = IntegerArgumentType.getInteger(context, MELD_COUNT_ARGUMENT),
-                            )
-                        },
-                ),
-            )
+            .executesIn { context -> previewRiichiExhaustiveDraw(context.source, RiichiExhaustiveDrawPreviewOptions.DEFAULT) }
             .then(literal(KYUUSHU_ARGUMENT).executesIn { context -> previewSettlement(context.source, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id, 1, proof = true) })
             .then(
-                literal(SCORE_ARGUMENT)
-                    .executesIn { context -> previewSettlement(context.source, RiichiExhaustiveDrawReason.Normal.id, 0, scoreDelta = DEFAULT_SCORE_DELTA) }
-                    .then(
-                        argument(SCORE_DELTA_ARGUMENT, IntegerArgumentType.integer(1)).executesIn { context ->
-                            previewSettlement(
-                                source = context.source,
-                                reasonId = RiichiExhaustiveDrawReason.Normal.id,
-                                tenpaiCount = 0,
-                                scoreDelta = IntegerArgumentType.getInteger(context, SCORE_DELTA_ARGUMENT),
-                            )
-                        },
-                    ),
+                debugOptionsArgument(OPTIONS_ARGUMENT, RiichiExhaustiveDrawPreviewOptions.SYNTAX).executes { context ->
+                    // 選項有誤時在這裡丟出指令錯誤，不進入存檔的處理物件。
+                    val options = RiichiExhaustiveDrawPreviewOptions.from(context, OPTIONS_ARGUMENT)
+                    commands.execute(context.source) { it.presentation.previewRiichiExhaustiveDraw(context.source, options) }
+                },
             )
 
         /**
@@ -1385,21 +1363,6 @@ class DebugPresentationCommand(
         }
 
         /**
-         * 補全此預覽工具允許的副露組數。上限涵蓋五組副露的版面驗證，不代表標準日麻規則上限。
-         *
-         * @param context 指令情境，目前不參與候選篩選。
-         * @param builder 接收組數候選的補全建構器。
-         * @return 非同步補全結果。
-         */
-        private fun suggestDebugMeldCounts(
-            context: CommandContext<CommandSourceStack>,
-            builder: SuggestionsBuilder,
-        ): CompletableFuture<Suggestions> {
-            (1..MAX_DEBUG_MELD_COUNT).forEach(builder::suggest)
-            return builder.buildFuture()
-        }
-
-        /**
          * 補全已登記的途中流局原因，排除另有入口的一般流局與九種九牌。
          *
          * @param context 指令情境，目前不參與候選篩選。
@@ -1481,9 +1444,6 @@ class DebugPresentationCommand(
         /** `match_settlement` 子指令 literal。 */
         const val MATCH_SETTLEMENT_SUBCOMMAND: String = "match_settlement"
 
-        /** 一般流局 literal。 */
-        const val NORMAL_ARGUMENT: String = "normal"
-
         /** 一般和牌預覽顯示的符數。 */
         const val PREVIEW_FU: Int = 30
 
@@ -1492,9 +1452,6 @@ class DebugPresentationCommand(
 
         /** 副露布局預覽 literal。 */
         const val MELDS_ARGUMENT: String = "melds"
-
-        /** 副露組數引數名稱。 */
-        const val MELD_COUNT_ARGUMENT: String = "meld_count"
 
         /** 九種九牌流局 literal。 */
         const val KYUUSHU_ARGUMENT: String = "kyuushu"
@@ -1523,23 +1480,11 @@ class DebugPresentationCommand(
         /** 中止流局 literal。 */
         const val ABORTIVE_ARGUMENT: String = "abortive"
 
-        /** 分數變動預覽 literal。 */
-        const val SCORE_ARGUMENT: String = "score"
-
-        /** 分數變動量引數名稱。 */
-        const val SCORE_DELTA_ARGUMENT: String = "delta"
-
-        /** 聽牌人數引數名稱。 */
-        const val TENPAI_COUNT_ARGUMENT: String = "tenpai_count"
-
         /** 玩家人數引數名稱。 */
         const val PLAYER_COUNT_ARGUMENT: String = "player_count"
 
         /** 流局原因 ID 引數名稱。 */
         const val REASON_ARGUMENT: String = "reason"
-
-        /** 省略參數時使用的分數變動量。 */
-        const val DEFAULT_SCORE_DELTA: Int = 9_000
 
         /** 可單獨重播的 showcase 階段名稱。 */
         val SHOWCASE_PHASES: List<String> = listOf("launch", "orbit", "place", "ignite", "explode", "reveal")
@@ -1552,8 +1497,8 @@ class DebugPresentationCommand(
             "m1", "m9", "p1", "p9", "s1", "s9", "east", "south", "west", "north", "red_dragon", "green_dragon", "white_dragon", "m1",
         )
 
-        /** 內建規則目前需要驗證的最大副露組數。 */
-        const val MAX_DEBUG_MELD_COUNT: Int = 5
+        /** `[名稱=值,...]` 選項的引數名稱。 */
+        const val OPTIONS_ARGUMENT: String = "options"
 
         /** 副露布局預覽至少保留的暗手張數。 */
         const val MIN_DEBUG_CONCEALED_HAND_SIZE: Int = 1

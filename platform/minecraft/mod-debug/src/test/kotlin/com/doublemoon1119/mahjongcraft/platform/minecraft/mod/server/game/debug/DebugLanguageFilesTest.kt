@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.DebugOptionKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.HistoryDebugKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
 import kotlinx.serialization.json.Json
@@ -19,7 +20,7 @@ class DebugLanguageFilesTest {
     private val locales = listOf("en_us", "ja_jp", "zh_cn", "zh_tw")
 
     /** 宣告 debug 翻譯鍵的物件。 */
-    private val keyHolders: List<KClass<*>> = listOf(HistoryDebugKeys::class, StressDebugKeys::class, DebugMessageKeys::class)
+    private val keyHolders: List<KClass<*>> = listOf(HistoryDebugKeys::class, StressDebugKeys::class, DebugOptionKeys::class, DebugMessageKeys::class)
 
     /** 所有語系的 key 與英文相同，每個翻譯都是非空字串。 */
     @Test
