@@ -9,7 +9,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupe
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
@@ -18,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -406,6 +409,67 @@ class GameDecisionAvailabilityServiceTest {
             assertTrue(scenario.pause.update(scenario.game.id), label)
             assertEquals(7_000.milliseconds, scenario.elapsed(), label)
         }
+    }
+
+    /** 合法的鎖順序（可用性場地鎖、離線暫停鎖或計時鎖、場地寫入）經過真實倉庫寫入，並帶著證明。 */
+    @Test
+    fun `the legal lock order writes through a proof-checking store`() = runTest {
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
+        val repository = componentValidatedGameRepository(store)
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(element = FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East))),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.updateGame(game.id) { game to Unit }
+        var isOnline = false
+        val timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = timerManager,
+            synchronizer = RecordingObserverVenueSynchronizer(),
+            offlinePause = OfflineMatchPause(repository, { isOnline }, clock),
+        )
+
+        assertFalse(service.reconcile(game.id))
+        clock.now = 2_000.milliseconds
+        assertFalse(service.reconcile(game.id))
+        assertEquals(2_000.milliseconds, store.getGame(game.id)?.offlinePauseElapsed)
+
+        isOnline = true
+        assertTrue(service.reconcile(game.id))
+
+        assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
+    }
+
+    /** 持有場地寫入的協程（包括它的子協程）不能再取得可用性場地鎖、計時鎖或離線暫停鎖，立即失敗而不是等待。 */
+    @Test
+    fun `outer locks are refused while a venue write is held`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val game = Game(tableState = FakeTableStateFactory.create(), flowConfig = GameFlowConfig())
+        repository.setGame(game)
+        val timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val pause = OfflineMatchPause(repository, { false }, clock)
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = timerManager,
+            synchronizer = RecordingObserverVenueSynchronizer(),
+            offlinePause = pause,
+        )
+
+        AuthoritativeStateStore().venueWrites.write(game.id) {
+            assertFailsWith<IllegalStateException> { service.reconcile(game.id) }
+            assertFailsWith<IllegalStateException> { timerManager.getStatuses(game.id) }
+            assertFailsWith<IllegalStateException> { pause.update(game.id) }
+            coroutineScope { launch { assertFailsWith<IllegalStateException> { timerManager.getStatuses(game.id) } } }
+        }
+
+        service.reconcile(game.id)
+        pause.update(game.id)
     }
 
     /**

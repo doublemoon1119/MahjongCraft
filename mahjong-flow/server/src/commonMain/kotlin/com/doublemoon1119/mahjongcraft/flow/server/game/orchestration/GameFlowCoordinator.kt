@@ -55,6 +55,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
+import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlin.uuid.Uuid
@@ -870,6 +871,7 @@ class GameFlowCoordinator(
         // 中途胡牌的呈現不一定阻塞其他玩家繼續摸打（因此 driveAutomatedPlayers 刻意不查這一項），但本局要等
         // 它結束才真的換局，否則尚未呈現完的結算會被新一局的開局呈現取代。
         if (presentationBusyGate.isPresentingContinuingWin(gameId)) return ResumeResult.NONE
+        requireNoHeldVenueWrite()
         pendingTransitionMutex.lock()
         try {
             val input = gameRepository.getGameVersioned(gameId)

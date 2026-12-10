@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedM
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
+import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,12 +86,12 @@ class GameDecisionTimerManager(
      */
     suspend fun pause(gameId: Uuid): Uuid? {
         checkOutsideCommand()
-        return mutex.withLock {
+        return locked {
             val recordedTimers = activeTimers[gameId].orEmpty()
             if (recordedTimers.isEmpty()) {
                 val read = gameRepository.getGameVersioned(gameId)
                 checkVenueScopes(read)
-                return@withLock read.game?.matchId
+                return@locked read.game?.matchId
             }
             val pausedAt = clock.now()
             updateWithHandoff(gameId) { currentGame ->
@@ -131,7 +132,7 @@ class GameDecisionTimerManager(
      */
     suspend fun reconcile(gameId: Uuid): Map<Uuid, ActivePlayerDecisionStatus> {
         checkOutsideCommand()
-        return mutex.withLock {
+        return locked {
             val recordedTimers = activeTimers[gameId].orEmpty()
             val settledAt = clock.now()
             val nextTimers = updateWithHandoff(gameId) { currentGame ->
@@ -179,7 +180,7 @@ class GameDecisionTimerManager(
      */
     suspend fun discardMatch(gameId: Uuid, matchId: Uuid) {
         checkOutsideCommand()
-        mutex.withLock {
+        locked {
             val remaining = activeTimers[gameId].orEmpty().filterValues { it.decision.matchId != matchId }
             replaceTimers(gameId, remaining, venueHasGame = gameRepository.getGame(gameId) != null)
         }
@@ -190,12 +191,12 @@ class GameDecisionTimerManager(
      * 暫停中的桌子），由定期的全域處理呼叫。丟掉紀錄時 [DecisionTimerSamples.absentVersion] 前進，這些場地的鍵因此仍不會重複。
      */
     suspend fun forgetRemovedVenues() {
-        mutex.withLock {
-            if (mutableSamples.value.removedVersions.isEmpty()) return@withLock
+        locked {
+            if (mutableSamples.value.removedVersions.isEmpty()) return@locked
             val existing = gameRepository.getAllGameIds()
             val sample = mutableSamples.value
             val kept = sample.removedVersions.filterKeys { it in existing }
-            if (kept.size == sample.removedVersions.size) return@withLock
+            if (kept.size == sample.removedVersions.size) return@locked
             mutableSamples.value = sample.copy(removedVersions = kept, absentVersion = nextVersion++)
         }
     }
@@ -215,7 +216,7 @@ class GameDecisionTimerManager(
      */
     suspend fun retireAll(gameId: Uuid, condition: (Game) -> Boolean): Boolean {
         checkOutsideCommand()
-        return mutex.withLock {
+        return locked {
             val recordedTimers = activeTimers[gameId].orEmpty()
             val settledAt = clock.now()
             updateWithHandoff(gameId) { currentGame ->
@@ -241,12 +242,12 @@ class GameDecisionTimerManager(
      * @param gameId 欲查詢的遊戲識別碼。
      * @return 以玩家識別碼索引的時間狀態。尚未建立計時器時為空 map。
      */
-    suspend fun getStatuses(gameId: Uuid): Map<Uuid, ActivePlayerDecisionStatus> = mutex.withLock {
+    suspend fun getStatuses(gameId: Uuid): Map<Uuid, ActivePlayerDecisionStatus> = locked {
         statusesAt(activeTimers[gameId].orEmpty(), clock.now())
     }
 
     /** 取得目前所有遊戲及決策者的權威時間狀態。 */
-    suspend fun getAllStatuses(): Map<Uuid, Map<Uuid, ActivePlayerDecisionStatus>> = mutex.withLock {
+    suspend fun getAllStatuses(): Map<Uuid, Map<Uuid, ActivePlayerDecisionStatus>> = locked {
         val now = clock.now()
         activeTimers.mapValues { (_, timers) -> statusesAt(timers, now) }
     }
@@ -269,7 +270,7 @@ class GameDecisionTimerManager(
      */
     suspend fun claimTimedOutDecisions(onClaimed: (gameId: Uuid, claimed: List<TimedOutPlayerDecision>) -> Unit): List<TimedOutPlayerDecision> {
         checkOutsideCommand()
-        return mutex.withLock {
+        return locked {
             val now = clock.now()
             val claimed = mutableListOf<TimedOutPlayerDecision>()
             activeTimers.toMap().forEach { (gameId, timers) ->
@@ -351,7 +352,7 @@ class GameDecisionTimerManager(
      */
     suspend fun settleAll() {
         checkOutsideCommand()
-        mutex.withLock {
+        locked {
             val settledAt = clock.now()
             activeTimers.toMap().forEach { (gameId, timers) ->
                 updateWithHandoff(gameId) { currentGame ->
@@ -403,7 +404,7 @@ class GameDecisionTimerManager(
      */
     suspend fun clearAll() {
         checkOutsideCommand()
-        mutex.withLock {
+        locked {
             activeTimers.clear()
             nextVersion = 1L
             mutableSamples.value = DecisionTimerSamples(clearGeneration = mutableSamples.value.clearGeneration + 1, venues = emptyMap(), removedVersions = emptyMap(), absentVersion = 0L)
@@ -533,4 +534,16 @@ class GameDecisionTimerManager(
      * @property index 交易成功後的計時器。空 map 代表移除這一場的計時器；null 代表維持原樣。
      */
     private class Planned<T>(val game: Game?, val result: T, val index: Map<Uuid, ActiveDecisionTimer>?)
+
+    /**
+     * 確認沒有持有場地寫入後取得 [mutex] 執行 [block]，見 [requireNoHeldVenueWrite]。
+     *
+     * @param T [block] 的結果型別。
+     * @param block 持有鎖時執行的動作。
+     * @return [block] 的結果。
+     */
+    private suspend inline fun <T> locked(block: () -> T): T {
+        requireNoHeldVenueWrite()
+        return mutex.withLock(action = block)
+    }
 }

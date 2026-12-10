@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
+import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
@@ -52,7 +53,7 @@ class OfflineMatchPause(
      * @return 對局有真人座位、而且所有真人都離線時為 true。
      * @throws VenueWorkSupersededException 場地已沒有預期的那一場，或推進鏈已不能接續。
      */
-    suspend fun update(gameId: Uuid): Boolean = updateLock.withLock {
+    suspend fun update(gameId: Uuid): Boolean = locked {
         val read = gameRepository.getGameVersioned(gameId)
         checkVenueScopes(read)
         val game = read.game
@@ -65,7 +66,7 @@ class OfflineMatchPause(
             } else {
                 marks.remove(gameId)
             }
-            return@withLock false
+            return@locked false
         }
         val now = clock.now()
         val previous = marks[gameId]
@@ -75,7 +76,7 @@ class OfflineMatchPause(
             // 開始新的暫停時順便移除已不存在的對局，例如暫停中被中止的對局。
             val gameIds = gameRepository.getAllGameIds()
             marks.keys.retainAll(gameIds)
-            return@withLock true
+            return@locked true
         }
         addElapsed(gameId, game.matchId, now - previous.at) { marks[gameId] = PauseMark(game.matchId, now) }
         true
@@ -130,4 +131,16 @@ class OfflineMatchPause(
      * @property at 上次累加暫停時間的時刻。
      */
     private data class PauseMark(val matchId: Uuid, val at: Duration)
+
+    /**
+     * 確認沒有持有場地寫入後取得 [updateLock] 執行 [block]，見 [requireNoHeldVenueWrite]。
+     *
+     * @param T [block] 的結果型別。
+     * @param block 持有鎖時執行的動作。
+     * @return [block] 的結果。
+     */
+    private suspend inline fun <T> locked(block: () -> T): T {
+        requireNoHeldVenueWrite()
+        return updateLock.withLock(action = block)
+    }
 }

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
+import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -72,6 +73,7 @@ class GameDecisionAvailabilityService(
      * @return [block] 的結果。
      */
     private suspend fun <T> withVenueLock(gameId: Uuid, block: suspend () -> T): T {
+        requireNoHeldVenueWrite()
         val lock = venueLocksMutex.withLock { venueLocks.getOrPut(gameId) { VenueLock() }.also { it.users++ } }
         try {
             return lock.mutex.withLock { block() }

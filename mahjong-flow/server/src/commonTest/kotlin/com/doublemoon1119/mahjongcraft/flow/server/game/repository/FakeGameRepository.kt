@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.CommitReceiptSink
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.assignGameIdentity
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -185,7 +186,7 @@ internal class FakeGameRepository :
         getTableStateCallCount++
         return games[gameId]?.tableState
     }
-    override suspend fun setTableState(state: TableState) {
+    override suspend fun setTableState(state: TableState, held: VenueWriteProof?) {
         writeTableState(state, aiPlayerStrategyKeys = null)
     }
 
@@ -225,7 +226,7 @@ internal class FakeGameRepository :
         if (next != previous) completed.onAdopted?.invoke()
         scope?.onWriteCompleted()
     }
-    override suspend fun removeTableState(gameId: Uuid) {
+    override suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof?) {
         beforeWrite?.invoke()
         checkCommandLatch()
         checkVenueScopes(versionedNow(gameId))
@@ -256,6 +257,7 @@ internal class FakeGameRepository :
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
+        held: VenueWriteProof?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         beforeWrite?.invoke()
@@ -352,6 +354,7 @@ internal class FakeGameRepository :
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
+        held: VenueWriteProof?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
     ): ConcludingWrite<T> = updateGameConcluding(
         gameId = gameId,

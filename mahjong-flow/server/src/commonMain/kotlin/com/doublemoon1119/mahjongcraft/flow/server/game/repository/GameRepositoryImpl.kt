@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -30,6 +31,9 @@ class GameRepositoryImpl(
     private val store: AuthoritativeStateStore,
     private val componentValidator: AuthoritativeComponentValidator,
 ) : GameRepository {
+    /** 取得場地的寫入。每筆場地寫入在持有中提交，並把證明交給 [store]。 */
+    private val access = store.venueWrites
+
     override suspend fun getGame(gameId: Uuid) = store.getGame(gameId)
 
     /**
@@ -54,31 +58,40 @@ class GameRepositoryImpl(
 
     override suspend fun getTableState(gameId: Uuid): TableState? = store.getGame(gameId)?.tableState
 
-    override suspend fun setTableState(state: TableState) = expectedWrite(expectedGameScopeFor(state.id)) {
-        store.updateVersioned { current, versions ->
-            checkCommandLatch()
-            val input = versions.versioned(current, state.id)
-            checkVenueScopes(input)
-            expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
-            val guard = commandWriteGuardFor(state.id)
-            guard?.checkBeforeWrite(input.game)
-            val completed = ruleStep(input) {
-                validateComponents(state)
-                val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
-                guard?.complete(input.game, replaced) ?: CompletedCandidate(replaced, onAdopted = null)
+    override suspend fun setTableState(state: TableState, held: VenueWriteProof?) = access.write(state.id, held) { proof ->
+        expectedWrite(expectedGameScopeFor(state.id)) {
+            store.updateVersioned { current, versions ->
+                checkCommandLatch()
+                val input = versions.versioned(current, state.id)
+                checkVenueScopes(input)
+                expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
+                val guard = commandWriteGuardFor(state.id)
+                guard?.checkBeforeWrite(input.game)
+                val completed = ruleStep(input) {
+                    validateComponents(state)
+                    val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
+                    guard?.complete(input.game, replaced) ?: CompletedCandidate(replaced, onAdopted = null)
+                }
+                val game = checkNotNull(completed.game)
+                AuthoritativeStateUpdate(
+                    state = current.copy(games = current.games + (state.id to game)),
+                    result = Unit,
+                    afterAdopted = completed.onAdopted,
+                    writeProof = proof,
+                )
             }
-            val game = checkNotNull(completed.game)
-            AuthoritativeStateUpdate(current.copy(games = current.games + (state.id to game)), Unit, afterAdopted = completed.onAdopted)
         }
     }
 
-    override suspend fun removeTableState(gameId: Uuid) = expectedWrite(expectedGameScopeFor(gameId)) {
-        store.updateVersioned { state, versions ->
-            checkCommandLatch()
-            checkVenueScopes(versions.versioned(state, gameId))
-            expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
-            commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
-            AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit)
+    override suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof?) = access.write(gameId, held) { proof ->
+        expectedWrite(expectedGameScopeFor(gameId)) {
+            store.updateVersioned { state, versions ->
+                checkCommandLatch()
+                checkVenueScopes(versions.versioned(state, gameId))
+                expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
+                commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
+                AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit, writeProof = proof)
+            }
         }
     }
 
@@ -89,7 +102,7 @@ class GameRepositoryImpl(
             currentCoroutineContext()[ProgressionChain]?.let { chain -> checkVenueScopes(versions.versioned(state, chain.gameId)) }
             currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(versions.versioned(state, scope.gameId)) }
             currentCoroutineContext()[CommandWriteGuard]?.let { guard -> guard.checkBeforeWrite(state.games[guard.gameId]) }
-            AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit)
+            AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit, lifecycleWrite = true)
         }
     }
 
@@ -110,21 +123,22 @@ class GameRepositoryImpl(
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
+        held: VenueWriteProof?,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): ConcludingWrite<T> {
+    ): ConcludingWrite<T> = access.write(gameId, held) { proof ->
         val claimScope = currentRoundConclusionClaimScope(gameId)
         var credential: RoundConclusionCredential? = null
         var written: Game? = null
         val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
             block(current).also { (next, _) -> written = next ?: current }
         }
-        val result = updateRegistered(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, matchRecordingBlock) { registered ->
+        val result = updateRegistered(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, matchRecordingBlock) { registered ->
             {
                 credential = registered
                 claimScope?.accept(registered)
             }
         }
-        return ConcludingWrite(result, credential, written?.matchId, written?.openingGeneration)
+        ConcludingWrite(result, credential, written?.matchId, written?.openingGeneration)
     }
 
     /**
@@ -137,6 +151,7 @@ class GameRepositoryImpl(
      * @param afterReleased 寫入採用時取得鎖釋放後執行的動作，見 [GameRepository.updateGame]。
      * @param afterUnchanged 寫入沒有改變狀態時取得鎖釋放後執行的動作，見 [GameRepository.updateGameConcluding]。
      * @param exhaustedWall 取出 [block] 回報的牌山已摸完，見 [GameRepository.updateGameConcluding]。
+     * @param proof 持有中的寫入證明。
      * @param block 計算候選。
      * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -148,9 +163,10 @@ class GameRepositoryImpl(
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
+        proof: VenueWriteProof,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
-    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, block, onAdopted) }
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, block, onAdopted) }
 
     /**
      * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。
@@ -162,6 +178,7 @@ class GameRepositoryImpl(
      * @param afterReleased 寫入採用時取得鎖釋放後執行的動作。
      * @param afterUnchanged 寫入沒有改變狀態時取得鎖釋放後執行的動作。
      * @param exhaustedWall 取出 [block] 回報的牌山已摸完。
+     * @param proof 持有中的寫入證明。
      * @param block 計算候選。
      * @param onAdopted 採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -173,6 +190,7 @@ class GameRepositoryImpl(
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
+        proof: VenueWriteProof,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = store.updateVersioned { state, versions ->
@@ -231,6 +249,7 @@ class GameRepositoryImpl(
             afterReleased = { adopted -> afterReleased(adopted.games[gameId], result) },
             afterUnchanged = { current -> afterUnchanged(current.games[gameId], result) },
             exhaustedWallVenueIds = if (recordsExhaustedWall) setOf(gameId) else emptySet(),
+            writeProof = proof,
         )
     }
 
@@ -239,12 +258,14 @@ class GameRepositoryImpl(
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
+        held: VenueWriteProof?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
     ): ConcludingWrite<T> = updateGameConcluding(
         gameId = gameId,
         history = { previous, next, result -> history(previous?.tableState, next?.tableState, result) },
         afterReleased = afterReleased,
         afterUnchanged = afterUnchanged,
+        held = held,
     ) { currentGame ->
         val (nextTableState, result) = block(currentGame?.tableState)
         val nextGame = when {

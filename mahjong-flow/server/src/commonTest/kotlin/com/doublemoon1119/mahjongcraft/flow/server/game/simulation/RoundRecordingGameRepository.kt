@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWri
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
@@ -67,8 +68,8 @@ internal class RoundRecordingGameRepository(
      */
     fun rounds(gameId: Uuid): List<RecordedRound> = roundsByGame[gameId].orEmpty().map { it.second }
 
-    override suspend fun setTableState(state: TableState) {
-        delegate.setTableState(state)
+    override suspend fun setTableState(state: TableState, held: VenueWriteProof?) {
+        delegate.setTableState(state, held)
         observe(state.id)
     }
 
@@ -90,16 +91,18 @@ internal class RoundRecordingGameRepository(
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
+        held: VenueWriteProof?,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, held, block).also { observe(gameId) }
 
     override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
         afterReleased: (Game?, T) -> (() -> Unit)?,
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
+        held: VenueWriteProof?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): ConcludingWrite<T> = delegate.updateConcluding(gameId, history, afterReleased, afterUnchanged, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateConcluding(gameId, history, afterReleased, afterUnchanged, held, block).also { observe(gameId) }
 
     /**
      * 依最新的桌況更新目前這一局，或記錄新的一局。

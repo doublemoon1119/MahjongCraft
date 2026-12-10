@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -56,18 +57,23 @@ interface GameRepository {
      * - 局序改變時移除屬於舊局、帶實例的本局收尾待完成流程。
      *
      * @param state 要管理的狀態物件。
+     * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      */
-    suspend fun setTableState(state: TableState)
+    suspend fun setTableState(state: TableState, held: VenueWriteProof? = null)
 
     /**
      * 移除指定遊戲的狀態。不交出被移除那一場的呈現清理；移除進行中的對局時，呼叫端要把被移除的場次交給
      * [GamePresentationPublisher.clearRemovedMatch]。
      *
      * @param gameId 遊戲的唯一識別碼。
+     * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      */
-    suspend fun removeTableState(gameId: Uuid)
+    suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof? = null)
 
-    /** 清除目前 server session 中的所有遊戲狀態。平台停止或切換存檔時使用；呈現由 session 清理一起清除，不逐場交出。 */
+    /**
+     * 清除目前 server session 中的所有遊戲狀態。平台停止或切換存檔時使用；呈現由 session 清理一起清除，不逐場交出。
+     * 屬於執行階段的生命週期，不取得場地的寫入。
+     */
     suspend fun clearAll()
 
     /**
@@ -80,6 +86,7 @@ interface GameRepository {
      * @param afterReleased 寫入實際採用時，在交易鎖內以實際採用的遊戲（指定過決策修訂；移除時為 null）與 [block] 的結果
      *   取得在交易鎖釋放後執行的動作，回傳 null 時不做事。動作不受呼叫端取消影響。寫入沒有改變狀態時不呼叫。
      *   規則見 [AuthoritativeStateUpdate.afterReleased]。
+     * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除；移除進行中的對局時，呼叫端要把
      *   被移除的場次交給 [GamePresentationPublisher.clearRemovedMatch]。回傳遊戲的
      *   [Game.decisionRevision] 不採用，由提交時指定，只差這個值的遊戲視為沒有改變。
@@ -90,8 +97,9 @@ interface GameRepository {
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
+        held: VenueWriteProof? = null,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): T = updateGameConcluding(gameId = gameId, history = history, afterReleased = afterReleased, block = block).result
+    ): T = updateGameConcluding(gameId = gameId, history = history, afterReleased = afterReleased, held = held, block = block).result
 
     /**
      * 同 [updateGame]，另外回傳這筆寫入新掛上的本局收尾待完成流程。
@@ -114,6 +122,7 @@ interface GameRepository {
      * @param exhaustedWall 從 [block] 的結果取出它回報的牌山已摸完。回報符合 [ExhaustedWallRecording] 的條件時，這筆寫入改為只掛上
      *   [PendingGameTransition.ResolveExhaustedWall]：不看 [source]，只有這裡能掛上它，不套用命令的完成標記，
      *   回執標為 [VenueWriteKind.EXHAUSTED_WALL]，[block] 的結果照常回傳。
+     * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      * @param block 同 [updateGame]。
      * @return [block] 的結果與憑據。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，整筆不寫入。
@@ -125,6 +134,7 @@ interface GameRepository {
         afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         afterUnchanged: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         exhaustedWall: (T) -> GameError.WallExhausted? = { null },
+        held: VenueWriteProof? = null,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T>
 
@@ -138,6 +148,7 @@ interface GameRepository {
      * @param gameId 欲更新的遊戲唯一識別碼。
      * @param history 根據交易前後的桌況與 [block] 的結果建立本次交易的事實。未提供時不產生事實。
      *   僅在桌況實際改變時呼叫。是否寫入歷史由記錄政策決定。
+     * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      * @param block 根據目前的桌況（不存在時為 null）計算「欲寫入的新狀態」與「回傳給呼叫端的結果」。
      *              回傳的桌況為 null 時代表該遊戲應被移除。若無需變更，回傳原本傳入的桌況即可（等同無操作）。
      * @return [block] 計算出的結果。
@@ -146,8 +157,9 @@ interface GameRepository {
     suspend fun <T> update(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        held: VenueWriteProof? = null,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): T = updateConcluding(gameId, history, block = block).result
+    ): T = updateConcluding(gameId, history, held = held, block = block).result
 
     /**
      * 同 [update]，另外回傳這筆寫入新掛上的本局收尾待完成流程，見 [updateGameConcluding]。
@@ -157,6 +169,7 @@ interface GameRepository {
      * @param history 同 [update]。
      * @param afterReleased 同 [updateGame]。
      * @param afterUnchanged 同 [updateGameConcluding]。
+     * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      * @param block 同 [update]。
      * @return [block] 的結果與憑據。
      */
@@ -165,6 +178,7 @@ interface GameRepository {
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         afterUnchanged: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
+        held: VenueWriteProof? = null,
         block: suspend (TableState?) -> Pair<TableState?, T>,
     ): ConcludingWrite<T>
 

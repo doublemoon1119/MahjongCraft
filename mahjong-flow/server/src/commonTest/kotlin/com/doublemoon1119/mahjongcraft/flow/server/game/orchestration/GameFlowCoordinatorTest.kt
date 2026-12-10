@@ -5518,6 +5518,17 @@ class GameFlowCoordinatorTest {
         fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
     }
 
+    /** 持有場地寫入的協程不能取得待完成流程的恢復鎖，立即失敗而不是等待。 */
+    @Test
+    fun `the recovery lock is refused while a venue write is held`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.gameRepo.setGame(forcedTurn(Uuid.random()).copy(pendingTransition = PendingGameTransition.AdvanceRound))
+
+        AuthoritativeStateStore().venueWrites.write(gameId) {
+            assertFailsWith<IllegalStateException> { fixtures.coordinator.resumePendingGameTransition(gameId) }
+        }
+    }
+
     /** 自摸寫入已採用、暫存胡牌呈現之前被取消：沒有暫存，本局收尾由恢復接續，不發布胡牌呈現。 */
     @Test
     fun `a win cancelled before its presentation is staged is concluded by recovery without the presentation`() = runTest {

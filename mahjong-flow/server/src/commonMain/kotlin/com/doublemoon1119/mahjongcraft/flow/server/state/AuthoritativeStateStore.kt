@@ -45,6 +45,7 @@ import kotlin.uuid.Uuid
  * @property tilePresentationResolver 解算每筆交易提交後的牌張呈現，null 時牌譜不含牌張呈現。
  * @property failureReporter 接收交易中已隔離的牌譜記錄與提交通知失敗。
  * @property failurePolicy 判斷提交通知接收者丟出的失敗能否隔離。不可隔離的失敗在交易提交後原樣往外傳。
+ * @property enforcesVenueWriteProofs 是否要求改變對局或房間的交易帶涵蓋這些場地的寫入證明，見 [AuthoritativeStateUpdate.writeProof]。
  */
 class AuthoritativeStateStore(
     historyRecordingEnabled: Boolean = false,
@@ -54,7 +55,14 @@ class AuthoritativeStateStore(
     private val tilePresentationResolver: HistoryTilePresentationResolver? = null,
     private val failureReporter: AuthoritativeStateFailureReporter = AuthoritativeStateFailureReporter.NONE,
     private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
+    private val enforcesVenueWriteProofs: Boolean = false,
 ) {
+    /** 這個執行階段的場地寫入租約。 */
+    internal val writeLease: VenueWriteLease = VenueWriteLease()
+
+    /** 這個執行階段取得場地寫入的入口。寫入對局或房間的流程都經它取得證明。 */
+    internal val venueWrites: VenueWriteAccess = VenueWriteAccess(writeLease)
+
     init {
         require(maxPendingHistoryEvents >= 0) { "Pending history capacity must not be negative" }
     }
@@ -962,6 +970,7 @@ class AuthoritativeStateStore(
                 val proposed = block(currentState, TransactionVersions(::versionOf))
                 val update = proposed.copy(state = assignGameIdentities(previous = currentState, next = proposed.state))
                 checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
+                if (enforcesVenueWriteProofs) checkWriteProof(update, previous = currentState)
                 var recording = restoreDecisions(update.state)
                 update.state.games.values.forEach { game ->
                     if (currentState.games[game.id]?.matchId != game.matchId) {
@@ -1111,6 +1120,28 @@ class AuthoritativeStateStore(
             afterReleased?.let { action -> notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED, action) }
             adoption?.matchResultSink?.let { sink -> notifyCommitCallback(failures, CommitCallback.MATCH_RESULT_AVAILABLE) { sink.available() } }
         }
+    }
+
+    /**
+     * 確認改變對局或房間的交易帶著這個租約、由目前協程持有、涵蓋所有改變的場地的證明。
+     * 生命週期的全域清除不需要證明，但只能移除場地，見 [AuthoritativeStateUpdate.lifecycleWrite]。
+     *
+     * @param update 要提交的交易。
+     * @param previous 交易前的狀態。
+     * @throws IllegalStateException 證明缺少、不屬於這個租約、不在持有者協程中，或沒有涵蓋改變的場地；生命週期清除新增或替換了場地。
+     */
+    private suspend fun checkWriteProof(update: AuthoritativeStateUpdate<*>, previous: AuthoritativeStateSnapshot) {
+        val next = update.state
+        val changedRooms = (previous.rooms.keys + next.rooms.keys).filterTo(mutableSetOf()) { venueId -> previous.rooms[venueId] != next.rooms[venueId] }
+        val changed = changedVenues(previous, next) + changedRooms
+        if (changed.isEmpty()) return
+        if (update.lifecycleWrite) {
+            check(changed.none { venueId -> venueId in next.games || venueId in next.rooms }) { "Lifecycle write may only remove venues: $changed" }
+            return
+        }
+        val proof = checkNotNull(update.writeProof) { "Venue write without proof: $changed" }
+        check(proof.lease === writeLease) { "Venue write proof belongs to another runtime" }
+        changed.forEach { venueId -> proof.checkUsable(venueId) }
     }
 
     /**

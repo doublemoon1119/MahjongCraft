@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.CompletableDeferred
@@ -156,9 +157,9 @@ class JoinRoomUseCaseTest {
         /** 已開始的更新次數。 */
         private var updates = 0
 
-        override suspend fun <T> update(id: Uuid, block: suspend (Room?) -> Pair<Room?, T>): T {
+        override suspend fun <T> update(id: Uuid, held: VenueWriteProof?, block: suspend (Room?) -> Pair<Room?, T>): T {
             gates[updates++].await()
-            return delegate.update(id, block)
+            return delegate.update(id, held, block)
         }
     }
 }

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import kotlin.uuid.Uuid
 
 /**
@@ -13,27 +14,36 @@ import kotlin.uuid.Uuid
 class RoomRepositoryImpl(
     private val store: AuthoritativeStateStore,
 ) : RoomRepository {
+    /** 取得場地的寫入。每筆房間寫入在持有中提交，並把證明交給 [store]。 */
+    private val access = store.venueWrites
+
     override suspend fun getRoom(id: Uuid): Room? = store.getRoom(id)
 
     override fun getPublishedRoom(id: Uuid): Room? = store.state.value.rooms[id]
 
     override fun getPublishedVenue(venueId: Uuid): PublishedVenue = store.state.value.publishedVenue(venueId)
 
-    override suspend fun setRoom(room: Room) = store.update { state ->
-        AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit)
+    override suspend fun setRoom(room: Room, held: VenueWriteProof?) = access.write(room.id, held) { proof ->
+        store.update { state ->
+            AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit, writeProof = proof)
+        }
     }
 
-    override suspend fun removeRoom(id: Uuid) = store.update { state ->
-        AuthoritativeStateUpdate(state.copy(rooms = state.rooms - id), Unit)
+    override suspend fun removeRoom(id: Uuid, held: VenueWriteProof?) = access.write(id, held) { proof ->
+        store.update { state ->
+            AuthoritativeStateUpdate(state.copy(rooms = state.rooms - id), Unit, writeProof = proof)
+        }
     }
 
     override suspend fun clearAll() = store.update { state ->
-        AuthoritativeStateUpdate(state.copy(rooms = emptyMap()), Unit)
+        AuthoritativeStateUpdate(state.copy(rooms = emptyMap()), Unit, lifecycleWrite = true)
     }
 
-    override suspend fun <T> update(id: Uuid, block: suspend (Room?) -> Pair<Room?, T>): T = store.update { state ->
-        val (next, result) = block(state.rooms[id])
-        val rooms = if (next == null) state.rooms - id else state.rooms + (id to next)
-        AuthoritativeStateUpdate(state.copy(rooms = rooms), result)
+    override suspend fun <T> update(id: Uuid, held: VenueWriteProof?, block: suspend (Room?) -> Pair<Room?, T>): T = access.write(id, held) { proof ->
+        store.update { state ->
+            val (next, result) = block(state.rooms[id])
+            val rooms = if (next == null) state.rooms - id else state.rooms + (id to next)
+            AuthoritativeStateUpdate(state.copy(rooms = rooms), result, writeProof = proof)
+        }
     }
 }
