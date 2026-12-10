@@ -1,7 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -9,10 +13,16 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,6 +135,10 @@ class SetHandSortPreferenceUseCaseTest {
         val expectedTiles = listOf(unsortedTiles[1], unsortedTiles[0], unsortedTiles[2])
         assertEquals(expectedTiles, organizedTiles)
         assertEquals(expectedTiles, fixtures.presentationPublisher.getLastPresentedTableState(gameId)?.players?.single()?.hand?.tiles)
+        assertEquals(
+            expected = listOf(TableStepEvent.HandsSorted(setOf(playerId))),
+            actual = fixtures.presentationPublisher.getPublishedTableSteps(gameId).single().events,
+        )
     }
 
     /** 啟用時手牌已經整齊，整理沒有改變牌桌，仍重新呈現這個座位。 */
@@ -151,6 +165,10 @@ class SetHandSortPreferenceUseCaseTest {
         assertEquals(organizedTiles, fixtures.gameRepo.getTableState(gameId)?.players?.single()?.hand?.tiles)
         assertEquals(1, fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).size)
         assertEquals(organizedTiles, fixtures.presentationPublisher.getLastPresentedTableState(gameId)?.players?.single()?.hand?.tiles)
+        assertEquals(
+            expected = listOf(TableStepEvent.HandsSorted(setOf(playerId))),
+            actual = fixtures.presentationPublisher.getPublishedTableSteps(gameId).single().events,
+        )
     }
 
     /** 關閉自動整理不會將已有手牌改成另一種順序。 */
@@ -202,5 +220,72 @@ class SetHandSortPreferenceUseCaseTest {
         assertEquals(unsortedTiles, unchangedPlayer.hand.tiles)
         assertEquals(sortedLastTile, unchangedPlayer.hand.lastDrawn)
         assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).isEmpty())
+    }
+
+    /**
+     * 兩位玩家在場地被其他寫入持有時先後啟用自動理牌：兩筆理牌依登記順序各自採用，每筆的呈現在下一筆採用之前、
+     * 以自己採用的桌況排入；最後一筆的呈現在它仍持有場地時排入；最後的權威手牌與最後呈現的手牌一致。
+     */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `two queued sorts adopt and present one at a time in their order`() = runTest {
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
+        val repository = componentValidatedGameRepository(store)
+        val publisher = FakeGamePresentationPublisher()
+        val preferences = HandSortPreferenceStore()
+        val useCase = SetHandSortPreferenceUseCase(repository, MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, preferences, publisher)
+        val secondPlayerId = Uuid.random()
+        val players = listOf(
+            FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles)),
+            FakeMahjongPlayerFactory.create(id = secondPlayerId, initialSeat = Wind.SOUTH, hand = Hand(tiles = unsortedTiles.map { FakeIdentifiedTileFactory.create(it.tile) })),
+        )
+        val game = Game(
+            tableState = FakeTableStateFactory.create(id = gameId, players = players, config = RiichiRuleConfig(), tileWall = TileWall(emptyList())),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.updateGame(gameId) { game to Unit }
+        val sortedOrder = listOf(1, 0, 2)
+        val handsAtPublish = mutableListOf<Map<Uuid, List<Uuid>>>()
+        val heldVenuesAtPublish = mutableListOf<Int>()
+        publisher.onPresented = { _, venueId ->
+            heldVenuesAtPublish += store.venueWrites.registeredVenueCount
+            val authoritative = store.published.value.snapshot.games.getValue(venueId).tableState
+            handsAtPublish += authoritative.players.associate { player -> player.id to player.hand.tiles.map { it.id } }
+        }
+        val holderRelease = CompletableDeferred<Unit>()
+        val holder = launch { store.venueWrites.write(gameId) { holderRelease.await() } }
+        runCurrent()
+
+        val first = launch { useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
+        runCurrent()
+        val second = launch { useCase(secondPlayerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
+        runCurrent()
+
+        assertTrue(publisher.getPublishedTableSteps(gameId).isEmpty(), "both sorts wait behind the holder")
+        holderRelease.complete(Unit)
+        joinAll(holder, first, second)
+
+        val sortedIds = { id: Uuid -> players.first { it.id == id }.hand.tiles.let { tiles -> sortedOrder.map { tiles[it].id } } }
+        val unsortedIds = { id: Uuid -> players.first { it.id == id }.hand.tiles.map { it.id } }
+        assertEquals(
+            expected = listOf(
+                mapOf(playerId to sortedIds(playerId), secondPlayerId to unsortedIds(secondPlayerId)),
+                mapOf(playerId to sortedIds(playerId), secondPlayerId to sortedIds(secondPlayerId)),
+            ),
+            actual = handsAtPublish,
+            message = "each sort is presented before the next one is adopted",
+        )
+        val steps = publisher.getPublishedTableSteps(gameId)
+        assertEquals(
+            expected = listOf(setOf(playerId), setOf(secondPlayerId)),
+            actual = steps.map { step -> step.events.filterIsInstance<TableStepEvent.HandsSorted>().single().playerIds },
+        )
+        assertEquals(handsAtPublish, steps.map { step -> step.tableState.players.associate { player -> player.id to player.hand.tiles.map { it.id } } })
+        assertEquals(
+            expected = handsAtPublish.last(),
+            actual = store.published.value.snapshot.games.getValue(gameId).tableState.players.associate { player -> player.id to player.hand.tiles.map { it.id } },
+        )
+        assertEquals(1, heldVenuesAtPublish.last(), "the last sort is presented while it still holds the venue")
+        assertEquals(0, store.venueWrites.registeredVenueCount)
     }
 }
