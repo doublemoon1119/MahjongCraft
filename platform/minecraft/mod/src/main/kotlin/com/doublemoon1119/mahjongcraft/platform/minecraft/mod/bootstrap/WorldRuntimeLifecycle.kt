@@ -5,6 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.internal.WinRoundContinuationChain
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
@@ -39,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -47,6 +49,9 @@ import net.minecraft.server.MinecraftServer
 import org.koin.core.Koin
 import org.koin.core.scope.Scope
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -226,47 +231,32 @@ class WorldRuntimeLifecycle(
      * - 權威狀態可用時才接上牌桌位置索引與牌譜寫入器；牌譜寫入器接不上時記錄資料問題並繼續啟動。
      * - 房間與對局無法讀取時不中斷啟動：世界照常進入，權威狀態拒絕寫入，依賴它的服務本次不啟動。
      * - 權威狀態接上成功後，在執行環境記下這次開啟的權威資料已成功載入（停止期間的清理據此判斷，見 [WorldRuntime.authorityLoaded]）。
+     * - 場地寫入在接上的過程中都在初始化階段，只有還原與接上本身能寫入。接上成功才開放一般寫入；接不上、失敗或被取消時關閉，
+     *   排隊中的寫入一律失敗，不會在清除後的狀態上執行。
      *
      * @param runtime 這次開啟的執行環境。
      * @param server 啟動完成的伺服器。
      */
     private fun startWorld(runtime: WorldRuntime, server: MinecraftServer) {
         val services = runtime.services
-        val dataStatus = services.dataStatus
-        val historyWriter = services.historyWriter
-        val tableLocationPersistence = services.tableLocationPersistence
         val statePersistence = services.statePersistence
-        dataStatus.clear()
+        services.dataStatus.clear()
         initializeServerConfig(services.configManager, services.tileCollisionService, server)
-        val mahjongAvailable = runBlocking { statePersistence.attachOrDisable(server) }
-        if (mahjongAvailable) {
+        val store = services.authoritativeStore
+        var opened = false
+        val mahjongAvailable = try {
             runBlocking {
-                attachPersistenceState(
-                    load = { Unit },
-                    initialize = {
-                        services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
-                        tableLocationPersistence.attach(server)
-                        if (!historyWriter.attach(server)) {
-                            dataStatus.report(
-                                problem = MahjongDataProblem(
-                                    source = MahjongDataSource.HISTORY_DATABASE,
-                                    file = HistoryDatabasePath.displayPath,
-                                    cause = MahjongDataLoadCause.Unreadable(historyWriter.lastError ?: "unknown"),
-                                ),
-                            )
-                        }
-                    },
-                    cleanupFailedAttach = {
-                        // 啟動失敗只解除接線及記憶體；先停 listener，避免清理被寫成空存檔。
-                        withContext(NonCancellable) {
-                            historyWriter.detach()
-                            tableLocationPersistence.detach()
-                            statePersistence.detach()
-                            services.stateCleaner.clear()
-                        }
-                    },
-                )
+                store.initializeVenueWrites {
+                    statePersistence.attachOrDisable(server) && attachSessionStorage(services, server)
+                }
+            }.also { available ->
+                if (available) {
+                    store.openVenueWrites()
+                    opened = true
+                }
             }
+        } finally {
+            if (!opened) store.closeVenueWrites()
         }
         if (mahjongAvailable) runtime.markAuthorityLoaded()
         if (mahjongAvailable) services.tableLocationValidation.startSession(server)
@@ -288,6 +278,48 @@ class WorldRuntimeLifecycle(
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
         }
+    }
+
+    /**
+     * 權威狀態接上之後，接上牌桌位置索引與牌譜寫入器。牌譜寫入器接不上時記錄資料問題並繼續。
+     *
+     * 牌桌位置接不上時解除這次的接線、清除記憶體，並讓權威狀態拒絕之後的寫入：清除之後的空狀態不能被當成存檔內容繼續使用。
+     *
+     * @param services 這次開啟的世界服務。
+     * @param server 啟動完成的伺服器。
+     * @return 一律為 true；接不上時丟出原本的例外。
+     */
+    private suspend fun attachSessionStorage(services: WorldEntryServices, server: MinecraftServer): Boolean {
+        val dataStatus = services.dataStatus
+        val historyWriter = services.historyWriter
+        val tableLocationPersistence = services.tableLocationPersistence
+        attachPersistenceState(
+            load = { Unit },
+            initialize = {
+                services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
+                tableLocationPersistence.attach(server)
+                if (!historyWriter.attach(server)) {
+                    dataStatus.report(
+                        problem = MahjongDataProblem(
+                            source = MahjongDataSource.HISTORY_DATABASE,
+                            file = HistoryDatabasePath.displayPath,
+                            cause = MahjongDataLoadCause.Unreadable(historyWriter.lastError ?: "unknown"),
+                        ),
+                    )
+                }
+            },
+            cleanupFailedAttach = {
+                // 啟動失敗只解除接線及記憶體；先停 listener，避免清理被寫成空存檔。
+                withContext(NonCancellable) {
+                    historyWriter.detach()
+                    tableLocationPersistence.detach()
+                    services.statePersistence.detach()
+                    services.stateCleaner.clear()
+                    services.authoritativeStore.markUnavailable()
+                }
+            },
+        )
+        return true
     }
 
     /**
@@ -319,6 +351,8 @@ class WorldRuntimeLifecycle(
         val failures = WorldFailures()
         val serverBound = services.serverHolder.current() != null
         val extensionFinalSteps = if (serverBound) runtime.stopSteps.final else emptyList()
+        // 只有關閉場地寫入那一步親自確認排空才設定；那一步逾時、被取消或還沒恢復都不算，之後不原地清除。
+        val venueWritesDrained = AtomicBoolean(false)
         if (serverBound) {
             failures.attempt {
                 stopRunner.runReporting(
@@ -375,8 +409,9 @@ class WorldRuntimeLifecycle(
                 // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
                 // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
                 finalSteps = extensionFinalSteps + listOf(
+                    StopStep("close venue writes") { if (closeVenueWrites(services.authoritativeStore, services.dispatchers.default)) venueWritesDrained.set(true) },
                     StopStep("detach authoritative state") { services.statePersistence.detach() },
-                    StopStep("clear session state") { services.stateCleaner.clear() },
+                    StopStep("clear session state") { if (venueWritesDrained.get()) clearSessionStateIfDrained(services) },
                     StopStep("release history writer") { historyWriter.releaseSession() },
                 ),
             )
@@ -386,6 +421,39 @@ class WorldRuntimeLifecycle(
         failures.attempt { services.playerIdentityStore.refresh() }
         failures.attempt { services.dataStatus.clear() }
         failures.throwGroupIfAny()
+    }
+
+    /**
+     * 停止接受場地寫入，並有上限地等待已開始的寫入結束。
+     *
+     * - 等待以現實時間計時，不依賴停止期間不再前進的遊戲 tick。
+     * - 沒有確認排空時（逾時、或這一步被停止流程取消）中止：之後不在原地清除，整個權威狀態隨世界作用域丟棄。
+     *
+     * @param store 這個世界的權威狀態。
+     * @param dispatcher 以現實時間計時等待的調度器。
+     * @return 這一步確認排空時為 true。
+     */
+    private suspend fun closeVenueWrites(store: AuthoritativeStateStore, dispatcher: CoroutineDispatcher): Boolean {
+        store.closeVenueWrites()
+        var drained = false
+        try {
+            drained = withContext(dispatcher) { store.awaitVenueWritesDrained(VENUE_WRITE_DRAIN_TIMEOUT) }
+        } finally {
+            if (!drained) {
+                store.abortVenueWrites()
+                logger.error("Venue writes were not confirmed drained within {}; session state is discarded with the world scope instead of cleared", VENUE_WRITE_DRAIN_TIMEOUT)
+            }
+        }
+        return drained
+    }
+
+    /**
+     * 關閉那一步確認排空之後呼叫：場地寫入仍是已關閉並排空時清除 session 狀態；否則不清除，權威狀態隨世界作用域丟棄。
+     *
+     * @param services 這次開啟的世界服務。
+     */
+    private suspend fun clearSessionStateIfDrained(services: WorldEntryServices) {
+        if (services.authoritativeStore.venueWritesClosedAndDrained) services.stateCleaner.clear()
     }
 
     /**
@@ -480,5 +548,10 @@ class WorldRuntimeLifecycle(
                 services.playerConnections.onDisconnected(player.uuid.toKotlinUuid())
             }
         }
+    }
+
+    private companion object {
+        /** 停止時等待持有中的場地寫入結束的上限，短於最後步驟各自的時限。 */
+        val VENUE_WRITE_DRAIN_TIMEOUT: Duration = 4.seconds
     }
 }

@@ -51,7 +51,7 @@ internal class FakeGameRepository :
     /** 權威寫入讓它離開的場次，比照正式 store 不得再出現。[setGame] 與 [removeGame] 不檢查也不登記。 */
     private val retiredMatchIds = mutableSetOf<Uuid>()
 
-    /** 權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]）的累計次數。[setGame] 不計入。 */
+    /** 權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]）的累計次數。[setGame] 不計入。 */
     var writeCount: Int = 0
         private set
 
@@ -75,7 +75,7 @@ internal class FakeGameRepository :
     /** 每次 [getGame] 讀到結果後執行，供測試在兩次讀取之間插入其他寫入。 */
     var afterGetGame: (suspend () -> Unit)? = null
 
-    /** 每筆權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]）開始時、讀取對局之前執行，供測試在寫入之前插入其他寫入。 */
+    /** 每筆權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]）開始時、讀取對局之前執行，供測試在寫入之前插入其他寫入。 */
     var beforeWrite: (suspend () -> Unit)? = null
 
     /** 比照正式 store 回報而不往外丟的 `afterReleased` 動作失敗（包括取消），依發生順序排列。 */
@@ -237,19 +237,6 @@ internal class FakeGameRepository :
         put(gameId, null)
         scope?.onWriteCompleted()
     }
-    override suspend fun clearAll() {
-        beforeWrite?.invoke()
-        checkCommandLatch()
-        currentCoroutineContext()[ExpectedMatchScope]?.let { checkVenueScopes(versionedNow(it.gameId)) }
-        currentCoroutineContext()[ProgressionChain]?.let { checkVenueScopes(versionedNow(it.gameId)) }
-        val scope = currentCoroutineContext()[ExpectedGameScope]
-        scope?.checkBeforeWrite(versionedNow(scope.gameId))
-        currentCoroutineContext()[CommandWriteGuard]?.let { it.checkBeforeWrite(games[it.gameId]) }
-        writeCount++
-        games.keys.toList().forEach { put(it, null) }
-        scope?.onWriteCompleted()
-    }
-
     override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,

@@ -241,7 +241,6 @@ class CommandWriteGuardTest {
             val writes = listOf<suspend () -> Unit>(
                 { repository.setTableState(open.tableState.copy(roundSerial = open.tableState.roundSerial + 1)) },
                 { repository.removeTableState(open.id) },
-                { repository.clearAll() },
             )
 
             writes.forEach { write ->

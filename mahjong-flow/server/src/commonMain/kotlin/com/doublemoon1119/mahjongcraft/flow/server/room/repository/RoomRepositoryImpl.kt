@@ -35,10 +35,6 @@ class RoomRepositoryImpl(
         }
     }
 
-    override suspend fun clearAll() = store.update { state ->
-        AuthoritativeStateUpdate(state.copy(rooms = emptyMap()), Unit, lifecycleWrite = true)
-    }
-
     override suspend fun <T> update(id: Uuid, held: VenueWriteProof?, block: suspend (Room?) -> Pair<Room?, T>): T = access.write(id, held) { proof ->
         store.update { state ->
             val (next, result) = block(state.rooms[id])

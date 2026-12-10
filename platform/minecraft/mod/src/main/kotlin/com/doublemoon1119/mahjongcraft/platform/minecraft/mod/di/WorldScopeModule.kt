@@ -215,7 +215,15 @@ val worldScopeModule: Module = module {
 
         // 使用建構子的預設設定；記錄政策由伺服器啟動流程套用。
         scoped<HistoryTilePresentationResolverImpl>() bind HistoryTilePresentationResolver::class
-        scoped { AuthoritativeStateStore(tilePresentationResolver = get(), failureReporter = get(), failurePolicy = get()) }
+        scoped {
+            AuthoritativeStateStore(
+                tilePresentationResolver = get(),
+                failureReporter = get(),
+                failurePolicy = get(),
+                enforcesVenueWriteProofs = true,
+                startsInitializing = true,
+            )
+        }
 
         scoped { MinecraftServerConfigState(MinecraftServerConfig()) }
         scoped<ConfiguredMatchAbsenceSettings>() bind MatchAbsenceSettings::class

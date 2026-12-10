@@ -80,12 +80,14 @@ import kotlin.uuid.Uuid
  *
  * @param resolverRegistry 規則選擇的解析器登記。
  * @param playerPresence 玩家在線狀態。null 時不因離線暫停對局。
+ * @param startsInitializing 權威狀態是否像開檔一樣從初始化階段開始，先載入存檔再開放寫入。
  */
 internal open class GameFlowTestServices(
     resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
     playerPresence: PlayerPresence? = null,
+    startsInitializing: Boolean = false,
 ) {
-    val store = AuthoritativeStateStore()
+    val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = startsInitializing)
     val gameRepo = componentValidatedGameRepository(store)
     val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
     val handSortPreferenceStore = HandSortPreferenceStore()

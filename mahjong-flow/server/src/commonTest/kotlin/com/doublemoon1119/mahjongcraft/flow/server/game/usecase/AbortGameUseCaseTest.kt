@@ -122,6 +122,7 @@ class AbortGameUseCaseTest {
         val origins = mutableListOf<MatchOrigin>()
         val clearsBeforeEffects = mutableListOf<Int>()
         fixtures = Fixtures(
+            reloadable = true,
             effects = GameAbortEffects { game, _, origin, _, _ ->
                 origins += origin
                 clearsBeforeEffects += fixtures.presentation.getRemovedMatchClears(game.id).size
@@ -695,7 +696,7 @@ class AbortGameUseCaseTest {
         assertFalse(changedBack.useCase.abortIfCurrent(reading, "test:missing", "changed back"))
         assertEquals(game, changedBack.store.getGame(game.id))
 
-        val reloaded = Fixtures()
+        val reloaded = Fixtures(reloadable = true)
         val reloadedGame = reloaded.openGame()
         val beforeReload = assertNotNull(reloaded.gameRepo.readGame(reloadedGame.id))
         reloaded.store.load(reloaded.store.snapshot())
@@ -865,16 +866,18 @@ class AbortGameUseCaseTest {
      * @param effects 額外清理出口，可模擬外部失敗。
      * @param resolvesRuleModules 中止診斷能否解析規則模組。
      * @param clearFailure 清桌時丟出的失敗。null 時照常清桌。
+     * @param reloadable 是否允許測試在對局中途重新載入權威狀態。正式執行階段只在開檔時載入，所以可重新載入的 store 不要求寫入證明。
      */
     private class Fixtures(
         historyRecordingEnabled: Boolean = false,
         effects: GameAbortEffects = GameAbortEffects.NONE,
         resolvesRuleModules: Boolean = true,
         clearFailure: Throwable? = null,
+        reloadable: Boolean = false,
     ) {
         /** 需要事先知道場地時使用的桌子。 */
         val venueId: Uuid = Uuid.random()
-        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000, enforcesVenueWriteProofs = true)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000, enforcesVenueWriteProofs = !reloadable)
         val gameRepo = componentValidatedGameRepository(store)
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val presentation = FakeGamePresentationPublisher()

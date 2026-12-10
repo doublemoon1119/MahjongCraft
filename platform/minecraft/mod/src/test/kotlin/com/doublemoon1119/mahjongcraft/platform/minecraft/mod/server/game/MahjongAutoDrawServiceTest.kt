@@ -69,7 +69,8 @@ class MahjongAutoDrawServiceTest {
     private class Fixtures(
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         playerPresence: PlayerPresence? = null,
-    ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence) {
+        startsInitializing: Boolean = false,
+    ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence, startsInitializing = startsInitializing) {
         val busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store))
 
         val autoDrawService = MahjongAutoDrawService(gameFlowCoordinator = coordinator, busyTracker = busyTracker)
@@ -290,11 +291,12 @@ class MahjongAutoDrawServiceTest {
             emptySet<RuleDecisionTiming>() to listOf("ResolveExhaustedWall", "SettleExhaustiveDraw", "BeginRoundEndDecision", "AdvanceRound"),
         )
         expectedLabels.forEach { (timings, labels) ->
-            fun fixtures() = Fixtures(
+            fun fixtures(startsInitializing: Boolean = false) = Fixtures(
                 resolverRegistry = RuleDecisionResolverRegistry().apply {
                     register(ConfirmationResolver(timings))
                     freeze()
                 },
+                startsInitializing = startsInitializing,
             )
             val reference = fixtures()
             val gameId = reference.createExhaustedGame()
@@ -336,9 +338,10 @@ class MahjongAutoDrawServiceTest {
             assertEquals(1, facts.count { it.endsWith(ROUND_STARTED_FACT) }, "The next round should start once")
 
             saves.forEach { save ->
-                val restored = fixtures()
+                val restored = fixtures(startsInitializing = true)
                 val decoded = codec.decode(save.encoded)
                 restored.store.load(AuthoritativeStateSnapshot(decoded.rooms, decoded.games, decoded.historyRecordingState))
+                restored.store.openVenueWrites()
                 val restoredFacts = restored.captureCommittedFacts()
 
                 restored.finishRoundEnd(this, gameId, roundSerial)

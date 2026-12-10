@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 要求寫入證明的 [AuthoritativeStateStore]：證明的檢查，以及倉庫的每個場地寫入入口都帶著證明。 */
@@ -59,25 +60,39 @@ class VenueWriteProofEnforcementTest {
         assertNull(store.getRoom(room.id))
     }
 
-    /** 沒有改變對局或房間的交易不需要證明；生命週期的全域清除不需要證明，但只能移除場地。 */
+    /** 沒有改變對局或房間的交易不需要證明；移除場地同樣要證明。 */
     @Test
-    fun `non-venue and lifecycle writes need no proof`() = runTest {
+    fun `non-venue writes need no proof but removals do`() = runTest {
         store.update { state -> AuthoritativeStateUpdate(state, Unit) }
         val game = game()
         store.venueWrites.write(game.id) { proof -> putGame(game, proof) }
-        val inserted = game()
 
-        assertFailsWith<IllegalStateException> {
-            store.update { state -> AuthoritativeStateUpdate(state.copy(games = mapOf(inserted.id to inserted)), Unit, lifecycleWrite = true) }
-        }
+        assertFailsWith<IllegalStateException> { store.update { state -> AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit) } }
+
         assertEquals(game.id, store.getGame(game.id)?.id)
-
-        store.update { state -> AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit, lifecycleWrite = true) }
-
-        assertNull(store.getGame(game.id))
     }
 
-    /** 倉庫的對局、桌況與房間寫入都自己取得場地並帶上證明；全域清除走生命週期。 */
+    /** 要求證明時，整份載入只能在初始化期間，或關閉並排空之後；開放中與中止後都拒絕。 */
+    @Test
+    fun `loading needs initialization or a drained close`() = runTest {
+        val initializing = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true)
+        val game = game()
+        val loaded = AuthoritativeStateSnapshot(games = mapOf(game.id to game))
+
+        initializing.load(loaded)
+        initializing.openVenueWrites()
+        assertFailsWith<IllegalStateException> { initializing.load(AuthoritativeStateSnapshot()) }
+        initializing.closeVenueWrites()
+        assertEquals(true, initializing.awaitVenueWritesDrained(1.seconds))
+        initializing.load(AuthoritativeStateSnapshot())
+        assertNull(initializing.getGame(game.id))
+
+        val aborted = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
+        aborted.abortVenueWrites()
+        assertFailsWith<IllegalStateException> { aborted.load(AuthoritativeStateSnapshot()) }
+    }
+
+    /** 倉庫的對局、桌況與房間寫入都自己取得場地並帶上證明。 */
     @Test
     fun `repository writes carry their proof`() = runTest {
         val games = componentValidatedGameRepository(store)
@@ -101,13 +116,6 @@ class VenueWriteProofEnforcementTest {
         assertEquals(room.playerIds + joined, store.getRoom(room.id)?.playerIds)
         rooms.removeRoom(room.id)
         assertNull(store.getRoom(room.id))
-        games.setTableState(table)
-        rooms.setRoom(room)
-        games.clearAll()
-        rooms.clearAll()
-
-        assertEquals(emptyMap(), store.snapshot().rooms)
-        assertEquals(emptyMap(), store.snapshot().games)
     }
 
     /** 持有場地寫入時，倉庫只能經已持有入口寫入同一個場地；不交證明會再取得同一個場地而失敗。 */

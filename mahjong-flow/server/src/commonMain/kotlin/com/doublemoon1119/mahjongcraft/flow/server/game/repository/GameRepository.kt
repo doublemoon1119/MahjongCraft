@@ -71,12 +71,6 @@ interface GameRepository {
     suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof? = null)
 
     /**
-     * 清除目前 server session 中的所有遊戲狀態。平台停止或切換存檔時使用；呈現由 session 清理一起清除，不逐場交出。
-     * 屬於執行階段的生命週期，不取得場地的寫入。
-     */
-    suspend fun clearAll()
-
-    /**
      * 以原子方式讀取並更新包含桌況與流程 runtime 狀態的完整 [Game]。
      *
      * @param T 呼叫端自訂的回傳型別。

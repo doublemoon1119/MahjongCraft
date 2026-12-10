@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import kotlinx.coroutines.currentCoroutineContext
 import kotlin.uuid.Uuid
 
 /**
@@ -92,17 +91,6 @@ class GameRepositoryImpl(
                 commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
                 AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit, writeProof = proof)
             }
-        }
-    }
-
-    override suspend fun clearAll() = expectedWrite(currentCoroutineContext()[ExpectedGameScope]) {
-        store.updateVersioned { state, versions ->
-            checkCommandLatch()
-            currentCoroutineContext()[ExpectedMatchScope]?.let { scope -> checkVenueScopes(versions.versioned(state, scope.gameId)) }
-            currentCoroutineContext()[ProgressionChain]?.let { chain -> checkVenueScopes(versions.versioned(state, chain.gameId)) }
-            currentCoroutineContext()[ExpectedGameScope]?.let { scope -> scope.checkBeforeWrite(versions.versioned(state, scope.gameId)) }
-            currentCoroutineContext()[CommandWriteGuard]?.let { guard -> guard.checkBeforeWrite(state.games[guard.gameId]) }
-            AuthoritativeStateUpdate(state.copy(games = emptyMap()), Unit, lifecycleWrite = true)
         }
     }
 

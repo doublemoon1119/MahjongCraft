@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
@@ -46,6 +47,8 @@ import kotlin.uuid.Uuid
  * @property failureReporter 接收交易中已隔離的牌譜記錄與提交通知失敗。
  * @property failurePolicy 判斷提交通知接收者丟出的失敗能否隔離。不可隔離的失敗在交易提交後原樣往外傳。
  * @property enforcesVenueWriteProofs 是否要求改變對局或房間的交易帶涵蓋這些場地的寫入證明，見 [AuthoritativeStateUpdate.writeProof]。
+ *   要求時，整份 [load] 只能在場地寫入初始化期間，或關閉並排空之後。正式執行階段一律要求；不要求只給直接改寫狀態的測試治具。
+ * @param startsInitializing 場地寫入是否從初始化階段開始：只有 [initializeVenueWrites] 區塊內能取得場地，[openVenueWrites] 之後才接受一般寫入。
  */
 class AuthoritativeStateStore(
     historyRecordingEnabled: Boolean = false,
@@ -56,12 +59,55 @@ class AuthoritativeStateStore(
     private val failureReporter: AuthoritativeStateFailureReporter = AuthoritativeStateFailureReporter.NONE,
     private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
     private val enforcesVenueWriteProofs: Boolean = false,
+    startsInitializing: Boolean = false,
 ) {
     /** 這個執行階段的場地寫入租約。 */
     internal val writeLease: VenueWriteLease = VenueWriteLease()
 
     /** 這個執行階段取得場地寫入的入口。寫入對局或房間的流程都經它取得證明。 */
-    internal val venueWrites: VenueWriteAccess = VenueWriteAccess(writeLease)
+    internal val venueWrites: VenueWriteAccess = VenueWriteAccess(writeLease, if (startsInitializing) VenueWritePhase.INITIALIZING else VenueWritePhase.OPEN)
+
+    /**
+     * 以初始化憑證執行 [block]：載入與載入後的還原在這裡進行，區塊內（包括子協程）在初始化階段也能取得場地。
+     *
+     * @param T 結果型別。
+     * @param block 初始化工作。
+     * @return [block] 的結果。
+     * @throws IllegalStateException 場地寫入不在初始化階段。
+     */
+    suspend fun <T> initializeVenueWrites(block: suspend () -> T): T = venueWrites.initialize(block)
+
+    /**
+     * 結束初始化，開始接受一般場地寫入；初始化期間排隊的寫入依登記順序取得。
+     *
+     * @throws IllegalStateException 場地寫入不在初始化階段。
+     */
+    fun openVenueWrites() {
+        venueWrites.open()
+    }
+
+    /** 停止接受新的場地寫入，排隊中尚未取得的寫入失敗；持有中的寫入照常完成。可重複呼叫。 */
+    fun closeVenueWrites() {
+        venueWrites.close()
+    }
+
+    /** 同 [closeVenueWrites]，並放棄等待持有中的寫入：之後不再允許原地 [load]，整個 store 隨執行階段丟棄。可重複呼叫。 */
+    fun abortVenueWrites() {
+        venueWrites.abort()
+    }
+
+    /** 場地寫入已關閉（不是中止），而且沒有持有中或排隊中的寫入；這時才能原地 [load] 清除。 */
+    val venueWritesClosedAndDrained: Boolean
+        get() = venueWrites.isClosedAndDrained
+
+    /**
+     * 等待關閉後所有持有中的場地寫入結束。
+     *
+     * @param timeout 最長等待時間。
+     * @return 全部結束時為 true，逾時為 false。
+     * @throws IllegalStateException 場地寫入仍在初始化或開放中，或目前的協程持有場地寫入。
+     */
+    suspend fun awaitVenueWritesDrained(timeout: Duration): Boolean = venueWrites.awaitDrained(timeout)
 
     /**
      * 持有 [venueId] 的寫入執行 [block]，直接寫入對局或房間的流程用它取得證明，交給 [update] 的 `held`。
@@ -756,8 +802,12 @@ class AuthoritativeStateStore(
      * 載入清空終局事實收件匣，讀到的對局重新指定到場序號，讀到的已結束對局不登記終局事實，見 [setMatchResultFactSink]。
      *
      * @param state 經 schema migration 與 DTO 驗證後的狀態。
+     * @throws IllegalStateException 要求寫入證明，而場地寫入既不在初始化階段，也不是已關閉並排空。
      */
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {
+        if (enforcesVenueWriteProofs) {
+            check(venueWrites.phase == VenueWritePhase.INITIALIZING || venueWrites.isClosedAndDrained) { "Authoritative state may only be loaded while initializing or after a drained close" }
+        }
         var recording = state.historyRecordingState
         recording.transfersByMatchId.forEach { (id, transfer) ->
             recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED).copy(
@@ -1164,21 +1214,16 @@ class AuthoritativeStateStore(
 
     /**
      * 確認改變對局或房間的交易帶著這個租約、由目前協程持有、涵蓋所有改變的場地的證明。
-     * 生命週期的全域清除不需要證明，但只能移除場地，見 [AuthoritativeStateUpdate.lifecycleWrite]。
      *
      * @param update 要提交的交易。
      * @param previous 交易前的狀態。
-     * @throws IllegalStateException 證明缺少、不屬於這個租約、不在持有者協程中，或沒有涵蓋改變的場地；生命週期清除新增或替換了場地。
+     * @throws IllegalStateException 證明缺少、不屬於這個租約、不在持有者協程中，或沒有涵蓋改變的場地。
      */
     private suspend fun checkWriteProof(update: AuthoritativeStateUpdate<*>, previous: AuthoritativeStateSnapshot) {
         val next = update.state
         val changedRooms = (previous.rooms.keys + next.rooms.keys).filterTo(mutableSetOf()) { venueId -> previous.rooms[venueId] != next.rooms[venueId] }
         val changed = changedVenues(previous, next) + changedRooms
         if (changed.isEmpty()) return
-        if (update.lifecycleWrite) {
-            check(changed.none { venueId -> venueId in next.games || venueId in next.rooms }) { "Lifecycle write may only remove venues: $changed" }
-            return
-        }
         val proof = checkNotNull(update.writeProof) { "Venue write without proof: $changed" }
         check(proof.lease === writeLease) { "Venue write proof belongs to another runtime" }
         changed.forEach { venueId -> proof.checkUsable(venueId) }

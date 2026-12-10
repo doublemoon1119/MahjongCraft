@@ -20,8 +20,6 @@ import kotlin.uuid.Uuid
  *   規則同 [afterReleased]。交易丟出例外時不呼叫。
  * @property exhaustedWallVenueIds 這筆交易只記錄牌山已摸完的場地，回執標為 [VenueWriteKind.EXHAUSTED_WALL]。
  * @property writeProof 改變對局或房間時，呼叫端持有這些場地的寫入證明，見 [VenueWriteAccess]。只讀取或只改變其他資料時為 null。
- * @property lifecycleWrite 執行階段生命週期的全域清除（例如停止時清除所有對局），不屬於任何場地的寫入，不需要證明；只能移除場地，
- *   不能新增或替換。
  */
 data class AuthoritativeStateUpdate<T>(
     val state: AuthoritativeStateSnapshot,
@@ -33,5 +31,4 @@ data class AuthoritativeStateUpdate<T>(
     val afterUnchanged: ((AuthoritativeStateSnapshot) -> (() -> Unit)?)? = null,
     val exhaustedWallVenueIds: Set<Uuid> = emptySet(),
     val writeProof: VenueWriteProof? = null,
-    val lifecycleWrite: Boolean = false,
 )

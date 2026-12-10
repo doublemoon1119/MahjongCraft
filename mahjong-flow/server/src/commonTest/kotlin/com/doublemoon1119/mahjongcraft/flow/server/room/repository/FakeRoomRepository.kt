@@ -21,10 +21,6 @@ class FakeRoomRepository : RoomRepository {
     override suspend fun removeRoom(id: Uuid, held: VenueWriteProof?) {
         rooms.remove(id)
     }
-    override suspend fun clearAll() {
-        rooms.clear()
-    }
-
     override suspend fun <T> update(id: Uuid, held: VenueWriteProof?, block: suspend (Room?) -> Pair<Room?, T>): T {
         val (next, result) = block(rooms[id])
         if (next == null) rooms.remove(id) else rooms[id] = next

@@ -132,7 +132,7 @@ class ReturnToRoomUseCaseTest {
     /** 推進鏈之外有寫入之後，鏈內的回房在交易內被拒，那一場維持原狀；鏈尾仍是目前版本時照常回房。 */
     @Test
     fun `a return through a chain follows the chain tip`() = runTest {
-        val fixtures = Fixtures()
+        val fixtures = Fixtures(reloadable = true)
         val game = fixtures.openFinishedGame()
 
         withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) {
@@ -168,9 +168,10 @@ class ReturnToRoomUseCaseTest {
      * 測試用的回房依賴，使用正式權威儲存。
      *
      * @param clearFailure 清桌時丟出的失敗。null 時照常清桌。
+     * @param reloadable 是否允許測試在對局中途重新載入權威狀態。正式執行階段只在開檔時載入，所以可重新載入的 store 不要求寫入證明。
      */
-    private class Fixtures(clearFailure: Throwable? = null) {
-        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
+    private class Fixtures(clearFailure: Throwable? = null, reloadable: Boolean = false) {
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = !reloadable)
         val presentation = FakeGamePresentationPublisher()
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val useCase = ReturnToRoomUseCase(
