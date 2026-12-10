@@ -5,13 +5,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.parseDebugOptions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.STRESS_MAX_TABLES
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressRampPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestClearResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestStartResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
-import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
@@ -28,13 +29,14 @@ import kotlin.uuid.toKotlinUuid
  * 建立 `/mahjongcraft debug stress` 的壓力測試指令：固定桌數、爬坡、狀態、停止與刪除資料庫。
  *
  * 開始測試的格式為 `/mahjongcraft debug stress fixed <情境> <桌數>` 與 `/mahjongcraft debug stress ramp <情境>`，
- * 後面可接選用的具名選項。選項以「名稱 值」成對出現，順序不限、只寫需要的（見 [StressOption]），
- * 例如 `fixed mahjongcraft:riichi/history_scenario/east 40 history off warmup 30`：
+ * 後面可接選用的 `[名稱=值,...]` 選項，順序不限、只寫需要的（見 [StressRunOptionSyntax]），
+ * 例如 `fixed mahjongcraft:riichi/history_scenario/east 40 [history=off,warmup=30]`：
  *
- * - `pace realtime|fast`
- * - `history write|encode|off`
- * - `max_mspt <毫秒>`：判定卡頓的單次 tick 實際間隔。卡頓只記錄開始時的桌數，不會停止測試。
- * - `warmup <秒>`：0 表示不暖機。
+ * - `pace=realtime|fast`
+ * - `history=write|encode|off`
+ * - `max_mspt=<毫秒>`：判定卡頓的單次 tick 實際間隔。卡頓只記錄開始時的桌數，不會停止測試。
+ * - `warmup=<秒>`：0 表示不暖機。
+ * - `seed=<整數>`：基準種子。
  *
  * 沒有寫的選項使用 [StressRunOptions.DEFAULT]。
  *
@@ -52,26 +54,19 @@ class DebugStressCommand(
     private val dispatchers: CoroutineDispatchers,
 ) {
     /**
-     * 驗證選項並排程啟動工作。啟動結果由工作稍後回覆。
+     * 排程啟動工作。啟動結果由工作稍後回覆。
      *
      * @param context 指令來源與情境引數。
      * @param mode 固定桌數或逐級增加桌數的安排。
-     * @param optionsText 尚未解析的具名選項文字。
-     * @return 選項有誤時為失敗碼；其餘為指令已接受，工作交由協程處理，不代表測試已啟動。
+     * @param options 已解析的測試設定。
+     * @return 指令已接受，工作交由協程處理，不代表測試已啟動。
      */
     private fun start(
         context: CommandContext<CommandSourceStack>,
         mode: StressTestMode,
-        optionsText: String,
+        options: StressRunOptions,
     ): Int {
         val source = context.source
-        val options = when (val parsed = parseStressRunOptions(optionsText)) {
-            is StressOptionsParseResult.Parsed -> parsed.options
-            is StressOptionsParseResult.Invalid -> {
-                source.sendFailure(stressOptionErrorMessage(parsed.error))
-                return FAILURE
-            }
-        }
         val scenarioId = ResourceLocationArgument.getId(context, SCENARIO_ARGUMENT).toString()
         scope.launch(dispatchers.main) {
             val result = controller.start(source.server, scenarioId, mode, options, source.player?.uuid?.toKotlinUuid())
@@ -182,16 +177,13 @@ class DebugStressCommand(
             node: T,
             mode: (CommandContext<CommandSourceStack>) -> StressTestMode,
         ): T = node
-            .executes { context -> commands.execute(context.source) { it.stress.start(context, mode(context), optionsText = "") } }
+            .executes { context -> commands.execute(context.source) { it.stress.start(context, mode(context), StressRunOptions.DEFAULT) } }
             .then(
-                argument(OPTIONS_ARGUMENT, StringArgumentType.greedyString())
-                    .suggests { _, builder ->
-                        val (offset, candidates) = stressOptionSuggestions(builder.remaining)
-                        SharedSuggestionProvider.suggest(candidates, builder.createOffset(builder.start + offset))
-                    }
-                    .executes { context ->
-                        commands.execute(context.source) { it.stress.start(context, mode(context), StringArgumentType.getString(context, OPTIONS_ARGUMENT)) }
-                    },
+                debugOptionsArgument(OPTIONS_ARGUMENT, StressRunOptionSyntax.SYNTAX).executes { context ->
+                    // 選項有誤時在這裡丟出指令錯誤，不進入存檔的處理物件。
+                    val options = StressRunOptionSyntax.options(context.parseDebugOptions(OPTIONS_ARGUMENT, StressRunOptionSyntax.SYNTAX))
+                    commands.execute(context.source) { it.stress.start(context, mode(context), options) }
+                },
             )
 
         /** 壓力測試指令群組名稱。 */
@@ -218,7 +210,7 @@ class DebugStressCommand(
         /** 固定桌數的引數名稱。 */
         const val TABLES_ARGUMENT = "tables"
 
-        /** 具名選項文字的引數名稱。 */
+        /** `[名稱=值,...]` 選項的引數名稱。 */
         const val OPTIONS_ARGUMENT = "options"
 
         /** 指令已成功處理或排程的回傳值。 */

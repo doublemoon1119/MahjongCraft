@@ -14,27 +14,6 @@ object StressDebugKeys {
     /** 對局情境不存在。 */
     const val INVALID_SCENARIO: String = "mahjongcraft.debug.stress.invalid_scenario"
 
-    /** 推進節奏不存在。 */
-    const val INVALID_PACE: String = "mahjongcraft.debug.stress.invalid_pace"
-
-    /** 歷史處理方式不存在。 */
-    const val INVALID_HISTORY_MODE: String = "mahjongcraft.debug.stress.invalid_history_mode"
-
-    /** 不認得的選項，參數為寫錯的名稱與可用的選項。 */
-    const val UNKNOWN_OPTION: String = "mahjongcraft.debug.stress.unknown_option"
-
-    /** 選項缺少值，參數為選項名稱。 */
-    const val MISSING_OPTION_VALUE: String = "mahjongcraft.debug.stress.missing_option_value"
-
-    /** 選項重複，參數為選項名稱。 */
-    const val DUPLICATE_OPTION: String = "mahjongcraft.debug.stress.duplicate_option"
-
-    /** 種子選項不是整數，參數為選項名稱。 */
-    const val INVALID_SEED: String = "mahjongcraft.debug.stress.invalid_seed"
-
-    /** 數值選項超出範圍，參數為選項名稱、最小值與最大值。 */
-    const val INVALID_OPTION_NUMBER: String = "mahjongcraft.debug.stress.invalid_option_number"
-
     /** 壓力測試資料庫無法開啟。 */
     const val STORAGE_UNAVAILABLE: String = "mahjongcraft.debug.stress.storage_unavailable"
 

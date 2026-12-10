@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.DebugOptionKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
@@ -12,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebratio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import net.minecraft.SharedConstants
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
@@ -25,6 +27,7 @@ import net.minecraft.world.phys.Vec3
 import sun.misc.Unsafe
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** 驗證根層的 debug 指令樹在沒有開啟存檔時的執行與補全。 */
@@ -69,13 +72,64 @@ class DebugCommandTreeTest {
     @Test
     fun `fixed catalogues complete without a world and world state does not`() {
         val scenarioIds = suggestions("mahjongcraft debug scenario load ")
-        val meldCounts = suggestions("mahjongcraft debug exhaustive_draw_settlement riichi melds ")
+        val meldCounts = suggestions("mahjongcraft debug exhaustive_draw_settlement riichi [melds=")
         val options = suggestions("mahjongcraft debug rule_decision submit choice ")
 
         assertEquals(scenarios.getAll().map { it.id }.toSet(), scenarioIds.toSet())
         assertTrue(meldCounts.isNotEmpty())
         assertEquals(emptyList(), options)
     }
+
+    /** `[key=value,...]` 選項無誤時照常進入存檔檢查；有誤時以指令錯誤指出選項文字中的位置。 */
+    @Test
+    fun `debug options are checked before the world and errors point into the options`() {
+        val preview = "mahjongcraft debug exhaustive_draw_settlement riichi "
+        val stress = "mahjongcraft debug stress fixed mahjongcraft:test 1 "
+
+        val ramp = "mahjongcraft debug stress ramp mahjongcraft:test"
+        val validCommands = listOf(
+            preview.trimEnd(),
+            "$preview[]",
+            "${preview}kyuushu",
+            "$preview[tenpai=2,players=3,melds=1,score=100001]",
+            stress.trimEnd(),
+            "$stress[history=off]",
+            ramp,
+            "$ramp [pace=fast,seed=-1]",
+        )
+        val valid = validCommands.map { dispatcher.execute(it, source) }
+        val tooManyTenpai = assertFailsWith<CommandSyntaxException> { dispatcher.execute("$preview[tenpai=3,players=2]", source) }
+        val badMelds = assertFailsWith<CommandSyntaxException> { dispatcher.execute("$preview[melds=9]", source) }
+        val badWarmup = assertFailsWith<CommandSyntaxException> { dispatcher.execute("$stress[warmup=601]", source) }
+
+        assertEquals(List(validCommands.size) { 0 }, valid)
+        assertEquals(List(validCommands.size) { MinecraftMessageKeys.WORLD_NOT_READY }, messages.flatMap(::translationKeys))
+        assertEquals(preview.length + "[tenpai=".length, tooManyTenpai.cursor)
+        assertEquals(DebugOptionKeys.NOT_MORE_THAN, (tooManyTenpai.rawMessage as Component).let(::translationKeys).single())
+        assertEquals(preview.length + "[melds=".length, badMelds.cursor)
+        assertEquals(DebugOptionKeys.INVALID_VALUE, (badMelds.rawMessage as Component).let(::translationKeys).single())
+        assertEquals(stress.length + "[warmup=".length, badWarmup.cursor)
+    }
+
+    /** 套用選項補全後，輸入的文字保留，候選接在正確的位置；與已輸入文字相同的候選由 Brigadier 省略。 */
+    @Test
+    fun `applying option suggestions keeps the typed text`() {
+        val stress = "mahjongcraft debug stress fixed mahjongcraft:test 1 "
+
+        assertEquals(listOf("$stress[history="), applied("$stress[hi"))
+        assertEquals(listOf("$stress[history=encode"), applied("$stress[history=en"))
+        assertEquals(listOf("$stress[history=off,", "$stress[history=off]"), applied("$stress[history=off"), "Brigadier drops the value that is already typed.")
+        assertEquals(listOf("$stress[history=off ,", "$stress[history=off ]"), applied("$stress[history=off "))
+        assertEquals(listOf("$stress["), applied(stress))
+    }
+
+    /**
+     * 補全指令並套用每個候選。
+     *
+     * @param input 輸入到游標為止的指令。
+     * @return 套用各候選後的指令。
+     */
+    private fun applied(input: String): List<String> = dispatcher.getCompletionSuggestions(dispatcher.parse(input, source)).join().list.map { it.apply(input) }
 
     /**
      * 補全指令。

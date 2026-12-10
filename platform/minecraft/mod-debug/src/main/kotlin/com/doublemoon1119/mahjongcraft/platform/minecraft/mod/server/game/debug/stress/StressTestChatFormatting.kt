@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDeb
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressOption
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressOptionError
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressStepStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressStopReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
@@ -257,45 +255,6 @@ private fun warmupText(report: StressTestReport): Component = when {
 }
 
 /**
- * 選項解析錯誤的回覆。
- *
- * @param error 選項解析錯誤。
- * @return 帶模組前綴的紅色錯誤回覆。
- */
-internal fun stressOptionErrorMessage(error: StressOptionError): MutableComponent = prefixedConfigMessage(
-    message = when (error) {
-        is StressOptionError.UnknownOption -> Component.translatableWithFallback(
-            StressDebugKeys.UNKNOWN_OPTION,
-            "Unknown stress test option: %s; use %s",
-            error.token,
-            StressOption.entries.joinToString(", ") { it.commandName },
-        )
-        is StressOptionError.MissingValue -> Component.translatableWithFallback(StressDebugKeys.MISSING_OPTION_VALUE, "Stress test option %s needs a value", error.option.commandName)
-        is StressOptionError.DuplicateOption -> Component.translatableWithFallback(StressDebugKeys.DUPLICATE_OPTION, "Stress test option %s is given more than once", error.option.commandName)
-        is StressOptionError.InvalidValue -> when (error.option) {
-            StressOption.PACE -> stressText(StressDebugKeys.INVALID_PACE)
-            StressOption.HISTORY -> stressText(StressDebugKeys.INVALID_HISTORY_MODE)
-            StressOption.MAX_MSPT, StressOption.WARMUP -> {
-                val range = requireNotNull(error.option.range)
-                Component.translatableWithFallback(
-                    StressDebugKeys.INVALID_OPTION_NUMBER,
-                    "Stress test option %s must be a whole number from %s to %s",
-                    error.option.commandName,
-                    range.first,
-                    range.last,
-                )
-            }
-            StressOption.SEED -> Component.translatableWithFallback(
-                StressDebugKeys.INVALID_SEED,
-                "Stress test option %s must be a whole number",
-                error.option.commandName,
-            )
-        }
-    },
-    color = ChatFormatting.RED,
-)
-
-/**
  * 推進節奏的翻譯鍵。
  *
  * @param pace 測試採用的推進節奏。
@@ -424,8 +383,6 @@ private val STRESS_FALLBACKS: Map<String, String> = mapOf(
     StressDebugKeys.INTEGRATED_SERVER_HINT to "This is a single-player integrated server; the client shares its resources, so treat the numbers as rough. Use a dedicated server to measure capacity.",
     StressDebugKeys.BUSY to "A stress test is already running",
     StressDebugKeys.INVALID_SCENARIO to "Invalid stress test scenario",
-    StressDebugKeys.INVALID_PACE to "Invalid stress test pace; use realtime or fast",
-    StressDebugKeys.INVALID_HISTORY_MODE to "Invalid stress test history mode; use write, encode or off",
     StressDebugKeys.STORAGE_UNAVAILABLE to "The stress test database could not be opened",
     StressDebugKeys.NOT_RUNNING to "There is no running stress test",
     StressDebugKeys.NO_REPORT to "There is no stress test report yet",

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress
 
 /**
- * 指令中的具名選項。以「名稱 值」成對出現，順序不限、每個最多一次。
+ * 壓力測試指令中的具名選項，寫成 `[名稱=值,...]`，順序不限、每個最多一次。
  *
  * @property commandName 指令中使用的名稱。
  * @property range 數值選項接受的範圍。非數值選項為 null。
