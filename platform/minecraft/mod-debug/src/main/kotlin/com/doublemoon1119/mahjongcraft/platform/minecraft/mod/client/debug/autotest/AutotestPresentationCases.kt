@@ -248,18 +248,20 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
     if (!check("[$name] The table has a state delivery source", source != null) || source == null) return false
     val expectedSerial = expected.tableState.roundSerial + if (advance == AutotestRoundAdvance.ROUND_SERIAL) 1 else 0
     val expectedGeneration = expected.openingGeneration + if (advance == AutotestRoundAdvance.OPENING_GENERATION) 1 else 0
-    val written = services.authoritativeStore.update { state ->
-        val game = state.games[tableId]
-        if (game != expected) return@update AuthoritativeStateUpdate(state, null)
-        val advanced = game.copy(
-            tableState = game.tableState.copy(roundSerial = expectedSerial),
-            openingGeneration = expectedGeneration,
-            pendingTransition = null,
-            pendingRuleDecision = null,
-            roundCompletion = null,
-            ruleDecisionWin = null,
-        )
-        AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to advanced)), advanced)
+    val written = services.authoritativeStore.writeVenue(tableId) { proof ->
+        services.authoritativeStore.update(held = proof) { state ->
+            val game = state.games[tableId]
+            if (game != expected) return@update AuthoritativeStateUpdate(state, null)
+            val advanced = game.copy(
+                tableState = game.tableState.copy(roundSerial = expectedSerial),
+                openingGeneration = expectedGeneration,
+                pendingTransition = null,
+                pendingRuleDecision = null,
+                roundCompletion = null,
+                ruleDecisionWin = null,
+            )
+            AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to advanced)), advanced)
+        }
     }
     if (!check("[$name] The round identity advances on the same match", written != null)) return false
     val after = services.gameRepository.getGame(tableId)
