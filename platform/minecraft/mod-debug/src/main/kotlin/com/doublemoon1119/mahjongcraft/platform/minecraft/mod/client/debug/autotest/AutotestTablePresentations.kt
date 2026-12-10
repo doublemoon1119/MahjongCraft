@@ -1,5 +1,8 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MatchSettlementPresentationEntity
@@ -7,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationShowcaseEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.level.Level
@@ -34,14 +39,6 @@ internal class SavedTablePresentation(val create: (Level) -> TablePresentationEn
         const val PRESENTATION_KEY_NBT = "TablePresentationKey"
     }
 }
-
-/**
- * 等待實體移除的結果。
- *
- * @property removed 是否已在伺服器與客戶端移除。
- * @property everConfirmed 客戶端是否曾把其中任一個當成已確認的。
- */
-internal data class TablePresentationRemoval(val removed: Boolean, val everConfirmed: Boolean)
 
 /**
  * 存下一次性桌上表演實體目前的資料。在伺服器執行緒呼叫。
@@ -99,39 +96,79 @@ private fun reloadTablePresentationEntities(server: MinecraftServer, saved: List
 internal fun AutotestContext.clientTablePresentation(id: UUID): TablePresentationEntity? = client.level?.entitiesForRendering()?.firstOrNull { it.uuid == id } as? TablePresentationEntity
 
 /**
- * 等到實體在伺服器與客戶端都已移除，期間每次檢查都記下客戶端是否曾把其中任一個當成已確認的。
+ * 等到實體在伺服器移除，再等一次同步界線，然後等客戶端也移除。回傳 true 時，伺服器在移除之前送出的封包客戶端都已處理。
  *
  * @param ids 實體識別碼。
- * @return 是否已移除，以及客戶端是否曾確認。
+ * @return 是否已移除。
  */
-internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: List<UUID>): TablePresentationRemoval {
-    var everConfirmed = false
-    val removed = waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) {
-        everConfirmed = everConfirmed || ids.any { id -> clientTablePresentation(id)?.displayConfirmed == true }
-        onServer { server -> ids.none { id -> server.overworld().getEntity(id) != null } } &&
+internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: List<UUID>): Boolean {
+    val serverRemoved = waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) { onServer { server -> ids.none { id -> server.overworld().getEntity(id) != null } } }
+    return serverRemoved &&
+        awaitSyncBoundary() &&
+        waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) {
             ids.none { id -> client.level?.entitiesForRendering()?.any { it.uuid == id } == true }
-    }
-    return TablePresentationRemoval(removed = removed, everConfirmed = everConfirmed)
+        }
 }
 
 /**
  * 以存檔資料重新載入，加入世界後在同一個伺服器工作內立刻執行第一次 tick，檢查伺服器在第一次 tick 就移除它們，
  * 而且客戶端從未把它們當成已確認的。
  *
+ * - 「從未確認」以重新載入之前就開始的 [AutotestDisplayConfirmations] 判斷，等到移除之後才結束紀錄。
+ * - 對照：同一份紀錄期間，以一張合成展示桌仍有效的識別碼擺一個很久以後才播放的聲音時間線，紀錄要記到它被確認；之後結束那張
+ *   展示桌，它就移除。
+ *
  * @param saved 存檔資料。
  * @param which 說明是哪一種，用於檢查名稱。
  */
 internal suspend fun AutotestContext.checkReloadedTablePresentationsNeverShown(saved: List<SavedTablePresentation>, which: String) {
-    val (ids, removedOnFirstTick) = onServer { server ->
-        val entities = reloadTablePresentationEntities(server, saved)
-        entities.forEach(TablePresentationEntity::tick)
-        entities.map(TablePresentationEntity::getUUID) to entities.all(TablePresentationEntity::isRemoved)
+    AutotestDisplayConfirmations.observe { confirmations ->
+        checkConfirmationControl(confirmations, which)
+        val (ids, removedOnFirstTick) = onServer { server ->
+            val entities = reloadTablePresentationEntities(server, saved)
+            entities.forEach(TablePresentationEntity::tick)
+            entities.map(TablePresentationEntity::getUUID) to entities.all(TablePresentationEntity::isRemoved)
+        }
+        check("Reloaded table presentations $which are removed on their first tick", removedOnFirstTick)
+        check("Reloaded table presentations $which are removed", waitUntilTablePresentationsRemoved(ids))
+        check("The client never shows reloaded table presentations $which", !confirmations.anyConfirmed(ids))
     }
-    check("Reloaded table presentations $which are removed on their first tick", removedOnFirstTick)
-    val result = waitUntilTablePresentationsRemoved(ids)
-    check("Reloaded table presentations $which are removed", result.removed)
-    check("The client never shows reloaded table presentations $which", !result.everConfirmed)
 }
+
+/**
+ * 確認紀錄的對照：擺一個應該顯示的聲音時間線，紀錄記到它被確認後結束它的展示桌並等它移除。
+ *
+ * @param confirmations 客戶端確認紀錄。
+ * @param which 說明是哪一種，用於檢查名稱。
+ */
+private suspend fun AutotestContext.checkConfirmationControl(confirmations: AutotestDisplayConfirmations, which: String) {
+    val active = AutotestWorldServices.services().activeTablePresentations
+    val previewTable = Uuid.random()
+    val control = onServer { server ->
+        val level = server.overworld()
+        val position = server.playerList.players.first().position()
+        val entity = MahjongSoundTimelineEntity(world = level).apply {
+            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            configure(tableId = previewTable, soundId = CONTROL_SOUND_ID, volume = 0f, pitch = 1f, playAtGameTime = level.gameTime + CONTROL_PLAY_TICKS)
+            bindPresentation(active.previewKey(previewTable))
+        }
+        check(level.addFreshEntity(entity)) { "The control sound timeline was not added" }
+        entity.uuid
+    }
+    try {
+        val recorded = waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) { confirmations.allConfirmed(listOf(control)) }
+        check("The client confirmation record has a shown control before reloading table presentations $which", recorded)
+    } finally {
+        withContext(NonCancellable) { onServer { _ -> active.endPreview(previewTable) } }
+    }
+    check("The control sound timeline is removed once its preview ends", waitUntilTablePresentationsRemoved(listOf(control)))
+}
+
+/** 對照聲音時間線播放前的刻數，遠在它被移除之後。 */
+private const val CONTROL_PLAY_TICKS = 20L * 60L
+
+/** 對照聲音時間線的聲音；它在播放前就移除，音量也是 0。 */
+private const val CONTROL_SOUND_ID = "mahjongcraft:voice.taiwan.chi"
 
 /** 等伺服器處理與客戶端收到一次性桌上表演變化的最長時間。 */
 private val TABLE_PRESENTATION_SYNC_TIMEOUT = 10.seconds

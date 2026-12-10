@@ -10,10 +10,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
@@ -33,6 +36,8 @@ import kotlin.uuid.toKotlinUuid
  * - 新場的座位工作（開局的第一個項目）停在等待點時，新開局還沒重設桌子：桌子仍呈現舊場，整桌忙碌。
  * - 只放行舊場的工作，它略過，不破壞等待中的新開局。
  * - 放行新場後，牌牆結果是沒有實體牌牆；桌子已改記新場，舊場延長的期限都已清除。新場照常開局到可以操作。
+ * - 新場發牌生成第一張牌之前，在那張牌的 UUID 上放一張屬於舊場的牌：放置當下它確實在世界中，之後被這次生成移除，同一個
+ *   UUID 是屬於新場、牌 ID 相同而且看得見的牌。
  * - 新場開局後，本人手牌的排列取自屬於新場的時間軸，與實際牌位都符合快照，見 [checkHandOrderAtRest]。
  * - 結束前中止新場，還原房間原本的設定再開一場，確認照常開局。
  * - 本機玩家每一場都坐回被中止那一場的起家座位。
@@ -52,10 +57,12 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         var original: GameConfig? = null
         val gate = AutotestWorldServices.debug().presentationGate
         gate.close(tableId)
+        val dealOccupant = AutotestWorldServices.debug().dealOccupant
         val switched = try {
             context.switchMatch(tableId, gate) { original = it }
         } finally {
             gate.open(tableId)
+            withContext(NonCancellable) { context.onServer { _ -> dealOccupant.disarm() } }
         }
         if (switched) context.restartWithOriginalSettings(tableId, checkNotNull(original))
         context.restoreTable(tableId, original)
@@ -117,6 +124,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         waitTicks(SETTLE_TICKS)
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "after the old presentation resumes")) return false
 
+        AutotestWorldServices.debug().dealOccupant.arm(tableId = tableId, matchId = newMatchId, occupantMatchId = old.matchId)
         gate.open(tableId)
         val wallSettled = waitUntil(READY_TIMEOUT) { openingWall(tableId, newMatchId) != OpeningWallState.Pending }
         val wall = openingWall(tableId, newMatchId)
@@ -124,10 +132,33 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!checkTableResetFor(tableId, newMatchId, stretchedUntil)) return false
 
         if (!check("The new match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
+        if (!checkDealOccupantReplaced(newMatchId)) return false
         if (checkHandOrderAtRest("in the new match", requireTimeline = true) == null) return false
         if (!checkSeat(tableId, seat)) return false
         val presented = onServer { server -> tableState(server, tableId)?.presentedMatchId }
         return check("The table presents the new match after its opening", presented == newMatchId, "presented $presented")
+    }
+
+    /**
+     * 新場發牌前放在一張牌 UUID 上的舊場牌被移除，同一個 UUID 換成新場看得見的那張牌。
+     *
+     * @param newMatchId 新場次。
+     * @return 檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkDealOccupantReplaced(newMatchId: Uuid): Boolean {
+        val placed = AutotestWorldServices.debug().dealOccupant.placed
+        if (!check("An old-match tile occupies a dealt tile's UUID before it spawns", placed?.inWorld == true, "placed $placed")) return false
+        val occupant = checkNotNull(placed).occupant
+        val result = onServer { server ->
+            val tile = server.overworld().getEntity(occupant.uuid) as? MahjongTileEntity
+            listOf(
+                occupant.isRemoved,
+                tile !== occupant && tile?.managedMatchId == newMatchId,
+                tile?.logicalTileId == placed.tileId,
+                tile?.isInvisible == false,
+            )
+        }
+        return check("The dealt tile replaces the old-match tile with the same UUID", result.all { it }, "removed, new match, tile id, visible: $result")
     }
 
     /**

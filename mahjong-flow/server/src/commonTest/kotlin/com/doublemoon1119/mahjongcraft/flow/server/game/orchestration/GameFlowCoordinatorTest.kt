@@ -456,6 +456,7 @@ class GameFlowCoordinatorTest {
         val roundConclusionClaims = RoundConclusionClaims()
         val coordinator = GameFlowCoordinator(
             claims = roundConclusionClaims,
+            returnToRoomHold = ReturnToRoomHold.NONE,
             failurePolicy = failurePolicy,
             gameActionRouter = router,
             gameRepository = gameRepo,

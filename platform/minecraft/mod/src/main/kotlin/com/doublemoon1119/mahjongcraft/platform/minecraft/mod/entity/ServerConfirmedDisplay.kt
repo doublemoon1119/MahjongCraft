@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientDisplayConfirmationObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import net.minecraft.world.entity.Entity
+import org.koin.core.context.GlobalContext
 
 /**
  * 只在伺服器確認仍有效後才顯示的實體：遊戲管理的骰子、點數面板與一次性的桌上表演。
@@ -34,5 +37,16 @@ internal object ServerConfirmedDisplay {
      */
     fun installTrackingReset(events: ServerEvents) {
         events.onEntityUnload { entity, _ -> (entity as? ServerConfirmedDisplayEntity)?.resetDisplayConfirmation() }
+    }
+
+    /**
+     * 客戶端套用確認狀態後通知登記的 [ClientDisplayConfirmationObservers]。伺服器端與沒有登記時什麼都不做。
+     *
+     * @param entity 套用同步資料的實體。
+     * @param confirmed 套用後是否已確認。
+     */
+    fun confirmationSynced(entity: Entity, confirmed: Boolean) {
+        if (!entity.level().isClientSide) return
+        GlobalContext.getOrNull()?.getOrNull<ClientDisplayConfirmationObservers>()?.confirmationApplied(entity.uuid, confirmed)
     }
 }

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
@@ -46,11 +47,13 @@ import kotlin.uuid.Uuid
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property probes 開發工具觀察贏家手牌理牌的探針。
+ * @property dealProbes 開發工具觀察開局發牌的探針。
  */
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
     private val server: MinecraftServer,
     private val probes: WinPresentationProbes,
+    private val dealProbes: InitialDealProbes,
 ) : MahjongPlayerAreaPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
@@ -307,8 +310,10 @@ class EntityMahjongPlayerAreaPresenter(
                     } else {
                         ManagedTileEntityIds.find(world, presentation.matchId, tileId)
                             ?.takeIf { it.managedTableId == presentation.tableId }
-                            ?: spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
-                                .also { if (it == null) missingTileCount++ }
+                            ?: run {
+                                dealProbes.beforeTileSpawn(world, presentation.tableId, presentation.matchId, tileId, placement)
+                                spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
+                            }.also { if (it == null) missingTileCount++ }
                     } ?: return@forEachIndexed
                     val postFlipOrderIndex = postFlipOrderIndexBySeat.getValue(seatIndex).getValue(tileId)
                     val postFlipPlacement = MahjongTileTableLayout.handPlacement(

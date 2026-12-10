@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFollowUp
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
@@ -36,6 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReturnToRoomHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
@@ -345,6 +349,9 @@ val modServerModule = module {
         scoped<TablePresentationHolds>()
         scoped<WinCelebrationRequestAdjusters>()
         scoped<WinPresentationProbes>()
+        scoped<InitialDealProbes>()
+        scoped<RemovedMatchClearListeners>()
+        scoped<ReturnToRoomHolds>() bind ReturnToRoomHold::class
         scoped<TablePresentationSettlementListeners>()
 
         scoped<HistoryCommand>()

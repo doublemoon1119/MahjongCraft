@@ -33,7 +33,8 @@ import kotlin.uuid.Uuid
  * - 所在區塊被追蹤但沒有 tick 的表演，識別碼結束時也移除，見 [checkUntickedPresentationRetired]。
  * - 桌子經延遲確認已消失時，桌子的識別碼無效，到了播放時間的舊聲音也不播放，見 [checkMissingTable]。
  * - 加入佇列後停下的工作在桌子清除暫時呈現後放行，不生成一次性表演；之後的工作照常生成，見 [checkHeldWorkAfterClear]。
- * - 中止對局回到房間後，以及房間再清一次桌時，結束那一場的識別碼無效，見 [checkHeldWorkAfterClear]。
+ * - 中止對局回到房間後，結束那一場的識別碼無效，見 [checkHeldWorkAfterClear]。
+ * - 對局自然打完回到房間時，正式的回房清除收掉那一場，見 [checkNaturalReturnClear]。
  * - 不播放的檢查都在之後擺的對照聲音到達客戶端之後才判斷：伺服器依序送出聲音，對照到了表示之前的聲音若有播放也已到達。
  * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間。
  */
@@ -50,6 +51,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             context.checkUntickedPresentationRetired()
             context.checkMissingTable(tableId)
             context.checkHeldWorkAfterClear(tableId)
+            context.checkNaturalReturnClear(tableId)
         } finally {
             withContext(NonCancellable) {
                 val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the table presentation step")
@@ -145,31 +147,31 @@ internal object AutotestTablePresentationStep : AutotestStep {
         if (!check("The client has the spawned sound timelines confirmed", shown)) return
         val firstPairing = ids.values.associateWith { id -> checkNotNull(clientTablePresentation(id)) }
 
-        // 區塊設為隱藏後，下一個 tick 會把其中的實體存回區塊並移除，所以停止追蹤與恢復要在同一個伺服器工作內完成。
-        val retracked = onServer { server ->
-            val manager = entitySectionManager(server.overworld())
-            manager.updateChunkStatus(chunk, Visibility.HIDDEN)
-            active.endPreview(staleTable)
-            manager.updateChunkStatus(chunk, Visibility.TICKING)
-            spawned.values.none(Entity::isRemoved) to spawned.values.none { it.displayConfirmed }
-        }
-        check("Re-tracked sound timelines stay the same instances", retracked.first)
-        check("Stopping tracking resets their confirmation", retracked.second)
+        // 第一次配對的確認都套用之後才開始重新配對的紀錄；仍有效的那一個是它的對照。
+        if (!check("The first pairing is fully applied before re-tracking", awaitSyncBoundary())) return
+        AutotestDisplayConfirmations.observe { retrack ->
+            // 區塊設為隱藏後，下一個 tick 會把其中的實體存回區塊並移除，所以停止追蹤與恢復要在同一個伺服器工作內完成。
+            val retracked = onServer { server ->
+                val manager = entitySectionManager(server.overworld())
+                manager.updateChunkStatus(chunk, Visibility.HIDDEN)
+                active.endPreview(staleTable)
+                manager.updateChunkStatus(chunk, Visibility.TICKING)
+                spawned.values.none(Entity::isRemoved) to spawned.values.none { it.displayConfirmed }
+            }
+            check("Re-tracked sound timelines stay the same instances", retracked.first)
+            check("Stopping tracking resets their confirmation", retracked.second)
 
-        val stale = checkNotNull(ids[staleTable])
-        var staleConfirmed = false
-        val staleRemoved = waitUntil(SYNC_TIMEOUT) {
-            staleConfirmed = staleConfirmed || clientTablePresentation(stale)?.takeIf { it !== firstPairing[stale] }?.displayConfirmed == true
-            onServer { _ -> checkNotNull(spawned[staleTable]).isRemoved } && clientTablePresentation(stale) == null
-        }
-        check("A re-tracked sound timeline of an invalidated key is removed", staleRemoved)
-        check("The client never shows a re-tracked sound timeline of an invalidated key", !staleConfirmed)
+            val stale = checkNotNull(ids[staleTable])
+            check("A re-tracked sound timeline of an invalidated key is removed", waitUntilTablePresentationsRemoved(listOf(stale)))
+            check("The client never shows a re-tracked sound timeline of an invalidated key", !retrack.anyConfirmed(listOf(stale)))
 
-        val live = checkNotNull(ids[liveTable])
-        val reconfirmed = waitUntil(SYNC_TIMEOUT) { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
-        check("A re-tracked sound timeline of an active key is confirmed again", reconfirmed)
-        onServer { _ -> active.endPreview(liveTable) }
-        check("It is removed once its key is invalidated", waitUntilTablePresentationsRemoved(listOf(live)).removed)
+            val live = checkNotNull(ids[liveTable])
+            val reconfirmed = waitUntil(SYNC_TIMEOUT) { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
+            check("A re-tracked sound timeline of an active key is confirmed again", reconfirmed)
+            check("The re-tracking confirmation record has the active key's sound timeline", retrack.allConfirmed(listOf(live)))
+            onServer { _ -> active.endPreview(liveTable) }
+            check("It is removed once its key is invalidated", waitUntilTablePresentationsRemoved(listOf(live)))
+        }
     }
 
     /**
@@ -342,39 +344,74 @@ internal object AutotestTablePresentationStep : AutotestStep {
 
         val saved = onServer { server -> winSettlements(server, tableId).map(::saveTablePresentation) }
         if (!check("The win settlement is on the server", saved.isNotEmpty())) return
-        val matchKey = checkNotNull(onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) })
-        val endedMatchId = checkNotNull(onServer { _ -> AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]?.matchId })
         if (!check("The table returns to its room", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest aborts during the win settlement"))) return
         check("The win settlement is removed with the match", waitUntil(SYNC_TIMEOUT) { onServer { server -> winSettlements(server, tableId).isEmpty() } })
         checkReloadedTablePresentationsNeverShown(saved, "of an aborted match")
-        checkRoomClear(tableId, endedMatchId, matchKey)
     }
 
     /**
-     * 回到房間後，結束那一場的識別碼無效：房間沒有目前的場次，也沒有識別碼。以那一場的識別碼存下一個很久以後才播放的
-     * 聲音時間線，再次清除結束的那一場（對局移除後的同一個入口）後重新載入，移除，客戶端從未把它當成已確認的。
+     * 對局自然打完回到房間時，正式的回房清除收掉那一場：
      *
-     * @param tableId 牌桌識別碼。牌桌是房間。
-     * @param matchId 結束的那一場。
-     * @param key 結束那一場的識別碼。
+     * - 把房間改成一局戰，開一場自動打到終局，在回到房間之前停住：記下那一場的牌、點棒與桌面物件、桌中央的局況顯示（客戶端也在追蹤），以及那一場的
+     *   表演識別碼，並以它存下一個很久以後才播放的聲音時間線。
+     * - 放行後房間恢復，那一場確實執行了正式清除，牌桌收乾淨（見 [checkTableCleared]）。
+     * - 存下的聲音時間線重新載入後移除，客戶端從未把它當成已確認的。
+     * - 收尾時（包括檢查失敗而提早結束時）放行、讓牌桌回到房間，並還原房間原本的設定。
+     *
+     * @param tableId 牌桌識別碼。
      */
-    private suspend fun AutotestContext.checkRoomClear(tableId: Uuid, matchId: Uuid, key: Uuid) {
+    private suspend fun AutotestContext.checkNaturalReturnClear(tableId: Uuid) {
+        val name = "natural return"
+        if (!check("[$name] The table is a room first", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for a natural return"))) return
         val services = AutotestWorldServices.services()
-        check("A room has no current presentation key", onServer { _ -> services.activeTablePresentations.current(tableId) } == null)
-        val saved = onServer { server ->
-            val level = server.overworld()
-            val position = server.playerList.players.first().position()
-            val template = MahjongSoundTimelineEntity(world = level).apply {
-                moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
-                configure(tableId = tableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
-                bindPresentation(key)
+        val original = services.roomRepository.getRoom(tableId)?.gameConfig
+        if (!check("[$name] The room has settings", original != null)) return
+        val returnGate = AutotestWorldServices.debug().returnGate
+        returnGate.arm(tableId)
+        try {
+            val started = startAutomaticOneHandMatch(tableId, checkNotNull(original)) ?: return
+            val held = waitUntil(NATURAL_MATCH_TIMEOUT) { returnGate.heldMatch(tableId) == started.matchId }
+            if (!check("[$name] The match ends and waits before returning to the room", held, "held ${returnGate.heldMatch(tableId)}")) return
+            val key = onServer { _ -> services.activeTablePresentations.current(tableId) }
+            if (!check("[$name] The ended match has a presentation key", key != null)) return
+            val saved = onServer { server -> soundTimelineBoundTo(server, tableId, checkNotNull(key)) }
+            val recorded = recordTableContent(name, tableId, started.matchId) ?: return
+            check("[$name] The match has table objects before the room return", recorded.props.isNotEmpty())
+            returnGate.release(tableId)
+            if (!check("[$name] The table returns to its room", waitUntil(SYNC_TIMEOUT) { services.roomRepository.getRoom(tableId) != null })) return
+            // 回房提交之後才排入正式清除，先等到它對這一場執行過。
+            val clears = AutotestWorldServices.debug().removedMatchClears
+            if (!check("[$name] The ended match's resources are cleared", waitUntil(SYNC_TIMEOUT) { onServer { _ -> clears.wasCleared(tableId, started.matchId) } })) return
+            if (!checkTableCleared(name, tableId, key, recorded)) return
+            checkReloadedTablePresentationsNeverShown(listOf(saved), "of a match that returned to its room")
+        } finally {
+            withContext(NonCancellable) {
+                returnGate.release(tableId)
+                val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the natural return check")
+                if (check("[$name] The table is a room at the end", inRoom) && services.roomRepository.getRoom(tableId)?.gameConfig != original) {
+                    applyRoomSettings(tableId, checkNotNull(original), "[$name] The room uses its original settings")
+                }
             }
-            saveTablePresentation(template)
         }
-        services.gamePresentationPublisher.clearRemovedMatch(tableId, matchId)
-        val invalidated = waitUntil(SYNC_TIMEOUT) { onServer { _ -> !services.activeTablePresentations.isActive(tableId, key) } }
-        check("The ended match's presentation key stays invalid after the room's table is cleared", invalidated)
-        checkReloadedTablePresentationsNeverShown(listOf(saved), "after the room's table was cleared")
+    }
+
+    /**
+     * 存下一個在玩家旁邊、很久以後才播放、帶著 [key] 的聲音時間線。在伺服器執行緒呼叫。
+     *
+     * @param server 伺服器。
+     * @param tableId 牌桌識別碼。
+     * @param key 表演識別碼。
+     * @return 存檔資料。
+     */
+    private fun soundTimelineBoundTo(server: MinecraftServer, tableId: Uuid, key: Uuid): SavedTablePresentation {
+        val level = server.overworld()
+        val position = server.playerList.players.first().position()
+        val template = MahjongSoundTimelineEntity(world = level).apply {
+            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            configure(tableId = tableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
+            bindPresentation(key)
+        }
+        return saveTablePresentation(template)
     }
 
     /**
@@ -435,6 +472,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
 
     /** 重新追蹤檢查的實體離所在區塊靠牌桌那一側邊界的距離。 */
     private const val RETRACK_INSET = 1.5
+
+    /** 自動操作打完一局戰的最長時間。 */
+    private val NATURAL_MATCH_TIMEOUT = 15.minutes
 
     /** 不存在的桌子所在區塊與牌桌區塊的距離，以區塊計，在玩家的載入範圍之外。 */
     private const val MISSING_TABLE_CHUNK_OFFSET = 64

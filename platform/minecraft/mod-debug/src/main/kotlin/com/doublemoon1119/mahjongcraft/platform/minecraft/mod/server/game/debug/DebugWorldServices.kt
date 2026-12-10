@@ -12,8 +12,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDealOccupantProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRemovedMatchClears
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugReturnToRoomGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecorder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinPresentationProbe
@@ -52,6 +55,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property entityLifecycle 臨時 entity 的到期清除。
  * @property presentationGate 讓自動測試暫停與放行指定場地的呈現工作。
  * @property spawnFault 讓自動測試使指定牌桌的實體生成失敗。
+ * @property dealOccupant 讓自動測試在沒有實體牌牆的發牌生成牌之前佔用它的 UUID。
+ * @property returnGate 讓自動測試在對局自然結束、回到房間之前停下。
+ * @property removedMatchClears 讓自動測試確認被移除的對局確實執行了清除。
  * @property winPresentationProbe 讓自動測試在和牌與流局演出步驟注入失敗並讀取觀察結果。
  * @property tableTickRecorder 讓自動測試讀取伺服器每一刻記下的牌桌演出變化。
  * @property gameAbort 讓自動測試中止對局。
@@ -79,6 +85,9 @@ internal class DebugWorldServices(
     val entityLifecycle: DebugPreviewEntityLifecycle,
     val presentationGate: DebugTablePresentationGate,
     val spawnFault: DebugEntitySpawnFault,
+    val dealOccupant: DebugDealOccupantProbe,
+    val returnGate: DebugReturnToRoomGate,
+    val removedMatchClears: DebugRemovedMatchClears,
     val winPresentationProbe: DebugWinPresentationProbe,
     val tableTickRecorder: DebugTableTickRecorder,
     val gameAbort: GameAbortHandler,

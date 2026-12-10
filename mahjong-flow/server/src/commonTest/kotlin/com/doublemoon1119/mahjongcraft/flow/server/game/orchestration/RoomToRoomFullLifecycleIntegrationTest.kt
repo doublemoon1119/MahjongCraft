@@ -134,6 +134,9 @@ class RoomToRoomFullLifecycleIntegrationTest {
             tilePresentationResolver = bundledCoreExtensionRegistries().let { HistoryTilePresentationResolverImpl(it.moduleRegistry, it.componentRegistry) },
         )
         val commits = mutableListOf<AuthoritativeStateSnapshot>()
+
+        /** 回房等待點收到的場地、場次，以及當時場地是否仍是那一場對局而且還沒有房間。 */
+        val returnHolds = mutableListOf<Triple<Uuid, Uuid, Boolean>>()
         val gameRepo = componentValidatedGameRepository(store)
         val roomRepo = RoomRepositoryImpl(store)
         val membershipRepo = PlayerMembershipRepositoryImpl()
@@ -271,6 +274,9 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val roundConclusionClaims = RoundConclusionClaims()
         val coordinator = GameFlowCoordinator(
             claims = roundConclusionClaims,
+            returnToRoomHold = ReturnToRoomHold { venueId, matchId ->
+                returnHolds += Triple(venueId, matchId, store.getGame(venueId)?.matchId == matchId && store.getRoom(venueId) == null)
+            },
             gameActionRouter = router,
             gameRepository = gameRepo,
             roundConclusionFollowUp = RoundConclusionFollowUp(
@@ -571,6 +577,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
         recordMatch?.invoke(fixtures.store.snapshot().historyRecordingState.pendingEvents.filter { it.matchId == firstMatchId })
 
         assertNull(fixtures.store.getGame(gameId), "Game record must be removed once the match ends.")
+        assertEquals(listOf(Triple(roomId, firstMatchId, true)), fixtures.returnHolds, "The return hold runs once, while the venue is still the match.")
         val roomAfterMatch = fixtures.store.getRoom(roomId)
         assertNotNull(roomAfterMatch, "The venue must hold a Room again once the match ends.")
         assertEquals(hostId, roomAfterMatch.hostId, "Original host must be preserved across the round trip.")
@@ -594,6 +601,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
         recordMatch?.invoke(fixtures.store.snapshot().historyRecordingState.pendingEvents.filter { it.matchId == secondMatchId })
 
         assertNull(fixtures.store.getGame(secondGameId), "Second match's game record must also be removed once it ends.")
+        assertEquals(Triple(roomId, secondMatchId, true), fixtures.returnHolds.last(), "The return hold also runs before the second match returns.")
         assertNotNull(fixtures.store.getRoom(roomId), "The venue must hold a Room again after the second match too.")
     }
 

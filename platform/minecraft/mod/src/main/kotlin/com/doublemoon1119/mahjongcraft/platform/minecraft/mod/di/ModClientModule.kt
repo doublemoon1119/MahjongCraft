@@ -66,6 +66,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Latest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientDisplayConfirmationObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -130,6 +131,7 @@ val modClientModule = module {
     single<ClientPlayerProfileResolver>()
 
     single<ClientTileAppearanceResolver>()
+    single<ClientDisplayConfirmationObservers>()
     single<MahjongTileFaceRenderer>()
     single<ClientAiCharacterPreviewRegistry>()
     single<NativeCharacterPreviewRenderer>()

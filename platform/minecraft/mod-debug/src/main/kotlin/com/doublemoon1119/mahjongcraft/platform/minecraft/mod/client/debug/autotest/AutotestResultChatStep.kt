@@ -4,8 +4,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
@@ -68,16 +66,8 @@ internal object AutotestResultChatStep : AutotestStep {
      * @return 打完的這一場與終局印出時聊天中的結果則數。沒有打到終局印出結果時為 `null`。
      */
     private suspend fun AutotestContext.playOneHandMatch(tableId: Uuid, original: GameConfig): PlayedMatch? {
-        val rule = original.ruleConfig
-        if (!check("The table plays riichi", rule is RiichiRuleConfig, rule::class.simpleName)) return null
-        val oneHand = original.copy(ruleConfig = (rule as RiichiRuleConfig).copy(gameLength = RiichiGameLength.OneGame))
-        if (!applyRoomSettings(tableId, oneHand, "The room plays a one-hand match")) return null
-        if (!check("A one-hand match is ready at the table", ensureGameRunning())) return null
-        val started = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
-        // 開局到可以操作之前，這一場的第一局不會結算，所以之後記到的結果都屬於這一場。
-        if (!check("The match is still in its first hand", started.tableState.roundSerial == 0 && started.pendingTransition == null, "round ${started.tableState.roundSerial}")) return null
-        AutotestRuntime.clearChat()
-        if (!enableAutomaticPlay(tableId)) return null
+        // 開局到可以操作之前，這一場的第一局不會結算，所以清掉聊天之後記到的結果都屬於這一場。
+        val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = AutotestRuntime::clearChat) ?: return null
 
         var ended: Game? = null
         val over = waitUntil(MATCH_TIMEOUT) {

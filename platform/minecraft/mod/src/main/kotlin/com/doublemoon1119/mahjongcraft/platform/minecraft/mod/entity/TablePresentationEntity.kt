@@ -118,6 +118,12 @@ abstract class TablePresentationEntity(
         }
     }
 
+    /** 客戶端套用確認狀態時通知開發工具的探針，見 [ServerConfirmedDisplay.confirmationSynced]。 */
+    override fun onSyncedDataUpdated(data: EntityDataAccessor<*>) {
+        super.onSyncedDataUpdated(data)
+        if (data == DISPLAY_CONFIRMED) ServerConfirmedDisplay.confirmationSynced(this, displayConfirmed)
+    }
+
     final override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(DISPLAY_CONFIRMED, false)
         definePresentationData(data)
