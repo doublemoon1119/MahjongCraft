@@ -26,14 +26,19 @@ import kotlin.uuid.toKotlinUuid
  *
  * @param label 檢查名稱中標示時機的文字。
  * @param requireTimeline 排列必須來自時間軸時為 true。
+ * @param accept 畫出牌位的那一幀依據的資料另外必須符合的條件，例如等到伺服器已整理過的手牌送達。
  * @return 全部通過時為畫出牌位的那一幀依據的資料，呼叫端可在同一幀繼續讀取擺放位置。有失敗時為 null，失敗已記錄。
  */
-internal suspend fun AutotestContext.checkHandOrderAtRest(label: String, requireTimeline: Boolean): SeatedHandFrame? {
+internal suspend fun AutotestContext.checkHandOrderAtRest(
+    label: String,
+    requireTimeline: Boolean,
+    accept: (SeatedHandFrame) -> Boolean = { true },
+): SeatedHandFrame? {
     val tableId = AutotestTable.tableId ?: return null.also { check("A table is ready ($label)", passed = false) }
     if (!check("The table is idle ($label)", waitUntilTableIdle())) return null
     val settled = waitUntil(SETTLE_TIMEOUT) { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
     if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return null
-    val frame = checkTilePositions(label, tableId) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) } ?: return null
+    val frame = checkTilePositions(label, tableId) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && accept(it) } ?: return null
     val sample = frame.sample
     val hand = frame.player.hand
     val drawnId = hand.lastDrawn?.id

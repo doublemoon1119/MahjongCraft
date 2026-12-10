@@ -16,11 +16,13 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanShantenCalculato
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TileReplacementRounds
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.drawDealerOpeningTile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -78,6 +80,27 @@ class TaiwanDebugGameScenariosTest {
 
         assertEquals(TaiwanTaiType.EightFlowers, pending.opportunity.taiResult.type)
         assertEquals(invokerId, pending.opportunity.winnerId)
+    }
+
+    /**
+     * 呼叫者不是莊家、起手八張花：補完花後等呼叫者選擇八仙過海，八張補牌依補進順序接在手牌最後。
+     *
+     * 補花規則把最後一張補牌留在摸牌位；開局流程再把閒家的補牌併入立牌，那一步由自動測試在遊戲中確認。
+     */
+    @Test
+    fun `unsorted replacements scenario waits for a non-dealer invoker with no drawn tile`() {
+        val (state, invokerId) = build("mahjongcraft:taiwan/debug/unsorted_replacements")
+
+        val opened = assertIs<TaiwanFlowerFlow.Result.AwaitingDecision>(processOpening(state))
+
+        assertNotEquals(invokerId, state.players[state.dealerIndex].id)
+        assertEquals(TaiwanTaiType.EightFlowers, opened.pending.opportunity.taiResult.type)
+        assertEquals(invokerId, opened.pending.opportunity.winnerId)
+        assertEquals(TaiwanTileTypes.ALL.size, state.players.single { it.id == invokerId }.hand.allTiles.count { TaiwanTileTypes.isFlower(it.tile) })
+        val paused = opened.pending.tableState.players.single { it.id == invokerId }.hand
+        val replacementIds = opened.steps.filterIsInstance<TileReplacementRounds.Step.Replaced>().filter { it.playerId == invokerId }.flatMap { step -> step.tiles.map { it.id } }
+        assertEquals(TaiwanTileTypes.ALL.size, replacementIds.size)
+        assertEquals(replacementIds, (paused.tiles + listOfNotNull(paused.lastDrawn)).takeLast(replacementIds.size).map { it.id })
     }
 
     /** 呼叫者起手聽牌，沒有任何人起手有花。 */

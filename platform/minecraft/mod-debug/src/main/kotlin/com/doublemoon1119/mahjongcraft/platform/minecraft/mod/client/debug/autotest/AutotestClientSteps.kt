@@ -22,6 +22,7 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestHandOrderArrivalStep)
     add(AutotestScenarioStressStep)
     add(AutotestDealerFlowerStep)
+    add(AutotestUnsortedHandSortStep)
     add(AutotestReplayStep)
     add(AutotestOfflinePauseStep)
     add(AutotestConnectionStep)

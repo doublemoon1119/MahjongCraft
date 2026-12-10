@@ -86,7 +86,7 @@ class DebugGameScenarioTest {
         }
     }
 
-    /** 開局情境保留這一桌的座位順序與莊家（莊家補花情境改由呼叫者當莊家），分數為規則初始分數，規則組件已初始化。 */
+    /** 開局情境保留這一桌的座位順序與莊家（莊家補花情境改由呼叫者當莊家，補牌未理情境改由呼叫者的下家當莊家），分數為規則初始分數，規則組件已初始化。 */
     @Test
     fun `test opening scenarios keep seats and dealer and initialize the round`() {
         val registry = DebugGameScenarioRegistry()
@@ -97,7 +97,12 @@ class DebugGameScenarioTest {
             val state = registry.get(id)!!.build(context).game.tableState
 
             assertEquals(before.players.map { it.id }, state.players.map { it.id }, id)
-            val expectedDealer = if (id == "mahjongcraft:taiwan/debug/dealer_flower") context.invokingPlayerId else before.dealerPlayerId
+            val invokerSeat = before.players.indexOfFirst { it.id == context.invokingPlayerId }
+            val expectedDealer = when (id) {
+                "mahjongcraft:taiwan/debug/dealer_flower" -> context.invokingPlayerId
+                "mahjongcraft:taiwan/debug/unsorted_replacements" -> before.players[(invokerSeat + 1) % before.players.size].id
+                else -> before.dealerPlayerId
+            }
             assertEquals(expectedDealer, state.dealerPlayerId, id)
             assertTrue(state.players.all { it.score == state.config.scoreConfig.initialScore }, id)
         }
@@ -705,6 +710,7 @@ class DebugGameScenarioTest {
             "mahjongcraft:taiwan/debug/last_tile_flower",
             "mahjongcraft:taiwan/debug/ready_declaration",
             "mahjongcraft:taiwan/debug/seven_flowers",
+            "mahjongcraft:taiwan/debug/unsorted_replacements",
         )
 
         /** 以正式開局呈現的情境。 */
@@ -716,6 +722,7 @@ class DebugGameScenarioTest {
             "mahjongcraft:taiwan/debug/flower_replacement",
             "mahjongcraft:taiwan/debug/ready_declaration",
             "mahjongcraft:taiwan/debug/seven_flowers",
+            "mahjongcraft:taiwan/debug/unsorted_replacements",
         )
 
         /** 只能在三人日麻的桌子載入的情境。 */
