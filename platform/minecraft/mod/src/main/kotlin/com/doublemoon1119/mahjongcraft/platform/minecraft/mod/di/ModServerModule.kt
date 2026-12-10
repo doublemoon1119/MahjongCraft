@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFollowUp
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
@@ -36,6 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReturnToRoomHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
@@ -173,6 +177,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Orpha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ServerTableStateDeliveryEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableBlockLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableCleanupQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
@@ -185,7 +190,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDeliveryEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldLocatedTablePresentationClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldTableBlockLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.EntityTablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
@@ -202,6 +210,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
 import net.minecraft.server.MinecraftServer
+import org.koin.core.scope.Scope
 import org.koin.dsl.bind
 import org.koin.dsl.binds
 import org.koin.dsl.module
@@ -340,6 +349,9 @@ val modServerModule = module {
         scoped<TablePresentationHolds>()
         scoped<WinCelebrationRequestAdjusters>()
         scoped<WinPresentationProbes>()
+        scoped<InitialDealProbes>()
+        scoped<RemovedMatchClearListeners>()
+        scoped<ReturnToRoomHolds>() bind ReturnToRoomHold::class
         scoped<TablePresentationSettlementListeners>()
 
         scoped<HistoryCommand>()
@@ -419,22 +431,13 @@ val modServerModule = module {
         scoped<TableLocationValidationService>()
         scoped<TablePropRefreshScheduler>()
         scoped<TableSpaceCellScanner> { TableSpaceObstructionScanner }
+        scoped<TableBlockLookup> { WorldTableBlockLookup }
         scoped<TableSpaceObstructionService>()
         scoped<TablePresentationCleaner>()
+        scoped { TableWorldEntities(clearers = tableWorldEntityClearers()) }
         scoped {
-            ReplacedTableWorldCleanup(
-                clearers = listOf(
-                    get<EntityMahjongDiceRollPresenter>(),
-                    get<EntityMahjongTileWallPresenter>(),
-                    get<EntityMahjongPlayerAreaPresenter>(),
-                    get<EntityTablePropPresenter>(),
-                    get<EntityMahjongRoundInfoPresenter>(),
-                    get<EntityMahjongPlayerInfoPresenter>(),
-                    get<MahjongLobbyInfoPresenter>(),
-                    get<EntityMahjongTileSelectionConfirmPresenter>(),
-                    get<TablePresentationCleaner>(),
-                ),
-            )
+            val persistence = get<TableLocationPersistence>()
+            ReplacedTableWorldCleanup(entities = get(), locations = persistence::locationsWhileStopping)
         }
         scoped<BroadcastTableRemovalNotifier>() bind TableRemovalNotifier::class
         scoped<TableStateDelivery>()
@@ -452,3 +455,20 @@ val modServerModule = module {
         scoped<WorldTickWaiter>()
     }
 }
+
+/**
+ * 每一種桌上實體的世界搜尋與清除。
+ *
+ * @return 骰子、牌牆、牌區、桌面物件、局況、玩家資訊、等待室提示、選牌確認與暫時呈現的清除。
+ */
+private fun Scope.tableWorldEntityClearers(): List<TableWorldEntityClearer> = listOf(
+    get<EntityMahjongDiceRollPresenter>(),
+    get<EntityMahjongTileWallPresenter>(),
+    get<EntityMahjongPlayerAreaPresenter>(),
+    get<EntityTablePropPresenter>(),
+    get<EntityMahjongRoundInfoPresenter>(),
+    get<EntityMahjongPlayerInfoPresenter>(),
+    get<MahjongLobbyInfoPresenter>(),
+    get<EntityMahjongTileSelectionConfirmPresenter>(),
+    get<TablePresentationCleaner>(),
+)

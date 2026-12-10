@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionG
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAutoPlayDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
@@ -304,6 +305,7 @@ class HeadlessFlowHistoryRuntime private constructor(
                 beginRuleDecisionUseCase = beginRuleDecision,
                 failurePolicy = ExtensionFailurePolicy.Default,
                 claims = claims,
+                returnToRoomHold = ReturnToRoomHold.NONE,
             )
             val start = StartGameUseCase(
                 authoritativeStateStore = store,

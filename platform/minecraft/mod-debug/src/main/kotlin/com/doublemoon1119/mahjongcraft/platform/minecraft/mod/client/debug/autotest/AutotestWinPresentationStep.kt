@@ -129,9 +129,17 @@ internal object AutotestWinPresentationStep : AutotestStep {
         } == true
         cleaned = continuingOff && cleaned
         val presentationBefore = casePresentationKey ?: onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) }
+        // 案例可能已經中止了自己的對局，那時沒有要記下的內容。
+        val endingMatch = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
+        // 記錄失敗時照樣中止對局並還原設定，只是不做依記錄的移除檢查。
+        val recorded = if (endingMatch == null) {
+            RecordedTableContent(tiles = emptySet(), props = emptySet())
+        } else {
+            cleanupStep(name, "record the table") { recordTableContent(name, tableId, endingMatch) }
+        }
         val inRoom = cleanupStep(name, "end the match") { endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends a win presentation case") } == true
         if (!check("[$name] The table is a room at the end of the case", inRoom)) return false
-        if (cleanupStep(name, "check the table is cleared") { checkTableCleared(name, tableId, presentationBefore) } != true) return false
+        val tableCleared = recorded != null && cleanupStep(name, "check the table is cleared") { checkTableCleared(name, tableId, presentationBefore, recorded) } == true
         val sentinelRemoved = cleanupStep(name, "check the test sentinel") {
             val fault = debug.winPresentationProbe.observations(tableId).restoreFault
             val sentinelTileId = fault?.targetTileId ?: return@cleanupStep true
@@ -139,7 +147,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             val removed = waitUntil(SYNC_TIMEOUT) { onServer { server -> findManagedTile(server, sentinelMatchId, sentinelTileId) == null } }
             check("[$name] The tile carrying the test sentinel is removed with the match", removed)
         } == true
-        cleaned = sentinelRemoved && cleaned
+        cleaned = sentinelRemoved && tableCleared && cleaned
         if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == original) return cleaned
         val restored = cleanupStep(name, "restore the room settings") { applyRoomSettings(tableId, original, "[$name] The room uses its original settings") } == true
         return restored && cleaned

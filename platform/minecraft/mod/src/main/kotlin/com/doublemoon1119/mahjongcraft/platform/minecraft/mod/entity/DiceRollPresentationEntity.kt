@@ -161,6 +161,12 @@ class DiceRollPresentationEntity(
     }
 
     /** 初始化 client/server 同步欄位。 */
+    /** 客戶端套用確認狀態時通知開發工具的探針，見 [ServerConfirmedDisplay.confirmationSynced]。 */
+    override fun onSyncedDataUpdated(data: EntityDataAccessor<*>) {
+        super.onSyncedDataUpdated(data)
+        if (data == DISPLAY_CONFIRMED) ServerConfirmedDisplay.confirmationSynced(this, displayConfirmed)
+    }
+
     override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(TABLE_ID, "")
         data.define(POINTS, "")

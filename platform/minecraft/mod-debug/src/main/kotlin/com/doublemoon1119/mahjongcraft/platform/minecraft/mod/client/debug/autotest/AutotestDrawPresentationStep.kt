@@ -98,12 +98,20 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     private suspend fun AutotestContext.restoreTable(tableId: Uuid, name: String, original: GameConfig, casePresentationKey: Uuid?): Boolean {
         val gateOpened = cleanupStep(name, "open the gate") { AutotestWorldServices.debug().presentationGate.open(tableId) } != null
         val presentationBefore = casePresentationKey ?: onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) }
+        // 案例可能已經中止了自己的對局，那時沒有要記下的內容。
+        val endingMatch = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
+        // 記錄失敗時照樣中止對局並還原設定，只是不做依記錄的移除檢查。
+        val recorded = if (endingMatch == null) {
+            RecordedTableContent(tiles = emptySet(), props = emptySet())
+        } else {
+            cleanupStep(name, "record the table") { recordTableContent(name, tableId, endingMatch) }
+        }
         val inRoom = cleanupStep(name, "end the match") { endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends a draw presentation case") } == true
         if (!check("[$name] The table is a room at the end of the case", inRoom)) return false
-        if (cleanupStep(name, "check the table is cleared") { checkTableCleared(name, tableId, presentationBefore) } != true) return false
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == original) return gateOpened
+        val tableCleared = recorded != null && cleanupStep(name, "check the table is cleared") { checkTableCleared(name, tableId, presentationBefore, recorded) } == true
+        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == original) return gateOpened && tableCleared
         val restored = cleanupStep(name, "restore the room settings") { applyRoomSettings(tableId, original, "[$name] The room uses its original settings") } == true
-        return restored && gateOpened
+        return restored && gateOpened && tableCleared
     }
 
     /** 目前案例停住演出時的表演識別碼，收拾時確認它已失效。案例收拾時清掉。 */

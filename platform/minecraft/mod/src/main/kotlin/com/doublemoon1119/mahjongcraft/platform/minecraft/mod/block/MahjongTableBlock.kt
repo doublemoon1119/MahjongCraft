@@ -241,8 +241,13 @@ class MahjongTableBlock(
 
         try {
             MahjongTables.onControllerRemoved(world, controllerPos)
-            MahjongTableStructure.placements(controllerPos, facing).values.forEach { partPos ->
-                if (partPos != pos && world.getBlockState(partPos).block === this) world.removeBlock(partPos, false)
+            // 只拆推回同一個控制點的格位：複製工具可能讓另一張桌子的方塊佔用這張桌子的預期格位。
+            MahjongTableStructure.placements(controllerPos, facing).forEach { (part, partPos) ->
+                val partState = world.getBlockState(partPos)
+                val ownsCell = partState.block === this &&
+                    partState.getValue(PART) == part &&
+                    partState.getValue(BlockStateProperties.HORIZONTAL_FACING) == facing
+                if (partPos != pos && ownsCell) world.removeBlock(partPos, false)
             }
         } finally {
             removingControllers.remove(controllerPos)

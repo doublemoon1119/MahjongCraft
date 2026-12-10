@@ -237,8 +237,11 @@ class EntityTablePropPresenter(
         return resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
     }
 
+    /** 見 [TableWorldEntityClearer.findIn]。 */
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedProps(world, tableId, matchId = null, controllerPos = controllerPos).map { prop -> prop.entity }
+
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。

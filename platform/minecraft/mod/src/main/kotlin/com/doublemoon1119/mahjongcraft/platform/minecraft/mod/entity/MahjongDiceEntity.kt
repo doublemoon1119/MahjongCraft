@@ -310,6 +310,12 @@ class MahjongDiceEntity(
     }
 
     /** 初始化 client/server 同步的點數與管理狀態。 */
+    /** 客戶端套用確認狀態時通知開發工具的探針，見 [ServerConfirmedDisplay.confirmationSynced]。 */
+    override fun onSyncedDataUpdated(data: EntityDataAccessor<*>) {
+        super.onSyncedDataUpdated(data)
+        if (data == DISPLAY_CONFIRMED) ServerConfirmedDisplay.confirmationSynced(this, displayConfirmed)
+    }
+
     override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(POINT, MahjongDicePoint.ONE.value)
         data.define(MANAGED_BY_GAME, false)

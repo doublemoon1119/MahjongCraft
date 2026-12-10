@@ -42,9 +42,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - uses: ./.github/actions/setup-gradle
       - name: Check links and READMEs
         run: >-
           ./gradlew verifyMarkdownLinks verifyModuleReadmes --continue --stacktrace
@@ -64,9 +62,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - uses: ./.github/actions/setup-gradle
       - name: Build and test
         run: >-
           ./gradlew -p build-logic build --continue --stacktrace

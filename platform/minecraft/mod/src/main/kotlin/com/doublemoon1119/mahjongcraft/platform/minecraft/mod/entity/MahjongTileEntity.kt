@@ -474,23 +474,12 @@ class MahjongTileEntity(
         val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services ?: return InteractionResult.PASS
         val matchId = managedMatchId ?: return InteractionResult.PASS
         val game = services.authoritativeStore.state.value.games[tableId]
-        if (game?.matchId != matchId) {
+        when (val decision = ManagedTileInteraction.decide(game, matchId, playerId, tileId)) {
             // 牌屬於已經結束的那一場：與派送時才發現換場一樣回報桌況已改變。
-            services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
-            return InteractionResult.CONSUME
+            ManagedTileInteraction.TableChanged -> services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
+            ManagedTileInteraction.NotOwnHandTile -> services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
+            is ManagedTileInteraction.Dispatch -> services.gameActionService.interactWithHandTile(serverPlayer, decision.tileId, decision.matchId)
         }
-        val isOwnHandTile = game.tableState
-            .players
-            .firstOrNull { it.id == playerId }
-            ?.hand
-            ?.standingTiles
-            ?.any { it.id == tileId } == true
-        if (!isOwnHandTile) {
-            services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
-            return InteractionResult.CONSUME
-        }
-
-        services.gameActionService.interactWithHandTile(serverPlayer, tileId, matchId)
         return InteractionResult.CONSUME
     }
 

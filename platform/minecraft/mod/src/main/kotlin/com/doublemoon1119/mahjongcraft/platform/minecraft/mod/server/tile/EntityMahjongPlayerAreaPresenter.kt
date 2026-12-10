@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
@@ -32,6 +33,7 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
@@ -45,11 +47,13 @@ import kotlin.uuid.Uuid
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property probes 開發工具觀察贏家手牌理牌的探針。
+ * @property dealProbes 開發工具觀察開局發牌的探針。
  */
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
     private val server: MinecraftServer,
     private val probes: WinPresentationProbes,
+    private val dealProbes: InitialDealProbes,
 ) : MahjongPlayerAreaPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
@@ -306,8 +310,10 @@ class EntityMahjongPlayerAreaPresenter(
                     } else {
                         ManagedTileEntityIds.find(world, presentation.matchId, tileId)
                             ?.takeIf { it.managedTableId == presentation.tableId }
-                            ?: spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
-                                .also { if (it == null) missingTileCount++ }
+                            ?: run {
+                                dealProbes.beforeTileSpawn(world, presentation.tableId, presentation.matchId, tileId, placement)
+                                spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
+                            }.also { if (it == null) missingTileCount++ }
                     } ?: return@forEachIndexed
                     val postFlipOrderIndex = postFlipOrderIndexBySeat.getValue(seatIndex).getValue(tileId)
                     val postFlipPlacement = MahjongTileTableLayout.handPlacement(
@@ -376,8 +382,11 @@ class EntityMahjongPlayerAreaPresenter(
      */
     override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
+    /** 見 [TableWorldEntityClearer.findIn]。 */
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedTiles(world, tableId, matchId = null, controllerPos = controllerPos)
+
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。

@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameAction
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
@@ -215,6 +216,7 @@ internal open class GameFlowTestServices(
     val roundConclusionClaims = RoundConclusionClaims()
     val coordinator = GameFlowCoordinator(
         claims = roundConclusionClaims,
+        returnToRoomHold = ReturnToRoomHold.NONE,
         gameActionRouter = router,
         gameRepository = gameRepo,
         roundConclusionFollowUp = RoundConclusionFollowUp(

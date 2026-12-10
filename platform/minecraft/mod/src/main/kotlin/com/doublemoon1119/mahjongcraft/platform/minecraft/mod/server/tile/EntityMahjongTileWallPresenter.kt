@@ -37,6 +37,7 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
@@ -508,8 +509,11 @@ class EntityMahjongTileWallPresenter(
      */
     override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
+    /** 見 [TableWorldEntityClearer.findIn]。 */
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedTiles(world, tableId, matchId = null, controllerPos = controllerPos)
+
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
+     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。

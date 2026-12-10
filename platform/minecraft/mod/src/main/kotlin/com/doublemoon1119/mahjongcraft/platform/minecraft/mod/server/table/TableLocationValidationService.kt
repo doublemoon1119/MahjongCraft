@@ -57,6 +57,9 @@ class TableLocationValidationService(
      */
     internal var isChunkLoaded: (ServerLevel, Int, Int) -> Boolean = { world, chunkX, chunkZ -> world.chunkSource.hasChunk(chunkX, chunkZ) }
 
+    /** 判斷預期位置仍有索引中的桌子。測試以它代替讀取世界中的方塊；正式執行不替換。 */
+    internal var hasExpectedTable: (ServerLevel, TableLocationEntry) -> Boolean = ::matchesExpectedTable
+
     /** 目前允許處理延遲工作的 server session。 */
     private var activeServer: MinecraftServer? = null
 
@@ -120,7 +123,7 @@ class TableLocationValidationService(
             isChunkUsable = ::isUsable,
             entriesForChunk = ::entriesForChunk,
             isEntryCurrent = { entry -> locations.get(entry.tableId) === entry },
-            matchesExpectedTable = ::matchesExpectedTable,
+            matchesExpectedTable = hasExpectedTable,
             cleanup = { entry -> cleanupMissing(server, entry) },
         )
 

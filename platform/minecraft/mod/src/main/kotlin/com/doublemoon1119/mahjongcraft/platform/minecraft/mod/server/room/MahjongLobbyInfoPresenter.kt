@@ -18,6 +18,7 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
@@ -73,6 +74,9 @@ class MahjongLobbyInfoPresenter(
         val world = resolveWorld(location) ?: return 0
         return clearIn(world, tableId, BlockPos(location.x, location.y, location.z))
     }
+
+    /** 見 [TableWorldEntityClearer.findIn]。 */
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findAll(world, tableId, controllerPos)
 
     /**
      * 以明確的世界與桌位移除這張桌子的提示實體，不經位置索引。

@@ -36,6 +36,4 @@ runs:
           variables="${variables:+$variables,}JAVA_HOME_${version}_${RUNNER_ARCH}"
         done
         echo "JAVA_TOOLCHAIN_VARIABLES=$variables" >> "$GITHUB_ENV"
-    - uses: gradle/actions/setup-gradle@v6
-      with:
-        cache-read-only: ${{ github.event_name == 'pull_request' }}
+    - uses: ./.github/actions/setup-gradle

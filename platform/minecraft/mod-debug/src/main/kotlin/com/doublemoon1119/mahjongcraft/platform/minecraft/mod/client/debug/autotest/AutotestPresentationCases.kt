@@ -5,6 +5,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
@@ -12,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRecordingMark
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +27,7 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -273,15 +278,55 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
 }
 
 /**
+ * 回到房間之前記下的一場桌上內容。
+ *
+ * @property tiles 這一場的牌。
+ * @property props 這一場的桌面物件、點棒與桌中央的局況顯示。
+ */
+internal data class RecordedTableContent(val tiles: Set<UUID>, val props: Set<UUID>) {
+    /** 全部的實體。 */
+    val all: Set<UUID>
+        get() = tiles + props
+}
+
+/**
+ * 回到房間之前記下牌桌上這一場的牌與桌面物件，並等到客戶端也在追蹤它們。
+ *
+ * @param name 案例名稱。
+ * @param tableId 牌桌。
+ * @param matchId 這一場。
+ * @return 記下的內容；沒有牌或客戶端沒有在時限內追蹤到時為 null。
+ */
+internal suspend fun AutotestContext.recordTableContent(name: String, tableId: Uuid, matchId: Uuid): RecordedTableContent? {
+    val recorded = onServer { server ->
+        val level = server.overworld()
+        val area = AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS)
+        val tiles = level.getEntitiesOfClass(MahjongTileEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
+        val propPresenter = AutotestWorldServices.debug().tablePropPresenter as TableWorldEntityClearer
+        val tableProps = propPresenter.findIn(level, tableId, AutotestTable.POSITION).filter { (it as? MatchOwnedTableProp)?.managedMatchId == matchId }
+        val sticks = level.getEntitiesOfClass(MahjongScoringStickEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
+        val roundInfo = level.getEntitiesOfClass(MahjongRoundInfoEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
+        val props = tableProps + sticks + roundInfo
+        RecordedTableContent(tiles = tiles.map(Entity::getUUID).toSet(), props = props.map(Entity::getUUID).toSet())
+    }
+    if (!check("[$name] The match has tiles at the table before the room return", recorded.tiles.isNotEmpty())) return null
+    val tracked = waitUntil(TABLE_CLEAR_TIMEOUT) { recorded.all.all(::clientHasEntity) }
+    val missing = recorded.all.count { !clientHasEntity(it) }
+    return recorded.takeIf { check("[$name] The client tracks the recorded tiles and table props", tracked, "$missing of ${recorded.all.size} missing") }
+}
+
+/**
  * 回到房間後的牌桌已收乾淨：先在呈現佇列加入一個空的項目並等它開始，所以之前加入的回房清桌已經執行；之後這張桌子沒有待完成的
- * 呈現工作與停在閘門上的工作，表演識別碼已換掉，正式清桌的範圍內沒有這張桌子的牌與演出實體。
+ * 呈現工作與停在閘門上的工作，表演識別碼已換掉，正式清桌的範圍內沒有這張桌子的牌與演出實體。回房前記下的實體都已不在伺服器，
+ * 客戶端也在時限內移除。
  *
  * @param name 案例名稱。
  * @param tableId 牌桌。
  * @param presentationBefore 回到房間之前那一場的表演識別碼。那一場沒有識別碼時為 null。
+ * @param recorded 回到房間之前記下的實體。
  * @return 時限內收乾淨時為 true。
  */
-internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid?): Boolean {
+internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid?, recorded: RecordedTableContent): Boolean {
     val services = AutotestWorldServices.services()
     val gate = AutotestWorldServices.debug().presentationGate
     if (!check("[$name] The presentation queue reaches a barrier after the room return", awaitPresentationQueueBarrier())) return false
@@ -292,16 +337,27 @@ internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uu
             val level = server.overworld()
             val tiles = level.getEntitiesOfClass(MahjongTileEntity::class.java, area) { it.managedTableId == tableId }.size
             val presentations = level.getEntitiesOfClass(Entity::class.java, area) { (it as? TableOwnedPresentationEntity)?.managedTableId == tableId }.size
+            val remaining = recorded.all.count { id -> level.getEntity(id) != null }
             val pending = services.presentationBusyTracker.pendingOperations(tableId)
             val held = gate.held(tableId)
             val keyChanged = presentationBefore == null || !services.activeTablePresentations.isActive(tableId, presentationBefore)
-            "tiles=$tiles presentations=$presentations pending=$pending held=$held keyChanged=$keyChanged"
-                .takeUnless { tiles == 0 && presentations == 0 && pending.isEmpty() && held.isEmpty() && keyChanged }
+            "tiles=$tiles presentations=$presentations recorded=$remaining pending=$pending held=$held keyChanged=$keyChanged"
+                .takeUnless { tiles == 0 && presentations == 0 && remaining == 0 && pending.isEmpty() && held.isEmpty() && keyChanged }
         }
         leftover == null
     }
-    return check("[$name] The table is cleared for the room", cleared, leftover)
+    if (!check("[$name] The table is cleared for the room", cleared, leftover)) return false
+    val clientCleared = waitUntil(TABLE_CLEAR_TIMEOUT) { recorded.all.none(::clientHasEntity) }
+    return check("[$name] The client removes the recorded tiles and table props", clientCleared, "${recorded.all.count(::clientHasEntity)} remain")
 }
+
+/**
+ * 客戶端世界中是否有這個實體。
+ *
+ * @param id 實體識別碼。
+ * @return 有時為 true。
+ */
+private fun AutotestContext.clientHasEntity(id: UUID): Boolean = client.level?.entitiesForRendering()?.any { it.uuid == id } == true
 
 /**
  * 在呈現佇列加入一個空的項目，等它開始。佇列依加入順序開始項目，所以之前加入、本體不暫停的項目（例如回房清桌）都已執行完。

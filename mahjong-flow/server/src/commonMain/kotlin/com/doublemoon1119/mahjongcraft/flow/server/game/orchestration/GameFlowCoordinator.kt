@@ -106,6 +106,7 @@ import kotlin.uuid.Uuid
  * @property advanceAutomaticRuleDecisionUseCase 收斂無須玩家輸入的規則選擇步驟。
  * @property beginRuleDecisionUseCase 自動推進前開啟摸牌後的規則選擇視窗。
  * @property claims 一般流程登記的本局收尾。命令與規則選擇收斂在登記範圍內執行，接續自己提交的本局收尾；恢復流程不接手登記中的待完成流程。
+ * @property returnToRoomHold 收斂回房流程時、呼叫 [returnToRoomUseCase] 之前的等待點。
  */
 class GameFlowCoordinator(
     private val gameActionRouter: GameActionRouter,
@@ -126,6 +127,7 @@ class GameFlowCoordinator(
     private val advanceAutomaticRuleDecisionUseCase: AdvanceAutomaticRuleDecisionUseCase,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
     private val claims: RoundConclusionClaims,
+    private val returnToRoomHold: ReturnToRoomHold,
 ) {
     /** 避免玩家命令與恢復心跳同時重複執行同一個待完成流程。 */
     private val pendingTransitionMutex = Mutex()
@@ -903,6 +905,7 @@ class GameFlowCoordinator(
                     }
 
                     PendingGameTransition.ReturnToRoom -> {
+                        returnToRoomHold.beforeReturn(gameId, matchId)
                         when (val result = returnToRoomUseCase(gameId, pendingOnly = true)) {
                             is Outcome.Success -> Outcome.Success(Unit)
                             is Outcome.Error -> result

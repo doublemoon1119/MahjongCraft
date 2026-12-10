@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -73,9 +74,10 @@ class RemovedMatchCleanupTest {
         assertTrue(opening.invalidated)
         assertEquals(listOf("removed"), log)
         assertNull(fixture.presentedTables[fixture.venueId])
+        assertEquals(listOf(fixture.venueId to fixture.removed), fixture.cleared)
     }
 
-    /** 一項清除失敗只記錄，不往外丟，之前的項目照常完成。 */
+    /** 一項清除失敗只記錄，不往外丟，其他項目與之後的通知照常完成。 */
     @Test
     fun `a failing step does not escape the cleanup`() {
         val fixture = Fixture(tablePropsFail = true)
@@ -85,6 +87,7 @@ class RemovedMatchCleanupTest {
 
         assertNull(fixture.presentedTables[fixture.venueId])
         assertEquals(listOf(fixture.removed), fixture.tableProps.forgotten)
+        assertEquals(listOf(fixture.venueId to fixture.removed), fixture.cleared)
     }
 
     /**
@@ -123,6 +126,9 @@ class RemovedMatchCleanupTest {
         /** 記錄忘記場景的桌面物件呈現。 */
         val tableProps = RecordingTablePropPresenter(fails = tablePropsFail)
 
+        /** 清除之後通知的場地與場次。 */
+        val cleared = mutableListOf<Pair<Uuid, Uuid>>()
+
         /** 受測的清除。 */
         val cleanup = RemovedMatchCleanup(
             presentationCleaner = TablePresentationCleaner(
@@ -135,6 +141,7 @@ class RemovedMatchCleanupTest {
             presentedTables = presentedTables,
             tablePropPresenter = tableProps,
             loadedManagedEntities = LoadedManagedEntities(store, presentations, ActiveDiceRolls { currentMatch }),
+            clearListeners = RemovedMatchClearListeners().apply { register { venueId, matchId -> cleared += venueId to matchId } },
         )
 
         /**

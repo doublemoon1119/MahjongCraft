@@ -9,7 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReturnToRoomHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
@@ -84,6 +87,9 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
             register(probe::failAdjustmentIfArmed)
         }
         assembly.get<WinPresentationProbes>().register(probe)
+        assembly.get<InitialDealProbes>().register(debug.dealOccupant)
+        assembly.get<ReturnToRoomHolds>().register(debug.returnGate)
+        assembly.get<RemovedMatchClearListeners>().register(debug.removedMatchClears)
         assembly.get<TablePresentationSettlementListeners>().register(probe)
         assembly.get<TablePresentationHolds>().register(debug.presentationGate)
         assembly.get<EntitySpawnRefusals>().register(debug.spawnFault)

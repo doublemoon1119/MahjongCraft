@@ -24,9 +24,7 @@ runs:
       with:
         distribution: temurin
         java-version: ${{ inputs.gradle-java-version }}
-    - uses: gradle/actions/setup-gradle@v6
-      with:
-        cache-read-only: ${{ github.event_name == 'pull_request' }}
+    - uses: ./.github/actions/setup-gradle
     - name: Write target matrix
       id: matrix
       shell: bash
