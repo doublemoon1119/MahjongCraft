@@ -28,8 +28,8 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
     /** 依呼叫順序記錄每次對局呈現的方法、場地與場次。 */
     private val presentedMatches = mutableListOf<PresentedMatch>()
 
-    /** 依呼叫順序記錄每次回房清桌的房間。 */
-    private val roomClears = mutableListOf<Uuid>()
+    /** 依呼叫順序記錄每次清除被移除場次的場地與場次。 */
+    private val removedMatchClears = mutableListOf<Pair<Uuid, Uuid>>()
 
     /**
      * 對局呈現的一次呼叫。
@@ -88,17 +88,17 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         onPresented(operation, gameId)
     }
 
-    override fun clearForRoom(roomId: Uuid) {
-        roomClears += roomId
+    override fun clearRemovedMatch(venueId: Uuid, matchId: Uuid) {
+        removedMatchClears += venueId to matchId
     }
 
     /**
-     * 取得場地收到的回房清桌次數。
+     * 取得場地收到的清除被移除場次的場次，依呼叫順序。
      *
-     * @param roomId 房間所在的場地。
-     * @return 清桌次數。
+     * @param venueId 場地。
+     * @return 被清除的場次。
      */
-    fun getRoomClearCount(roomId: Uuid): Int = roomClears.count { it == roomId }
+    fun getRemovedMatchClears(venueId: Uuid): List<Uuid> = removedMatchClears.filter { it.first == venueId }.map { it.second }
 
     /** 依對局 Uuid 依序紀錄開局呈現預備的取得與釋放。 */
     private val openingReservationEvents = mutableMapOf<Uuid, MutableList<String>>()

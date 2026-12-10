@@ -317,6 +317,7 @@ class ClientTableViewReceiverTest {
 
     /** 有一個需要選牌的動作的提示。 */
     private fun selectionPrompt() = PlayerDecisionPromptDto(
+        matchId = null,
         decisionKey = DECISION_KEY,
         actions = listOf(
             element = PlayerDecisionActionDto(

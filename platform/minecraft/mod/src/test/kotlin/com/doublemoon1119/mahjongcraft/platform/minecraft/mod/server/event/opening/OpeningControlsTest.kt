@@ -19,22 +19,22 @@ class OpeningControlsTest {
     /** 測試使用的場次。 */
     private val matchId = Uuid.random()
 
-    /** 同一個開局取得同一個控制；下一個開局取代它並繼承它發布的資源與它繼承的義務。 */
+    /** 同一個開局取得同一個控制；下一個開局取代它並繼承它發布的資源。 */
     @Test
     fun `the next opening supersedes the control and inherits what it still owes`() {
         val controls = OpeningControls()
         val first = controls.install(venueId, matchId, 0L)
         val reservation = obligation("first reservation")
-        val reset = obligation("first reset")
+        val dice = obligation("first dice")
         assertTrue(controls.publishResource(first, reservation))
-        assertTrue(controls.addObligation(first, reset))
+        assertTrue(controls.publishResource(first, dice))
 
         val second = controls.install(venueId, matchId, 1L)
 
         assertTrue(first.superseded)
         assertFalse(controls.isCurrent(first))
         assertTrue(controls.isCurrent(second))
-        assertEquals(listOf(reservation, reset), controls.obligations(second))
+        assertEquals(listOf(reservation, dice), controls.obligations(second))
         assertEquals(emptyList(), controls.obligations(first))
         assertTrue(first.controlId != second.controlId)
         assertSame(second, controls.install(venueId, matchId, 1L))
@@ -61,7 +61,6 @@ class OpeningControlsTest {
         assertTrue(third.resetDone)
     }
 
-    /** 已被取代或退休的控制不再發布資源、不加入義務，也不記錄投擲。 */
     /** 牌牆狀態只回報目前的開局：退休的開局即使已有牌牆結果也不再回報，取代它的新開局照常回報。 */
     @Test
     fun `wall state reports only the current opening`() {
@@ -78,6 +77,7 @@ class OpeningControlsTest {
         assertEquals(OpeningWallState.Pending, controls.wallState(venueId, matchId))
     }
 
+    /** 已被取代或退休的控制不再發布資源，也不記錄投擲。 */
     @Test
     fun `a replaced or retired control publishes nothing`() {
         val controls = OpeningControls()
@@ -85,7 +85,6 @@ class OpeningControlsTest {
         val second = controls.install(venueId, matchId, 1L)
 
         assertFalse(controls.publishResource(first, obligation("late")))
-        assertFalse(controls.addObligation(first, obligation("late reset")))
         assertFalse(controls.recordRoll(first, rolled()) { obligation("late dice") })
         assertTrue(controls.retire(second))
         assertFalse(controls.publishResource(second, obligation("after abort")))
@@ -120,10 +119,10 @@ class OpeningControlsTest {
     @Test
     fun `retiring the current control settles waiters and fulfils everything in order`() {
         val controls = OpeningControls()
-        val control = controls.install(venueId, matchId, 0L)
         val log = mutableListOf<String>()
-        val reset = recording("match reset", log)
-        assertTrue(controls.addObligation(control, reset))
+        val inherited = recording("inherited", log)
+        assertTrue(controls.publishResource(controls.install(venueId, matchId, -1L), inherited))
+        val control = controls.install(venueId, matchId, 0L)
         val reservation = RetirementObligation(
             name = "reservation",
             matchId = matchId,
@@ -146,9 +145,9 @@ class OpeningControlsTest {
         assertEquals(WallOutcome.Failed(time = null), control.wall.getCompleted())
         assertEquals(DiceOutcome.Succeeded, control.dice.get())
         assertFalse(controls.fillReservation(control, obligation("late reservation")))
-        assertEquals(listOf("dice", "reservation: clear dice", "reservation: release", "match reset"), log)
+        assertEquals(listOf("dice", "reservation: clear dice", "reservation: release", "inherited"), log)
         assertEquals(emptyList(), controls.obligations(control))
-        assertTrue(listOf(reset, reservation).all(RetirementObligation::isFulfilled))
+        assertTrue(listOf(inherited, reservation).all(RetirementObligation::isFulfilled))
     }
 
     /** 已有結果的等待者不被改寫；沒有結果的擲骰記為失敗。 */
@@ -258,8 +257,8 @@ class OpeningControlsTest {
         val second = controls.install(venueId, matchId, 1L)
         val log = mutableListOf<String>()
         var fails = true
-        val reset = RetirementObligation(
-            name = "reset",
+        val dice = RetirementObligation(
+            name = "dice",
             matchId = matchId,
             steps = listOf(
                 "clear" to {
@@ -269,7 +268,7 @@ class OpeningControlsTest {
                 "discard" to { log += "discard" },
             ),
         )
-        controls.addObligation(second, reset)
+        controls.publishResource(second, dice)
 
         assertFalse(controls.retire(first))
         assertFalse(first.wall.isCompleted)
@@ -284,37 +283,35 @@ class OpeningControlsTest {
     }
 
     /**
-     * 中止一場時，之後場次的開局已取代它：
+     * 一場被移除時，之後場次的開局已取代它：
      *
-     * - 只履行從它轉來、只清理它確切資源的清理（骰子、桌中央預約）。
-     * - 作用於整個場地的清理（它欠的換場重設）留給新場次，不會清到新場次的呈現。
+     * - 只履行從它轉來、屬於它的清理（骰子、桌中央預約）。
      * - 新場次的控制、它自己的清理與掛起項目不受影響。
      */
     @Test
-    fun `aborting a match drains only its own exact cleanup from a newer match's control`() {
+    fun `removing a match drains only its own cleanup from a newer match's control`() {
         val controls = OpeningControls()
         val aborted = controls.install(venueId, matchId, 0L)
         val log = mutableListOf<String>()
-        val abortedReset = recording("reset owed by A", log, of = null)
-        assertTrue(controls.addObligation(aborted, abortedReset))
         assertTrue(controls.publishResource(aborted, recording("reservation of A", log)))
         assertTrue(controls.recordRoll(aborted, rolled()) { recording("dice of A", log) })
         val nextMatch = Uuid.random()
         val newer = controls.install(venueId, nextMatch, 0L)
-        val reset = recording("reset of B", log, of = null)
-        assertTrue(controls.addObligation(newer, reset))
+        val reservation = recording("reservation of B", log, of = nextMatch)
+        assertTrue(controls.publishResource(newer, reservation))
 
         controls.retireMatch(venueId, matchId)
 
         assertEquals(listOf("reservation of A", "dice of A"), log)
-        assertEquals(listOf(abortedReset, reset), controls.obligations(newer))
+        assertEquals(emptyList(), controls.obligations(newer))
+        assertFalse(reservation.isFulfilled)
         assertTrue(controls.isCurrent(newer))
         assertFalse(newer.wall.isCompleted)
 
         controls.retireMatch(venueId, nextMatch)
 
         assertTrue(newer.invalidated)
-        assertEquals(listOf("reservation of A", "dice of A", "reset owed by A", "reset of B"), log)
+        assertEquals(listOf("reservation of A", "dice of A", "reservation of B"), log)
     }
 
     /**
@@ -346,21 +343,22 @@ class OpeningControlsTest {
         )
         assertTrue(controls.publishResource(aborted, flaky))
         assertTrue(controls.recordRoll(aborted, rolled()) { recording("dice of A", log) })
-        val newer = controls.install(venueId, Uuid.random(), 0L)
-        val newerReset = recording("reset of B", log, of = null)
-        assertTrue(controls.addObligation(newer, newerReset))
+        val newerMatch = Uuid.random()
+        val newer = controls.install(venueId, newerMatch, 0L)
+        val newerDice = recording("dice of B", log, of = newerMatch)
+        assertTrue(controls.publishResource(newer, newerDice))
 
         controls.retireMatch(venueId, matchId)
 
         val heir = checkNotNull(latest)
         assertEquals(listOf("clear dice of A", "release A", "dice of A"), log)
-        assertEquals(listOf(newerReset, flaky), controls.obligations(heir))
+        assertEquals(listOf(newerDice, flaky), controls.obligations(heir))
         assertFalse(flaky.isFulfilled)
 
         fails = false
         assertTrue(controls.retire(heir))
 
-        assertEquals(listOf("clear dice of A", "release A", "dice of A", "reset of B", "release A"), log)
+        assertEquals(listOf("clear dice of A", "release A", "dice of A", "dice of B", "release A"), log)
         assertTrue(flaky.isFulfilled)
     }
 
@@ -486,7 +484,7 @@ class OpeningControlsTest {
      * @param of 只清理某一場確切資源時那一場的場次；作用於整個場地時為 null。
      * @return 義務。
      */
-    private fun recording(name: String, log: MutableList<String>, of: Uuid? = matchId) = RetirementObligation(name, of, listOf(name to { log += name }))
+    private fun recording(name: String, log: MutableList<String>, of: Uuid = matchId) = RetirementObligation(name, of, listOf(name to { log += name }))
 
     /**
      * 一次投擲的記錄。

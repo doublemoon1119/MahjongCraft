@@ -58,7 +58,7 @@ class ClientHandTileLayoutController(
     /** 每一家由本機排列的手牌各自的連續布局，以桌子與玩家索引。 */
     private val slots = mutableMapOf<SlotKey, Slot>()
 
-    /** 本幀絕對顯示位置。讀取時不再重新計算或改變過渡。 */
+    /** 本幀絕對顯示位置，以牌實體 UUID 為鍵。讀取時不再重新計算或改變過渡。 */
     private var frame: Map<Uuid, TileDisplayTransform> = emptyMap()
 
     /** 本幀擺放本人手牌依據的資料。本幀沒有擺放本人手牌時為 null。 */
@@ -102,7 +102,9 @@ class ClientHandTileLayoutController(
         var nextSeatedFrame: SeatedHandFrame? = null
         stateStore.gameTableIds().forEach { tableId ->
             val snapshot = stateStore.gameSnapshot(tableId) ?: return@forEach
-            val inputs = tilesByTable[tableId].orEmpty().associate { tile -> tile.uuid.toKotlinUuid() to tile.displayInput() }
+            val matchId = stateStore.matchId(tableId)
+            val tilesBySnapshotId = tilesByTable[tableId].orEmpty().mapNotNull { tile -> tile.snapshotTileId(matchId)?.let { it to tile } }.toMap()
+            val inputs = tilesBySnapshotId.mapValues { (_, tile) -> tile.displayInput() }
             val faceUpIds = snapshot.tilePoseStates.filter { it.pose == TilePose.FACE_UP }.mapTo(mutableSetOf()) { it.tileId }
             val own = if (tableId == seatedTableId) {
                 snapshot.players.firstOrNull { it.id == localId }?.let { player ->
@@ -126,7 +128,7 @@ class ClientHandTileLayoutController(
             }
             val arranged = listOfNotNull(own) + observed
             arranged.forEach { (player, order) ->
-                val key = SlotKey(tableId, player.id)
+                val key = SlotKey(tableId, matchId, player.id)
                 active += key
                 next += slot(key, snapshot).layout.update(
                     time = time,
@@ -142,7 +144,7 @@ class ClientHandTileLayoutController(
                     ),
                     releaseTileIds = faceUpIds,
                     unsortedIds = order.unsortedIds,
-                )
+                ).mapNotNull { (tileId, transform) -> tilesBySnapshotId[tileId]?.let { tile -> tile.uuid.toKotlinUuid() to transform } }
             }
         }
         slots.keys.retainAll(active)
@@ -360,9 +362,10 @@ class ClientHandTileLayoutController(
      * 一家手牌布局的身分。
      *
      * @property tableId 桌子。
+     * @property matchId 布局所屬的場次。換場時建立新的布局，不沿用舊場同一個牌識別碼的位置。
      * @property playerId 手牌的主人。
      */
-    private data class SlotKey(val tableId: Uuid, val playerId: Uuid)
+    private data class SlotKey(val tableId: Uuid, val matchId: Uuid?, val playerId: Uuid)
 
     /**
      * 一家手牌的布局與它所屬的回合。

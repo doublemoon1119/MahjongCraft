@@ -11,6 +11,7 @@ object MahjongPlayerInfoPresentationFactory {
      * 依權威桌況與規則模組建立玩家公開資訊快照。
      *
      * @param tableState 權威桌況。
+     * @param matchId 這份快照所屬的場次。
      * @param module 提供公開玩家標示的規則模組。
      * @param aiPlayerIds 由 AI 操控的玩家 ID。
      * @param resolvePlayerName 解析玩家顯示名稱的函式。無法解析時回傳 null。
@@ -18,11 +19,13 @@ object MahjongPlayerInfoPresentationFactory {
      */
     fun create(
         tableState: TableState,
+        matchId: Uuid,
         module: MahjongRuleModule<*>,
         aiPlayerIds: Set<Uuid>,
         resolvePlayerName: (MahjongPlayer) -> String?,
     ): MahjongPlayerInfoPresentation = MahjongPlayerInfoPresentation(
         tableId = tableState.id,
+        matchId = matchId,
         dealerPlayerId = tableState.dealerPlayerId,
         players = tableState.players.mapIndexed { seatIndex, player ->
             MahjongPlayerInfoEntry(

@@ -55,6 +55,7 @@ class DecisionCardTextTest {
      * @return 使用測試決策鍵與指定動作的 prompt。
      */
     private fun promptOf(vararg actionIds: String) = PlayerDecisionPromptDto(
+        matchId = null,
         decisionKey = "card-text-decision",
         ruleModuleId = BuiltInRuleModuleIds.RIICHI,
         actions = actionIds.map {

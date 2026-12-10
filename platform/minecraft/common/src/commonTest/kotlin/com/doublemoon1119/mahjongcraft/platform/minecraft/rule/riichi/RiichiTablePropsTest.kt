@@ -58,6 +58,7 @@ class RiichiTablePropsTest {
             }
             val presentation = TablePropPresentation(
                 tableId = Uuid.random(),
+                matchId = Uuid.random(),
                 ruleModuleId = "mahjongcraft:riichi",
                 tableLocation = TableLocation("minecraft:overworld", 0, 0, 0),
                 tableFacing = MahjongTableFacing.NORTH,

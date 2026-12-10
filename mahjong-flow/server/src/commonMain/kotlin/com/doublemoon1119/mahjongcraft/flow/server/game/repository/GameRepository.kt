@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
@@ -59,13 +60,14 @@ interface GameRepository {
     suspend fun setTableState(state: TableState)
 
     /**
-     * 移除指定遊戲的狀態。
+     * 移除指定遊戲的狀態。不交出被移除那一場的呈現清理；移除進行中的對局時，呼叫端要把被移除的場次交給
+     * [GamePresentationPublisher.clearRemovedMatch]。
      *
      * @param gameId 遊戲的唯一識別碼。
      */
     suspend fun removeTableState(gameId: Uuid)
 
-    /** 清除目前 server session 中的所有遊戲狀態。平台停止或切換存檔時使用。 */
+    /** 清除目前 server session 中的所有遊戲狀態。平台停止或切換存檔時使用；呈現由 session 清理一起清除，不逐場交出。 */
     suspend fun clearAll()
 
     /**
@@ -78,7 +80,8 @@ interface GameRepository {
      * @param afterReleased 寫入實際採用時，在交易鎖內以實際採用的遊戲（指定過決策修訂；移除時為 null）與 [block] 的結果
      *   取得在交易鎖釋放後執行的動作，回傳 null 時不做事。動作不受呼叫端取消影響。寫入沒有改變狀態時不呼叫。
      *   規則見 [AuthoritativeStateUpdate.afterReleased]。
-     * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除。回傳遊戲的
+     * @param block 根據目前完整遊戲計算欲寫入的遊戲與回傳結果。遊戲為 null 時代表移除；移除進行中的對局時，呼叫端要把
+     *   被移除的場次交給 [GamePresentationPublisher.clearRemovedMatch]。回傳遊戲的
      *   [Game.decisionRevision] 不採用，由提交時指定，只差這個值的遊戲視為沒有改變。
      * @return [block] 計算出的結果。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，見 [updateGameConcluding]。

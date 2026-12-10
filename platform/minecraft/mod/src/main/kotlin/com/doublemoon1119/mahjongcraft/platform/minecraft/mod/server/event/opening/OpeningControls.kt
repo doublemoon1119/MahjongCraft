@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
  *
  * - 每個場地最多一個目前的控制。新的開局取代它時，新控制繼承它自己發布的資源與它尚未履行的義務，
  *   所以中間的開局在重設前就被取代時，更早的資源不會遺失。
- * - 退休（中止、回房、靜態清牆）的控制留在場地上但不再被視為目前的開局。退休當下補上掛起項目在等的結果並履行它的資源與義務，
+ * - 退休（場次被移除、靜態清牆）的控制留在場地上但不再被視為目前的開局。退休當下補上掛起項目在等的結果並履行它的資源與義務，
  *   沒有完成的留給下一個開局繼承，見 [retire]。
  * - 資源發布、義務加入與取代都在同一把鎖內，所以取代時取出的清單是完整的。
  * - 一個伺服器 session 一份；session 結束時清空。
@@ -104,19 +104,6 @@ class OpeningControls {
     internal fun publishResource(control: OpeningControl, resource: RetirementObligation): Boolean = synchronized(lock) {
         if (!isCurrentLocked(control)) return false
         control.ownResources += resource
-        true
-    }
-
-    /**
-     * 把換場重設記為 [control] 的義務。控制已不是目前的開局時不加入。
-     *
-     * @param control 開局控制。
-     * @param obligation 換場重設。
-     * @return 已加入時為 true；之後才可以推進桌子的場次。
-     */
-    internal fun addObligation(control: OpeningControl, obligation: RetirementObligation): Boolean = synchronized(lock) {
-        if (!isCurrentLocked(control)) return false
-        control.inherited += obligation
         true
     }
 
@@ -276,12 +263,11 @@ class OpeningControls {
     }
 
     /**
-     * 中止 [matchId] 這一場時，結束它在場地上的開局並清理它留下的東西。只在伺服器執行緒呼叫。
+     * [matchId] 這一場被移除時，結束它在場地上的開局並清理它留下的東西。只在伺服器執行緒呼叫。
      *
      * - 場地上的控制屬於這一場：退休它，見 [retire]。
-     * - 場地上的控制屬於之後的場次：這一場的資源與義務可能已隨取代轉移給它。只取出並履行其中只清理這一場確切資源的，
-     *   見 [RetirementObligation.matchId]；作用於整個場地的清理留給新場次的開局，新場次自己的資源、義務與掛起項目也不受影響。
-     *   沒有完成的放回場地上的控制。
+     * - 場地上的控制屬於之後的場次：這一場的資源與義務可能已隨取代轉移給它。只取出並履行屬於這一場的，
+     *   見 [RetirementObligation.matchId]；新場次自己的資源、義務與掛起項目不受影響。沒有完成的放回場地上的控制。
      * - 選擇與取出在同一次鎖內完成，期間不會有新的開局取代場地上的控制。
      *
      * @param venueId 場地。

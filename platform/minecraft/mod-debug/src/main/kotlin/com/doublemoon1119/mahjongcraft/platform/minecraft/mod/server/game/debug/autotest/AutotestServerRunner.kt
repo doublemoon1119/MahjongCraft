@@ -34,8 +34,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobb
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
@@ -695,52 +695,69 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private suspend fun AutotestServerContext.checkRoomOwnedCleanup(server: MinecraftServer) {
         val table = tables.first()
-        checkOwnership(server, table, ownedEntities = { tableId -> listOf("lobby info" to lobbyInfo(server, table, tableId)) })
+        checkOwnership(server, table, matchId = null, ownedEntities = { tableId, _ -> listOf("lobby info" to lobbyInfo(server, table, tableId)) })
     }
 
     /**
-     * 對局管理的物件：指派給不存在的牌桌時移除自己，指派給日麻桌進行中的對局時保留。
+     * 對局管理的物件：指派給不存在的牌桌，或同一張牌桌已換掉的場次時移除自己；指派給日麻桌進行中的那一場時保留。
      *
      * @param server 目前伺服器。
      */
     private suspend fun AutotestServerContext.checkGameOwnedCleanup(server: MinecraftServer) {
         val table = tables.first()
-        checkOwnership(server, table) { tableId ->
+        val matchId = world().authoritativeStore.state.value.games[checkNotNull(table.tableId)]?.matchId
+        if (!check("${table.botName} has a running match", matchId != null)) return
+        checkOwnership(server, table, matchId = matchId) { tableId, ownerMatchId ->
             val level = server.overworld()
             listOf(
-                "tile" to MahjongTileEntity(world = level).apply { assignToTable(tableId) },
-                "point stick" to MahjongScoringStickEntity(world = level).apply { assignToTable(tableId) },
-                "round info" to MahjongRoundInfoEntity(world = level).apply { assignToTable(tableId) },
-                "player info" to MahjongPlayerInfoEntity(world = level).apply { assignToTable(tableId, table.position) },
+                "tile" to ManagedTileEntityIds.create(level, tableId, ownerMatchId, Uuid.random()),
+                "point stick" to MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
+                "round info" to MahjongRoundInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId) },
+                "player info" to MahjongPlayerInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },
                 "tile selection confirm button" to MahjongTileSelectionConfirmEntity(world = level).apply {
-                    assignToHolder(tableId = tableId, playerId = AutotestBotPlayer.playerIdOf(table.botName), segmentIndex = 0, isPrimary = true)
+                    assignToHolder(
+                        tableId = tableId,
+                        matchId = ownerMatchId,
+                        playerId = AutotestBotPlayer.playerIdOf(table.botName),
+                        segmentIndex = 0,
+                        isPrimary = true,
+                    )
                 },
             )
         }
     }
 
     /**
-     * 在牌桌上方生成兩組相同種類的物件：一組指派給不存在的牌桌，一組指派給 [table]。前者應在第一個遊戲刻移除自己，後者應保留，
-     * 檢查後移除，不影響之後的步驟。從存檔載入的遺留物件走同一條檢查。
+     * 在牌桌上方生成幾組相同種類的物件，前幾組的擁有者已不在，應在第一個遊戲刻移除自己；最後一組指派給 [table] 目前的擁有者，
+     * 應保留，檢查後移除，不影響之後的步驟。從存檔載入的遺留物件走同一條檢查。
+     *
+     * - 指派給不存在的牌桌。
+     * - [matchId] 不為 null 時，再加一組指派給 [table] 但屬於另一場的物件。
+     *
+     * 屬於目前場次的物件在那一場結束後自己移除，見開局退休的客戶端自動測試。
      *
      * @param server 目前伺服器。
      * @param table 擁有者還在的牌桌。
-     * @param ownedEntities 依牌桌識別碼建立各種物件，以名稱標示。
+     * @param matchId [table] 目前的場次。等待室管理的物件不屬於場次，為 null。
+     * @param ownedEntities 依牌桌識別碼與場次建立各種物件，以名稱標示。
      */
     private suspend fun AutotestServerContext.checkOwnership(
         server: MinecraftServer,
         table: AutotestServerTable,
-        ownedEntities: (Uuid) -> List<Pair<String, Entity>>,
+        matchId: Uuid?,
+        ownedEntities: (Uuid, Uuid) -> List<Pair<String, Entity>>,
     ) {
         val level = server.overworld()
-        val orphans = ownedEntities(Uuid.random())
-        val owned = ownedEntities(checkNotNull(table.tableId))
-        for ((_, entity) in orphans + owned) {
+        val tableId = checkNotNull(table.tableId)
+        val orphans = ownedEntities(Uuid.random(), Uuid.random()).map { (name, entity) -> "$name of a missing table" to entity } +
+            matchId?.let { ownedEntities(tableId, Uuid.random()) }.orEmpty().map { (name, entity) -> "$name of a replaced match" to entity }
+        val owned = ownedEntities(tableId, matchId ?: Uuid.random())
+        for ((name, entity) in orphans + owned) {
             entity.moveTo(table.position.x + 0.5, table.position.y + CLEANUP_SPAWN_HEIGHT, table.position.z + 0.5, 0f, 0f)
-            level.addFreshEntity(entity)
+            check("A $name enters the world", level.addFreshEntity(entity))
         }
         for ((name, entity) in orphans) {
-            check("A leftover $name whose owner is gone removes itself", waitUntil(SYNC_TIMEOUT) { entity.isRemoved })
+            check("A leftover $name removes itself", waitUntil(SYNC_TIMEOUT) { entity.isRemoved })
         }
         for ((name, entity) in owned) {
             // 遊戲刻在呼叫 tick 前遞增 tickCount，到 2 時第一個遊戲刻的檢查已經跑過。

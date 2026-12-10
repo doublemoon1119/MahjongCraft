@@ -11,11 +11,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -244,6 +247,48 @@ class TablePresentationOwnershipTest {
         assertEquals(listOf("wall"), order)
         assertTrue(newWork.isCompleted)
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
+    /**
+     * 新的一場的工作在加入時取得表演識別碼後停在等待點，舊場的工作才晚到：舊場拿不到識別碼、不執行，新的一場放行後以原本的
+     * 識別碼執行，識別碼仍有效。
+     */
+    @Test
+    fun `late work of a replaced match gets no presentation key and leaves the next match's key active`() {
+        val release = CompletableDeferred<Unit>()
+        val fixture = Fixture(hold = { _, _, operation -> if (operation == "new settlement") release.await() })
+        val presentations = ActiveTablePresentations { venueId -> fixture.lookup.currentGame(venueId)?.matchId }
+        val old = fixture.lookup.host(fixture.venueId)
+        val next = fixture.lookup.host(fixture.venueId)
+        val captured = mutableMapOf<String, Uuid?>()
+        val ran = mutableListOf<String>()
+        val shown = mutableListOf<String>()
+        fun launch(name: String, game: Game) = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = game.tableState.roundSerial,
+            operation = name,
+            blocksTable = true,
+            capture = { presentations.admit(fixture.venueId, game.matchId).also { captured[name] = it } },
+        ) { _, key, _ ->
+            ran += name
+            if (key != null && presentations.isActive(fixture.venueId, key)) shown += name
+        }
+
+        launch("new settlement", next)
+        fixture.drain()
+        launch("late old settlement", old)
+        fixture.drain()
+        assertEquals(emptyList(), ran, "the next match's work is still held and the late work is skipped")
+        release.complete(Unit)
+        fixture.drain()
+
+        assertNull(captured.getValue("late old settlement"))
+        val nextKey = assertNotNull(captured.getValue("new settlement"))
+        assertEquals(listOf("new settlement"), ran)
+        assertEquals(listOf("new settlement"), shown)
+        assertTrue(presentations.isActive(fixture.venueId, nextKey))
     }
 
     /** 帶開局世代的工作只交給同一個開局：同場換成下一個開局時略過，並釋放標記。 */

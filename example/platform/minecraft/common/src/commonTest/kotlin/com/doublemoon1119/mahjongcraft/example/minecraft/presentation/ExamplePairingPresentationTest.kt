@@ -352,6 +352,7 @@ class ExamplePairingPresentationTest {
         val placements = ExamplePairingTableProps.describe(table) { null }
         val presentation = TablePropPresentation(
             tableId = table.id,
+            matchId = Uuid.random(),
             ruleModuleId = ExamplePairingIds.RULE_MODULE,
             tableLocation = TableLocation("minecraft:overworld", 0, 64, 0),
             tableFacing = MahjongTableFacing.SOUTH,
@@ -398,6 +399,7 @@ class ExamplePairingPresentationTest {
                 for ((facing, facingYaw) in facingYaws) {
                     val scene = TablePropPresentation(
                         tableId = state.id,
+                        matchId = Uuid.random(),
                         ruleModuleId = ExamplePairingIds.RULE_MODULE,
                         tableLocation = TableLocation("minecraft:overworld", 5, 64, -8),
                         tableFacing = facing,

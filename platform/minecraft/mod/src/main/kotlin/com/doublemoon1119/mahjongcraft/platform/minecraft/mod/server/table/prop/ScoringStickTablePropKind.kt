@@ -30,7 +30,7 @@ object ScoringStickTablePropKind : TablePropKind {
 
     override fun contentOf(entity: Entity): TablePropContent? = (entity as? MahjongScoringStickEntity)?.let { TablePropContent.CustomVariant(it.denomination.points.toString()) }
 
-    override fun create(world: ServerLevel, tableId: Uuid, target: TablePropTarget): Entity? {
+    override fun create(world: ServerLevel, target: TablePropTarget): Entity? {
         val denomination = MahjongScoringStickDenomination.entries.firstOrNull { it.points.toString() == (target.content as? TablePropContent.CustomVariant)?.value }
             ?: return null
         return MahjongScoringStickEntity(world = world).apply {
@@ -38,7 +38,6 @@ object ScoringStickTablePropKind : TablePropKind {
             moveTo(target.x, target.y, target.z, target.yaw, 0.0f)
             tablePropPlacementId = target.id
             this.denomination = denomination
-            assignToTable(tableId)
         }
     }
 

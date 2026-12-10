@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -72,7 +73,8 @@ class WorldRuntimeLifecycle(
     private val holder: WorldRuntimeHolder = koin.get()
 
     /**
-     * 向載入器註冊建立執行環境的回呼、事件路由、封包路由，以及需要伺服器確認的實體在停止追蹤時的確認重設（[ServerConfirmedDisplay]）。
+     * 向載入器註冊建立執行環境的回呼、事件路由、封包路由、需要伺服器確認的實體在停止追蹤時的確認重設（[ServerConfirmedDisplay]），
+     * 並設定受管理實體判斷擁有者時讀取的執行環境來源（[ManagedEntityOwnership]）。
      *
      * @param events 載入器的伺服器事件。
      */
@@ -81,6 +83,7 @@ class WorldRuntimeLifecycle(
         koin.get<WorldEventRouter>().install(events)
         ServerConfirmedDisplay.installTrackingReset(events)
         WorldPacketRoutes.install(koin.get<NetworkJson>(), holder)
+        ManagedEntityOwnership.attach(holder)
     }
 
     /**
@@ -209,6 +212,7 @@ class WorldRuntimeLifecycle(
         worldEvents.onServerTickEnd { server -> services.presentationQueue.onTickEnd(server) }
         services.winCelebrationEffects.registerEvents(worldEvents)
         services.tileCollisionService.registerEvents(worldEvents)
+        services.loadedManagedEntities.registerEvents(worldEvents)
         services.observerReplication.registerEvents(worldEvents)
         worldEvents.onServerStarted { server -> startWorld(runtime, server) }
         worldEvents.onServerStopping { stopWorld(runtime) }
@@ -269,6 +273,7 @@ class WorldRuntimeLifecycle(
         if (mahjongAvailable) services.tablePropRefresh.startSession(server)
         if (mahjongAvailable) services.tableSpaceObstruction.startSession(server)
         if (mahjongAvailable) services.gamePresentationPublisher.startTablePropSession()
+        if (mahjongAvailable) services.loadedManagedEntities.startSession(server)
         services.serverHolder.set(server)
         services.playerIdentityStore.refresh()
         services.appScope.startSession()

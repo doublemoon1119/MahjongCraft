@@ -36,6 +36,7 @@ class MatchSettlementPresentationScheduler(
      *
      * @param world 生成舞台的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param matchId 演出所屬的場次。只隱藏這一場的桌上資訊。
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param placement 舞台的世界位置與朝向。
@@ -46,6 +47,7 @@ class MatchSettlementPresentationScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid,
         presentationKey: Uuid,
         controllerPos: BlockPos,
         placement: MahjongTileWallPlacement,
@@ -76,7 +78,7 @@ class MatchSettlementPresentationScheduler(
         }
         if (!spawnGateway.spawn(world, stage, "match-settlement", tableId)) return null
         val endGameTime = stage.endGameTime
-        overlays.hideUntilRemoved(world, tableId, controllerPos)
+        overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         return endGameTime
     }
 

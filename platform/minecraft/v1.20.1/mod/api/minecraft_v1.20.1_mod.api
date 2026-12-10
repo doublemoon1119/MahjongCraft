@@ -182,9 +182,20 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/ta
 	public final fun playSpaceCells (Lnet/minecraft/core/BlockPos;)Ljava/util/List;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/MatchOwnedTableProp {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/MatchOwnedTableProp$Companion;
+	public abstract fun assignMatchOwner (Lkotlin/uuid/Uuid;Lkotlin/uuid/Uuid;)V
+	public abstract fun getManagedMatchId ()Lkotlin/uuid/Uuid;
+	public abstract fun getManagedTableId ()Lkotlin/uuid/Uuid;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/MatchOwnedTableProp$Companion {
+	public final fun isOwnerGone (Lnet/minecraft/server/level/ServerLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/MatchOwnedTableProp;)Z
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropKind {
 	public abstract fun contentOf (Lnet/minecraft/world/entity/Entity;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropContent;
-	public abstract fun create (Lnet/minecraft/server/level/ServerLevel;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
+	public abstract fun create (Lnet/minecraft/server/level/ServerLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
 	public abstract fun findManaged (Lnet/minecraft/server/level/ServerLevel;Lkotlin/uuid/Uuid;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;
 	public abstract fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;
 	public fun getId ()Ljava/lang/String;

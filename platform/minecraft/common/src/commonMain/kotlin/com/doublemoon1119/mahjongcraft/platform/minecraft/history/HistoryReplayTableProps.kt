@@ -40,6 +40,7 @@ object HistoryReplayTableProps {
         if (known.isEmpty()) return emptyList()
         val presentation = TablePropPresentation(
             tableId = Uuid.NIL,
+            matchId = Uuid.NIL,
             ruleModuleId = ruleModuleId,
             tableLocation = TableLocation(dimensionId = REPLAY_DIMENSION_ID, x = 0, y = 0, z = 0),
             tableFacing = MahjongTableFacing.NORTH,

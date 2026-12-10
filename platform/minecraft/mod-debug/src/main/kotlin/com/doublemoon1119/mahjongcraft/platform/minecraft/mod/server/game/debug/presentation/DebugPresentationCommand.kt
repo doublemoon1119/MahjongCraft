@@ -43,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
@@ -79,6 +80,7 @@ import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.Uuid
@@ -221,10 +223,13 @@ class DebugPresentationCommand(
         val winningAsset = STANDARD_TILE_ASSET_KEYS.first()
         val winningPlacement = if (isTsumo) layout.drawnTilePlacement(DebugPreviewDefaults.RULE_CONFIG.initialHandSize) else layout.discardPlacement(0)
         val winningTile = tilePreviewSupport.spawnFreeTile(world, winningPlacement, MahjongTilePose.FACE_UP, winningAsset)
-        showcaseScheduler.schedule(
+        val end = showcaseScheduler.schedule(
             world = world,
             tableId = tableId,
-            presentationKey = activeTablePresentations.current(tableId),
+            tiles = TileEntityLookup.byEntityId(world),
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(tableId),
             controllerPos = controllerPos,
             stagePlacement = layout.showcaseStagePlacement(),
             startGameTime = world.gameTime - initialElapsedTicks,
@@ -238,7 +243,9 @@ class DebugPresentationCommand(
                     standYaw = MahjongTileTableLayout.seatYaw(layout.tableFacing, layout.seatLayout, seat),
                 )
             },
-        ) ?: return COMMAND_FAILURE
+        )
+        releasePreviewAt(world, tableId, end)
+        if (end == null) return COMMAND_FAILURE
         // Stage 已同步保存所有牌面與起始位置；debug 臨時牌不必繼續 tick 到演出結束。
         (wingTiles.flatMap { it.third.map(Pair<MahjongTileEntity, String>::first) } + winningTile).forEach(Entity::discard)
         return COMMAND_SUCCESS
@@ -327,17 +334,22 @@ class DebugPresentationCommand(
         val winningPlacement = if (isTsumo) layout.drawnTilePlacement(standingAssets.size) else layout.discardPlacement(0)
         val winningTile = tilePreviewSupport.spawnFreeTile(world, winningPlacement, MahjongTilePose.FACE_UP, MELD_SHOWCASE_WAIT_ASSET)
         val previewTableId = Uuid.random()
-        showcaseScheduler.schedule(
+        val end = showcaseScheduler.schedule(
             world = world,
             tableId = previewTableId,
-            presentationKey = activeTablePresentations.current(previewTableId),
+            tiles = TileEntityLookup.byEntityId(world),
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             stagePlacement = layout.showcaseStagePlacement(),
             startGameTime = world.gameTime,
             winningTileId = winningTile.uuid.toKotlinUuid(),
             winningTileAssetKey = MELD_SHOWCASE_WAIT_ASSET,
             wings = wings,
-        ) ?: return COMMAND_FAILURE
+        )
+        releasePreviewAt(world, previewTableId, end)
+        if (end == null) return COMMAND_FAILURE
         // Stage 已同步保存所有牌面與起始位置；debug 臨時牌不必繼續 tick 到演出結束。
         (spawned + winningTile).forEach(Entity::discard)
         return COMMAND_SUCCESS
@@ -509,7 +521,10 @@ class DebugPresentationCommand(
         val end = exhaustiveDrawSettlementScheduler.schedule(
             world = player.serverLevel(),
             tableId = previewTableId,
-            presentationKey = activeTablePresentations.current(previewTableId),
+            tiles = TileEntityLookup.byEntityId(player.serverLevel()),
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             tableFacing = layout.tableFacing,
             placement = layout.showcaseStagePlacement(),
@@ -518,7 +533,9 @@ class DebugPresentationCommand(
                 .associate { it.ranking.seatIndex to DEFAULT_WAITING_TILE_ASSETS },
             revealedTileAssetsById = revealedAssetsById,
             handShiftsBySeat = handShifts,
-        ) ?: return COMMAND_FAILURE
+        )
+        releasePreviewAt(player.serverLevel(), previewTableId, end)
+        if (end == null) return COMMAND_FAILURE
         entityLifecycle.schedule(
             world = player.serverLevel(),
             endGameTime = end,
@@ -564,12 +581,16 @@ class DebugPresentationCommand(
         val end = matchSettlementScheduler.schedule(
             world = world,
             tableId = previewTableId,
-            presentationKey = activeTablePresentations.current(previewTableId),
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             placement = layout.showcaseStagePlacement(),
             earliestStartGameTime = world.gameTime,
             request = request,
-        ) ?: return COMMAND_FAILURE
+        )
+        releasePreviewAt(world, previewTableId, end)
+        if (end == null) return COMMAND_FAILURE
         source.sendSuccess({ Component.literal("Match settlement preview active until game time $end") }, false)
         return COMMAND_SUCCESS
     }
@@ -722,22 +743,20 @@ class DebugPresentationCommand(
             },
         )
         val previewTableId = Uuid.random()
-        return if (
-            winSettlementScheduler.schedule(
-                world = world,
-                tableId = previewTableId,
-                presentationKey = activeTablePresentations.current(previewTableId),
-                controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
-                placement = layout.showcaseStagePlacement(),
-                earliestStartGameTime = world.gameTime,
-                request = request,
-                tileAssetsById = tileAssetsById,
-            ) != null
-        ) {
-            COMMAND_SUCCESS
-        } else {
-            COMMAND_FAILURE
-        }
+        val end = winSettlementScheduler.schedule(
+            world = world,
+            tableId = previewTableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
+            controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
+            placement = layout.showcaseStagePlacement(),
+            earliestStartGameTime = world.gameTime,
+            request = request,
+            tileAssetsById = tileAssetsById,
+        )
+        releasePreviewAt(world, previewTableId, end)
+        return if (end != null) COMMAND_SUCCESS else COMMAND_FAILURE
     }
 
     /**
@@ -852,22 +871,20 @@ class DebugPresentationCommand(
             paymentReasonIdsByPlayerId = emptyMap(),
         )
         val previewTableId = Uuid.random()
-        return if (
-            winSettlementScheduler.schedule(
-                world = world,
-                tableId = previewTableId,
-                presentationKey = activeTablePresentations.current(previewTableId),
-                controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
-                placement = layout.showcaseStagePlacement(),
-                earliestStartGameTime = world.gameTime,
-                request = request,
-                tileAssetsById = tileAssetsById,
-            ) != null
-        ) {
-            COMMAND_SUCCESS
-        } else {
-            COMMAND_FAILURE
-        }
+        val end = winSettlementScheduler.schedule(
+            world = world,
+            tableId = previewTableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
+            controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
+            placement = layout.showcaseStagePlacement(),
+            earliestStartGameTime = world.gameTime,
+            request = request,
+            tileAssetsById = tileAssetsById,
+        )
+        releasePreviewAt(world, previewTableId, end)
+        return if (end != null) COMMAND_SUCCESS else COMMAND_FAILURE
     }
 
     /**
@@ -936,13 +953,32 @@ class DebugPresentationCommand(
         effectScheduler.schedule(
             world = world,
             tableId = previewTableId,
-            presentationKey = activeTablePresentations.current(previewTableId),
+            // 預覽桌沒有對局，效果屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            tiles = TileEntityLookup.byEntityId(world),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
             targetTileId = winningTile.uuid.toKotlinUuid(),
             startGameTime = effectStartGameTime,
             endGameTime = effectEndGameTime,
             onComplete = { allSpawnedTiles.forEach(Entity::discard) },
         )
+        releasePreviewAt(world, previewTableId, effectEndGameTime)
         return COMMAND_SUCCESS
+    }
+
+    /**
+     * 預覽排定的演出結束時結束展示桌的預覽識別碼；沒有排定時立即結束，之後不再有實體以它顯示。
+     *
+     * @param world 提供絕對 game time 的世界。
+     * @param previewId 展示桌的合成識別碼。
+     * @param endGameTime 預覽演出結束的 game time。沒有排定時為 null。
+     */
+    private fun releasePreviewAt(world: ServerLevel, previewId: Uuid, endGameTime: Long?) {
+        if (endGameTime == null) {
+            activeTablePresentations.endPreview(previewId)
+        } else {
+            entityLifecycle.schedule(world = world, endGameTime = endGameTime, entities = emptyList()) { activeTablePresentations.endPreview(previewId) }
+        }
     }
 
     /** `win_settlement` 的固定測試情境。 */

@@ -19,7 +19,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
-import net.minecraft.server.MinecraftServer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
@@ -27,7 +26,6 @@ import net.minecraft.world.phys.AABB
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 執行一步收拾，一般例外記為失敗的檢查，取消照常往外丟。
@@ -192,17 +190,6 @@ internal fun AutotestContext.checkPresentationSpawnsAfterRelease(name: String, r
 internal fun DebugTableTickRecording.spawnedEntities(): List<DebugPresentationEntitySpawn> = entities.flatMap { record -> record.spawns.filter { it.inserted } }.sortedBy { it.sequence }
 
 /**
- * 依識別碼在伺服器的世界找牌。在伺服器執行緒呼叫。
- *
- * @param server 伺服器。
- * @param tileId 牌的識別碼。
- * @return 牌。找不到時為 null。
- */
-internal fun findTile(server: MinecraftServer, tileId: Uuid): MahjongTileEntity? = server.allLevels.firstNotNullOfOrNull { level ->
-    level.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity
-}
-
-/**
  * 等伺服器上這一場的權威對局連續一段遊戲時間沒有換掉。牌桌要在記錄中。
  * 只表示這段時間內沒有寫入，不保證之後沒有；寫入端仍以預期的對局比對。
  *
@@ -291,10 +278,10 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
  *
  * @param name 案例名稱。
  * @param tableId 牌桌。
- * @param presentationBefore 回到房間之前的表演識別碼。
+ * @param presentationBefore 回到房間之前那一場的表演識別碼。那一場沒有識別碼時為 null。
  * @return 時限內收乾淨時為 true。
  */
-internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid): Boolean {
+internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uuid, presentationBefore: Uuid?): Boolean {
     val services = AutotestWorldServices.services()
     val gate = AutotestWorldServices.debug().presentationGate
     if (!check("[$name] The presentation queue reaches a barrier after the room return", awaitPresentationQueueBarrier())) return false
@@ -307,7 +294,7 @@ internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uu
             val presentations = level.getEntitiesOfClass(Entity::class.java, area) { (it as? TableOwnedPresentationEntity)?.managedTableId == tableId }.size
             val pending = services.presentationBusyTracker.pendingOperations(tableId)
             val held = gate.held(tableId)
-            val keyChanged = services.activeTablePresentations.current(tableId) != presentationBefore
+            val keyChanged = presentationBefore == null || !services.activeTablePresentations.isActive(tableId, presentationBefore)
             "tiles=$tiles presentations=$presentations pending=$pending held=$held keyChanged=$keyChanged"
                 .takeUnless { tiles == 0 && presentations == 0 && pending.isEmpty() && held.isEmpty() && keyChanged }
         }

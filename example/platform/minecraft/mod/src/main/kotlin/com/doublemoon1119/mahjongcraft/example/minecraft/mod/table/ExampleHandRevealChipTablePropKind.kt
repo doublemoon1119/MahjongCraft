@@ -35,10 +35,9 @@ object ExampleHandRevealChipTablePropKind : TablePropKind {
         TablePropContent.CustomVariant(HAND_REVEALED_VARIANT)
     }
 
-    override fun create(world: ServerLevel, tableId: Uuid, target: TablePropTarget): Entity? {
+    override fun create(world: ServerLevel, target: TablePropTarget): Entity? {
         if (target.content != TablePropContent.CustomVariant(HAND_REVEALED_VARIANT)) return null
         return ExampleHandRevealChipEntity(ExampleHandRevealChipEntities.handRevealChip, world).apply {
-            managedTableId = tableId
             placementId = target.id
             tablePropRuleModuleId = target.ruleModuleId
             moveTo(target.x, target.y, target.z, target.yaw, 0f)

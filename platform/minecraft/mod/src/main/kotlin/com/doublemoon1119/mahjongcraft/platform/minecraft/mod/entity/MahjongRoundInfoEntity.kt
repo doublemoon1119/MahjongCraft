@@ -40,7 +40,8 @@ class MahjongRoundInfoEntity(
     type: EntityType<out MahjongRoundInfoEntity> = ModEntities.mahjongRoundInfo,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    RecheckedManagedEntity {
     /**
      * 要顯示的完整內容，依序顯示——`SynchedEntityData` 只能同步基本型別，這裡編碼成 JSON 存進一個
      * `EntityDataAccessor<String>`，client 端 renderer 解碼後才依認得的 key 翻譯成文字，見
@@ -61,30 +62,30 @@ class MahjongRoundInfoEntity(
         private set(value) = entityData.set(OFFLINE_PAUSED, value)
 
     /** 正式牌局所屬麻將桌。未指派時為 `null`。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
             ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
+    /** 所屬場次。尚未指派或資料損壞時為 `null`，此時視為擁有者不在。只在伺服器端使用。 */
+    var managedMatchId: Uuid? = null
+        private set
+
     init {
         setNoGravity(true)
     }
 
-    /** 是否已在第一個伺服器 tick 確認擁有者還在，見 [ManagedEntityOwnership]。 */
-    private var ownershipChecked = false
-
     /** 目前局況顯示隱形 lease 的絕對截止時間。沒有 lease 時為 [Long.MIN_VALUE]。 */
     private var hiddenUntilGameTime: Long = Long.MIN_VALUE
 
-    /** 伺服器端在第一個 tick 確認所屬對局還在（見 [ManagedEntityOwnership]），之後每個 tick 套用隱藏期限與離線暫停狀態。 */
+    /** 以所屬場次判斷擁有者，見 [ManagedEntityOwnership]。 */
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership = ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
+
+    /** 伺服器端每個 tick 套用隱藏期限與離線暫停狀態。擁有者已不在場地時由 [managedOwnership] 先移除。 */
     override fun tick() {
         super.tick()
-        if (level().isClientSide) return
-        if (!ownershipChecked) {
-            ownershipChecked = true
-            if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) return discard()
-        }
+        if (level().isClientSide || isRemoved) return
         applyVisibility()
         val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services
         offlinePaused = managedTableId?.let { services?.offlineMatchPause?.isPaused(it) } == true
@@ -108,13 +109,15 @@ class MahjongRoundInfoEntity(
     )
 
     /**
-     * 將 entity 標記為指定正式牌局桌子管理。
+     * 將 entity 標記為指定正式牌局桌子與場次管理。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param matchId 所屬場次 UUID。
      */
-    fun assignToTable(tableId: Uuid) {
+    fun assignToTable(tableId: Uuid, matchId: Uuid) {
         check(!level().isClientSide) { "Managed round info display must be assigned by the server" }
         managedTableId = tableId
+        managedMatchId = matchId
     }
 
     /**
@@ -192,6 +195,7 @@ class MahjongRoundInfoEntity(
     override fun readAdditionalSaveData(nbt: CompoundTag) {
         entityData.set(LINES, nbt.getString(NBT_KEY_LINES))
         managedTableId = ManagedTableNbt.read(nbt)
+        managedMatchId = ManagedMatchNbt.read(nbt)
         hiddenUntilGameTime = TableOverlayVisibilityNbt.read(nbt)
         readAnimationQueueFromNbt(nbt)
         applyVisibility()
@@ -205,6 +209,7 @@ class MahjongRoundInfoEntity(
     override fun addAdditionalSaveData(nbt: CompoundTag) {
         nbt.putString(NBT_KEY_LINES, entityData[LINES])
         ManagedTableNbt.write(nbt, managedTableId)
+        ManagedMatchNbt.write(nbt, managedMatchId)
         TableOverlayVisibilityNbt.write(nbt, hiddenUntilGameTime)
         writeAnimationQueueToNbt(nbt)
     }

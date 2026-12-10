@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -58,6 +59,7 @@ class OrphanedTableCleanupServiceTest {
 
         assertEquals(OrphanedTableCleanupResult.REMOVED_ROOM, result)
         assertNull(fixture.roomRepository.getRoom(fixture.tableId))
+        assertEquals(emptyList(), fixture.presentation.getRemovedMatchClears(fixture.tableId))
         assertNull(fixture.memberships.getVenueId(playerId))
         assertNull(fixture.locations.get(fixture.tableId))
         assertEquals(
@@ -89,9 +91,9 @@ class OrphanedTableCleanupServiceTest {
     fun `test removing the location settles the table prop restore debt`() = runTest {
         val kept = Fixture(OrphanedTablePolicy.KEEP_AND_WARN)
         kept.gameRepository.setTableState(FakeTableStateFactory.create(id = kept.tableId))
-        kept.restoreDebts.owe(kept.tableId)
+        kept.restoreDebts.owe(kept.tableId, Uuid.random())
         val removed = Fixture(OrphanedTablePolicy.REMOVE_ALL)
-        removed.restoreDebts.owe(removed.tableId)
+        removed.restoreDebts.owe(removed.tableId, Uuid.random())
 
         assertEquals(OrphanedTableCleanupResult.RETAINED, kept.service.cleanupMissing(kept.entry))
         assertEquals(OrphanedTableCleanupResult.REMOVED_LOCATION, removed.service.cleanupMissing(removed.entry))
@@ -179,6 +181,24 @@ class OrphanedTableCleanupServiceTest {
             actual = recording.pendingEvents.map { it.fact },
         )
         assertEquals(false, recording.terminalByMatchId[game.matchId]?.completed)
+        assertEquals(listOf(game.matchId), fixture.presentation.getRemovedMatchClears(fixture.tableId))
+    }
+
+    /** 移除對局之後才發現請求過期（membership 釋放失敗）時，被移除的那一場仍恰好交出一次清除。 */
+    @Test
+    fun `test a removed game is handed to cleanup even when a later step fails`() = runTest {
+        val fixture = Fixture(OrphanedTablePolicy.REMOVE_ALL)
+        val tableState = FakeTableStateFactory.create(id = fixture.tableId)
+        fixture.gameRepository.setTableState(tableState)
+        val matchId = checkNotNull(fixture.gameRepository.getGame(fixture.tableId)).matchId
+        val playerId = tableState.players.first().id
+        fixture.memberships.claim(playerId, fixture.tableId)
+        fixture.memberships.releaseFailure = IllegalStateException("test membership release failure")
+
+        assertFailsWith<IllegalStateException> { fixture.service.cleanupMissing(fixture.entry) }
+
+        assertNull(fixture.gameRepository.getGame(fixture.tableId))
+        assertEquals(listOf(matchId), fixture.presentation.getRemovedMatchClears(fixture.tableId))
     }
 
     /** 清理已正常結束的對局時，不得重複產生中途終止事實。 */
@@ -441,6 +461,9 @@ class OrphanedTableCleanupServiceTest {
         /** 欠桌面物件重擺的桌子。 */
         val restoreDebts = TablePropRestoreDebts()
 
+        /** 收到清除被移除場次的呈現出口。 */
+        val presentation = FakeGamePresentationPublisher()
+
         /** 受測清理服務。 */
         val service = OrphanedTableCleanupService(
             store = store,
@@ -449,6 +472,7 @@ class OrphanedTableCleanupServiceTest {
             configState = configState,
             removalNotifier = removalNotifier,
             restoreDebts = restoreDebts,
+            presentation = presentation,
         )
 
         /** 已提交交易的事實通知。 */

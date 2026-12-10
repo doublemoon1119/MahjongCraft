@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagn
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
@@ -220,7 +221,7 @@ class AbortGameUseCase(
             val restored = GameRoomRestoration.roomFor(current)
             AuthoritativeStateUpdate(
                 state = state.copy(games = state.games - gameId, rooms = state.rooms + (gameId to restored)),
-                result = AbortAdoption.Adopted(game = current, room = restored),
+                result = AbortAdoption.Adopted(game = current, room = restored, origin = store.originInTransaction()),
                 historyDraftsByVenueId = mapOf(
                     pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
                 ),
@@ -241,7 +242,7 @@ class AbortGameUseCase(
             }
 
             is AbortAdoption.Adopted -> {
-                cleanUpAdopted(game = adoption.game, room = adoption.room, reasonId = reasonId, diagnostic = diagnostic)
+                cleanUpAdopted(adoption = adoption, reasonId = reasonId, diagnostic = diagnostic)
                 return true
             }
         }
@@ -296,14 +297,15 @@ class AbortGameUseCase(
     }
 
     /**
-     * 完成已提交中止的收尾。
+     * 完成已提交中止的收尾，依序：診斷、和牌暫存丟棄、計時退休、交出被移除的場次、中止通知。
+     * 通知不等清理執行，與桌面沒有依賴。
      *
-     * @param game 交易移除的對局。
-     * @param room 交易建立的房間。
+     * @param adoption 已提交的中止。
      * @param reasonId 終止原因識別碼。
      * @param diagnostic 產生管理診斷。
      */
-    private suspend fun cleanUpAdopted(game: Game, room: Room, reasonId: String, diagnostic: (CleanupStepRunner) -> String) {
+    private suspend fun cleanUpAdopted(adoption: AbortAdoption.Adopted, reasonId: String, diagnostic: (CleanupStepRunner) -> String) {
+        val game = adoption.game
         val gameId = game.id
         val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
         val ruleModuleId = resolveRuleModuleId(game, steps)
@@ -319,20 +321,21 @@ class AbortGameUseCase(
         }
         steps.step("discard-win-handoff") { winHandoff.discard(gameId, game.matchId) }
         steps.step("retire-decisions") { availability.retireRemovedMatch(gameId, game.matchId) }
+        GameRoomRestoration.clearPresentation(
+            venueId = gameId,
+            matchId = game.matchId,
+            presentation = presentation,
+            steps = steps,
+        )
         steps.step("abort-effects") {
             effects.apply(
                 game = game,
-                room = room,
+                room = adoption.room,
+                origin = adoption.origin,
                 reasonId = reasonId,
                 steps = steps,
             )
         }
-        GameRoomRestoration.clearPresentation(
-            store = store,
-            venueId = gameId,
-            presentation = presentation,
-            steps = steps,
-        )
         steps.finish()
     }
 
@@ -343,8 +346,9 @@ class AbortGameUseCase(
          *
          * @property game 交易移除的對局。
          * @property room 交易建立的房間。
+         * @property origin 中止提交時的發行者。
          */
-        data class Adopted(val game: Game, val room: Room) : AbortAdoption
+        data class Adopted(val game: Game, val room: Room, val origin: MatchOrigin) : AbortAdoption
 
         /**
          * 沒有採用。

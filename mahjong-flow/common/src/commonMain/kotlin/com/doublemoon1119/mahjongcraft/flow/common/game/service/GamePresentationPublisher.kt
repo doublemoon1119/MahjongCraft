@@ -28,7 +28,7 @@ import kotlin.uuid.Uuid
  *   初次發牌以它的桌況的局為準。
  * - 局的結果（和牌演出、和牌慶祝、和牌結算與流局結算）也帶開局世代與局，取自產生結果的那次提交，讓平台可以分辨結果屬於
  *   哪一局。
- * - 回到房間後的清桌用 [clearForRoom]，以場地沒有對局確認，不屬於任何一場。
+ * - 對局從場地移除（中止、回房或其他移除路徑）之後，以 [clearRemovedMatch] 清除被移除的那一場留下的資源。
  */
 interface GamePresentationPublisher {
     /**
@@ -204,7 +204,7 @@ interface GamePresentationPublisher {
     )
 
     /**
-     * 清除這一場所有玩家的立牌、摸牌位與副露呈現，例如替換成除錯情境之前。回到房間後改用 [clearForRoom]。
+     * 清除這一場所有玩家的立牌、摸牌位與副露呈現，例如替換成除錯情境之前。對局移除後改用 [clearRemovedMatch]。
      *
      * @param gameId 對局 Uuid。
      * @param matchId 這次呈現所屬的場次。
@@ -213,13 +213,15 @@ interface GamePresentationPublisher {
     fun clearPlayerTiles(gameId: Uuid, matchId: Uuid, openingGeneration: Long)
 
     /**
-     * 對局結束、回到房間之後清除桌上的呈現：牌牆、所有玩家的立牌、摸牌位與副露，以及桌上物件、局況與玩家資訊。
+     * 對局從場地移除之後，清除 [matchId] 這一場留下的呈現資源：桌上的實體、排程中的演出與平台記憶體中的狀態。
      *
-     * 平台在實際清除前確認場地沒有對局，否則略過，不清掉之後開的新場。
+     * - 每次移除恰好呼叫一次，不論場地之後是否已開新場。
+     * - 平台只動這一場的資源，晚到也不影響場地上較新的對局。
      *
-     * @param roomId 房間所在的場地。
+     * @param venueId 對局所在的場地。
+     * @param matchId 被移除的場次。
      */
-    fun clearForRoom(roomId: Uuid)
+    fun clearRemovedMatch(venueId: Uuid, matchId: Uuid)
 
     /**
      * 通知平台本場對局開局的座位安排。只在開局時呼叫一次，在這個開局的 [publishWallStructure] 之前。之後連莊、過莊開新局

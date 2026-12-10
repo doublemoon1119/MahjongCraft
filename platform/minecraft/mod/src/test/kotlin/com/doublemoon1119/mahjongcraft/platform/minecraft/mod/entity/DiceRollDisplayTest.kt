@@ -9,11 +9,15 @@ import kotlin.uuid.Uuid
 
 /** 投擲實體的確認規則與存檔欄位。 */
 class DiceRollDisplayTest {
+    private val venue = Uuid.random()
+    private val match = Uuid.random()
+    private val matches = mutableMapOf(venue to match)
+
     /** 投擲仍有效且未到截止時間：確認。 */
     @Test
     fun `an active roll before its deadline is confirmed`() {
-        val rolls = ActiveDiceRolls()
-        val rollKey = Uuid.random().also(rolls::registerFormal)
+        val rolls = ActiveDiceRolls { matches[it] }
+        val rollKey = Uuid.random().also { rolls.registerFormal(it, venue, match) }
 
         assertEquals(DisplayVerdict.Confirm, DiceRollDisplay.verdict(rollKey, deadlineGameTime = 100L, gameTime = 99L, activeRolls = rolls))
     }
@@ -21,8 +25,8 @@ class DiceRollDisplayTest {
     /** 投擲已無效、剛好到截止時間或已過截止時間：移除。 */
     @Test
     fun `an invalid or expired roll is discarded`() {
-        val rolls = ActiveDiceRolls()
-        val active = Uuid.random().also(rolls::registerFormal)
+        val rolls = ActiveDiceRolls { matches[it] }
+        val active = Uuid.random().also { rolls.registerFormal(it, venue, match) }
 
         assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(Uuid.random(), deadlineGameTime = 100L, gameTime = 0L, activeRolls = rolls))
         assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = 100L, gameTime = 100L, activeRolls = rolls))
@@ -32,8 +36,8 @@ class DiceRollDisplayTest {
     /** 缺少投擲識別碼或截止時間的遊戲管理實體一律移除。 */
     @Test
     fun `missing roll data is discarded`() {
-        val rolls = ActiveDiceRolls()
-        val active = Uuid.random().also(rolls::registerFormal)
+        val rolls = ActiveDiceRolls { matches[it] }
+        val active = Uuid.random().also { rolls.registerFormal(it, venue, match) }
 
         assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(null, deadlineGameTime = 100L, gameTime = 0L, activeRolls = rolls))
         assertEquals(DisplayVerdict.Discard, DiceRollDisplay.verdict(active, deadlineGameTime = null, gameTime = 0L, activeRolls = rolls))

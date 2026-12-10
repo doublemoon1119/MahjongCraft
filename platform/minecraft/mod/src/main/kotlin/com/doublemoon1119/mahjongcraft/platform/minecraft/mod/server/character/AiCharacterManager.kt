@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -366,7 +367,7 @@ class AiCharacterManager internal constructor(
     ) {
         val recent = recentDiscards[game.id]
         val discardTarget = recent?.takeIf {
-            it.isCurrent(ticks, game.tableState.players.flatMap { player -> player.discardPile.entries.filterNot { entry -> entry.isTaken }.map { entry -> entry.tile.id } }.toSet())
+            it.isCurrent(ticks, game.matchId, game.tableState.players.flatMap { player -> player.discardPile.entries.filterNot { entry -> entry.isTaken }.map { entry -> entry.tile.id } }.toSet())
         }?.position
         if (discardTarget == null) recentDiscards.remove(game.id)
         val participantTarget = game.tableState.currentPlayer.id.let { current ->
@@ -386,7 +387,7 @@ class AiCharacterManager internal constructor(
             )
             // 看向自己手牌實際的位置，手牌隨規則的桌面配置移動時視線跟著移動；手牌還沒擺上桌時看手牌那一列的中央。
             val handTiles = game.tableState.players.firstOrNull { it.id == playerId }?.hand?.let { hand -> hand.tiles + listOfNotNull(hand.lastDrawn) }.orEmpty()
-                .mapNotNull { tile -> seating.world.getEntity(tile.id.toJavaUuid())?.takeUnless { it.isRemoved }?.position() }
+                .mapNotNull { tile -> ManagedTileEntityIds.find(seating.world, game.matchId, tile.id)?.position() }
             val handTarget = if (handTiles.isEmpty()) {
                 Vec3(placement.x, placement.y, placement.z)
             } else {
@@ -459,20 +460,22 @@ class AiCharacterManager internal constructor(
      * 一次已成立捨牌的回饋。目標必須來自牌河配置，不能使用飛行前的私人手牌位置。
      *
      * @param tableId 桌子 UUID。
+     * @param matchId 捨牌所屬的場次。場地目前不是這一場時不記錄。
      * @param seatIndex 已成立動作的公開席位。
      * @param tileId 已成立的捨牌 UUID。
      * @param target 已公開的牌河目標位置。
      */
     fun onDiscard(
         tableId: Uuid,
+        matchId: Uuid,
         seatIndex: Int,
         tileId: Uuid,
         target: Vec3,
     ) {
         if (activeServer == null) return
-        val game = persistence.characterSnapshot()?.authoritative?.games?.get(tableId) ?: return
+        val game = persistence.characterSnapshot()?.authoritative?.games?.get(tableId)?.takeIf { it.matchId == matchId } ?: return
         val playerId = game.tableState.players.getOrNull(seatIndex)?.id ?: return
-        recentDiscards[tableId] = AiCharacterDiscardLook(tileId, target, ticks + DISCARD_LOOK_TICKS)
+        recentDiscards[tableId] = AiCharacterDiscardLook(matchId, tileId, target, ticks + DISCARD_LOOK_TICKS)
         bindings.find(tableId, playerId)?.let { actor -> callback(actor, ANIMATE_CALLBACK) { actor.handle.animate(AiCharacterActionIds.DISCARD) } }
     }
 

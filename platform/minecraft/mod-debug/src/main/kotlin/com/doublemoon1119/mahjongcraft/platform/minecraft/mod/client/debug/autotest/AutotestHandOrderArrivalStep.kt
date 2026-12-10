@@ -192,7 +192,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      * @param id 牌的識別碼。
      * @return 牌的實體。不在用戶端世界時為 null。
      */
-    private fun AutotestContext.tileEntity(id: Uuid): MahjongTileEntity? = client.level?.entitiesForRendering()?.firstOrNull { it is MahjongTileEntity && it.uuid.toKotlinUuid() == id } as? MahjongTileEntity
+    private fun AutotestContext.tileEntity(id: Uuid): MahjongTileEntity? = currentMatchTiles(client, checkNotNull(AutotestTable.tableId))[id]
 
     /**
      * 載入包牌前碰的場景，換成同一場的新開局。
@@ -317,7 +317,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
              */
             fun positionsOf(context: AutotestContext, sample: HandOrderSample): Map<Uuid, Vec3?> {
                 val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
-                val tiles = context.client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty().associateBy { it.uuid.toKotlinUuid() }
+                val tiles = currentMatchTiles(context.client, checkNotNull(AutotestTable.tableId))
                 val ids = sample.order.standing.filterNotNull() + listOfNotNull(sample.order.drawnId)
                 return ids.associateWith { id -> tiles[id]?.let(controller::display)?.position?.let { Vec3(it.x, it.y, it.z) } }
             }
@@ -343,8 +343,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
                 val eye = checkNotNull(context.client.player).eyePosition
                 val distinct = standing.filter { it.boundingBox.clip(eye, visiblePoint(it)).isEmpty }
                 val tile = distinct.getOrNull(distinct.size / 2) ?: run {
-                    val tiles = positions.keys.map { checkNotNull(context.tileEntity(it)) }
-                    val unchanged = tiles.all { tile -> positions[tile.uuid.toKotlinUuid()]?.let { it.distanceTo(tile.position()) < POSITION_TOLERANCE } == true }
+                    val unchanged = positions.all { (id, position) -> position != null && position.distanceTo(checkNotNull(context.tileEntity(id)).position()) < POSITION_TOLERANCE }
                     if (!context.check("The hand is displayed where the server places it when no tile can tell the two apart ($label)", unchanged, positions.toString())) return null
                     standing[standing.size / 2]
                 }

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationShowcaseEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
@@ -146,20 +147,23 @@ internal class DebugTableTickRecorder(
         val gameTime = level.gameTime
         table.lastSampleAt = gameTime
         table.abandonUnfinishedSpawns()
-        recordTiles(level, tableId, table, sample, gameTime)
+        recordTiles(level, tableId, game?.matchId, table, sample, gameTime)
         recordOverlays(level, tableId, table, sample, gameTime)
         recordSightings(level, tableId, table, gameTime)
         if (table.games.isEmpty() || table.games.last().game !== game) table.games += DebugTableGameSample(sample, gameTime, game)
         return DebugRecordingMark(sequence = sample, gameTime = gameTime).also { table.samples += it }
     }
 
-    /** 找出範圍內這張桌子新出現的牌，再依識別碼記下每一張追蹤中的牌的狀態改變。 */
-    private fun recordTiles(level: ServerLevel, tableId: Uuid, table: TableRecording, sample: Long, gameTime: Long) {
-        level.getEntitiesOfClass(MahjongTileEntity::class.java, table.area) { it.managedTableId == tableId }.forEach { tile ->
-            table.tiles.getOrPut(tile.uuid.toKotlinUuid()) { mutableListOf() }
+    /**
+     * 找出範圍內這張桌子目前這一場新出現的牌，再依場次與邏輯牌識別碼記下每一張追蹤中的牌的狀態改變。
+     */
+    private fun recordTiles(level: ServerLevel, tableId: Uuid, matchId: Uuid?, table: TableRecording, sample: Long, gameTime: Long) {
+        level.getEntitiesOfClass(MahjongTileEntity::class.java, table.area) { it.managedTableId == tableId && matchId != null && it.managedMatchId == matchId }.forEach { tile ->
+            val tileId = tile.logicalTileId ?: return@forEach
+            table.tiles.getOrPut(DebugTileKey(tile.managedMatchId ?: return@forEach, tileId)) { mutableListOf() }
         }
-        table.tiles.forEach { (tileId, samples) ->
-            val state = (level.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity)?.let { tile ->
+        table.tiles.forEach { (key, samples) ->
+            val state = ManagedTileEntityIds.find(level, key.matchId, key.tileId)?.let { tile ->
                 DebugTileState(invisible = tile.isInvisible, position = tile.position(), queuedSteps = tile.queuedSteps())
             }
             if (samples.isEmpty() || samples.last().state != state) samples += DebugTileSample(sample, gameTime, state)
@@ -342,7 +346,7 @@ internal class DebugTableTickRecorder(
         val insertedInstances: MutableSet<Entity> = Collections.newSetFromMap(IdentityHashMap())
 
         /** 各張追蹤中的牌的狀態改變，依序號順序。 */
-        val tiles = mutableMapOf<Uuid, MutableList<DebugTileSample>>()
+        val tiles = mutableMapOf<DebugTileKey, MutableList<DebugTileSample>>()
 
         /** 各個追蹤中的局況顯示的種類與是否隱形的改變，依序號順序。 */
         val overlays = mutableMapOf<Uuid, OverlayRecording>()
@@ -378,7 +382,7 @@ internal data class DebugRecordingMark(val sequence: Long, val gameTime: Long)
  *
  * @property lastSampleAt 最後一次取樣時的遊戲時間；還沒取樣過時為 null。
  * @property samples 每次取樣的序號與遊戲時間，依先後排列。
- * @property tiles 各張追蹤中的牌的狀態：開始追蹤後第一次取樣與之後每一次改變，依序號順序。
+ * @property tiles 各張追蹤中的牌的狀態，以場次與邏輯牌識別碼為鍵：開始追蹤後第一次取樣與之後每一次改變，依序號順序。
  * @property overlays 各個追蹤中的局況顯示：種類，以及開始追蹤後第一次取樣與之後每一次改變的是否隱形，依序號順序。
  * @property entities 記到的演出實體，依第一次記到的順序。
  * @property games 權威對局：第一次取樣與之後每一次換掉，依序號順序。
@@ -386,7 +390,7 @@ internal data class DebugRecordingMark(val sequence: Long, val gameTime: Long)
 internal data class DebugTableTickRecording(
     val lastSampleAt: Long?,
     val samples: List<DebugRecordingMark>,
-    val tiles: Map<Uuid, List<DebugTileSample>>,
+    val tiles: Map<DebugTileKey, List<DebugTileSample>>,
     val overlays: Map<Uuid, DebugOverlayTrack>,
     val entities: List<DebugPresentationEntityRecord>,
     val games: List<DebugTableGameSample>,
@@ -499,3 +503,11 @@ internal data class DebugPresentationEntitySpawn(
  * @property game 權威對局；沒有對局時為 null。
  */
 internal data class DebugTableGameSample(val sequence: Long, val gameTime: Long, val game: Game?)
+
+/**
+ * 錄影中一張牌的身分。
+ *
+ * @property matchId 牌所屬的場次。
+ * @property tileId 邏輯牌識別碼。
+ */
+internal data class DebugTileKey(val matchId: Uuid, val tileId: Uuid)

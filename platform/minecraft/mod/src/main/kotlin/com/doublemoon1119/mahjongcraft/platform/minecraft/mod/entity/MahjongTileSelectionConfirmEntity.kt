@@ -36,7 +36,8 @@ import kotlin.uuid.Uuid
 class MahjongTileSelectionConfirmEntity(
     type: EntityType<out MahjongTileSelectionConfirmEntity> = ModEntities.mahjongTileSelectionConfirm,
     world: Level,
-) : AnimatedMahjongEntity<Nothing>(type, world) {
+) : AnimatedMahjongEntity<Nothing>(type, world),
+    RecheckedManagedEntity {
     /**
      * 這個確認面板屬於哪位玩家。透過原版 entity tracking 廣播給範圍內所有玩家（Minecraft 沒有內建的
      * per-player 專屬同步機制），只有本人的 client 才會實際畫出來——其他人的 client 什麼都不畫，等於
@@ -52,9 +53,18 @@ class MahjongTileSelectionConfirmEntity(
         private set(value) = entityData.set(HOLDER_ID, value?.toString().orEmpty())
 
     /** 正式牌局所屬麻將桌。未指派時為 `null`，供伺服器端依 [MahjongRoundInfoEntity.managedTableId] 同款模式查找既有 entity。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
+
+    /**
+     * 所屬場次。同步給客戶端，由面板送出的選擇帶著它，讓伺服器拒絕舊場面板點下去的操作。
+     *
+     * 不寫進存檔：面板是暫時的，從存檔載入時沒有場次，判斷為擁有者不在而移除。
+     */
+    var managedMatchId: Uuid?
+        get() = entityData[MANAGED_MATCH_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
+        private set(value) = entityData.set(MANAGED_MATCH_ID, value?.toString().orEmpty())
 
     /** 這一組拼湊面板中唯一負責實際畫出文字／背景的 instance。其餘只提供碰撞箱，見類別 KDoc。 */
     var isPrimary: Boolean
@@ -83,17 +93,8 @@ class MahjongTileSelectionConfirmEntity(
         setNoGravity(true)
     }
 
-    /** 是否已在第一個伺服器 tick 確認擁有者還在，見 [ManagedEntityOwnership]。 */
-    private var ownershipChecked = false
-
-    /** 伺服器端在第一個 tick 確認所屬對局還在，見 [ManagedEntityOwnership]。選牌結束時由明確的清除呼叫移除。 */
-    override fun tick() {
-        super.tick()
-        if (level().isClientSide) return
-        if (ownershipChecked) return
-        ownershipChecked = true
-        if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) discard()
-    }
+    /** 以所屬場次判斷擁有者，見 [ManagedEntityOwnership]。選牌結束時由明確的清除呼叫移除。 */
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership = ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
 
     /** 純互動用途，不提供物理阻擋、不參與推擠。 */
     override fun canBeCollidedWith(): Boolean = false
@@ -104,17 +105,19 @@ class MahjongTileSelectionConfirmEntity(
     override fun isPickable(): Boolean = !isInvisible && !isRemoved && isActive
 
     /**
-     * 指派這個確認面板屬於哪位玩家、哪張桌子、在整組拼湊面板中的位置索引（見 [segmentIndex]），並標記
+     * 指派這個確認面板屬於哪位玩家、哪張桌子與場次、在整組拼湊面板中的位置索引（見 [segmentIndex]），並標記
      * 是否為負責顯示的那個 instance（見 [isPrimary]）。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param matchId 所屬場次 UUID。
      * @param playerId 可互動確認面板的玩家 UUID。
      * @param segmentIndex 此面板片段在排列中的索引。
      * @param isPrimary 是否為負責繪製面板的主要片段。
      */
-    fun assignToHolder(tableId: Uuid, playerId: Uuid, segmentIndex: Int, isPrimary: Boolean) {
+    fun assignToHolder(tableId: Uuid, matchId: Uuid, playerId: Uuid, segmentIndex: Int, isPrimary: Boolean) {
         check(!level().isClientSide) { "Confirm panel holder must be assigned by the server" }
         managedTableId = tableId
+        managedMatchId = matchId
         holderId = playerId
         this.segmentIndex = segmentIndex
         this.isPrimary = isPrimary
@@ -153,6 +156,7 @@ class MahjongTileSelectionConfirmEntity(
     override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(HOLDER_ID, "")
         data.define(MANAGED_TABLE_ID, "")
+        data.define(MANAGED_MATCH_ID, "")
         data.define(IS_PRIMARY, true)
         data.define(SEGMENT_INDEX, 0)
     }
@@ -214,6 +218,10 @@ class MahjongTileSelectionConfirmEntity(
 
         /** 同步所屬麻將桌 UUID。空字串表示尚未指派。 */
         private val MANAGED_TABLE_ID: EntityDataAccessor<String> =
+            SynchedEntityData.defineId(MahjongTileSelectionConfirmEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 同步所屬場次 UUID。空字串表示未指派。 */
+        private val MANAGED_MATCH_ID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileSelectionConfirmEntity::class.java, EntityDataSerializers.STRING)
 
         /** 同步這個 instance 在整組拼湊面板中的位置索引。見 [segmentIndex]。 */

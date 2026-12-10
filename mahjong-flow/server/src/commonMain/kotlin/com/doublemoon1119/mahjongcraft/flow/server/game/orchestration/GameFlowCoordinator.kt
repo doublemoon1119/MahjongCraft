@@ -149,6 +149,8 @@ class GameFlowCoordinator(
      * @param adoption 記錄命令是否已被對局接受。呼叫端需要在命令丟出例外或被取消後判斷時傳入，每次呼叫一份。
      * @param expectedDecision 玩家送出時看到的決策，見 [playerDecisionIdentity]。對局已不在等這個決策時，命令不執行，結果為
      *   [GameError.Superseded]，見 [dispatchCommand]。null 時依送出當下的局面執行。
+     * @param expectedMatchId 送出依據的那一場，例如玩家點下的牌所屬的場次。讀到的對局不是這一場、或場地沒有對局時，命令不執行，結果為
+     *   [GameError.Superseded]；之後的處理只屬於這一場，見 [dispatchCommand]。null 時屬於讀到的那一場。
      * @return 命令結果，見 [GameCommandResult]。
      * @throws IllegalStateException [adoption] 已用於另一次呼叫。
      * @throws Throwable 交易提交之後通知接收者時發生的不可隔離錯誤。命令的收尾（結算呈現交接與局間銜接）
@@ -161,10 +163,11 @@ class GameFlowCoordinator(
         initiatedByPlayer: Boolean = true,
         adoption: CommandAdoption = CommandAdoption(),
         expectedDecision: PlayerDecisionIdentity? = null,
+        expectedMatchId: Uuid? = null,
     ): GameCommandResult {
         adoption.claim()
         val sameDecision = expectedDecision?.let { expected -> { game: Game -> game.playerDecisionIdentity(playerId, actionContexts) == expected } }
-        return deferringCommitFailures { dispatchCommand(gameId, playerId, command, initiatedByPlayer, adoption, sameDecision) }
+        return deferringCommitFailures { dispatchCommand(gameId, playerId, command, initiatedByPlayer, adoption, sameDecision, expectedMatchId) }
     }
 
     /**
@@ -183,12 +186,16 @@ class GameFlowCoordinator(
      * - 命令沒有改變對局就回傳（成功或一般拒絕）時，回傳前再檢查一次。中止對局、契約矛盾與牌山摸完的回報不改。
      * - 這個結果沒有寫入，不記錄活動。命令前後的計時校正照常依目前的對局進行，不算完成決策。
      *
+     * 帶 [expectedMatchId] 時，讀到的對局不是那一場（或場地沒有對局）就不執行命令，回傳沒有生效的 [GameError.Superseded]；
+     * 是那一場時，之後的處理以 [withExpectedMatch] 限定在那一場，所以換場發生在讀取之後也不會落到新的一場。
+     *
      * @param gameId 對局 Uuid。
      * @param playerId 發起操作的玩家 Uuid。
      * @param command 欲執行的操作。
      * @param initiatedByPlayer 玩家自己送出時為 true。
      * @param adoption 記錄命令是否已被對局接受。
      * @param sameDecision 對局是否仍在等送出者看到的決策。必須快、不可阻塞、不讀寫權威狀態。null 時不檢查。
+     * @param expectedMatchId 送出依據的那一場。null 時不檢查。
      * @return 命令結果。
      */
     private suspend fun dispatchCommand(
@@ -198,9 +205,11 @@ class GameFlowCoordinator(
         initiatedByPlayer: Boolean,
         adoption: CommandAdoption,
         sameDecision: ((Game) -> Boolean)?,
+        expectedMatchId: Uuid?,
     ): GameCommandResult {
         val read = gameRepository.getGameVersioned(gameId)
-        val game = read.game ?: return if (sameDecision != null) decisionChanged(gameId) else notApplied(GameError.GameNotFound(gameId))
+        val game = read.game ?: return if (sameDecision != null || expectedMatchId != null) decisionChanged(gameId) else notApplied(GameError.GameNotFound(gameId))
+        if (expectedMatchId != null && game.matchId != expectedMatchId) return decisionChanged(gameId)
         return withExpectedMatch(gameId, game.matchId, read.version.loadGeneration) {
             stoppingWhenSuperseded(onSuperseded = { replacedDuring(gameId, adoption) }) {
                 if (!decisionAvailabilityService.reconcile(gameId)) {

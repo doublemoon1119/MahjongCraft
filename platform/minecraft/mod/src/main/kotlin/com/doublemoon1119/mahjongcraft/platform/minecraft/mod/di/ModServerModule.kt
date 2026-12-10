@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchro
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjectionFailureListener
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
@@ -62,6 +63,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.EntityMahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
@@ -69,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Loggi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RemovedMatchCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ResultRetentionListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
@@ -122,6 +125,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.Obs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.PlayerIdentitySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.GameConfigTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ChunkTrackingObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.LoggingObserverViewProjectionFailureListener
@@ -199,6 +203,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
 import net.minecraft.server.MinecraftServer
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.scoped
 import org.koin.plugin.module.dsl.single
@@ -259,17 +264,25 @@ val modServerModule = module {
         scoped<ServerConfigManager>()
 
         scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
-        scoped<ActiveDiceRolls>()
-        scoped<ActiveTablePresentations>()
+        scoped {
+            val store = get<AuthoritativeStateStore>()
+            ActiveDiceRolls(currentMatch = { tableId -> store.state.value.games[tableId]?.matchId })
+        }
+        scoped {
+            val store = get<AuthoritativeStateStore>()
+            ActiveTablePresentations(currentMatch = { tableId -> store.state.value.games[tableId]?.matchId })
+        }
 
         scoped<EntitySpawnGateway>()
         scoped<EntitySpawnRefusals>()
         scoped<MahjongTileCollisionService>()
+        scoped<LoadedManagedEntities>()
 
         scoped<CommittedFactsDispatcher>()
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
         scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
+        scoped<RemovedMatchCleanup>()
         scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>()
@@ -358,7 +371,7 @@ val modServerModule = module {
         scoped<HandOrderDelivery>()
 
         scoped<GameConfigTextFormatter>()
-        scoped<PlayerFeedbackPublisher>() bind MinecraftPlayerFeedbackPublisher::class
+        scoped<PlayerFeedbackPublisher>() binds arrayOf(MinecraftPlayerFeedbackPublisher::class, ImmediatePlayerFeedback::class)
 
         scoped<ChunkTrackingObserverAudienceSource>() bind ObserverAudienceSource::class
         scoped<ObserverViewReplicationService>()

@@ -20,7 +20,8 @@ class MahjongLobbyInfoEntity(
     type: EntityType<out MahjongLobbyInfoEntity> = ModEntities.mahjongLobbyInfo,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    RecheckedManagedEntity {
     /** 等待中遊戲使用的規則模組 ID。 */
     var ruleModuleId: String
         get() = entityData[RULE_MODULE_ID]
@@ -37,7 +38,7 @@ class MahjongLobbyInfoEntity(
         set(value) = entityData.set(MAXIMUM_PLAYER_COUNT, value)
 
     /** 所屬麻將桌。尚未指派或資料損壞時為 `null`。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
 
@@ -60,17 +61,15 @@ class MahjongLobbyInfoEntity(
         this.controllerPos = controllerPos.immutable()
     }
 
-    /** 是否已在第一個伺服器 tick 確認擁有者還在，見 [ManagedEntityOwnership]。 */
-    private var ownershipChecked = false
+    /** 以所屬等待室判斷擁有者，見 [ManagedEntityOwnership]。 */
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership = ManagedEntityOwnership.ofRoom(level, managedTableId)
 
-    /** 伺服器端在第一個 tick 確認所屬等待室還在（見 [ManagedEntityOwnership]），之後定期確認所屬桌子還在。 */
+    /**
+     * 伺服器端定期確認所屬桌子還在。開局後房間被移除時由 [managedOwnership] 先移除。
+     */
     override fun tick() {
         super.tick()
-        if (level().isClientSide) return
-        if (!ownershipChecked) {
-            ownershipChecked = true
-            if (ManagedEntityOwnership.isRoomGone(level() as ServerLevel, managedTableId)) return discard()
-        }
+        if (level().isClientSide || isRemoved) return
         if (tickCount % ORPHAN_CHECK_INTERVAL_TICKS != 0) return
         val expectedTableId = managedTableId ?: return discard()
         val pos = controllerPos ?: return discard()

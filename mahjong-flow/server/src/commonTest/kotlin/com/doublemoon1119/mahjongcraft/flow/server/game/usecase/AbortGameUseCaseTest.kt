@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationH
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
@@ -84,7 +85,7 @@ class AbortGameUseCaseTest {
         assertEquals(game.aiPlayerStrategyKeys, room.aiPlayerStrategyKeys)
         assertEquals(game.flowConfig, room.gameConfig.flowConfig)
         assertEquals(game.tableState.config, room.gameConfig.ruleConfig)
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
         assertEquals(1, fixtures.abortedFacts(game).size)
         val events = GameEventProjector(fixtures.moduleRegistry).project(fixtures.abortedFacts(game).single())
         assertEquals(1, events.count { it is MatchEndedEvent })
@@ -99,7 +100,7 @@ class AbortGameUseCaseTest {
     @Test
     fun `abort effects receive the committed room`() = runTest {
         val received = mutableListOf<Triple<Game, Room, String>>()
-        val fixtures = Fixtures(effects = GameAbortEffects { game, room, reasonId, _ -> received += Triple(game, room, reasonId) })
+        val fixtures = Fixtures(effects = GameAbortEffects { game, room, _, reasonId, _ -> received += Triple(game, room, reasonId) })
         val game = fixtures.openGame()
 
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
@@ -110,10 +111,38 @@ class AbortGameUseCaseTest {
         assertEquals("test:broken", reasonId)
     }
 
-    /** 中止的提交通知丟出嚴重錯誤時，本場仍清除牌張，錯誤在收尾後才往外丟。 */
+    /**
+     * 額外收尾收到中止提交時的發行者，出自這個 store 的這一次載入；被移除的場次在額外收尾之前已交給清理入口。
+     * 之後重新載入的狀態不再出自同一個發行者。
+     */
+    @Test
+    fun `abort effects receive the commit origin after the removed match is handed over`() = runTest {
+        lateinit var fixtures: Fixtures
+        val origins = mutableListOf<MatchOrigin>()
+        val clearsBeforeEffects = mutableListOf<Int>()
+        fixtures = Fixtures(
+            effects = GameAbortEffects { game, _, origin, _, _ ->
+                origins += origin
+                clearsBeforeEffects += fixtures.presentation.getRemovedMatchClears(game.id).size
+            },
+        )
+        val game = fixtures.openGame()
+
+        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+        val origin = origins.single()
+        assertSame(fixtures.store.published.value, fixtures.store.publishedFrom(origin))
+        assertEquals(listOf(1), clearsBeforeEffects)
+        assertNull(AuthoritativeStateStore().publishedFrom(origin))
+        fixtures.store.load(fixtures.store.snapshot())
+        assertNull(fixtures.store.publishedFrom(origin))
+    }
+
+    /** 中止的提交通知丟出嚴重錯誤時，本場仍交出清理並執行中止通知，錯誤在收尾後才往外丟。 */
     @Test
     fun `a fatal commit notification is rethrown after the abort finishes`() = runTest {
-        val fixtures = Fixtures()
+        var effectCalls = 0
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         val game = fixtures.openGame()
         fixtures.store.setCommittedFactsListener(
             listener = object : CommittedFactsListener {
@@ -126,7 +155,8 @@ class AbortGameUseCaseTest {
         assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
 
         assertNull(fixtures.store.getGame(game.id))
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+        assertEquals(1, effectCalls)
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
@@ -135,21 +165,21 @@ class AbortGameUseCaseTest {
     /** 外部清理的可隔離失敗回報後，仍清除舊對局呈現，中止結果不變。 */
     @Test
     fun `failed external effects still clear the table`() = runTest {
-        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> error("effect failed") })
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> error("effect failed") })
         val game = fixtures.openGame()
 
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
         assertEquals(listOf("abort-effects"), fixtures.diagnostics.cleanupFailures.map { it.step })
         assertNull(fixtures.store.getGame(game.id))
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 外部清理期間呼叫端被取消，仍清除舊對局呈現，取消照常結束呼叫端。 */
     @Test
     fun `cancellation during external effects still clears the table`() = runTest {
         val fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 currentCoroutineContext().cancel()
                 currentCoroutineContext().ensureActive()
             },
@@ -161,7 +191,7 @@ class AbortGameUseCaseTest {
 
         assertTrue(aborting.isCancelled)
         assertNull(fixtures.store.getGame(game.id))
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 中止只清除目標桌子的呈現，不影響其他對局。 */
@@ -173,8 +203,8 @@ class AbortGameUseCaseTest {
 
         assertTrue(fixtures.useCase.abort(game, "test:missing", "missing table"))
 
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
-        assertEquals(0, fixtures.presentation.getRoomClearCount(otherGame.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+        assertEquals(emptyList(), fixtures.presentation.getRemovedMatchClears(otherGame.id))
         assertNotNull(fixtures.store.getGame(otherGame.id))
     }
 
@@ -236,7 +266,7 @@ class AbortGameUseCaseTest {
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
             historyRecordingEnabled = true,
-            effects = GameAbortEffects { _, _, _, _ -> diagnosticsBeforeEffects = fixtures.diagnostics.abortedMatches.size },
+            effects = GameAbortEffects { _, _, _, _, _ -> diagnosticsBeforeEffects = fixtures.diagnostics.abortedMatches.size },
         )
         val game = fixtures.openGame()
 
@@ -264,7 +294,7 @@ class AbortGameUseCaseTest {
     fun `a room changed during the abort effects still clears the table`() = runTest {
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
             },
         )
@@ -273,7 +303,7 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
         assertEquals(emptyList(), fixtures.diagnostics.cleanupFailures)
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 提交後、額外收尾前房間被修改但沒有開新場時，額外收尾與清桌照常執行。 */
@@ -281,7 +311,7 @@ class AbortGameUseCaseTest {
     fun `a room changed after the commit still runs the venue cleanup`() = runTest {
         var effectCalls = 0
         lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> effectCalls++ })
+        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         fixtures.venueSync.onSynchronize = { _ ->
             fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
         }
@@ -290,20 +320,20 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
         assertEquals(1, effectCalls)
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 額外收尾丟出嚴重錯誤時，仍清除舊對局呈現，錯誤在收尾後才往外丟。 */
     @Test
     fun `a fatal effect failure is thrown after the table is cleared`() = runTest {
         val fatal = AbortFatalError()
-        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> throw fatal })
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> throw fatal })
         val game = fixtures.openGame()
 
         val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
 
         assertSame(fatal, thrown)
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 額外收尾丟出嚴重錯誤後呼叫端被取消：仍清除舊對局呈現，取消往外傳並附上該錯誤。 */
@@ -311,7 +341,7 @@ class AbortGameUseCaseTest {
     fun `a fatal effect failure followed by cancellation still clears the table`() = runTest {
         val fatal = AbortFatalError()
         val fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 currentCoroutineContext().cancel()
                 throw fatal
             },
@@ -331,7 +361,7 @@ class AbortGameUseCaseTest {
 
         assertTrue(aborting.isCancelled)
         assertTrue(assertIs<CancellationException>(thrown).suppressedExceptions.any { it === fatal })
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 無法解析規則模組時，中止診斷仍以 null 規則 ID 回報，其他收尾照常進行。 */
@@ -345,14 +375,14 @@ class AbortGameUseCaseTest {
         assertNull(fixtures.diagnostics.abortedMatches.single().ruleModuleId)
         assertEquals("test diagnostic", fixtures.diagnostics.abortedMatches.single().diagnostic)
         assertEquals(listOf("resolve-rule-module"), fixtures.diagnostics.cleanupFailures.map { it.step })
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 提交通知與額外收尾都丟出嚴重錯誤時，先發生的提交通知錯誤在最外層，額外收尾的錯誤附在其 suppressed 中。 */
     @Test
     fun `a fatal commit notification stays ahead of later fatal cleanup failures`() = runTest {
         val effectFatal = AbortFatalError()
-        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> throw effectFatal })
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> throw effectFatal })
         val game = fixtures.openGame()
         val commitFatal = AbortFatalError()
         fixtures.store.setCommittedFactsListener(
@@ -381,7 +411,7 @@ class AbortGameUseCaseTest {
         assertNotNull(fixtures.store.getRoom(game.id))
         assertEquals("${UnprintableFailure::class.simpleName}: diagnostic unavailable", fixtures.diagnostics.abortedMatches.single().diagnostic)
         assertEquals(listOf("format-diagnostic"), fixtures.diagnostics.cleanupFailures.map { it.step })
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 規則故障的診斷產生丟出嚴重錯誤時，中止與收尾照常完成並回報備用診斷，錯誤在收尾後才丟出。 */
@@ -396,7 +426,7 @@ class AbortGameUseCaseTest {
         assertSame(fatal, thrown)
         assertNotNull(fixtures.store.getRoom(game.id))
         assertEquals("${UnprintableFailure::class.simpleName}: diagnostic unavailable", fixtures.diagnostics.abortedMatches.single().diagnostic)
-        assertEquals(1, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /** 版本條件式中止在依據的版本仍是目前版本時採用。 */
@@ -702,13 +732,13 @@ class AbortGameUseCaseTest {
         assertEquals(listOf(untouched.id), fixtures.diagnostics.abortedMatches.map { it.gameId })
     }
 
-    /** 提交後、額外收尾前場地已開始新場次時，額外收尾照常呼叫（只清中止那一場的東西），清桌略過，不清掉新場次。 */
+    /** 提交後、額外收尾前場地已開始新場次時，額外收尾與清除照常呼叫，清除只交出中止的那一場，新場次不受影響。 */
     @Test
-    fun `a new match after the commit still runs the abort effects but skips clearing the table`() = runTest {
+    fun `a new match after the commit still clears only the aborted match`() = runTest {
         var effectCalls = 0
         var reopened: Game? = null
         lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _ -> effectCalls++ })
+        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         fixtures.venueSync.onSynchronize = { venueId ->
             if (reopened == null) {
                 fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
@@ -721,17 +751,17 @@ class AbortGameUseCaseTest {
 
         assertEquals(1, effectCalls)
         assertEquals(reopened, fixtures.store.getGame(game.id))
-        assertEquals(0, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
         assertEquals(1, fixtures.diagnostics.abortedMatches.size)
     }
 
-    /** 額外收尾期間場地已開始新場次時，不清掉新場次的呈現。 */
+    /** 額外收尾期間場地已開始新場次時，清除仍只交出中止的那一場，新場次留著。 */
     @Test
-    fun `a new match during the abort effects skips clearing the table`() = runTest {
+    fun `a new match during the abort effects still clears only the aborted match`() = runTest {
         var reopened: Game? = null
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _ ->
+            effects = GameAbortEffects { _, _, _, _, _ ->
                 fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - fixtures.venueId), Unit) }
                 reopened = fixtures.openGame(tableId = fixtures.venueId, matchId = Uuid.random())
             },
@@ -741,7 +771,7 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
         assertEquals(reopened, fixtures.store.getGame(game.id))
-        assertEquals(0, fixtures.presentation.getRoomClearCount(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
     /**

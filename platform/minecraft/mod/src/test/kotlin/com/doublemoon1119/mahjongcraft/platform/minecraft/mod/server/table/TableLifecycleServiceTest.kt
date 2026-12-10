@@ -57,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -230,6 +231,7 @@ class TableLifecycleServiceTest {
             configState = configState,
             removalNotifier = removalNotifier,
             restoreDebts = TablePropRestoreDebts(),
+            presentation = FakeGamePresentationPublisher(),
         )
 
         /** 記錄清理呼叫的骰子 presenter fake。 */
@@ -279,8 +281,8 @@ class TableLifecycleServiceTest {
             lobbyInfoPresenter = MahjongLobbyInfoPresenter(WorldRuntimeTestSupport.server(), locations, EntitySpawnGateway(EntitySpawnRefusals()), MahjongModuleRegistryImpl()),
             tileSelectionConfirmPresenter = tileSelectionConfirmPresenter,
             presentationCleaner = TablePresentationCleaner(
-                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals())),
-                activeTablePresentations = ActiveTablePresentations(),
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), ActiveTablePresentations { null }),
+                activeTablePresentations = ActiveTablePresentations { null },
             ),
             dataStatus = dataStatus,
         )
@@ -344,6 +346,7 @@ class TableLifecycleServiceTest {
         /** 此測試不使用既有牌牆布局同步呈現。 */
         override fun synchronizeLayout(
             tableId: Uuid,
+            matchId: Uuid,
             tableLocation: TableLocation,
             context: MahjongTileWallProjectionContext,
             layout: TileWallPhysicalLayout,
@@ -351,10 +354,13 @@ class TableLifecycleServiceTest {
         ): MahjongTileWallPresentationResult = MahjongTileWallPresentationResult.PRESENTED
 
         /** 此測試不使用正式王牌追加翻面呈現。 */
-        override fun revealReservedWallTiles(tableId: Uuid, tableLocation: TableLocation, revealedTileIds: Set<Uuid>): MahjongTileWallPresentationResult = MahjongTileWallPresentationResult.PRESENTED
+        override fun revealReservedWallTiles(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, revealedTileIds: Set<Uuid>): MahjongTileWallPresentationResult = MahjongTileWallPresentationResult.PRESENTED
 
         /** 記錄清理請求並回報沒有已載入牌牆用牌。 */
-        override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+        override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 記錄整張桌子的清理請求並回報沒有已載入的 entity。 */
+        override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = 0
     }
 
     /** 只記錄正式桌角區域（手牌/摸牌位/副露）清理參數的測試 presenter。 */
@@ -366,7 +372,10 @@ class TableLifecycleServiceTest {
         override fun presentWinCelebration(presentation: MahjongWinCelebrationPresentation, recorder: WinCelebrationInstallRecorder): MahjongWinCelebrationResult = MahjongWinCelebrationResult(MahjongPlayerAreaPresentationResult.PRESENTED, null)
 
         /** 記錄清理請求並回報沒有已載入桌角區域用牌。 */
-        override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+        override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 記錄整張桌子的清理請求並回報沒有已載入的 entity。 */
+        override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = 0
     }
 
     /** 只記錄規則桌面物件清理參數的測試 presenter。 */
@@ -375,7 +384,10 @@ class TableLifecycleServiceTest {
         override fun present(presentation: TablePropPresentation): TablePropPresentationResult = TablePropPresentationResult.PRESENTED
 
         /** 記錄清理請求並回報沒有已載入的規則桌面物件。 */
-        override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+        override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 記錄整張桌子的清理請求並回報沒有已載入的 entity。 */
+        override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = 0
     }
 
     /** 只記錄正式桌面局況顯示清理參數的測試 presenter。 */
@@ -384,7 +396,10 @@ class TableLifecycleServiceTest {
         override fun present(presentation: MahjongRoundInfoPresentation): MahjongRoundInfoPresentationResult = MahjongRoundInfoPresentationResult.PRESENTED
 
         /** 記錄清理請求並回報沒有已載入局況顯示。 */
-        override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+        override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 記錄整張桌子的清理請求並回報沒有已載入的 entity。 */
+        override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = 0
     }
 
     /** 此測試只需要滿足玩家公開資訊清理邊界。 */
@@ -397,13 +412,16 @@ class TableLifecycleServiceTest {
         ): MahjongPlayerInfoPresentationResult = MahjongPlayerInfoPresentationResult.PRESENTED
 
         /** 此測試不使用正式玩家資訊延後顯示。 */
-        override fun hideUntil(tableId: Uuid, tableLocation: TableLocation, gameTime: Long) = Unit
+        override fun hideUntil(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, gameTime: Long) = Unit
 
         /** 此測試不使用分數增減提示。 */
-        override fun showScoreChanges(tableId: Uuid, tableLocation: TableLocation, changes: List<MahjongPlayerScoreChange>) = Unit
+        override fun showScoreChanges(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, changes: List<MahjongPlayerScoreChange>) = Unit
 
         /** 記錄清理請求並回報沒有已載入玩家資訊。 */
-        override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+        override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 記錄整張桌子的清理請求並回報沒有已載入的 entity。 */
+        override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = 0
     }
 
     /** 此測試只需要滿足多選選牌確認面板清理邊界。 */
@@ -412,9 +430,12 @@ class TableLifecycleServiceTest {
         override fun present(presentation: MahjongTileSelectionConfirmPresentation): MahjongTileSelectionConfirmPresentationResult = MahjongTileSelectionConfirmPresentationResult.PRESENTED
 
         /** 此測試不使用正式單一玩家面板清理。 */
-        override fun clearForPlayer(tableId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int = 0
+        override fun clearForPlayer(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int = 0
 
         /** 記錄清理請求並回報沒有已載入選牌確認面板。 */
-        override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = 0
+        override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = 0
+
+        /** 記錄整張桌子的清理請求並回報沒有已載入的 entity。 */
+        override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = 0
     }
 }

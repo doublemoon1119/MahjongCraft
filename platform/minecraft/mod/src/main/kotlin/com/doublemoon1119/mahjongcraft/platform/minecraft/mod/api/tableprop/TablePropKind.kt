@@ -40,7 +40,8 @@ interface TablePropKind {
     /**
      * 找出 [searchBox] 範圍內、由指定桌子管理的這個種類的 entity。
      *
-     * 只能回傳由 [create] 建立並標記給這張桌子的 entity，不能包含玩家自由擺放的物件。
+     * 只能回傳由 [create] 建立、[MatchOwnedTableProp.managedTableId] 等於這張桌子的 entity，不能包含玩家自由擺放的物件。
+     * 場次由呈現邊界再核對。
      *
      * @param world entity 所在的伺服器世界。
      * @param tableId 要查找的桌子 UUID。
@@ -58,17 +59,17 @@ interface TablePropKind {
     fun contentOf(entity: Entity): TablePropContent?
 
     /**
-     * 建立一個擺在 [target] 落點、標記給指定桌子的新 entity，尚未加入世界。
+     * 建立一個擺在 [target] 落點的新 entity，尚未加入世界。
      *
-     * 只能準備物件，不得自行生成、改動權威狀態或發布其他副作用。失敗前配置的外部資源由種類自行釋放。
-     * 將穩定 ID 和內容寫入可重建的實體保存資料，讓重載後的同步能找回同一物件。
+     * - 只能準備物件，不得自行生成、改動權威狀態或發布其他副作用。失敗前配置的外部資源由種類自行釋放。
+     * - 將穩定 ID 和內容寫入可重建的實體保存資料，讓重載後的同步能找回同一物件。
+     * - 新 entity 必須實作 [MatchOwnedTableProp]；擁有者由呈現邊界在生成前指派。沒有實作的 entity 不會生成。
      *
      * @return 新 entity。無法建立已通過共用驗證的內容時回傳 null。
      * @param world 用來建立 entity 的伺服器世界。
-     * @param tableId 要管理新 entity 的桌子 UUID。
      * @param target 物件種類、變體與落點。
      */
-    fun create(world: ServerLevel, tableId: Uuid, target: TablePropTarget): Entity?
+    fun create(world: ServerLevel, target: TablePropTarget): Entity?
 
     /**
      * 同一批新 entity 全部成功加入世界後呼叫，例如開始不推擠其他物件的出現動畫。

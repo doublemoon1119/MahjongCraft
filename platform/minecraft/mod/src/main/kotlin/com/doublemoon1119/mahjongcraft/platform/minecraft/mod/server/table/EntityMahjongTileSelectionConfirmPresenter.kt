@@ -5,6 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentationResult
@@ -45,7 +46,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
             return MahjongTileSelectionConfirmPresentationResult.TABLE_NOT_FOUND
         }
 
-        findManagedPanelsForHolder(world, presentation.tableId, controllerPos, presentation.holderId).forEach { it.discard() }
+        findManagedPanelsForHolder(world, presentation.tableId, presentation.matchId, controllerPos, presentation.holderId).forEach { it.discard() }
 
         val primarySegmentIndex = (MahjongTileTableLayout.TILE_SELECTION_CONFIRM_SEGMENT_COUNT - 1) / 2
         val spawned = mutableListOf<MahjongTileSelectionConfirmEntity>()
@@ -62,6 +63,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
             val panel = MahjongTileSelectionConfirmEntity(world = world).apply {
                 assignToHolder(
                     tableId = presentation.tableId,
+                    matchId = presentation.matchId,
                     playerId = presentation.holderId,
                     segmentIndex = segmentIndex,
                     isPrimary = segmentIndex == primarySegmentIndex,
@@ -77,15 +79,19 @@ class EntityMahjongTileSelectionConfirmPresenter(
         return MahjongTileSelectionConfirmPresentationResult.PRESENTED
     }
 
-    override fun clearForPlayer(tableId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int {
+    override fun clearForPlayer(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int {
         val world = resolveWorld(tableLocation) ?: return 0
         val controllerPos = tableLocation.toBlockPos()
-        val panels = findManagedPanelsForHolder(world, tableId, controllerPos, holderId)
+        val panels = findManagedPanelsForHolder(world, tableId, matchId, controllerPos, holderId)
         panels.forEach { it.discard() }
         return panels.size
     }
 
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+        findManagedPanels(world, tableId, matchId, tableLocation.toBlockPos()).onEach { it.discard() }.size
+    } ?: 0
+
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
      * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
@@ -96,7 +102,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
      * @return 移除的實體數量。
      */
     override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val panels = findManagedPanels(world, tableId, controllerPos)
+        val panels = findManagedPanels(world, tableId, matchId = null, controllerPos = controllerPos)
         panels.forEach { it.discard() }
         return panels.size
     }
@@ -119,36 +125,43 @@ class EntityMahjongTileSelectionConfirmPresenter(
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 面板所屬場次。
      * @param controllerPos controller 方塊位置。
      * @param holderId 持有這組面板的玩家 UUID。
-     * @return 指定玩家所持有的面板 entity。
+     * @return 指定玩家在這一場持有的面板 entity。
      */
     private fun findManagedPanelsForHolder(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid,
         controllerPos: BlockPos,
         holderId: Uuid,
     ): List<MahjongTileSelectionConfirmEntity> = world.getEntitiesOfClass(
         MahjongTileSelectionConfirmEntity::class.java,
         searchBox(controllerPos),
-    ) { panel -> panel.managedTableId == tableId && panel.holderId == holderId }
+    ) { panel -> panel.managedTableId == tableId }
+        .let { panels -> ManagedEntityOwnership.scopeToMatch(world, panels, tableId, matchId, MahjongTileSelectionConfirmEntity::managedMatchId) }
+        .filter { panel -> panel.holderId == holderId }
 
     /**
      * 只查詢桌子結構附近並以同步 UUID 精確篩選（任何持有者），避免掃描整個 dimension。
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
      * @param controllerPos controller 方塊位置。
-     * @return 該桌所有持有者的面板 entity。
+     * @return 該桌（該場次）所有持有者的面板 entity。
      */
     private fun findManagedPanels(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid?,
         controllerPos: BlockPos,
     ): List<MahjongTileSelectionConfirmEntity> = world.getEntitiesOfClass(
         MahjongTileSelectionConfirmEntity::class.java,
         searchBox(controllerPos),
     ) { panel -> panel.managedTableId == tableId }
+        .let { panels -> ManagedEntityOwnership.scopeToMatch(world, panels, tableId, matchId, MahjongTileSelectionConfirmEntity::managedMatchId) }
 
     /**
      * 建立覆蓋桌上確認面板的搜尋範圍。

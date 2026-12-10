@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
  * 所有牌張 ID 都是該玩家已知的實體手牌。分析結果只包含自身與公開資訊，不包含暗手或牌山內容。
  *
  * @property decisionKey 此次決策的穩定 key。
+ * @property matchId 提示所屬的場次。沒有對局的預覽為 null。
  * @property ruleModuleId 這局採用的規則模組 ID，決定動作與狀態的用語。規則未知時為 null，呈現層改用中立預設。
  * @property actions 可供玩家選擇的動作候選。
  * @property triggerTileAssetKey 觸發反應的牌面 asset key。
@@ -22,6 +23,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class PlayerDecisionPromptDto(
     val decisionKey: String,
+    val matchId: String?,
     val ruleModuleId: String?,
     val actions: List<PlayerDecisionActionDto>,
     val triggerTileAssetKey: String?,

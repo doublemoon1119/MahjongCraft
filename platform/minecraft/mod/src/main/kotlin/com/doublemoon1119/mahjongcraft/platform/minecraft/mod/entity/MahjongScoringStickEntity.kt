@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
@@ -35,7 +36,9 @@ import kotlin.uuid.Uuid
 class MahjongScoringStickEntity(
     type: EntityType<out MahjongScoringStickEntity> = ModEntities.mahjongScoringStick,
     world: Level,
-) : AnimatedMahjongEntity<Nothing>(type, world) {
+) : AnimatedMahjongEntity<Nothing>(type, world),
+    MatchOwnedTableProp,
+    RecheckedManagedEntity {
     /** 目前的點棒面額。 */
     var denomination: MahjongScoringStickDenomination
         get() = MahjongScoringStickDenomination.fromNameOrDefault(entityData[DENOMINATION])
@@ -53,11 +56,15 @@ class MahjongScoringStickEntity(
         set(value) = entityData.set(MANAGED_BY_GAME, value)
 
     /** 正式牌局所屬麻將桌。自由放置點棒為 null。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID]
             .takeIf(String::isNotBlank)
             ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
+
+    /** 正式牌局所屬場次。自由放置點棒為 null。只在伺服器端使用。 */
+    override var managedMatchId: Uuid? = null
+        private set
 
     /** 是否正在播放由伺服器啟動的掉落動畫，理由同 [MahjongTileEntity.animating]。 */
     var animating: Boolean
@@ -88,16 +95,11 @@ class MahjongScoringStickEntity(
         setNoGravity(true)
     }
 
-    /** 是否已在第一個伺服器 tick 確認擁有者還在，見 [ManagedEntityOwnership]。 */
-    private var ownershipChecked = false
-
-    /** 管理中的積棒在第一個伺服器 tick 確認所屬對局還在，見 [ManagedEntityOwnership]。自由放置的點棒不檢查。 */
-    override fun tick() {
-        super.tick()
-        if (level().isClientSide) return
-        if (!managedByGame || ownershipChecked) return
-        ownershipChecked = true
-        if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) discard()
+    /** 管理中的積棒以所屬場次判斷擁有者，見 [ManagedEntityOwnership]；自由放置的點棒不受管理。 */
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership? = if (managedByGame) {
+        ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
+    } else {
+        null
     }
 
     /** 點棒扁平輕薄，不提供物理阻擋，僅供視線選取。 */
@@ -142,14 +144,16 @@ class MahjongScoringStickEntity(
     }
 
     /**
-     * 將點棒標記為指定正式牌局桌子管理。
+     * 將點棒標記為指定正式牌局桌子與場次管理。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param matchId 所屬場次 UUID。
      */
-    fun assignToTable(tableId: Uuid) {
+    override fun assignMatchOwner(tableId: Uuid, matchId: Uuid) {
         check(!level().isClientSide) { "Managed scoring sticks must be assigned by the server" }
         managedByGame = true
         managedTableId = tableId
+        managedMatchId = matchId
     }
 
     /**
@@ -254,6 +258,7 @@ class MahjongScoringStickEntity(
         val management = GameManagedEntityNbt.read(nbt)
         managedByGame = management.managedByGame
         managedTableId = management.tableId
+        managedMatchId = management.matchId
         readAnimationQueueFromNbt(nbt)
     }
 
@@ -265,7 +270,7 @@ class MahjongScoringStickEntity(
     override fun addAdditionalSaveData(nbt: CompoundTag) {
         TablePropIdentityNbt.write(nbt, tablePropPlacementId, tablePropRuleModuleId)
         MahjongScoringStickDenominationNbt.write(nbt, denomination)
-        GameManagedEntityNbt.write(nbt, managedByGame, managedTableId)
+        GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
         writeAnimationQueueToNbt(nbt)
     }
 

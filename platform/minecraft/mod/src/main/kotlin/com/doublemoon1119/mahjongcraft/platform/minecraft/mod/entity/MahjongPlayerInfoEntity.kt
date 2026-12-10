@@ -37,7 +37,8 @@ class MahjongPlayerInfoEntity(
     type: EntityType<out MahjongPlayerInfoEntity> = ModEntities.mahjongPlayerInfo,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    RecheckedManagedEntity {
     /** 同一份解不出來的玩家資料只記錄一次警告。 */
     private val unreadablePlayers = DistinctFailureGate<String>()
 
@@ -76,9 +77,13 @@ class MahjongPlayerInfoEntity(
         set(value) = entityData.set(TABLE_FACING, value.name)
 
     /** 所屬麻將桌。尚未指派或資料損壞時為 `null`。 */
-    var managedTableId: Uuid?
+    override var managedTableId: Uuid?
         get() = entityData[MANAGED_TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
         private set(value) = entityData.set(MANAGED_TABLE_ID, value?.toString().orEmpty())
+
+    /** 所屬場次。尚未指派或資料損壞時為 `null`，此時視為擁有者不在。只在伺服器端使用。 */
+    var managedMatchId: Uuid? = null
+        private set
 
     /** 所屬桌子的控制方塊位置，用來定期檢查此資訊 entity 是否仍有效。 */
     private var controllerPos: BlockPos? = null
@@ -91,14 +96,16 @@ class MahjongPlayerInfoEntity(
     }
 
     /**
-     * 指派所屬桌子與用來檢查桌子是否仍有效的控制方塊位置。
+     * 指派所屬桌子、場次與用來檢查桌子是否仍有效的控制方塊位置。
      *
      * @param tableId 所屬麻將桌 UUID。
+     * @param matchId 所屬場次 UUID。
      * @param controllerPos 該桌控制方塊位置。
      */
-    fun assignToTable(tableId: Uuid, controllerPos: BlockPos) {
+    fun assignToTable(tableId: Uuid, matchId: Uuid, controllerPos: BlockPos) {
         check(!level().isClientSide) { "Managed player info must be assigned by the server" }
         managedTableId = tableId
+        managedMatchId = matchId
         this.controllerPos = controllerPos.immutable()
     }
 
@@ -129,20 +136,15 @@ class MahjongPlayerInfoEntity(
         applyVisibility()
     }
 
-    /** 是否已在第一個伺服器 tick 確認擁有者還在，見 [ManagedEntityOwnership]。 */
-    private var ownershipChecked = false
+    /** 以所屬場次判斷擁有者，見 [ManagedEntityOwnership]。 */
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership = ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
 
     /**
-     * 伺服器端在第一個 tick 確認所屬對局還在（見 [ManagedEntityOwnership]），之後每個 tick 套用隱藏期限，並定期確認所屬桌子
-     * 還在。
+     * 伺服器端每個 tick 套用隱藏期限，定期確認所屬桌子還在。擁有者已不在場地時由 [managedOwnership] 先移除。
      */
     override fun tick() {
         super.tick()
-        if (level().isClientSide) return
-        if (!ownershipChecked) {
-            ownershipChecked = true
-            if (ManagedEntityOwnership.isGameGone(level() as ServerLevel, managedTableId)) return discard()
-        }
+        if (level().isClientSide || isRemoved) return
         applyVisibility()
         if (tickCount % ORPHAN_CHECK_INTERVAL_TICKS != 0) return
         val expectedId = managedTableId ?: return discard()
@@ -171,6 +173,7 @@ class MahjongPlayerInfoEntity(
         dealerPlayerId = nbt.getString(NBT_DEALER).takeIf(String::isNotBlank)?.let { parseCanonicalUuid(it) }
         entityData.set(TABLE_FACING, mahjongTableFacingFromNameOrDefault(nbt.getString(NBT_FACING)).name)
         managedTableId = ManagedTableNbt.read(nbt)
+        managedMatchId = ManagedMatchNbt.read(nbt)
         if (nbt.contains(NBT_CONTROLLER_X)) {
             controllerPos = BlockPos(nbt.getInt(NBT_CONTROLLER_X), nbt.getInt(NBT_CONTROLLER_Y), nbt.getInt(NBT_CONTROLLER_Z))
         }
@@ -184,6 +187,7 @@ class MahjongPlayerInfoEntity(
         dealerPlayerId?.let { nbt.putString(NBT_DEALER, it.toString()) }
         nbt.putString(NBT_FACING, entityData[TABLE_FACING])
         ManagedTableNbt.write(nbt, managedTableId)
+        ManagedMatchNbt.write(nbt, managedMatchId)
         controllerPos?.let {
             nbt.putInt(NBT_CONTROLLER_X, it.x)
             nbt.putInt(NBT_CONTROLLER_Y, it.y)

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbe
@@ -10,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ResolvedTableContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 自動測試觀察和牌與流局演出的探針：記錄各步驟、在指定步驟注入一次故障，並在演出結算前於伺服器執行緒取快照。
@@ -24,11 +25,13 @@ import kotlin.uuid.toJavaUuid
  * @property serverHolder 取得目前的伺服器。
  * @property tableContexts 解析桌子所在的世界與控制器狀態。
  * @property busyTracker 讀取桌子尚未完成的忙碌標記。
+ * @property authoritativeStore 讀取桌子目前的對局，取得場次。
  */
 internal class DebugWinPresentationProbe(
     private val serverHolder: ServerHolder,
     private val tableContexts: TableContextResolver,
     private val busyTracker: TablePresentationBusyTracker,
+    private val authoritativeStore: AuthoritativeStateStore,
 ) : WinPresentationProbe,
     TablePresentationSettlementListener {
     /** 各桌的紀錄與武裝。 */
@@ -159,10 +162,14 @@ internal class DebugWinPresentationProbe(
         }
         if (restore != null) {
             val targetId = tileIds.firstOrNull()
-            val tile = targetId?.let(::findTile)
-            if (targetId != null && tile != null) {
+            val matchId = currentMatchId(tableId)
+            val tile = if (targetId != null && matchId != null) findTile(matchId, targetId) else null
+            if (targetId != null && matchId != null && tile != null) {
                 tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(tile.level().gameTime + SENTINEL_DELAY_TICKS), restore.sentinel, restore.unrelatedMove))
-                synchronized(this) { restore.targetTileId = targetId }
+                synchronized(this) {
+                    restore.targetMatchId = matchId
+                    restore.targetTileId = targetId
+                }
             }
         }
         if (fire) throw IllegalStateException("Autotest reorder fault")
@@ -186,7 +193,7 @@ internal class DebugWinPresentationProbe(
 
     override fun beforeVisibilityRestore(tableId: Uuid, tileId: Uuid, hideStep: AnimationStep.SetInvisible?) {
         val restore = synchronized(this) { record(tableId).restoreFault?.takeIf { it.targetTileId == tileId && !it.fired } } ?: return
-        val tile = findTile(tileId)
+        val tile = currentMatchId(tableId)?.let { matchId -> findTile(matchId, tileId) }
         val queued = tile?.queuedSteps().orEmpty()
         synchronized(this) {
             restore.fired = true
@@ -203,6 +210,7 @@ internal class DebugWinPresentationProbe(
 
     override fun winPresentationSettled(tableId: Uuid, settlement: WinPresentationSettlement) {
         val resolved = resolve(tableId)
+        val matchId = currentMatchId(tableId)
         val tileIds = settlement.celebratedTileIds + settlement.hiddenTiles.keys + synchronized(this) { record(tableId).reorderedTileIds }
         val snapshot = DebugWinSettledSnapshot(
             settlement = settlement,
@@ -210,7 +218,7 @@ internal class DebugWinPresentationProbe(
             presentationBusyUntilGameTime = resolved?.tableState?.presentationBusyUntilGameTime,
             continuingBusyUntilGameTime = resolved?.tableState?.continuingWinPresentationBusyUntilGameTime,
             pendingOperations = busyTracker.pendingOperations(tableId),
-            tiles = tileIds.associateWith { tileId -> findTile(tileId)?.let(::tileSnapshot) },
+            tiles = tileIds.associateWith { tileId -> matchId?.let { findTile(it, tileId) }?.let(::tileSnapshot) },
         )
         synchronized(this) { record(tableId).wins += snapshot }
     }
@@ -266,14 +274,21 @@ internal class DebugWinPresentationProbe(
     private fun resolve(tableId: Uuid): ResolvedTableContext? = serverHolder.current()?.let { server -> tableContexts.resolve(server, tableId, "debugWinPresentationProbe") }
 
     /**
-     * 依識別碼在伺服器的世界找牌。在伺服器執行緒呼叫。
+     * 桌子目前這一場。
      *
-     * @param tileId 牌的識別碼。
+     * @param tableId 牌桌。
+     * @return 場次。桌子沒有對局時為 null。
+     */
+    private fun currentMatchId(tableId: Uuid): Uuid? = authoritativeStore.state.value.games[tableId]?.matchId
+
+    /**
+     * 在伺服器的世界找一場的一張牌。在伺服器執行緒呼叫。
+     *
+     * @param matchId 牌所屬的場次。
+     * @param tileId 邏輯牌識別碼。
      * @return 牌。找不到時為 null。
      */
-    private fun findTile(tileId: Uuid): MahjongTileEntity? = serverHolder.current()?.allLevels?.firstNotNullOfOrNull { level ->
-        level.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity
-    }
+    private fun findTile(matchId: Uuid, tileId: Uuid): MahjongTileEntity? = serverHolder.current()?.let { server -> findManagedTile(server, matchId, tileId) }
 
     /**
      * 取一張牌的快照。在伺服器執行緒呼叫。
@@ -377,6 +392,10 @@ internal class RestoreFault {
     @Volatile
     var targetTileId: Uuid? = null
 
+    /** 排入哨兵的牌所屬的場次。理牌還沒排好時為 null。 */
+    @Volatile
+    var targetMatchId: Uuid? = null
+
     /** 故障是否觸發過。 */
     @Volatile
     var fired = false
@@ -406,6 +425,7 @@ internal class RestoreFault {
         sentinel = sentinel,
         unrelatedMove = unrelatedMove,
         targetTileId = targetTileId,
+        targetMatchId = targetMatchId,
         fired = fired,
         showcaseHideStep = showcaseHideStep,
         showcaseHideQueuedBefore = showcaseHideQueuedBefore,
@@ -420,6 +440,7 @@ internal class RestoreFault {
  * @property sentinel 哨兵步驟物件。
  * @property unrelatedMove 哨兵之後的無關移動。
  * @property targetTileId 排入哨兵的牌。理牌還沒排好時為 null。
+ * @property targetMatchId 排入哨兵的牌所屬的場次。理牌還沒排好時為 null。
  * @property fired 故障是否觸發過。
  * @property showcaseHideStep 故障觸發時那張牌的展示隱形步驟。
  * @property showcaseHideQueuedBefore 故障觸發前，展示的隱形步驟是否還在佇列。
@@ -430,6 +451,7 @@ internal data class DebugRestoreFaultObservation(
     val sentinel: AnimationStep.SetInvisible,
     val unrelatedMove: AnimationStep.Teleport,
     val targetTileId: Uuid?,
+    val targetMatchId: Uuid?,
     val fired: Boolean,
     val showcaseHideStep: AnimationStep.SetInvisible?,
     val showcaseHideQueuedBefore: Boolean,

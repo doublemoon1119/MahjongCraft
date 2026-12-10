@@ -5,6 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresentation
@@ -45,7 +46,7 @@ class EntityMahjongRoundInfoPresenter(
 
         val placement = MahjongTileTableLayout.roundInfoDisplayPlacement(controllerPos.x, controllerPos.y, controllerPos.z)
 
-        val existing = findManagedDisplay(world, presentation.tableId, controllerPos)
+        val existing = findManagedDisplays(world, presentation.tableId, presentation.matchId, controllerPos).firstOrNull()
         if (existing != null) {
             existing.applyPresentation(presentation)
             existing.moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
@@ -53,7 +54,7 @@ class EntityMahjongRoundInfoPresenter(
             val display = MahjongRoundInfoEntity(world = world).apply {
                 applyPresentation(presentation)
                 moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
-                assignToTable(presentation.tableId)
+                assignToTable(presentation.tableId, presentation.matchId)
             }
             if (!spawnGateway.spawn(world, display, "round-info", presentation.tableId)) {
                 return MahjongRoundInfoPresentationResult.SPAWN_FAILED
@@ -63,7 +64,11 @@ class EntityMahjongRoundInfoPresenter(
         return MahjongRoundInfoPresentationResult.PRESENTED
     }
 
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+        findManagedDisplays(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongRoundInfoEntity::discard).size
+    } ?: 0
+
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
      * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體，供停止期間位置索引已不可用時，以呼叫端提供的世界清除。
@@ -74,9 +79,9 @@ class EntityMahjongRoundInfoPresenter(
      * @return 移除的實體數量。
      */
     override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val display = findManagedDisplay(world, tableId, controllerPos) ?: return 0
-        display.discard()
-        return 1
+        val displays = findManagedDisplays(world, tableId, matchId = null, controllerPos = controllerPos)
+        displays.forEach(MahjongRoundInfoEntity::discard)
+        return displays.size
     }
 
     /**
@@ -106,21 +111,24 @@ class EntityMahjongRoundInfoPresenter(
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
+     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
      * @param controllerPos controller 方塊位置。
-     * @return 第一個符合桌子 UUID 的局況顯示 entity。不存在時為 null。
+     * @return 符合桌子 UUID（與場次）的局況顯示 entity。
      */
-    private fun findManagedDisplay(
+    private fun findManagedDisplays(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid?,
         controllerPos: BlockPos,
-    ): MahjongRoundInfoEntity? = world.getEntitiesOfClass(
+    ): List<MahjongRoundInfoEntity> = world.getEntitiesOfClass(
         MahjongRoundInfoEntity::class.java,
         AABB(controllerPos).inflate(
             TableOverlayEntitySearch.HORIZONTAL_RADIUS,
             TableOverlayEntitySearch.VERTICAL_RADIUS,
             TableOverlayEntitySearch.HORIZONTAL_RADIUS,
         ),
-    ) { display -> display.managedTableId == tableId }.firstOrNull()
+    ) { display -> display.managedTableId == tableId }
+        .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongRoundInfoEntity::managedMatchId) }
 
     /**
      * 將版本無關 table location 轉回 Minecraft 方塊座標。

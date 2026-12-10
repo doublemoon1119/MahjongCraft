@@ -40,6 +40,7 @@ interface MahjongTileWallPresenter {
      * 將既有牌牆 entity 同步到目前的權威牌牆布局，不建立或移除任何 entity。
      *
      * @param tableId 麻將桌 UUID。
+     * @param matchId 牌牆所屬場次。只同步這一場的 entity。
      * @param tableLocation 麻將桌目前位置。
      * @param context 將抽象牌牆格位投影到此桌世界座標的資料。
      * @param layout 目前權威牌牆中每張牌的格位。
@@ -49,6 +50,7 @@ interface MahjongTileWallPresenter {
      */
     fun synchronizeLayout(
         tableId: Uuid,
+        matchId: Uuid,
         tableLocation: TableLocation,
         context: MahjongTileWallProjectionContext,
         layout: TileWallPhysicalLayout,
@@ -60,18 +62,33 @@ interface MahjongTileWallPresenter {
      * 不會改變結果。
      *
      * @param tableId 麻將桌 UUID。
+     * @param matchId 牌牆所屬場次。只翻這一場的 entity。
      * @param tableLocation 麻將桌目前位置。
      * @param revealedTileIds 本次新增公開翻面的牌 Uuid 集合。實作只處理這一批，重複 ID 仍須保持冪等。
      * @return 找不到對應 entity 的張數。比照本介面 best-effort 慣例，找不到的牌會被跳過。
      */
-    fun revealReservedWallTiles(tableId: Uuid, tableLocation: TableLocation, revealedTileIds: Set<Uuid>): MahjongTileWallPresentationResult
+    fun revealReservedWallTiles(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, revealedTileIds: Set<Uuid>): MahjongTileWallPresentationResult
 
     /**
-     * 清除指定桌子目前的正式牌牆用牌。
+     * 清除這一場的正式牌牆用牌。
+     *
+     * 只移除擁有者是 [matchId] 的 entity；別場的 entity 留給它們自己的擁有者判斷移除。
+     *
+     * @param tableId 麻將桌 UUID。
+     * @param matchId 要清除的場次。
+     * @param tableLocation 麻將桌目前位置。
+     * @return 實際移除的 entity 數量。
+     */
+    fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int
+
+    /**
+     * 清除這張桌子的全部正式牌牆用牌。
+     *
+     * 不分場次移除這張桌子的全部 entity。只在桌子本身確定被拆除或替換時使用。
      *
      * @param tableId 麻將桌 UUID。
      * @param tableLocation 麻將桌目前位置。
      * @return 實際移除的 entity 數量。
      */
-    fun clear(tableId: Uuid, tableLocation: TableLocation): Int
+    fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int
 }

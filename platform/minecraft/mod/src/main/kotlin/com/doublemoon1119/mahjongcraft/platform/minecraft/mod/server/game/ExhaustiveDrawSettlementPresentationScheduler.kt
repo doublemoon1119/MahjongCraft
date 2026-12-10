@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPl
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 統一流局結算舞台的生成與 round-info visibility lease 交接。
@@ -38,6 +37,8 @@ class ExhaustiveDrawSettlementPresentationScheduler(
      *
      * @param world 生成舞台與查找牌 entity 的世界。
      * @param tableId 對局所在牌桌識別碼。
+     * @param matchId 演出所屬的場次。只隱藏這一場的桌上資訊。
+     * @param tiles 依牌識別碼找桌上的牌實體。
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param tableFacing 牌桌朝向。
@@ -51,6 +52,8 @@ class ExhaustiveDrawSettlementPresentationScheduler(
     fun schedule(
         world: ServerLevel,
         tableId: Uuid,
+        matchId: Uuid,
+        tiles: TileEntityLookup,
         presentationKey: Uuid,
         controllerPos: BlockPos,
         tableFacing: MahjongTableFacing,
@@ -99,7 +102,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
             val tileIds = handTileIds + listOfNotNull(drawnTileId)
             val presentedTiles = mutableListOf<MahjongTileEntity>()
             tileIds.forEachIndexed { orderIndex, tileId ->
-                val tile = world.getEntity(tileId.toJavaUuid()) as? MahjongTileEntity
+                val tile = tiles.find(tileId)
                 if (tile == null) {
                     missingBySeat.getOrPut(player.ranking.seatIndex, ::mutableListOf) += tileId
                     return@forEachIndexed
@@ -133,7 +136,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
         missingPresentationTilesText(missingBySeat)?.let { missing ->
             logger.warn("Exhaustive draw settlement on table {} skips hand tiles whose entities are missing ({})", tableId, missing)
         }
-        overlays.hideUntilRemoved(world, tableId, controllerPos)
+        overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         return endGameTime
     }
 

@@ -21,11 +21,25 @@ interface MahjongRoundInfoPresenter {
     fun present(presentation: MahjongRoundInfoPresentation): MahjongRoundInfoPresentationResult
 
     /**
-     * 清除指定桌子目前的局況顯示。
+     * 清除這一場的局況顯示。
+     *
+     * 只移除擁有者是 [matchId] 的 entity；別場的 entity 留給它們自己的擁有者判斷移除。
+     *
+     * @param tableId 麻將桌 UUID。
+     * @param matchId 要清除的場次。
+     * @param tableLocation 麻將桌目前位置。
+     * @return 實際移除的 entity 數量。
+     */
+    fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int
+
+    /**
+     * 清除這張桌子的全部局況顯示。
+     *
+     * 不分場次移除這張桌子的全部 entity。只在桌子本身確定被拆除或替換時使用。
      *
      * @param tableId 麻將桌 UUID。
      * @param tableLocation 麻將桌目前位置。
      * @return 實際移除的 entity 數量。
      */
-    fun clear(tableId: Uuid, tableLocation: TableLocation): Int
+    fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int
 }

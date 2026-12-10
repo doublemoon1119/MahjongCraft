@@ -4157,6 +4157,42 @@ class GameFlowCoordinatorTest {
         assertEquals(stale, Fixtures().coordinator.dispatch(gameId, playerId, discard, expectedDecision = expected))
     }
 
+    /**
+     * 送出依據的那一場（例如玩家點下的牌所屬的場次）：
+     *
+     * - 讀到的是那一場時照常執行。
+     * - 送出時場地已換成別場或沒有對局：回報沒有生效的局面已被取代，別場不受影響。
+     * - 讀取之後、第一筆寫入之前換成別場：同樣不寫入新的一場。
+     */
+    @Test
+    fun `a player command for an expected match runs only in that match`() = runTest {
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(seeded.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        val replacement = seeded.copy(matchId = Uuid.random())
+        val stale = GameCommandResult(outcome = Outcome.Error(GameError.Superseded(gameId)), applied = false, followUp = CommandFollowUp.Stopped)
+
+        val same = Fixtures()
+        same.gameRepo.setGame(seeded)
+        assertTrue(same.coordinator.dispatch(gameId, playerId, discard, expectedMatchId = seeded.matchId).accepted)
+
+        val replaced = Fixtures()
+        replaced.gameRepo.setGame(replacement)
+        assertEquals(stale, replaced.coordinator.dispatch(gameId, playerId, discard, expectedMatchId = seeded.matchId))
+        assertEquals(replacement, replaced.gameRepo.peekGame(gameId))
+        assertEquals(stale, Fixtures().coordinator.dispatch(gameId, playerId, discard, expectedMatchId = seeded.matchId))
+
+        val clean = Fixtures()
+        clean.gameRepo.setGame(seeded)
+        val (commandWrite, _) = clean.locateCommandWrite { clean.coordinator.dispatch(gameId, playerId, discard, expectedMatchId = seeded.matchId) }
+        val inTransaction = Fixtures()
+        inTransaction.gameRepo.setGame(seeded)
+        inTransaction.replaceBeforeWrite(commandWrite, replacement)
+
+        assertEquals(stale, inTransaction.coordinator.dispatch(gameId, playerId, discard, expectedMatchId = seeded.matchId))
+        assertEquals(replacement, inTransaction.gameRepo.peekGame(gameId))
+    }
+
     /** 命令寫入之前只有計時改變時，玩家看到的決策沒變，命令照常執行。 */
     @Test
     fun `a timer change before the write keeps the player's decision`() = runTest {

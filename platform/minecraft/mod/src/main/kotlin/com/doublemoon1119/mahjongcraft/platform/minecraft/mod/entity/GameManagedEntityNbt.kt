@@ -6,7 +6,7 @@ import kotlin.uuid.Uuid
 /**
  * 牌局管理狀態的 NBT 讀寫工具。
  *
- * 牌局管理旗標和桌子 UUID 分開保存。旗標為 `true` 時，即使 UUID 損壞也不能退回自由放置模式。
+ * 牌局管理旗標、桌子 UUID 與場次 UUID 分開保存。旗標為 `true` 時，即使 UUID 損壞也不能退回自由放置模式。
  */
 object GameManagedEntityNbt {
     /**
@@ -18,18 +18,21 @@ object GameManagedEntityNbt {
     fun read(nbt: CompoundTag): GameManagedEntityState = GameManagedEntityState(
         managedByGame = nbt.getBoolean(NBT_KEY_MANAGED_BY_GAME),
         tableId = ManagedTableNbt.read(nbt),
+        matchId = ManagedMatchNbt.read(nbt),
     )
 
     /**
-     * 寫入牌局管理狀態與桌子 UUID。
+     * 寫入牌局管理狀態、桌子 UUID 與場次 UUID。
      *
      * @param nbt 寫入目標 NBT compound。
      * @param managedByGame 是否由牌局生命週期管理。
      * @param tableId 所屬桌子 UUID。沒有桌子時為 `null`。
+     * @param matchId 所屬場次 UUID。沒有場次時為 `null`。
      */
-    fun write(nbt: CompoundTag, managedByGame: Boolean, tableId: Uuid?) {
+    fun write(nbt: CompoundTag, managedByGame: Boolean, tableId: Uuid?, matchId: Uuid?) {
         nbt.putBoolean(NBT_KEY_MANAGED_BY_GAME, managedByGame)
         ManagedTableNbt.write(nbt, tableId)
+        ManagedMatchNbt.write(nbt, matchId)
     }
 
     /** 區分牌局管理與自由放置模式的固定保存鍵。 */

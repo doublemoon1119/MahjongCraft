@@ -33,6 +33,7 @@ abstract class TablePresentationEntity(
     world: Level,
 ) : SimpleAnimatedMahjongEntity(type, world),
     TableOwnedPresentationEntity,
+    RecheckedManagedEntity,
     ServerConfirmedDisplayEntity {
     /** 所屬的表演識別碼。缺少或損壞時為 null。只在伺服器使用。 */
     private var presentationKey: Uuid? = null
@@ -78,25 +79,43 @@ abstract class TablePresentationEntity(
      * - 等待：設回未確認，不推進。
      */
     override fun tick() {
-        if (!level().isClientSide) {
-            val level = level() as ServerLevel
-            val verdict = TablePresentationDisplay.verdict(
-                tableId = managedTableId,
-                key = presentationKey,
-                deadlineGameTime = presentationDeadlineGameTime(),
-                gameTime = level.gameTime,
-                active = TablePresentationDisplay.activePresentations(level),
-            )
-            when (verdict) {
-                DisplayVerdict.Confirm -> if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
-                DisplayVerdict.Discard -> return discard()
-                DisplayVerdict.Wait -> {
-                    if (displayConfirmed) entityData.set(DISPLAY_CONFIRMED, false)
-                    return
-                }
+        if (!level().isClientSide && !applyVerdict(level() as ServerLevel)) return
+        super.tick()
+    }
+
+    /** 依 [TablePresentationDisplay.verdict] 處理（同 [tick]），不推進動畫。 */
+    override fun recheckManagement(level: ServerLevel) {
+        applyVerdict(level)
+    }
+
+    /**
+     * 依 [TablePresentationDisplay.verdict] 設定確認狀態或移除自己。
+     *
+     * @param level 實體所在的伺服器世界。
+     * @return 確認、可以照常推進時為 true。
+     */
+    private fun applyVerdict(level: ServerLevel): Boolean {
+        val verdict = TablePresentationDisplay.verdict(
+            tableId = managedTableId,
+            key = presentationKey,
+            deadlineGameTime = presentationDeadlineGameTime(),
+            gameTime = level.gameTime,
+            active = TablePresentationDisplay.activePresentations(level),
+        )
+        return when (verdict) {
+            DisplayVerdict.Confirm -> {
+                if (!displayConfirmed) entityData.set(DISPLAY_CONFIRMED, true)
+                true
+            }
+            DisplayVerdict.Discard -> {
+                discard()
+                false
+            }
+            DisplayVerdict.Wait -> {
+                if (displayConfirmed) entityData.set(DISPLAY_CONFIRMED, false)
+                false
             }
         }
-        super.tick()
     }
 
     final override fun defineSyncedData(data: SyncedDataDefiner) {
