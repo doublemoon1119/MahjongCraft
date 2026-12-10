@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -13,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
@@ -23,8 +23,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.continueAutomaticControls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -40,6 +38,10 @@ import kotlin.uuid.Uuid
  * - 牌桌正在播演出，或對局在換局途中時，等到可以換上情境再載入，等待有上限。
  * - 以完整開局呈現的情境（[DebugGameScenarioPresentation.InitialRound]）與正式開局相同：發牌呈現後開啟局首的規則選擇，例如
  *   台灣麻將的補花。
+ * - 換上情境與提交整批桌面呈現在同一次場地寫入持有內完成，之後同場地的寫入產生的呈現都排在整批之後；
+ *   指令等整批呈現結束才回覆，結果不成功時提示重新載入。
+ * - 使用限制：牌桌空閒時載入。載入後的呈現期間同場地有其他呈現（例如玩家選牌、未經場地寫入的刷新）時，
+ *   桌面可能不一致，重新載入情境即可。
  *
  * @property minecraftEnvironment 判斷是否允許使用開發情境。
  * @property registry 查詢可載入的情境。
@@ -47,11 +49,10 @@ import kotlin.uuid.Uuid
  * @property membershipRepository 查詢玩家所在的牌桌。
  * @property gameRepository 原子更新目前對局。
  * @property busyTracker 查詢牌桌呈現是否仍在執行。
- * @property presentationSynchronizer 同步情境的桌面呈現。
+ * @property presentationSynchronizer 提交情境的整批桌面呈現。
  * @property decisionAvailabilityService 更新可操作狀態與計時。
  * @property exclusions 成就與事件掛勾共用的 debug 場次排除名單。
- * @property stateStore 停止情境場次的歷史記錄。
- * @property dispatchers 提供平台呈現使用的執行緒。
+ * @property stateStore 持有場地寫入並停止情境場次的歷史記錄。
  * @property moduleRegistry 取得情境載入後使用的規則模組。
  * @property gameConfigPresentationRegistry 依情境載入後的規則整理流程設定，例如規則選擇時間。
  * @property beginRuleDecisionUseCase 完整開局情境呈現後開啟局首的規則選擇。
@@ -68,7 +69,6 @@ class DebugGameScenarioLoader(
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
     private val exclusions: GameEventExclusions,
     private val stateStore: AuthoritativeStateStore,
-    private val dispatchers: CoroutineDispatchers,
     private val moduleRegistry: MahjongModuleRegistry,
     private val gameConfigPresentationRegistry: GameConfigPresentationRegistry,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
@@ -119,7 +119,7 @@ class DebugGameScenarioLoader(
         val scenario = registry.get(scenarioId) ?: return DebugGameScenarioLoadResult.Rejected("Unknown scenario: $scenarioId")
         val tableId = membershipRepository.getVenueId(playerId)
             ?: return DebugGameScenarioLoadResult.Rejected("Player is not in a Mahjong game")
-        val loaded = try {
+        var replacement = try {
             withTimeoutOrNull(READY_TIMEOUT) { replaceWhenReady(tableId, playerId, scenario) }
                 ?: return DebugGameScenarioLoadResult.Rejected("The table did not become ready within $READY_TIMEOUT")
         } catch (cancelled: CancellationException) {
@@ -128,20 +128,21 @@ class DebugGameScenarioLoader(
             logger.warn("Debug scenario {} could not be loaded at table {}", scenarioId, tableId, error)
             return DebugGameScenarioLoadResult.Rejected(error.message ?: "Scenario validation failed")
         }
-        stateStore.stopHistoryRecording(loaded.game.matchId)
+        stateStore.stopHistoryRecording(replacement.result.game.matchId)
 
         try {
-            repeat(presentationCount) { iteration ->
-                if (iteration > 0) awaitPresentationAvailable(tableId)
-                val synchronization = withContext(dispatchers.main) { presentationSynchronizer.synchronize(loaded) }
-                if (synchronization == DebugGameScenarioSynchronization.SUPERSEDED) {
-                    return DebugGameScenarioLoadResult.Rejected("The table moved on before the scenario was presented")
+            for (iteration in 0 until presentationCount) {
+                if (iteration > 0) {
+                    if (!awaitPresentationAvailable(tableId)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
+                    replacement = presentAgain(tableId, replacement)
+                        ?: return DebugGameScenarioLoadResult.Rejected("The game moved on before the scenario was presented again")
                 }
+                rejectionOf(replacement.admission)?.let { reason -> return DebugGameScenarioLoadResult.Rejected(reason) }
             }
-            if (presentationCount > 1) awaitPresentationAvailable(tableId)
-            if (loaded.presentation is DebugGameScenarioPresentation.InitialRound) {
+            if (presentationCount > 1 && !awaitPresentationAvailable(tableId)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
+            if (replacement.result.presentation is DebugGameScenarioPresentation.InitialRound) {
                 val rejection = openRoundStartDecision(
-                    loaded = loaded.game,
+                    loaded = replacement.result.game,
                     currentGame = { gameRepository.getGame(tableId) },
                     begin = { basis -> beginRuleDecisionUseCase(tableId, RuleDecisionTiming.ROUND_START, expectedBasis = basis) },
                 )
@@ -158,7 +159,7 @@ class DebugGameScenarioLoader(
     }
 
     /**
-     * 等牌桌可以換上情境時換上。
+     * 等牌桌可以換上情境時換上，並在同一次場地寫入持有內提交整批桌面呈現。
      *
      * - 條件：牌桌沒有在播演出，對局也不在換局途中。
      * - 對局會在等待期間繼續進行，所以在同一次權威更新內重新確認條件再換上，不成立時繼續等。
@@ -166,30 +167,101 @@ class DebugGameScenarioLoader(
      * @param tableId 牌桌識別碼。
      * @param playerId 發起指令的玩家識別碼。
      * @param scenario 要載入的情境。
-     * @return 已寫入的情境結果。
+     * @return 實際採用的情境結果與它的呈現提交。
      * @throws IllegalArgumentException 沒有進行中的對局、對局已結束或情境驗證失敗時拋出。
      */
     private suspend fun replaceWhenReady(
         tableId: Uuid,
         playerId: Uuid,
         scenario: DebugGameScenario,
-    ): DebugGameScenarioResult {
+    ): ScenarioReplacement {
         while (true) {
             while (busyTracker.isBusy(tableId)) delay(PRESENTATION_POLL_INTERVAL)
-            val loaded = gameRepository.updateGame(tableId) { currentGame ->
-                requireNotNull(currentGame) { "The table does not have a running game" }
-                require(!currentGame.isMatchOver) { "The game has already ended" }
-                if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
-                exclusions.exclude(currentGame.matchId)
-                val result = scenario.buildReplacement(
-                    context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
-                    validator = validator,
-                    configure = { it.withRuleFlowConfig() },
-                )
-                result.game to result
+            val replacement = stateStore.writeVenue(tableId) { proof ->
+                var adopted: Game? = null
+                val loaded = gameRepository.updateGame(
+                    gameId = tableId,
+                    afterReleased = { game, _ ->
+                        adopted = game
+                        null
+                    },
+                    held = proof,
+                ) { currentGame ->
+                    requireNotNull(currentGame) { "The table does not have a running game" }
+                    require(!currentGame.isMatchOver) { "The game has already ended" }
+                    if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
+                    exclusions.exclude(currentGame.matchId)
+                    val result = scenario.buildReplacement(
+                        context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
+                        validator = validator,
+                        configure = { it.withRuleFlowConfig() },
+                    )
+                    result.game to result
+                }
+                loaded?.let { admit(it, adopted) }
             }
-            if (loaded != null) return loaded
+            if (replacement != null) return replacement
             delay(PRESENTATION_POLL_INTERVAL)
+        }
+    }
+
+    /**
+     * 壓力重播的下一次重複：場地目前的對局除了計時狀態之外仍與上一次採用的相同時，以目前的對局把開局世代加一寫入，
+     * 並在同一次持有內提交整批桌面呈現。
+     *
+     * - 計時狀態（剩餘思考時間、中斷時的計時基準、離線暫停時間與決策修訂）在重播之間會因計時暫停而寫入，不影響要重擺的桌面，所以不比較，
+     *   寫入的值保留。
+     * - 其他內容（包括不公開的內容）有任何改變就停止，不把桌面重設成過期的牌。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param previous 上一次採用的情境結果。
+     * @return 這一次採用的情境結果與它的呈現提交。對局已被其他寫入改變時為 null。
+     */
+    private suspend fun presentAgain(tableId: Uuid, previous: ScenarioReplacement): ScenarioReplacement? = stateStore.writeVenue(tableId) { proof ->
+        var adopted: Game? = null
+        val next = gameRepository.updateGame(
+            gameId = tableId,
+            afterReleased = { game, _ ->
+                adopted = game
+                null
+            },
+            held = proof,
+        ) { currentGame ->
+            if (currentGame == null || !currentGame.equalsExceptTimerState(previous.result.game)) return@updateGame currentGame to null
+            val result = previous.result.copy(game = currentGame).withNextOpeningGeneration(currentGame)
+            result.game to result
+        }
+        next?.let { admit(it, adopted) }
+    }
+
+    /**
+     * 以實際採用的對局提交整批桌面呈現。在場地寫入持有內呼叫。
+     *
+     * @param result 寫入的情境結果。
+     * @param adopted 實際採用的對局。
+     * @return 採用的情境結果與它的呈現提交。
+     */
+    private fun admit(result: DebugGameScenarioResult, adopted: Game?): ScenarioReplacement {
+        val applied = result.copy(game = checkNotNull(adopted) { "The scenario replacement was not adopted" })
+        return ScenarioReplacement(applied, presentationSynchronizer.admit(applied))
+    }
+
+    /**
+     * 等整批呈現的結果，不成功時回傳回覆給指令來源的原因。
+     *
+     * @param admission 呈現的提交。
+     * @return 成功時為 null，否則為原因。
+     */
+    private suspend fun rejectionOf(admission: DebugGameScenarioAdmission): String? = when (admission) {
+        DebugGameScenarioAdmission.Superseded -> "The table moved on before the scenario was presented"
+        is DebugGameScenarioAdmission.Admitted -> when (withTimeoutOrNull(PRESENTATION_TIMEOUT) { admission.result() }) {
+            null -> "The scenario presentation did not finish within $PRESENTATION_TIMEOUT; load the scenario again"
+            PresentationBatchResult.COMPLETED -> null
+            PresentationBatchResult.REJECTED -> "The presentation queue is closed"
+            PresentationBatchResult.ADMISSION_FAILED -> "The scenario presentation could not be queued; load the scenario again"
+            PresentationBatchResult.NOT_STARTED -> "The scenario presentation stopped before it started; load the scenario again"
+            PresentationBatchResult.CANCELLED -> "The scenario presentation was cancelled; load the scenario again"
+            PresentationBatchResult.FAILED -> "The scenario presentation failed; load the scenario again"
         }
     }
 
@@ -213,13 +285,11 @@ class DebugGameScenarioLoader(
      * 等待上一輪桌面呈現解除忙碌，最多等待設定的上限。
      *
      * @param tableId 要等待的牌桌識別碼。
-     * @throws kotlinx.coroutines.TimeoutCancellationException 超過呈現等待上限時拋出。
+     * @return 在上限內解除忙碌時為 true。
      */
-    private suspend fun awaitPresentationAvailable(tableId: Uuid) {
-        withTimeout(PRESENTATION_TIMEOUT) {
-            while (busyTracker.isBusy(tableId)) delay(PRESENTATION_POLL_INTERVAL)
-        }
-    }
+    private suspend fun awaitPresentationAvailable(tableId: Uuid): Boolean = withTimeoutOrNull(PRESENTATION_TIMEOUT) {
+        while (busyTracker.isBusy(tableId)) delay(PRESENTATION_POLL_INTERVAL)
+    } != null
 
     /** 等待牌桌與呈現的上限與檢查間隔。 */
     private companion object {
@@ -228,6 +298,9 @@ class DebugGameScenarioLoader(
 
         /** 每輪等待桌面呈現完成的上限。 */
         val PRESENTATION_TIMEOUT: Duration = 30.seconds
+
+        /** 呈現等待超過上限時回覆的原因。 */
+        val PRESENTATION_BUSY: String = "The table stayed busy for $PRESENTATION_TIMEOUT; load the scenario again"
 
         /** Busy 狀態的輪詢間隔。 */
         val PRESENTATION_POLL_INTERVAL: Duration = 50.milliseconds
@@ -270,3 +343,28 @@ internal fun DebugGameScenario.buildReplacement(
     validator.validate(context, result)
     return result
 }
+
+/**
+ * 一次情境替換實際採用的結果與它的呈現提交。
+ *
+ * @property result 情境結果，對局是實際採用的物件。
+ * @property admission 整批桌面呈現的提交。
+ */
+private class ScenarioReplacement(val result: DebugGameScenarioResult, val admission: DebugGameScenarioAdmission)
+
+/**
+ * 兩局除了計時狀態之外是否相同，供壓力重播比較重播之間對局是否改變。
+ *
+ * - 先比較牌桌，牌桌相同時玩家也相同，才能把計時狀態換成 [other] 的值再整局比較。
+ *
+ * @receiver 目前的對局。
+ * @param other 要比較的對局。
+ * @return 除了剩餘思考時間、中斷時的計時基準、離線暫停時間與決策修訂之外都相同時為 true。
+ */
+internal fun Game.equalsExceptTimerState(other: Game): Boolean = tableState == other.tableState &&
+    copy(
+        remainingReserveByPlayerId = other.remainingReserveByPlayerId,
+        interruptedBaseByPlayerId = other.interruptedBaseByPlayerId,
+        offlinePauseElapsed = other.offlinePauseElapsed,
+        decisionRevision = other.decisionRevision,
+    ) == other

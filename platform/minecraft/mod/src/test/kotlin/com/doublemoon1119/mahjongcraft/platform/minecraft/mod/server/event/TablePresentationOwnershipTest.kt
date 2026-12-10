@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -14,6 +16,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -601,6 +609,164 @@ class TablePresentationOwnershipTest {
         assertTrue(completion.isCompleted)
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
+
+    /** 批次的每一步都有被接受的項目，全部正常結束後才有結果：完成。 */
+    @Test
+    fun `a batch completes after every accepted item settles`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, game.openingGeneration, "clear", blocksTable = true) { _, _ -> } }
+            steps.step { fixture.opening(game.matchId, "wall") { awaitHolds -> awaitHolds() } }
+            steps.step { fixture.ownership.launchForVenue(fixture.venueId, "refresh") { _ -> } }
+        }
+        val result = batch.result()
+
+        assertFalse(result.isCompleted)
+        fixture.drain()
+        assertEquals(PresentationBatchResult.COMPLETED, result.getCompleted())
+    }
+
+    /** 准入還沒結束時前面的項目已結算：結果等准入結束、之後的項目也結算才選定，並且算進之後項目的失敗。 */
+    @Test
+    fun `items settled before the batch is sealed still wait for later steps`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val batch = PresentationBatch.admit { steps ->
+            steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "clear", blocksTable = true) { _, _ -> } }
+            fixture.drain()
+            steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "wall", blocksTable = true) { _, _ -> error("wall failed") } }
+        }
+        val result = batch.result()
+
+        assertFalse(result.isCompleted)
+        fixture.drain()
+        assertEquals(PresentationBatchResult.FAILED, result.getCompleted())
+    }
+
+    /** 佇列已關閉時一步沒有被接受的項目：准入被拒，在准入返回時就已知道。 */
+    @Test
+    fun `a batch step refused by a closed queue is rejected at admission`() {
+        val fixture = Fixture(start = false)
+        val game = fixture.lookup.host(fixture.venueId)
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "clear", blocksTable = false) { _, _ -> } }
+        }
+
+        assertEquals(PresentationBatchResult.REJECTED, batch.result().getCompleted())
+    }
+
+    /** 佇列開放時一步沒有被接受的項目（準備回傳 null、提交丟出例外、沒有提交）：准入失敗，在准入返回時就已知道，先接受的項目照常結算。 */
+    @Test
+    fun `a batch step with nothing accepted by an open queue fails admission`() {
+        val failures = listOf<(Fixture, Uuid) -> Unit>(
+            { fixture, matchId -> fixture.ownership.submitOpening(fixture.venueId, matchId, "wall", blocksTable = true) { null } },
+            { fixture, matchId ->
+                fixture.ownership.submitOpening(fixture.venueId, matchId, "deal", blocksTable = true) {
+                    OpeningAdmission(body = { _, _ -> }, settlement = emptyList(), publish = { error("publish failed") })
+                }
+            },
+            { _, _ -> },
+        )
+        failures.forEach { failing ->
+            val fixture = Fixture()
+            val game = fixture.lookup.host(fixture.venueId)
+
+            val batch = PresentationBatch.admit { steps ->
+                steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "clear", blocksTable = true) { _, _ -> } }
+                steps.step { failing(fixture, game.matchId) }
+            }
+            val result = batch.result()
+
+            assertFalse(result.isCompleted)
+            fixture.drain()
+            assertEquals(PresentationBatchResult.ADMISSION_FAILED, result.getCompleted())
+            assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+        }
+    }
+
+    /** 提交途中丟出一般例外：准入失敗，之後的步驟不提交，批次照常回傳。 */
+    @Test
+    fun `an exception while admitting a batch fails admission and stops later steps`() {
+        val fixture = Fixture()
+        var later = false
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step { error("deriving the wall failed") }
+            later = true
+        }
+
+        assertFalse(later)
+        assertEquals(PresentationBatchResult.ADMISSION_FAILED, batch.result().getCompleted())
+        fixture.drain()
+    }
+
+    /** 被接受的項目本體丟出例外：失敗。 */
+    @Test
+    fun `an accepted item that throws fails the batch`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "clear", blocksTable = true) { _, _ -> } }
+            steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "wall", blocksTable = true) { _, _ -> error("wall failed") } }
+        }
+        val result = batch.result()
+        fixture.drain()
+
+        assertEquals(PresentationBatchResult.FAILED, result.getCompleted())
+    }
+
+    /** 佇列在項目開始之前關閉為未開始；項目停在等待點時關閉為取消。 */
+    @Test
+    fun `closing the queue before or during an accepted item is reported`() {
+        val waiting = Fixture()
+        val game = waiting.lookup.host(waiting.venueId)
+        val notStarted = PresentationBatch.admit { steps ->
+            steps.step { waiting.ownership.launch(waiting.venueId, game.matchId, "clear", blocksTable = true) { _, _ -> } }
+        }.result()
+        waiting.queue.close()
+        waiting.drain()
+        assertEquals(PresentationBatchResult.NOT_STARTED, notStarted.getCompleted())
+
+        val release = CompletableDeferred<Unit>()
+        val holding = Fixture(hold = { _, _, _ -> release.await() })
+        val held = holding.lookup.host(holding.venueId)
+        val cancelled = PresentationBatch.admit { steps ->
+            steps.step { holding.ownership.launch(holding.venueId, held.matchId, "clear", blocksTable = true) { _, _ -> } }
+        }.result()
+        holding.drain()
+        assertFalse(cancelled.isCompleted)
+        holding.queue.close()
+        holding.drain()
+        assertEquals(PresentationBatchResult.CANCELLED, cancelled.getCompleted())
+    }
+
+    /** 提交期間其他執行緒加入的項目不是成員：這一步自己沒有被接受的項目，准入失敗。 */
+    @Test
+    fun `items submitted by another thread during a step are not batch members`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step {
+                thread { fixture.ownership.launch(fixture.venueId, game.matchId, "selection", blocksTable = false) { _, _ -> } }.join()
+            }
+        }
+
+        assertEquals(PresentationBatchResult.ADMISSION_FAILED, batch.result().getCompleted())
+        fixture.drain()
+    }
+
+    /**
+     * 在背景等待批次的結果。
+     *
+     * @receiver 批次。
+     * @return 結果完成時完成。
+     */
+    private fun PresentationBatch.result(): Deferred<PresentationBatchResult> = CoroutineScope(Dispatchers.Unconfined).async { await() }
 
     /**
      * 測試用的歸屬物件與它的協作者。

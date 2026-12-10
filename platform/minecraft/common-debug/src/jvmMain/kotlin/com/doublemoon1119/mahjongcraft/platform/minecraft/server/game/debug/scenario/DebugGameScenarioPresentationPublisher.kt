@@ -23,11 +23,12 @@ class DebugGameScenarioPresentationPublisher(
     private val componentRegistry: ComponentRegistry,
 ) {
     /**
-     * 依情境指定的呈現方式發布完整桌況。
+     * 依情境指定的呈現方式發布完整桌況。每一次呼叫正式呈現介面是一步，經 [step] 執行。
      *
      * @param result 已通過情境驗證的對局與呈現資料。
+     * @param step 執行一步，例如記錄這一步提交了哪些呈現。預設直接執行。
      */
-    fun publish(result: DebugGameScenarioResult) {
+    fun publish(result: DebugGameScenarioResult, step: (() -> Unit) -> Unit = { it() }) {
         val game = result.game
         val state = game.tableState
         val wall = result.openingWall()
@@ -37,15 +38,16 @@ class DebugGameScenarioPresentationPublisher(
         } else {
             moduleRegistry.getModule(state.config).publicFaceUpWallTileIds(state, componentRegistry)
         }
-        publisher.clearPlayerTiles(game.id, game.matchId, game.openingGeneration)
+        step { publisher.clearPlayerTiles(game.id, game.matchId, game.openingGeneration) }
         when (val presentation = result.presentation) {
             DebugGameScenarioPresentation.StaticWall -> publishStaticTable(
                 result = result,
                 wall = wall,
                 reservedWallTileIds = reservedWallTileIds,
                 revealedTileIds = revealedTileIds,
+                step = step,
             )
-            is DebugGameScenarioPresentation.InitialRound -> {
+            is DebugGameScenarioPresentation.InitialRound -> step {
                 publisher.publishWallStructure(
                     gameId = game.id,
                     matchId = game.matchId,
@@ -58,7 +60,11 @@ class DebugGameScenarioPresentationPublisher(
                     isNewOpening = true,
                     revealedTileIds = revealedTileIds,
                 )
-                presentation.diceRoll?.let { dice ->
+            }
+        }
+        (result.presentation as? DebugGameScenarioPresentation.InitialRound)?.let { presentation ->
+            presentation.diceRoll?.let { dice ->
+                step {
                     publisher.publishOpeningRolls(
                         gameId = game.id,
                         matchId = game.matchId,
@@ -68,17 +74,17 @@ class DebugGameScenarioPresentationPublisher(
                     )
                 }
             }
-        }
-        (result.presentation as? DebugGameScenarioPresentation.InitialRound)?.let { presentation ->
-            publisher.publishInitialDeal(
-                gameId = game.id,
-                matchId = game.matchId,
-                openingGeneration = game.openingGeneration,
-                tableState = state,
-                handTileIdsBySeatIndex = presentation.dealOrderHandTileIdsBySeatIndex,
-                dealBatchSizes = state.config.dealBatchSizes(),
-                openingDiceCounts = listOfNotNull(presentation.diceRoll?.values?.size),
-            )
+            step {
+                publisher.publishInitialDeal(
+                    gameId = game.id,
+                    matchId = game.matchId,
+                    openingGeneration = game.openingGeneration,
+                    tableState = state,
+                    handTileIdsBySeatIndex = presentation.dealOrderHandTileIdsBySeatIndex,
+                    dealBatchSizes = state.config.dealBatchSizes(),
+                    openingDiceCounts = listOfNotNull(presentation.diceRoll?.values?.size),
+                )
+            }
         }
     }
 
@@ -89,34 +95,40 @@ class DebugGameScenarioPresentationPublisher(
      * @param wall 情境的實體牌牆。沒有實體牌牆時為 null。
      * @param reservedWallTileIds [wall] 之中屬於規則保留區的牌張識別碼。沒有實體牌牆時為空集合。
      * @param revealedTileIds [reservedWallTileIds] 之中規則要求公開的牌張識別碼。
+     * @param step 執行一步，見 [publish]。
      */
     private fun publishStaticTable(
         result: DebugGameScenarioResult,
         wall: OpeningWallStructure?,
         reservedWallTileIds: Set<Uuid>,
         revealedTileIds: Set<Uuid>,
+        step: (() -> Unit) -> Unit,
     ) {
         val game = result.game
         val state = game.tableState
-        publisher.publishWallStructure(
-            gameId = game.id,
-            matchId = game.matchId,
-            openingGeneration = game.openingGeneration,
-            roundSerial = state.roundSerial,
-            wall = wall,
-            dealerSeatIndex = state.dealerIndex,
-            reservedWallTileIds = reservedWallTileIds,
-            openingDiceCounts = emptyList(),
-            isNewOpening = false,
-            revealedTileIds = revealedTileIds,
-        )
+        step {
+            publisher.publishWallStructure(
+                gameId = game.id,
+                matchId = game.matchId,
+                openingGeneration = game.openingGeneration,
+                roundSerial = state.roundSerial,
+                wall = wall,
+                dealerSeatIndex = state.dealerIndex,
+                reservedWallTileIds = reservedWallTileIds,
+                openingDiceCounts = emptyList(),
+                isNewOpening = false,
+                revealedTileIds = revealedTileIds,
+            )
+        }
         // 清除後沒有先前的呈現，牌、桌上物件、局況與玩家資訊直接擺成情境的桌況。
-        publisher.publishTableSteps(
-            gameId = game.id,
-            matchId = game.matchId,
-            openingGeneration = game.openingGeneration,
-            steps = listOf(TableStep(state, emptyList())),
-        )
+        step {
+            publisher.publishTableSteps(
+                gameId = game.id,
+                matchId = game.matchId,
+                openingGeneration = game.openingGeneration,
+                steps = listOf(TableStep(state, emptyList())),
+            )
+        }
     }
 
     /**

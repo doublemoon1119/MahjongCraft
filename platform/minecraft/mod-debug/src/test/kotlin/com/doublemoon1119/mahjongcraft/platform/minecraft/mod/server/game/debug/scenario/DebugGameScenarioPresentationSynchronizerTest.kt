@@ -6,9 +6,17 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
@@ -17,8 +25,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -30,9 +42,9 @@ class DebugGameScenarioPresentationSynchronizerTest {
         val loaded = game(matchId = Uuid.random(), openingGeneration = 3L)
         val fixture = Fixture(current = loaded.copy(openingGeneration = 4L))
 
-        val synchronization = fixture.synchronizer.synchronize(DebugGameScenarioResult(loaded, emptyMap(), null))
+        val admission = fixture.synchronizer.admit(DebugGameScenarioResult(loaded, emptyMap(), null))
 
-        assertEquals(DebugGameScenarioSynchronization.SUPERSEDED, synchronization)
+        assertSame(DebugGameScenarioAdmission.Superseded, admission)
         assertTrue(fixture.publisher.getPresentedOpenings(loaded.id).isEmpty())
     }
 
@@ -44,11 +56,24 @@ class DebugGameScenarioPresentationSynchronizerTest {
         listOf(loaded.copy(matchId = Uuid.random()), null).forEach { current ->
             val fixture = Fixture(current = current)
 
-            val synchronization = fixture.synchronizer.synchronize(DebugGameScenarioResult(loaded, emptyMap(), null))
+            val admission = fixture.synchronizer.admit(DebugGameScenarioResult(loaded, emptyMap(), null))
 
-            assertEquals(DebugGameScenarioSynchronization.SUPERSEDED, synchronization)
+            assertSame(DebugGameScenarioAdmission.Superseded, admission)
             assertTrue(fixture.publisher.getPresentedOpenings(loaded.id).isEmpty())
         }
+    }
+
+    /** 場地目前就是載入的開局：提交整批，發布器收到清牌；佇列沒有在執行時這一批被拒。 */
+    @Test
+    fun `a scenario of the current opening is admitted as one batch`() = runBlocking {
+        val loaded = game(matchId = Uuid.random(), openingGeneration = 3L)
+        val fixture = Fixture(current = loaded)
+
+        val admission = fixture.synchronizer.admit(DebugGameScenarioResult(loaded, emptyMap(), null))
+
+        val admitted = assertIs<DebugGameScenarioAdmission.Admitted>(admission)
+        assertEquals(PresentationBatchResult.REJECTED, admitted.result())
+        assertEquals(listOf("clearPlayerTiles"), fixture.publisher.getPresentedOpenings(loaded.id).map { it.operation }.take(1))
     }
 
     /**
@@ -71,12 +96,16 @@ class DebugGameScenarioPresentationSynchronizerTest {
      * @param current 場地目前的對局。
      */
     private class Fixture(current: Game?) {
+        /** 回傳 [current] 的場地查詢。 */
+        private val matchLookup = object : PresentationMatchLookup {
+            override fun currentGame(venueId: Uuid): Game? = current
+        }
+
         /** 記錄情境發布的呈現。 */
         val publisher = FakeGamePresentationPublisher()
 
         /** 受測物件。 */
         val synchronizer = DebugGameScenarioPresentationSynchronizer(
-            serverHolder = ServerHolder(),
             tableLocationRegistry = TableLocationRegistry(),
             presentationCleaner = TablePresentationCleaner(
                 winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), ActiveTablePresentations { null }),
@@ -87,10 +116,26 @@ class DebugGameScenarioPresentationSynchronizerTest {
                 moduleRegistry = MahjongModuleRegistryImpl(),
                 componentRegistry = ComponentRegistryImpl(),
             ),
-            matchLookup = object : PresentationMatchLookup {
-                override fun currentGame(venueId: Uuid): Game? = current
-            },
+            matchLookup = matchLookup,
+            ownership = TablePresentationOwnership(
+                queue = TablePresentationQueue(tickScheduler = { _, _ -> DisposableHandle {} }, sessionState = NoSessionState),
+                matchLookup = matchLookup,
+                busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), matchLookup),
+                holds = TablePresentationHolds(),
+                settlementListeners = TablePresentationSettlementListeners(),
+            ),
         )
+    }
+
+    /** 不需要清理的 session 呈現狀態。 */
+    private object NoSessionState : TablePresentationSessionState<MinecraftPresentationServerThread> {
+        override fun clearSession(): List<Pair<String, () -> Unit>> = emptyList()
+
+        override fun fatalTeardown(): List<Pair<String, () -> Unit>> = emptyList()
+
+        override fun hasRepairDebt(): Boolean = false
+
+        override fun repair(world: MinecraftPresentationServerThread) = Unit
     }
 
     private companion object {
