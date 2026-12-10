@@ -254,6 +254,7 @@ internal class FakeGameRepository :
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
@@ -266,12 +267,10 @@ internal class FakeGameRepository :
             isWriting = false
         }
         val next = games[gameId]
-        if (next != previous) {
-            try {
-                afterReleased(next, written.result)?.invoke()
-            } catch (failure: Exception) {
-                afterReleasedFailures += failure
-            }
+        try {
+            if (next != previous) afterReleased(next, written.result)?.invoke() else afterUnchanged(next, written.result)?.invoke()
+        } catch (failure: Exception) {
+            afterReleasedFailures += failure
         }
         scope?.onWriteCompleted()
         afterUpdateGame?.invoke()
@@ -331,7 +330,7 @@ internal class FakeGameRepository :
         if (next != previous) completed.onAdopted?.invoke()
         val credential = registration?.credential
         if (credential != null && previous != null) currentRoundConclusionClaimScope(gameId)?.accept(credential)
-        val drafts = history(previous, next, result)
+        val drafts = if (next != previous) history(previous, next, result) else emptyList()
         historyDrafts += drafts
         if (drafts.isNotEmpty() && (previous != null || next != null)) {
             committedFacts += CommittedGameFacts(gameId, previous, next, drafts)
@@ -351,10 +350,15 @@ internal class FakeGameRepository :
     override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): ConcludingWrite<T> = updateGameConcluding(gameId = gameId, history = { previous, next, result ->
-        history(previous?.tableState, next?.tableState, result)
-    }) { current ->
+    ): ConcludingWrite<T> = updateGameConcluding(
+        gameId = gameId,
+        history = { previous, next, result -> history(previous?.tableState, next?.tableState, result) },
+        afterReleased = afterReleased,
+        afterUnchanged = afterUnchanged,
+    ) { current ->
         val (nextTableState, result) = block(current?.tableState)
         val nextGame = when {
             nextTableState == null -> null

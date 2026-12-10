@@ -108,6 +108,7 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
@@ -117,7 +118,7 @@ class GameRepositoryImpl(
         val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
             block(current).also { (next, _) -> written = next ?: current }
         }
-        val result = updateRegistered(gameId, history, source, afterReleased, exhaustedWall, matchRecordingBlock) { registered ->
+        val result = updateRegistered(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, matchRecordingBlock) { registered ->
             {
                 credential = registered
                 claimScope?.accept(registered)
@@ -134,6 +135,7 @@ class GameRepositoryImpl(
      * @param history 建立事實。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
      * @param afterReleased 寫入採用時取得鎖釋放後執行的動作，見 [GameRepository.updateGame]。
+     * @param afterUnchanged 寫入沒有改變狀態時取得鎖釋放後執行的動作，見 [GameRepository.updateGameConcluding]。
      * @param exhaustedWall 取出 [block] 回報的牌山已摸完，見 [GameRepository.updateGameConcluding]。
      * @param block 計算候選。
      * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
@@ -144,10 +146,11 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
-    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, exhaustedWall, block, onAdopted) }
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, block, onAdopted) }
 
     /**
      * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。
@@ -157,6 +160,7 @@ class GameRepositoryImpl(
      * @param history 建立事實。
      * @param source 這筆寫入的來源。
      * @param afterReleased 寫入採用時取得鎖釋放後執行的動作。
+     * @param afterUnchanged 寫入沒有改變狀態時取得鎖釋放後執行的動作。
      * @param exhaustedWall 取出 [block] 回報的牌山已摸完。
      * @param block 計算候選。
      * @param onAdopted 採用後在交易鎖內執行的動作。
@@ -167,6 +171,7 @@ class GameRepositoryImpl(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
@@ -224,6 +229,7 @@ class GameRepositoryImpl(
             historyRecordingFailures = recording.exceptionOrNull()?.let { mapOf(gameId to it) }.orEmpty(),
             afterAdopted = afterAdoptedOf(completionAdopted, registrationAdopted),
             afterReleased = { adopted -> afterReleased(adopted.games[gameId], result) },
+            afterUnchanged = { current -> afterUnchanged(current.games[gameId], result) },
             exhaustedWallVenueIds = if (recordsExhaustedWall) setOf(gameId) else emptySet(),
         )
     }
@@ -231,10 +237,14 @@ class GameRepositoryImpl(
     override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
     ): ConcludingWrite<T> = updateGameConcluding(
         gameId = gameId,
         history = { previous, next, result -> history(previous?.tableState, next?.tableState, result) },
+        afterReleased = afterReleased,
+        afterUnchanged = afterUnchanged,
     ) { currentGame ->
         val (nextTableState, result) = block(currentGame?.tableState)
         val nextGame = when {

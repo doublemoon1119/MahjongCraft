@@ -127,6 +127,32 @@ class SetHandSortPreferenceUseCaseTest {
         assertEquals(expectedTiles, fixtures.presentationPublisher.getLastPresentedTableState(gameId)?.players?.single()?.hand?.tiles)
     }
 
+    /** 啟用時手牌已經整齊，整理沒有改變牌桌，仍重新呈現這個座位。 */
+    @Test
+    fun `test enabling presents a hand that is already organized`() = runTest {
+        val fixtures = Fixtures()
+        val organizedTiles = listOf(unsortedTiles[1], unsortedTiles[0], unsortedTiles[2])
+        val player = FakeMahjongPlayerFactory.create(
+            id = playerId,
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = organizedTiles),
+        )
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(player),
+            config = RiichiRuleConfig(),
+            tileWall = TileWall(emptyList()),
+        )
+        fixtures.gameRepo.setTableState(table)
+
+        fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE)
+
+        assertTrue(fixtures.preferenceStore.isEnabled(playerId))
+        assertEquals(organizedTiles, fixtures.gameRepo.getTableState(gameId)?.players?.single()?.hand?.tiles)
+        assertEquals(1, fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).size)
+        assertEquals(organizedTiles, fixtures.presentationPublisher.getLastPresentedTableState(gameId)?.players?.single()?.hand?.tiles)
+    }
+
     /** 關閉自動整理不會將已有手牌改成另一種順序。 */
     @Test
     fun `test disabling keeps the current hand order unchanged`() = runTest {

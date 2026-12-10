@@ -74,7 +74,7 @@ class DeclareTsumoUseCase(
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateConcluding(
+        val (outcome, credential) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -100,6 +100,10 @@ class DeclareTsumoUseCase(
                 } else {
                     emptyList<HistoryEventDraft>()
                 }
+            },
+            // 宣告自摸的呈現在採用時排入；胡牌演出要等規則決定本局是否結束，見下方暫存。
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value ->
+                listOf(TableStep(value.tableState, listOf(TableStepEvent.ActionDeclared(playerId, GameAction.Tsumo))))
             },
         ) { state ->
             when {
@@ -199,15 +203,7 @@ class DeclareTsumoUseCase(
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
 
-        // 2. 宣告自摸
-        presentationPublisher.publishTableSteps(
-            gameId = gameId,
-            matchId = checkNotNull(matchId),
-            openingGeneration = checkNotNull(openingGeneration),
-            steps = listOf(TableStep(newState, listOf(TableStepEvent.ActionDeclared(playerId, GameAction.Tsumo)))),
-        )
-
-        // 3. 建構胡牌演出內容並寫進交接槽——手牌不受這個 use case 影響（只改分數與 actionHistory），
+        // 建構胡牌演出內容並寫進交接槽——手牌不受這個 use case 影響（只改分數與 actionHistory），
         // 贏家的 lastDrawn 此時仍是自摸那張牌。刻意不直接發布：本局是否就此結束，要等接續本局收尾的流程詢問過規則才知道。
         // 只交給這筆寫入登記的那一次收尾；沒有登記範圍時（例如直接呼叫）不暫存。
         val winnerSeatIndex = newState.players.indexOfFirst { it.id == playerId }

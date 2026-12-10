@@ -1,10 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
 /**
@@ -53,7 +55,22 @@ class SetHandSortPreferenceUseCase(
             gameRepository.getTableState(id)?.players?.any { it.id == playerId } == true
         } ?: return
 
-        val (newState, _, matchId, openingGeneration) = gameRepository.updateConcluding(gameId) { state ->
+        // 手牌已經整齊、寫入沒有改變時也重新呈現這個座位。
+        val present: (Game?, TableState?) -> (() -> Unit)? = { game, newState ->
+            if (game == null || newState == null) {
+                null
+            } else {
+                {
+                    presentationPublisher.publishTableSteps(
+                        gameId = gameId,
+                        matchId = game.matchId,
+                        openingGeneration = game.openingGeneration,
+                        steps = listOf(TableStep(newState, emptyList())),
+                    )
+                }
+            }
+        }
+        gameRepository.updateConcluding(gameId = gameId, afterReleased = present, afterUnchanged = present) { state ->
             val player = state?.players?.firstOrNull { it.id == playerId }
             if (state == null || player == null || player.hand.lastDrawn != null) {
                 state to null
@@ -64,13 +81,5 @@ class SetHandSortPreferenceUseCase(
                 updatedState to updatedState
             }
         }
-        if (newState == null) return
-
-        presentationPublisher.publishTableSteps(
-            gameId = gameId,
-            matchId = checkNotNull(matchId),
-            openingGeneration = checkNotNull(openingGeneration),
-            steps = listOf(TableStep(newState, emptyList())),
-        )
     }
 }

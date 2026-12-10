@@ -109,6 +109,8 @@ interface GameRepository {
      * @param history 同 [updateGame]。事實看到的是已掛上待完成流程的對局。
      * @param source 這筆寫入的來源，決定登記時的摘要檢查。
      * @param afterReleased 同 [updateGame]。
+     * @param afterUnchanged 寫入沒有改變狀態時，在交易鎖內以目前的遊戲與 [block] 的結果取得在交易鎖釋放後執行的動作，規則同
+     *   [afterReleased]。供沒有改變狀態也要排入呈現的寫入使用。
      * @param exhaustedWall 從 [block] 的結果取出它回報的牌山已摸完。回報符合 [ExhaustedWallRecording] 的條件時，這筆寫入改為只掛上
      *   [PendingGameTransition.ResolveExhaustedWall]：不看 [source]，只有這裡能掛上它，不套用命令的完成標記，
      *   回執標為 [VenueWriteKind.EXHAUSTED_WALL]，[block] 的結果照常回傳。
@@ -121,6 +123,7 @@ interface GameRepository {
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
         afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
+        afterUnchanged: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         exhaustedWall: (T) -> GameError.WallExhausted? = { null },
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T>
@@ -144,7 +147,7 @@ interface GameRepository {
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): T = updateConcluding(gameId, history, block).result
+    ): T = updateConcluding(gameId, history, block = block).result
 
     /**
      * 同 [update]，另外回傳這筆寫入新掛上的本局收尾待完成流程，見 [updateGameConcluding]。
@@ -152,12 +155,16 @@ interface GameRepository {
      * @param T 呼叫端自訂的回傳型別。
      * @param gameId 欲更新的遊戲唯一識別碼。
      * @param history 同 [update]。
+     * @param afterReleased 同 [updateGame]。
+     * @param afterUnchanged 同 [updateGameConcluding]。
      * @param block 同 [update]。
      * @return [block] 的結果與憑據。
      */
     suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
+        afterUnchanged: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         block: suspend (TableState?) -> Pair<TableState?, T>,
     ): ConcludingWrite<T>
 

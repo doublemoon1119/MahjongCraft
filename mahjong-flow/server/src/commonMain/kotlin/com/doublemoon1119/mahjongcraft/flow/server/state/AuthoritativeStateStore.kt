@@ -918,7 +918,8 @@ class AuthoritativeStateStore(
      * - 採用之前擷取終局事實的資料，見 [setMatchResultFactSink]。
      * - 提交後在鎖內依序：登記終局事實、回執、標記待保存、[AuthoritativeStateUpdate.afterAdopted]、dirty listener、逐場地的
      *   [CommittedFactsListener.onCommitted]、以採用的狀態取得 [AuthoritativeStateUpdate.afterReleased] 的動作。
-     * - 鎖釋放後依序：[CommittedFactsListener.onReleased]、[AuthoritativeStateUpdate.afterReleased] 的動作、
+     *   狀態沒有改變時改以目前的狀態取得 [AuthoritativeStateUpdate.afterUnchanged] 的動作。
+     * - 鎖釋放後依序：[CommittedFactsListener.onReleased]、取得的動作、
      *   [MatchResultFactSink.available]。這些通知不受呼叫端取消影響。
      * - 任何一個通知丟錯都不會跳過之後的通知，也不改變已提交的狀態與回執。可隔離的錯誤交給 [AuthoritativeStateFailureReporter.onCommitCallbackFailed]。
      * - 不可隔離的錯誤：協程情境中有 [CommitFailureDeferral] 時記下、照常回傳結果，由呼叫端完成收尾後丟出；沒有時在所有通知
@@ -1097,8 +1098,8 @@ class AuthoritativeStateStore(
                         notifyCommitCallback(failures, CommitCallback.COMMITTED_FACTS) { pending.listener.onCommitted(pending.sequence, facts) }
                     }
                 }
-                val prepare = update.afterReleased
-                if (adoption != null && prepare != null) {
+                val prepare = if (adoption != null) update.afterReleased else update.afterUnchanged
+                if (prepare != null) {
                     notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED) { afterReleased = prepare(currentState) }
                 }
                 update.result

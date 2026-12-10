@@ -60,7 +60,7 @@ class DeclareAndDiscardUseCase(
         action: GameAction.Extension,
         tileId: Uuid,
     ): Outcome<Unit, GameError> {
-        val (outcome, _, matchId, openingGeneration) = gameRepository.updateConcluding(
+        val (outcome) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -74,6 +74,7 @@ class DeclareAndDiscardUseCase(
                     emptyList<HistoryEventDraft>()
                 }
             },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> listOf(TableStep(value.tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))) },
         ) { state ->
             if (state == null) return@updateConcluding state to Outcome.Error(GameError.GameNotFound(gameId))
             val player = state.players.firstOrNull { it.id == playerId }
@@ -201,13 +202,6 @@ class DeclareAndDiscardUseCase(
             finalState to Outcome.Success(InvocationResult(tableState = finalState, abortiveDrawReason = abortive))
         }
         if (outcome is Outcome.Error) return outcome
-        val result = (outcome as Outcome.Success).value
-        presentationPublisher.publishTableSteps(
-            gameId = gameId,
-            matchId = checkNotNull(matchId),
-            openingGeneration = checkNotNull(openingGeneration),
-            steps = listOf(TableStep(result.tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))),
-        )
         return Outcome.Success(Unit)
     }
 

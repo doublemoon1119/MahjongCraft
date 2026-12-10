@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
@@ -21,16 +22,19 @@ import kotlin.uuid.Uuid
  * @param R 成功結果的型別。
  * @param gameId 欲更新的遊戲唯一識別碼。
  * @param history 同 [GameRepository.updateConcluding]。
+ * @param afterReleased 同 [GameRepository.updateGame]。
  * @param block 根據目前的桌況與它的依據計算欲寫入的桌況與回傳結果。回傳 null 的桌況代表移除。
  * @return [block] 的結果與憑據。
  */
 internal suspend fun <R> GameRepository.updateTableStateWithBasis(
     gameId: Uuid,
     history: (TableState?, TableState?, Outcome<R, GameError>) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+    afterReleased: (Game?, Outcome<R, GameError>) -> (() -> Unit)? = { _, _ -> null },
     block: suspend (TableState?, RoundDecisionBasis?) -> Pair<TableState?, Outcome<R, GameError>>,
 ): ConcludingWrite<Outcome<R, GameError>> = updateGameConcluding(
     gameId = gameId,
     history = { previous, next, result -> history(previous?.tableState, next?.tableState, result) },
+    afterReleased = afterReleased,
     exhaustedWall = ::reportedExhaustedWall,
 ) { game ->
     val (nextTableState, result) = block(game?.tableState, game?.let(RoundDecisionBasis::of))

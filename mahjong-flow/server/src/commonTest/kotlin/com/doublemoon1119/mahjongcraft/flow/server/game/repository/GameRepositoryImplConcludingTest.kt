@@ -192,6 +192,34 @@ class GameRepositoryImplConcludingTest {
         assertEquals(1, ran)
     }
 
+    /** 沒有改變的寫入以目前的對局取得鎖釋放後的動作，採用的寫入不取得；動作的失敗不往外丟，結果照常回傳。 */
+    @Test
+    fun `after unchanged receives the current game only when nothing changed`() = runTest {
+        val game = load(inRound())
+        val received = mutableListOf<Pair<Game?, Int>>()
+        var ran = 0
+
+        repository.updateGameConcluding(
+            gameId = game.id,
+            afterUnchanged = { current, result ->
+                received += current to result
+                { ran++ }
+            },
+        ) { it?.copy(isMatchOver = true) to 7 }
+        val stored = repository.getGame(game.id)!!
+        val unchanged = repository.updateGameConcluding(
+            gameId = game.id,
+            afterUnchanged = { current, result ->
+                received += current to result
+                { throw IllegalStateException("presentation failed") }
+            },
+        ) { it to 8 }
+
+        assertEquals(8, unchanged.result)
+        assertEquals(listOf<Pair<Game?, Int>>(stored to 8), received)
+        assertEquals(0, ran)
+    }
+
     /**
      * 以途中流局結束本局。
      *

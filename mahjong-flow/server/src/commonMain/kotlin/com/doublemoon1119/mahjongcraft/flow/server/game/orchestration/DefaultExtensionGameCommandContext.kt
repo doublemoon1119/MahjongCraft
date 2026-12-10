@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.reportedExhau
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTileSetAsideUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -71,11 +72,11 @@ class DefaultExtensionGameCommandContext(
     /**
      * 動作的寫入表明它採用了 [playerId] 的決策，見 [ExplicitDecisionAdoption]：
      *
-     * - 牌桌確實改變時才有採用的寫入；[transform] 回傳相同的牌桌時照常回傳成功並發出通知，但不算採用。
+     * - 牌桌確實改變時才有採用的寫入；[transform] 回傳相同的牌桌時照常回傳成功，但不算採用。
+     * - 成功時（包括牌桌沒有改變）在交易鎖釋放後排入動作的宣告呈現。
      * - [transform] 回傳的 [GameError.WallExhausted] 的場地與依據都等於交易讀到的局面時，同一筆寫入記錄牌山已摸完，
      *   見 [ExhaustedWallRecording]；不符時照一般錯誤處理、不寫入。
      * - 是否記錄活動另依命令的完成標記判斷，見 [CommandWriteGuard.complete]。
-     * - 通知不在這個範圍內。
      */
     override suspend fun applyAction(
         gameId: Uuid,
@@ -84,18 +85,19 @@ class DefaultExtensionGameCommandContext(
         transform: (Game) -> Outcome<TableState, GameError>,
     ): Outcome<Unit, GameError> {
         val outcome = withContext(ExplicitDecisionAdoption(playerId)) { applyActionWrite(gameId, playerId, action, transform) }
-        val applied = when (outcome) {
-            is Outcome.Error -> return outcome
-            is Outcome.Success -> outcome.value
-        }
-        val tableState = applied.tableState
-        presentationPublisher.publishTableSteps(
-            gameId = gameId,
-            matchId = applied.matchId,
-            openingGeneration = applied.openingGeneration,
-            steps = listOf(TableStep(tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))),
-        )
-        return Outcome.Success(Unit)
+        return if (outcome is Outcome.Error) outcome else Outcome.Success(Unit)
+    }
+
+    /**
+     * 建立成功時排入動作宣告呈現的動作，交給寫入的 `afterReleased` 與 `afterUnchanged`。
+     *
+     * @param gameId 對局識別碼。
+     * @param playerId 執行動作的玩家。
+     * @param action 宣告的動作。
+     * @return 寫入的提交後參數。
+     */
+    private fun announcement(gameId: Uuid, playerId: Uuid, action: GameAction.Extension): (Game?, Outcome<Game, GameError>) -> (() -> Unit)? = presentationPublisher.publishAdoptedSteps(gameId) { applied ->
+        listOf(TableStep(applied.tableState, listOf(TableStepEvent.ActionDeclared(playerId, action))))
     }
 
     /**
@@ -105,7 +107,7 @@ class DefaultExtensionGameCommandContext(
      * @param playerId 執行動作的玩家。
      * @param action 執行的動作。
      * @param transform 算出套用後的牌桌狀態。
-     * @return 寫入的對局（只用它的牌桌狀態、場次與開局世代），或拒絕的原因。
+     * @return 寫入的對局，或拒絕的原因。
      */
     private suspend fun applyActionWrite(
         gameId: Uuid,
@@ -121,6 +123,8 @@ class DefaultExtensionGameCommandContext(
                 emptyList()
             }
         },
+        afterReleased = announcement(gameId, playerId, action),
+        afterUnchanged = announcement(gameId, playerId, action),
         exhaustedWall = ::reportedExhaustedWall,
     ) { game ->
         when {

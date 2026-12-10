@@ -59,7 +59,7 @@ class DiscardTileUseCase(
      */
     suspend operator fun invoke(gameId: Uuid, playerId: Uuid, tileId: Uuid): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
-        val (outcome, _, matchId, openingGeneration) = gameRepository.updateConcluding(
+        val (outcome) = gameRepository.updateConcluding(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -71,6 +71,7 @@ class DiscardTileUseCase(
                     emptyList<HistoryEventDraft>()
                 }
             },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> listOf(TableStep(value.tableState, emptyList())) },
         ) { state ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
@@ -186,17 +187,6 @@ class DiscardTileUseCase(
         }
 
         if (outcome is Outcome.Error) return outcome
-        val result = (outcome as Outcome.Success).value
-        val newState = result.tableState
-
-        // 2. 呈現捨牌：捨出的牌移到牌河，摸牌位的牌併入立牌
-        presentationPublisher.publishTableSteps(
-            gameId = gameId,
-            matchId = checkNotNull(matchId),
-            openingGeneration = checkNotNull(openingGeneration),
-            steps = listOf(TableStep(newState, emptyList())),
-        )
-
         return Outcome.Success(Unit)
     }
 

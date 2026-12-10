@@ -88,15 +88,18 @@ internal class RoundRecordingGameRepository(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         block: suspend (Game?) -> Pair<Game?, T>,
-    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, exhaustedWall, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateGameConcluding(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, block).also { observe(gameId) }
 
     override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): ConcludingWrite<T> = delegate.updateConcluding(gameId, history, block).also { observe(gameId) }
+    ): ConcludingWrite<T> = delegate.updateConcluding(gameId, history, afterReleased, afterUnchanged, block).also { observe(gameId) }
 
     /**
      * 依最新的桌況更新目前這一局，或記錄新的一局。

@@ -5518,7 +5518,7 @@ class GameFlowCoordinatorTest {
         fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
     }
 
-    /** 自摸寫入之後、暫存胡牌呈現之前的桌況呈現丟出取消：沒有暫存，本局收尾由恢復接續，不發布胡牌呈現。 */
+    /** 自摸寫入已採用、暫存胡牌呈現之前被取消：沒有暫存，本局收尾由恢復接續，不發布胡牌呈現。 */
     @Test
     fun `a win cancelled before its presentation is staged is concluded by recovery without the presentation`() = runTest {
         val fixtures = Fixtures()
@@ -5526,9 +5526,9 @@ class GameFlowCoordinatorTest {
         val table = daisangenTsumoTable(winnerId)
         fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
         var stagedWhenCancelled: Boolean? = null
-        fixtures.presentationPublisher.onPresented = { operation, presentedGameId ->
-            if (operation == "publishTableSteps" && presentedGameId == gameId && fixtures.gameRepo.peekGame(gameId)?.pendingTransition is PendingGameTransition.ConcludeRound) {
-                fixtures.presentationPublisher.onPresented = { _, _ -> }
+        fixtures.gameRepo.afterUpdateGame = {
+            if (fixtures.gameRepo.peekGame(gameId)?.pendingTransition is PendingGameTransition.ConcludeRound) {
+                fixtures.gameRepo.afterUpdateGame = null
                 stagedWhenCancelled = fixtures.winPresentationHandoff.hasStaged(gameId)
                 throw CancellationException("cancelled before staging")
             }

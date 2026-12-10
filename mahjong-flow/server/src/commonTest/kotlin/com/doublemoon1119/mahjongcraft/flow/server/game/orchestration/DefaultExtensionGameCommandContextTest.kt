@@ -44,6 +44,37 @@ class DefaultExtensionGameCommandContextTest {
         assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(actor, ACTION)), step.events)
     }
 
+    /** 擴充回傳相同的牌桌時照常成功：沒有採用的寫入、不記錄牌譜，仍呈現這次宣告。 */
+    @Test
+    fun `unchanged table is announced without being recorded`() = runTest {
+        val fixture = Fixture()
+        val actor = fixture.table.players.first().id
+
+        val outcome = fixture.context.applyAction(fixture.table.id, actor, ACTION) { Outcome.Success(it.tableState) }
+
+        assertIs<Outcome.Success<Unit>>(outcome)
+        assertEquals(fixture.table, fixture.repository.getGame(fixture.table.id)?.tableState)
+        assertTrue(fixture.repository.historyDrafts.isEmpty())
+        val step = fixture.presentation.getPublishedTableSteps(fixture.table.id).single()
+        assertEquals(fixture.table, step.tableState)
+        assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(actor, ACTION)), step.events)
+    }
+
+    /** 宣告的呈現在寫入採用後排入；排入失敗只回報給寫入，動作照常成功。 */
+    @Test
+    fun `announcement failure does not undo the applied action`() = runTest {
+        val fixture = Fixture()
+        val actor = fixture.table.players.first().id
+        val failure = IllegalStateException("presentation failed")
+        fixture.presentation.onPresented = { _, _ -> throw failure }
+
+        val outcome = fixture.context.applyAction(fixture.table.id, actor, ACTION) { Outcome.Success(it.tableState.nextSerial()) }
+
+        assertIs<Outcome.Success<Unit>>(outcome)
+        assertEquals(fixture.table.roundSerial + 1, fixture.repository.getGame(fixture.table.id)?.tableState?.roundSerial)
+        assertEquals(listOf<Exception>(failure), fixture.repository.afterReleasedFailures)
+    }
+
     /** 擴充拒絕時不寫入也不通知。 */
     @Test
     fun `rejected action changes nothing`() = runTest {

@@ -94,7 +94,7 @@ class RespondToRobbingUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
+        val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -170,6 +170,7 @@ class RespondToRobbingUseCase(
                     emptyList()
                 }
             },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, ::presentationSteps),
         ) { state, basis ->
             val pending = state?.pendingRobbingReaction
             when {
@@ -358,17 +359,6 @@ class RespondToRobbingUseCase(
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
 
-        // 呈現回應的結果：全員放過時接續收付、補牌與補牌後的自動處理；搶和成立時宣告和牌。
-        val steps = result.steps ?: listOf(
-            element = TableStep(
-                tableState = newState,
-                events = result.ronWinningTileId?.let { tileId ->
-                    result.ronWinnerIds.map { winnerId -> TableStepEvent.ActionDeclared(winnerId, GameAction.Ron(tileId)) }
-                }.orEmpty(),
-            ),
-        )
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), steps)
-
         // 建構胡牌演出內容並寫進交接槽——搶槓成功時 result.ronWinnerIds 可能不只一人，打包成同一筆；
         // winningTileId 對每位贏家來說都是同一張被搶的加槓/暗槓牌。刻意不直接發布，理由同 DeclareTsumoUseCase。
         result.ronWinningTileId?.let { winningTileId ->
@@ -399,6 +389,24 @@ class RespondToRobbingUseCase(
     private fun GameAction.affectedTileIds(): List<Uuid> = when (this) {
         is GameAction.Ron -> listOf(tileId)
         else -> emptyList()
+    }
+
+    /**
+     * 回應採用後要排入的呈現步驟。
+     *
+     * @param result 採用的回應結果。
+     * @return 呈現步驟。
+     */
+    private fun presentationSteps(result: RobbingResult): List<TableStep> {
+        // 呈現回應的結果：全員放過時接續收付、補牌與補牌後的自動處理；搶和成立時宣告和牌。
+        return result.steps ?: listOf(
+            element = TableStep(
+                tableState = result.tableState,
+                events = result.ronWinningTileId?.let { tileId ->
+                    result.ronWinnerIds.map { winnerId -> TableStepEvent.ActionDeclared(winnerId, GameAction.Ron(tileId)) }
+                }.orEmpty(),
+            ),
+        )
     }
 
     /**
