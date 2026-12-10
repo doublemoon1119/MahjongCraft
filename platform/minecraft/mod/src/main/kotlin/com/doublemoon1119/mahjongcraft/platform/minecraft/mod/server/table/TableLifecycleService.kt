@@ -136,7 +136,7 @@ class TableLifecycleService internal constructor(
             logger.info("Skipped player-broken cleanup for a stale copy of Mahjong table {} at {}; the table is at {}", tableId, location, entry.location)
             return
         }
-        cleanupQueue.submit(description = "player-broken table $tableId") { cleanupPlayerBroken(entry) }
+        cleanupQueue.submit(tableId = tableId, description = "player-broken table $tableId") { cleanupPlayerBroken(entry) }
     }
 
     /**
@@ -162,7 +162,7 @@ class TableLifecycleService internal constructor(
         }
         val removedEntityCount = worldEntities.clear(world, tableId, table.pos)
         val entry = locations.put(tableId, tableLocation)
-        cleanupQueue.submit(description = "replaced table $tableId") {
+        cleanupQueue.submit(tableId = tableId, description = "replaced table $tableId") {
             val result = cleanupService.cleanupMissing(entry)
             logger.debug("Handled replaced Mahjong table {} with cleanup result {}", tableId, result)
         }

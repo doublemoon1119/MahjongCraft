@@ -160,7 +160,7 @@ class TableLifecycleServiceTest {
         val fixture = Fixture()
         fixture.initialize()
         val gate = CompletableDeferred<Unit>()
-        fixture.cleanupQueue.submit(description = "test gate") { gate.await() }
+        fixture.cleanupQueue.submit(tableId = fixture.tableId, description = "test gate") { gate.await() }
 
         fixture.lifecycleService.onPlayerBroken(fixture.tableId, fixture.entry.location)
         val newEntry = fixture.locations.put(fixture.tableId, TableLocation("minecraft:overworld", 32, 64, 0))
@@ -478,9 +478,9 @@ class TableLifecycleServiceTest {
             locations.setDirtyListener { dirtyWrites++ }
         }
 
-        /** 等待目前已排入的清理全部完成。 */
+        /** 等待這張桌子目前已排入的清理全部完成。 */
         suspend fun drainCleanupQueue() {
-            cleanupQueue.submit(description = "test drain") {}.join()
+            cleanupQueue.submit(tableId = tableId, description = "test drain") {}.join()
         }
 
         /**

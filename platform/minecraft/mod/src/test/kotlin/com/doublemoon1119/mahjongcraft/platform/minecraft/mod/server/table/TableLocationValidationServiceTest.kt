@@ -182,9 +182,9 @@ class TableLocationValidationServiceTest {
         /** 結束一個伺服器 tick。 */
         fun tick() = events.fire("tickEnd", server)
 
-        /** 等待已排入的權威清理完成。 */
+        /** 等待這張桌子已排入的權威清理完成。 */
         suspend fun drain() {
-            cleanupQueue.submit(description = "test drain") {}.join()
+            cleanupQueue.submit(tableId = tableId, description = "test drain") {}.join()
         }
 
         /**
