@@ -313,6 +313,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
             logger.error("Server autotest tests only the first world opened in this process; ignoring server {}", runtime.server)
             return
         }
+        // 第一次進入停止時取消測試工作，之後也不再登記：測試工作直接寫入世界的權威狀態，不經應用作用域，關服不會等它。
+        // 柵欄在伺服器主執行緒或直接關閉的執行緒執行，只設定旗標與要求取消。
+        runtime.registerStoppingFence("stop server autotest") {
+            synchronized(worldLock) {
+                world.stopped = true
+                world.job
+            }?.cancel()
+        }
         // 存檔清理時解除事件歸屬並取消它的測試工作；登記與撤除互斥，清理之後才登記的工作不會啟動。
         runtime.resources.onReleased {
             val job = synchronized(worldLock) {
@@ -411,15 +419,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         logger.info("Server autotest {} phase started; report folder {}", phase, outputDirectory)
         val job = CoroutineScope(SupervisorJob() + (server as Executor).asCoroutineDispatcher()).launch(start = CoroutineStart.LAZY) {
-            // 任何測試動作之前確認仍是這次開啟登記的工作，而且存檔還沒清理；清理先取得鎖時直接結束。
+            // 任何測試動作之前確認仍是這次開啟登記的工作，而且存檔還沒開始停止、還沒清理；停止或清理先取得鎖時直接結束。
             val self = coroutineContext[Job]
-            if (!synchronized(worldLock) { !world.released && world.job === self }) return@launch
+            if (!synchronized(worldLock) { !world.released && !world.stopped && world.job === self }) return@launch
             if (phase == PHASE_START) runStart(server) else runResume(server)
             logger.info("Server autotest {} phase finished; stopping the server", phase)
             stopRequestedAt = TimeSource.Monotonic.markNow()
             server.halt(false)
         }
-        val registered = synchronized(worldLock) { (!world.released).also { if (it) world.job = job } }
+        val registered = synchronized(worldLock) { (!world.released && !world.stopped).also { if (it) world.job = job } }
         if (registered) job.start() else job.cancel()
     }
 
@@ -1607,4 +1615,7 @@ private class AutotestWorld(
 
     /** 這次存檔是否已經清理。清理後不再登記測試工作。只在持有 runner 的存檔鎖時讀寫。 */
     var released: Boolean = false
+
+    /** 這次存檔是否已經開始停止。開始停止後不再登記、也不再開始測試工作。只在持有 runner 的存檔鎖時讀寫。 */
+    var stopped: Boolean = false
 }

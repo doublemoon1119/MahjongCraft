@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
@@ -48,10 +49,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Mah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import net.minecraft.SharedConstants
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
@@ -93,6 +99,8 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -238,10 +246,11 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
-     * 組裝時附加的關服步驟在伺服器主執行緒執行，這時主執行緒派送器仍綁著伺服器：
+     * 組裝時附加的停止柵欄與關服步驟：
      *
-     * - 一般步驟在本體收尾之前執行，經過背景執行緒後回到主執行緒，存檔的協程範圍仍在執行。
-     * - 最後步驟在本體的一般步驟（含結束存檔的協程範圍）之後、伺服器解除綁定之前執行。
+     * - 停止柵欄在進入停止時、stopping 監聽器之前執行，這時停止還不可見。
+     * - 一般步驟在本體收尾之前、伺服器主執行緒執行，經過背景執行緒後回到主執行緒；這時存檔的協程範圍已關閉准入，權威寫入仍開放。
+     * - 最後步驟在權威寫入結束之後、伺服器解除綁定之前執行。
      * - 之後登記的 stopping 監聽器看到伺服器已解除綁定。
      * 組裝結束後不能再登記。
      */
@@ -265,8 +274,9 @@ abstract class WorldRuntimeAssemblyContract {
         assertAuthorityRetired(store)
         assertEquals(
             expected = listOf(
-                "step: server thread true, bound true, app scope active true",
-                "final: server thread true, bound true, app scope active false",
+                "fence: admission EARLY",
+                "step: server thread true, bound true, app scope accepts work false, authority available true",
+                "final: server thread true, bound true, app scope accepts work false, authority available false",
                 "stopping listener: bound false",
             ),
             actual = tool.observed,
@@ -274,7 +284,117 @@ abstract class WorldRuntimeAssemblyContract {
         assertFailsWith<IllegalStateException> { checkNotNull(tool.assembly).registerStopSteps(emptyList()) }
     }
 
-    /** 沒有收到 started 的存檔（主執行緒派送器沒有綁定伺服器）關服時，不執行附加的關服步驟，存檔照常清理。 */
+    /**
+     * 應用作用域的工作在等待與取消寬限之後仍沒有結束時：
+     *
+     * - 場地寫入立刻中止，沒有排空，即使沒有持有中的寫入；
+     * - 權威寫入照常結束，衍生狀態不清除；
+     * - 組裝時附加的步驟照常執行。
+     */
+    @Test
+    fun `a stop whose application work never finishes aborts venue writes and keeps derived state`() {
+        val outcome = stopWithApplicationWork { scope, release, started ->
+            scope.launch {
+                started.complete(Unit)
+                withContext(NonCancellable) { release.await() }
+            }
+        }
+
+        assertFalse(outcome.venueWritesDrained, "venue writes were aborted instead of drained")
+        assertTrue(outcome.authorityRetired)
+        assertTrue(outcome.membershipKept, "derived state is discarded with the world scope instead of cleared")
+        assertEquals(listOf("fence", "step", "final"), outcome.toolSteps)
+    }
+
+    /** 應用作用域的工作在取消寬限內結束時視為全部結束：場地寫入排空，權威寫入結束，衍生狀態清除。 */
+    @Test
+    fun `a stop whose application work ends within the cancellation grace clears derived state`() {
+        val cancelled = CompletableDeferred<Unit>()
+        val outcome = stopWithApplicationWork { scope, _, started ->
+            scope.launch {
+                try {
+                    started.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }
+        }
+
+        assertTrue(cancelled.isCompleted, "the work ended through the cancellation")
+        assertTrue(outcome.venueWritesDrained)
+        assertTrue(outcome.authorityRetired)
+        assertFalse(outcome.membershipKept)
+        assertEquals(listOf("fence", "step", "final"), outcome.toolSteps)
+    }
+
+    /** 應用作用域沒有工作時，正常停止：場地寫入排空，權威寫入結束，衍生狀態清除。 */
+    @Test
+    fun `a normal stop drains venue writes, retires authority and clears derived state`() {
+        val outcome = stopWithApplicationWork { _, _, started -> started.complete(Unit) }
+
+        assertTrue(outcome.venueWritesDrained)
+        assertTrue(outcome.authorityRetired)
+        assertFalse(outcome.membershipKept)
+    }
+
+    /**
+     * 以短時限停止一個綁定伺服器的存檔，在停止前於應用作用域啟動 [work]，並記下玩家場地歸屬是否保留。
+     *
+     * @param work 在應用作用域啟動的工作；第二個參數在停止結束後完成，第三個參數由工作開始時完成，停止前等它完成。
+     * @return 停止結果。
+     */
+    private fun stopWithApplicationWork(work: (AppCoroutineScope, CompletableDeferred<Unit>, CompletableDeferred<Unit>) -> Unit): StopOutcome {
+        val koin = startProduction()
+        val loader = CapturingServerEvents()
+        val tool = StopStepDevelopmentTool()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = SHORT_STOP_TIMINGS).install(loader.events)
+        val server = schedulingServer(ConcurrentLinkedQueue())
+        put(server, MinecraftServer::class.java, "serverThread", Thread.currentThread())
+        loader.fire("onServerAboutToStart", server)
+        val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
+        val services = runtime.services
+        services.serverHolder.set(server)
+        val memberships = worldScope(koin, runtime).get<PlayerMembershipRepository>()
+        val playerId = Uuid.random()
+        runBlocking { memberships.claim(playerId, Uuid.random()) }
+        val store = services.authoritativeStore
+        // 存檔清理時的柵欄一律中止場地寫入；在清理之前的 stopped 監聽器記下停止流程留下的狀態。
+        var drainedAtStopped = false
+        runtime.events.onServerStopped { drainedAtStopped = store.venueWritesClosedAndDrained }
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        work(services.appScope, release, started)
+        runBlocking { withTimeout(5.seconds) { started.await() } }
+        try {
+            loader.fire("onServerStopped", server)
+        } finally {
+            release.complete(Unit)
+        }
+        return StopOutcome(
+            venueWritesDrained = drainedAtStopped,
+            authorityRetired = !store.isAvailable && store.withinPublishPermit { Unit } == null,
+            membershipKept = runBlocking { memberships.getVenueId(playerId) } != null,
+            toolSteps = tool.observed.map { it.substringBefore(":") },
+        )
+    }
+
+    /**
+     * 一次停止的結果。
+     *
+     * @property venueWritesDrained 停止流程結束時（存檔清理之前），場地寫入已關閉並排空，不是中止。
+     * @property authorityRetired 權威狀態已退休，不再發出發布許可。
+     * @property membershipKept 玩家場地歸屬沒有被清除。
+     * @property toolSteps 開發工具的柵欄與步驟依序執行的種類。
+     */
+    private data class StopOutcome(
+        val venueWritesDrained: Boolean,
+        val authorityRetired: Boolean,
+        val membershipKept: Boolean,
+        val toolSteps: List<String>,
+    )
+
+    /** 沒有收到 started 的存檔（主執行緒派送器沒有綁定伺服器）關服時，不執行附加的關服步驟，停止柵欄照常執行，存檔照常清理。 */
     @Test
     fun `stop steps are skipped for a world that never started`() {
         val koin = startProduction()
@@ -289,7 +409,7 @@ abstract class WorldRuntimeAssemblyContract {
         // 本體部分停止處理可能需要真實的世界而失敗；這裡只看附加步驟與清理，不看本體的失敗。
         runCatching { loader.fire("onServerStopped", server) }
 
-        assertEquals(emptyList(), tool.observed)
+        assertEquals(listOf("fence: admission EARLY"), tool.observed)
         assertTrue(runtime.resources.isReleased, "the world that never started was not cleaned up")
         assertAuthorityRetired(store)
     }
@@ -297,7 +417,7 @@ abstract class WorldRuntimeAssemblyContract {
     /**
      * 關服時，停止前已加入呈現佇列的項目由收尾抽取播完：
      *
-     * - 本體經過背景執行緒後回到伺服器主執行緒繼續，這時存檔的協程範圍仍在執行；
+     * - 本體經過背景執行緒後回到伺服器主執行緒繼續，這時存檔的協程範圍已關閉准入；
      * - 項目結算一次，之後佇列不再接受加入。
      */
     @Test
@@ -320,7 +440,7 @@ abstract class WorldRuntimeAssemblyContract {
                 body = {
                     withContext(Dispatchers.Default) { }
                     observed += "body: server thread ${Thread.currentThread() === serverThread}, " +
-                        "app scope active ${services.appScope.coroutineContext[Job]?.isActive}"
+                        "app scope accepts work ${services.appScope.coroutineContext[Job]?.isActive}"
                 },
                 settlement = listOf(PresentationSettlementAction(name = "observe the settlement", worldAffine = true) { observed += "settled" }),
             )
@@ -329,7 +449,7 @@ abstract class WorldRuntimeAssemblyContract {
         loader.fire("onServerStopped", server)
 
         assertTrue(accepted)
-        assertEquals(listOf("body: server thread true, app scope active true", "settled"), observed)
+        assertEquals(listOf("body: server thread true, app scope accepts work false", "settled"), observed)
         assertFalse(services.presentationQueue.submit("submitted after the stop") { PresentationAdmission(body = { }) })
     }
 
@@ -839,7 +959,7 @@ abstract class WorldRuntimeAssemblyContract {
         }
     }
 
-    /** 組裝時登記一個一般與一個最後關服步驟的開發工具，記下步驟執行當下的執行緒、伺服器綁定與存檔協程範圍。 */
+    /** 組裝時登記一個停止柵欄、一個一般與一個最後關服步驟的開發工具，記下執行當下的執行緒、伺服器綁定、存檔協程範圍與權威寫入。 */
     private class StopStepDevelopmentTool : MahjongCraftDevelopmentEntrypoint {
         /** 依序記下的觀察。 */
         val observed: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -855,6 +975,7 @@ abstract class WorldRuntimeAssemblyContract {
             val serverThread = Thread.currentThread()
             return DevelopmentWorldHook { runtime, assembly ->
                 this.assembly = assembly
+                runtime.registerStoppingFence("observe the fence") { observed += "fence: admission ${runtime.admission}" }
                 val step = StopStep("observe the step") {
                     withContext(Dispatchers.Default) { }
                     observed += "step: ${describe(runtime, serverThread)}"
@@ -876,7 +997,8 @@ abstract class WorldRuntimeAssemblyContract {
         private fun describe(runtime: WorldRuntime, serverThread: Thread): String {
             val services = runtime.services
             return "server thread ${Thread.currentThread() === serverThread}, bound ${services.serverHolder.current() != null}, " +
-                "app scope active ${services.appScope.coroutineContext[Job]?.isActive}"
+                "app scope accepts work ${services.appScope.coroutineContext[Job]?.isActive}, " +
+                "authority available ${services.authoritativeStore.isAvailable}"
         }
     }
 
@@ -909,8 +1031,21 @@ abstract class WorldRuntimeAssemblyContract {
         }
     }
 
-    /** 只屬於每次開啟存檔的型別。 */
+    /** 只屬於每次開啟存檔的型別與測試用的停止時限。 */
     private companion object {
+        /** 縮短的停止時限：一般步驟那一組長於應用工作的等待加取消寬限。 */
+        val SHORT_STOP_TIMINGS = WorldStopTimings(
+            applicationShutdown = 100.milliseconds,
+            applicationCancellationGrace = 100.milliseconds,
+            ordinaryGroup = 3.seconds,
+            historyGroup = 2.seconds,
+            presentationGroup = 2.seconds,
+            finalStep = 2.seconds,
+            runnerCancellationGrace = 200.milliseconds,
+            venueDrain = 1.seconds,
+            permitRevoke = 500.milliseconds,
+        )
+
         /** 在根層必須無法解析的存檔服務，含介面別名。 */
         val WORLD_ONLY_TYPES: List<KClass<*>> = listOf(
             WorldEntryServices::class,

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.uuid.Uuid
@@ -50,9 +49,12 @@ class AutomatedAdvanceManager(
     /** 每局目前的推進。 */
     private val advances = AtomicReference<Map<Uuid, Advance>>(emptyMap())
 
-    /** 是否接受新的推進。[stopSession] 後為 false，直到下一次 [startSession]。 */
-    @Volatile
-    private var accepting = true
+    /** 接受推進的狀態。[close] 之後不再改變。 */
+    private val admission = AtomicReference(Admission.ACCEPTING)
+
+    /** 是否接受新的推進。[stopSession] 後為 false，直到下一次 [startSession]；[close] 後一直為 false。 */
+    private val accepting: Boolean
+        get() = admission.load() == Admission.ACCEPTING
 
     /**
      * 請求推進 [gameId]，不等待推進完成。
@@ -93,15 +95,39 @@ class AutomatedAdvanceManager(
      */
     fun isAdvancing(gameId: Uuid): Boolean = gameId in advances.load()
 
-    /** 開始新的執行階段、清空登記並重新接受推進。不會取消先前的工作，呼叫端須另外管理其生命週期。 */
+    /** 開始新的執行階段、清空登記並重新接受推進。不會取消先前的工作，呼叫端須另外管理其生命週期。[close] 之後不做事。 */
     fun startSession() {
+        if (admission.load() == Admission.CLOSED) return
         advances.store(emptyMap())
-        accepting = true
+        // 只從停止轉為接受：並行的 close 已經生效時不重新接受，中間也不會有接受的瞬間。
+        admission.compareAndSet(Admission.STOPPED, Admission.ACCEPTING)
     }
 
     /** 停止接受新的推進。進行中的推進做完目前這一輪就結束，不取消工作。 */
     fun stopSession() {
-        accepting = false
+        admission.compareAndSet(Admission.ACCEPTING, Admission.STOPPED)
+    }
+
+    /**
+     * 停止接受新的推進，之後 [startSession] 也不會重新接受。進行中的推進與 [stopSession] 相同，做完目前這一輪就結束。
+     * 可從任何執行緒呼叫。
+     *
+     * 已經通過檢查的請求不保證被拒絕；它們屬於呼叫端或 [scope] 的工作，由那邊等待結束。
+     */
+    fun close() {
+        admission.store(Admission.CLOSED)
+    }
+
+    /** 接受推進的狀態。 */
+    private enum class Admission {
+        /** 接受新的推進。 */
+        ACCEPTING,
+
+        /** 本次 session 停止接受，下一次 [startSession] 重新接受。 */
+        STOPPED,
+
+        /** 不再接受，之後也不會重新接受。 */
+        CLOSED,
     }
 
     /**

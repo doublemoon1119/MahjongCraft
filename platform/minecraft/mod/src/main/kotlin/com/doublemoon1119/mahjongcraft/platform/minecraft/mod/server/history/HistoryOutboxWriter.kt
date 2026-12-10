@@ -1525,7 +1525,7 @@ class HistoryOutboxWriter(
         synchronizedRecording = recording.takeIf { owns(sessionId, finalWrite) }
     }
 
-    private companion object {
+    internal companion object {
         /** 狀態查詢遇到 session 交接時讀取權威快照的次數上限。 */
         const val STATUS_SAMPLE_ATTEMPTS = 2
 
