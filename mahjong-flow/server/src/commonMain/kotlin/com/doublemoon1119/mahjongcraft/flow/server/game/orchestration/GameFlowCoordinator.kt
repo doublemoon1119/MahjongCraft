@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameExpectati
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GuardedCommandResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.PresentationBusyDeferredException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
@@ -36,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionCh
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingWhenSuperseded
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.whenPresentationIdle
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
@@ -842,7 +844,11 @@ class GameFlowCoordinator(
      * 收斂 [matchId] 這一場的待完成流程，見 [resumePendingGameTransition]。交易提交後才發生的嚴重錯誤在收尾完成後丟出。
      *
      * 整段在 [matchId] 的預期場次範圍與推進鏈內執行（已在這一場的推進鏈內時沿用）：場地已沒有對局、已換成另一場，或推進鏈之外有其他寫入時為
-     * [ResumeResult.STOPPED]，不寫入。呈現忙碌的確認在推進鏈核對之前，忙碌時為 [ResumeResult.NONE]。
+     * [ResumeResult.STOPPED]，不寫入。呈現忙碌的確認有兩次，忙碌時都是 [ResumeResult.NONE]：
+     *
+     * - 讀取時的確認在推進鏈核對之前。
+     * - 收斂第一次改變對局之前，每一筆寫入在交易內再確認一次，排在場次與推進鏈的核對之後：同時已換場或推進鏈已斷時以
+     *   [ResumeResult.STOPPED] 為準。
      *
      * @param gameId 欲收斂待完成流程的對局。
      * @param matchId 只收斂這一場的待完成流程。
@@ -892,45 +898,70 @@ class GameFlowCoordinator(
         if (basis.pendingRuleDecision != null) return ResumeResult.NONE
         // 提交它的一般流程正在接續，恢復不搶先。
         if (claims.isClaimed(input)) return ResumeResult.NONE
-        val resumed = guardProgress(input) {
-            val result = when (transition) {
-                is PendingGameTransition.ResolveExhaustedWall ->
-                    roundConclusionFollowUp.resolveExhaustedWall(RoundConclusionCredential.of(basis, input.version.loadGeneration)).toResumeOutcome()
-
-                PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, input.version.loadGeneration).toResumeOutcome()
-
-                is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition, input.version.loadGeneration).toResumeOutcome()
-
-                is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition, input.version.loadGeneration).toResumeOutcome()
-
-                is PendingGameTransition.AwaitContinuationPresentation ->
-                    roundConclusionFollowUp.endContinuationPresentationWait(basis, transition, input.version.loadGeneration).toResumeOutcome()
-
-                PendingGameTransition.AdvanceRound -> {
-                    when (val result = advanceRoundUseCase(basis)) {
-                        is Outcome.Success -> Outcome.Success(Unit)
-                        is Outcome.Error -> result
-                    }
-                }
-
-                PendingGameTransition.ReturnToRoom -> {
-                    returnToRoomHold.beforeReturn(gameId, matchId)
-                    when (val result = returnToRoomUseCase(gameId, pendingOnly = true)) {
-                        is Outcome.Success -> Outcome.Success(Unit)
-                        is Outcome.Error -> result
-                    }
-                }
+        // 第一次改變對局之前的每一筆寫入都在交易內再確認呈現閒置；剛開始的呈現讓這次收斂延後，對局與待完成流程原樣保留。
+        val resumed = try {
+            whenPresentationIdle(gameId, isBusy = { current, owned -> presentationBusyGate.isProgressionBusyFor(gameId, current.matchId, owned) }) {
+                resumeTransition(gameId, matchId, input, basis, transition)
             }
-            // 結算、補摘要、開窗或換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
-            if (result is Outcome.Error && result.error !is GameError.GameNotFound && result.error !is GameError.MatchAborted) {
-                throw RuleContractViolationException(
-                    reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
-                    diagnostic = "Pending transition ${transition::class.simpleName} was rejected: ${result.error::class.simpleName}",
-                ).also { it.attributeToRule(input) }
-            }
-            result
+        } catch (_: PresentationBusyDeferredException) {
+            return ResumeResult.NONE
         }
         return resumed.toResumeResult()
+    }
+
+    /**
+     * 收斂 [transition] 一次，見 [resumeLocked]。
+     *
+     * @param gameId 欲收斂待完成流程的對局。
+     * @param matchId 只收斂這一場的待完成流程。
+     * @param input 收斂依據的對局與版本。
+     * @param basis [input] 的對局。
+     * @param transition [basis] 的待完成流程。
+     * @return 收斂的結果。
+     */
+    private suspend fun resumeTransition(
+        gameId: Uuid,
+        matchId: Uuid,
+        input: VersionedGame,
+        basis: Game,
+        transition: PendingGameTransition,
+    ): Outcome<Unit, GameError>? = guardProgress(input) {
+        val result = when (transition) {
+            is PendingGameTransition.ResolveExhaustedWall ->
+                roundConclusionFollowUp.resolveExhaustedWall(RoundConclusionCredential.of(basis, input.version.loadGeneration)).toResumeOutcome()
+
+            PendingGameTransition.SettleExhaustiveDraw -> roundConclusionFollowUp.settleExhaustiveDraw(basis, input.version.loadGeneration).toResumeOutcome()
+
+            is PendingGameTransition.ConcludeRound -> roundConclusionFollowUp.concludeRound(basis, transition, input.version.loadGeneration).toResumeOutcome()
+
+            is PendingGameTransition.BeginRoundEndDecision -> roundConclusionFollowUp.beginRoundEndDecision(basis, transition, input.version.loadGeneration).toResumeOutcome()
+
+            is PendingGameTransition.AwaitContinuationPresentation ->
+                roundConclusionFollowUp.endContinuationPresentationWait(basis, transition, input.version.loadGeneration).toResumeOutcome()
+
+            PendingGameTransition.AdvanceRound -> {
+                when (val result = advanceRoundUseCase(basis)) {
+                    is Outcome.Success -> Outcome.Success(Unit)
+                    is Outcome.Error -> result
+                }
+            }
+
+            PendingGameTransition.ReturnToRoom -> {
+                returnToRoomHold.beforeReturn(gameId, matchId)
+                when (val result = returnToRoomUseCase(gameId, pendingOnly = true)) {
+                    is Outcome.Success -> Outcome.Success(Unit)
+                    is Outcome.Error -> result
+                }
+            }
+        }
+        // 結算、補摘要、開窗或換局時規則違反契約，用例已以讀到的對局中止這一場（或這一場已被替換而沒有中止）；不再按場次中止一次。
+        if (result is Outcome.Error && result.error !is GameError.GameNotFound && result.error !is GameError.MatchAborted) {
+            throw RuleContractViolationException(
+                reasonId = GameAbortReasonIds.INVALID_PROGRESSION,
+                diagnostic = "Pending transition ${transition::class.simpleName} was rejected: ${result.error::class.simpleName}",
+            ).also { it.attributeToRule(input) }
+        }
+        result
     }
 
     /**
@@ -1216,7 +1247,7 @@ class GameFlowCoordinator(
     /**
      * 保護命令或系統銜接，把有規則失敗依據的失敗轉成條件中止。正常拒絕與過期結果保持原語意。
      *
-     * - 取消與無法隔離的失敗原樣外傳。
+     * - 取消、無法隔離的失敗、工作已被取代與呈現忙碌的延後（[PresentationBusyDeferredException]）原樣外傳。
      * - 依據只來自實際執行規則的邊界，或流程自己判定的契約矛盾。其他地方丟出的契約矛盾（[RuleContractViolationException]）
      *   不在這裡補上依據。
      * - 用例回報的 [GameError.InvalidMatchProgression] 是流程判定的契約矛盾，以 [input]（這次操作開始前讀到的對局與版本）為依據。
@@ -1243,6 +1274,8 @@ class GameFlowCoordinator(
             throw cancelled
         } catch (superseded: VenueWorkSupersededException) {
             throw superseded
+        } catch (deferred: PresentationBusyDeferredException) {
+            throw deferred
         } catch (failure: Throwable) {
             if (!failurePolicy.isIsolatable(failure)) throw failure
             abortForFailure(ruleFailures, input.venueId, failure)
@@ -1398,12 +1431,8 @@ class GameFlowCoordinator(
             }
             return@withScope Chained.Completed(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), applied = false)
         }
-        // 自動命令的寫入也要在呈現閒置時發生：最後一次檢查之後才開始的呈現，在交易內擋下。寫入自己的預備不算。
-        val isBusy: ((PresentationReservation?) -> Boolean)? = if (expectation != null) {
-            { owned -> if (owned == null) presentationBusyGate.isBusy(gameId) else presentationBusyGate.isBusyExcluding(gameId, owned) }
-        } else {
-            null
-        }
+        // 命令的寫入要在呈現閒置時發生：平台最後一次檢查之後才開始的呈現，在交易內以交易讀到的那一場擋下。寫入自己的預備不算。
+        val isBusy = { current: Game, owned: PresentationReservation? -> presentationBusyGate.isBusyFor(gameId, current.matchId, owned) }
         var commandAfter: Game? = null
         var exhaustedWall: VenueCommitReceipt? = null
         val guarded = collectingCommitReceipts(
@@ -1447,8 +1476,12 @@ class GameFlowCoordinator(
 
                 CommandWriteRejection.FORCED_AUTO_PLAY -> Outcome.Error(GameError.ForcedAutoPlayActive(playerId, gameId))
                 // 自動命令沒有任何寫入生效時視為過期，由下一輪重新判斷；已部分套用時保留拒絕。
-                CommandWriteRejection.NOT_ACCEPTED, CommandWriteRejection.PRESENTATION_BUSY ->
+                CommandWriteRejection.NOT_ACCEPTED ->
                     if (expectation != null && !adoption.applied) return@withScope Chained.Stale else Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
+
+                // 只檢查命令改變對局之前的寫入：沒有任何寫入生效。自動命令由下一輪重新判斷。
+                CommandWriteRejection.PRESENTATION_BUSY ->
+                    if (expectation != null) return@withScope Chained.Stale else Outcome.Error(GameError.UnsupportedAction(gameId, playerId, PRESENTATION_BUSY_REASON_ID))
 
                 CommandWriteRejection.EXHAUSTED_WALL_RECORDED -> error("A latched command always recorded the exhausted wall")
             }

@@ -66,6 +66,7 @@ class GameRepositoryImpl(
                 expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
                 val guard = commandWriteGuardFor(state.id)
                 guard?.checkBeforeWrite(input.game)
+                checkPresentationIdle(state.id, input.game)
                 val completed = ruleStep(input) {
                     validateComponents(state)
                     val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
@@ -89,6 +90,7 @@ class GameRepositoryImpl(
                 checkVenueScopes(versions.versioned(state, gameId))
                 expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
                 commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
+                checkPresentationIdle(gameId, state.games[gameId])
                 AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit, writeProof = proof)
             }
         }
@@ -189,6 +191,7 @@ class GameRepositoryImpl(
         expectedGameScopeFor(gameId)?.checkBeforeWrite(input)
         val guard = commandWriteGuardFor(gameId)
         guard?.checkBeforeWrite(previous)
+        checkPresentationIdle(gameId, previous)
         // 守門之後才是規則：候選計算、本局收尾登記與組件驗證的失敗附上交易讀到的對局與版本。
         val (computed, adoption) = ruleStep(input) {
             val (proposed, result) = block(previous)

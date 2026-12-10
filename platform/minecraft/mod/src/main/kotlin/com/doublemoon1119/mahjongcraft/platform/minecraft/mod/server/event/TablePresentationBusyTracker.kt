@@ -14,17 +14,15 @@ import kotlin.uuid.Uuid
 /**
  * 記錄各張牌桌是否仍有待執行的呈現工作、阻塞操作的時間軸或實體動畫，任何執行緒都能直接讀取，不查詢世界。
  *
- * - 每張桌一份不可變的 [TableBusySnapshot]，以原子方式整份替換。快照記著各個世界來源的忙碌時段、待執行工作的標記與世界來源代數。
+ * - 每張桌一份不可變的 [TableBusySnapshot]，以原子方式整份替換。快照記著各個世界來源的忙碌時段與待執行工作的標記。
  * - 世界來源由伺服器主執行緒在改變當下發布：
  *   - 牌、骰子與擲骰演出實體（[TableBusySource]）在進入世界時登記，離開世界時移除，狀態改變時重新發布；
  *   - 麻將桌控制點以「維度與位置」登記，同一位置只認最後附加的那一次，較早附加的實例的通知不影響替換後的來源。
  *     控制點的時段都是遊戲時間的截止點，卸載之後時間照樣前進，到期自然結束，所以不另外移除。
  *     讀取時只算位置等於牌桌登記位置的控制點：同一張桌的舊複本、搬走或取消登記的牌桌不讓它忙碌。讀取前後登記位置改變時重新讀取，
  *     不會在搬移途中漏掉新位置的控制點。
- *   - 同一位置換上另一個控制點時，即使時段相同，世界來源代數也會加一。
  *   - 不在登記位置、時段也都已結束的控制點，在發布遊戲時間時定期移除，記錄不會隨造訪過的位置累積。
  *     被移除的控制點仍在世界裡時（例如之後被登記成牌桌位置），下一次改變會重新登記自己。
- * - 世界來源代數在一張桌的任何世界來源新增、改變或移除時加一，待執行工作不影響它。
  * - 時段以伺服器主執行緒每 tick 結束時發布的各維度遊戲時間比較，最多落後一個 tick，只會讓忙碌多持續一點。
  * - 待執行工作以 [beginPending] 的標記追蹤，避免實體尚未生成時誤判為不忙碌。標記屬於一場對局，只有場次等於場地目前那一場的
  *   標記才讓桌子忙碌：舊場的工作在換場後不影響新場，第一次開局在提交前取得的預約等對局提交後才生效。標記可從任何執行緒完成。
@@ -170,7 +168,7 @@ class TablePresentationBusyTracker(
         val token = Any()
         controllerOwners[key] = token
         state.busyObserver = { refreshController(key, token, state) }
-        refreshController(key, token, state, replaced = true)
+        refreshController(key, token, state)
     }
 
     /**
@@ -179,14 +177,8 @@ class TablePresentationBusyTracker(
      * @param key 控制點位置。
      * @param token 附加時配發的記號。
      * @param state 通知改變的狀態實例。
-     * @param replaced 這個位置剛換上這一次附加；時段相同也讓代數加一。
      */
-    private fun refreshController(
-        key: BusySourceKey.Controller,
-        token: Any,
-        state: MahjongTableControllerState,
-        replaced: Boolean = false,
-    ) {
+    private fun refreshController(key: BusySourceKey.Controller, token: Any, state: MahjongTableControllerState) {
         if (closed) return
         // 被定期移除之後，同一個實例的下一次改變重新取得這個位置；被其他實例取代時不會是 null，舊實例照舊不發布。
         val owner = controllerOwners.putIfAbsent(key, token) ?: token
@@ -199,7 +191,7 @@ class TablePresentationBusyTracker(
                 add(TableBusyContribution(TableBusyKind.CONTINUING_WIN, key.dimensionId, until = state.continuingWinPresentationBusyUntilGameTime))
             }
         }
-        publish(key, state.tableId, contributions, replaced)
+        publish(key, state.tableId, contributions)
     }
 
     /**
@@ -208,18 +200,12 @@ class TablePresentationBusyTracker(
      * @param key 來源。
      * @param tableId 來源目前所屬的牌桌。null 時只移除。
      * @param contributions 來源目前的時段。
-     * @param replaced 來源換成另一個實例；內容相同也讓代數加一。
      */
-    private fun publish(
-        key: BusySourceKey,
-        tableId: Uuid?,
-        contributions: List<TableBusyContribution>,
-        replaced: Boolean = false,
-    ) {
+    private fun publish(key: BusySourceKey, tableId: Uuid?, contributions: List<TableBusyContribution>) {
         if (closed) return
         val previous = if (tableId == null) sourceTables.remove(key) else sourceTables.put(key, tableId)
         if (previous != null && previous != tableId) update(previous) { it.withoutSource(key) }
-        if (tableId != null) update(tableId) { it.withSource(key, contributions, replaced) }
+        if (tableId != null) update(tableId) { it.withSource(key, contributions) }
     }
 
     /**
@@ -249,14 +235,6 @@ class TablePresentationBusyTracker(
      * @return 筆數。
      */
     internal fun recordedSourceCount(): Int = sourceTables.size + controllerOwners.size + registeredSources.size + tables.size
-
-    /**
-     * 一張牌桌目前的世界來源代數。
-     *
-     * @param tableId 牌桌。
-     * @return 代數。
-     */
-    fun worldGeneration(tableId: Uuid): Long = snapshot(tableId).worldGeneration
 
     /**
      * 建立一張屬於單一非同步呈現工作的 lease。可從任何執行緒呼叫。
@@ -334,10 +312,34 @@ class TablePresentationBusyTracker(
      * @param excluding 不算的 lease。null 時每張都算。
      * @return 開檔登記還沒完成、有屬於 [matchId] 的待執行工作（[excluding] 除外），或有生效中的整桌時段時為 true。
      */
-    fun isBusyFor(tableId: Uuid, matchId: Uuid?, excluding: PendingLease? = null): Boolean {
+    fun isBusyFor(tableId: Uuid, matchId: Uuid?, excluding: PendingLease? = null): Boolean = isBusyFor(tableId, matchId, excluding, includeContinuingWin = false)
+
+    /**
+     * 整桌是否仍被占用，或仍在播放中途和牌演出；兩項都從同一份快照判斷，用於讓對局往下一步推進的寫入。可從任何執行緒呼叫，
+     * 不讀權威狀態。
+     *
+     * @param tableId 要查詢的桌子。
+     * @param matchId 算 lease 的場次。null 時不算任何 lease。
+     * @param excluding 不算的 lease。null 時每張都算。
+     * @return [isBusyFor] 為 true，或中途和牌時段仍生效時為 true。
+     */
+    fun isProgressionBusyFor(tableId: Uuid, matchId: Uuid?, excluding: PendingLease? = null): Boolean = isBusyFor(tableId, matchId, excluding, includeContinuingWin = true)
+
+    /**
+     * 從同一份快照判斷整桌忙碌，必要時一併判斷中途和牌。
+     *
+     * @param tableId 要查詢的桌子。
+     * @param matchId 算 lease 的場次。null 時不算任何 lease。
+     * @param excluding 不算的 lease。
+     * @param includeContinuingWin 一併算中途和牌時段。
+     * @return 忙碌時為 true。
+     */
+    private fun isBusyFor(tableId: Uuid, matchId: Uuid?, excluding: PendingLease?, includeContinuingWin: Boolean): Boolean {
         val busy = readStable(tableId) { snapshot, times, location ->
+            val counts = { key: BusySourceKey.Controller -> isRegisteredLocation(location, key) }
             (matchId != null && snapshot.leases.any { (leaseId, token) -> leaseId != excluding?.leaseId && token.matchId == matchId }) ||
-                snapshot.isActive(TableBusyKind.WHOLE_TABLE, times) { key -> isRegisteredLocation(location, key) }
+                snapshot.isActive(TableBusyKind.WHOLE_TABLE, times, counts) ||
+                (includeContinuingWin && snapshot.isActive(TableBusyKind.CONTINUING_WIN, times, counts))
         }
         return busy || !seeded
     }
@@ -427,15 +429,13 @@ internal data class PendingToken(val matchId: Uuid, val operation: String)
  *
  * @property sources 各個世界來源目前的時段。
  * @property leases 尚未完成的 lease。
- * @property worldGeneration 世界來源代數。
  */
 internal class TableBusySnapshot(
     val sources: Map<BusySourceKey, List<TableBusyContribution>>,
     val leases: Map<Long, PendingToken>,
-    val worldGeneration: Long,
 ) {
-    /** 沒有來源、沒有 lease，代數也從未改變。 */
-    val isEmpty: Boolean get() = sources.isEmpty() && leases.isEmpty() && worldGeneration == 0L
+    /** 沒有來源也沒有 lease。 */
+    val isEmpty: Boolean get() = sources.isEmpty() && leases.isEmpty()
 
     /**
      * 是否有生效中的 [kind] 時段。
@@ -450,28 +450,27 @@ internal class TableBusySnapshot(
     }
 
     /**
-     * 換上一個來源的時段；沒有時段時移除。內容不變時回傳自己，代數不變。
+     * 換上一個來源的時段；沒有時段時移除。內容不變時回傳自己。
      *
      * @param key 來源。
      * @param contributions 時段。
-     * @param replaced 來源換成另一個實例，內容相同也讓代數加一。
      * @return 新快照。
      */
-    fun withSource(key: BusySourceKey, contributions: List<TableBusyContribution>, replaced: Boolean = false): TableBusySnapshot {
+    fun withSource(key: BusySourceKey, contributions: List<TableBusyContribution>): TableBusySnapshot {
         if (contributions.isEmpty()) {
-            return if (replaced && key !in sources) TableBusySnapshot(sources, leases, worldGeneration + 1) else withoutSource(key)
+            return withoutSource(key)
         }
-        if (!replaced && sources[key] == contributions) return this
-        return TableBusySnapshot(sources + (key to contributions), leases, worldGeneration + 1)
+        if (sources[key] == contributions) return this
+        return TableBusySnapshot(sources + (key to contributions), leases)
     }
 
     /**
-     * 移除一個來源。不存在時回傳自己，代數不變。
+     * 移除一個來源。不存在時回傳自己。
      *
      * @param key 來源。
      * @return 新快照。
      */
-    fun withoutSource(key: BusySourceKey): TableBusySnapshot = if (key !in sources) this else TableBusySnapshot(sources - key, leases, worldGeneration + 1)
+    fun withoutSource(key: BusySourceKey): TableBusySnapshot = if (key !in sources) this else TableBusySnapshot(sources - key, leases)
 
     /**
      * 加上一張 lease。
@@ -480,7 +479,7 @@ internal class TableBusySnapshot(
      * @param token 內容。
      * @return 新快照。
      */
-    fun withLease(leaseId: Long, token: PendingToken): TableBusySnapshot = TableBusySnapshot(sources, leases + (leaseId to token), worldGeneration)
+    fun withLease(leaseId: Long, token: PendingToken): TableBusySnapshot = TableBusySnapshot(sources, leases + (leaseId to token))
 
     /**
      * 移除一張 lease。
@@ -488,7 +487,7 @@ internal class TableBusySnapshot(
      * @param leaseId lease。
      * @return 新快照。
      */
-    fun withoutLease(leaseId: Long): TableBusySnapshot = if (leaseId !in leases) this else TableBusySnapshot(sources, leases - leaseId, worldGeneration)
+    fun withoutLease(leaseId: Long): TableBusySnapshot = if (leaseId !in leases) this else TableBusySnapshot(sources, leases - leaseId)
 
     /**
      * 移除符合條件的 lease。
@@ -496,10 +495,10 @@ internal class TableBusySnapshot(
      * @param predicate 要移除的 lease。
      * @return 新快照。
      */
-    fun withoutLeases(predicate: (PendingToken) -> Boolean): TableBusySnapshot = TableBusySnapshot(sources, leases.filterValues { !predicate(it) }, worldGeneration)
+    fun withoutLeases(predicate: (PendingToken) -> Boolean): TableBusySnapshot = TableBusySnapshot(sources, leases.filterValues { !predicate(it) })
 
     companion object {
         /** 沒有任何來源的快照。 */
-        val EMPTY: TableBusySnapshot = TableBusySnapshot(emptyMap(), emptyMap(), 0L)
+        val EMPTY: TableBusySnapshot = TableBusySnapshot(emptyMap(), emptyMap())
     }
 }

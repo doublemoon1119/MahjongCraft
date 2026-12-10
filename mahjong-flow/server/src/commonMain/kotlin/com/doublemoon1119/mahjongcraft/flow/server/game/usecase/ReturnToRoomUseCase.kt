@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkPresentationIdle
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
@@ -110,6 +111,7 @@ class ReturnToRoomUseCase(
     ): AuthoritativeStateUpdate<Outcome<Room, GameError>> {
         val game = state.games[gameId]
         checkVenueScopes(versions.versioned(state, gameId))
+        checkPresentationIdle(gameId, game)
         return when {
             game == null -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
             pendingOnly && game.pendingTransition != PendingGameTransition.ReturnToRoom ->

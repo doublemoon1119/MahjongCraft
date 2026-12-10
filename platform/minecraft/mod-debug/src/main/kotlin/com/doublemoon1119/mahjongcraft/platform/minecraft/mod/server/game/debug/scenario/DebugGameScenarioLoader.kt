@@ -189,7 +189,7 @@ class DebugGameScenarioLoader(
                 ) { currentGame ->
                     requireNotNull(currentGame) { "The table does not have a running game" }
                     require(!currentGame.isMatchOver) { "The game has already ended" }
-                    if (currentGame.pendingTransition != null || busyTracker.isBusy(tableId)) return@updateGame currentGame to null
+                    if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
                     exclusions.exclude(currentGame.matchId)
                     val result = scenario.buildReplacement(
                         context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),

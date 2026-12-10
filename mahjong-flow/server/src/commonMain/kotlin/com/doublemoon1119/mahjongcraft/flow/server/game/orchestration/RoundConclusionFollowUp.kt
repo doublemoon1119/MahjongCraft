@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withOwnedPresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
@@ -102,36 +103,47 @@ class RoundConclusionFollowUp(
         val gameId = exhaustedWall.venueId
         val reservation = presentationPublisher.reserveRoundConclusion(gameId, exhaustedWall.matchId)
         try {
-            val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall) { adopted, applied ->
-                applied.winSettlement?.let { settlement ->
-                    presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
-                        presentationPublisher.publishWinSettlement(
-                            gameId = gameId,
-                            matchId = adopted.matchId,
-                            openingGeneration = adopted.openingGeneration,
-                            roundSerial = adopted.tableState.roundSerial,
-                            request = settlement,
-                        )
-                    }
-                }
-            }
-            when (special) {
-                is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd, exhaustedWall.loadGeneration))
-                ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
-                is ResolvePostReactionRoundOutcomeUseCase.Result.Aborted ->
-                    return RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, special.reasonId)))
-                ResolvePostReactionRoundOutcomeUseCase.Result.NoOutcome -> Unit
-            }
-            val step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(exhaustedWall)
-            return when (val scheduled = scheduleRoundConclusionStepUseCase(gameId, step)) {
-                is ScheduleRoundConclusionStepUseCase.Result.Scheduled -> settleReservedExhaustiveDraw(scheduled.game, exhaustedWall.loadGeneration)
-                ScheduleRoundConclusionStepUseCase.Result.Opened -> RoundFollowUpResult.Handled
-                ScheduleRoundConclusionStepUseCase.Result.NotApplicable -> RoundFollowUpResult.Stale
-                is ScheduleRoundConclusionStepUseCase.Result.Aborted ->
-                    RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, scheduled.reasonId)))
-            }
+            return withOwnedPresentationReservation(gameId, reservation) { resolveReservedExhaustedWall(exhaustedWall) }
         } finally {
             reservation.release()
+        }
+    }
+
+    /**
+     * 已預備本局結算呈現時接手牌山已摸完，見 [resolveExhaustedWall]。
+     *
+     * @param exhaustedWall 要接手的牌山已摸完。
+     * @return 這次處理的結果。
+     */
+    private suspend fun resolveReservedExhaustedWall(exhaustedWall: RoundConclusionCredential): RoundFollowUpResult {
+        val gameId = exhaustedWall.venueId
+        val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall) { adopted, applied ->
+            applied.winSettlement?.let { settlement ->
+                presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
+                    presentationPublisher.publishWinSettlement(
+                        gameId = gameId,
+                        matchId = adopted.matchId,
+                        openingGeneration = adopted.openingGeneration,
+                        roundSerial = adopted.tableState.roundSerial,
+                        request = settlement,
+                    )
+                }
+            }
+        }
+        when (special) {
+            is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd, exhaustedWall.loadGeneration))
+            ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
+            is ResolvePostReactionRoundOutcomeUseCase.Result.Aborted ->
+                return RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, special.reasonId)))
+            ResolvePostReactionRoundOutcomeUseCase.Result.NoOutcome -> Unit
+        }
+        val step = ScheduleRoundConclusionStepUseCase.Step.ExhaustiveDrawSettlement(exhaustedWall)
+        return when (val scheduled = scheduleRoundConclusionStepUseCase(gameId, step)) {
+            is ScheduleRoundConclusionStepUseCase.Result.Scheduled -> settleReservedExhaustiveDraw(scheduled.game, exhaustedWall.loadGeneration)
+            ScheduleRoundConclusionStepUseCase.Result.Opened -> RoundFollowUpResult.Handled
+            ScheduleRoundConclusionStepUseCase.Result.NotApplicable -> RoundFollowUpResult.Stale
+            is ScheduleRoundConclusionStepUseCase.Result.Aborted ->
+                RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(gameId, scheduled.reasonId)))
         }
     }
 
@@ -317,7 +329,7 @@ class RoundConclusionFollowUp(
     internal suspend fun settleExhaustiveDraw(round: Game, loadGeneration: Long): RoundFollowUpResult {
         val reservation = presentationPublisher.reserveRoundConclusion(round.id, round.matchId)
         try {
-            return settleReservedExhaustiveDraw(round, loadGeneration)
+            return withOwnedPresentationReservation(round.id, reservation) { settleReservedExhaustiveDraw(round, loadGeneration) }
         } finally {
             reservation.release()
         }

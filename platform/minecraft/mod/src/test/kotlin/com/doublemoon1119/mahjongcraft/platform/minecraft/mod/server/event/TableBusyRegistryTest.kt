@@ -47,7 +47,6 @@ class TableBusyRegistryTest {
         assertTrue(tracker.isBusy(tableId))
         assertTrue(tracker.isPresentingContinuingWin(tableId))
         assertEquals(emptyList(), tracker.pendingOperations(tableId))
-        assertEquals(0L, tracker.worldGeneration(tableId))
     }
 
     /** 截止時間以已發布的遊戲時間比較：到截止時間之前忙碌，之後不忙碌；維度沒有發布時間時不算。 */
@@ -80,7 +79,7 @@ class TableBusyRegistryTest {
         assertTrue(tracker.isBusy(tableId))
     }
 
-    /** 同一張桌的兩個來源各自移除：只移除自己的時段，最後一個移除後才不忙碌。內容不變的重新發布不改變代數。 */
+    /** 同一張桌的兩個來源各自移除：只移除自己的時段，最後一個移除後才不忙碌。 */
     @Test
     fun `removing one source keeps the others`() {
         val tableId = Uuid.random()
@@ -88,15 +87,12 @@ class TableBusyRegistryTest {
         val second = FakeSource(tableId)
         tracker.registerSource(first, OVERWORLD)
         tracker.registerSource(second, OVERWORLD)
-        val generation = tracker.worldGeneration(tableId)
         tracker.refreshSource(first)
-        assertEquals(generation, tracker.worldGeneration(tableId))
 
         tracker.unregisterSource(first)
         assertTrue(tracker.isBusy(tableId))
         tracker.unregisterSource(second)
         assertFalse(tracker.isBusy(tableId))
-        assertEquals(generation + 2, tracker.worldGeneration(tableId), "The generation survives an empty table")
     }
 
     /** 沒有進入世界（沒有登記）或已離開世界的實例，狀態改變時不發布。 */
@@ -142,7 +138,7 @@ class TableBusyRegistryTest {
         assertTrue(tracker.isBusy(second))
     }
 
-    /** 控制點的兩條時間軸分別是整桌忙碌與中途和牌；中途和牌不讓整桌忙碌。換場清除兩條。 */
+    /** 控制點的兩條時間軸分別是整桌忙碌與中途和牌；中途和牌不讓整桌忙碌，但擋下推進對局的寫入。換場清除兩條。 */
     @Test
     fun `a controller publishes both timelines`() {
         val tableId = Uuid.random()
@@ -150,6 +146,8 @@ class TableBusyRegistryTest {
         state.extendContinuingWinPresentationUntil(40L)
         assertFalse(tracker.isBusy(tableId))
         assertTrue(tracker.isPresentingContinuingWin(tableId))
+        assertFalse(tracker.isBusyFor(tableId, matchId = null))
+        assertTrue(tracker.isProgressionBusyFor(tableId, matchId = null))
 
         state.extendPresentationUntil(100L)
         assertTrue(tracker.isBusy(tableId))
@@ -168,17 +166,6 @@ class TableBusyRegistryTest {
         old.extendPresentationUntil(100L)
         assertFalse(tracker.isBusy(tableId))
         replacement.extendPresentationUntil(100L)
-        assertTrue(tracker.isBusy(tableId))
-    }
-
-    /** 同一位置換上時段相同的另一個控制點時，世界來源代數仍然加一。 */
-    @Test
-    fun `replacing a controller with equal deadlines advances the generation`() {
-        val tableId = Uuid.random()
-        controllerAt(tableId, POSITION, until = 100L)
-        val generation = tracker.worldGeneration(tableId)
-        controllerAt(tableId, POSITION, until = 100L)
-        assertEquals(generation + 1, tracker.worldGeneration(tableId))
         assertTrue(tracker.isBusy(tableId))
     }
 

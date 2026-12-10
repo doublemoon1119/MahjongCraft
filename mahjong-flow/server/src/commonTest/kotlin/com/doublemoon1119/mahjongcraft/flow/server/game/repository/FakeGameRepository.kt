@@ -218,6 +218,7 @@ internal class FakeGameRepository :
         scope?.checkBeforeWrite(versionedNow(state.id))
         val guard = commandWriteGuardFor(state.id)
         guard?.checkBeforeWrite(previous)
+        checkPresentationIdle(state.id, previous)
         writeCount++
         val completed = ruleStep(versionedNow(state.id)) {
             val written = previous?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig(), matchSeed = testMatchSeed(0))
@@ -236,6 +237,7 @@ internal class FakeGameRepository :
         val scope = expectedGameScopeFor(gameId)
         scope?.checkBeforeWrite(versionedNow(gameId))
         commandWriteGuardFor(gameId)?.checkBeforeWrite(games[gameId])
+        checkPresentationIdle(gameId, games[gameId])
         writeCount++
         put(gameId, null)
         scope?.onWriteCompleted()
@@ -295,6 +297,7 @@ internal class FakeGameRepository :
         scope?.checkBeforeWrite(versionedNow(gameId))
         val guard = commandWriteGuardFor(gameId)
         guard?.checkBeforeWrite(previous)
+        checkPresentationIdle(gameId, previous)
         writeCount++
         val (completed, result, registration) = ruleStep(versionedNow(gameId)) {
             val (candidate, result) = block(previous)

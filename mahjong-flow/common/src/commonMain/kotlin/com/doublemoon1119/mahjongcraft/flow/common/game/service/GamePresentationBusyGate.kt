@@ -19,26 +19,30 @@ interface GamePresentationBusyGate {
      * [gameId] 目前是否仍在呈現需要等待的內容，平台的預備只算屬於 [matchId] 的那些，例如寫入交易自己讀到的對局。
      *
      * - 會在權威狀態的交易內呼叫：只讀已發布的狀態，須快、不可掛起、不得丟錯，不得查詢權威狀態。
-     * - 預設與 [isBusy] 相同。
-     *
-     * @param gameId 場地。
-     * @param matchId 算預備的場次。
-     * @return 仍需要等待時為 true。
-     */
-    fun isBusyFor(gameId: Uuid, matchId: Uuid): Boolean = isBusy(gameId)
-
-    /**
-     * [gameId] 除了 [reservation] 之外是否仍在呈現需要等待的內容。
-     *
-     * - 給持有 [reservation] 的寫入核對自己的寫入：只排除這一個預備，其他預備（包括同一場的另一個預備）、排入的呈現與動畫照算。
-     * - [reservation] 是這個平台的 [GamePresentationPublisher] 配發的預備。
+     * - 給持有 [excluding] 的寫入核對自己的寫入：只排除這一個預備，其他預備（包括同一場的另一個預備）、排入的呈現與動畫照算。
+     *   [excluding] 是這個平台的 [GamePresentationPublisher] 配發的預備。
      * - 預設與 [isBusy] 相同，適用於預備不讓 [isBusy] 忙碌的實作。預備會讓 [isBusy] 忙碌的實作必須覆寫。
      *
      * @param gameId 場地。
-     * @param reservation 要排除的預備。
-     * @return 排除 [reservation] 之後仍需要等待時為 true。
+     * @param matchId 算預備的場次。
+     * @param excluding 不算的預備。null 時每個都算。
+     * @return 仍需要等待時為 true。
      */
-    fun isBusyExcluding(gameId: Uuid, reservation: PresentationReservation): Boolean = isBusy(gameId)
+    fun isBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation? = null): Boolean = isBusy(gameId)
+
+    /**
+     * 讓對局往下一步推進的寫入是否要等待：[isBusyFor] 為 true，或 [isPresentingContinuingWin] 為 true。
+     *
+     * - 兩項必須從同一份已發布的狀態判斷，不能在兩次查詢之間漏掉剛開始的呈現。
+     * - 呼叫限制與 [isBusyFor] 相同。
+     * - 預設依序查詢兩項，適用於狀態不會在兩次查詢之間改變的實作。
+     *
+     * @param gameId 場地。
+     * @param matchId 算預備的場次。
+     * @param excluding 不算的預備。null 時每個都算。
+     * @return 需要等待時為 true。
+     */
+    fun isProgressionBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation? = null): Boolean = isBusyFor(gameId, matchId, excluding) || isPresentingContinuingWin(gameId)
 
     /**
      * [gameId] 是否仍在呈現中途胡牌（本局在胡牌後繼續）。

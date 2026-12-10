@@ -1225,6 +1225,169 @@ class GameFlowCoordinatorTest {
         assertEquals(waiting, fixtures.gameRepo.peekGame(gameId))
     }
 
+    /** 呈現在換局的交易讀到對局之前開始時，這次換局延後：對局與待完成流程原樣保留、不中止，呈現結束後才換局。 */
+    @Test
+    fun `a presentation that starts right before the round change write defers it`() = runTest {
+        val fixtures = Fixtures()
+        val table = exhaustedWallTable(Uuid.random())
+        val over = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)))
+        fixtures.gameRepo.setGame(
+            game = Game(
+                tableState = over,
+                flowConfig = GameFlowConfig(),
+                matchSeed = testMatchSeed(0),
+                pendingTransition = PendingGameTransition.ConcludeRound(instance = 1L, previousTableState = table, winBasis = null),
+                decisionRevision = 1L,
+            ),
+        )
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        val scheduled = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        assertEquals(PendingGameTransition.AdvanceRound, scheduled.pendingTransition)
+        fixtures.gameRepo.beforeWrite = {
+            fixtures.gameRepo.beforeWrite = null
+            fixtures.presentationBusyGate.setBusy(gameId, true)
+        }
+
+        assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        assertEquals(scheduled, fixtures.gameRepo.getGame(gameId))
+        fixtures.presentationBusyGate.setBusy(gameId, false)
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        assertEquals(table.roundSerial + 1, fixtures.gameRepo.getGame(gameId)?.tableState?.roundSerial)
+    }
+
+    /** 恢復的換局只排除自己的開局呈現預備：自己的預備不擋下換局，交易前出現的另一個開局預備讓換局延後。 */
+    @Test
+    fun `a resumed round change ignores only its own opening reservation`() = runTest {
+        val busyGate = OpeningReservationBusyGate()
+        val fixtures = Fixtures(busyGate = busyGate)
+        busyGate.publisher = fixtures.presentationPublisher
+        val table = exhaustedWallTable(Uuid.random())
+        val over = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)))
+        fixtures.gameRepo.setGame(
+            game = Game(
+                tableState = over,
+                flowConfig = GameFlowConfig(),
+                matchSeed = testMatchSeed(0),
+                pendingTransition = PendingGameTransition.ConcludeRound(instance = 1L, previousTableState = table, winBasis = null),
+                decisionRevision = 1L,
+            ),
+        )
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        val scheduled = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        var other: PresentationReservation? = null
+        fixtures.gameRepo.beforeWrite = {
+            fixtures.gameRepo.beforeWrite = null
+            other = fixtures.presentationPublisher.reserveOpening(gameId, scheduled.matchId)
+        }
+
+        assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        assertEquals(scheduled, fixtures.gameRepo.getGame(gameId))
+        checkNotNull(other).release()
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        assertEquals(table.roundSerial + 1, fixtures.gameRepo.getGame(gameId)?.tableState?.roundSerial)
+    }
+
+    /** 恢復的牌山已摸完處理與本局結束各自持有結算呈現預備，交易內的閒置核對不算自己的預備，收斂照常完成。 */
+    @Test
+    fun `resumed round conclusion steps ignore their own reservation`() = runTest {
+        val table = exhaustedWallTable(Uuid.random())
+        val over = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)))
+        val pendings = listOf(
+            Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), pendingTransition = PendingGameTransition.ResolveExhaustedWall(1L), decisionRevision = 1L),
+            Game(
+                tableState = over,
+                flowConfig = GameFlowConfig(),
+                matchSeed = testMatchSeed(0),
+                pendingTransition = PendingGameTransition.ConcludeRound(instance = 1L, previousTableState = table, winBasis = null),
+                decisionRevision = 1L,
+            ),
+        )
+        pendings.forEach { pending ->
+            val busyGate = RoundConclusionReservationBusyGate()
+            val fixtures = Fixtures(busyGate = busyGate)
+            busyGate.publisher = fixtures.presentationPublisher
+            fixtures.gameRepo.setGame(pending)
+
+            assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId), "pending: ${pending.pendingTransition}")
+
+            assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition, "pending: ${pending.pendingTransition}")
+        }
+    }
+
+    /** 中途和牌的呈現在換局的交易讀到對局之前開始時，同樣延後換局。 */
+    @Test
+    fun `a continuing win presentation that starts right before the round change write defers it`() = runTest {
+        val fixtures = Fixtures()
+        val table = exhaustedWallTable(Uuid.random())
+        val over = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)))
+        val scheduled = Game(
+            tableState = over,
+            flowConfig = GameFlowConfig(),
+            matchSeed = testMatchSeed(0),
+            pendingTransition = PendingGameTransition.ConcludeRound(instance = 1L, previousTableState = table, winBasis = null),
+            decisionRevision = 1L,
+        )
+        fixtures.gameRepo.setGame(scheduled)
+        fixtures.gameRepo.beforeWrite = {
+            fixtures.gameRepo.beforeWrite = null
+            fixtures.presentationBusyGate.setPresentingContinuingWin(gameId, true)
+        }
+
+        assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        assertEquals(scheduled, fixtures.gameRepo.getGame(gameId))
+        fixtures.presentationBusyGate.setPresentingContinuingWin(gameId, false)
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+    }
+
+    /**
+     * 恢復的流局結算只排除自己的結算呈現預備：自己的預備不擋下結算；交易前另一個預備出現時延後，
+     * 對局與待完成流程原樣保留，那個預備釋放後才結算一次。
+     */
+    @Test
+    fun `a resumed settlement ignores only its own reservation`() = runTest {
+        val busyGate = RoundConclusionReservationBusyGate()
+        val fixtures = Fixtures(busyGate = busyGate)
+        busyGate.publisher = fixtures.presentationPublisher
+        val table = exhaustedWallTable(Uuid.random())
+        val pending = Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        fixtures.gameRepo.setGame(pending)
+        var other: PresentationReservation? = null
+        fixtures.gameRepo.beforeWrite = {
+            fixtures.gameRepo.beforeWrite = null
+            other = fixtures.presentationPublisher.reserveRoundConclusion(gameId, pending.matchId)
+        }
+
+        assertFalse(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        assertEquals(pending, fixtures.gameRepo.getGame(gameId))
+        assertNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+        checkNotNull(other).release()
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
+    }
+
+    /** 收斂第一次改變對局之後才開始的呈現不擋下同一次收斂接著的寫入：流局結算之後照常排定換局，不重複結算。 */
+    @Test
+    fun `a presentation that starts after the settlement commit does not stop the same resume`() = runTest {
+        val fixtures = Fixtures()
+        val table = exhaustedWallTable(Uuid.random())
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), pendingTransition = PendingGameTransition.SettleExhaustiveDraw))
+        fixtures.gameRepo.afterUpdateGame = {
+            fixtures.gameRepo.afterUpdateGame = null
+            fixtures.presentationBusyGate.setBusy(gameId, true)
+        }
+
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
+    }
+
     /** 驗證恢復本局已結束、待補摘要的流局時只補上摘要並排定換局，不發布結算呈現，下一次接續才換局。 */
     @Test
     fun `a concluded draw is summarised on resume without presenting it again`() = runTest {
@@ -2827,6 +2990,30 @@ class GameFlowCoordinatorTest {
 
         val error = assertIs<Outcome.Error<GameError>>(result).error
         assertEquals(GameError.UnsupportedAction(gameId, respondentId, "mahjongcraft:presentation_busy"), error)
+        assertEquals(table, fixtures.gameRepo.getTableState(gameId))
+    }
+
+    /** 呈現在真人命令的交易讀到對局之前開始時，命令在交易內被擋下、沒有生效，回報呈現忙碌。 */
+    @Test
+    fun `a presentation that starts right before a player command write rejects it`() = runTest {
+        val fixtures = Fixtures()
+        val discarderId = Uuid.random()
+        val respondentId = Uuid.random()
+        val table = discardReactionTable(discarderId, respondentId, ronReadyHand())
+        fixtures.gameRepo.setTableState(table)
+        fixtures.gameRepo.beforeWrite = {
+            fixtures.gameRepo.beforeWrite = null
+            fixtures.presentationBusyGate.setBusy(gameId, true)
+        }
+
+        val result = fixtures.coordinator.dispatch(
+            gameId = gameId,
+            playerId = respondentId,
+            command = GameCommand.RespondToDiscard(GameAction.Ron(checkNotNull(table.pendingReaction).tileId), checkNotNull(table.pendingReaction).id),
+        )
+
+        assertFalse(result.accepted)
+        assertEquals(GameError.UnsupportedAction(gameId, respondentId, "mahjongcraft:presentation_busy"), assertIs<Outcome.Error<GameError>>(result.outcome).error)
         assertEquals(table, fixtures.gameRepo.getTableState(gameId))
     }
 
@@ -9611,9 +9798,22 @@ class GameFlowCoordinatorTest {
 
         override fun isBusy(gameId: Uuid): Boolean = publisher.isRoundConclusionReserved(gameId).also { answers += it }
 
-        override fun isBusyExcluding(gameId: Uuid, reservation: PresentationReservation): Boolean = publisher.isRoundConclusionReservedExcluding(gameId, reservation)
+        override fun isBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation?): Boolean = if (excluding == null) isBusy(gameId) else publisher.isRoundConclusionReservedExcluding(gameId, excluding)
 
         override fun isPresentingContinuingWin(gameId: Uuid): Boolean = false
+    }
+
+    /**
+     * 有開局呈現預備時視為忙碌的呈現查詢，對應平台在預備期間把對局標成忙碌。
+     *
+     * @property publisher 記錄預備的呈現替身。建立 [Fixtures] 後設定。
+     */
+    private class OpeningReservationBusyGate : GamePresentationBusyGate {
+        lateinit var publisher: FakeGamePresentationPublisher
+
+        override fun isBusy(gameId: Uuid): Boolean = publisher.isOpeningReservedExcluding(gameId, reservation = null)
+
+        override fun isBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation?): Boolean = publisher.isOpeningReservedExcluding(gameId, excluding)
     }
 
     /**

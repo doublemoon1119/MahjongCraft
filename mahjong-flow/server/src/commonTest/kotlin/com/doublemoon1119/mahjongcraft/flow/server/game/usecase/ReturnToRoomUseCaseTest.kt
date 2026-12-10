@@ -11,7 +11,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.PresentationBusyDeferredException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChainBrokenException
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.whenPresentationIdle
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -143,6 +145,30 @@ class ReturnToRoomUseCaseTest {
         assertEquals(game, reloaded.game)
 
         withProgressionChain(reloaded, game.matchId) { assertIs<Outcome.Success<*>>(fixtures.useCase(game.id)) }
+        assertNull(fixtures.store.getGame(game.id))
+    }
+
+    /** 推進對局的閒置守門在回房的交易內以讀到的對局核對：呈現忙碌時延後、對局原樣保留，閒置時照常回房。 */
+    @Test
+    fun `the return waits for the presentation inside its transaction`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openFinishedGame()
+        fixtures.store.updateVenue(game.id) { state ->
+            AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game.copy(pendingTransition = PendingGameTransition.ReturnToRoom))), Unit)
+        }
+        val scheduled = checkNotNull(fixtures.store.getGame(game.id))
+        val checked = mutableListOf<Game>()
+
+        assertFailsWith<PresentationBusyDeferredException> {
+            whenPresentationIdle(game.id, isBusy = { current, _ ->
+                checked += current
+                true
+            }) { fixtures.useCase(game.id, pendingOnly = true) }
+        }
+
+        assertEquals(listOf(scheduled), checked)
+        assertEquals(scheduled, fixtures.store.getGame(game.id))
+        assertIs<Outcome.Success<*>>(whenPresentationIdle(game.id, isBusy = { _, _ -> false }) { fixtures.useCase(game.id, pendingOnly = true) })
         assertNull(fixtures.store.getGame(game.id))
     }
 
