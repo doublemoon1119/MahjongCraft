@@ -47,18 +47,21 @@ class ServerLifecycleAppCoroutineScope(
     }
 
     /**
-     * 等待呼叫時的伺服器工作結束，最多等待 [timeout]，之後取消該週期尚未完成的工作。
+     * 等待呼叫時的伺服器工作結束，最多等待 [timeout]，之後取消該週期尚未完成的工作，並再等最多 [cancellationGrace] 讓它們結束。
      *
      * - 只讀取一次目前情境，不在等待期間持有同步鎖。
      * - 呼叫端必須先停止啟動新工作。此方法不保證拒絕關閉期間新增的子工作。
-     * - 情境中沒有 [CompletableJob] 時直接返回。
+     * - 情境中沒有 [CompletableJob] 時直接返回 true。
      *
      * @param timeout 等待工作完成的最長時間。
+     * @param cancellationGrace 要求取消之後，等待剩餘工作結束的最長時間。
+     * @return 返回時這個週期的工作都已結束為 true。
      */
-    override suspend fun shutdown(timeout: Duration) {
-        val job = session.current[Job] as? CompletableJob ?: return
+    override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
+        val job = session.current[Job] as? CompletableJob ?: return true
         job.complete()
-        withTimeoutOrNull(timeout) { job.join() }
+        if (withTimeoutOrNull(timeout) { job.join() } != null) return true
         job.cancel()
+        return withTimeoutOrNull(cancellationGrace) { job.join() } != null
     }
 }

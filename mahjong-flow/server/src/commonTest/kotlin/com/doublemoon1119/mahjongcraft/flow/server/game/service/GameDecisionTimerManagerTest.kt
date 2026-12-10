@@ -28,6 +28,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -281,6 +284,71 @@ class GameDecisionTimerManagerTest {
         assertEquals(5_000.milliseconds, next.time.baseRemaining)
         assertEquals(0.milliseconds, next.time.reserveRemaining)
         assertEquals(emptySet(), fixtures.repository.getGame(game.id)!!.forcedAutoPlayPlayerIds)
+    }
+
+    /**
+     * 一場的結算卡住時，那一場在時限後取消並列為未結算，其他場照常結算。
+     *
+     * - 配合取消的場在寬限內結束。
+     * - 不配合取消的場在寬限後被放下，結算照樣返回。
+     */
+    @Test
+    fun `a stuck venue is left unsettled and the others still settle`() = runTest {
+        listOf(true, false).forEach { cooperative ->
+            val fixtures = Fixtures()
+            val games = List(2) { fixtures.ownTurnGame(Uuid.random()) }
+            games.forEach { game ->
+                fixtures.repository.setGame(game)
+                fixtures.manager.reconcile(game.id)
+            }
+            val never = CompletableDeferred<Unit>()
+            var stuck: Uuid? = null
+            fixtures.repository.beforeWrite = {
+                fixtures.repository.beforeWrite = null
+                stuck = fixtures.manager.venueIds().first()
+                if (cooperative) awaitCancellation() else withContext(NonCancellable) { never.await() }
+            }
+
+            val unsettled = fixtures.manager.settleAll()
+
+            val settled = games.single { it.id != unsettled.single() }
+            assertEquals(setOf(checkNotNull(stuck)), unsettled, "cooperative: $cooperative")
+            assertTrue(fixtures.repository.getGame(settled.id)!!.interruptedBaseByPlayerId.isNotEmpty(), "cooperative: $cooperative")
+            assertTrue(fixtures.repository.getGame(unsettled.single())!!.interruptedBaseByPlayerId.isEmpty(), "cooperative: $cooperative")
+            never.complete(Unit)
+        }
+    }
+
+    /** 逾時的場在取消寬限內才完成結算時仍列為未結算。 */
+    @Test
+    fun `a venue that finishes during the cancellation grace stays unsettled`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.ownTurnGame(Uuid.random())
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.repository.beforeWrite = { withContext(NonCancellable) { delay(1_200.milliseconds) } }
+
+        val unsettled = fixtures.manager.settleAll(perVenueTimeout = 1.seconds, cancellationGrace = 500.milliseconds)
+
+        assertEquals(setOf(game.id), unsettled)
+        assertTrue(fixtures.repository.getGame(game.id)!!.interruptedBaseByPlayerId.isNotEmpty(), "The late settlement still committed")
+    }
+
+    /** 一場的結算丟錯時那一場列為未結算，其他場照常結算，全部嘗試完才丟出錯誤。 */
+    @Test
+    fun `a failing venue does not stop the others from settling`() = runTest {
+        val fixtures = Fixtures()
+        val games = List(2) { fixtures.ownTurnGame(Uuid.random()) }
+        games.forEach { game ->
+            fixtures.repository.setGame(game)
+            fixtures.manager.reconcile(game.id)
+        }
+        var writes = 0
+        fixtures.repository.beforeWrite = { if (writes++ == 0) throw IllegalStateException("settle failed") }
+
+        assertFailsWith<IllegalStateException> { fixtures.manager.settleAll() }
+
+        assertEquals(1, games.count { fixtures.repository.getGame(it.id)!!.interruptedBaseByPlayerId.isNotEmpty() })
     }
 
     /** 驗證結算計時後重建管理器，會接續已保存的基本思考時間，而非重新給滿。不執行平台存檔或重啟。 */

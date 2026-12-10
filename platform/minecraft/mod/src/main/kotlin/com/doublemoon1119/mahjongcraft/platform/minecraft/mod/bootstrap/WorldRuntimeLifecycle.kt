@@ -42,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -49,6 +50,7 @@ import net.minecraft.server.MinecraftServer
 import org.koin.core.Koin
 import org.koin.core.scope.Scope
 import java.util.UUID
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -346,6 +348,24 @@ class WorldRuntimeLifecycle(
      * @param runtime 要停止的存檔執行環境。
      */
     private fun stopWorld(runtime: WorldRuntime) {
+        // 等待工作結束、結算計時器與等場地寫入排空都以現實時間計時，在只用來等待的專屬執行緒上：主執行緒的計時跟著不再前進的
+        // 遊戲 tick；共用執行緒池可能被卡住的工作佔滿，時限就無法接續。
+        val stopWaits = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, STOP_WAIT_THREAD_NAME).apply { isDaemon = true } }
+            .asCoroutineDispatcher()
+        try {
+            stopWorld(runtime, stopWaits)
+        } finally {
+            stopWaits.close()
+        }
+    }
+
+    /**
+     * [stopWorld] 的步驟。
+     *
+     * @param runtime 要停止的存檔執行環境。
+     * @param stopWaits 只用來等待的專屬執行緒。
+     */
+    private fun stopWorld(runtime: WorldRuntime, stopWaits: CoroutineDispatcher) {
         val services = runtime.services
         val serverThread = services.dispatchers.main
         val presentationQueue = services.presentationQueue
@@ -356,6 +376,7 @@ class WorldRuntimeLifecycle(
         val extensionFinalSteps = if (serverBound) runtime.stopSteps.final else emptyList()
         // 只有關閉場地寫入那一步親自確認排空才設定；那一步逾時、被取消或還沒恢復都不算，之後不原地清除。
         val venueWritesDrained = AtomicBoolean(false)
+        val stopProgress = SessionStopProgress(waitDispatcher = stopWaits)
         if (serverBound) {
             failures.attempt {
                 stopRunner.runReporting(
@@ -385,13 +406,14 @@ class WorldRuntimeLifecycle(
                     // appScope.shutdown() 必須先結束：已開始的權威工作（例如等鎖中的摸牌或反應結果）完成後，
                     // 才結算計時器並解除 persistence dirty listener，避免該次權威狀態變更在中途被取消而遺失。
                     // 各步驟共用時限，逾時時跳過後面的一般步驟；權威存檔的解除接線在最後的步驟另外執行。
-                    StopStep("shutdown application scope") { services.appScope.shutdown() },
+                    StopStep("shutdown application scope") { stopProgress.shutdownApplicationWork(services.appScope) },
                     StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
                     StopStep("detach table locations") { services.tableLocationPersistence.detach() },
                     StopStep("stop lobby info") { services.lobbyInfoLifecycle.stopSession() },
-                    StopStep("settle decision timers") { services.decisionTimerManager.settleAll() },
+                    // 每一場的結算在 I/O 執行緒上，不在停止流程所在的主執行緒。
+                    StopStep("settle decision timers") { stopProgress.settleTimers { services.decisionTimerManager.settleAll(venueContext = services.dispatchers.io) } },
                     StopStep("detach history writer") { historyWriter.detach() },
                 ),
             )
@@ -413,9 +435,9 @@ class WorldRuntimeLifecycle(
                 // 前面的步驟逾時也一定執行，而且各自計時：同一程序之後開啟的世界需要重新接上存檔與歷史資料庫。
                 // 權威存檔不依賴牌譜資料庫，先解除接線，牌譜寫入器即使卡在資料庫 I/O 也不影響它。
                 finalSteps = extensionFinalSteps + listOf(
-                    StopStep("close venue writes") { if (closeVenueWrites(services.authoritativeStore, services.dispatchers.default)) venueWritesDrained.set(true) },
+                    StopStep("close venue writes") { if (closeVenueWrites(services.authoritativeStore, stopWaits)) venueWritesDrained.set(true) },
                     StopStep("detach authoritative state") { services.statePersistence.detach() },
-                    StopStep("clear session state") { if (venueWritesDrained.get()) clearSessionStateIfDrained(services) },
+                    StopStep("clear session state") { if (stopProgress.canClearInPlace(venueWritesDrained.get())) clearSessionStateIfDrained(services) },
                     StopStep("release history writer") { historyWriter.releaseSession() },
                 ),
             )
@@ -557,5 +579,8 @@ class WorldRuntimeLifecycle(
     private companion object {
         /** 停止時等待持有中的場地寫入結束的上限，短於最後步驟各自的時限。 */
         val VENUE_WRITE_DRAIN_TIMEOUT: Duration = 4.seconds
+
+        /** 停止流程中只用來等待的專屬執行緒名稱。 */
+        const val STOP_WAIT_THREAD_NAME = "MahjongCraft Stop Waits"
     }
 }

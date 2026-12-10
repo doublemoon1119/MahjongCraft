@@ -2,13 +2,19 @@ package com.doublemoon1119.mahjongcraft.flow.common.concurrency
 
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 驗證 [AppCoroutineScope] 的生命週期與異常處理行為。
@@ -56,5 +62,25 @@ class AppCoroutineScopeTest {
         scope.cancel()
 
         assertFalse(scope.isActive)
+    }
+
+    /**
+     * 關閉回報工作是否都已結束：時限內完成或在寬限內配合取消的工作回報已結束，不配合取消的工作回報未結束。
+     */
+    @Test
+    fun `shutdown reports whether the work has finished`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val cases = listOf<Pair<suspend () -> Unit, Boolean>>(
+            suspend {} to true,
+            suspend { awaitCancellation() } to true,
+            suspend { withContext(NonCancellable) { release.await() } } to false,
+        )
+        cases.forEachIndexed { index, (work, quiescent) ->
+            val scope = AppCoroutineScopeImpl(TestCoroutineDispatchers())
+            scope.launch { work() }
+
+            assertEquals(quiescent, scope.shutdown(timeout = 50.milliseconds, cancellationGrace = 50.milliseconds), "case $index")
+        }
+        release.complete(Unit)
     }
 }

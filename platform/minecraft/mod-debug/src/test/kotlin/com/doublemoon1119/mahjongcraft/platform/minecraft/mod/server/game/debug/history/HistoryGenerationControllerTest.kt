@@ -156,8 +156,9 @@ class HistoryGenerationControllerTest {
         }
 
         /** 在測試中立即結束作用域。 */
-        override suspend fun shutdown(timeout: Duration) {
+        override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
             coroutineContext[Job]?.cancel()
+            return true
         }
     }
 

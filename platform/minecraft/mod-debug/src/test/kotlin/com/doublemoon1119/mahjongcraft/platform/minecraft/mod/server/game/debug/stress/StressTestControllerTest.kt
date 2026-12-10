@@ -124,8 +124,9 @@ class StressTestControllerTest {
             coroutineContext[Job]?.cancel()
         }
 
-        override suspend fun shutdown(timeout: Duration) {
+        override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
             coroutineContext[Job]?.cancel()
+            return true
         }
     }
 
