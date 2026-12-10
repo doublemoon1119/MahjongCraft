@@ -22,11 +22,14 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -227,6 +230,149 @@ class EndContinuationPresentationWaitUseCaseTest {
         }
     }
 
+    /** 淘汰計時與移除等待兩筆寫入讀到同一次等待，也都在讀到它的那一次載入。 */
+    @Test
+    fun `both writes check the same wait in the same load`() = runTest {
+        val waiting = savedWaitingGame(turnGame(Uuid.random()))
+        val writes = FakeGameRepository().apply { setGame(waiting) }
+        val intercepted = InterceptedWrites(writes) { _, write -> write() }.apply { startCounting() }
+
+        assertTrue(intercepted.useCase(clock)(waiting, WAIT, writes.loadGeneration()))
+
+        assertEquals(listOf<Pair<PendingGameTransition?, Long>>(WAIT to writes.loadGeneration(), WAIT to writes.loadGeneration()), intercepted.reads)
+    }
+
+    /** 淘汰計時之後、移除等待之前，同一次載入中換成另一次等待：移除的交易也核對等待本身，不移除新的等待。 */
+    @Test
+    fun `a wait replaced between retirement and removal is left alone`() = runTest {
+        val waiting = savedWaitingGame(turnGame(Uuid.random()))
+        val writes = FakeGameRepository().apply { setGame(waiting) }
+        val next = PendingGameTransition.AwaitContinuationPresentation(instance = WAIT.instance + 1)
+        var replaced: Game? = null
+        val intercepted = InterceptedWrites(writes) { index, write ->
+            if (index == REMOVAL) {
+                val other = checkNotNull(writes.getGame(waiting.id)).copy(pendingTransition = next, decisionRevision = next.instance)
+                replaced = other
+                writes.setGame(other)
+            }
+            write()
+        }.apply { startCounting() }
+
+        assertFalse(intercepted.useCase(clock)(waiting, WAIT, writes.loadGeneration()))
+
+        assertEquals(listOf<Pair<PendingGameTransition?, Long>>(WAIT to writes.loadGeneration(), next to writes.loadGeneration()), intercepted.reads)
+        assertEquals(assertNotNull(replaced), writes.getGame(waiting.id))
+    }
+
+    /** 淘汰計時的寫入採用之前被取消：等待、保存的基本思考時間與計時器都不變。 */
+    @Test
+    fun `a cancellation before the retirement is adopted keeps the wait and the timers`() = runTest {
+        val playerId = Uuid.random()
+        val turn = turnGame(playerId)
+        val writes = FakeGameRepository().apply { setGame(turn) }
+        val intercepted = InterceptedWrites(writes) { index, write -> if (index == RETIREMENT) throw CancellationException("cancelled before retirement") else write() }
+        val timers = intercepted.timers(clock)
+        val running = timers.reconcile(turn.id)
+        val waiting = savedWaitingGame(turn)
+        writes.setGame(waiting)
+        intercepted.startCounting()
+
+        assertFailsWith<CancellationException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
+
+        assertEquals(waiting, writes.getGame(waiting.id))
+        assertEquals(running, timers.getStatuses(waiting.id))
+    }
+
+    /** 淘汰計時的寫入採用之後才出現看得到的失敗：計時器照回執換下，保存的基本思考時間已淘汰，等待留給之後的恢復。 */
+    @Test
+    fun `a failure after the retirement is adopted retires the timers and leaves the wait`() = runTest {
+        val playerId = Uuid.random()
+        val turn = turnGame(playerId)
+        val writes = FakeGameRepository().apply { setGame(turn) }
+        val intercepted = InterceptedWrites(writes) { index, write ->
+            write()
+            if (index == RETIREMENT) throw IllegalStateException("failed after retirement")
+        }
+        val timers = intercepted.timers(clock)
+        timers.reconcile(turn.id)
+        val waiting = savedWaitingGame(turn)
+        writes.setGame(waiting)
+        intercepted.startCounting()
+
+        assertFailsWith<IllegalStateException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
+
+        val retired = assertNotNull(writes.getGame(waiting.id))
+        assertEquals(WAIT, retired.pendingTransition)
+        assertEquals(emptyMap(), retired.interruptedBaseByPlayerId)
+        assertEquals(emptyMap(), timers.getStatuses(waiting.id))
+        assertEquals(1, intercepted.reads.size)
+    }
+
+    /** 移除等待的寫入採用之前被取消：計時已淘汰，等待仍在，留給之後的恢復。 */
+    @Test
+    fun `a cancellation before the removal leaves retired timing and the wait`() = runTest {
+        val playerId = Uuid.random()
+        val turn = turnGame(playerId)
+        val writes = FakeGameRepository().apply { setGame(turn) }
+        val intercepted = InterceptedWrites(writes) { index, write -> if (index == REMOVAL) throw CancellationException("cancelled before removal") else write() }
+        val timers = intercepted.timers(clock)
+        timers.reconcile(turn.id)
+        val waiting = savedWaitingGame(turn)
+        writes.setGame(waiting)
+        intercepted.startCounting()
+
+        assertFailsWith<CancellationException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
+
+        val retired = assertNotNull(writes.getGame(waiting.id))
+        assertEquals(WAIT, retired.pendingTransition)
+        assertEquals(emptyMap(), retired.interruptedBaseByPlayerId)
+        assertEquals(emptyMap(), timers.getStatuses(waiting.id))
+    }
+
+    /**
+     * 移除等待的寫入採用之後才出現看得到的失敗：等待已移除，失敗時已沒有計時器與保存的基本思考時間；
+     * 即使和牌前的計時器已用掉一段時間，之後的校正也重新給完整的基本思考時間。
+     */
+    @Test
+    fun `a failure after the removal is adopted leaves no wait and ordinary timing`() = runTest {
+        val playerId = Uuid.random()
+        val turn = turnGame(playerId)
+        val writes = FakeGameRepository().apply { setGame(turn) }
+        val intercepted = InterceptedWrites(writes) { index, write ->
+            write()
+            if (index == REMOVAL) throw IllegalStateException("failed after removal")
+        }
+        val timers = intercepted.timers(clock)
+        val full = timers.reconcile(turn.id).getValue(playerId).time.baseRemaining
+        val waiting = savedWaitingGame(turn)
+        writes.setGame(waiting)
+        intercepted.startCounting()
+        clock.now += 1.seconds
+
+        assertFailsWith<IllegalStateException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
+
+        val ended = assertNotNull(writes.getGame(waiting.id))
+        assertNull(ended.pendingTransition)
+        assertEquals(emptyMap(), ended.interruptedBaseByPlayerId)
+        assertEquals(emptyMap(), timers.getStatuses(waiting.id))
+        assertEquals(full, timers.reconcile(waiting.id).getValue(playerId).time.baseRemaining)
+    }
+
+    /**
+     * 等待續打、等待之前中斷時保存了基本思考時間的對局。
+     *
+     * @param turn 輪到唯一的玩家打牌的對局，見 [turnGame]。
+     * @return 同一場地的對局。
+     */
+    private fun savedWaitingGame(turn: Game): Game {
+        val playerId = turn.tableState.players.single().id
+        return turn.copy(
+            pendingTransition = WAIT,
+            decisionRevision = WAIT.instance,
+            interruptedBaseByPlayerId = mapOf(playerId to savedBase(turn, playerId, 3.seconds)),
+        )
+    }
+
     /**
      * 只有一位玩家、剛摸牌輪到自己打牌的對局。
      *
@@ -262,6 +408,12 @@ class EndContinuationPresentationWaitUseCaseTest {
     private companion object {
         /** 測試用的等待。 */
         val WAIT = PendingGameTransition.AwaitContinuationPresentation(instance = 4L)
+
+        /** 淘汰計時的寫入次序。 */
+        const val RETIREMENT = 1
+
+        /** 移除等待的寫入次序。 */
+        const val REMOVAL = 2
     }
 }
 
@@ -272,4 +424,70 @@ private class MutableMonotonicClock : MonotonicClock {
 
     /** 回傳目前測試指定的單調時間。 */
     override fun now(): Duration = now
+}
+
+/**
+ * 開始計數後，依寫入的先後次序介入 [writes] 的 [GameRepository.updateGame]，並記下每筆寫入讀到的待完成流程與載入代數。
+ *
+ * @property writes 實際保存對局的倉庫。
+ * @property around 以寫入次序（從 1 起算）與實際寫入的動作決定這筆寫入怎麼進行，例如不寫入就取消，或寫入後丟出失敗。
+ */
+private class InterceptedWrites(
+    private val writes: FakeGameRepository,
+    private val around: suspend (index: Int, write: suspend () -> Unit) -> Unit,
+) : GameRepository by writes {
+    /** 已開始計數時為 true。開始之前的寫入照常進行，不介入也不記錄。 */
+    private var counting = false
+
+    /** 開始計數後已開始的寫入筆數。 */
+    private var count = 0
+
+    /** 每筆實際進入交易的寫入讀到的待完成流程與載入代數。 */
+    val reads = mutableListOf<Pair<PendingGameTransition?, Long>>()
+
+    /** 從下一筆寫入開始計數與介入，讓準備階段的寫入（例如建立計時器）不算在受測的寫入裡。 */
+    fun startCounting() {
+        counting = true
+    }
+
+    override suspend fun <T> updateGame(
+        gameId: Uuid,
+        history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
+        held: VenueWriteProof?,
+        block: suspend (Game?) -> Pair<Game?, T>,
+    ): T {
+        if (!counting) return writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held, block = block)
+        var result: Result<T>? = null
+        around(++count) {
+            result = Result.success(
+                value = writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held) { game ->
+                    reads += game?.pendingTransition to writes.loadGeneration()
+                    block(game)
+                },
+            )
+        }
+        return checkNotNull(result) { "The write was skipped without a failure" }.getOrThrow()
+    }
+
+    /**
+     * 經過這個倉庫寫入的決策計時器。
+     *
+     * @param clock 時間來源。
+     * @return 決策計時器。
+     */
+    fun timers(clock: MonotonicClock): GameDecisionTimerManager = GameDecisionTimerManager(
+        gameRepository = this,
+        authorityResolver = GameDecisionAuthorityResolver(),
+        timerFactory = PlayerDecisionTimerFactory(clock),
+        clock = clock,
+    )
+
+    /**
+     * 經過這個倉庫寫入的受測用例。
+     *
+     * @param clock 時間來源。
+     * @return 受測用例。
+     */
+    fun useCase(clock: MonotonicClock): EndContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(this, timers(clock))
 }
