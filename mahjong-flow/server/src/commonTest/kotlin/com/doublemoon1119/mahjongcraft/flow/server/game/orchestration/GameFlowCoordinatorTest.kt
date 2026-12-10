@@ -3969,6 +3969,103 @@ class GameFlowCoordinatorTest {
         assertEquals(RoundPlayerActivity(), updated.roundActivity)
     }
 
+    /**
+     * 擴充命令第一筆寫入採用之後，命令外掛上續打等待：第二筆寫入落在等待上被拒。之後命令外又移除等待，第三筆寫入讀到的對局本身
+     * 可以接受，仍因同一個拒絕被擋下，拒絕不會因第二筆被攔下而解除。第一筆寫入的結果保留，命令之後的接續不改變對局。
+     */
+    @Test
+    fun `an extension command refused on a continuation wait stays refused for its later writes`() = runTest {
+        val outcome = runThreeWriteCommand { index, game ->
+            when (index) {
+                0 -> PendingGameTransition.AwaitContinuationPresentation(game.nextDecisionRevision()).let { wait -> game.copy(pendingTransition = wait, decisionRevision = wait.instance) }
+                else -> game.copy(pendingTransition = null)
+            }
+        }
+
+        assertEquals(listOf(true, false, false), outcome.writesSucceeded)
+        assertEquals(CommandWriteRejection.NOT_ACCEPTED, outcome.rejection)
+        val written = assertNotNull(outcome.fixtures.gameRepo.getGame(gameId))
+        assertEquals(outcome.interjected.last(), written)
+        assertNull(written.pendingTransition)
+        assertEquals(outcome.seeded.tableState.comboCount + 1, written.tableState.comboCount)
+        assertTrue(outcome.result.applied, "result: ${outcome.result}")
+        assertEquals(0, outcome.fixtures.abortCount)
+    }
+
+    /** 對照：第一筆寫入採用之後，命令外改變的不是等待也不是規則選擇（只改點數），命令之後的寫入照常採用。 */
+    @Test
+    fun `an extension command keeps writing after another change between its writes`() = runTest {
+        val outcome = runThreeWriteCommand { _, game ->
+            game.copy(tableState = game.tableState.copy(players = game.tableState.players.map { it.copy(score = it.score + 100) }))
+        }
+
+        assertEquals(listOf(true, true, true), outcome.writesSucceeded)
+        assertNull(outcome.rejection)
+        val written = assertNotNull(outcome.fixtures.gameRepo.getGame(gameId))
+        assertEquals(outcome.seeded.tableState.comboCount + 3, written.tableState.comboCount)
+        assertEquals(outcome.seeded.tableState.players.map { it.score + 200 }, written.tableState.players.map { it.score })
+        assertEquals(0, outcome.fixtures.abortCount)
+    }
+
+    /**
+     * [runThreeWriteCommand] 的結果。
+     *
+     * @property fixtures 受測環境。
+     * @property seeded 命令開始前的對局。
+     * @property interjected 第一、二筆寫入之後由命令外寫入的對局，依序排列。
+     * @property writesSucceeded 三筆寫入各自是否成功。
+     * @property rejection 命令結束時記下的拒絕原因。
+     * @property result 命令的結果。
+     */
+    private class ThreeWriteOutcome(
+        val fixtures: Fixtures,
+        val seeded: Game,
+        val interjected: List<Game>,
+        val writesSucceeded: List<Boolean>,
+        val rejection: CommandWriteRejection?,
+        val result: GameCommandResult,
+    )
+
+    /**
+     * 讓一個擴充命令連續寫三筆加連莊數的寫入；第一、二筆寫入之後各由命令外寫入一次 [interject] 的結果。
+     *
+     * @param interject 由寫入次序（從 0 起算）與那筆寫入之後的對局，算出命令外寫入的對局。
+     * @return 結果。
+     */
+    private suspend fun runThreeWriteCommand(interject: (index: Int, game: Game) -> Game): ThreeWriteOutcome {
+        lateinit var repository: FakeGameRepository
+        val interjected = mutableListOf<Game>()
+        val writesSucceeded = mutableListOf<Boolean>()
+        var rejection: CommandWriteRejection? = null
+        val fixtures = Fixtures(
+            extraCommandHandlers = { registry ->
+                registry.register(
+                    definition = scriptedHandler { context, gameId, playerId ->
+                        repeat(3) { index ->
+                            val written = runCatching { context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO) }
+                            writesSucceeded += written.getOrNull() == Outcome.Success(Unit)
+                            if (index < 2) {
+                                val other = interject(index, checkNotNull(repository.peekGame(gameId)))
+                                repository.setGame(other)
+                                interjected += other
+                            }
+                        }
+                        rejection = currentCoroutineContext()[CommandWriteGuard]?.rejection
+                        Outcome.Success(Unit)
+                    },
+                )
+            },
+        )
+        repository = fixtures.gameRepo
+        val playerId = Uuid.random()
+        val seeded = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        fixtures.gameRepo.setGame(seeded)
+
+        val result = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand))
+
+        return ThreeWriteOutcome(fixtures, seeded, interjected, writesSucceeded, rejection, result)
+    }
+
     /** 命令在同一局接受了玩家的決策、之後才被拒絕時，結果保留拒絕，接受決策的那一筆寫入仍記下玩家主動操作過。 */
     @Test
     fun `a decision adopted before a later rejection still counts as the player acting`() = runTest {

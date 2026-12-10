@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -14,15 +15,23 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
@@ -65,12 +74,17 @@ import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -96,6 +110,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -115,6 +131,8 @@ class RoomToRoomFullLifecycleIntegrationTest {
      *
      * @param historyRecordingEnabled 是否保留權威交易的待寫歷史事件。
      * @param resolverRegistry 規則提供的選擇流程；預設沒有任何規則選擇。
+     * @param busyGate 取代 [presentationBusyGate] 給協調器與決策計時使用的呈現忙碌查詢。
+     * @property ruleAbortRequests 規則選擇違反契約時要求中止的原因。
      * @property store 房間與對局共用的權威狀態儲存區。
      * @property commits 開始記錄後每次提交的權威狀態，依提交順序排列，見 [recordCommits]。
      * @property gameRepo 權威遊戲儲存庫。
@@ -142,7 +160,11 @@ class RoomToRoomFullLifecycleIntegrationTest {
     private class Fixtures(
         historyRecordingEnabled: Boolean = false,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+        busyGate: GamePresentationBusyGate? = null,
     ) {
+        /** 規則選擇違反契約時要求中止的原因，依要求順序排列。這組依賴的規則選擇不真的中止對局。 */
+        val ruleAbortRequests = mutableListOf<String>()
+
         val store = AuthoritativeStateStore(
             historyRecordingEnabled = historyRecordingEnabled,
             maxPendingHistoryEvents = 20_000,
@@ -180,6 +202,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             aiStrategyRegistry = aiStrategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             resolverRegistry = resolverRegistry,
+            abortGameHandler = GameAbortHandler { _, reasonId, _ -> false.also { ruleAbortRequests += reasonId } },
         )
         val startGameUseCase = StartGameUseCase(
             authoritativeStateStore = store,
@@ -271,7 +294,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             clock = clock,
         )
         val decisionAvailabilityService = GameDecisionAvailabilityService(
-            busyGate = presentationBusyGate,
+            busyGate = busyGate ?: presentationBusyGate,
             timerManager = decisionTimerManager,
             synchronizer = RecordingObserverVenueSynchronizer(),
         )
@@ -336,7 +359,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             aiTurnDriver = aiTurnDriver,
             forcedAutoPlayDriver = ForcedAutoPlayDriver(AutomaticGameCommandResolver(moduleRegistry)),
             decisionAvailabilityService = decisionAvailabilityService,
-            presentationBusyGate = presentationBusyGate,
+            presentationBusyGate = busyGate ?: presentationBusyGate,
             abortGameUseCase = AbortGameUseCase(
                 store = store,
                 presentation = presentationPublisher,
@@ -501,6 +524,216 @@ class RoomToRoomFullLifecycleIntegrationTest {
             currentPlayerIndex = 0,
         )
     }
+
+    /**
+     * 舊的一場掛著本局結算後的待完成流程，自動推進在恢復鎖內讀到它、取得收斂依據之後，同一場地換上新的一場。新的一場是下列任一種局面：
+     *
+     * - 掛著本局結算後的待完成流程，規則不開選擇：照常推進時會排定換局。
+     * - 同上，規則會開一個等真人確認的選擇：照常推進時會開窗。
+     * - 同上，規則開選擇時丟出失敗：照常推進時會要求中止這一場。
+     * - 已開著只等真人確認的選擇：照常推進時本來就不行動，是沒有回應者的情形。
+     *
+     * 每種局面先以沒有換場的推進確認上面的行為，再驗證舊的推進不改變新的一場、不要求中止，也不留下任何呈現、清除或歷史事實；
+     * 換場是最後一筆採用的寫入。
+     */
+    @Test
+    fun `an advance whose recovery basis is captured on an earlier match leaves every shape of a new match alone`() = runTest {
+        for (shape in ReplacementShape.entries) {
+            val case = "shape: $shape"
+            val humanId = Uuid.random()
+            val aiId = Uuid.random()
+            assertFreshAdvance(shape, shape.replace(roundEndGame(Uuid.random(), aiId, humanId).copy(matchId = Uuid.random()), humanId), case)
+
+            val gate = ReplacingGate(FakeGamePresentationBusyGate())
+            val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = shape.resolvers(humanId), busyGate = gate)
+            val gameId = Uuid.random()
+            fixtures.seed(roundEndGame(gameId, aiId, humanId))
+            fixtures.recordCommits()
+            var replacement: Game? = null
+            var historyAfterReplacement: List<Any>? = null
+            gate.onContinuingWinCheck = {
+                // 恢復鎖內、讀到收斂依據之後的那一次檢查。
+                if (fixtures.coordinator.recoveryLockUsers(gameId) == 1) {
+                    gate.onContinuingWinCheck = null
+                    val current = checkNotNull(fixtures.store.published.value.snapshot.games[gameId])
+                    val next = shape.replace(current.copy(matchId = Uuid.random()), humanId)
+                    val replacing = async(start = CoroutineStart.UNDISPATCHED) { fixtures.seed(next) }
+                    check(replacing.isCompleted) { "The replacement should commit while the advance only holds its read" }
+                    replacement = fixtures.store.published.value.snapshot.games[gameId]
+                    historyAfterReplacement = fixtures.store.published.value.snapshot.historyRecordingState.pendingEvents.toList()
+                }
+            }
+            val presentedBefore = fixtures.presentationPublisher.getPresentedMatches(gameId)
+            val clearsBefore = fixtures.presentationPublisher.getRemovedMatchClears(gameId)
+
+            assertFalse(fixtures.coordinator.advanceAutomatedPlayerStep(gameId), case)
+
+            val replaced = assertNotNull(replacement, case)
+            assertEquals(replaced, fixtures.store.getGame(gameId), case)
+            assertEquals(replaced, fixtures.commits.last().games[gameId], "The replacement is the last adopted write: $case")
+            assertEquals(historyAfterReplacement, fixtures.store.snapshot().historyRecordingState.pendingEvents.toList(), case)
+            assertEquals(presentedBefore, fixtures.presentationPublisher.getPresentedMatches(gameId), case)
+            assertEquals(clearsBefore, fixtures.presentationPublisher.getRemovedMatchClears(gameId), case)
+            assertEquals(emptyList(), fixtures.ruleAbortRequests, case)
+            assertEquals(0, fixtures.store.venueWrites.registeredVenueCount, case)
+        }
+    }
+
+    /**
+     * 沒有換場時，以 [shape] 的規則推進 [game] 一步，確認這種局面在照常推進時的行為。
+     *
+     * @param shape 局面。
+     * @param game 這種局面的對局。
+     * @param case 斷言訊息。
+     */
+    private suspend fun assertFreshAdvance(shape: ReplacementShape, game: Game, case: String) {
+        val humanId = game.tableState.players[1].id
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = shape.resolvers(humanId))
+        fixtures.seed(game)
+        val seeded = assertNotNull(fixtures.store.getGame(game.id), case)
+        fixtures.coordinator.advanceAutomatedPlayerStep(game.id)
+        val advanced = fixtures.store.getGame(game.id)
+        when (shape) {
+            ReplacementShape.PENDING_WORK -> assertNotEquals(seeded.pendingTransition, assertNotNull(advanced, case).pendingTransition, "fresh: $case")
+            ReplacementShape.OPENABLE_WINDOW -> assertEquals(RuleDecisionTiming.ROUND_END, assertNotNull(advanced, case).pendingRuleDecision?.timing, "fresh: $case")
+            ReplacementShape.THROWING_RESOLVER -> assertEquals(listOf(GameAbortReasonIds.RULE_EXECUTION_FAILED), fixtures.ruleAbortRequests, "fresh: $case")
+            ReplacementShape.WINDOW_WITHOUT_RESPONDER -> assertEquals(seeded, advanced, "fresh: $case")
+        }
+    }
+
+    /**
+     * 以新的一場寫入 [game]，帶開場的歷史事實。
+     *
+     * @param game 對局。
+     */
+    private suspend fun Fixtures.seed(game: Game) {
+        store.updateVenue(game.id) { state ->
+            AuthoritativeStateUpdate(
+                state = state.copy(games = state.games + (game.id to game)),
+                result = Unit,
+                historyDraftsByVenueId = mapOf(game.id to listOf(matchStarted(game))),
+            )
+        }
+    }
+
+    /** 舊的推進取得收斂依據之後換上的新的一場的局面，見 `an advance whose recovery basis is captured on an earlier match leaves every shape of a new match alone`。 */
+    private enum class ReplacementShape {
+        PENDING_WORK,
+        OPENABLE_WINDOW,
+        WINDOW_WITHOUT_RESPONDER,
+        THROWING_RESOLVER,
+        ;
+
+        /**
+         * 新的一場使用的規則選擇流程。
+         *
+         * @param humanId 新的一場裡的真人玩家。
+         * @return 規則選擇流程。
+         */
+        fun resolvers(humanId: Uuid): RuleDecisionResolverRegistry = when (this) {
+            PENDING_WORK, WINDOW_WITHOUT_RESPONDER -> emptyRuleDecisionResolverRegistry()
+            OPENABLE_WINDOW -> singleResolverRegistry(RoundEndConfirmationResolver(humanId, fails = false))
+            THROWING_RESOLVER -> singleResolverRegistry(RoundEndConfirmationResolver(humanId, fails = true))
+        }
+
+        /**
+         * 由換了場次的對局做出這個局面。
+         *
+         * @param base 換了場次、其餘與舊的一場相同的對局。
+         * @param humanId 真人玩家。
+         * @return 新的一場。
+         */
+        fun replace(base: Game, humanId: Uuid): Game = when (this) {
+            WINDOW_WITHOUT_RESPONDER -> base.copy(
+                pendingRuleDecision = PendingRuleDecision.open(
+                    step = RuleDecisionStep(stepId = "test:human_only", stepIndex = 0, inputSpecsByPlayerId = mapOf(humanId to RuleDecisionInputSpec.Confirmation)),
+                    timing = RuleDecisionTiming.ROUND_START,
+                ),
+            )
+
+            else -> {
+                val next = base.nextDecisionRevision()
+                base.copy(pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = next), decisionRevision = next)
+            }
+        }
+    }
+
+    /**
+     * 本局結算後請 [humanId] 確認的規則選擇流程。
+     *
+     * @property humanId 要確認的真人玩家。
+     * @property fails 開選擇時是否丟出可隔離的失敗。
+     */
+    private class RoundEndConfirmationResolver(private val humanId: Uuid, private val fails: Boolean) : RuleDecisionResolver {
+        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+
+        override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? {
+            if (timing != RuleDecisionTiming.ROUND_END) return null
+            check(!fails) { "broken round end window" }
+            return RuleDecisionStep(stepId = "test:round_end", stepIndex = 0, inputSpecsByPlayerId = mapOf(humanId to RuleDecisionInputSpec.Confirmation))
+        }
+
+        override fun resolve(tableState: TableState, decision: PendingRuleDecision, ruleModule: MahjongRuleModule<*>) = RuleDecisionResolution(tableState, nextStep = null)
+    }
+
+    /**
+     * 待完成流程的檢查時執行 [onContinuingWinCheck] 的呈現忙碌查詢，其餘照 [delegate]。
+     *
+     * @property delegate 實際回答的查詢。
+     */
+    private class ReplacingGate(private val delegate: FakeGamePresentationBusyGate) : GamePresentationBusyGate by delegate {
+        /** 下一次檢查時執行的動作。 */
+        var onContinuingWinCheck: (() -> Unit)? = null
+
+        override fun isPresentingContinuingWin(gameId: Uuid): Boolean {
+            onContinuingWinCheck?.invoke()
+            return delegate.isPresentingContinuingWin(gameId)
+        }
+    }
+
+    /**
+     * 本局以途中流局結束、掛著本局結算後待完成流程的四人桌，規則選擇有時間設定。
+     *
+     * @param gameId 場地。
+     * @param aiId 莊家，由 [FakeAiStrategy] 操控。
+     * @param humanId 南家，真人。
+     * @return 對局。
+     */
+    private fun roundEndGame(gameId: Uuid, aiId: Uuid, humanId: Uuid): Game {
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(
+                FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST),
+                FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.SOUTH),
+                FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST),
+                FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH),
+            ),
+            config = RiichiRuleConfig(),
+            currentPlayerIndex = 0,
+        )
+        val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 1L)
+        return Game(
+            tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))),
+            flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
+            matchSeed = testMatchSeed(0),
+            aiPlayerStrategyKeys = mapOf(aiId to FakeAiStrategy.KEY),
+            pendingTransition = roundEnd,
+            decisionRevision = roundEnd.instance,
+        )
+    }
+
+    /**
+     * 新的一場開始的歷史事實。
+     *
+     * @param game 新的一場。
+     * @return 歷史事件。
+     */
+    private fun matchStarted(game: Game): HistoryEventDraft = HistoryEventDraft(
+        actorPlayerId = null,
+        fact = HistoryFact.MatchStarted(game.tableState, game.flowConfig, game.aiPlayerStrategyKeys),
+    )
 
     /**
      * 讓 AI 與房主行動，直到這一局結束、等著換局。
