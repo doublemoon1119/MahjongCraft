@@ -12,6 +12,9 @@ import kotlin.uuid.Uuid
  * 牌局更新由權威儲存的同步保存接點呼叫，只做記憶體計算，不呼叫角色工廠。
  * 角色切換與牌局提交以同一個原子參考比對，不能覆寫交錯完成的更新。
  *
+ * [close] 之後內容凍結：之後的牌局更新與角色切換都不生效，[snapshot] 一直回傳關閉當下的內容，直到 [restore] 載入
+ * 另一個 session 並重新開放。
+ *
  * @property registry 已登記且凍結的角色描述。
  * @property changed 資料變更時通知平台需要保存。不可重入權威儲存。
  */
@@ -20,8 +23,8 @@ class AiCharacterStateStore(
     private val registry: AiCharacterRegistry,
     private val changed: () -> Unit,
 ) {
-    /** 目前完整保存封套。新實例尚未載入任何世界。 */
-    private val state = AtomicReference(AiCharacterStateSnapshot(AuthoritativeStateSnapshot(), null, Uuid.random(), 0L))
+    /** 目前完整保存封套與是否已凍結。新實例尚未載入任何世界。 */
+    private val state = AtomicReference(Envelope(AiCharacterStateSnapshot(AuthoritativeStateSnapshot(), null, Uuid.random(), 0L), closed = false))
 
     /** 加入前擷取的暫態描述，不會單獨保存或公開。 */
     private val preparedParticipants = AtomicReference<Map<Uuid, AiCharacterParticipantCapture>>(emptyMap())
@@ -51,8 +54,23 @@ class AiCharacterStateStore(
         }
     }
 
-    /** 讀取一次即取得彼此對應的牌局與角色資料。 */
-    fun snapshot(): AiCharacterStateSnapshot = state.load()
+    /** 讀取一次即取得彼此對應的牌局與角色資料。關閉之後是關閉當下的內容，直到 [restore] 重新開放。 */
+    fun snapshot(): AiCharacterStateSnapshot = state.load().snapshot
+
+    /** 已經 [close]、還沒有 [restore] 重新開放時為 true。 */
+    val isClosed: Boolean get() = state.load().closed
+
+    /**
+     * 凍結目前內容：之後的牌局更新與角色切換都不生效。重複呼叫回傳同一份內容。
+     *
+     * @return 凍結的內容。
+     */
+    fun close(): AiCharacterStateSnapshot {
+        while (true) {
+            val before = state.load()
+            if (before.closed || state.compareAndSet(before, before.copy(closed = true))) return before.snapshot
+        }
+    }
 
     /**
      * 從單一封套建立一張桌子的公開同步資料。
@@ -63,7 +81,7 @@ class AiCharacterStateStore(
      * @return 可傳遞的完整角色資料。
      */
     fun syncSnapshot(tableId: Uuid): AiCharacterSyncSnapshot {
-        val current = state.load()
+        val current = state.load().snapshot
         val metadata = current.characters
         val game = current.authoritative.games[tableId]
         val players = if (metadata == null) {
@@ -77,24 +95,27 @@ class AiCharacterStateStore(
     }
 
     /**
-     * 載入另一個 session。不從目前登記內容重新產生歷史描述。
+     * 載入另一個 session 並重新開放寫入。不從目前登記內容重新產生歷史描述。
      *
      * @param authoritative 已解碼的牌局。
      * @param characters 已解碼的角色。null 代表不可用，保留原始保存資料。
      */
     fun restore(authoritative: AuthoritativeStateSnapshot, characters: AiCharacterMetadata?) {
         preparedParticipants.store(emptyMap())
-        state.store(AiCharacterStateSnapshot(authoritative, characters, Uuid.random(), 0L, claimedParticipants(authoritative)))
+        state.store(Envelope(AiCharacterStateSnapshot(authoritative, characters, Uuid.random(), 0L, claimedParticipants(authoritative)), closed = false))
     }
 
     /**
      * 擷取同一次提交的牌局與開局外觀，保留歷史仍引用的場次。
      *
      * @param authoritative 新的權威牌局。
+     * @return 已套用時為 true。已經 [close] 時為 false，內容不變。
      */
-    fun update(authoritative: AuthoritativeStateSnapshot) {
+    fun update(authoritative: AuthoritativeStateSnapshot): Boolean {
         while (true) {
-            val before = state.load()
+            val envelope = state.load()
+            if (envelope.closed) return false
+            val before = envelope.snapshot
             val reconcileNeeded = preparedParticipants.load().isNotEmpty() || needsReconcile(before.authoritative, authoritative)
             val metadata = before.characters?.let {
                 if (reconcileNeeded) reconcile(it, authoritative) else it
@@ -105,9 +126,9 @@ class AiCharacterStateStore(
                 revision = nextRevision(before),
                 claimedParticipants = if (reconcileNeeded) claimedParticipants(authoritative) else before.claimedParticipants,
             )
-            if (state.compareAndSet(before, after)) {
+            if (state.compareAndSet(envelope, Envelope(after, closed = false))) {
                 changed()
-                return
+                return true
             }
         }
     }
@@ -122,7 +143,7 @@ class AiCharacterStateStore(
      * @param aiPlayerId 該房間的 AI。
      * @param operatorId 發起選擇的玩家。
      * @param characterId 要選擇的完整角色 ID。
-     * @return 檢查與套用結果。
+     * @return 檢查與套用結果。已經 [close] 時為 [AiCharacterSelectionResult.DATA_UNAVAILABLE]，內容不變。
      */
     fun select(
         authoritative: AuthoritativeStateSnapshot,
@@ -132,7 +153,9 @@ class AiCharacterStateStore(
         characterId: String,
     ): AiCharacterSelectionResult {
         while (true) {
-            val before = state.load()
+            val envelope = state.load()
+            if (envelope.closed) return AiCharacterSelectionResult.DATA_UNAVAILABLE
+            val before = envelope.snapshot
             val metadata = before.characters ?: return AiCharacterSelectionResult.DATA_UNAVAILABLE
             check(before.authoritative == authoritative) { "Character selection must use the current authoritative transaction" }
             val room = authoritative.rooms[tableId] ?: return AiCharacterSelectionResult.ROOM_NOT_FOUND
@@ -147,7 +170,7 @@ class AiCharacterStateStore(
                 matches = metadata.matches,
                 participants = metadata.participants,
             )
-            if (state.compareAndSet(before, before.copy(characters = updated, revision = nextRevision(before)))) {
+            if (state.compareAndSet(envelope, Envelope(before.copy(characters = updated, revision = nextRevision(before)), closed = false))) {
                 changed()
                 return AiCharacterSelectionResult.ACCEPTED
             }
@@ -256,4 +279,12 @@ class AiCharacterStateStore(
         check(before.revision < Long.MAX_VALUE) { "Character state revision exhausted" }
         return before.revision + 1L
     }
+
+    /**
+     * 保存封套與凍結狀態，以同一個原子參考比對。
+     *
+     * @property snapshot 目前或凍結的內容。
+     * @property closed 已凍結時為 true。
+     */
+    private data class Envelope(val snapshot: AiCharacterStateSnapshot, val closed: Boolean)
 }

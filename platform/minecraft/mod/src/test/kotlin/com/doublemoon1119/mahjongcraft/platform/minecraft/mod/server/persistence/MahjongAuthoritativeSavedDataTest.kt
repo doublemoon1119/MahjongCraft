@@ -96,6 +96,23 @@ class MahjongAuthoritativeSavedDataTest {
         assertEquals(expected, restored.snapshot)
     }
 
+    /** 關閉之後的牌局更新與等待角色刷新都不生效，世界保存寫出關閉當下的內容。 */
+    @Test
+    fun `a closed container saves the content it had when it closed`() {
+        val room = createRoom()
+        val state = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
+        state.update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        val frozen = state.writeData(CompoundTag())
+
+        state.close()
+        state.update(AuthoritativeStateSnapshot())
+        val capture = AiCharacterParticipantCapture(room.admission.instanceId, Uuid.random(), RoomParticipantIdentity("example:actors", Uuid.random()), AiCharacterSnapshot(BuiltInAiCharacters.TILE_MASCOT_ID, BuiltInAiCharacters.TILE_MASCOT))
+
+        assertFalse(state.refreshParticipant(AuthoritativeStateSnapshot(), capture))
+        assertEquals(frozen, state.writeData(CompoundTag()))
+        assertEquals(mapOf(room.id to room), state.snapshot.rooms)
+    }
+
     /** 驗證兩個 NBT 容器各自還原自己的世界狀態，不共享 adapter 記憶體。 */
     @Test
     fun `separate NBT containers retain separate world states`() {

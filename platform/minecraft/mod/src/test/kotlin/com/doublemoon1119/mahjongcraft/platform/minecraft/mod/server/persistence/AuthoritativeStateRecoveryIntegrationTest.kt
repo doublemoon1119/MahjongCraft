@@ -220,6 +220,23 @@ class AuthoritativeStateRecoveryIntegrationTest {
         assertNull(after.memberships.getVenueId(first.currentPlayer.id))
         assertFalse(after.dataStatus.isMahjongAvailable)
         assertTrue(after.rejectsWrites())
+        saved.update(AuthoritativeStateSnapshot())
+        assertEquals(original, saved.writeData(CompoundTag()), "The failed attach froze the save before clearing")
+    }
+
+    /** 脫離之後才到的提交（已取得舊的 dirty 監聽器）不寫進保存容器，世界保存寫出脫離當下的內容。 */
+    @Test
+    fun `a commit after detach does not reach the save`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        assertTrue(runtime.persistence.attachOrDisable { saved })
+        val atDetach = saved.writeData(CompoundTag())
+
+        runtime.persistence.detach()
+        // 舊的 dirty 監聽器就是 saved::update。
+        saved.update(AuthoritativeStateSnapshot())
+
+        assertEquals(atDetach, saved.writeData(CompoundTag()))
     }
 
     /** 第一次還原被取消、脫離之後再嘗試還原：在讀取資料之前拒絕，權威狀態與麻將功能都不變。 */

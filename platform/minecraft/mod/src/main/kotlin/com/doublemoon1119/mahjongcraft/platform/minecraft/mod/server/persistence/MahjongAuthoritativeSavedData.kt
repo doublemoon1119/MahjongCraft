@@ -23,6 +23,8 @@ import kotlin.uuid.Uuid
  *
  * 寫入只讀取一次完整封套。角色區段無法解碼時保留其原始 NBT，牌局仍可更新。
  *
+ * [close] 之後內容凍結：之後的牌局更新、等待角色刷新與角色切換都不生效，世界保存只寫出關閉當下的內容。
+ *
  * @property codec 權威牌局 codec。
  * @param initialSnapshot 已載入的牌局。
  * @param characters 已驗證的角色資料。無法讀取時為 null。
@@ -111,13 +113,14 @@ class MahjongAuthoritativeSavedData private constructor(
      *
      * @param authoritative 同一交易目前的完整狀態。
      * @param capture 已在世界執行緒驗證的描述。
-     * @return 已刷新時為 true。同一房間已有擷取時為 false，下輪再試。
+     * @return 已刷新時為 true。同一房間已有擷取時為 false，下輪再試；已經 [close] 時也為 false。
      */
     internal fun refreshParticipant(authoritative: AuthoritativeStateSnapshot, capture: AiCharacterParticipantCapture): Boolean = participantCaptureScopes.tryWithScope(capture.roomInstanceId) {
         characterState.prepareParticipant(capture)
         try {
-            characterState.update(authoritative)
-            true
+            characterState.update(authoritative).also { applied ->
+                if (!applied) logger.warn("Ignored a waiting character refresh that arrived after the save was frozen")
+            }
         } finally {
             characterState.releaseParticipant(capture.playerId)
         }
@@ -126,10 +129,17 @@ class MahjongAuthoritativeSavedData private constructor(
     /**
      * 更新牌局並擷取新場次的角色，不呼叫世界或第三方工廠。
      *
-     * @param snapshot 同一權威提交的最新狀態。
+     * @param snapshot 同一權威提交的最新狀態。已經 [close] 時不生效並記錄。
      */
     fun update(snapshot: AuthoritativeStateSnapshot) {
-        characterState.update(snapshot)
+        if (!characterState.update(snapshot)) logger.warn("Ignored an authoritative state change that arrived after the save was frozen")
+    }
+
+    /**
+     * 凍結保存內容：之後的寫入都不生效，世界保存只寫出這時的內容。重複呼叫沒有作用。
+     */
+    fun close() {
+        characterState.close()
     }
 
     /**
@@ -140,7 +150,7 @@ class MahjongAuthoritativeSavedData private constructor(
      * @param playerId 該房間的 AI。
      * @param operatorId 發起選擇的玩家。
      * @param characterId 登記的角色 ID。
-     * @return 權限與變更結果。
+     * @return 權限與變更結果。已經 [close] 時為 [AiCharacterSelectionResult.DATA_UNAVAILABLE]。
      */
     internal fun selectCharacter(
         authoritative: AuthoritativeStateSnapshot,
@@ -148,10 +158,14 @@ class MahjongAuthoritativeSavedData private constructor(
         playerId: Uuid,
         operatorId: Uuid,
         characterId: String,
-    ): AiCharacterSelectionResult = characterState.select(authoritative, tableId, playerId, operatorId, characterId)
+    ): AiCharacterSelectionResult = characterState.select(authoritative, tableId, playerId, operatorId, characterId).also { result ->
+        if (result == AiCharacterSelectionResult.DATA_UNAVAILABLE && characterState.isClosed) {
+            logger.warn("Ignored a character selection that arrived after the save was frozen")
+        }
+    }
 
     /**
-     * 將同一封套內的牌局與角色一起保存。無法讀取的角色區段保持原樣。
+     * 將同一封套內的牌局與角色一起保存，已凍結時是凍結的內容。無法讀取的角色區段保持原樣。
      *
      * @param nbt 世界提供的保存容器。
      * @return 寫入後的容器。

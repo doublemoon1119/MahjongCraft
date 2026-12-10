@@ -55,6 +55,51 @@ class AiCharacterStateStoreTest {
         update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
     }
 
+    /** 關閉之後牌局更新與角色切換都不生效、不通知保存，快照一直是關閉當下的內容；重複關閉回傳同一份內容。 */
+    @Test
+    fun `a closed store ignores later updates and choices`() {
+        var changes = 0
+        val state = AiCharacterStateStore(registry) { changes++ }.apply {
+            restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap()))
+            update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        }
+        val before = state.snapshot()
+        val changesBefore = changes
+
+        val frozen = state.close()
+
+        assertSame(before, frozen)
+        assertFalse(state.update(AuthoritativeStateSnapshot()))
+        assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, state.select(before.authoritative, room.id, bot, host, alternate.id))
+        assertSame(frozen, state.snapshot())
+        assertSame(frozen, state.close())
+        assertEquals(changesBefore, changes)
+    }
+
+    /** 角色切換讀到開放的內容之後、套用之前被關閉時，切換不生效，凍結的內容不被取代。 */
+    @Test
+    fun `a choice that read the open store before close does not replace the frozen content`() {
+        var state: AiCharacterStateStore? = null
+        var frozen: AiCharacterStateSnapshot? = null
+        // 切換在讀到內容之後查詢角色；這時關閉，模擬與停機交錯的寫入。
+        val closingRegistry = object : AiCharacterRegistry by registry {
+            override fun find(id: String): AiCharacterDefinition? {
+                if (id == alternate.id && frozen == null) frozen = checkNotNull(state).close()
+                return registry.find(id)
+            }
+        }
+        state = AiCharacterStateStore(closingRegistry, {}).apply {
+            restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap()))
+            update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        }
+
+        val result = state.select(state.snapshot().authoritative, room.id, bot, host, alternate.id)
+
+        assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, result)
+        assertSame(checkNotNull(frozen), state.snapshot())
+        assertTrue(state.isClosed)
+    }
+
     /** 排除後保留辨識資料，只有房主可讀。解除後清理，不公開模型能力。 */
     @Test
     fun `excluded appearance survives saving and is visible only to the host`() {
