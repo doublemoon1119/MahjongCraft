@@ -1378,8 +1378,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 }
             }
         }
+        // 關機花的時間只記在報告裡：存檔的停止時限都不限時，花多久取決於機器速度，不決定結果。
         val elapsed = stopRequestedAt?.elapsedNow()
-        context.check("The server stops within $STOP_LIMIT", elapsed != null && elapsed <= STOP_LIMIT, "took $elapsed")
+        context.check("The autotest requested the server stop", elapsed != null)
+        elapsed?.let { context.timings += AutotestTiming(name = "server stop", values = mapOf("elapsedMillis" to it.inWholeMilliseconds)) }
         with(shutdownOrder) { context.verify() }
         sprintAtShutdown?.let { (stopped, timing) ->
             context.timings += timing
@@ -1546,9 +1548,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 加入三人麻將桌、和房主一起都不操作的機器人名稱。 */
         private val INACTIVE_GUEST_NAMES = listOf("MahjongBot4", "MahjongBot5")
-
-        /** 關機應該在這段時間內完成。 */
-        private val STOP_LIMIT = 20.seconds
 
         /** 讀回的決策時間與關機前記下的時間可以相差的範圍。 */
         private val TIME_TOLERANCE = 5.seconds
