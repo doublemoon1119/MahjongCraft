@@ -68,7 +68,18 @@ val debugServerModule: Module = module {
         scoped<DebugAnimationCommand>()
         scoped<DebugDecisionCommand>()
         scoped<DebugHistoryCommand>()
-        scoped<HistoryGenerationController>()
+        // 時間上限、時鐘與時間來源使用預設值。
+        scoped<HistoryGenerationController> {
+            HistoryGenerationController(
+                writer = get(),
+                runtimeFactory = get(),
+                fixtureRuntimeFactory = get(),
+                store = get(),
+                configState = get(),
+                scope = get(),
+                dispatchers = get(),
+            )
+        }
         scoped<DebugWorldServices>()
         scoped<DebugWinShowcaseOverride>()
         scoped<DebugTablePresentationGate>()

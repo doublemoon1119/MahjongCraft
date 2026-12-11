@@ -39,8 +39,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
@@ -54,6 +52,9 @@ import kotlin.uuid.Uuid
  * @property configState 開始前檢查的有效 server 設定。
  * @property scope 隨伺服器 session 取消的應用作用域。
  * @property dispatchers 背景對局計算使用的調度器。
+ * @property limits 一批生成的時間上限。
+ * @property clock 中止紀錄的結束時間使用的時鐘。
+ * @property timeSource 量測批次經過時間使用的時間來源。
  */
 class HistoryGenerationController(
     private val writer: HistoryOutboxWriter,
@@ -63,6 +64,9 @@ class HistoryGenerationController(
     private val configState: MinecraftServerConfigState,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
+    private val limits: HistoryGenerationLimits = HistoryGenerationLimits(),
+    private val clock: Clock = Clock.System,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /** 安全的生成診斷，不輸出玩家或牌面。 */
     private val logger = mahjongCraftLogger(HistoryGenerationController::class)
@@ -212,20 +216,20 @@ class HistoryGenerationController(
         create: suspend () -> HeadlessHistoryMatchRuntime,
         verify: (HeadlessHistoryMatchRuntime) -> Unit,
     ) {
-        val started = TimeSource.Monotonic.markNow()
+        val started = timeSource.markNow()
         var activeRuntime: HeadlessHistoryMatchRuntime? = null
         val completed = mutableSetOf<Uuid>()
         val archived = mutableSetOf<Uuid>()
         val pruned = mutableSetOf<Uuid>()
         val samples = mutableMapOf<Uuid, Long>()
         try {
-            withTimeout(BATCH_TIMEOUT) {
+            withTimeout(limits.batchTimeout) {
                 val before = managed(session) { writer.generationReceipt(emptySet(), session) }
                 state.update { it?.copy(diskBefore = before.disk, diskAfter = before.disk) }
                 repeat(count) {
                     if (cancellationRequested.get()) return@withTimeout
                     requireSession(session)
-                    activeRuntime = withTimeout(MATCH_TIMEOUT) { create() }
+                    activeRuntime = withTimeout(limits.matchTimeout) { create() }
                     val runtime = checkNotNull(activeRuntime)
                     val game = checkNotNull(runtime.currentGame()) { "Generated match has no opening game" }
                     if (!managed(session) { writer.beginGeneration(game, session) }) {
@@ -234,8 +238,8 @@ class HistoryGenerationController(
                         throw GenerationStopped(failure)
                     }
                     state.update { it?.copy(pending = 1, elapsed = started.elapsedNow()) }
-                    withTimeout(MATCH_TIMEOUT) {
-                        HeadlessHistoryMatchRunner(runtime).events().collect { batch ->
+                    withTimeout(limits.matchTimeout) {
+                        HeadlessHistoryMatchRunner(runtime, limits.runner).events().collect { batch ->
                             requireSession(session)
                             if (batch.events.isNotEmpty()) {
                                 submitAndConfirm(batch, session)
@@ -294,8 +298,8 @@ class HistoryGenerationController(
             withContext(NonCancellable) {
                 val runtime = activeRuntime
                 if (runtime != null) {
-                    withTimeoutOrNull(WRITER_TIMEOUT) {
-                        writer.abortGeneration(runtime.matchId(), HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, runtime.venueId), session)
+                    withTimeoutOrNull(limits.writerTimeout) {
+                        writer.abortGeneration(runtime.matchId(), HistoryRecordingTerminal(clock.now().toEpochMilliseconds(), false, runtime.venueId), session)
                     }
                 }
                 state.update {
@@ -321,7 +325,7 @@ class HistoryGenerationController(
      * @param batch 一步產生的完整交易批次。
      * @param session 固定存檔 session。
      */
-    private suspend fun submitAndConfirm(batch: HeadlessHistoryProgress, session: Uuid) = withTimeout(WRITER_TIMEOUT) {
+    private suspend fun submitAndConfirm(batch: HeadlessHistoryProgress, session: Uuid) = withTimeout(limits.writerTimeout) {
         val ids = batch.events.mapTo(mutableSetOf()) { it.matchId to it.sequence }
         while (true) {
             when (managed(session) { writer.appendGeneration(batch.matchId, batch.events, session) }) {
@@ -360,7 +364,7 @@ class HistoryGenerationController(
      * @param operation 唯一 writer 的型別化工作。
      * @return 工作成功值。
      */
-    private suspend fun <T> managed(session: Uuid, operation: suspend () -> HistoryManagementResult<T>): T = withTimeout(WRITER_TIMEOUT) {
+    private suspend fun <T> managed(session: Uuid, operation: suspend () -> HistoryManagementResult<T>): T = withTimeout(limits.writerTimeout) {
         while (true) {
             requireSession(session)
             when (val result = operation()) {
@@ -420,15 +424,6 @@ class HistoryGenerationController(
     private companion object {
         /** 單批場數上限。 */
         const val MAX_MATCHES: Int = 100
-
-        /** 單場的最大運算時間。 */
-        val MATCH_TIMEOUT = 5.minutes
-
-        /** 整批的最大運算時間。 */
-        val BATCH_TIMEOUT = 30.minutes
-
-        /** 寫入及收尾的有界等待時間。 */
-        val WRITER_TIMEOUT = 60.seconds
 
         /** 等待 busy 或容量背壓的重試間隔。 */
         val RETRY_INTERVAL = 25.milliseconds
