@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -70,6 +72,7 @@ import org.koin.core.Koin
 import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import java.util.Collections
 import java.util.UUID
@@ -239,6 +242,13 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 第二段確認最後一次關服時，存檔在關服途中仍收得到玩家離線，關服完成後才撤除。 */
     private val shutdownOrder = AutotestShutdownOrder(koin.get())
 
+    /** 第一段把一場已結束對局的最後一筆交易留到關服才寫入，第二段確認它封存。 */
+    private val stopFlush = AutotestStopFlush()
+
+    /** 第一段把事件編碼成與封存相同的牌譜；只做編碼，關服後仍可使用。存檔開啟之前為 null。 */
+    @Volatile
+    private var replayEncoder: ((List<HistoryOutboxEvent>) -> JsonObject)? = null
+
     /**
      * 掛上伺服器事件：專用伺服器開好後開始，關機完成後寫出報告。
      *
@@ -316,6 +326,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 第一次進入停止時取消測試工作，之後也不再登記：測試工作直接寫入世界的權威狀態，不經應用作用域，關服不會等它。
         // 柵欄在伺服器主執行緒或直接關閉的執行緒執行，只設定旗標與要求取消。
         runtime.registerStoppingFence("stop server autotest") {
+            stopFlush.onStopping(runtime.services.authoritativeStore)
             synchronized(worldLock) {
                 world.stopped = true
                 world.job
@@ -337,6 +348,16 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         shutdownOrder.attach(runtime)
         profiler.attach(runtime)
+        // 寫入觀察須在牌譜寫入器接上之前設定：第一段一開始就記下每場在待寫佇列看到的事件；第二段只在第一段通過關服寫入的檢查時觀察那一場。
+        if (phase == PHASE_START) {
+            runtime.services.historyWriter.writeProbe = stopFlush
+            replayEncoder = runtime.services.historyWriter::encodeReplay
+        } else {
+            readStopFlush(readRun(runtime.server).outputDirectory)?.let { (matchId, _) ->
+                stopFlush.watch(matchId)
+                runtime.services.historyWriter.writeProbe = stopFlush
+            }
+        }
         // 牌局恢復推進之前就開始計數；存檔清理時撤除。
         val aiRegistration = runtime.services.aiDecisionObservers.register(aiDecisions)
         runtime.resources.onReleased { aiRegistration.close() }
@@ -458,6 +479,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 在任何機器人登入或碰到世界之前確認：機器人登入會載入牌桌附近的區塊。
         if (!step("early-table-loads") { with(earlyLoads) { verify(server, SYNC_TIMEOUT) } }) return
         if (!step("restore") { checkRestored() }) return
+        if (!step("stop-flush") { checkStopFlushArchived() }) return
         if (!step("waiting-seat-kept") { checkWaitingSeatKept() }) return
         if (!step("collision-config-applied") { with(collisionConfig) { verify(server, world(), readRecord()?.collisionTile?.let(UUID::fromString)) } }) return
         if (!step("restart-pause") { checkPausedAfterRestart(server) }) return
@@ -553,6 +575,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun AutotestServerContext.playFirstMatch() {
         val aiBefore = aiDecisions.read()
         val games = startMatches(matchIndex = 0) ?: return
+        stopFlush.hold(games.getValue(STOP_FLUSH_RULE).matchId)
         for (table in tables) {
             val game = games.getValue(table.rule)
             check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
@@ -576,7 +599,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             }
             if (accelerationRequested && !accelerateUntilReturned(server, tables.map { it to games.getValue(it.rule) }, label = "first match")) return@profiled
             try {
-                waitForMatchesToFinish(games, matchIndex = 0)
+                waitForMatchesToFinish(games, matchIndex = 0, heldForStopFlush = STOP_FLUSH_RULE)
             } finally {
                 sprint?.let {
                     activeSprint = null
@@ -1204,7 +1227,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
                     detail = "${event.completion} ${event.reasonId}; rounds $activityByRound",
                 )
-                if (check("The ${table.rule} match is archived", waitForArchive(game.matchId))) recordReplay(table, game, matchIndex = 2)
+                if (checkArchived("The ${table.rule} match is archived", game.matchId)) recordReplay(table, game.matchId, matchIndex = 2)
             }
             checkAiDecisions(label = "idle match", count = aiDecisions.read() - aiBefore)
         }
@@ -1272,50 +1295,121 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * @param games 各規則開局時的牌局。
      * @param matchIndex 各桌的第幾場對局，從 0 起算。
+     * @param heldForStopFlush 最後一筆交易留到關服才寫入的牌桌規則：只確認那筆交易已留下，封存與指紋在第二段確認。沒有時為 null。
      */
-    private suspend fun AutotestServerContext.waitForMatchesToFinish(games: Map<String, Game>, matchIndex: Int) {
+    private suspend fun AutotestServerContext.waitForMatchesToFinish(games: Map<String, Game>, matchIndex: Int, heldForStopFlush: String? = null) {
         for (table in tables) {
             val game = games.getValue(table.rule)
             val finished = waitUntil(MATCH_TIMEOUT) { AutotestServerTable.isWaitingRoom(world(), game.id) }
             if (!check("The ${table.rule} match finishes and returns to the room", finished)) continue
-            if (check("The ${table.rule} match is archived", waitForArchive(game.matchId))) recordReplay(table, game, matchIndex)
+            if (table.rule == heldForStopFlush) {
+                check("The ${table.rule} match's return to the room is held for the stop flush", waitUntil(SYNC_TIMEOUT) { stopFlush.holdsTerminal() })
+                continue
+            }
+            if (checkArchived("The ${table.rule} match is archived", game.matchId)) recordReplay(table, game.matchId, matchIndex)
         }
     }
 
     /**
-     * 讀出一場已封存的牌譜，整理後寫進報告資料夾，並把指紋加進這一步的報告。讀不到、解不開或寫不出時記為失敗並寫明原因，
-     * 不留下寫到一半的檔案。sprint 試驗會改變牌局，比對沒有意義，不記錄。
-     *
-     * @param table 牌桌。
-     * @param game 這一場開局時的牌局。
-     * @param matchIndex 這張牌桌的第幾場對局，從 0 起算。
+     * 第一段關服後：關服寫入的檢查全部通過時，從看到的完整事件算出應得牌譜的指紋，連同那一場的識別碼記進報告資料夾，
+     * 第二段據此檢查封存。
      */
-    private suspend fun AutotestServerContext.recordReplay(table: AutotestServerTable, game: Game, matchIndex: Int) {
-        if (sprintTrial) return
-        val name = "The ${table.rule} replay fingerprint is recorded"
+    private fun AutotestServerContext.recordStopFlush() {
+        val events = with(stopFlush) { verify() } ?: return
+        val matchId = checkNotNull(stopFlush.targetMatchId())
+        val expected = try {
+            replayFingerprint(checkNotNull(replayEncoder)(events), matchId)
+        } catch (failure: Exception) {
+            check("The expected replay of the stop flush match is encoded", false, "${failure::class.simpleName}: ${failure.message}")
+            return
+        }
+        // 先寫暫存檔再整個換上，第二段不會讀到寫到一半的內容。
+        val temporary = outputDirectory.resolve("$STOP_FLUSH_FILE.tmp")
+        Files.writeString(temporary, "$matchId\n$expected")
+        Files.move(temporary, outputDirectory.resolve(STOP_FLUSH_FILE), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    /**
+     * 第二段：第一段關服時才寫進資料庫的那一場，讀回後只靠資料庫裡的事件封存，封存的牌譜與第一段看到的完整事件算出的相同。
+     *
+     * - 第一段的關服寫入檢查通過時才留下這一場的識別碼與應得的指紋；沒有時記為失敗。
+     * - 封存之前這場若仍有事件留在存檔的待寫佇列，寫入器會先寫它們；觀察到時記為失敗，因為封存可能來自這份副本。
+     * - 牌譜的指紋照常記下，與其他目標的同一場比對；sprint 試驗不記錄，與第一段的比對照做。
+     */
+    private suspend fun AutotestServerContext.checkStopFlushArchived() {
+        val (matchId, expected) = readStopFlush(outputDirectory) ?: return run { check("The first phase passed its stop flush checks", false) }
+        val table = tables.first { it.rule == STOP_FLUSH_RULE }
+        val archived = checkArchived("The match written by the stop flush is archived after the restart", matchId)
+        check("No event of the match written by the stop flush is still pending in the world save", !stopFlush.pendingSeenAfterRestart())
+        if (!archived) return
+        recordReplay(table, matchId, matchIndex = 0)
+        // sprint 試驗不記錄跨目標的指紋，與第一段看到的事件比對則照做。
+        val name = "The archived replay matches the events observed before the stop"
+        val document = readReplay(name, matchId) ?: return
+        val archivedSha = try {
+            replayFingerprint(document, matchId)
+        } catch (failure: Exception) {
+            check(name, false, "${failure::class.simpleName}: ${failure.message}")
+            return
+        }
+        check(name, archivedSha == expected, "archived $archivedSha; expected $expected")
+    }
+
+    /**
+     * 讀出一場已封存的牌譜。讀不到或解不開時以 [name] 記為失敗並寫明原因。
+     *
+     * @param name 失敗時記下的檢查名稱。
+     * @param matchId 這一場的識別碼。
+     * @return 牌譜文件；讀不到時為 null。
+     */
+    private suspend fun AutotestServerContext.readReplay(name: String, matchId: Uuid): JsonObject? {
         val writer = world().historyWriter
-        val sessionId = writer.currentSessionId ?: return run { check(name, false, "no history session") }
+        val sessionId = writer.currentSessionId ?: return null.also { check(name, false, "no history session") }
         var read: HistoryManagementResult<HistoryReplayDocumentRead>? = null
         // 另一項歷史管理工作進行中時回傳忙碌，在同步時限內重試。
         waitUntil(SYNC_TIMEOUT) {
-            read = writer.replayDocument(game.matchId, REPLAY_MAXIMUM_BYTES, sessionId)
+            read = writer.replayDocument(matchId, REPLAY_MAXIMUM_BYTES, sessionId)
             read !is HistoryManagementResult.Busy
         }
-        val document = when (val result = read) {
+        return when (val result = read) {
             is HistoryManagementResult.Success -> when (val value = result.value) {
                 is HistoryReplayDocumentRead.Found -> value.document
-                else -> return run { check(name, false, "read $value after the archive receipt") }
+                else -> null.also { check(name, false, "read $value after the archive receipt") }
             }
-            else -> return run { check(name, false, "history management returned $result") }
+            else -> null.also { check(name, false, "history management returned $result") }
         }
+    }
+
+    /**
+     * 算出一份牌譜整理後的指紋，不寫出內容。
+     *
+     * @param document 牌譜文件。
+     * @param matchId 這場牌譜應屬的對局。
+     * @return SHA-256 指紋。
+     */
+    private fun replayFingerprint(document: JsonObject, matchId: Uuid): String = AutotestReplayNormalizer.write(document, matchId, DiscardingAppendable, NORMALIZED_REPLAY_MAXIMUM_CHARS).sha256
+
+    /**
+     * 讀出一場已封存的牌譜，整理後寫進報告資料夾，並把指紋加進這一步的報告。讀不到、解不開或寫不出時記為失敗並寫明原因，
+     * 不留下寫到一半的檔案。sprint 試驗會改變牌局，跨目標比對沒有意義，不記錄。
+     *
+     * @param table 牌桌。
+     * @param matchId 這一場的識別碼。
+     * @param matchIndex 這張牌桌的第幾場對局，從 0 起算。
+     * @return 記下的指紋；沒有記下時為 null。
+     */
+    private suspend fun AutotestServerContext.recordReplay(table: AutotestServerTable, matchId: Uuid, matchIndex: Int): AutotestReplayFingerprint? {
+        if (sprintTrial) return null
+        val name = "The ${table.rule} replay fingerprint is recorded"
+        val document = readReplay(name, matchId) ?: return null
         val file = "$REPLAY_FOLDER/${table.rule.replace(':', '-').replace('/', '-')}-$matchIndex.json"
         val path = outputDirectory.resolve(file)
         // 寫到一半失敗、或寫完後還沒登錄指紋就被取消時，不留下沒有登錄的檔案。
         var registered = false
-        try {
+        return try {
             val recorded = withContext(Dispatchers.IO) {
                 Files.createDirectories(path.parent)
-                val written = Files.newBufferedWriter(path).use { out -> AutotestReplayNormalizer.write(document, game.matchId, out, NORMALIZED_REPLAY_MAXIMUM_CHARS) }
+                val written = Files.newBufferedWriter(path).use { out -> AutotestReplayNormalizer.write(document, matchId, out, NORMALIZED_REPLAY_MAXIMUM_CHARS) }
                 AutotestReplayFingerprint(
                     rule = table.rule,
                     matchIndex = matchIndex,
@@ -1328,10 +1422,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
             replays += recorded
             registered = true
             check(name, true, "${recorded.transactionCount} transactions, sha256 ${recorded.sha256}")
+            recorded
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             check(name, false, "${failure::class.simpleName}: ${failure.message}")
+            null
         } finally {
             // 刪不掉時只記錄，不取代原本的失敗或取消。
             if (!registered) runCatching { Files.deleteIfExists(path) }.onFailure { logger.warn("Could not delete the unregistered replay file {}", path, it) }
@@ -1339,13 +1435,21 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 等場次的牌譜封存回執出現，量測中時記下看到的時刻。
+     * 等一場對局封存進牌譜，記為一項檢查。不會再封存的結果（例如已被清理或有遺失的事件）立即記為失敗並寫明原因。
      *
-     * @param matchId 場次。
-     * @return 在時限內看到回執時為 `true`。
+     * @param name 檢查名稱。
+     * @param matchId 這一場的識別碼。
+     * @return 已封存時為 true。
      */
-    private suspend fun AutotestServerContext.waitForArchive(matchId: Uuid): Boolean = waitUntil(SYNC_TIMEOUT) { AutotestServerTable.isArchived(world(), matchId) }.also { archived ->
-        if (archived) profiler.mark(matchId, AutotestMatchProfiler.ARCHIVE_OBSERVED_UPPER_BOUND)
+    private suspend fun AutotestServerContext.checkArchived(name: String, matchId: Uuid): Boolean {
+        val sessionId = world().historyWriter.currentSessionId ?: return check(name, false, "no history session")
+        var outcome: AutotestArchiveOutcome = AutotestArchiveOutcome.Pending
+        waitUntil(SYNC_TIMEOUT) {
+            outcome = AutotestServerTable.archiveOutcome(world(), matchId, sessionId)
+            outcome != AutotestArchiveOutcome.Pending
+        }
+        if (outcome == AutotestArchiveOutcome.Archived) profiler.mark(matchId, AutotestMatchProfiler.ARCHIVE_OBSERVED_UPPER_BOUND)
+        return check(name, outcome == AutotestArchiveOutcome.Archived, outcome.toString())
     }
 
     /**
@@ -1383,6 +1487,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         context.check("The autotest requested the server stop", elapsed != null)
         elapsed?.let { context.timings += AutotestTiming(name = "server stop", values = mapOf("elapsedMillis" to it.inWholeMilliseconds)) }
         with(shutdownOrder) { context.verify() }
+        if (phase == PHASE_START) context.recordStopFlush()
         sprintAtShutdown?.let { (stopped, timing) ->
             context.timings += timing
             context.check("The /tick sprint left running by a cancelled first match is stopped at shutdown", stopped != AutotestSprint.StopResult.STOP_FAILED, "$stopped")
@@ -1436,6 +1541,23 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private fun readRecord(): AutotestServerRestartRecord? = readRecord(outputDirectory)
 
     /**
+     * 讀第一段通過關服寫入檢查時留下的那一場識別碼與應得牌譜的指紋。
+     *
+     * @param folder 本輪報告的資料夾。
+     * @return 對局識別碼與指紋；第一段沒有留下或內容不完整時為 null，第二段的檢查因此記為失敗。
+     */
+    private fun readStopFlush(folder: Path): Pair<Uuid, String>? {
+        val lines = folder.resolve(STOP_FLUSH_FILE).takeIf(Files::exists)?.let(Files::readAllLines) ?: return null
+        val matchId = lines.getOrNull(0)?.let(Uuid::parseOrNull)
+        val sha256 = lines.getOrNull(1)?.takeIf { it.matches(SHA256_PATTERN) }
+        if (lines.size != 2 || matchId == null || sha256 == null) {
+            logger.error("The stop flush checkpoint {} is not valid", folder.resolve(STOP_FLUSH_FILE))
+            return null
+        }
+        return matchId to sha256
+    }
+
+    /**
      * 讀報告資料夾中第一段記下的狀態。
      *
      * @param folder 報告所在的資料夾。
@@ -1443,6 +1565,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private fun readRecord(folder: Path): AutotestServerRestartRecord? = folder.resolve(RESTART_JSON).takeIf(Files::exists)
         ?.let { JSON.decodeFromString(AutotestServerRestartRecord.serializer(), Files.readString(it)) }
+
+    /** 只算指紋、不保留內容的輸出。 */
+    private object DiscardingAppendable : Appendable {
+        override fun append(csq: CharSequence?): Appendable = this
+
+        override fun append(csq: CharSequence?, start: Int, end: Int): Appendable = this
+
+        override fun append(c: Char): Appendable = this
+    }
 
     /** 伺服器自動測試的階段與系統屬性。 */
     companion object {
@@ -1469,6 +1600,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 第一段。 */
         private const val PHASE_START = "start"
+
+        /** 第一場的最後一筆交易留到關服才寫入的牌桌規則：三人麻將最快打完，其他牌桌的封存不受影響。 */
+        private val STOP_FLUSH_RULE = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER
 
         /** 第二段。 */
         private const val PHASE_RESUME = "resume"
@@ -1499,6 +1633,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 第一段記下狀態的檔名。 */
         private const val RESTART_JSON = "restart.json"
+
+        /** 應得牌譜指紋的格式：64 個小寫十六進位字元。 */
+        private val SHA256_PATTERN = Regex("[0-9a-f]{64}")
+
+        /** 第一段通過關服寫入檢查時，記下那一場識別碼與應得牌譜指紋的檔案，各佔一行。 */
+        private const val STOP_FLUSH_FILE = "stop-flush.txt"
 
         /** 報告中提醒執行者測試代為同意了 Minecraft EULA。 */
         private const val EULA_NOTE = "This test accepted the Minecraft EULA (https://aka.ms/MinecraftEULA) on behalf of whoever ran it, " +

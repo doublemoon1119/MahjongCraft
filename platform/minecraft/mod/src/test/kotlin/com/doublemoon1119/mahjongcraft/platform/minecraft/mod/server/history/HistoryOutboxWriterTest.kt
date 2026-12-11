@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -1496,6 +1497,57 @@ class HistoryOutboxWriterTest {
             assertNull(writer.status().lastError)
         } finally {
             release.countDown()
+            writer.detach()
+        }
+    }
+
+    /**
+     * 寫入觀察留下的事件：背景寫入只寫其他事件，留下的事件留在待寫佇列；detach 的最後寫入照常寫入它，並回報提交的那一批。
+     */
+    @OptIn(MahjongCraftInternalApi::class)
+    @Test
+    fun `events held from background writes are written by the last write`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val writer = writer(store)
+        val first = event()
+        val held = first.copy(sequence = 2L, transactionFirstSequence = 2L)
+        val firstSeen = AtomicBoolean()
+        val firstAcknowledged = CompletableDeferred<Unit>()
+        val committed = CopyOnWriteArrayList<HistoryOutboxEvent>()
+        writer.writeProbe = object : HistoryWriteProbe {
+            override fun heldFromBackgroundWrite(candidates: List<HistoryOutboxEvent>): Set<HistoryOutboxEvent> {
+                // 看過第一筆之後，待寫事件不再有它表示它已寫入並確認；留下的事件是否還在由下面的檢查決定。
+                if (first in candidates) {
+                    firstSeen.set(true)
+                } else if (firstSeen.get()) {
+                    firstAcknowledged.complete(Unit)
+                }
+                return setOf(held)
+            }
+
+            override fun onFinalWriteCommitted(events: List<HistoryOutboxEvent>) {
+                committed += events
+            }
+        }
+        val path = createTempDirectory("history-probe-hold-").resolve("history.sqlite")
+        try {
+            assertTrue(writer.attach(path))
+            store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(first.matchId to 3L), pendingEvents = listOf(first, held))))
+            firstAcknowledged.await()
+            assertEquals(listOf(held), store.snapshot().historyRecordingState.pendingEvents)
+            assertTrue(committed.isEmpty(), "the background write reported a final write")
+
+            assertTrue(writer.detach())
+
+            assertEquals(listOf(held), committed.toList())
+            assertTrue(store.snapshot().historyRecordingState.pendingEvents.isEmpty())
+            val written = SqliteHistoryDatabase.open(path)
+            try {
+                assertEquals(listOf(1L, 2L), written.readPending(first.matchId.toString()).map { it.sequence })
+            } finally {
+                written.close()
+            }
+        } finally {
             writer.detach()
         }
     }

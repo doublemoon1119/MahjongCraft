@@ -52,6 +52,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Path
 import java.sql.SQLException
@@ -267,6 +268,20 @@ class HistoryOutboxWriter(
         connected = false
         (database === opened).also { owned -> if (owned) database = null }
     } ?: false
+
+    /**
+     * 把一場完整的事件編碼成與封存相同的 Replay 文件，不讀寫資料庫。開發工具用來從自己看到的事件算出應得的牌譜。
+     *
+     * @param events 同一場對局依序號排列的完整事件。
+     * @return 封存這些事件時寫入的 Replay 文件。
+     */
+    @MahjongCraftInternalApi
+    fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject = archiveService.encodeReplay(events)
+
+    /** 開發工具的寫入觀察，見 [HistoryWriteProbe]。正式環境為 null。須在接上 session 之前設定。 */
+    @MahjongCraftInternalApi
+    @Volatile
+    var writeProbe: HistoryWriteProbe? = null
 
     /**
      * 測試用的停點，正式環境不做任何事。背景寫入失敗後、發布之前，在背景工作的執行緒上同步呼叫，帶入失敗與背景工作。
@@ -1076,7 +1091,7 @@ class HistoryOutboxWriter(
                         val wrote = flushOneBatch(opened, sessionId)
                         if (wrote) {
                             val snapshot = store.snapshot()
-                            if (snapshot.historyRecordingState.pendingEvents.isEmpty()) {
+                            if (backgroundWritable(snapshot.historyRecordingState.pendingEvents).isEmpty()) {
                                 measured(HistoryWriterStage.ARCHIVE) {
                                     knownGaps = archiveService.reconcile(opened, snapshot.historyRecordingState)
                                     if (archiveService.archiveReady(opened, snapshot, scanAllPending = false) > 0) maintain(opened, policy, sessionId)
@@ -1409,10 +1424,23 @@ class HistoryOutboxWriter(
     }
 
     /**
+     * 背景寫入這一次可以寫的待寫事件：去掉 [writeProbe] 留下的事件。沒有設定時就是全部。
+     *
+     * @param pending 待寫事件，依佇列順序。
+     * @return 背景寫入可以寫的事件，依佇列順序。
+     */
+    @OptIn(MahjongCraftInternalApi::class)
+    private fun backgroundWritable(pending: List<HistoryOutboxEvent>): List<HistoryOutboxEvent> {
+        val probe = writeProbe ?: return pending
+        return pending - probe.heldFromBackgroundWrite(pending)
+    }
+
+    /**
      * 對一份不可變快照提交最多一批，確認時只移除該批的穩定鍵。
      *
      * - 權威紀錄狀態自上次同步後有變更時先同步診斷。有可嘗試提交的待寫事件時才讀取清理墓碑與已有 Replay 的場次。
      * - 已有 Replay 的場次以資料庫為準：存檔中的事件不寫入，直接確認移除。
+     * - 背景寫入不寫 [writeProbe] 留下的事件；最後寫入照常寫入，提交後通知 [writeProbe]。
      *
      * @param activeDatabase 目前 session 的固定資料庫。
      * @param sessionId 發出寫入的 session。確認只在發出的一方仍擁有修改權時生效，見 [owns]；已提交但沒有確認的事件留在待寫佇列，
@@ -1421,13 +1449,15 @@ class HistoryOutboxWriter(
      * @return 提交了一批事件或移除了已有 Replay 場次的事件，而且發出的一方仍擁有修改權時為 `true`；
      *   沒有可處理的事件或已失去修改權時為 `false`，呼叫端不再繼續寫入。
      */
+    @OptIn(MahjongCraftInternalApi::class)
     private suspend fun flushOneBatch(activeDatabase: SqliteHistoryDatabase, sessionId: Uuid, finalWrite: Boolean = false): Boolean {
         if (!owns(sessionId, finalWrite)) return false
         if (store.snapshot().historyRecordingState != synchronizedRecording) {
             measured(HistoryWriterStage.DECISION_SYNC) { synchronizeRecordingDecisions(activeDatabase, sessionId, finalWrite) }
         }
-        val candidates = store.snapshot().historyRecordingState.pendingEvents
+        val pending = store.snapshot().historyRecordingState.pendingEvents
             .filterNot { it.matchId.toString() in archiveService.blockedMatchIds }
+        val candidates = if (finalWrite) pending else backgroundWritable(pending)
         if (candidates.isEmpty()) return false
         val (pruned, archived) = measured(HistoryWriterStage.TOMBSTONES) {
             activeDatabase.readTombstones() to activeDatabase.readReplayIds(candidates.mapTo(mutableSetOf()) { it.matchId.toString() })
@@ -1441,6 +1471,7 @@ class HistoryOutboxWriter(
         if (batch.isEmpty()) return superseded.isNotEmpty() && owns(sessionId, finalWrite)
         val records = measured(HistoryWriterStage.ENCODE) { batch.map { event -> mapper.encodePendingRecord(event) } }
         measured(HistoryWriterStage.BATCH_WRITE) { activeDatabase.appendPendingBatch(records) }
+        if (finalWrite) writeProbe?.onFinalWriteCommitted(batch)
         beforeEventAcknowledgement(sessionId)
         store.acknowledgeHistoryEvents(batch.map { it.matchId to it.sequence }.toSet()) { owns(sessionId, finalWrite) }
         observer?.onEventsWritten(batch.size)

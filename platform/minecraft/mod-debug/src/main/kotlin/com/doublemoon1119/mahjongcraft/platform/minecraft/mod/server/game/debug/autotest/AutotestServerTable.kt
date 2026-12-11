@@ -150,17 +150,39 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         }
 
         /**
-         * 這一場是否已經封存進牌譜。
+         * 查一次這一場是否已封存進牌譜。
+         *
+         * - 先讀權威紀錄狀態，再查收據：收據沒有 Replay 時，依先前讀到的狀態判斷是否還會封存。
+         * - 牌譜 session 換掉或結束時算失敗：同一次等待只認開始時的 session。
+         * - 已被清理、資料庫或權威紀錄狀態記下遺失的事件、停止記錄或沒有完成的終點、場次已結束（沒有待寫事件與記錄狀態）卻沒有 Replay，或牌譜管理回報其他錯誤時算失敗。
          *
          * @param world 所屬存檔的伺服器端服務。
          * @param matchId 這一場的識別碼。
-         * @return 已經封存時為 true。
+         * @param sessionId 等待開始時的牌譜 session。
+         * @return 這一次查詢的結果。
          */
-        suspend fun isArchived(world: WorldEntryServices, matchId: Uuid): Boolean {
+        suspend fun archiveOutcome(world: WorldEntryServices, matchId: Uuid, sessionId: Uuid): AutotestArchiveOutcome {
             val writer = world.historyWriter
-            val sessionId = writer.currentSessionId ?: return false
-            val receipt = writer.generationReceipt(setOf(matchId), sessionId) as? HistoryManagementResult.Success ?: return false
-            return matchId.toString() in receipt.value.replayBytes
+            if (writer.currentSessionId != sessionId) return AutotestArchiveOutcome.Failed("the history session changed")
+            val recording = world.authoritativeStore.state.value.historyRecordingState
+            val id = matchId.toString()
+            return when (val result = writer.generationReceipt(setOf(matchId), sessionId)) {
+                is HistoryManagementResult.Busy -> AutotestArchiveOutcome.Pending
+                is HistoryManagementResult.Success -> when {
+                    id in result.value.pruned -> AutotestArchiveOutcome.Failed("the match was pruned")
+                    id in result.value.replayBytes -> AutotestArchiveOutcome.Archived
+                    id in result.value.unarchivable -> AutotestArchiveOutcome.Failed("the history database records a gap, a recording stop or an incomplete end")
+                    matchId in recording.firstMissingSequenceByMatchId ->
+                        AutotestArchiveOutcome.Failed("the recording misses sequence ${recording.firstMissingSequenceByMatchId[matchId]}")
+                    recording.terminalByMatchId[matchId]?.completed == false -> AutotestArchiveOutcome.Failed("the recording did not complete")
+                    matchId !in recording.terminalByMatchId &&
+                        matchId !in recording.nextSequenceByMatchId &&
+                        matchId !in recording.decisionsByMatchId &&
+                        recording.pendingEvents.none { it.matchId == matchId } -> AutotestArchiveOutcome.Failed("the recording settled without a replay")
+                    else -> AutotestArchiveOutcome.Pending
+                }
+                else -> AutotestArchiveOutcome.Failed("history management returned $result")
+            }
         }
 
         /**
