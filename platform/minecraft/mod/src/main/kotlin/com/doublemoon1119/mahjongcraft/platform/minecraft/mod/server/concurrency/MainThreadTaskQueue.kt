@@ -11,14 +11,20 @@ import kotlin.time.TimeSource
  *
  * 平常由伺服器任務佇列觸發 [drain]，執行時機與直接排入伺服器任務佇列相同。關服時 Minecraft 不再執行最近排入的
  * 伺服器任務，關服流程改在主執行緒呼叫 [drainUntil] 直接處理這裡的工作，讓在途協程能繼續並釋放持有的鎖。
+ *
+ * @property timeSource 計算 [drainUntil] 時限的時間來源。
  */
-class MainThreadTaskQueue : MainThreadDrain {
+class MainThreadTaskQueue(private val timeSource: TimeSource = TimeSource.Monotonic) : MainThreadDrain {
     /** 尚未執行的工作，依排入順序執行。 */
     private val tasks = ConcurrentLinkedQueue<Runnable>()
 
     /** 正在 [drainUntil] 中等待工作的執行緒。有新工作時喚醒它。 */
     @Volatile
     private var drainingThread: Thread? = null
+
+    /** 是否有執行緒正在 [drainUntil] 中；之後排入的工作會喚醒它。 */
+    internal val hasDrainingThread: Boolean
+        get() = drainingThread != null
 
     /**
      * 排入一項工作，並喚醒正在 [drainUntil] 中等待的執行緒。
@@ -47,7 +53,7 @@ class MainThreadTaskQueue : MainThreadDrain {
     }
 
     override fun drainUntil(isDone: () -> Boolean, timeout: Duration): Boolean {
-        val deadline = TimeSource.Monotonic.markNow() + timeout
+        val deadline = timeSource.markNow() + timeout
         drainingThread = Thread.currentThread()
         try {
             while (true) {
@@ -64,7 +70,7 @@ class MainThreadTaskQueue : MainThreadDrain {
 
     /** [MAX_IDLE_WAIT] 所在的伴生物件。 */
     private companion object {
-        /** 沒有工作時單次等待的上限。完成條件可能在沒有新工作時改變，需要定期重新檢查。 */
+        /** 沒有工作時單次等待的上限。完成條件與時限可能在沒有新工作時改變，需要定期重新檢查。 */
         val MAX_IDLE_WAIT: Duration = 10.milliseconds
     }
 }

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -17,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 /** 驗證歷史查詢依範圍選擇資料來源，且壓力測試資料只在開發環境開放。 */
 class HistoryDataSourceTest {
@@ -65,6 +67,8 @@ class HistoryDataSourceTest {
                 presentationNotes = ReplayPresentationNotes.NONE,
                 configState = MinecraftServerConfigState(MinecraftServerConfig()),
                 retentionCoordinator = HistoryRetentionCoordinator(),
+                shutdownFlushTimeout = Duration.INFINITE,
+                timeSource = ManualTimeSource(),
             ),
             store = store,
         )

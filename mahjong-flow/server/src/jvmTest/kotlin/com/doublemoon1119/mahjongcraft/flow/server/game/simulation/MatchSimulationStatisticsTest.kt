@@ -14,7 +14,6 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.TimeSource
 
 /**
@@ -47,7 +46,7 @@ import kotlin.time.TimeSource
 class MatchSimulationStatisticsTest {
     /** 依環境變數執行指定場數並輸出統計。 */
     @Test
-    fun `simulate matches configured by environment variables`() = runTest(timeout = 24.hours) {
+    fun `simulate matches configured by environment variables`() = runTest {
         val matches = System.getenv(MATCHES_VARIABLE)?.toIntOrNull() ?: return@runTest
         val lineup = System.getenv(LINEUP_VARIABLE)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: DEFAULT_LINEUP
         val gameLength = when (System.getenv(GAME_LENGTH_VARIABLE)?.lowercase()) {

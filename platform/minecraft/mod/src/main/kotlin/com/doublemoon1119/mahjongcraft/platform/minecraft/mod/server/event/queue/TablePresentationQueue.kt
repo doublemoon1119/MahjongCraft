@@ -45,12 +45,16 @@ import kotlin.time.TimeSource
  * @property sessionState 處置與致命錯誤時清理的呈現狀態。
  * @property fenceWait 處置等待效果鎖的上限。
  * @property fatalSettleTimeout 致命錯誤後等待結算清空再退休的上限，以世界 tick 計算。
+ * @property timeSource 計算 [fenceWait] 剩餘時間的時間來源。
+ * @property effectLockWait 處置者在剩餘時間內等待效果鎖的方式。
  */
 open class TablePresentationQueue<W : PresentationServerThread>(
     private val tickScheduler: PresentationTickScheduler,
     private val sessionState: TablePresentationSessionState<W>,
     private val fenceWait: Duration = FENCE_WAIT,
     private val fatalSettleTimeout: Duration = FATAL_SETTLE_TIMEOUT,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val effectLockWait: PresentationEffectLockWait = PresentationEffectLockWait.Native,
 ) : PresentationAdmissionHistory {
     /** 記錄拒絕、失敗與處置。 */
     private val logger = mahjongCraftLogger(TablePresentationQueue::class)
@@ -67,6 +71,14 @@ open class TablePresentationQueue<W : PresentationServerThread>(
 
     /** 曾經開始 session 時為 true。開始的 session 在關閉與處置之後仍保留。 */
     override fun hasOpened(): Boolean = current != null
+
+    /**
+     * [thread] 是否正在目前 session 的效果鎖前排隊。只是當下的估計，用於診斷與測試確認處置者已在鎖前等待。
+     *
+     * @param thread 要確認的執行緒。
+     * @return 正在排隊時為 true；沒有 session 時為 false。
+     */
+    internal fun isQueuedForEffectLock(thread: Thread): Boolean = current?.effectLock?.hasQueuedThread(thread) ?: false
 
     /**
      * 開始這個佇列唯一的 session，擷取伺服器。
@@ -864,6 +876,8 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     /**
      * 處置者有界地取得效果鎖。無法獨佔時放棄並回傳 false。開始前先標記處置者已到，伺服器執行緒之後不再等待效果鎖。
      *
+     * 以 [effectLockWait] 等到 [fenceWait] 的剩餘時間為止。等待被中斷時記下中斷，依 [timeSource] 重新計算剩餘時間再等。
+     *
      * @param session 所屬 session。
      * @param errors 收集放棄時 [Error] 的清單。
      * @return 取得效果鎖時為 true。
@@ -875,12 +889,12 @@ open class TablePresentationQueue<W : PresentationServerThread>(
             return false
         }
         var interrupted = false
-        val deadline = TimeSource.Monotonic.markNow() + fenceWait
+        val deadline = timeSource.markNow() + fenceWait
         try {
             while (true) {
-                val remaining = -deadline.elapsedNow()
+                val remaining = (-deadline.elapsedNow()).coerceAtLeast(Duration.ZERO)
                 try {
-                    if (session.effectLock.tryLock(remaining.coerceAtLeast(Duration.ZERO).inWholeNanoseconds, TimeUnit.NANOSECONDS)) return true
+                    if (effectLockWait.tryLock(session.effectLock, remaining)) return true
                     abandon(session, "presentation work did not finish within $fenceWait", errors)
                     return false
                 } catch (_: InterruptedException) {

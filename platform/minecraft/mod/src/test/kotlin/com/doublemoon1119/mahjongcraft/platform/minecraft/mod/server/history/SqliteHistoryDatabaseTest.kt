@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import java.nio.file.Files
@@ -431,43 +431,67 @@ class SqliteHistoryDatabaseTest {
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)
         val leased = SqliteHistoryDatabase::class.java.getDeclaredMethod("leasedTransaction", Function1::class.java).apply { isAccessible = true }
-        val operation = Executors.newSingleThreadExecutor().submit {
-            leased.invoke(database, { _: Any? ->
+        val executor = Executors.newSingleThreadExecutor()
+        val operation = executor.submit {
+            try {
+                leased.invoke(database, { _: Any? ->
+                    entered.countDown()
+                    proceed.await()
+                })
+            } finally {
+                // 操作在進入之前失敗時也放行測試，失敗由 operation 回報。
                 entered.countDown()
-                proceed.await()
-            })
+            }
         }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
+            database.close()
 
-        database.close()
-
-        assertNotNull(TransactionManager.managerFor(exposedDatabase(database)), "the registration was removed during a transaction")
-        assertFailsWith<IllegalStateException> { database.readTerminalIds() }
-        proceed.countDown()
-        operation.get(5, TimeUnit.SECONDS)
+            assertNotNull(TransactionManager.managerFor(exposedDatabase(database)), "the registration was removed during a transaction")
+            assertFailsWith<IllegalStateException> { database.readTerminalIds() }
+        } finally {
+            proceed.countDown()
+            executor.shutdown()
+            executor.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
+        }
+        operation.get()
         assertFailsWith<IllegalStateException> { TransactionManager.managerFor(exposedDatabase(database)) }
     }
 
-    /** 關閉完成的訊號在仍有操作使用資料庫時不會完成；最後一個使用者歸還、解除登記成功後才完成。 */
+    /**
+     * 關閉完成的訊號在仍有操作使用資料庫時不會完成；最後一個使用者歸還、解除登記成功後才完成。
+     *
+     * 等待的時限以虛擬時間計算；操作在測試放行前不會結束，所以第一次等待一定逾時。
+     */
     @Test
-    fun `the closed signal waits for the last user`() = runBlocking {
+    fun `the closed signal waits for the last user`() = runTest {
         val database = SqliteHistoryDatabase.open(createTempDirectory("mahjongcraft-history-closed-").resolve("history.sqlite"))
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)
         val leased = SqliteHistoryDatabase::class.java.getDeclaredMethod("leasedTransaction", Function1::class.java).apply { isAccessible = true }
-        val operation = Executors.newSingleThreadExecutor().submit {
-            leased.invoke(database, { _: Any? ->
+        val executor = Executors.newSingleThreadExecutor()
+        val operation = executor.submit {
+            try {
+                leased.invoke(database, { _: Any? ->
+                    entered.countDown()
+                    proceed.await()
+                })
+            } finally {
+                // 操作在進入之前失敗時也放行測試，失敗由 operation 回報。
                 entered.countDown()
-                proceed.await()
-            })
+            }
         }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
+            database.close()
 
-        database.close()
-
-        assertFalse(database.awaitClosed(100.milliseconds), "the closed signal completed while an operation was still running")
-        proceed.countDown()
-        operation.get(5, TimeUnit.SECONDS)
+            assertFalse(database.awaitClosed(100.milliseconds), "the closed signal completed while an operation was still running")
+        } finally {
+            proceed.countDown()
+            executor.shutdown()
+            executor.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
+        }
+        operation.get()
         assertTrue(database.awaitClosed(5.seconds))
     }
 }

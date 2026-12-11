@@ -77,6 +77,9 @@ import kotlin.uuid.Uuid
  * @property retentionCoordinator 將清理與有效政策更新排序的協調邊界。
  * @property observer 接收背景工作各環節耗時與寫入事件數。null 時不量測。
  * @param characterAppearance 從同場保存快照讀取角色描述。未提供的平台沒有角色外觀資料。
+ * @property shutdownFlushTimeout [detach] 最後寫入的上限。
+ * @property clock 紀錄結束時間與清理判斷使用的時鐘。
+ * @property timeSource 判斷維護與儲存統計是否到期、量測各環節耗時使用的時間來源。
  */
 class HistoryOutboxWriter(
     private val store: AuthoritativeStateStore,
@@ -89,6 +92,9 @@ class HistoryOutboxWriter(
     private val retentionCoordinator: HistoryRetentionCoordinator,
     private val observer: HistoryWriterObserver? = null,
     characterAppearance: (Uuid, Uuid) -> AiCharacterSnapshot? = { _, _ -> null },
+    private val shutdownFlushTimeout: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT,
+    private val clock: Clock = Clock.System,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /** 記錄歷史寫入與對帳錯誤的 logger。 */
     private val logger = mahjongCraftLogger(HistoryOutboxWriter::class)
@@ -103,13 +109,13 @@ class HistoryOutboxWriter(
     private val archiveService = HistoryArchiveService(mapper, registries, moduleRegistry, locations, presentationNotes, characterAppearance)
 
     /** 共用唯讀 preview 與清理政策的 I/O 維護服務。 */
-    private val retentionService = HistoryRetentionService(store)
+    private val retentionService = HistoryRetentionService(store, clock = clock)
 
     /** 清理後磁碟用量是否在上限內。每個存檔 session 只在暫停或恢復記錄時記錄 log。 */
     private val diskLimitTracker = HistoryDiskLimitTracker()
 
     /** 與啟動 log 及管理指令共用的統計組合邊界。 */
-    private val storageQueryService = HistoryStorageQueryService(store)
+    private val storageQueryService = HistoryStorageQueryService(store, clock = clock)
 
     /** 限制同時只存在一項管理工作，不累積無上限等待佇列。 */
     private val managementMutex = Mutex()
@@ -143,7 +149,7 @@ class HistoryOutboxWriter(
     private var attemptedStoragePolicy: HistoryRetentionPolicy? = null
 
     /** 最近一次統計嘗試的單調時刻。 */
-    private var storageRefreshMark = TimeSource.Monotonic.markNow()
+    private var storageRefreshMark = timeSource.markNow()
 
     /** 每 session 最多一次成功的啟動用量摘要。 */
     private var startupStorageLogged = false
@@ -906,7 +912,7 @@ class HistoryOutboxWriter(
             if (!owns(sessionId, finalWrite = false)) return@withPolicy
             val transfers = store.snapshot().historyRecordingState.transfersByMatchId
             transfers.forEach { (id, transfer) ->
-                store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(sessionId, finalWrite = false) }
+                store.finishHistoryTransfer(id, HistoryRecordingTerminal(clock.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(sessionId, finalWrite = false) }
             }
         }
         publishForSession(sessionId) {
@@ -1040,7 +1046,7 @@ class HistoryOutboxWriter(
         }
         val job = CoroutineScope(SupervisorJob() + dispatchers.io).launch(start = CoroutineStart.LAZY) {
             var retryDelay = INITIAL_RETRY_DELAY
-            var maintenanceMark = TimeSource.Monotonic.markNow()
+            var maintenanceMark = timeSource.markNow()
             var lastPolicy: HistoryRetentionPolicy? = null
             while (currentSessionId == sessionId) {
                 try {
@@ -1058,7 +1064,7 @@ class HistoryOutboxWriter(
                                 maintain(opened, policy, sessionId)
                             }
                             lastPolicy = policy
-                            maintenanceMark = TimeSource.Monotonic.markNow()
+                            maintenanceMark = timeSource.markNow()
                         }
                         val refreshDue = publishForSession(sessionId) {
                             attemptedStoragePolicy != policy || storageRefreshMark.elapsedNow() >= STORAGE_REFRESH_INTERVAL
@@ -1181,11 +1187,11 @@ class HistoryOutboxWriter(
                 if (!owns(detachingId, finalWrite = true)) return@withPolicy
                 val transfers = store.snapshot().historyRecordingState.transfersByMatchId
                 transfers.forEach { (id, transfer) ->
-                    store.finishHistoryTransfer(id, HistoryRecordingTerminal(Clock.System.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(detachingId, finalWrite = true) }
+                    store.finishHistoryTransfer(id, HistoryRecordingTerminal(clock.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(detachingId, finalWrite = true) }
                 }
             }
             val activeDatabase = synchronized(publication) { database.takeIf { detachingSessionId == detachingId } } ?: return@withLock true
-            val flushed = withTimeoutOrNull(SHUTDOWN_FLUSH_TIMEOUT) {
+            val flushed = withTimeoutOrNull(shutdownFlushTimeout) {
                 withContext(dispatchers.io) {
                     try {
                         retentionCoordinator.withPolicy { policy ->
@@ -1350,7 +1356,7 @@ class HistoryOutboxWriter(
         val firstForSession = publishForSession(sessionId) {
             cachedStorageSnapshot = snapshot
             attemptedStoragePolicy = policy
-            storageRefreshMark = TimeSource.Monotonic.markNow()
+            storageRefreshMark = timeSource.markNow()
             (!startupStorageLogged).also { startupStorageLogged = true }
         } ?: return snapshot
         if (firstForSession) {
@@ -1376,7 +1382,7 @@ class HistoryOutboxWriter(
     private fun clearStatistics() {
         cachedStorageSnapshot = null
         attemptedStoragePolicy = null
-        storageRefreshMark = TimeSource.Monotonic.markNow()
+        storageRefreshMark = timeSource.markNow()
         startupStorageLogged = false
     }
 
@@ -1395,7 +1401,7 @@ class HistoryOutboxWriter(
         } catch (error: Exception) {
             publishForSession(sessionId) {
                 attemptedStoragePolicy = policy
-                storageRefreshMark = TimeSource.Monotonic.markNow()
+                storageRefreshMark = timeSource.markNow()
                 lastError = error.message ?: error::class.simpleName
             } ?: return
             logger.error("History storage statistics could not be refreshed", error)
@@ -1450,7 +1456,7 @@ class HistoryOutboxWriter(
      */
     private inline fun <T> measured(stage: HistoryWriterStage, block: () -> T): T {
         val currentObserver = observer ?: return block()
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = timeSource.markNow()
         return block().also { currentObserver.onStage(stage, mark.elapsedNow()) }
     }
 
@@ -1555,9 +1561,6 @@ class HistoryOutboxWriter(
         /** 用量統計的最大背景更新頻率，不每次事件提交重建快照。 */
         val STORAGE_REFRESH_INTERVAL = 30.seconds
 
-        /** 正常關機時等待最後批次提交的時間上限。 */
-        val SHUTDOWN_FLUSH_TIMEOUT = 5.seconds
-
         /** 即使沒有新事件，也定期評估到期政策及可回收空間。 */
         val MAINTENANCE_INTERVAL = 1.minutes
     }
@@ -1565,6 +1568,9 @@ class HistoryOutboxWriter(
 
 /** 每次提交的最大待寫事件數量。 */
 const val HISTORY_WRITE_BATCH_SIZE = 64
+
+/** 正常關機時等待最後批次提交的時間上限。 */
+val HISTORY_SHUTDOWN_FLUSH_TIMEOUT = 5.seconds
 
 /** 背景寫入閒置時的輪詢間隔。 */
 val HISTORY_WRITER_IDLE_POLL_INTERVAL = 250.milliseconds

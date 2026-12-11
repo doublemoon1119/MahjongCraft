@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -21,6 +22,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 /** 驗證已完成的百場資料庫可在不重跑對局的情況下接受保留與容量政策。 */
 class HistoryGenerationRetentionStressTest {
@@ -106,7 +108,9 @@ class HistoryGenerationRetentionStressTest {
         maxMatches: Int? = null,
         maxDiskMiB: Long? = null,
     ): HistoryOutboxWriter {
+        // 複製來的資料庫保留原本的結束時間，不按天數清理，場數與容量的結果才不隨測試日期改變。
         val history = MinecraftHistoryConfig(
+            retention = Duration.ZERO,
             includeAiMatches = true,
             maxMatches = maxMatches ?: MinecraftHistoryConfig.DEFAULT_MAX_MATCHES,
             maxDiskMiB = maxDiskMiB ?: MinecraftHistoryConfig.DEFAULT_MAX_DISK_MIB,
@@ -121,6 +125,8 @@ class HistoryGenerationRetentionStressTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             configState = MinecraftServerConfigState(MinecraftServerConfig(history = history)),
             retentionCoordinator = HistoryRetentionCoordinator(),
+            shutdownFlushTimeout = Duration.INFINITE,
+            timeSource = ManualTimeSource(),
         )
     }
 

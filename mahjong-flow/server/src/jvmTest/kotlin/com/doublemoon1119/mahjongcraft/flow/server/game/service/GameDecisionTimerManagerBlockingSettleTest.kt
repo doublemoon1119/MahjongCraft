@@ -5,28 +5,36 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.runCurrentUntil
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /** [GameDecisionTimerManager.settleAll] 遇到同步卡住執行緒的場時，仍在時限後返回的測試。 */
 class GameDecisionTimerManagerBlockingSettleTest {
     /**
      * 一場在交易前同步卡住執行緒時，結算在時限與寬限之後返回，那一場列為未結算，其他場照常結算。
-     * 時限所在的調度器只有一條執行緒，卡住的場在另一組執行緒上，不讓時限無法接續。
+     *
+     * - 每一場的工作在測試建立的執行緒上執行，時限所在的呼叫端則在只由測試推進的調度器上。
+     * - 卡住的場進入交易前的回呼之後才推進時限與寬限；回傳結果時卡住的場仍未放行，所以結算沒有等它。
+     * - 另一場的工作在真實執行緒上完成，期間不推進時間，只反覆執行已經排入的工作直到結算返回。
+     * - 結束時放行卡住的場，關閉並等待執行各場工作的執行緒。
      */
     @Test
     fun `a venue that blocks its thread is left behind`(): Unit = runBlocking {
@@ -45,33 +53,52 @@ class GameDecisionTimerManagerBlockingSettleTest {
             repository.setGame(game)
             manager.reconcile(game.id)
         }
+        val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         var blocked: Uuid? = null
         repository.beforeWrite = {
             repository.beforeWrite = null
             blocked = manager.venueIds().first()
-            // 最晚在這之後自己放行；結算在這之前返回才表示時限照常接續。
-            release.await(RELEASE_AFTER.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+            entered.countDown()
+            release.await()
         }
+        val venuePool = Executors.newFixedThreadPool(VENUE_THREADS)
+        val scheduler = TestCoroutineScheduler()
+        val caller = CoroutineScope(StandardTestDispatcher(scheduler))
 
         try {
-            val started = TimeSource.Monotonic.markNow()
-            val unsettled = withContext(Dispatchers.Default.limitedParallelism(1)) {
-                manager.settleAll(perVenueTimeout = 200.milliseconds, cancellationGrace = 100.milliseconds, venueContext = Dispatchers.IO)
+            val settling = caller.async {
+                manager.settleAll(perVenueTimeout = VENUE_TIMEOUT, cancellationGrace = CANCELLATION_GRACE, venueContext = venuePool.asCoroutineDispatcher())
             }
+            scheduler.runCurrent()
+            entered.await()
+            scheduler.advanceTimeBy(VENUE_TIMEOUT)
+            scheduler.runCurrent()
+            scheduler.advanceTimeBy(CANCELLATION_GRACE)
+            scheduler.runCurrent()
+            scheduler.runCurrentUntil { settling.isCompleted }
 
-            assertTrue(started.elapsedNow() < RELEASE_AFTER, "The timeout resumed while the venue was blocked")
-            assertEquals(setOf(checkNotNull(blocked)), unsettled)
+            assertEquals(1L, release.count, "The blocked venue was released before settleAll returned")
+            assertEquals(setOf(checkNotNull(blocked)), settling.await())
             assertTrue(repository.getGame(games.single { it.id != blocked }.id)!!.interruptedBaseByPlayerId.isNotEmpty())
         } finally {
             release.countDown()
+            caller.cancel()
+            venuePool.shutdown()
+            venuePool.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
         }
     }
 
-    /** [a venue that blocks its thread is left behind] 的時間上限所在的伴生物件。 */
+    /** [a venue that blocks its thread is left behind] 使用的時限所在的伴生物件。 */
     private companion object {
-        /** 卡住的場最晚在這之後放行。 */
-        val RELEASE_AFTER = 3.seconds
+        /** 每一場的結算時限。 */
+        val VENUE_TIMEOUT = 200.milliseconds
+
+        /** 逾時取消後等待的寬限。 */
+        val CANCELLATION_GRACE = 100.milliseconds
+
+        /** 執行各場工作的執行緒數：卡住的場佔一條，另一場用另一條。 */
+        const val VENUE_THREADS = 2
     }
 
     /**

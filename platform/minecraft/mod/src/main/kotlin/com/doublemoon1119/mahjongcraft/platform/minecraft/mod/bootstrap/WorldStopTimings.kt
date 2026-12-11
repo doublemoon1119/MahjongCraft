@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -27,7 +27,7 @@ class WorldStopTimings(
     val applicationShutdown: Duration = AppCoroutineScope.DEFAULT_SHUTDOWN_TIMEOUT,
     val applicationCancellationGrace: Duration = AppCoroutineScope.DEFAULT_CANCELLATION_GRACE,
     val ordinaryGroup: Duration = ServerStopRunner.STOP_TIMEOUT,
-    val historyGroup: Duration = HistoryOutboxWriter.SHUTDOWN_FLUSH_TIMEOUT + HISTORY_DETACH_ALLOWANCE,
+    val historyGroup: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT + HISTORY_DETACH_ALLOWANCE,
     val presentationGroup: Duration = ServerStopRunner.STOP_TIMEOUT,
     val finalStep: Duration = ServerStopRunner.FINAL_STEP_TIMEOUT,
     val runnerCancellationGrace: Duration = ServerStopRunner.CANCELLATION_GRACE,

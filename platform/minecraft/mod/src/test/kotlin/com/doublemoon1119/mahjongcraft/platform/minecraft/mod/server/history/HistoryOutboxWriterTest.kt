@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -26,6 +27,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -33,14 +36,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -53,10 +56,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證背景 writer 在 SQLite 提交後才確認權威 outbox。 */
@@ -81,9 +84,7 @@ class HistoryOutboxWriterTest {
         val writer = writer(store, config)
         try {
             writer.attach(path)
-            withTimeout(5.seconds) {
-                while (store.snapshot().historyRecordingState.terminalByMatchId.isNotEmpty()) delay(10.milliseconds)
-            }
+            while (store.snapshot().historyRecordingState.terminalByMatchId.isNotEmpty()) delay(10.milliseconds)
             val recording = store.snapshot().historyRecordingState
             assertTrue(recording.pendingEvents.isEmpty())
             assertTrue(recording.nextSequenceByMatchId.isEmpty())
@@ -131,17 +132,19 @@ class HistoryOutboxWriterTest {
             ),
         )
         val path = createTempDirectory("history-active-tombstone-").resolve("history.sqlite")
-        val database = SqliteHistoryDatabase.open(path)
-        database.recordTerminals(listOf(HistoryTerminalRecord(game.matchId.toString(), game.id.toString(), 100L, false)))
-        database.pruneMatches(mapOf(game.matchId.toString() to "EXPIRED"), 101L)
-        val writer = writer(store)
+        withDatabase(path) { database ->
+            database.recordTerminals(listOf(HistoryTerminalRecord(game.matchId.toString(), game.id.toString(), 100L, false)))
+            database.pruneMatches(mapOf(game.matchId.toString() to "EXPIRED"), 101L)
+        }
+        val stages = CopyOnWriteArrayList<HistoryWriterStage>()
+        val writer = writer(store, observer = stageRecorder(stages))
         try {
-            writer.attach(path)
-            delay(50.milliseconds)
+            assertTrue(writer.attach(path))
+            awaitWorkerRounds(writer, stages, rounds = 1)
             assertEquals(game, store.getGame(game.id))
             assertEquals(listOf(pending), store.snapshot().historyRecordingState.pendingEvents)
             assertEquals(HistoryRecordingDecision.STOPPED_PRUNED, store.snapshot().historyRecordingState.decisionsByMatchId[game.matchId])
-            assertTrue(database.readPending(game.matchId.toString()).isEmpty())
+            assertTrue(withDatabase(path) { it.readPending(game.matchId.toString()).isEmpty() })
         } finally {
             writer.detach()
         }
@@ -187,9 +190,7 @@ class HistoryOutboxWriterTest {
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
 
         writer.attach(path)
-        withTimeout(5.seconds) {
-            while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-        }
+        while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
         writer.detach()
 
         assertEquals(1, SqliteHistoryDatabase.open(path).readPending(event.matchId.toString()).size)
@@ -215,16 +216,17 @@ class HistoryOutboxWriterTest {
                 true
             }
         }
-        holding.await()
+        try {
+            holding.await()
 
-        val detaching = launch(Dispatchers.Default) { writer.detach() }
-        withTimeout(5.seconds) {
+            val detaching = launch(Dispatchers.Default) { writer.detach() }
             // detach 一開始就清掉 session 識別碼，接著停在被佔住的保留政策鎖前。
             while (writer.currentSessionId != null) delay(10.milliseconds)
+            detaching.cancelAndJoin()
+        } finally {
+            release.complete(Unit)
+            holder.join()
         }
-        detaching.cancelAndJoin()
-        release.complete(Unit)
-        holder.join()
 
         writer.attach(path)
         assertNull(writer.lastError)
@@ -248,16 +250,19 @@ class HistoryOutboxWriterTest {
                 true
             }
         }
-        holding.await()
-        val attaching = async(Dispatchers.Default) { writer.attach(path) }
-        withTimeout(5.seconds) {
+        val attaching = try {
+            holding.await()
+            val attaching = async(Dispatchers.Default) { writer.attach(path) }
             while (writer.currentSessionId == null) delay(10.milliseconds)
-        }
 
-        withTimeout(1.seconds) { writer.releaseSession() }
-        assertNull(writer.currentSessionId)
-        release.complete(Unit)
-        holder.join()
+            // 保留政策的鎖仍被佔住：接上的工作還卡著時，結束 session 就返回。
+            writer.releaseSession()
+            assertNull(writer.currentSessionId)
+            attaching
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
 
         assertFalse(attaching.await())
         assertFalse(writer.status().databaseConnected)
@@ -283,15 +288,18 @@ class HistoryOutboxWriterTest {
                 true
             }
         }
-        holding.await()
-        val attaching = async(Dispatchers.Default) { writer.attach(path) }
-        withTimeout(5.seconds) {
+        val attaching = try {
+            holding.await()
+            val attaching = async(Dispatchers.Default) { writer.attach(path) }
             while (writer.currentSessionId == null) delay(10.milliseconds)
-        }
 
-        withTimeout(1.seconds) { writer.retire() }
-        release.complete(Unit)
-        holder.join()
+            // 保留政策的鎖仍被佔住：接上的工作還卡著時，撤除就返回。
+            writer.retire()
+            attaching
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
 
         assertFalse(attaching.await())
         assertFalse(writer.status().databaseConnected)
@@ -366,31 +374,27 @@ class HistoryOutboxWriterTest {
         val writer = writer(store, observer = observer)
         val reached = CompletableDeferred<Job>()
         val release = CountDownLatch(1)
-        val releasedInTime = AtomicBoolean(false)
         writer.beforeWorkerFailurePublish = { error, job ->
             if (error === failure) {
                 reached.complete(job)
-                releasedInTime.set(release.await(5, TimeUnit.SECONDS))
+                release.await()
             }
         }
         val path = createTempDirectory("history-late-failure-").resolve("history.sqlite")
         try {
             assertTrue(writer.attach(path))
-            val oldWorker = withTimeout(5.seconds) { reached.await() }
+            val oldWorker = reached.await()
             writer.releaseSession()
             assertTrue(writer.attach(path))
             release.countDown()
-            withTimeout(5.seconds) { oldWorker.join() }
+            oldWorker.join()
 
-            assertTrue(releasedInTime.get(), "The old worker must wait until the next session is attached")
             assertNull(writer.lastError, failure::class.simpleName)
             assertTrue(writer.status().databaseConnected, failure::class.simpleName)
             assertTrue(store.isHistoryStorageAvailable, failure::class.simpleName)
             val event = event()
             store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
-            withTimeout(5.seconds) {
-                while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-            }
+            while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
             val written = SqliteHistoryDatabase.open(path)
             try {
                 assertEquals(listOf(event.sequence), written.readPending(event.matchId.toString()).map { it.sequence })
@@ -572,9 +576,7 @@ class HistoryOutboxWriterTest {
         val path = createTempDirectory("history-reopen-").resolve("history.sqlite")
         writer.attach(path)
         try {
-            withTimeout(5.seconds) {
-                while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-            }
+            while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
             assertTrue(store.isHistoryStorageAvailable)
             assertEquals(1, SqliteHistoryDatabase.open(path).readPending(pending.matchId.toString()).size)
         } finally {
@@ -593,9 +595,7 @@ class HistoryOutboxWriterTest {
             assertTrue(writer.status().databaseConnected)
             dropTable(path, "history_pending_event")
             startMatch(store)
-            withTimeout(5.seconds) {
-                while (writer.status().databaseConnected) delay(10.milliseconds)
-            }
+            while (writer.status().databaseConnected) delay(10.milliseconds)
 
             assertFalse(store.isHistoryStorageAvailable)
             val later = startMatch(store)
@@ -632,7 +632,7 @@ class HistoryOutboxWriterTest {
         }
     }
 
-    /** 沒有待寫事件、紀錄狀態也沒有變化時，背景 writer 不再同步也不讀取墓碑。 */
+    /** 沒有待寫事件、紀錄狀態也沒有變化時，背景 writer 跑過六輪也不再同步、不讀取墓碑。 */
     @Test
     fun `idle writer does not query the database`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
@@ -640,37 +640,39 @@ class HistoryOutboxWriterTest {
         val writer = writer(store, observer = stageRecorder(stages))
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
 
-        writer.attach(path)
-        delay(HISTORY_WRITER_IDLE_POLL_INTERVAL * 6)
-        writer.detach()
+        try {
+            assertTrue(writer.attach(path))
+            awaitWorkerRounds(writer, stages, rounds = 6)
+        } finally {
+            writer.detach()
+        }
 
         assertTrue(stages.count { it == HistoryWriterStage.DECISION_SYNC } <= 1, "Idle polls must not synchronize again: $stages")
         assertFalse(HistoryWriterStage.TOMBSTONES in stages, "Idle polls must not read tombstones: $stages")
     }
 
-    /** 閒置一段時間後才產生的事件，仍由背景 writer 寫入資料庫。 */
+    /** 背景 writer 閒置三輪之後才產生的事件，仍由背景 writer 寫入資料庫。 */
     @Test
     fun `events created after an idle period are written`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
-        val writer = writer(store)
+        val stages = CopyOnWriteArrayList<HistoryWriterStage>()
+        val writer = writer(store, observer = stageRecorder(stages))
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
 
-        writer.attach(path)
-        delay(HISTORY_WRITER_IDLE_POLL_INTERVAL * 3)
-        val event = event()
-        store.load(
-            state = AuthoritativeStateSnapshot(
-                historyRecordingState = HistoryRecordingState(
-                    nextSequenceByMatchId = mapOf(event.matchId to 2L),
-                    pendingEvents = listOf(event),
-                ),
-            ),
-        )
-        val matchId = event.matchId.toString()
         try {
-            withTimeout(5.seconds) {
-                while (SqliteHistoryDatabase.open(path).readPending(matchId).isEmpty()) delay(50.milliseconds)
-            }
+            assertTrue(writer.attach(path))
+            awaitWorkerRounds(writer, stages, rounds = 3)
+            val event = event()
+            store.load(
+                state = AuthoritativeStateSnapshot(
+                    historyRecordingState = HistoryRecordingState(
+                        nextSequenceByMatchId = mapOf(event.matchId to 2L),
+                        pendingEvents = listOf(event),
+                    ),
+                ),
+            )
+            val matchId = event.matchId.toString()
+            awaitWhileWorkerHealthy(writer, writerField("worker").get(writer) as Job) { withDatabase(path) { it.readPending(matchId).isEmpty() } }
         } finally {
             writer.detach()
         }
@@ -701,44 +703,49 @@ class HistoryOutboxWriterTest {
         val coordinator = HistoryRetentionCoordinator()
         val writer = writer(store, observer = observer, retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
-        writer.attach(path)
-        assertTrue(writer.status().databaseConnected)
-        val database = HistoryOutboxWriter::class.java.getDeclaredField("lastOpenedDatabase").apply { isAccessible = true }.get(writer) as SqliteHistoryDatabase
-        val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
         val holding = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val blocker = launch {
-            coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
-                holding.complete(Unit)
-                release.await()
-                true
-            }
-        }
-        holding.await()
-
-        val detaching = async(Dispatchers.Default) { writer.detachAndAwaitClosed(5.seconds) }
-        withTimeout(10.seconds) { while (workerField.get(writer) != null) delay(10.milliseconds) }
-        val event = event()
-        store.load(
-            state = AuthoritativeStateSnapshot(
-                historyRecordingState = HistoryRecordingState(
-                    nextSequenceByMatchId = mapOf(event.matchId to 2L),
-                    pendingEvents = listOf(event),
-                ),
-            ),
-        )
-        failing.set(true)
-        release.complete(Unit)
-        blocker.join()
-
-        assertFalse(withTimeout(10.seconds) { detaching.await() })
-        assertEquals(1, failures.get(), "the injected failure did not come from the last write")
-        assertTrue(database.awaitClosed(5.seconds), "the database did not close after the failed last write")
-        val readBack = SqliteHistoryDatabase.open(path)
+        assertTrue(writer.attach(path))
+        // 中途失敗或取消時也先放開保留政策，再結束 session、關閉資料庫。
         try {
-            assertTrue(readBack.readPending(event.matchId.toString()).isEmpty(), "the failed last write reached the database")
+            assertTrue(writer.status().databaseConnected)
+            val database = HistoryOutboxWriter::class.java.getDeclaredField("lastOpenedDatabase").apply { isAccessible = true }.get(writer) as SqliteHistoryDatabase
+            val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
+            val blocker = launch {
+                coordinator.apply(MinecraftServerConfigState().current.history.retentionPolicy()) {
+                    holding.complete(Unit)
+                    release.await()
+                    true
+                }
+            }
+            val event = event()
+            val detaching = try {
+                holding.await()
+
+                val detaching = async(Dispatchers.Default) { writer.detachAndAwaitClosed(Duration.INFINITE) }
+                while (workerField.get(writer) != null) delay(10.milliseconds)
+                store.load(
+                    state = AuthoritativeStateSnapshot(
+                        historyRecordingState = HistoryRecordingState(
+                            nextSequenceByMatchId = mapOf(event.matchId to 2L),
+                            pendingEvents = listOf(event),
+                        ),
+                    ),
+                )
+                failing.set(true)
+                detaching
+            } finally {
+                release.complete(Unit)
+                blocker.join()
+            }
+
+            assertFalse(detaching.await())
+            assertEquals(1, failures.get(), "the injected failure did not come from the last write")
+            assertTrue(database.awaitClosed(Duration.INFINITE), "the database did not close after the failed last write")
+            assertTrue(withDatabase(path) { it.readPending(event.matchId.toString()).isEmpty() }, "the failed last write reached the database")
         } finally {
-            readBack.close()
+            release.complete(Unit)
+            withContext(NonCancellable) { writer.detach() }
         }
     }
 
@@ -752,9 +759,8 @@ class HistoryOutboxWriterTest {
         val writer = writer(store)
         val reached = CompletableDeferred<Uuid>()
         val release = CountDownLatch(1)
-        val releasedInTime = AtomicBoolean(false)
         writer.beforeEventAcknowledgement = { sessionId ->
-            if (reached.complete(sessionId)) releasedInTime.set(release.await(5, TimeUnit.SECONDS))
+            if (reached.complete(sessionId)) release.await()
         }
         val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
         val path = createTempDirectory("history-late-ack-").resolve("history.sqlite")
@@ -764,18 +770,15 @@ class HistoryOutboxWriterTest {
             val oldSession = writer.currentSessionId
             val oldWorker = workerField.get(writer) as Job
             store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
-            assertEquals(oldSession, withTimeout(5.seconds) { reached.await() })
+            assertEquals(oldSession, reached.await())
             writer.releaseSession()
             release.countDown()
-            withTimeout(5.seconds) { oldWorker.join() }
+            oldWorker.join()
 
-            assertTrue(releasedInTime.get(), "The old worker must wait until its session is released")
             assertEquals(listOf(event), store.snapshot().historyRecordingState.pendingEvents)
 
             assertTrue(writer.attach(path))
-            withTimeout(5.seconds) {
-                while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-            }
+            while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
             val written = SqliteHistoryDatabase.open(path)
             try {
                 assertEquals(listOf(event.sequence), written.readPending(event.matchId.toString()).map { it.sequence })
@@ -798,27 +801,23 @@ class HistoryOutboxWriterTest {
         val writer = writer(store)
         val reached = CompletableDeferred<Uuid>()
         val release = CountDownLatch(1)
-        val releasedInTime = AtomicBoolean(false)
         val acknowledgements = AtomicInteger()
         writer.beforeEventAcknowledgement = { sessionId ->
             acknowledgements.incrementAndGet()
-            if (reached.complete(sessionId)) releasedInTime.set(release.await(5, TimeUnit.SECONDS))
+            if (reached.complete(sessionId)) release.await()
         }
         val path = createTempDirectory("history-detach-takeover-").resolve("history.sqlite")
         val event = event()
         try {
             assertTrue(writer.attach(path))
             store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
-            withTimeout(5.seconds) { reached.await() }
+            reached.await()
             val detaching = async(Dispatchers.Default) { writer.detach() }
-            withTimeout(5.seconds) {
-                // detach 一開始就接管 session，接著等背景 writer 結束。
-                while (writer.currentSessionId != null) delay(10.milliseconds)
-            }
+            // detach 一開始就接管 session，接著等背景 writer 結束。
+            while (writer.currentSessionId != null) delay(10.milliseconds)
             release.countDown()
 
-            assertTrue(withTimeout(10.seconds) { detaching.await() })
-            assertTrue(releasedInTime.get(), "The background writer must wait until detach takes over")
+            assertTrue(detaching.await())
             assertEquals(2, acknowledgements.get(), "The last write must resend the batch the background writer could not acknowledge")
             assertTrue(store.snapshot().historyRecordingState.pendingEvents.isEmpty())
         } finally {
@@ -846,21 +845,23 @@ class HistoryOutboxWriterTest {
      * - 換一個保留政策觸發下一輪維護，停在這次維護的同步開頭。停點在新政策發布前就啟用，背景 writer 不會在啟用前跑過這次維護。
      * - 依 [cancelWhileWaitingForStore]，同步不是在 detach 接管後才放行、確認被拒絕，就是先占住權威狀態的鎖再放行，
      *   讓同步停在等鎖時被 detach 取消，背景 writer 結束後才放開鎖。
+     * - 背景 writer 只用一條 I/O 執行緒。放行後排進同一條執行緒的空工作執行時，背景 writer 已經讓出執行緒，
+     *   也就是停在權威狀態的鎖前，detach 才開始。
      *
      * @param cancelWhileWaitingForStore 同步是否在等權威狀態的鎖時被取消。
      */
     private suspend fun assertLastWriteResynchronizes(cancelWhileWaitingForStore: Boolean) = coroutineScope {
         val store = AuthoritativeStateStore()
         val coordinator = HistoryRetentionCoordinator()
-        val writer = writer(store, retentionCoordinator = coordinator)
+        val io = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val writer = writer(store, retentionCoordinator = coordinator, io = io)
         val synchronizations = CopyOnWriteArrayList<Uuid?>()
         val armed = AtomicBoolean(false)
         val reached = CompletableDeferred<Unit>()
         val release = CountDownLatch(1)
-        val releasedInTime = AtomicBoolean(false)
         writer.beforeRecordingSynchronization = {
             synchronizations += writer.currentSessionId
-            if (armed.get() && reached.complete(Unit)) releasedInTime.set(release.await(5, TimeUnit.SECONDS))
+            if (armed.get() && reached.complete(Unit)) release.await()
         }
         val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
         val storeRelease = CompletableDeferred<Unit>()
@@ -868,13 +869,13 @@ class HistoryOutboxWriterTest {
         try {
             assertTrue(writer.attach(path))
             // 啟動對帳、第一輪維護、第一輪寫入前各同步一次。
-            withTimeout(5.seconds) { while (synchronizations.size < 3) delay(10.milliseconds) }
+            while (synchronizations.size < 3) delay(10.milliseconds)
             val policy = MinecraftServerConfigState().current.history.retentionPolicy()
             coordinator.apply(policy.copy(maxMatches = policy.maxMatches + 1)) {
                 armed.set(true)
                 true
             }
-            withTimeout(5.seconds) { reached.await() }
+            reached.await()
             val blocked = synchronizations.size
             val detaching = if (cancelWhileWaitingForStore) {
                 val holding = CompletableDeferred<Unit>()
@@ -885,28 +886,30 @@ class HistoryOutboxWriterTest {
                         AuthoritativeStateUpdate(state, Unit)
                     }
                 }
-                withTimeout(5.seconds) { holding.await() }
+                holding.await()
                 release.countDown()
+                // 背景 writer 從停點到權威狀態的鎖之間沒有其他暫停點，讓出執行緒時就是在等鎖。
+                withContext(io) {}
                 val detaching = async(Dispatchers.Default) { writer.detach() }
                 // detach 取消並等到背景 writer 結束之後才放開權威狀態的鎖。
-                withTimeout(5.seconds) { while (writer.currentSessionId != null || workerField.get(writer) != null) delay(10.milliseconds) }
+                while (writer.currentSessionId != null || workerField.get(writer) != null) delay(10.milliseconds)
                 storeRelease.complete(Unit)
                 detaching
             } else {
                 val detaching = async(Dispatchers.Default) { writer.detach() }
-                withTimeout(5.seconds) { while (writer.currentSessionId != null) delay(10.milliseconds) }
+                while (writer.currentSessionId != null) delay(10.milliseconds)
                 release.countDown()
                 detaching
             }
 
-            assertTrue(withTimeout(10.seconds) { detaching.await() })
-            assertTrue(releasedInTime.get(), "The background maintenance must wait at its synchronization")
+            assertTrue(detaching.await())
             assertEquals(blocked + 1, synchronizations.size, "The last write must synchronize again: $synchronizations")
             assertNull(synchronizations.last(), "The last synchronization must come from detach")
         } finally {
             release.countDown()
             storeRelease.complete(Unit)
             writer.detach()
+            io.close()
         }
     }
 
@@ -975,19 +978,17 @@ class HistoryOutboxWriterTest {
                 sampled.complete(Unit)
             }
             store.stopHistoryRecording(trigger.matchId)
-            withTimeout(5.seconds) { sampled.await() }
+            sampled.await()
 
-            val next = withTimeout(5.seconds) { resampled.await() }
+            val next = resampled.await()
             assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, next.decisionsByMatchId[stoppedLater.matchId])
             val firstMissing = checkNotNull(next.firstMissingSequenceByMatchId[stoppedLater.matchId])
             val id = stoppedLater.matchId.toString()
-            withTimeout(5.seconds) {
-                while (withDatabase(path) { id !in it.readRecordingStops() || id !in it.readGaps() }) delay(10.milliseconds)
-            }
+            while (withDatabase(path) { id !in it.readRecordingStops() || id !in it.readGaps() }) delay(10.milliseconds)
             assertEquals(PARTIAL_EXTERNALLY_MODIFIED, withDatabase(path) { it.readRecordingStops()[id] })
             assertEquals(firstMissing, withDatabase(path) { it.readGaps()[id] })
             awaitSynchronized(writer, store)
-            assertNoFurtherSynchronization(stages, synchronizations)
+            assertNoFurtherSynchronization(writer, stages, synchronizations)
         } finally {
             writer.detach()
         }
@@ -1028,7 +1029,7 @@ class HistoryOutboxWriterTest {
                 unendedTerminalAfterSample.complete(checkNotNull(store.snapshot().historyRecordingState.terminalByMatchId[unended.matchId]))
             }
             store.stopHistoryRecording(trigger.matchId)
-            val unendedTerminal = withTimeout(5.seconds) { unendedTerminalAfterSample.await() }
+            val unendedTerminal = unendedTerminalAfterSample.await()
             awaitSynchronized(writer, store)
 
             val recording = store.snapshot().historyRecordingState
@@ -1052,9 +1053,7 @@ class HistoryOutboxWriterTest {
 
             store.stopHistoryRecording(later.matchId)
             val laterId = later.matchId.toString()
-            withTimeout(5.seconds) {
-                while (withDatabase(path) { it.readRecordingStops()[laterId] != PARTIAL_EXTERNALLY_MODIFIED }) delay(10.milliseconds)
-            }
+            while (withDatabase(path) { it.readRecordingStops()[laterId] != PARTIAL_EXTERNALLY_MODIFIED }) delay(10.milliseconds)
         } finally {
             writer.detach()
         }
@@ -1145,13 +1144,13 @@ class HistoryOutboxWriterTest {
                     false
                 }
             }
-            withTimeout(5.seconds) { holding.await() }
+            holding.await()
             val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
-            withTimeout(5.seconds) { while (writer.currentSessionId == null) delay(10.milliseconds) }
+            while (writer.currentSessionId == null) delay(10.milliseconds)
             assertDisconnectedWithoutDiagnostics(writer.status())
             release.complete(Unit)
 
-            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertTrue(attaching.await())
             holder.join()
             val next = writer.status()
             assertTrue(next.databaseConnected)
@@ -1251,10 +1250,10 @@ class HistoryOutboxWriterTest {
                 val outcome = runCatching { writer.beginGeneration(Game(FakeTableStateFactory.create(), GameFlowConfig()), sessionId) }
                 outcome.exceptionOrNull() to coroutineContext.job.isActive
             }
-            withTimeout(5.seconds) { while (managementField.get(writer) == null) delay(10.milliseconds) }
+            while (managementField.get(writer) == null) delay(10.milliseconds)
             writer.releaseSession()
 
-            val (failure, callerActive) = withTimeout(5.seconds) { caller.await() }
+            val (failure, callerActive) = caller.await()
             assertTrue(failure is CancellationException, "The management operation must be cancelled")
             assertTrue(callerActive, "The caller must keep running after its operation is cancelled")
         } finally {
@@ -1285,7 +1284,7 @@ class HistoryOutboxWriterTest {
             writer.afterStatisticsRead = { sessionId ->
                 if (sessionId == previous) {
                     reached.countDown()
-                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    release.await()
                 } else {
                     nextSessionView.complete(
                         value = listOf("cachedStorageSnapshot", "startupStorageLogged", "attemptedStoragePolicy", "storageRefreshMark").map { writerField(it).get(writer) },
@@ -1293,18 +1292,22 @@ class HistoryOutboxWriterTest {
                 }
             }
             val stale = async(Dispatchers.Default) { runCatching { writer.storage(previous) } }
-            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            reached.await()
             writer.releaseSession()
             val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
             val next = awaitNextSession(writer, previous)
-            val handoverMark = writerField("storageRefreshMark").get(writer)
             assertEquals(HistoryManagementResult.SessionChanged, writer.storage(previous))
             assertEquals(HistoryManagementResult.Busy(cachedSnapshot = null), writer.storage(next))
+            // 上面兩次要求都經過發布鎖，接上時的清除已完成；舊操作仍佔著保留政策，新 session 的統計還不能開始。
+            val handoverMark = writerField("storageRefreshMark").get(writer)
             release.countDown()
 
-            assertRejectedForReleasedSession(withTimeout(5.seconds) { stale.await() })
-            assertEquals(listOf(null, false, null, handoverMark), withTimeout(10.seconds) { nextSessionView.await() })
-            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertRejectedForReleasedSession(stale.await())
+            val view = nextSessionView.await()
+            assertEquals(listOf(null, false, null), view.take(3))
+            // 時間來源凍結時新的時間點與舊的相等，所以比對是不是同一個物件。
+            assertSame(handoverMark, view[3], "The stale statistics must not replace the refresh mark")
+            assertTrue(attaching.await())
             assertNotNull(writerField("cachedStorageSnapshot").get(writer))
             assertEquals(true, writerField("startupStorageLogged").get(writer))
             val refreshed = writer.storage(next)
@@ -1331,7 +1334,7 @@ class HistoryOutboxWriterTest {
             if (sessionId == first.get()) {
                 if (reads.incrementAndGet() == 2) {
                     reached.countDown()
-                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    release.await()
                 }
             } else {
                 nextSessionView.complete(value = listOf("cachedStorageSnapshot", "startupStorageLogged").map { writerField(it).get(writer) })
@@ -1340,14 +1343,14 @@ class HistoryOutboxWriterTest {
         try {
             assertTrue(writer.attach(directory.resolve("first.sqlite")))
             val previous = checkNotNull(writer.currentSessionId)
-            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            reached.await()
             writer.releaseSession()
             val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
             awaitNextSession(writer, previous)
             release.countDown()
 
-            assertEquals(listOf(null, false), withTimeout(10.seconds) { nextSessionView.await() })
-            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertEquals(listOf(null, false), nextSessionView.await())
+            assertTrue(attaching.await())
         } finally {
             release.countDown()
             writer.detach()
@@ -1365,16 +1368,16 @@ class HistoryOutboxWriterTest {
         writer.afterStatisticsRead = {
             if (armed.getAndSet(false)) {
                 reached.countDown()
-                assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                release.await()
             }
         }
         try {
             val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("first.sqlite")) }
-            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            reached.await()
             writer.releaseSession()
             release.countDown()
 
-            assertFalse(withTimeout(10.seconds) { attaching.await() })
+            assertFalse(attaching.await())
             assertNull(writerField("cachedStorageSnapshot").get(writer))
             assertEquals(false, writerField("startupStorageLogged").get(writer))
             assertTrue(writer.attach(directory.resolve("second.sqlite")))
@@ -1410,21 +1413,21 @@ class HistoryOutboxWriterTest {
             writer.beforeDiskLimitPublish = { sessionId ->
                 if (sessionId == previous) {
                     reached.countDown()
-                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    release.await()
                 } else {
                     nextSessionView.complete(trackerSession.get(tracker) to trackerPaused.get(tracker))
                 }
             }
             val stale = async(Dispatchers.Default) { runCatching { writer.runCleanup(previous) } }
-            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            reached.await()
             writer.releaseSession()
             val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
             awaitNextSession(writer, previous)
             release.countDown()
 
-            assertRejectedForReleasedSession(withTimeout(5.seconds) { stale.await() })
-            assertEquals(previous to false, withTimeout(10.seconds) { nextSessionView.await() })
-            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertRejectedForReleasedSession(stale.await())
+            assertEquals(previous to false, nextSessionView.await())
+            assertTrue(attaching.await())
         } finally {
             release.countDown()
             writer.detach()
@@ -1448,14 +1451,14 @@ class HistoryOutboxWriterTest {
             }
         }
         try {
-            withTimeout(5.seconds) { holding.await() }
+            holding.await()
             val detaching = async(Dispatchers.Default) { writer.detach() }
-            withTimeout(5.seconds) { while (writer.currentSessionId != null) delay(10.milliseconds) }
+            while (writer.currentSessionId != null) delay(10.milliseconds)
 
             assertEquals(HistoryManagementResult.Disconnected(cachedSnapshot = null), writer.storage())
             assertNull(writerField("cachedStorageSnapshot").get(writer))
             release.complete(Unit)
-            withTimeout(10.seconds) { detaching.await() }
+            detaching.await()
         } finally {
             release.complete(Unit)
             holder.join()
@@ -1477,19 +1480,19 @@ class HistoryOutboxWriterTest {
             writer.afterStatisticsRead = { sessionId ->
                 if (sessionId == previous) {
                     reached.countDown()
-                    assertTrue(release.await(HOOK_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    release.await()
                     error(PREVIOUS_ARCHIVE_ERROR)
                 }
             }
             val stale = async(Dispatchers.Default) { writer.storage(previous) }
-            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            reached.await()
             writer.releaseSession()
             val attaching = async(Dispatchers.Default) { writer.attach(directory.resolve("second.sqlite")) }
             awaitNextSession(writer, previous)
             release.countDown()
 
-            assertEquals(HistoryManagementResult.SessionChanged, withTimeout(5.seconds) { stale.await() })
-            assertTrue(withTimeout(10.seconds) { attaching.await() })
+            assertEquals(HistoryManagementResult.SessionChanged, stale.await())
+            assertTrue(attaching.await())
             assertNull(writer.status().lastError)
         } finally {
             release.countDown()
@@ -1546,9 +1549,7 @@ class HistoryOutboxWriterTest {
         writer.beforeEventAcknowledgement = {}
         assertTrue(writer.attach(path))
         try {
-            withTimeout(5.seconds) {
-                while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-            }
+            while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
         } finally {
             writer.detach()
         }
@@ -1586,13 +1587,13 @@ class HistoryOutboxWriterTest {
         holding.await()
         val detaching = async(Dispatchers.Default) { writer.detach() }
         try {
-            withTimeout(10.seconds) { while (workerField.get(writer) != null) delay(10.milliseconds) }
+            while (workerField.get(writer) != null) delay(10.milliseconds)
             store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
         } finally {
             release.complete(Unit)
         }
         blocker.join()
-        sessionId to withTimeout(10.seconds) { detaching.await() }
+        sessionId to detaching.await()
     }
 
     /**
@@ -1639,12 +1640,10 @@ class HistoryOutboxWriterTest {
      */
     private suspend fun awaitSynchronized(writer: HistoryOutboxWriter, store: AuthoritativeStateStore) {
         val synchronizedField = HistoryOutboxWriter::class.java.getDeclaredField("synchronizedRecording").apply { isAccessible = true }
-        withTimeout(5.seconds) {
-            while (true) {
-                val current = store.snapshot().historyRecordingState
-                if (current.pendingEvents.isEmpty() && synchronizedField.get(writer) == current) break
-                delay(10.milliseconds)
-            }
+        while (true) {
+            val current = store.snapshot().historyRecordingState
+            if (current.pendingEvents.isEmpty() && synchronizedField.get(writer) == current) break
+            delay(10.milliseconds)
         }
     }
 
@@ -1661,16 +1660,15 @@ class HistoryOutboxWriterTest {
     }
 
     /**
-     * 確認背景 writer 之後再跑三輪寫入都沒有再同步。每一輪寫入開頭都會量測磁碟用量。
+     * 確認背景 writer 之後再走過三輪寫入機會都沒有再同步。
      *
+     * @param writer 受測的 writer。
      * @param stages 受測 writer 的 observer 記下的環節。
      * @param synchronizations 受測 writer 開始同步的次數。
      */
-    private suspend fun assertNoFurtherSynchronization(stages: List<HistoryWriterStage>, synchronizations: AtomicInteger) {
+    private suspend fun assertNoFurtherSynchronization(writer: HistoryOutboxWriter, stages: List<HistoryWriterStage>, synchronizations: AtomicInteger) {
         val before = synchronizations.get()
-        val rounds = stages.count { it == HistoryWriterStage.DISK_USAGE }
-        // 每一輪在開頭回報，等到第四次回報時前三輪都已走過同步檢查。
-        withTimeout(5.seconds) { while (stages.count { it == HistoryWriterStage.DISK_USAGE } < rounds + 4) delay(10.milliseconds) }
+        awaitWorkerRounds(writer, stages, rounds = 3)
         assertEquals(before, synchronizations.get())
     }
 
@@ -1681,13 +1679,43 @@ class HistoryOutboxWriterTest {
      * @param previous 已撤銷的 session。
      * @return 下一個 session 的識別碼。
      */
-    private suspend fun awaitNextSession(writer: HistoryOutboxWriter, previous: Uuid): Uuid = withTimeout(5.seconds) {
+    private suspend fun awaitNextSession(writer: HistoryOutboxWriter, previous: Uuid): Uuid {
         var current = writer.currentSessionId
         while (current == null || current == previous) {
             delay(10.milliseconds)
             current = writer.currentSessionId
         }
-        current
+        return current
+    }
+
+    /**
+     * 等背景 writer 從現在起再開始 [rounds] + 1 輪。每一輪在開頭量測磁碟用量，沒有錯誤時下一輪在前一輪的寫入機會之後才開始，
+     * 所以前 [rounds] 輪都已走過寫入機會。背景 writer 回報錯誤或結束時測試失敗。
+     *
+     * @param writer 受測的 writer。
+     * @param stages 受測 writer 的 observer 記下的環節。
+     * @param rounds 要走過寫入機會的輪數。
+     */
+    private suspend fun awaitWorkerRounds(writer: HistoryOutboxWriter, stages: List<HistoryWriterStage>, rounds: Int) {
+        val worker = writerField("worker").get(writer) as Job
+        val start = stages.count { it == HistoryWriterStage.DISK_USAGE }
+        awaitWhileWorkerHealthy(writer, worker) { stages.count { it == HistoryWriterStage.DISK_USAGE } < start + rounds + 1 }
+    }
+
+    /**
+     * [waiting] 成立時持續等待。等待中與結束時，背景 writer 回報錯誤或已經結束都讓測試失敗。
+     *
+     * @param writer 受測的 writer。
+     * @param worker 受測 session 的背景工作。
+     * @param waiting 還要繼續等待時為 `true`。
+     */
+    private suspend fun awaitWhileWorkerHealthy(writer: HistoryOutboxWriter, worker: Job, waiting: () -> Boolean) {
+        while (true) {
+            check(writer.lastError == null) { "The background writer failed: ${writer.lastError}" }
+            check(worker.isActive) { "The background writer stopped" }
+            if (!waiting()) return
+            delay(10.milliseconds)
+        }
     }
 
     /**
@@ -1795,6 +1823,7 @@ class HistoryOutboxWriterTest {
      * @param configState 此 session 的有效設定。
      * @param observer 接收背景工作各環節的 observer。null 時不量測。
      * @param retentionCoordinator 排序保留政策與清理的協調器。
+     * @param io 背景 writer 與最後寫入使用的 I/O dispatcher。
      * @return 未附加資料庫的 writer。
      */
     private fun writer(
@@ -1802,6 +1831,7 @@ class HistoryOutboxWriterTest {
         configState: MinecraftServerConfigState = MinecraftServerConfigState(),
         observer: HistoryWriterObserver? = null,
         retentionCoordinator: HistoryRetentionCoordinator = HistoryRetentionCoordinator(),
+        io: CoroutineDispatcher = Dispatchers.IO,
     ): HistoryOutboxWriter = HistoryOutboxWriter(
         store = store,
         registries = bundledPersistenceRegistries(),
@@ -1812,17 +1842,18 @@ class HistoryOutboxWriterTest {
         retentionCoordinator = retentionCoordinator,
         dispatchers = object : CoroutineDispatchers {
             override val default: CoroutineDispatcher = Dispatchers.Default
-            override val io: CoroutineDispatcher = Dispatchers.IO
+            override val io: CoroutineDispatcher = io
             override val main: CoroutineDispatcher = Dispatchers.Default
             override val aiDecision: CoroutineDispatcher = Dispatchers.Default
             override val aiDecisionParallelism: Int = 1
         },
         observer = observer,
+        shutdownFlushTimeout = Duration.INFINITE,
+        timeSource = ManualTimeSource(),
     )
 
     private companion object {
         const val PREVIOUS_ARCHIVE_ERROR = "previous session archive error"
-        const val HOOK_TIMEOUT_SECONDS = 30L
         const val PARTIAL_CONFIG_DISABLED = "PARTIAL_CONFIG_DISABLED"
         const val PARTIAL_EXTERNALLY_MODIFIED = "PARTIAL_EXTERNALLY_MODIFIED"
     }

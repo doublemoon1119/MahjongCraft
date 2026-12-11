@@ -4,24 +4,26 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.runCurrentUntil
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -52,44 +54,64 @@ class AuthoritativeStateStoreLeaseTest {
                 }
             }
         }
-        withTimeout(5.seconds) { entered.await() }
+        try {
+            entered.await()
 
-        assertTrue(withTimeout(5.seconds) { store.revokeWrites(1.seconds) }, "Nothing holds a permit yet")
-        release.complete(Unit)
+            assertTrue(store.revokeWrites(1.seconds), "Nothing holds a permit yet")
+        } finally {
+            release.complete(Unit)
+        }
 
-        assertTrue(withTimeout(5.seconds) { write.await() }.exceptionOrNull() is AuthoritativeRuntimeEndedException)
+        assertTrue(write.await().exceptionOrNull() is AuthoritativeRuntimeEndedException)
         assertNull(store.getRoom(room.id))
         assertNull(store.published.value.snapshot.rooms[room.id])
     }
 
-    /** 不經交易的直接發布：撤銷等進行中的區塊結束；撤銷之後不再執行區塊。 */
+    /**
+     * 不經交易的直接發布：撤銷等進行中的區塊結束；撤銷之後不再執行區塊。
+     *
+     * 撤銷的時限在只由測試推進的排程器上，等待期間不推進時間，所以撤銷只會因區塊結束而返回。
+     */
     @Test
     fun `revocation waits for a direct publish and refuses later ones`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
+        val scheduler = TestCoroutineScheduler()
+        val caller = CoroutineScope(StandardTestDispatcher(scheduler))
         val direct = async(Dispatchers.IO) {
             store.withinPublishPermit {
                 entered.countDown()
-                release.await(10, TimeUnit.SECONDS)
+                release.await()
                 "published"
             }
         }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
 
-        val revoked = async(Dispatchers.Default) { store.revokeWrites(5.seconds) }
-        delay(200.milliseconds)
-        assertFalse(revoked.isCompleted, "Revocation waits for the direct publish")
-        release.countDown()
+            val revoked = caller.async { store.revokeWrites(5.seconds) }
+            scheduler.runCurrent()
+            assertTrue(store.writeLease.isRevoked)
+            assertFalse(revoked.isCompleted, "Revocation waits for the direct publish")
+            release.countDown()
+            scheduler.runCurrentUntil { revoked.isCompleted }
 
-        assertTrue(withTimeout(5.seconds) { revoked.await() })
+            assertTrue(revoked.await())
+        } finally {
+            release.countDown()
+            caller.cancel()
+        }
         assertEquals("published", direct.await())
         val ran = AtomicBoolean(false)
         assertNull(store.withinPublishPermit { ran.set(true) })
         assertFalse(ran.get())
     }
 
-    /** 已把存檔交給容器、還沒指派權威狀態的寫入：撤銷等它完成，兩者都完成後才返回。 */
+    /**
+     * 已把存檔交給容器、還沒指派權威狀態的寫入：撤銷等它完成，兩者都完成後才返回。
+     *
+     * 撤銷的時限在只由測試推進的排程器上，等待期間不推進時間。
+     */
     @Test
     fun `revocation waits for a holder between the save and the assignment`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
@@ -98,23 +120,36 @@ class AuthoritativeStateStoreLeaseTest {
         val target = store.installRecordingSaveTarget()
         target.onPublish = {
             entered.countDown()
-            release.await(10, TimeUnit.SECONDS)
+            release.await()
         }
+        val scheduler = TestCoroutineScheduler()
+        val caller = CoroutineScope(StandardTestDispatcher(scheduler))
         val room = room()
         val write = launch(Dispatchers.IO) { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
 
-        val revoked = async(Dispatchers.Default) { store.revokeWrites(5.seconds) }
-        delay(200.milliseconds)
-        assertFalse(revoked.isCompleted, "Revocation waits for the permit holder")
-        release.countDown()
+            val revoked = caller.async { store.revokeWrites(5.seconds) }
+            scheduler.runCurrent()
+            assertTrue(store.writeLease.isRevoked)
+            assertFalse(revoked.isCompleted, "Revocation waits for the permit holder")
+            release.countDown()
+            scheduler.runCurrentUntil { revoked.isCompleted }
 
-        assertTrue(withTimeout(5.seconds) { revoked.await() })
-        withTimeout(5.seconds) { write.join() }
+            assertTrue(revoked.await())
+        } finally {
+            release.countDown()
+            caller.cancel()
+        }
+        write.join()
         assertEquals(room, store.getRoom(room.id))
     }
 
-    /** 撤銷逾時後容器才凍結：之後醒來的持有者存檔發布失敗，不指派權威狀態，在許可之外回報，寫入以執行階段結束失敗。 */
+    /**
+     * 撤銷逾時後容器才凍結：之後醒來的持有者存檔發布失敗，不指派權威狀態，在許可之外回報，寫入以執行階段結束失敗。
+     *
+     * 持有者進入存檔發布之後，才在只由測試推進的排程器上推進撤銷的時限；持有者在撤銷逾時之後才放行。
+     */
     @Test
     fun `a holder past the deadline whose container froze adopts nothing`() = runBlocking<Unit> {
         val reports = mutableListOf<Pair<CommitCallback, Boolean>>()
@@ -126,19 +161,30 @@ class AuthoritativeStateStoreLeaseTest {
         store.installSaveTarget {
             PreparedAuthoritativeSave {
                 entered.countDown()
-                release.await(10, TimeUnit.SECONDS)
+                release.await()
                 if (frozen.get()) AuthoritativeSavePublication.FROZEN else AuthoritativeSavePublication.PUBLISHED
             }
         }
+        val scheduler = TestCoroutineScheduler()
+        val caller = CoroutineScope(StandardTestDispatcher(scheduler))
         val room = room()
         val write = async(Dispatchers.IO) { runCatching { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } } }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
 
-        assertFalse(store.revokeWrites(100.milliseconds), "The paused holder outlives the deadline")
-        frozen.set(true)
-        release.countDown()
+            val revoked = caller.async { store.revokeWrites(REVOCATION_TIMEOUT) }
+            scheduler.runCurrent()
+            scheduler.advanceTimeBy(REVOCATION_TIMEOUT)
+            scheduler.runCurrent()
+            assertTrue(revoked.isCompleted)
+            assertFalse(revoked.await(), "The paused holder outlives the deadline")
+            frozen.set(true)
+        } finally {
+            release.countDown()
+            caller.cancel()
+        }
 
-        assertTrue(withTimeout(5.seconds) { write.await() }.exceptionOrNull() is AuthoritativeRuntimeEndedException)
+        assertTrue(write.await().exceptionOrNull() is AuthoritativeRuntimeEndedException)
         assertNull(store.getRoom(room.id))
         assertNull(store.published.value.snapshot.rooms[room.id])
         assertEquals(listOf(CommitCallback.SAVE_HAND_OFF to false), reports, "The frozen save is reported once, outside the permit")
@@ -153,7 +199,7 @@ class AuthoritativeStateStoreLeaseTest {
         val publishes = AtomicInteger()
         store.installSaveTarget {
             entered.countDown()
-            release.await(10, TimeUnit.SECONDS)
+            release.await()
             PreparedAuthoritativeSave {
                 publishes.incrementAndGet()
                 AuthoritativeSavePublication.PUBLISHED
@@ -161,12 +207,15 @@ class AuthoritativeStateStoreLeaseTest {
         }
         val room = room()
         val write = async(Dispatchers.IO) { runCatching { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } } }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
 
-        assertTrue(store.revokeWrites(1.seconds))
-        release.countDown()
+            assertTrue(store.revokeWrites(1.seconds))
+        } finally {
+            release.countDown()
+        }
 
-        assertTrue(withTimeout(5.seconds) { write.await() }.exceptionOrNull() is AuthoritativeRuntimeEndedException)
+        assertTrue(write.await().exceptionOrNull() is AuthoritativeRuntimeEndedException)
         assertEquals(0, publishes.get())
         assertNull(store.getRoom(room.id))
     }
@@ -233,15 +282,18 @@ class AuthoritativeStateStoreLeaseTest {
         val release = CountDownLatch(1)
         store.installRecordingSaveTarget().onPublish = {
             entered.countDown()
-            release.await(10, TimeUnit.SECONDS)
+            release.await()
         }
         val room = room()
         val write = launch(Dispatchers.IO) { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        try {
+            entered.await()
 
-        store.retire()
-        release.countDown()
-        withTimeout(5.seconds) { write.join() }
+            store.retire()
+        } finally {
+            release.countDown()
+        }
+        write.join()
 
         assertFalse(store.isAvailable)
         assertEquals(AuthoritativeStateSnapshot(), store.state.value)
@@ -306,20 +358,20 @@ class AuthoritativeStateStoreLeaseTest {
                 if (game.id in snapshot.games) {
                     inPermit.set(store.writeLease.isPublishing)
                     stalled.countDown()
-                    release.await(10, TimeUnit.SECONDS)
+                    release.await()
                 }
             }
         }
         try {
             val write = launch(Dispatchers.IO + sink) { store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) } }
-            assertTrue(stalled.await(5, TimeUnit.SECONDS))
+            stalled.await()
 
             store.retire()
 
             assertFalse(inPermit.get(), "The collector resumed after the permit ended")
             assertEquals(AuthoritativeStateSnapshot(), store.state.value)
             release.countDown()
-            withTimeout(5.seconds) { write.join() }
+            write.join()
             assertEquals(game.id, receipts.single().after?.id, "The receipt describes the adopted game, not the retired view")
         } finally {
             release.countDown()
@@ -358,6 +410,12 @@ class AuthoritativeStateStoreLeaseTest {
         val closed = AuthoritativeStateStore()
         closed.closeSaveTarget()
         assertFailsWith<AuthoritativeRuntimeEndedException> { closed.installRecordingSaveTarget() }
+    }
+
+    /** 測試使用的時限所在的伴生物件。 */
+    private companion object {
+        /** 持有者卡住時撤銷等待的上限，由測試推進。 */
+        val REVOCATION_TIMEOUT = 100.milliseconds
     }
 
     /** 不可隔離的存檔準備失敗。 */

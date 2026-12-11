@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_WRITER_IDLE_POLL_INTERVAL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_WRITE_BATCH_SIZE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
@@ -147,8 +148,15 @@ class StressTestEnvironmentFactory(
      *
      * @param path 壓力測試資料庫所在路徑。
      * @param historyMode 歷史處理方式。
+     * @param shutdownFlushTimeout 寫入元件停止時最後寫入的上限。
+     * @param closeTimeout 資料庫接收器等停止完成的上限。
      */
-    internal suspend fun openAt(path: Path, historyMode: StressHistoryMode): StressTestEnvironment? {
+    internal suspend fun openAt(
+        path: Path,
+        historyMode: StressHistoryMode,
+        shutdownFlushTimeout: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT,
+        closeTimeout: Duration = StressHistorySink.Database.CLOSE_TIMEOUT,
+    ): StressTestEnvironment? {
         val historyTimer = HeadlessStepTimer()
         val writerTimer = StressWriterTimer()
         val store = AuthoritativeStateStore(
@@ -159,7 +167,7 @@ class StressTestEnvironmentFactory(
             enforcesVenueWriteProofs = true,
         )
         val sink = when (historyMode) {
-            StressHistoryMode.WRITE -> openDatabase(store, writerTimer, path) ?: return null
+            StressHistoryMode.WRITE -> openDatabase(store, writerTimer, path, shutdownFlushTimeout, closeTimeout) ?: return null
             StressHistoryMode.ENCODE -> startEncoding(store, writerTimer)
             StressHistoryMode.OFF -> StressHistorySink.Disabled
         }
@@ -172,6 +180,8 @@ class StressTestEnvironmentFactory(
      * @param store 接收歷史事件的權威狀態來源。
      * @param writerTimer 記錄背景寫入各環節的計時器。
      * @param path 新資料庫的檔案路徑。
+     * @param shutdownFlushTimeout 寫入元件停止時最後寫入的上限。
+     * @param closeTimeout 接收器等停止完成的上限。
      * @return 可用的資料庫歷史接收器。開啟失敗時為 null。
      */
     @Suppress("SuspendFunSwallowedCancellation") // 取消時先放棄已接上的寫入器，再把取消往外丟，取消沒有被吞掉。
@@ -179,6 +189,8 @@ class StressTestEnvironmentFactory(
         store: AuthoritativeStateStore,
         writerTimer: StressWriterTimer,
         path: Path,
+        shutdownFlushTimeout: Duration,
+        closeTimeout: Duration,
     ): StressHistorySink.Database? {
         val retention = HistoryRetentionCoordinator().apply { apply(STRESS_HISTORY_CONFIG.retentionPolicy()) }
         val writer = HistoryOutboxWriter(
@@ -191,8 +203,14 @@ class StressTestEnvironmentFactory(
             configState = MinecraftServerConfigState(MinecraftServerConfig(history = STRESS_HISTORY_CONFIG)),
             retentionCoordinator = retention,
             observer = writerTimer,
+            shutdownFlushTimeout = shutdownFlushTimeout,
         )
-        val sink = StressHistorySink.Database(writer, path)
+        val sink = StressHistorySink.Database(
+            writer = writer,
+            databasePath = path,
+            closeTimeout = closeTimeout,
+            detachAndAwaitClosed = writer::detachAndAwaitClosed,
+        )
         // 交出接收器之前由這裡負責它：取消時放棄寫入器，不留下背景工作或資料庫登記。
         val connected = try {
             writer.attach(path)

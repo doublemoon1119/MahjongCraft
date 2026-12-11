@@ -14,15 +14,18 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.dedicated.DedicatedServer
 import sun.misc.Unsafe
 import java.nio.file.Path
+import java.util.concurrent.Executors
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
@@ -31,8 +34,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /** 驗證關服收尾開始之後，壓力測試不再發布新的一輪。 */
 class StressTestControllerTest {
@@ -50,35 +53,51 @@ class StressTestControllerTest {
 
     /**
      * 開始指令正在開啟資料庫時開始關服：關服的停止等開始指令結束，開始指令不發布新的一輪，回報儲存端不可用，
-     * 並關閉剛開啟的資料庫（正常關閉後刪除檔案）。
+     * 並關閉剛開啟的資料庫（正常關閉後刪除檔案）。剛開啟的資料庫還在關閉時，關服的停止也仍在等。
      */
     @Test
     fun `a start that is still opening when the server stops does not publish a run`() = runBlocking {
         val controller = controller()
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
+        val closing = CompletableDeferred<Unit>()
+        val closeGate = CompletableDeferred<Unit>()
         controller.openEnvironment = { _, mode ->
             entered.complete(Unit)
             gate.await()
             // 開啟必須成功並建立主檔，否則「檔案不存在」不能證明剛開啟的資料庫已被刪除。
-            checkNotNull(StressTestEnvironmentTest.factory().openAt(databasePath, mode)).also {
+            val environment = StressTestEnvironmentTest.factory().openAt(databasePath, mode, shutdownFlushTimeout = Duration.INFINITE, closeTimeout = Duration.INFINITE)
+            checkNotNull(environment).also {
                 check(databasePath.exists()) { "the stress database was not created" }
+                (it.sink as StressHistorySink.Database).beforeClose = {
+                    closing.complete(Unit)
+                    closeGate.await()
+                }
             }
         }
 
-        val starting = async(Dispatchers.Default) { controller.start(server(), SCENARIO, StressTestMode.Fixed(1), StressRunOptions.DEFAULT, null) }
-        val stopping = try {
-            withTimeout(10.seconds) { entered.await() }
+        // 關服的停止在單一執行緒上恢復：在那條執行緒排一個空工作，空工作跑完時，之前已排進去的恢復也跑過了。
+        val shutdownThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        try {
+            val starting = async(Dispatchers.Default) { controller.start(server(), SCENARIO, StressTestMode.Fixed(1), StressRunOptions.DEFAULT, null) }
+            entered.await()
             // 立即執行到開始等待為止：關服旗標在放行開啟之前已經設下。
-            async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { controller.stopForShutdown() }.also {
-                assertFalse(it.isCompleted, "the shutdown stop did not wait for the start in progress")
-            }
+            val stopping = async(shutdownThread, start = CoroutineStart.UNDISPATCHED) { controller.stopForShutdown() }
+            assertFalse(stopping.isCompleted, "the shutdown stop did not wait for the start in progress")
+            gate.complete(Unit)
+            closing.await()
+            withContext(shutdownThread) {}
+            assertFalse(stopping.isCompleted, "the shutdown stop finished while the database opened during shutdown was still closing")
+            closeGate.complete(Unit)
+
+            assertEquals(StressTestStartResult.StorageUnavailable, starting.await())
+            stopping.await()
         } finally {
             gate.complete(Unit)
+            closeGate.complete(Unit)
+            coroutineContext.job.children.forEach { it.join() }
+            shutdownThread.close()
         }
-
-        assertEquals(StressTestStartResult.StorageUnavailable, withTimeout(10.seconds) { starting.await() })
-        withTimeout(10.seconds) { stopping.await() }
         assertNull(controller.environment, "a start published its environment during shutdown")
         assertNull(controller.report(), "a start published a run during shutdown")
         assertFalse(databasePath.exists(), "the database opened during shutdown was not closed and deleted")
@@ -98,13 +117,16 @@ class StressTestControllerTest {
 
         val starting = async(Dispatchers.Default) { controller.start(server(), SCENARIO, StressTestMode.Fixed(1), StressRunOptions.DEFAULT, null) }
         try {
-            withTimeout(10.seconds) { entered.await() }
+            entered.await()
 
-            assertFalse(withTimeout(5.seconds) { controller.stop() })
+            // 沒有執行中的那一輪時，停止要求不等開始指令，呼叫當下就有結果。
+            val stopping = async(start = CoroutineStart.UNDISPATCHED) { controller.stop() }
+            assertTrue(stopping.isCompleted, "the stop waited for the start in progress")
+            assertFalse(stopping.await())
         } finally {
             gate.complete(Unit)
         }
-        assertEquals(StressTestStartResult.StorageUnavailable, withTimeout(10.seconds) { starting.await() })
+        assertEquals(StressTestStartResult.StorageUnavailable, starting.await())
     }
 
     /** 關服收尾開始之後的開始指令不開啟資料庫，直接回報儲存端不可用。 */

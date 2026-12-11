@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -75,6 +76,8 @@ class HistoryRoundQueryIntegrationTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             configState = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(retention = Duration.ZERO, includeAiMatches = true))),
             retentionCoordinator = HistoryRetentionCoordinator(),
+            shutdownFlushTimeout = Duration.INFINITE,
+            timeSource = ManualTimeSource(),
         )
         try {
             writer.attach(path)

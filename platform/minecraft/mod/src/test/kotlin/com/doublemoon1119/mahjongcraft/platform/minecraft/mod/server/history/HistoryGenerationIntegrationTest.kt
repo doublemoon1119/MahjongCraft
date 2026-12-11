@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryProgress
@@ -21,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHistoryRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -30,17 +32,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
@@ -50,6 +54,12 @@ import kotlin.uuid.Uuid
  * 這些測試刻意不使用平台玩家集合或測試用對局 fixture，確保生成場次不會污染線上遊戲與房間狀態。
  */
 class HistoryGenerationIntegrationTest {
+    /** 生成來源、live store 與 writer 共用的時鐘：從固定時刻開始，每次讀取前進一毫秒，結束時間的先後不受真實時間影響。 */
+    private val clock = SteppingClock(FIXTURE_EPOCH_MILLIS)
+
+    /** 生成來源使用的擴充型別轉換表。 */
+    private val headlessRegistries = bundledHeadlessHistoryRegistries()
+
     /** 測試用 logger。壓力測試只輸出彙總，不逐事件污染測試 log。 */
     private val logger = mahjongCraftLogger(HistoryGenerationIntegrationTest::class)
 
@@ -64,17 +74,18 @@ class HistoryGenerationIntegrationTest {
         try {
             writer.attach(path)
             val session = checkNotNull(writer.currentSessionId)
-            val database = SqliteHistoryDatabase.open(path)
-            acknowledged = generate(runtime, writer, liveStore, database, session)
+            acknowledged = generate(runtime, writer, liveStore, path, session)
 
             val matchId = runtime.matchId().toString()
             assertTrue(acknowledged > 256, "The real match should produce more than the bounded queue capacity.")
-            assertTrue(database.readReplayIds().contains(matchId), "The completed match must have a replay.")
-            assertTrue(database.readPending(matchId).isEmpty(), "The writer must drain the source outbox.")
-            assertTrue(matchId !in database.readGaps(), "The completed match must not have a sequence gap.")
             assertTrue(liveStore.snapshot().games.isEmpty(), "History generation must not add a live game.")
             assertTrue(liveStore.snapshot().rooms.isEmpty(), "History generation must not add a live room.")
-            assertEveryArchivedRoundReadable(writer, database, session, runtime.matchId())
+            withDatabase(path) { database ->
+                assertTrue(database.readReplayIds().contains(matchId), "The completed match must have a replay.")
+                assertTrue(database.readPending(matchId).isEmpty(), "The writer must drain the source outbox.")
+                assertTrue(matchId !in database.readGaps(), "The completed match must not have a sequence gap.")
+                assertEveryArchivedRoundReadable(writer, database, session, runtime.matchId())
+            }
         } finally {
             writer.detach()
         }
@@ -115,7 +126,7 @@ class HistoryGenerationIntegrationTest {
      * @param runtime 隔離的四 AI Flow runtime。
      * @param writer 正式 SQLite outbox writer。
      * @param liveStore writer 使用的獨立 live store。
-     * @param database writer 所附加的 SQLite 資料庫。
+     * @param path writer 所附加的 SQLite 檔案，只用來開驗證連線。
      * @param session writer session 識別碼。
      * @return 已由 writer 寫入並由來源確認的事件數。
      */
@@ -123,16 +134,16 @@ class HistoryGenerationIntegrationTest {
         runtime: HeadlessFlowHistoryRuntime,
         writer: HistoryOutboxWriter,
         liveStore: AuthoritativeStateStore,
-        database: SqliteHistoryDatabase,
+        path: Path,
         session: Uuid,
-    ): Int = DriverManager.getConnection("jdbc:sqlite:${database.path.toAbsolutePath()}").use { connection ->
+    ): Int = DriverManager.getConnection("jdbc:sqlite:${path.toAbsolutePath()}").use { connection ->
         var begun = false
         var acknowledged = 0
         // 生成中斷時附上 writer 當下的狀態與最後的錯誤，失敗訊息直接指出寫入端發生了什麼。
         try {
             HeadlessHistoryMatchRunner(
                 runtime = runtime,
-                limits = HeadlessHistoryRunLimits(maxDuration = 5.minutes, transferWaitTimeout = 30.seconds),
+                limits = HeadlessHistoryRunLimits(maxDuration = Duration.INFINITE, transferWaitTimeout = Duration.INFINITE),
             ).events().collect { progress ->
                 if (!begun) {
                     val game = checkNotNull(progress.game)
@@ -176,15 +187,15 @@ class HistoryGenerationIntegrationTest {
             val session = checkNotNull(writer.currentSessionId)
             repeat(100) {
                 val generatedRuntime = runtime()
-                events += generate(generatedRuntime, writer, liveStore, SqliteHistoryDatabase.open(path), session)
+                events += generate(generatedRuntime, writer, liveStore, path, session)
                 val receipt = checkNotNull(writer.generationReceipt(setOf(generatedRuntime.matchId()), session) as? HistoryManagementResult.Success)
                 val bytes = receipt.value.replayBytes[generatedRuntime.matchId().toString()] ?: 0L
                 generatedMatchIds += generatedRuntime.matchId().toString()
                 replayBytes += bytes
                 largestReplayBytes = maxOf(largestReplayBytes, bytes)
             }
-            val usage = SqliteHistoryDatabase.open(path).measureDiskUsage()
-            val archived = SqliteHistoryDatabase.open(path).readReplayIds()
+            val usage = withDatabase(path) { it.measureDiskUsage() }
+            val archived = withDatabase(path) { it.readReplayIds() }
             assertEquals(100, generatedMatchIds.size, "Exactly 100 matches should be generated.")
             assertTrue(generatedMatchIds.all { it in archived }, "Every generated match should be archived.")
             logger.info(
@@ -219,7 +230,7 @@ class HistoryGenerationIntegrationTest {
 
             val outcome = checkNotNull(result as? HistoryManagementResult.Success)
             assertEquals(false, outcome.value)
-            assertTrue(SqliteHistoryDatabase.open(path).readReplayIds().isEmpty())
+            assertTrue(withDatabase(path) { it.readReplayIds().isEmpty() })
         } finally {
             writer.detach()
         }
@@ -228,32 +239,31 @@ class HistoryGenerationIntegrationTest {
     /** 驗證小容量保留政策實際清理舊 replay，且兩場生成均無序號缺口或 live 狀態污染。 */
     @Test
     fun `real SQLite retention prunes the oldest match at max matches one`() = runBlocking {
-        withTimeout(3.minutes) {
-            val liveStore = liveStore()
-            val path = createTempDirectory("mahjongcraft-history-retention-").resolve("history.sqlite")
-            val writer = writer(liveStore, MinecraftHistoryConfig(includeAiMatches = true, maxMatches = 1))
-            try {
-                writer.attach(path)
-                val session = checkNotNull(writer.currentSessionId)
-                val first = runtime()
-                val second = runtime(MATCH_SEED + 1)
-                generate(first, writer, liveStore, SqliteHistoryDatabase.open(path), session)
-                generate(second, writer, liveStore, SqliteHistoryDatabase.open(path), session)
+        val liveStore = liveStore()
+        val path = createTempDirectory("mahjongcraft-history-retention-").resolve("history.sqlite")
+        val writer = writer(liveStore, MinecraftHistoryConfig(includeAiMatches = true, maxMatches = 1))
+        try {
+            writer.attach(path)
+            val session = checkNotNull(writer.currentSessionId)
+            val first = runtime()
+            val second = runtime(MATCH_SEED + 1)
+            generate(first, writer, liveStore, path, session)
+            generate(second, writer, liveStore, path, session)
 
-                val database = SqliteHistoryDatabase.open(path)
-                val firstId = first.matchId().toString()
-                val secondId = second.matchId().toString()
+            val firstId = first.matchId().toString()
+            val secondId = second.matchId().toString()
+            withDatabase(path) { database ->
                 val replayIds = database.readReplayIds()
                 assertEquals(1, replayIds.size, "The max-matches policy should retain one replay.")
                 assertTrue(secondId in replayIds, "The newest replay should remain stored.")
                 assertTrue(firstId !in replayIds, "The oldest replay should be pruned.")
                 assertTrue(firstId in database.readTombstones(), "Pruning must leave a durable tombstone.")
                 assertTrue(firstId !in database.readGaps(), "Pruning must not create a sequence gap.")
-                assertTrue(liveStore.snapshot().games.isEmpty(), "Retention must not create live games.")
-                assertTrue(liveStore.snapshot().rooms.isEmpty(), "Retention must not create live rooms.")
-            } finally {
-                writer.detach()
             }
+            assertTrue(liveStore.snapshot().games.isEmpty(), "Retention must not create live games.")
+            assertTrue(liveStore.snapshot().rooms.isEmpty(), "Retention must not create live rooms.")
+        } finally {
+            writer.detach()
         }
     }
 
@@ -312,10 +322,11 @@ class HistoryGenerationIntegrationTest {
 
             val recording = liveStore.snapshot().historyRecordingState
             assertTrue(recording.transfersByMatchId.isEmpty(), "Detach must remove active transfer metadata.")
-            val database = SqliteHistoryDatabase.open(path)
-            assertTrue(game.matchId.toString() in database.readTerminalPartialIds(), "Interrupted terminal evidence must be durably saved as partial.")
-            assertEquals("PARTIAL_TRANSFER_INTERRUPTED", database.readRecordingStops()[game.matchId.toString()], "Detach must durably preserve the interrupted-transfer decision.")
-            assertTrue(database.readReplayIds().isEmpty(), "An interrupted transfer must not become a complete replay.")
+            withDatabase(path) { database ->
+                assertTrue(game.matchId.toString() in database.readTerminalPartialIds(), "Interrupted terminal evidence must be durably saved as partial.")
+                assertEquals("PARTIAL_TRANSFER_INTERRUPTED", database.readRecordingStops()[game.matchId.toString()], "Detach must durably preserve the interrupted-transfer decision.")
+                assertTrue(database.readReplayIds().isEmpty(), "An interrupted transfer must not become a complete replay.")
+            }
         } finally {
             if (!detached) writer.detach()
         }
@@ -329,7 +340,13 @@ class HistoryGenerationIntegrationTest {
      */
     private suspend fun runtime(seed: Int = MATCH_SEED): HeadlessFlowHistoryRuntime = HeadlessFlowHistoryRuntime.create(
         scenario = HeadlessHistoryScenario.RIICHI_EAST,
-        registries = bundledHeadlessHistoryRegistries(),
+        registries = headlessRegistries,
+        store = AuthoritativeStateStore(
+            historyRecordingEnabled = true,
+            historyClock = clock,
+            tilePresentationResolver = HistoryTilePresentationResolverImpl(headlessRegistries.moduleRegistry, headlessRegistries.componentRegistry),
+            enforcesVenueWriteProofs = true,
+        ),
         decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
         matchSeed = testMatchSeed(seed),
     )
@@ -353,6 +370,9 @@ class HistoryGenerationIntegrationTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         configState = MinecraftServerConfigState(MinecraftServerConfig(history = historyConfig)),
         retentionCoordinator = HistoryRetentionCoordinator(),
+        shutdownFlushTimeout = Duration.INFINITE,
+        clock = clock,
+        timeSource = ManualTimeSource(),
     )
 
     /**
@@ -387,13 +407,17 @@ class HistoryGenerationIntegrationTest {
             }
             return emptySet()
         }
-        var result: HistoryManagementResult<HistoryTransferResult>
-        do {
-            result = writer.appendGeneration(progress.matchId, progress.events, session)
-            if (result is HistoryManagementResult.Success && result.value == HistoryTransferResult.ACCEPTED) break
-            if (result is HistoryManagementResult.Success && result.value == HistoryTransferResult.STOPPED) return emptySet()
-            delay(10.milliseconds)
-        } while (true)
+        // 只有忙碌與等待容量會重試，其他結果直接中止生成並附上 writer 狀態。
+        while (true) {
+            val result = writer.appendGeneration(progress.matchId, progress.events, session)
+            val transfer = (result as? HistoryManagementResult.Success)?.value
+            when {
+                transfer == HistoryTransferResult.ACCEPTED -> break
+                transfer == HistoryTransferResult.STOPPED -> return emptySet()
+                transfer == HistoryTransferResult.WAITING_FOR_CAPACITY || result is HistoryManagementResult.Busy -> delay(10.milliseconds)
+                else -> error("The writer did not accept the batch: $result")
+            }
+        }
         check(
             liveStore.snapshot().historyRecordingState.pendingEvents.none { event ->
                 progress.events.any { it.matchId == event.matchId && it.sequence == event.sequence }
@@ -425,6 +449,7 @@ class HistoryGenerationIntegrationTest {
     /** 建立不含任何正式遊戲或房間的有界 live writer store。 */
     private fun liveStore(): AuthoritativeStateStore = AuthoritativeStateStore(
         historyRecordingEnabled = true,
+        historyClock = clock,
         maxPendingHistoryEvents = 256,
     )
 
@@ -441,5 +466,36 @@ class HistoryGenerationIntegrationTest {
     private companion object {
         /** 決定對局種子的數字。 */
         const val MATCH_SEED = 1
+
+        /** 測試時鐘的起點。 */
+        const val FIXTURE_EPOCH_MILLIS = 1_700_000_000_000L
+    }
+
+    /**
+     * 從 [start] 開始、每次讀取前進一毫秒的時鐘。
+     *
+     * @param start 第一次讀取回傳的 epoch 毫秒。
+     */
+    private class SteppingClock(start: Long) : Clock {
+        /** 下一次讀取回傳的 epoch 毫秒。 */
+        private val next = AtomicLong(start)
+
+        override fun now(): Instant = Instant.fromEpochMilliseconds(next.getAndIncrement())
+    }
+
+    /**
+     * 開一個驗證用的資料庫連線執行 [block]，結束後關閉。
+     *
+     * @param path SQLite 檔案。
+     * @param block 讀取資料庫的動作。
+     * @return [block] 的結果。
+     */
+    private inline fun <T> withDatabase(path: Path, block: (SqliteHistoryDatabase) -> T): T {
+        val database = SqliteHistoryDatabase.open(path)
+        try {
+            return block(database)
+        } finally {
+            database.close()
+        }
     }
 }

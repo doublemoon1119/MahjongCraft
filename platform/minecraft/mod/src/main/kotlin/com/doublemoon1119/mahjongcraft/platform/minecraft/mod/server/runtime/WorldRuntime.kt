@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * 一次開啟存檔的伺服器端執行環境。存檔包含它的所有維度。
@@ -40,7 +42,11 @@ class WorldRuntime(
         private set
 
     /** 保護准入推進與停止柵欄的鎖。 */
-    private val admissionLock = Any()
+    private val admissionLock = ReentrantLock()
+
+    /** 正在等待准入鎖的執行緒數。只是當下的估計，用於診斷與測試確認並行的呼叫已在鎖前等待。 */
+    internal val admissionLockWaiters: Int
+        get() = admissionLock.queueLength
 
     /** 依登記順序的停止柵欄，第一次進入停止時執行一次。由 [admissionLock] 保護。 */
     private val stoppingFences = mutableListOf<Pair<String, () -> Unit>>()
@@ -96,7 +102,7 @@ class WorldRuntime(
      */
     fun registerStoppingFence(name: String, action: () -> Unit) {
         checkNotFencing()
-        val runNow = synchronized(admissionLock) {
+        val runNow = admissionLock.withLock {
             if (!stoppingFenced) stoppingFences += name to action
             stoppingFenced
         }
@@ -113,7 +119,7 @@ class WorldRuntime(
      */
     internal fun advanceAdmission(next: WorldAdmission) {
         checkNotFencing()
-        synchronized(admissionLock) {
+        admissionLock.withLock {
             if (next >= WorldAdmission.STOPPING && !stoppingFenced) {
                 try {
                     stoppingFences.forEach { (name, action) -> runStoppingFence(name, action) }

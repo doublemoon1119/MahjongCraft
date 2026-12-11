@@ -22,7 +22,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
 /** 一般建置中執行的少量 AI 對局：確認所有內建策略能以正式流程打完整場，且模擬器能偵測並重播問題。 */
@@ -32,7 +31,7 @@ class MatchSimulationSmokeTest {
      * 每一局的榮和與放銃互相對應，榮和一定是和牌。
      */
     @Test
-    fun `every built-in strategy plays a full east match`() = runTest(timeout = SMOKE_TIMEOUT) {
+    fun `every built-in strategy plays a full east match`() = runTest {
         val lineup = listOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.INTERMEDIATE, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY)
 
         val config = RiichiRuleConfig(gameLength = RiichiGameLength.East)
@@ -55,7 +54,7 @@ class MatchSimulationSmokeTest {
      * 有機會拔北時，期望值策略會拔北。
      */
     @Test
-    fun `built-in strategies play a full three-player east match`() = runTest(timeout = SMOKE_TIMEOUT) {
+    fun `built-in strategies play a full three-player east match`() = runTest {
         val lineup = listOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY)
 
         val config = ThreePlayerRiichiRuleConfig(gameLength = RiichiGameLength.East)
@@ -80,7 +79,7 @@ class MatchSimulationSmokeTest {
      * 每一局的榮和與放槍互相對應。
      */
     @Test
-    fun `built-in strategies play a full taiwan match`() = runTest(timeout = SMOKE_TIMEOUT) {
+    fun `built-in strategies play a full taiwan match`() = runTest {
         val lineup = listOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.INTERMEDIATE, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY)
 
         val result = MatchSimulator(TaiwanRuleConfig(gameLength = TaiwanGameLength.East)).play(lineup, seed = 3)
@@ -97,7 +96,7 @@ class MatchSimulationSmokeTest {
 
     /** 送出不合法命令的策略會被偵測，且以同一個數字從頭重打時同樣發生。失敗描述附上這個數字。 */
     @Test
-    fun `an illegal command is detected and reproduced on replay`() = runTest(timeout = SMOKE_TIMEOUT) {
+    fun `an illegal command is detected and reproduced on replay`() = runTest {
         val simulator = MatchSimulator(RiichiRuleConfig()) { registry, _ ->
             registry.register(MahjongAiStrategyDefinition(ILLEGAL_KEY) { DiscardsForeignTileStrategy() })
         }
@@ -126,8 +125,5 @@ class MatchSimulationSmokeTest {
     private companion object {
         /** 送出不合法命令的測試策略 key。 */
         const val ILLEGAL_KEY = "test:illegal"
-
-        /** 單場模擬的時間上限。 */
-        val SMOKE_TIMEOUT = 10.minutes
     }
 }

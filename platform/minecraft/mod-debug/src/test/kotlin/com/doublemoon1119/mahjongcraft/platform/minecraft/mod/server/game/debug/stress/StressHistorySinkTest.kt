@@ -2,16 +2,24 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import sun.misc.Unsafe
 import java.nio.file.Files
 import java.nio.file.Path
@@ -51,36 +59,58 @@ class StressHistorySinkTest {
     fun `files are deleted only after the database closed`() = runBlocking {
         createFiles()
         val closed = CompletableDeferred<Boolean>()
-        val sink = sink(timeout = 30.seconds) { closed.await() }
+        val sink = sink(timeout = Duration.INFINITE) { closed.await() }
 
         val closing = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { sink.close() }
-        assertTrue(files.all { it.exists() }, "a file was deleted before the database closed")
-        assertFalse(closing.isCompleted)
-
-        closed.complete(true)
-        withTimeout(10.seconds) { closing.join() }
+        try {
+            assertTrue(files.all { it.exists() }, "a file was deleted before the database closed")
+            assertFalse(closing.isCompleted)
+        } finally {
+            closed.complete(true)
+        }
+        closing.join()
         assertTrue(files.none { it.exists() }, "a file was kept after the database closed")
     }
 
-    /** 停止卡住時，呼叫端在期限後返回，檔案保留；之後背景的停止晚到成功也不刪檔。 */
+    /**
+     * 停止卡住時，呼叫端在期限後得到保留的結果，檔案保留；之後背景的停止晚到成功也不刪檔。
+     *
+     * 關閉的背景工作與呼叫端都在測試排程器上：期限前一刻仍在等，到期限才返回；放行停止並跑完所有背景工作後再檢查檔案。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `a stuck close returns after the timeout and keeps the files even if it later succeeds`() = runBlocking {
+    fun `a stuck close returns after the timeout and keeps the files even if it later succeeds`() = runTest {
         createFiles()
+        val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Unit>()
-
-        withTimeout(10.seconds) {
-            sink(timeout = 100.milliseconds) {
-                gate.await()
-                finished.complete(Unit)
-                true
-            }.close()
+        val sink = sink(timeout = STUCK_CLOSE_LIMIT, dispatcher = StandardTestDispatcher(testScheduler)) {
+            entered.complete(Unit)
+            gate.await()
+            finished.complete(Unit)
+            true
         }
-        assertTrue(files.all { it.exists() }, "files were deleted after the close timed out")
 
-        gate.complete(Unit)
-        withTimeout(10.seconds) { finished.await() }
+        try {
+            val closing = async { sink.close() }
+            runCurrent()
+            assertTrue(entered.isCompleted, "the close did not start stopping the writer")
+            advanceTimeBy(STUCK_CLOSE_LIMIT - 1.milliseconds)
+            runCurrent()
+            assertFalse(closing.isCompleted, "the close returned before its limit")
+            advanceTimeBy(1.milliseconds)
+            runCurrent()
+            assertTrue(closing.isCompleted, "the close did not return at its limit")
+            assertFalse(closing.await(), "a timed-out close reported deleted files")
+            assertTrue(files.all { it.exists() }, "files were deleted after the close timed out")
+        } finally {
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+
+        assertTrue(finished.isCompleted, "the stuck stop did not finish after it was released")
         assertTrue(files.all { it.exists() }, "a late successful close deleted the files")
+        assertFalse(sink.close(), "a later close decided again")
     }
 
     /**
@@ -93,7 +123,7 @@ class StressHistorySinkTest {
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
         val detaches = AtomicInteger()
-        val sink = sink(timeout = 30.seconds) {
+        val sink = sink(timeout = Duration.INFINITE) {
             if (detaches.incrementAndGet() == 1) {
                 entered.complete(Unit)
                 gate.await()
@@ -105,7 +135,7 @@ class StressHistorySinkTest {
 
         val first = async(Dispatchers.Default) { sink.close() }
         val second = try {
-            withTimeout(10.seconds) { entered.await() }
+            entered.await()
             async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { sink.close() }.also { second ->
                 assertFalse(second.isCompleted, "a close that started while the first was stopping did not wait for it")
             }
@@ -113,7 +143,7 @@ class StressHistorySinkTest {
             gate.complete(Unit)
         }
 
-        assertEquals(listOf(false, false), withTimeout(10.seconds) { listOf(first.await(), second.await()) })
+        assertEquals(listOf(false, false), listOf(first.await(), second.await()))
         assertFalse(sink.close(), "a later close decided again")
         assertEquals(1, detaches.get())
         assertTrue(files.all { it.exists() }, "a repeated close deleted files that the first close kept")
@@ -127,7 +157,9 @@ class StressHistorySinkTest {
         createFiles()
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
-        val sink = sink(timeout = 30.seconds) {
+        val detaches = AtomicInteger()
+        val sink = sink(timeout = Duration.INFINITE) {
+            detaches.incrementAndGet()
             entered.complete(Unit)
             gate.await()
             true
@@ -135,13 +167,16 @@ class StressHistorySinkTest {
 
         val cancelled = launch(Dispatchers.Default) { sink.close() }
         try {
-            withTimeout(10.seconds) { entered.await() }
+            entered.await()
             cancelled.cancelAndJoin()
             assertTrue(files.all { it.exists() }, "files were deleted before the database closed")
         } finally {
             gate.complete(Unit)
+            // 決定在接收器自己的背景工作裡，測試失敗時也等它結束再清掉資料夾。
+            withContext(NonCancellable) { sink.close() }
         }
-        assertTrue(withTimeout(10.seconds) { sink.close() }, "the decision did not delete the files after its caller was cancelled")
+        assertTrue(sink.close(), "the decision did not delete the files after its caller was cancelled")
+        assertEquals(1, detaches.get(), "the cancelled caller's decision was replaced by a new one")
         assertTrue(files.none { it.exists() }, "the decision and the files on disk disagree")
     }
 
@@ -154,7 +189,7 @@ class StressHistorySinkTest {
         createFiles()
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
-        val sink = sink(timeout = 30.seconds) {
+        val sink = sink(timeout = Duration.INFINITE) {
             entered.complete(Unit)
             gate.await()
             true
@@ -163,16 +198,17 @@ class StressHistorySinkTest {
         try {
             val single = thread.asCoroutineDispatcher()
             val first = CoroutineScope(single).async { sink.close() }
-            runBlocking { withTimeout(10.seconds) { entered.await() } }
+            runBlocking { entered.await() }
             val blocked = thread.submit<Boolean> {
                 gate.complete(Unit)
-                runBlocking { withTimeout(10.seconds) { sink.close() } }
+                runBlocking { sink.close() }
             }
-            assertTrue(blocked.get(10, TimeUnit.SECONDS), "the blocking close did not finish while its thread was busy")
-            assertTrue(runBlocking { withTimeout(10.seconds) { first.await() } })
+            assertTrue(blocked.get(), "the blocking close did not finish while its thread was busy")
+            assertTrue(runBlocking { first.await() })
         } finally {
             gate.complete(Unit)
-            thread.shutdownNow()
+            thread.shutdown()
+            thread.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
         }
     }
 
@@ -181,10 +217,10 @@ class StressHistorySinkTest {
     fun `a failed close keeps the files`() = runBlocking {
         createFiles()
 
-        sink(timeout = 5.seconds) { false }.close()
+        sink(timeout = Duration.INFINITE) { false }.close()
         assertTrue(files.all { it.exists() }, "files were deleted although the database did not close")
 
-        sink(timeout = 5.seconds) { error("detach failed") }.close()
+        sink(timeout = Duration.INFINITE) { error("detach failed") }.close()
         assertTrue(files.all { it.exists() }, "files were deleted although stopping failed")
     }
 
@@ -230,14 +266,30 @@ class StressHistorySinkTest {
      * 建立使用指定停止流程的資料庫接收器。
      *
      * @param timeout 等停止完成的上限。
+     * @param dispatcher 執行關閉與刪除的 dispatcher。
      * @param detach 停止寫入並等資料庫關閉。
      * @return 接收器。
      */
-    private fun sink(timeout: Duration, detach: suspend (Duration) -> Boolean): StressHistorySink.Database = StressHistorySink.Database(writer = unusedWriter(), databasePath = databasePath, closeTimeout = timeout, detachAndAwaitClosed = detach)
+    private fun sink(
+        timeout: Duration,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        detach: suspend (Duration) -> Boolean,
+    ): StressHistorySink.Database = StressHistorySink.Database(
+        writer = unusedWriter(),
+        databasePath = databasePath,
+        closeTimeout = timeout,
+        detachAndAwaitClosed = detach,
+        closeDispatcher = dispatcher,
+    )
 
     /** @return 不會被使用的寫入元件；這些測試只呼叫關閉。 */
     private fun unusedWriter(): HistoryOutboxWriter {
         val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
         return unsafe.allocateInstance(HistoryOutboxWriter::class.java) as HistoryOutboxWriter
+    }
+
+    private companion object {
+        /** 卡住的停止所用的等待上限。 */
+        val STUCK_CLOSE_LIMIT = 10.seconds
     }
 }

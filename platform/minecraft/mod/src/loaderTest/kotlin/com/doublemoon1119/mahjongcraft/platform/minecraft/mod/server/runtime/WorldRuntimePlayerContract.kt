@@ -4,8 +4,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SRateLimits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryAdmission
@@ -21,7 +21,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -35,9 +34,8 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
     /**
      * 請求額度依連線計數：同一條連線用完額度後不再接受；同一位玩家重新登入的新連線有自己完整的額度。
      *
-     * - 以恢復間隔最長的快照補送頻道驗證，經過實際註冊的接收器送出封包，由排入伺服器的工作數判斷是否被接受。
-     * - 名額從第一個請求開始恢復，所以從第一個請求前到最後一次確認所經過的時間必須短於恢復一個名額的間隔，否則無法排除名額自然恢復，
-     *   測試判定無效。
+     * - 以快照補送頻道驗證，經過實際註冊的接收器送出封包，由排入伺服器的工作數判斷是否被接受。
+     * - 頻道的名額計算在第一個請求之前換成停住的時鐘，名額不會在測試途中恢復；測試結束時換回原本的時鐘。
      * - 存檔只觸發到即將啟動，直接把准入推進到就緒，封包才會被收。
      */
     @Test
@@ -62,16 +60,16 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
             receiver(server, connection, FriendlyByteBuf(Unpooled.buffer()).apply { writeUtf(json.encodeToString(Unit.serializer(), Unit)) })
             return scheduled.size > before
         }
-        val firstRequestAt = TimeSource.Monotonic.markNow()
-        repeat(limit.burst) { assertTrue(accepted(firstConnection), "a request within the burst was dropped") }
-        assertFalse(accepted(firstConnection), "a request over the burst was accepted")
+        val channelLimiter = checkNotNull(C2SChannel::class.java.getDeclaredField("limiter").apply { isAccessible = true }.get(channel))
+        withStoppedClock(channelLimiter, "nanoTime") {
+            repeat(limit.burst) { assertTrue(accepted(firstConnection), "a request within the burst was dropped") }
+            assertFalse(accepted(firstConnection), "a request over the burst was accepted")
 
-        val secondConnection = listener(player(playerId, server))
+            val secondConnection = listener(player(playerId, server))
 
-        repeat(limit.burst) { assertTrue(accepted(secondConnection), "the new connection did not get its own quota") }
-        assertFalse(accepted(firstConnection), "the old connection's quota was restored")
-        val elapsed = firstRequestAt.elapsedNow()
-        assertTrue(elapsed < limit.refillInterval, "the check took $elapsed, so a natural refill cannot be ruled out")
+            repeat(limit.burst) { assertTrue(accepted(secondConnection), "the new connection did not get its own quota") }
+            assertFalse(accepted(firstConnection), "the old connection's quota was restored")
+        }
     }
 
     /**
@@ -79,7 +77,7 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
      *
      * - 兩位玩家各持有一個尚未釋放的工作權杖；全伺服器的工作上限留有空位，忙碌只來自各自的權杖。
      * - 拒絕回覆的節流也一起清除：離線前不再回覆，離線後立刻可以回覆。
-     * - 工作權杖的判定不依賴經過的時間；拒絕回覆的節流有時間間隔，從第一次回覆到最後一次確認所經過的時間必須短於預設間隔，否則測試判定無效。
+     * - 工作權杖的判定不依賴經過的時間；拒絕回覆的節流有時間間隔，它的時鐘在第一次使用之前換成停住的時鐘，節流不會在測試途中到期。
      */
     @Test
     fun `a disconnect through the opened world clears only that player's history query admission`() {
@@ -94,24 +92,22 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
         val leaving = player(Uuid.random(), server)
         val staying = player(Uuid.random(), server)
         val players = listOf(leaving, staying).map { it.uuid.toKotlinUuid() }
-        players.forEach { id -> assertIs<HistoryQueryAdmission.Admission.Accepted>(admission.acquire(id)) }
-        val firstRejectionAt = TimeSource.Monotonic.markNow()
-        players.forEach { id ->
-            assertEquals(HistoryQueryAdmission.Admission.Busy, admission.acquire(id))
-            assertTrue(admission.shouldSendRejection(id), "the first rejection reply was throttled")
-            assertFalse(admission.shouldSendRejection(id), "a repeated rejection reply was not throttled")
+        withStoppedClock(admission, "now") {
+            players.forEach { id -> assertIs<HistoryQueryAdmission.Admission.Accepted>(admission.acquire(id)) }
+            players.forEach { id ->
+                assertEquals(HistoryQueryAdmission.Admission.Busy, admission.acquire(id))
+                assertTrue(admission.shouldSendRejection(id), "the first rejection reply was throttled")
+                assertFalse(admission.shouldSendRejection(id), "a repeated rejection reply was not throttled")
+            }
+
+            loader.fire("onPlayerDisconnect", leaving)
+
+            val (leavingId, stayingId) = players
+            assertIs<HistoryQueryAdmission.Admission.Accepted>(admission.acquire(leavingId))
+            assertTrue(admission.shouldSendRejection(leavingId), "the disconnected player's rejection throttle was kept")
+            assertEquals(HistoryQueryAdmission.Admission.Busy, admission.acquire(stayingId))
+            assertFalse(admission.shouldSendRejection(stayingId), "another player's rejection throttle was cleared")
         }
-
-        loader.fire("onPlayerDisconnect", leaving)
-
-        val (leavingId, stayingId) = players
-        assertIs<HistoryQueryAdmission.Admission.Accepted>(admission.acquire(leavingId))
-        assertTrue(admission.shouldSendRejection(leavingId), "the disconnected player's rejection throttle was kept")
-        assertEquals(HistoryQueryAdmission.Admission.Busy, admission.acquire(stayingId))
-        assertFalse(admission.shouldSendRejection(stayingId), "another player's rejection throttle was cleared")
-        val elapsed = firstRejectionAt.elapsedNow()
-        val interval = MinecraftHistoryConfig.DEFAULT_QUERY_REJECTION_REPLY_INTERVAL
-        assertTrue(elapsed < interval, "the check took $elapsed, so an expired throttle cannot be ruled out")
     }
 
     /** 正常離線（玩家表中就是離線的這條連線）清除這位玩家的牌譜查詢權杖、拒絕回覆節流與 AI 擺放名額，作為晚到離線的對照。 */
@@ -131,7 +127,7 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
      *
      * - 離線前：牌譜查詢持有一個尚未釋放的工作權杖、拒絕回覆已被節流、AI 擺放名額已用完。
      * - AI 擺放名額換成時鐘停住的同一種名額計算，不會在測試途中恢復。
-     * - 拒絕回覆的節流有時間間隔；從第一次使用到最後一次確認所經過的時間必須短於預設間隔，否則測試判定無效。
+     * - 拒絕回覆的節流有時間間隔，它的時鐘在第一次使用之前換成停住的時鐘，節流不會在測試途中到期。
      *
      * @param late `true` 時玩家表中是新連線，離線的是舊連線；`false` 時玩家表中就是離線的連線。
      * @return 離線後的觀察結果。
@@ -150,25 +146,22 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
         val leaving = player(playerId, server).also(::listener)
         val newer = player(playerId, server).also(::listener)
         table[leaving.uuid] = if (late) newer else leaving
-        val firstUseAt = TimeSource.Monotonic.markNow()
-        assertIs<HistoryQueryAdmission.Admission.Accepted>(admission.acquire(playerId))
-        assertEquals(HistoryQueryAdmission.Admission.Busy, admission.acquire(playerId))
-        assertTrue(admission.shouldSendRejection(playerId), "the first rejection reply was throttled")
-        assertFalse(admission.shouldSendRejection(playerId), "a repeated rejection reply was not throttled")
-        repeat(C2SRateLimits.seatPlacement.burst) { assertTrue(placement(playerId), "a placement within the burst was dropped") }
-        assertFalse(placement(playerId), "a placement over the burst was accepted")
+        return withStoppedClock(admission, "now") {
+            assertIs<HistoryQueryAdmission.Admission.Accepted>(admission.acquire(playerId))
+            assertEquals(HistoryQueryAdmission.Admission.Busy, admission.acquire(playerId))
+            assertTrue(admission.shouldSendRejection(playerId), "the first rejection reply was throttled")
+            assertFalse(admission.shouldSendRejection(playerId), "a repeated rejection reply was not throttled")
+            repeat(C2SRateLimits.seatPlacement.burst) { assertTrue(placement(playerId), "a placement within the burst was dropped") }
+            assertFalse(placement(playerId), "a placement over the burst was accepted")
 
-        loader.fire("onPlayerDisconnect", leaving)
+            loader.fire("onPlayerDisconnect", leaving)
 
-        val observed = DisconnectObservation(
-            historyAccepted = admission.acquire(playerId) is HistoryQueryAdmission.Admission.Accepted,
-            rejectionReplyAllowed = admission.shouldSendRejection(playerId),
-            placementAccepted = placement(playerId),
-        )
-        val elapsed = firstUseAt.elapsedNow()
-        val interval = MinecraftHistoryConfig.DEFAULT_QUERY_REJECTION_REPLY_INTERVAL
-        assertTrue(elapsed < interval, "the check took $elapsed, so an expired throttle cannot be ruled out")
-        return observed
+            DisconnectObservation(
+                historyAccepted = admission.acquire(playerId) is HistoryQueryAdmission.Admission.Accepted,
+                rejectionReplyAllowed = admission.shouldSendRejection(playerId),
+                placementAccepted = placement(playerId),
+            )
+        }
     }
 
     /**
@@ -185,6 +178,27 @@ abstract class WorldRuntimePlayerContract : WorldRuntimeAssemblyContract() {
         put(service, service.javaClass, "limiter", limiter)
         val tryAcquire = limiter.javaClass.getMethod("tryAcquire", Uuid::class.java)
         return { id -> tryAcquire.invoke(limiter, id).javaClass.simpleName == "Accepted" }
+    }
+
+    /**
+     * 把 [target] 的時間來源欄位換成停住的時鐘再執行 [block]，結束時換回原本的時間來源。名額與節流只在時間前進時恢復或到期，
+     * 換掉之後結果與測試執行多久無關。必須在 [target] 第一次讀取時間之前呼叫。
+     *
+     * @param T [block] 的結果型別。
+     * @param target 持有時間來源的物件。
+     * @param field 型別為 `() -> Long` 的時間來源欄位名稱。
+     * @param block 在時鐘停住期間執行的內容。
+     * @return [block] 的結果。
+     */
+    private fun <T> withStoppedClock(target: Any, field: String, block: () -> T): T {
+        val original = checkNotNull(target.javaClass.getDeclaredField(field).apply { isAccessible = true }.get(target))
+        val stoppedClock: () -> Long = { 0L }
+        put(target, target.javaClass, field, stoppedClock)
+        try {
+            return block()
+        } finally {
+            put(target, target.javaClass, field, original)
+        }
     }
 
     /**

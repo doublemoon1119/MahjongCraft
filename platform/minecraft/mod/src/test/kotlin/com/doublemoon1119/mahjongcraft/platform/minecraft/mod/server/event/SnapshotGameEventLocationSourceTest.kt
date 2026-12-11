@@ -29,14 +29,15 @@ class SnapshotGameEventLocationSourceTest {
         registry.put(venueId, original)
         val executor = Executors.newSingleThreadExecutor()
         try {
-            val captured = executor.submit<TableLocation?> { source.find(venueId) }.get(5, TimeUnit.SECONDS)
+            val captured = executor.submit<TableLocation?> { source.find(venueId) }.get()
             registry.put(venueId, original.copy(x = 10))
             registry.remove(venueId)
 
             assertEquals(original, captured)
-            assertNull(executor.submit<TableLocation?> { source.find(venueId) }.get(5, TimeUnit.SECONDS))
+            assertNull(executor.submit<TableLocation?> { source.find(venueId) }.get())
         } finally {
-            executor.shutdownNow()
+            executor.shutdown()
+            executor.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
         }
     }
 }

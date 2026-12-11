@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import kotlinx.coroutines.CompletableDeferred
@@ -219,5 +220,7 @@ class HistoryManagementTest {
             override val aiDecision = dispatcher
             override val aiDecisionParallelism = 1
         },
+        shutdownFlushTimeout = Duration.INFINITE,
+        timeSource = ManualTimeSource(),
     )
 }

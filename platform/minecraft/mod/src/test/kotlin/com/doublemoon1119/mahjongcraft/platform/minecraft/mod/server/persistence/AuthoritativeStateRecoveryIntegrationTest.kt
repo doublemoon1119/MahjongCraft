@@ -95,16 +95,12 @@ import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObs
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import net.minecraft.nbt.CompoundTag
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -309,7 +305,11 @@ class AuthoritativeStateRecoveryIntegrationTest {
         assertTrue(runtime.rejectsWrites())
     }
 
-    /** 結束時仍有發布許可沒結束：回報逾時，但照樣拆下、凍結容器並退休。 */
+    /**
+     * 結束時仍有發布許可沒結束：回報逾時，但照樣拆下、凍結容器並退休。
+     *
+     * 持有者在測試放行前不會結束，所以虛擬時間推進到時限時一定逾時。
+     */
     @Test
     fun `retirement reports a publish permit still held at the deadline`() = runTest {
         val runtime = RuntimeFixture()
@@ -321,10 +321,10 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val holder = thread {
             runtime.store.withinPublishPermit {
                 entered.countDown()
-                release.await(10, TimeUnit.SECONDS)
+                release.await()
             }
         }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        entered.await()
 
         try {
             assertFalse(runtime.persistence.retire(100.milliseconds))
@@ -339,7 +339,11 @@ class AuthoritativeStateRecoveryIntegrationTest {
         assertTrue(runtime.persistence.retire(REVOKE_TIMEOUT), "A repeated retirement finds nothing in flight")
     }
 
-    /** 等待進行中發布許可時被取消：照樣擋下寫入並凍結容器，不必等持有者結束。 */
+    /**
+     * 等待進行中發布許可時被取消：照樣擋下寫入並凍結容器，不必等持有者結束。
+     *
+     * 退休不經調度直接開始，在等待持有者之前就已撤銷，之後才取消它。
+     */
     @Test
     fun `a cancelled retirement still freezes the container and refuses permits`() = runTest {
         val runtime = RuntimeFixture()
@@ -351,16 +355,15 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val holder = thread {
             runtime.store.withinPublishPermit {
                 entered.countDown()
-                release.await(10, TimeUnit.SECONDS)
+                release.await()
             }
         }
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        entered.await()
 
         try {
-            val retiring = launch(Dispatchers.Default) { runtime.persistence.retire(1.minutes) }
-            withContext(Dispatchers.Default) {
-                withTimeout(5.seconds) { while (runtime.store.withinPublishPermit { Unit } != null) delay(10.milliseconds) }
-            }
+            val retiring = launch(start = CoroutineStart.UNDISPATCHED) { runtime.persistence.retire(1.minutes) }
+            assertFalse(retiring.isCompleted)
+            assertNull(runtime.store.withinPublishPermit { Unit })
             retiring.cancelAndJoin()
 
             assertFalse(saved.update(AuthoritativeStateSnapshot()))

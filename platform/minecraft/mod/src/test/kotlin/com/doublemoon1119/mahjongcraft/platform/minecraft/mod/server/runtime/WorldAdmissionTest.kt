@@ -15,7 +15,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateHolder
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -184,7 +183,11 @@ class WorldAdmissionTest {
         assertFalse(closedDirectly.stoppingFenceFailed)
     }
 
-    /** 兩個執行緒同時關閉、柵欄暫停時，另一個關閉等到柵欄確立才繼續，停止也在那之前不可見；柵欄只執行一次。 */
+    /**
+     * 兩個執行緒同時關閉、柵欄暫停時，另一個關閉等到柵欄確立才繼續，停止也在那之前不可見；柵欄只執行一次。
+     *
+     * 一個關閉停在柵欄內等測試持有的鎖，另一個在准入鎖前排隊；兩者都由鎖的等待佇列確認後才檢查。
+     */
     @Test
     fun `a concurrent close waits until the stopping fences are established`() {
         val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.READY)
@@ -196,26 +199,20 @@ class WorldAdmissionTest {
         }
         val failures = ConcurrentLinkedQueue<Throwable>()
         gate.lock()
-        val closers = try {
-            List(2) { index ->
-                Thread({
+        val closers = mutableListOf<Thread>()
+        try {
+            repeat(2) { index ->
+                closers += Thread({
                     runCatching { runtime.close(holder, WorldFailures()) }.onFailure(failures::add)
                 }, "fence-closer-$index").apply { start() }
-            }.also { closers ->
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-                while (closers.count { it.state == Thread.State.WAITING || it.state == Thread.State.BLOCKED } < 2) {
-                    check(System.nanoTime() < deadline) { "closers never blocked" }
-                    Thread.onSpinWait()
-                }
-                assertEquals(WorldAdmission.READY, runtime.admission)
-                assertTrue(runtime.admits(WorldEntryKind.BUSINESS))
             }
+            awaitWaiting(closers) { gate.queueLength >= 1 && runtime.admissionLockWaiters >= 1 }
+            assertEquals(WorldAdmission.READY, runtime.admission)
+            assertTrue(runtime.admits(WorldEntryKind.BUSINESS))
         } finally {
             gate.unlock()
+            closers.forEach(Thread::join)
         }
-        closers.forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
-
-        assertTrue(closers.none(Thread::isAlive))
         assertEquals(emptyList(), failures.toList())
         assertEquals(1, runs.get())
         assertEquals(WorldAdmission.CLEANED, runtime.admission)
@@ -354,6 +351,8 @@ class WorldAdmissionTest {
      *
      * - 柵欄完成之前，兩個關閉都不撤除發布槽、不執行補償、不釋放資源；
      * - 柵欄完成之後撤除發布槽，補償與釋放各只發生一次。
+     *
+     * 兩個關閉都停在柵欄內等測試持有的鎖，由鎖的等待佇列確認後才檢查。
      */
     @Test
     fun `concurrent closes wait for a paused fence before removal`() {
@@ -370,23 +369,21 @@ class WorldAdmissionTest {
         holder.publish(runtime)
         val failures = ConcurrentLinkedQueue<Throwable>()
         gate.lock()
-        val closers = try {
-            List(2) { index ->
-                Thread({
+        val closers = mutableListOf<Thread>()
+        try {
+            repeat(2) { index ->
+                closers += Thread({
                     runCatching { runtime.close(holder, WorldFailures()) }.onFailure(failures::add)
                 }, "closer-$index").apply { start() }
-            }.also { closers ->
-                closers.forEach { awaitState(it, Thread.State.WAITING) }
-                assertSame(runtime, holder.findOwnedBy(runtime.server))
-                assertEquals(0, compensations.get())
-                assertFalse(resources.isReleased)
             }
+            awaitWaiting(closers) { gate.queueLength >= 2 }
+            assertSame(runtime, holder.findOwnedBy(runtime.server))
+            assertEquals(0, compensations.get())
+            assertFalse(resources.isReleased)
         } finally {
             gate.unlock()
+            closers.forEach(Thread::join)
         }
-        closers.forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
-
-        assertTrue(closers.none(Thread::isAlive))
         assertEquals(emptyList(), failures.toList())
         assertNull(holder.findOwnedBy(runtime.server))
         assertEquals(1, compensations.get())
@@ -466,15 +463,14 @@ class WorldAdmissionTest {
     }
 
     /**
-     * 等一個執行緒進入指定狀態，最多 5 秒。
+     * 等到 [waiting] 成立。期間任一執行緒結束就失敗：它沒有停在預期的鎖前。
      *
-     * @param thread 執行緒。
-     * @param state 狀態。
+     * @param threads 應該停住的執行緒。
+     * @param waiting 由鎖的等待佇列判斷它們都已停住。
      */
-    private fun awaitState(thread: Thread, state: Thread.State) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (thread.state != state) {
-            check(System.nanoTime() < deadline) { "${thread.name} never reached $state" }
+    private fun awaitWaiting(threads: List<Thread>, waiting: () -> Boolean) {
+        while (!waiting()) {
+            check(threads.all(Thread::isAlive)) { "A thread finished instead of waiting" }
             Thread.onSpinWait()
         }
     }

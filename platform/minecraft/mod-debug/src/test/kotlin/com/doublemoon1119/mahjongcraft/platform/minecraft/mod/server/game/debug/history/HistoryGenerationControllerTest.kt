@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
+import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRunLimits
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -29,10 +30,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -42,8 +43,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** 驗證歷史生成控制器的政策前置拒絕與 session 邊界。 */
 class HistoryGenerationControllerTest {
@@ -65,6 +65,7 @@ class HistoryGenerationControllerTest {
                 configState = config,
                 scope = scope,
                 dispatchers = TestDispatchers,
+                limits = UNLIMITED,
             )
             assertEquals(
                 expected = HistoryGenerationStartResult.PolicyRejected,
@@ -106,16 +107,15 @@ class HistoryGenerationControllerTest {
             configState = config,
             scope = scope,
             dispatchers = TestDispatchers,
+            limits = UNLIMITED,
         )
         try {
             assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 2))
-            withTimeout(5.seconds) { entered.await() }
+            awaitFactoryEntry(entered, controller)
             assertEquals(HistoryGenerationStartResult.Busy, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
             assertTrue(controller.cancel())
             release.complete(Unit)
-            withTimeout(3.minutes) {
-                while (controller.snapshot()?.running != false) delay(50.milliseconds)
-            }
+            while (checkNotNull(controller.snapshot()) { "The batch progress disappeared" }.running) delay(10.milliseconds)
             val progress = requireNotNull(controller.snapshot())
             assertEquals(1, creations)
             assertEquals(1, progress.generated)
@@ -124,7 +124,7 @@ class HistoryGenerationControllerTest {
             assertEquals(null, progress.failure)
         } finally {
             release.complete(Unit)
-            scope.cancel()
+            scope.cancelAndJoin()
             writer.detach()
             assertEquals(null, controller.snapshot())
         }
@@ -160,11 +160,12 @@ class HistoryGenerationControllerTest {
             configState = config,
             scope = scope,
             dispatchers = TestDispatchers,
+            limits = UNLIMITED,
         )
         try {
             val staleSession = checkNotNull(writer.currentSessionId)
             assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
-            withTimeout(5.seconds) { entered.await() }
+            awaitFactoryEntry(entered, controller)
             writer.detach()
             writer.attach(secondPath)
             // 立即執行到它開始等前一個 session 的批次為止。
@@ -172,17 +173,21 @@ class HistoryGenerationControllerTest {
 
             // 舊批次已取消、還在收尾；同一 session 的第二個開始要求也要等它收尾完，不能先發布。
             val secondStart = async(start = CoroutineStart.UNDISPATCHED) { controller.start("mahjongcraft:riichi/history_scenario/east", 1) }
-            val staleStart = withTimeout(5.seconds) { controller.start("mahjongcraft:riichi/history_scenario/east", 1, expectedSessionId = staleSession) }
+            // 帶舊 session 的要求在開始鎖內先核對 session，不等前一批收尾。
+            val staleStart = async(start = CoroutineStart.UNDISPATCHED) {
+                controller.start("mahjongcraft:riichi/history_scenario/east", 1, expectedSessionId = staleSession)
+            }
 
-            assertEquals(HistoryGenerationStartResult.SessionUnavailable, staleStart)
+            assertTrue(staleStart.isCompleted, "The stale start must not wait for the previous batch")
+            assertEquals(HistoryGenerationStartResult.SessionUnavailable, staleStart.await())
             assertFalse(freshStart.isCompleted, "The fresh start still waits for the previous batch")
             assertFalse(secondStart.isCompleted, "The second start still waits for the previous batch's cleanup")
             release.complete(Unit)
-            val results = withTimeout(30.seconds) { listOf(freshStart.await(), secondStart.await()) }
+            val results = listOf(freshStart.await(), secondStart.await())
             assertEquals(setOf(HistoryGenerationStartResult.Started, HistoryGenerationStartResult.Busy), results.toSet())
         } finally {
             release.complete(Unit)
-            scope.cancel()
+            scope.cancelAndJoin()
             writer.detach()
         }
     }
@@ -206,7 +211,22 @@ class HistoryGenerationControllerTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         configState = configState,
         retentionCoordinator = HistoryRetentionCoordinator(),
+        shutdownFlushTimeout = Duration.INFINITE,
+        timeSource = TestTimeSource(),
     )
+
+    /**
+     * 等生成批次呼叫對局建立入口。批次在那之前就結束或進度消失時測試失敗。
+     *
+     * @param entered 建立入口被呼叫時完成。
+     * @param controller 受測的生成控制器。
+     */
+    private suspend fun awaitFactoryEntry(entered: CompletableDeferred<Unit>, controller: HistoryGenerationController) {
+        while (!entered.isCompleted) {
+            check(controller.snapshot()?.running == true) { "The batch ended before creating a match: ${controller.snapshot()}" }
+            delay(10.milliseconds)
+        }
+    }
 
     /** 不需要額外生命週期的測試應用作用域。 */
     private class TestAppScope : AppCoroutineScope {
@@ -216,6 +236,11 @@ class HistoryGenerationControllerTest {
         /** 取消測試作用域中的所有工作。 */
         override fun cancel() {
             coroutineContext[Job]?.cancel()
+        }
+
+        /** 取消測試作用域中的所有工作並等它們結束。 */
+        suspend fun cancelAndJoin() {
+            checkNotNull(coroutineContext[Job]).cancelAndJoin()
         }
 
         /** 在測試中立即結束作用域。 */
@@ -241,5 +266,15 @@ class HistoryGenerationControllerTest {
 
         /** 測試宣告的 AI 決策平行工作數。 */
         override val aiDecisionParallelism = 1
+    }
+
+    private companion object {
+        /** 成功路徑使用的時間上限：不讓機器速度決定結果。 */
+        val UNLIMITED = HistoryGenerationLimits(
+            matchTimeout = Duration.INFINITE,
+            batchTimeout = Duration.INFINITE,
+            writerTimeout = Duration.INFINITE,
+            runner = HeadlessHistoryRunLimits(maxDuration = Duration.INFINITE, transferWaitTimeout = Duration.INFINITE),
+        )
     }
 }

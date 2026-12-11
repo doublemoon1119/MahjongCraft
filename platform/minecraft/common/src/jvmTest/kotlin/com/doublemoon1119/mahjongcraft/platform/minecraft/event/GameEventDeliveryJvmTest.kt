@@ -62,46 +62,49 @@ class GameEventDeliveryJvmTest {
         val firstFacts = startFacts(firstGame)
         val secondFacts = startFacts(secondGame)
         val ready = CountDownLatch(1)
+        val releaseReady = CountDownLatch(1)
         val commitLock = Any()
         var nextSequence = 1L
         val expected = mutableListOf<Uuid>()
         val pool = Executors.newFixedThreadPool(2)
         try {
             val first = pool.submit {
-                check(ready.await(5, TimeUnit.SECONDS))
+                ready.await()
                 synchronized(commitLock) {
                     expected += firstGame.matchId
                     delivery.onCommitted(session, nextSequence++, firstFacts)
                 }
             }
             val second = pool.submit {
-                check(ready.await(5, TimeUnit.SECONDS))
+                ready.await()
                 synchronized(commitLock) {
                     expected += secondGame.matchId
                     delivery.onCommitted(session, nextSequence++, secondFacts)
                 }
             }
             ready.countDown()
-            first.get(5, TimeUnit.SECONDS)
-            second.get(5, TimeUnit.SECONDS)
+            first.get()
+            second.get()
             assertEquals(0, scheduler.size())
-            val releaseReady = CountDownLatch(1)
             val releaseFirst = pool.submit {
-                check(releaseReady.await(5, TimeUnit.SECONDS))
+                releaseReady.await()
                 delivery.onReleased(session, 1)
             }
             val releaseSecond = pool.submit {
-                check(releaseReady.await(5, TimeUnit.SECONDS))
+                releaseReady.await()
                 delivery.onReleased(session, 2)
             }
             releaseReady.countDown()
-            releaseFirst.get(5, TimeUnit.SECONDS)
-            releaseSecond.get(5, TimeUnit.SECONDS)
+            releaseFirst.get()
+            releaseSecond.get()
             scheduler.runAll()
             assertEquals(expected, received)
             assertEquals(listOf(mainThread, mainThread), callbackThreads)
         } finally {
-            pool.shutdownNow()
+            ready.countDown()
+            releaseReady.countDown()
+            pool.shutdown()
+            pool.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
         }
     }
 
