@@ -60,7 +60,7 @@ class DebugCommandTreeTest {
     /** 需要存檔的子指令回覆存檔尚未就緒並回傳失敗碼；只讀凍結目錄的情境列表照常執行。 */
     @Test
     fun `world commands report the world as not ready while the catalogue still works`() {
-        val roundResult = dispatcher.execute("mahjongcraft debug round next", source)
+        val roundResult = dispatcher.execute("mahjongcraft debug round end [dealer=repeat]", source)
         val historyResult = dispatcher.execute("mahjongcraft debug history status", source)
         val listResult = dispatcher.execute("mahjongcraft debug scenario list", source)
 
@@ -74,10 +74,12 @@ class DebugCommandTreeTest {
         val scenarioIds = suggestions("mahjongcraft debug scenario load ")
         val meldCounts = suggestions("mahjongcraft debug exhaustive_draw_settlement riichi [melds=")
         val options = suggestions("mahjongcraft debug rule_decision submit choice ")
+        val roundEndOptions = suggestions("mahjongcraft debug round end ")
 
         assertEquals(scenarios.getAll().map { it.id }.toSet(), scenarioIds.toSet())
         assertTrue(meldCounts.isNotEmpty())
         assertEquals(emptyList(), options)
+        assertEquals(emptyList(), roundEndOptions)
     }
 
     /** `[key=value,...]` 選項無誤時照常進入存檔檢查；有誤時以指令錯誤指出選項文字中的位置。 */

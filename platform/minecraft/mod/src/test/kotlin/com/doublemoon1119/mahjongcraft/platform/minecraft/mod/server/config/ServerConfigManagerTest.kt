@@ -18,8 +18,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import net.minecraft.server.MinecraftServer
@@ -207,39 +209,44 @@ class ServerConfigManagerTest {
         assertNotEquals(retentionBefore, fixture.retention.withPolicy { it })
     }
 
-    /** 提交之前（等待 store 的鎖時）被取消：三處都維持原值。 */
+    /**
+     * 提交之前（等待 store 的鎖時）被取消：三處都維持原值。
+     *
+     * 重載在測試執行緒上不經調度直接執行，返回時它已通過第一次存檔就緒檢查，停在被佔住的 store 鎖前。取消在同一執行緒上讓重載結束，這時鎖仍被佔住；確認之後持鎖的協程才放開鎖（確認失敗時也放開，測試不會停住）。
+     */
     @Test
-    fun `a reload cancelled while waiting for the store changes nothing`() = withFixture { fixture ->
+    fun `a reload cancelled while waiting for the store changes nothing`() = withFixture(dispatchers = InlineDispatchers) { fixture ->
         fixture.manager.attach(fixture.location)
         val before = fixture.state.current
         val retentionBefore = fixture.retention.withPolicy { it }
         Files.writeString(fixture.path, DISTINCT_CONFIG)
         val holding = CompletableDeferred<Unit>()
         val release = CountDownLatch(1)
-        val blocker = launch(Dispatchers.IO) {
-            fixture.store.applyHistoryRecordingPolicy(HistoryRecordingPolicy(enabled = true)) {
-                holding.complete(Unit)
-                release.await()
-                false
+        var reload: Deferred<MinecraftServerConfigUpdateResult>? = null
+        try {
+            val blocker = launch(Dispatchers.IO) {
+                fixture.store.applyHistoryRecordingPolicy(HistoryRecordingPolicy(enabled = true)) {
+                    holding.complete(Unit)
+                    release.await()
+                    false
+                }
             }
-        }
-        holding.await()
+            holding.await()
 
-        // 在第一次檢查裡同步取消，確認取消後才放開 store 的鎖：重載一定在鎖仍被佔住時才去等鎖，不會不經等待就直接取得。
-        val cancelled = CompletableDeferred<Unit>()
-        val reload = async(Dispatchers.Default, start = CoroutineStart.LAZY) { fixture.manager.reload() }
-        fixture.checkHook.set { count ->
-            if (count == 1) {
-                reload.cancel()
-                cancelled.complete(Unit)
-            }
-        }
-        reload.start()
-        cancelled.await()
-        release.countDown()
+            val waiting = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { fixture.manager.reload() }
+            reload = waiting
+            assertEquals(1, fixture.openChecks.get(), "the reload did not stop at the store lock after its first check")
+            assertTrue(waiting.isActive, "the reload finished without waiting for the held store lock")
 
-        assertFailsWith<CancellationException> { reload.await() }
-        blocker.join()
+            waiting.cancel()
+            assertTrue(waiting.isCancelled && waiting.isCompleted, "the cancelled reload did not finish while the store lock was held")
+
+            release.countDown()
+            blocker.join()
+        } finally {
+            reload?.cancel()
+            release.countDown()
+        }
         assertEquals(1, fixture.openChecks.get(), "the cancelled reload still reached its commit check")
         assertEquals(before, fixture.state.current)
         assertTrue(fixture.store.isHistoryRecordingEnabled)
@@ -327,9 +334,13 @@ class ServerConfigManagerTest {
     /**
      * 建立使用獨立暫存路徑的設定管理器，並於測試後移除暫存目錄。
      *
+     * @param dispatchers 設定管理器使用的協程調度器。
      * @param block 使用測試設定檔及服務的測試內容。
      */
-    private fun withFixture(block: suspend CoroutineScope.(Fixture) -> Unit) = runBlocking {
+    private fun withFixture(
+        dispatchers: CoroutineDispatchers = SharedDispatchers,
+        block: suspend CoroutineScope.(Fixture) -> Unit,
+    ) = runBlocking {
         val directory = createTempDirectory("mahjongcraft-server-config-test")
         try {
             val path = directory.resolve("mahjongcraft/server.toml")
@@ -342,36 +353,39 @@ class ServerConfigManagerTest {
             val stopAfterCheck = AtomicInteger(0)
             val checkHook = AtomicReference<(Int) -> Unit> {}
             val retention = HistoryRetentionCoordinator()
-            block(
-                Fixture(
-                    path = path,
-                    location = location,
-                    state = state,
-                    store = store,
-                    worldOpen = worldOpen,
-                    openChecks = openChecks,
-                    firstOpenCheck = firstOpenCheck,
-                    stopAfterCheck = stopAfterCheck,
-                    checkHook = checkHook,
-                    retention = retention,
-                    manager = ServerConfigManager(
+            // 測試啟動的子協程都結束之後才刪除暫存目錄。
+            coroutineScope {
+                block(
+                    Fixture(
+                        path = path,
+                        location = location,
                         state = state,
-                        codec = MinecraftServerConfigTomlCodec(),
-                        pathProvider = UnusedPathProvider,
                         store = store,
-                        dispatchers = TestCoroutineDispatchers,
-                        retentionCoordinator = retention,
-                        worldOpen = WorldOpenCheck {
-                            val count = openChecks.incrementAndGet()
-                            val open = worldOpen.get()
-                            firstOpenCheck.complete(Unit)
-                            checkHook.get()(count)
-                            if (count == stopAfterCheck.get()) worldOpen.set(false)
-                            open
-                        },
+                        worldOpen = worldOpen,
+                        openChecks = openChecks,
+                        firstOpenCheck = firstOpenCheck,
+                        stopAfterCheck = stopAfterCheck,
+                        checkHook = checkHook,
+                        retention = retention,
+                        manager = ServerConfigManager(
+                            state = state,
+                            codec = MinecraftServerConfigTomlCodec(),
+                            pathProvider = UnusedPathProvider,
+                            store = store,
+                            dispatchers = dispatchers,
+                            retentionCoordinator = retention,
+                            worldOpen = WorldOpenCheck {
+                                val count = openChecks.incrementAndGet()
+                                val open = worldOpen.get()
+                                firstOpenCheck.complete(Unit)
+                                checkHook.get()(count)
+                                if (count == stopAfterCheck.get()) worldOpen.set(false)
+                                open
+                            },
+                        ),
                     ),
-                ),
-            )
+                )
+            }
         } finally {
             directory.toFile().deleteRecursively()
         }
@@ -425,8 +439,8 @@ class ServerConfigManagerTest {
         override fun get(server: MinecraftServer): ServerConfigLocation = error("Unexpected server path lookup")
     }
 
-    /** 測試用的同步協程調度器，避免依賴平台執行緒。 */
-    private object TestCoroutineDispatchers : CoroutineDispatchers {
+    /** 使用 kotlinx 共用執行緒池的協程調度器，不經過平台執行緒。 */
+    private object SharedDispatchers : CoroutineDispatchers {
         /** CPU 工作使用預設調度器。 */
         override val default: CoroutineDispatcher = Dispatchers.Default
 
@@ -438,6 +452,24 @@ class ServerConfigManagerTest {
 
         /** 此測試未執行 AI 決策，使用預設調度器滿足介面。 */
         override val aiDecision: CoroutineDispatcher = Dispatchers.Default
+
+        /** 測試宣告的 AI 平行工作數。 */
+        override val aiDecisionParallelism = 1
+    }
+
+    /** 不調度的協程調度器：工作在呼叫或恢復它的執行緒上執行，巢狀的恢復可能先排進該執行緒的事件迴圈。 */
+    private object InlineDispatchers : CoroutineDispatchers {
+        /** CPU 工作直接執行。 */
+        override val default: CoroutineDispatcher = Dispatchers.Unconfined
+
+        /** 檔案工作直接執行。 */
+        override val io: CoroutineDispatcher = Dispatchers.Unconfined
+
+        /** 設定發布直接執行。 */
+        override val main: CoroutineDispatcher = Dispatchers.Unconfined
+
+        /** 此測試未執行 AI 決策，直接執行即可滿足介面。 */
+        override val aiDecision: CoroutineDispatcher = Dispatchers.Unconfined
 
         /** 測試宣告的 AI 平行工作數。 */
         override val aiDecisionParallelism = 1

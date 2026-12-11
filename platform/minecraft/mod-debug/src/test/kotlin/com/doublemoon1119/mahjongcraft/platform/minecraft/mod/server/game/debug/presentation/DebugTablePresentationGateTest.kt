@@ -48,6 +48,25 @@ class DebugTablePresentationGateTest {
         assertTrue(gate.arrive(venueId, newMatch, "deal").isCompleted)
     }
 
+    /** 只停下指定名稱的工作時，其他工作照常進行；再次關上改為停下所有工作，已停下的工作繼續停著。 */
+    @Test
+    fun `closing for some operations holds only those`() {
+        val gate = DebugTablePresentationGate()
+        val venueId = Uuid.random()
+        val matchId = Uuid.random()
+        gate.close(venueId, operations = setOf("settlement"))
+
+        val steps = gate.arrive(venueId, matchId, "steps")
+        val settlement = gate.arrive(venueId, matchId, "settlement")
+        gate.close(venueId)
+        val wall = gate.arrive(venueId, matchId, "wall")
+
+        assertTrue(steps.isCompleted)
+        assertFalse(settlement.isCompleted)
+        assertFalse(wall.isCompleted)
+        assertEquals(listOf(HeldPresentation(matchId, "settlement"), HeldPresentation(matchId, "wall")), gate.held(venueId))
+    }
+
     /** 放行與打開場地時，被放行的工作在離開 monitor 之後才接續，接續時不持有它。 */
     @Test
     fun `released work resumes outside the gate's monitor`() {

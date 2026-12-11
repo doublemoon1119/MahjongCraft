@@ -16,4 +16,7 @@ enum class RoundCompletionClassificationPersistenceDto {
 
     /** 第三方規則結果。 */
     EXTENSION,
+
+    /** 指令直接結束本局。 */
+    FORCED_END,
 }

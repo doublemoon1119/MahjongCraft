@@ -38,4 +38,9 @@ sealed interface RoundConclusionPersistenceDto {
     @Serializable
     @SerialName("abortive_draw")
     data class AbortiveDraw(val reason: TypedPersistenceDto) : RoundConclusionPersistenceDto
+
+    /** [RoundConclusion.ForcedEnd] 的 persistence DTO。 */
+    @Serializable
+    @SerialName("forced_end")
+    data object ForcedEnd : RoundConclusionPersistenceDto
 }

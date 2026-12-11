@@ -7,7 +7,8 @@ import kotlin.uuid.Uuid
 /**
  * 開發工具用的呈現等待點：關上一個場地後，那裡的呈現工作在確認所屬場次之前停下，等測試放行。
  *
- * - [close] 之後到達的工作停下，[held] 列出停下的工作。
+ * - [close] 之後到達的工作停下，[held] 列出停下的工作。可以只停下指定名稱的工作，其他工作照常進行；再次 [close] 改用新的
+ *   範圍，已停下的工作繼續停著。
  * - [release] 放行一場的工作，包含之後才到達的。其他場次的工作繼續停著。
  * - [open] 放行場地上所有工作，之後的工作不再停下。
  * - 沒有關上的場地不受影響。
@@ -19,13 +20,14 @@ internal class DebugTablePresentationGate : TablePresentationHold {
     private val gates = mutableMapOf<Uuid, Gate>()
 
     /**
-     * 關上場地，之後到達的呈現工作停下。
+     * 關上場地，之後到達的呈現工作停下。場地已關上時改用新的範圍。
      *
      * @param venueId 場地。
+     * @param operations 只停下這些名稱的工作；null 時停下所有工作。
      */
     @Synchronized
-    fun close(venueId: Uuid) {
-        gates.getOrPut(venueId) { Gate() }
+    fun close(venueId: Uuid, operations: Set<String>? = null) {
+        gates.getOrPut(venueId) { Gate() }.operations = operations
     }
 
     /**
@@ -91,6 +93,7 @@ internal class DebugTablePresentationGate : TablePresentationHold {
     private fun enter(venueId: Uuid, presentation: HeldPresentation): Waiter? {
         val gate = gates[venueId] ?: return null
         if (presentation.matchId in gate.released) return null
+        if (gate.operations?.contains(presentation.operation) == false) return null
         return Waiter(presentation, CompletableDeferred<Unit>()).also { gate.waiting += it }
     }
 
@@ -118,8 +121,13 @@ internal class DebugTablePresentationGate : TablePresentationHold {
      *
      * @property waiting 依到達順序停下的工作。
      * @property released 已放行的場次。
+     * @property operations 只停下這些名稱的工作；null 時停下所有工作。
      */
-    private class Gate(val waiting: MutableList<Waiter> = mutableListOf(), val released: MutableSet<Uuid> = mutableSetOf())
+    private class Gate(
+        val waiting: MutableList<Waiter> = mutableListOf(),
+        val released: MutableSet<Uuid> = mutableSetOf(),
+        var operations: Set<String>? = null,
+    )
 
     /**
      * 一份停下的工作與放行它的訊號。

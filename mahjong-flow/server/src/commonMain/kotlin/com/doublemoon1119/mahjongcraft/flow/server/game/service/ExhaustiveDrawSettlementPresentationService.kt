@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -29,7 +28,7 @@ class ExhaustiveDrawSettlementPresentationService(
      * @param previousState 結算前的權威桌況。
      * @param currentState 結算後的權威桌況，也決定結算所屬的局與規則模組。
      * @param aiPlayerIds 由 AI 操控的玩家識別碼。
-     * @param reason 本次流局原因。
+     * @param reasonId 結束本局的原因 ID，例如規則的流局原因 ID 或強制結束本局的結果 ID。
      * @param tenpaiPlayerIds 一般荒牌流局的聽牌玩家。途中流局，或有玩家收下供託而不顯示聽牌狀態時為 null。
      * @param revealedHands 規則判定可公開的手牌結算資料。
      */
@@ -40,7 +39,7 @@ class ExhaustiveDrawSettlementPresentationService(
         previousState: TableState,
         currentState: TableState,
         aiPlayerIds: Set<Uuid>,
-        reason: ExhaustiveDrawReason,
+        reasonId: String,
         tenpaiPlayerIds: Set<Uuid>?,
         revealedHands: List<RevealedHandSettlement>,
     ) {
@@ -58,7 +57,7 @@ class ExhaustiveDrawSettlementPresentationService(
                     currentState = currentState,
                     module = moduleRegistry.getModule(currentState.config),
                     aiPlayerIds = committedAiPlayerIds,
-                    reason = reason,
+                    reasonId = reasonId,
                     tenpaiPlayerIds = committedTenpaiPlayerIds,
                     revealedHands = committedRevealedHands,
                 )

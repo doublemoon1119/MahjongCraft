@@ -614,6 +614,9 @@ object MinecraftHistoryScreenKeys {
     /** 擴充規則結算。 */
     const val ROUND_CLASSIFICATION_EXTENSION = "mahjongcraft.history_screen.round.classification.extension"
 
+    /** 開發指令強制結束本局的分類。 */
+    const val ROUND_CLASSIFICATION_FORCED_END = "mahjongcraft.history_screen.round.classification.forced_end"
+
     /** 其他結算。 */
     const val ROUND_CLASSIFICATION_OTHER = "mahjongcraft.history_screen.round.classification.other"
 

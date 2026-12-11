@@ -219,7 +219,8 @@ abstract class DebugDevelopmentAssemblyContract {
         fun CommandNode<CommandSourceStack>.childNames(): Set<String> = children.map { it.name }.toSet()
 
         assertEquals(setOf("list", "load", "stress"), debugNode.getChild("scenario").childNames())
-        assertEquals(setOf("next", "combo"), debugNode.getChild("round").childNames())
+        assertEquals(setOf("end"), debugNode.getChild("round").childNames())
+        assertEquals(setOf("options"), debugNode.getChild("round").getChild("end").childNames())
         assertEquals(setOf("start"), debugNode.getChild("room").childNames())
         assertEquals(setOf("melds", "tsumo", "ron", "multi_ron", "phase"), debugNode.getChild("showcase").childNames())
         val exhaustiveDrawSettlementNode = debugNode.getChild("exhaustive_draw_settlement")

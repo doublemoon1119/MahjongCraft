@@ -17,6 +17,7 @@ fun RoundCompletionSummary.toPersistenceDto(): RoundCompletionSummaryPersistence
     responsiblePlayerIds = responsiblePlayerIds.map(Uuid::toString).toSet(),
     transitionDirective = transitionDirective.toPersistenceDto(),
     settledScoresByPlayerId = settledScoresByPlayerId.mapKeys { (playerId, _) -> playerId.toString() },
+    nextComboCountOverride = nextComboCountOverride,
 )
 
 /**
@@ -31,4 +32,5 @@ fun RoundCompletionSummaryPersistenceDto.toDomain(): RoundCompletionSummary = Ro
     responsiblePlayerIds = responsiblePlayerIds.map(::parseCanonicalUuid).toSet(),
     transitionDirective = transitionDirective.toDomain(),
     settledScoresByPlayerId = settledScoresByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) },
+    nextComboCountOverride = nextComboCountOverride,
 )

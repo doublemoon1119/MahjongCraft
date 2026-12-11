@@ -103,6 +103,7 @@ class HandReadinessVisibilityPolicyTest {
                 beneficiaryPlayerIds = setOf(player.id),
                 transitionDirective = RoundTransitionDirective.PassToNextSeat,
                 settledScoresByPlayerId = mapOf(player.id to player.score),
+                nextComboCountOverride = null,
             ),
             hostId = player.id,
         )

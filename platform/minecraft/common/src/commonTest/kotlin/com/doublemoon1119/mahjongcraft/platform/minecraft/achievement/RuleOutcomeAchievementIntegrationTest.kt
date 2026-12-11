@@ -116,6 +116,7 @@ class RuleOutcomeAchievementIntegrationTest {
                 beneficiaryPlayerIds = setOf(state.players[1].id),
                 transitionDirective = RoundTransitionDirective.PassToNextSeat,
                 settledScoresByPlayerId = state.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             ),
         )
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)

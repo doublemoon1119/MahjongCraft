@@ -141,6 +141,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
             beneficiaryPlayerIds = emptySet(),
             transitionDirective = RoundTransitionDirective.PassToNextSeat,
             settledScoresByPlayerId = waiting.tableState.players.associate { it.id to it.score },
+            nextComboCountOverride = null,
         )
         val cases = mapOf(
             "another exhausted wall" to (waiting.copy(pendingTransition = PendingGameTransition.ResolveExhaustedWall(exhaustedWall.instance - 1L)) to waiting),

@@ -161,6 +161,7 @@ class DeclareAbortiveDrawUseCase(
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = transitionDirective,
                         settledScoresByPlayerId = newState.players.associate { it.id to it.score },
+                        nextComboCountOverride = null,
                     ),
                 ) to Outcome.Success(Declared(exhaustiveDraw.reason, state))
             }
@@ -182,7 +183,7 @@ class DeclareAbortiveDrawUseCase(
             previousState = declared.previousState,
             currentState = adopted.tableState,
             aiPlayerIds = adopted.aiPlayerIds,
-            reason = declared.reason,
+            reasonId = declared.reason.id,
             tenpaiPlayerIds = null,
             revealedHands = adopted.tableState.revealedHandSettlements,
         )

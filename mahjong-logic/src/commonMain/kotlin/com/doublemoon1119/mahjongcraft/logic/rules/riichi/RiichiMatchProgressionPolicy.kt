@@ -60,6 +60,7 @@ class RiichiMatchProgressionPolicy(
 
                 RoundCompletionClassification.ABORTIVE_DRAW,
                 RoundCompletionClassification.EXTENSION,
+                RoundCompletionClassification.FORCED_END,
                 -> false
             }
             return if (dealerQualifiedForTopFinish && state.dealerPlayerId == topPlayer.id && targetReached) {
@@ -106,10 +107,11 @@ class RiichiMatchProgressionPolicy(
         )
     }
 
-    /** 流局後即使過莊，本場數仍繼續累加。和牌與等同和牌的結果在過莊時歸零。 */
+    /** 流局與強制結束本局後即使過莊，本場數仍繼續累加。和牌與等同和牌的結果在過莊時歸零。 */
     private fun RoundCompletionClassification.continuesCombo(): Boolean = when (this) {
         RoundCompletionClassification.EXHAUSTIVE_DRAW,
         RoundCompletionClassification.ABORTIVE_DRAW,
+        RoundCompletionClassification.FORCED_END,
         -> true
 
         RoundCompletionClassification.WIN,

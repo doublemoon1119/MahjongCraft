@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import kotlin.uuid.Uuid
 
 /** 一局結束的方式。 */
@@ -33,4 +34,10 @@ sealed interface RoundConclusion {
      * @property reason 流局原因。
      */
     data class AbortiveDraw(val reason: ExhaustiveDrawReason) : RoundConclusion
+
+    /** 開發或管理用的指令直接結束本局：不結算點數、不判定聽牌，也不公開手牌。 */
+    data object ForcedEnd : RoundConclusion {
+        /** 強制結束本局的完整 outcome ID。 */
+        val OUTCOME_ID: String = MahjongCraftMetadata.id("forced_round_end")
+    }
 }

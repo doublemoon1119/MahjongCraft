@@ -54,6 +54,7 @@ import kotlin.uuid.Uuid
  *   下一局。
  * - 規則決定繼續時，若連續無人主動操作的局數達到 [MatchAbsenceSettings.inactiveRoundLimit]，改為以
  *   `BuiltInMatchEndReasonIds.PLAYERS_INACTIVE` 結束這場。是否算無人主動操作見 [isInactiveRound]。
+ * - 繼續時，摘要指定的下一局本場數（`RoundCompletionSummary.nextComboCountOverride`）取代照常計算的本場數。終局時不用。
  *
  * 終局時：
  *
@@ -250,7 +251,12 @@ class AdvanceRoundUseCase(
                             } else {
                                 val continuation = decision as MatchProgressionDecision.ContinueMatch
                                 val (roundAdvancement, nextAutomaticControlRevision) = try {
-                                    state.advanceRound(continuation.transition, completion.transitionDirective, continuation.seatOrder) to
+                                    state.advanceRound(
+                                        transition = continuation.transition,
+                                        directive = completion.transitionDirective,
+                                        seatOrder = continuation.seatOrder,
+                                        comboCountOverride = completion.nextComboCountOverride,
+                                    ) to
                                         game.nextAutomaticControlRevision()
                                 } catch (error: Throwable) {
                                     if (error is CancellationException || !failurePolicy.isIsolatable(error)) throw error

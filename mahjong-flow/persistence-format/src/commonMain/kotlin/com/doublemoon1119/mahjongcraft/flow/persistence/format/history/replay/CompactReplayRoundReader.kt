@@ -293,12 +293,11 @@ class CompactReplayRoundReader(
                 else -> this
             }
         }
-        val scoreBaseline = if (
-            typeKey == HistoryFactTypeKeys.ROUND_COMPLETED && outcome.classification == RoundCompletionClassification.EXHAUSTIVE_DRAW
-        ) {
-            exhaustiveDrawSettlement
-        } else {
-            null
+        val scoreBaseline = when {
+            typeKey != HistoryFactTypeKeys.ROUND_COMPLETED -> null
+            outcome.classification == RoundCompletionClassification.EXHAUSTIVE_DRAW -> exhaustiveDrawSettlement
+            // 局完成摘要記在換局交易。換局交易的分數變化（例如終局時分配桌上的供託）不屬於這一局，以摘要的結算分數為準。
+            else -> ScoreSnapshot(before = beforeScores, after = outcome.scoresBySeat)
         }
         val effectiveBeforeScores = scoreBaseline?.before ?: beforeScores
         val effectiveAfterScores = scoreBaseline?.after ?: afterScores
@@ -529,10 +528,10 @@ class CompactReplayRoundReader(
     )
 
     /**
-     * 流局結算交易前後的權威分數快照。
+     * 計算結算分數變化用的前後分數快照。
      *
-     * @property before 流局結算交易套用前的各座位分數。
-     * @property after 流局結算交易套用後的各座位分數。
+     * @property before 結算前的各座位分數。
+     * @property after 結算後的各座位分數。
      */
     private data class ScoreSnapshot(
         val before: Map<Int, Int>,

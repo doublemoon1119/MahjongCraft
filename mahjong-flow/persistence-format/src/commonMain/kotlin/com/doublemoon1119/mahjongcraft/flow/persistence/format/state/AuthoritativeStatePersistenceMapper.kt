@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.requireConsistentForcedEnd
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentPersistenceRegistry
@@ -153,7 +154,10 @@ fun AuthoritativeStatePersistenceDto.toGames(
         offlinePauseElapsed = runtimeState.offlinePauseElapsed,
         openingGeneration = runtimeState.openingGeneration,
         decisionRevision = runtimeState.decisionRevision,
-    ).also { it.requireRestorablePendingTransition() }
+    ).also {
+        it.requireRestorablePendingTransition()
+        it.requireConsistentForcedEnd()
+    }
 }
 
 /**

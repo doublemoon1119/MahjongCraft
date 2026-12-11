@@ -369,6 +369,7 @@ class TaiwanRuleModuleTest {
             responsiblePlayerIds = emptySet(),
             transitionDirective = directive,
             settledScoresByPlayerId = table.players.associate { it.id to it.score },
+            nextComboCountOverride = null,
         ),
         rankedPlayerIds = table.players.map { it.id },
     )

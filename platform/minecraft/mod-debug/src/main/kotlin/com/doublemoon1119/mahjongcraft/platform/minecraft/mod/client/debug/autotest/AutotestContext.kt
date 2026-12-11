@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.mojang.blaze3d.platform.NativeImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
@@ -87,6 +88,23 @@ internal class AutotestContext(
         }
         feedback.result = result
         return feedback
+    }
+
+    /**
+     * 以本機玩家的身分在伺服器上取得指令的補全，套用到指令文字上。補全在伺服器主執行緒上開始，等待時不佔用它。
+     *
+     * @param command 不含開頭斜線、到游標為止的指令文字。
+     * @param timeout 等待補全的最長時間。
+     * @return 套用每個候選後的指令文字。時限內沒有補全時為空。
+     */
+    suspend fun commandSuggestions(command: String, timeout: Duration): List<String> {
+        val playerId = checkNotNull(client.player) { "No player to complete the command" }.uuid
+        val suggestions = onServer { server ->
+            val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
+            val dispatcher = server.commands.dispatcher
+            dispatcher.getCompletionSuggestions(dispatcher.parse(command, player.createCommandSourceStack()))
+        }
+        return withTimeoutOrNull(timeout) { suggestions.await() }?.list?.map { it.apply(command) }.orEmpty()
     }
 
     /**

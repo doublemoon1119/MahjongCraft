@@ -194,6 +194,7 @@ class ConcludeRoundUseCase(
                 responsiblePlayerIds = outcome.responsiblePlayerIds,
                 transitionDirective = directive,
                 settledScoresByPlayerId = state.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             )
         }
     }
@@ -225,6 +226,7 @@ class ConcludeRoundUseCase(
                 responsiblePlayerIds = winBasis.responsiblePlayerIds,
                 transitionDirective = directive,
                 settledScoresByPlayerId = state.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             )
         }
     }

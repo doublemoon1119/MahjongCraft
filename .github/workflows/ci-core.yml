@@ -75,6 +75,50 @@ jobs:
           path: build-logic/**/build/reports/
           retention-days: 7
 
+  # Runs the verify step's hang limit on this runner image: a command's own status passes through, and a command
+  # still running at the limit is stopped with the thread dumps of the running JVMs saved.
+  hang-limit:
+    name: Hang limit
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Check the hang limit
+        run: |
+          script="${GITHUB_WORKSPACE}/.github/actions/verify-target/run-with-hang-limit.sh"
+          cd "$(mktemp -d)"
+          bash "${script}" 1 true
+          status=0
+          bash "${script}" 1 bash -c 'exit 3' || status=$?
+          test "${status}" -eq 3
+          # The stuck JVM writes ready.txt from inside main and then sleeps. The command under the limit only waits;
+          # it starts after the JVM is ready, so the dump taken at the limit includes Stuck.main.
+          printf '%s\n' 'public class Stuck { public static void main(String[] args) throws Exception { java.nio.file.Files.writeString(java.nio.file.Path.of(args[0]), "ready"); Thread.sleep(Long.MAX_VALUE); } }' > Stuck.java
+          java Stuck.java ready.txt &
+          stuck=$!
+          trap 'kill "${stuck}" 2> /dev/null || true' EXIT
+          while [ ! -s ready.txt ]; do
+            if ! kill -0 "${stuck}" 2> /dev/null; then
+              wait "${stuck}" || true
+              echo "::error::The stuck JVM exited before it was ready."
+              exit 1
+            fi
+            sleep 0.1
+          done
+          status=0
+          bash "${script}" 0 sleep 3601 || status=$?
+          test "${status}" -eq 1
+          grep -q 'Stuck.main' build/reports/hang/thread-dumps.txt
+          status=0
+          pgrep -x -f 'sleep 3601' || status=$?
+          test "${status}" -eq 1
+
   targets:
     name: List targets
     needs: changes
@@ -93,6 +137,8 @@ jobs:
     name: Verify (${{ matrix.target }})
     needs: targets
     runs-on: ubuntu-latest
+    # Backstop for a step that cannot be stopped from inside the job; the build step stops a stuck build itself.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
@@ -109,7 +155,7 @@ jobs:
   # the targets are and whether the change skipped them.
   result:
     name: CI (core) result
-    needs: [changes, repository, build-logic, targets, verify]
+    needs: [changes, repository, build-logic, hang-limit, targets, verify]
     if: always()
     runs-on: ubuntu-latest
     steps:

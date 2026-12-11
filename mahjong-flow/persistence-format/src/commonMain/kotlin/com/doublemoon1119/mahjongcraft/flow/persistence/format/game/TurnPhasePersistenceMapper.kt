@@ -39,6 +39,7 @@ fun TurnPhase.toPersistenceDto(
                 tenpaiPlayerIds = ending.tenpaiPlayerIds.mapTo(mutableSetOf(), Uuid::toString),
             )
             is RoundConclusion.AbortiveDraw -> RoundConclusionPersistenceDto.AbortiveDraw(exhaustiveDrawReasonRegistry.encode(ending.reason))
+            RoundConclusion.ForcedEnd -> RoundConclusionPersistenceDto.ForcedEnd
         },
     )
 }
@@ -73,6 +74,7 @@ fun TurnPhasePersistenceDto.toDomain(
                 tenpaiPlayerIds = ending.tenpaiPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
             )
             is RoundConclusionPersistenceDto.AbortiveDraw -> RoundConclusion.AbortiveDraw(exhaustiveDrawReasonRegistry.decode(ending.reason))
+            RoundConclusionPersistenceDto.ForcedEnd -> RoundConclusion.ForcedEnd
         },
     )
 }

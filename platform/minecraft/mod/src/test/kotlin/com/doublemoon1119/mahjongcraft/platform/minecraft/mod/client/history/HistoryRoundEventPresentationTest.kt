@@ -368,6 +368,7 @@ class HistoryRoundEventPresentationTest {
             RoundCompletionClassification.EXHAUSTIVE_DRAW to MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXHAUSTIVE_DRAW,
             RoundCompletionClassification.ABORTIVE_DRAW to MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_ABORTIVE_DRAW,
             RoundCompletionClassification.EXTENSION to MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXTENSION,
+            RoundCompletionClassification.FORCED_END to MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_FORCED_END,
         )
         classifications.forEach { (classification, key) ->
             assertEquals(key, presenter().classificationText(classification.name).string)

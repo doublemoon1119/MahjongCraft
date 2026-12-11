@@ -83,6 +83,7 @@ class DebugWinnerDealerRiichiRuleModuleTest {
                     beneficiaryPlayerIds = setOf(state.players[2].id),
                     transitionDirective = RoundTransitionDirective.PassTo(state.players[2].id),
                     settledScoresByPlayerId = state.players.associate { it.id to it.score },
+                    nextComboCountOverride = null,
                 ),
                 rankedPlayerIds = state.players.map { it.id },
             ),

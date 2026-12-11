@@ -4,10 +4,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
@@ -288,6 +290,53 @@ private suspend fun AutotestContext.requestNextMatchAtAnotherSeat(tableId: Uuid)
 }
 
 /**
+ * 等到伺服器在等本機玩家這一輪的動作（摸牌後或鳴牌後出牌），而且對局可以接受操作，見 [isGameReady]。
+ *
+ * - 這時沒有其他玩家在決定要不要回應、沒有開著的規則選擇，對局在本機玩家動作或計時用完之前不會往前。
+ * - 適合在強制結束本局之前呼叫：強制結束只在穩定的摸打階段接受。
+ * - 等待期間這一場結束或離開牌桌時直接記錄失敗；指定 [sameRoundAs] 時，換到別場或下一局也直接記錄失敗。
+ *
+ * @param sameRoundAs 要等的那一局的對局；null 時不限哪一局。
+ * @return 時限內輪到本機玩家動作時為 true。
+ */
+internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null): Boolean {
+    val tableId = AutotestTable.tableId ?: return false
+    val playerId = checkNotNull(client.player) { "No player to wait for" }.uuid.toKotlinUuid()
+    var detail = "No game at the table"
+    var reached = false
+    val settled = waitUntil(READY_TIMEOUT) {
+        val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
+        val state = game?.tableState
+        detail = "phase ${state?.turnPhase}, current ${state?.currentPlayer?.id}, decision ${game?.pendingRuleDecision}, match over ${game?.isMatchOver}"
+        reached = game != null &&
+            game.pendingRuleDecision == null &&
+            state?.currentPlayer?.id == playerId &&
+            state.turnPhase in LOCAL_TURN_PHASES &&
+            isGameReady() &&
+            serverDecisionKey() != null
+        val otherRound = sameRoundAs != null &&
+            (game?.matchId != sameRoundAs.matchId || game.tableState.roundSerial != sameRoundAs.tableState.roundSerial)
+        reached = reached && !otherRound
+        reached || game == null || game.isMatchOver || otherRound
+    }
+    return check("The local player is to act in a quiet hand", settled && reached, detail)
+}
+
+/**
+ * 以 `/mahjongcraft debug round end` 強制結束目前這一局，等指令回覆，回覆是本局已結束時才算成功。拒絕或規則失敗都記為失敗。
+ *
+ * @param options 選項文字，例如 `[combo=1]`；null 時不寫選項。
+ * @return 本局已強制結束時為 true。
+ */
+internal suspend fun AutotestContext.endRoundByCommand(options: String? = null): Boolean {
+    val feedback = runCommand(listOfNotNull("mahjongcraft debug round end", options).joinToString(" "))
+    // 指令在背景寫入，結果之後才以回饋送回。
+    val answered = waitUntil(SYNC_TIMEOUT) { feedback.answered }
+    val replies = (feedback.successes + feedback.failures).joinToString().ifEmpty { "No reply within $SYNC_TIMEOUT" }
+    return check("The round ends by command", answered && feedback.succeeded && feedback.successes == listOf(DebugRoundCommand.ROUND_ENDED_MESSAGE), replies)
+}
+
+/**
  * 中止 [venueId] 上的對局，等場地回到房間。
  *
  * - 中止以讀到的對局為依據，對局在讀取後又有更新時不會被採用，這時重讀再試，最多 [ABORT_ATTEMPTS] 次。
@@ -393,6 +442,9 @@ private const val ABORT_ATTEMPTS = 3
 
 /** 等用戶端收到伺服器狀態的最長時間。 */
 private val SYNC_TIMEOUT = 10.seconds
+
+/** 輪到本機玩家動作、其他人都在等的階段。 */
+private val LOCAL_TURN_PHASES: Set<TurnPhase> = setOf(TurnPhase.AwaitingAction, TurnPhase.AwaitingDiscard)
 
 /** 對局自己結束時，等它播完整場結算、照一般流程回房的上限。 */
 private val NATURAL_RETURN_TIMEOUT = 1.minutes

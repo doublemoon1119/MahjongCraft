@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -500,12 +501,16 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     private fun resolvePlayerName(player: ExhaustiveDrawSettlementPlayerSnapshot): String = playerNames.resolve(currentTableId, player.playerId, player.isAi)
 
     /**
-     * 將流局原因 ID 解析為名稱，未知 ID 使用中立預設並只警告一次。
+     * 將流局原因 ID 解析為名稱：強制結束本局使用固定名稱，其他原因查規則登記的名稱，未知 ID 使用中立預設並只警告一次。
      *
-     * @param reasonId 流局原因 ID。
+     * @param reasonId 流局原因 ID，或強制結束本局的結果 ID。
      * @return 原因本地化文字。
      */
-    private fun reasonText(reasonId: String): Component = reasonDisplayNames.find(reasonId)?.let(Component::translatable) ?: run {
+    private fun reasonText(reasonId: String): Component = if (reasonId == RoundConclusion.ForcedEnd.OUTCOME_ID) {
+        Component.translatable(MinecraftMessageKeys.ROUND_OUTCOME_FORCED_END)
+    } else {
+        reasonDisplayNames.find(reasonId)?.let(Component::translatable)
+    } ?: run {
         if (warnedUnknownReasonIds.add(reasonId)) logger.warn("Unknown exhaustive-draw reason display name: {}", reasonId)
         Component.translatable(MinecraftMessageKeys.EXHAUSTIVE_DRAW_REASON_NORMAL)
     }

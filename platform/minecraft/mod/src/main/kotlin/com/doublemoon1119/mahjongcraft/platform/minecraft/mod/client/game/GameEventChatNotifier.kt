@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
@@ -70,7 +71,7 @@ fun buildRoundResultChatMessage(
 }
 
 /**
- * 結算結果的顯示文字：自摸與榮和使用規則的動作名稱。其他結果依序查規則的動作用語（例如九種九牌）、
+ * 結算結果的顯示文字：自摸與榮和使用規則的動作名稱，強制結束本局使用固定名稱。其他結果依序查規則的動作用語（例如九種九牌）、
  * 特殊結果名稱與流局原因名稱，都沒有登記時流局退回通用流局文字、和牌顯示結果 ID。
  *
  * @param result 欲顯示的權威結算結果。
@@ -87,6 +88,7 @@ private fun roundOutcomeText(
 ): Component = when (result.outcomeId) {
     BuiltInRoundOutcomeIds.TSUMO -> Component.translatable(winActionLabelKey(actionVocabularyRegistry, result.ruleModuleId, BuiltInGameActionIds.TSUMO))
     BuiltInRoundOutcomeIds.RON -> Component.translatable(winActionLabelKey(actionVocabularyRegistry, result.ruleModuleId, BuiltInGameActionIds.RON))
+    RoundConclusion.ForcedEnd.OUTCOME_ID -> Component.translatable(MinecraftMessageKeys.ROUND_OUTCOME_FORCED_END)
     else -> (
         actionVocabularyRegistry.find(result.ruleModuleId, result.outcomeId)?.messageKey
             ?: roundOutcomeDisplayNameRegistry.find(result.outcomeId)

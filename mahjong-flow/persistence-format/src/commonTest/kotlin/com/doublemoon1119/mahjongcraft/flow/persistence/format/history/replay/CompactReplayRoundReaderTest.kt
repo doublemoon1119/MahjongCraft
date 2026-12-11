@@ -19,8 +19,11 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TurnPhaseSer
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -28,6 +31,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
@@ -154,6 +158,42 @@ class CompactReplayRoundReaderTest {
         }
     }
 
+    /** 牌譜讀到的結算摘要必須與分類一致：強制結束沒有受益人、使用自己的結果 ID，只有它能指定下一局連莊次數，而且欄位不可省略。 */
+    @Test
+    fun `completion mapping rejects summaries inconsistent with their classification`() {
+        val identity = HistoryReplayIdentity(Uuid.random(), Uuid.random(), listOf(HistoryReplayPlayerIdentity(0, Uuid.random(), null), HistoryReplayPlayerIdentity(1, Uuid.random(), null)))
+        fun summary(outcomeId: String, classification: String, beneficiaries: List<Int>, override: JsonElement?): JsonObject = JsonObject(
+            content = buildMap {
+                put(ReplaySourceKeys.OUTCOME_ID, JsonPrimitive(outcomeId))
+                put(ReplaySourceKeys.CLASSIFICATION, JsonPrimitive(classification))
+                put(ReplaySourceKeys.BENEFICIARY_PLAYER_IDS, JsonArray(beneficiaries.map(::JsonPrimitive)))
+                put(ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS, JsonArray(emptyList()))
+                put(ReplaySourceKeys.SETTLED_SCORES_BY_PLAYER_ID, JsonObject(mapOf("0" to JsonPrimitive(25000), "1" to JsonPrimitive(25000))))
+                override?.let { put(ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE, it) }
+                put(ReplaySourceKeys.TRANSITION_DIRECTIVE, JsonObject(mapOf(ReplaySourceKeys.TYPE to JsonPrimitive(HistoryTransitionDirective.REPEAT_DEALER_TYPE_ID))))
+            },
+        )
+        fun map(summary: JsonObject) = HistoryReplayProjectionMapper.mapFacts(
+            facts = listOf(JsonObject(mapOf(ReplaySourceKeys.TYPE to JsonPrimitive(HistoryFactTypeKeys.ROUND_COMPLETED), ReplaySourceKeys.SUMMARY to summary))),
+            actorSeats = listOf(null),
+            identity = identity,
+            roundNumber = 1,
+            tileCatalog = HistoryRoundTileCatalog(emptyList()),
+            budget = ReplayReadBudget(ReplayReadLimits()) {},
+            componentViews = ComponentViewPersistenceRegistry(),
+        )
+        val forcedId = RoundConclusion.ForcedEnd.OUTCOME_ID
+        val forced = assertIs<HistoryReplayFact.Completion>(map(summary(forcedId, "FORCED_END", emptyList(), JsonPrimitive(3))).single()).outcome
+        assertEquals(RoundCompletionClassification.FORCED_END, forced?.classification)
+        listOf(
+            summary("test:other", "FORCED_END", emptyList(), JsonNull),
+            summary(forcedId, "FORCED_END", listOf(0), JsonNull),
+            summary(forcedId, "FORCED_END", emptyList(), JsonPrimitive(TableState.MAX_COMBO_COUNT + 1)),
+            summary("test:draw", "EXHAUSTIVE_DRAW", emptyList(), JsonPrimitive(0)),
+            summary(forcedId, "FORCED_END", emptyList(), null),
+        ).forEach { invalid -> assertFails { map(invalid) } }
+    }
+
     /** 局結算與規則效果使用已保存結果，不重新計算分數或丟失責任座位。 */
     @Test
     fun `completion mapping preserves saved classification and responsibility`() {
@@ -165,6 +205,7 @@ class CompactReplayRoundReaderTest {
                 ReplaySourceKeys.BENEFICIARY_PLAYER_IDS to JsonArray(listOf(JsonPrimitive(0))),
                 ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS to JsonArray(listOf(JsonPrimitive(1))),
                 ReplaySourceKeys.SETTLED_SCORES_BY_PLAYER_ID to JsonObject(mapOf("0" to JsonPrimitive(26000), "1" to JsonPrimitive(24000))),
+                ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE to JsonNull,
                 ReplaySourceKeys.TRANSITION_DIRECTIVE to JsonObject(
                     content = mapOf(
                         ReplaySourceKeys.TYPE to JsonPrimitive(HistoryTransitionDirective.PASS_TO_TYPE_ID),

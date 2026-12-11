@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSett
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInExhaustiveDrawSettlementStatusIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.roundRanksByPlayer
-import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -42,7 +41,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
      * @param currentState 結算後的權威桌況。
      * @param module 本局使用的規則模組，提供牌序及排行規則。
      * @param aiPlayerIds 由 AI 操控的玩家識別碼。
-     * @param reason 本次流局原因。
+     * @param reasonId 結束本局的原因 ID，例如規則的流局原因 ID 或強制結束本局的結果 ID。
      * @param tenpaiPlayerIds 一般荒牌流局的聽牌玩家。途中流局，或有玩家收下供託而不顯示聽牌狀態時為 null。
      * @param revealedHands 規則判定可公開的手牌結算資料。
      * @return 供後續發布的流局結算資料。
@@ -52,7 +51,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
         currentState: TableState,
         module: MahjongRuleModule<*>,
         aiPlayerIds: Set<Uuid>,
-        reason: ExhaustiveDrawReason,
+        reasonId: String,
         tenpaiPlayerIds: Set<Uuid>?,
         revealedHands: List<RevealedHandSettlement>,
     ): ExhaustiveDrawSettlementPresentationRequest {
@@ -62,7 +61,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
         val revealingPlayerIds = revealedHandPlayerIds(currentState, revealedHands)
 
         return ExhaustiveDrawSettlementPresentationRequest(
-            reasonId = reason.id,
+            reasonId = reasonId,
             players = currentState.players.mapIndexed { seatIndex, player ->
                 val previousPlayer = previousState.players.first { it.id == player.id }
                 val reveal = revealedByPlayer[player.id]

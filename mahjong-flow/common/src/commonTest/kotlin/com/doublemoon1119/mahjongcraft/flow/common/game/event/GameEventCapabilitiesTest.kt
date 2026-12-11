@@ -227,5 +227,6 @@ class GameEventCapabilitiesTest {
         beneficiaryPlayerIds = emptySet(),
         transitionDirective = RoundTransitionDirective.PassToNextSeat,
         settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+        nextComboCountOverride = null,
     )
 }

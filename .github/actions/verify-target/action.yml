@@ -15,22 +15,26 @@ inputs:
 runs:
   using: composite
   steps:
+    # A build running longer than 60 minutes counts as stuck: run-with-hang-limit.sh then saves best-effort
+    # thread dumps under build/reports/hang/, stops the build and fails the step. Normal runs take well under that.
     - name: Build and verify
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
         GRADLE_ARGUMENTS: ${{ inputs.gradle-arguments }}
-      # GRADLE_ARGUMENTS is left unquoted on purpose so it splits into separate arguments.
+      # GRADLE_ARGUMENTS is split at spaces into separate arguments, without pathname expansion.
       # The tests run once, with coverage measured, and the coverage report is written from that run.
-      run: >-
-        ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace
-        "-PmahjongcraftTarget=${TARGET}"
-        "-PmahjongcraftCoverage=true"
-        ${GRADLE_ARGUMENTS}
-        "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
-        "-Porg.gradle.java.installations.auto-download=false"
-        "-Pkotlin.compiler.execution.strategy=in-process"
-        "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+      run: |
+        read -r -a extra_arguments <<< "${GRADLE_ARGUMENTS}"
+        bash "${GITHUB_ACTION_PATH}/run-with-hang-limit.sh" 60 \
+          ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace \
+          "-PmahjongcraftTarget=${TARGET}" \
+          "-PmahjongcraftCoverage=true" \
+          "${extra_arguments[@]}" \
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}" \
+          "-Porg.gradle.java.installations.auto-download=false" \
+          "-Pkotlin.compiler.execution.strategy=in-process" \
+          "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
     - name: Upload reports
       if: failure()
       uses: actions/upload-artifact@v7

@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property responsiblePlayerIds 責任玩家 UUID 字串集合。
  * @property transitionDirective 明確莊家推進決策。
  * @property settledScoresByPlayerId 結算後權威分數。
+ * @property nextComboCountOverride 指定的下一局連莊次數。沒有指定時為 null。
  */
 @Serializable
 data class RoundCompletionSummaryPersistenceDto(
@@ -20,4 +21,5 @@ data class RoundCompletionSummaryPersistenceDto(
     val responsiblePlayerIds: Set<String>,
     val transitionDirective: RoundTransitionDirectivePersistenceDto,
     val settledScoresByPlayerId: Map<String, Int>,
+    val nextComboCountOverride: Int?,
 )

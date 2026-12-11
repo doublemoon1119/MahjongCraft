@@ -21,7 +21,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * - [ResolveExhaustedWall] 在摸牌時發現牌山已摸完的命令寫入中掛上。判定反應後的特殊結果成立時換成 [BeginRoundEndDecision]；
  *   不成立時換成 [SettleExhaustiveDraw]。掛著時只接受不改變決策依據的寫入（例如計時與立牌排列），以及上述兩種接手的寫入、
  *   移除對局與換局的寫入。
- * - [SettleExhaustiveDraw] 在牌山摸完或開發指令提前結束本局時掛上，結算前需要規則選擇時與開啟選擇同一筆寫入；在一般
+ * - [SettleExhaustiveDraw] 在牌山摸完、判定反應後的特殊結果不成立時掛上，結算前需要規則選擇時與開啟選擇同一筆寫入；在一般
  *   流局結算的同一筆寫入中換成 [BeginRoundEndDecision]。結算前的選擇讓本局以其他方式結束時，在關閉選擇的同一筆寫入中
  *   移除。之後本局繼續（例如和牌後其他玩家續打）並再次摸完時可再次掛上。移除前選擇一直開著，沒有工作會接手前一次登記。
  * - [ConcludeRound] 在本局由某一筆寫入結束、尚未寫入結算摘要時掛上。補上摘要時換成 [BeginRoundEndDecision]；判定和牌後
@@ -60,7 +60,7 @@ sealed interface PendingGameTransition {
     /** 本局已結算，待呈現結束後進入下一局或判定終局。 */
     data object AdvanceRound : PendingGameTransition
 
-    /** 本局待以一般流局結算結束：牌山已摸完，或開發指令提前結束本局。結算前的規則選擇開著時，等選擇完成後才結算。 */
+    /** 本局待以一般流局結算結束：牌山已摸完。結算前的規則選擇開著時，等選擇完成後才結算。 */
     data object SettleExhaustiveDraw : PendingGameTransition
 
     /**

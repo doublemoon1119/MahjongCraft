@@ -212,6 +212,7 @@ class DeclareExhaustiveDrawUseCase(
                             beneficiaryPlayerIds = settlement.tenpaiPlayerIds,
                             transitionDirective = transitionDirective,
                             settledScoresByPlayerId = newState.players.associate { it.id to it.score },
+                            nextComboCountOverride = null,
                         ),
                     )
                     settled to Outcome.Success(ExhaustiveDrawResult(settled, state, settlement))

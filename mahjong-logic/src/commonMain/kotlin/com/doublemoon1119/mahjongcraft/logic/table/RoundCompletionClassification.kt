@@ -13,4 +13,7 @@ enum class RoundCompletionClassification {
 
     /** 第三方規則提供、核心不進一步解讀的結果。 */
     EXTENSION,
+
+    /** 指令直接結束本局（[RoundConclusion.ForcedEnd]）：不算胡牌也不算流局，沒有得利者與責任玩家。 */
+    FORCED_END,
 }

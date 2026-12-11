@@ -361,7 +361,7 @@ class RoundConclusionFollowUp(
                         previousState = declared.previousState,
                         currentState = settled.tableState,
                         aiPlayerIds = settled.aiPlayerIds,
-                        reason = settlement.reason,
+                        reasonId = settlement.reason.id,
                         tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
                         revealedHands = settlement.revealedHands,
                     )
@@ -522,7 +522,7 @@ class RoundConclusionFollowUp(
                 previousState = previousState,
                 currentState = currentState,
                 aiPlayerIds = round.aiPlayerIds,
-                reason = reason,
+                reasonId = reason.id,
                 tenpaiPlayerIds = null,
                 // 公開名單與等待牌都取自產生流局時保存的第一次 resolver 結果；呈現階段不能重算。
                 revealedHands = currentState.revealedHandSettlements,
@@ -561,7 +561,7 @@ class RoundConclusionFollowUp(
     private fun drawReason(state: TableState): ExhaustiveDrawReason? = when (val conclusion = (state.turnPhase as? TurnPhase.RoundOver)?.conclusion) {
         is RoundConclusion.ExhaustiveDraw -> conclusion.reason
         is RoundConclusion.AbortiveDraw -> conclusion.reason
-        is RoundConclusion.Win, null -> null
+        is RoundConclusion.Win, RoundConclusion.ForcedEnd, null -> null
     }
 
     /** 呈現步驟名稱。 */

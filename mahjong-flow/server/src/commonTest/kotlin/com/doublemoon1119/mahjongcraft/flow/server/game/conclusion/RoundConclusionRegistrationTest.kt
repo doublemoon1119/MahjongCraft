@@ -118,6 +118,70 @@ class RoundConclusionRegistrationTest {
         (RoundConclusionWriteSource.entries - RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION).forEach { source -> assertViolation(previous, summarized, source) }
     }
 
+    /**
+     * 強制結束本局的寫入同筆寫入強制結束摘要：掛上本局結算後的待完成流程。其他來源、沒有摘要、摘要分類不符、前值有待完成流程，
+     * 或其他結束方式帶強制結束摘要時一律拒絕。
+     */
+    @Test
+    fun `a forced round end gets the round end decision only from its own write`() {
+        val previous = inRound()
+        val ended = previous.ended(RoundConclusion.ForcedEnd)
+        val summarized = ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.FORCED_END))
+
+        val registered = RoundConclusionRegistration.register(previous, summarized, 0L, RoundConclusionWriteSource.FORCED_END)
+
+        assertEquals(PendingGameTransition.BeginRoundEndDecision(REVISION + 1), registered.game?.pendingTransition)
+        assertEquals(REVISION + 1, registered.credential?.instance)
+        (RoundConclusionWriteSource.entries - RoundConclusionWriteSource.FORCED_END).forEach { source -> assertViolation(previous, summarized, source) }
+        assertViolation(previous, ended, RoundConclusionWriteSource.FORCED_END)
+        assertViolation(previous, ended.copy(roundCompletion = ended.summary(RoundCompletionClassification.ABORTIVE_DRAW)), RoundConclusionWriteSource.FORCED_END)
+        val scheduled = previous.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        assertViolation(scheduled, summarized.copy(pendingTransition = null), RoundConclusionWriteSource.FORCED_END)
+        val abortiveWithForcedSummary = previous.ended(abortive).let { it.copy(roundCompletion = it.summary(RoundCompletionClassification.FORCED_END)) }
+        assertViolation(previous, abortiveWithForcedSummary, RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION)
+        assertViolation(previous, abortiveWithForcedSummary, RoundConclusionWriteSource.FORCED_END)
+        val inRoundWithForcedSummary = previous.copy(
+            pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION + 1),
+            roundCompletion = previous.summary(RoundCompletionClassification.FORCED_END),
+        )
+        assertViolation(previous, inRoundWithForcedSummary, RoundConclusionWriteSource.SPECIAL_OUTCOME)
+    }
+
+    /**
+     * 不改變待完成流程的寫入也不能繞過強制結束的成對檢查：不能把強制結束的摘要掛到進行中的局，也不能把已結束的流局改成強制結束。
+     * 已強制結束的同一局可以保留這一對，終局時可以清除摘要；改動摘要分數、終局卻留著換局流程、把莊交給現任莊家都不行。
+     */
+    @Test
+    fun `writes that keep the transition cannot introduce a forced round end`() {
+        val live = inRound()
+        assertViolation(live, live.copy(roundCompletion = live.summary(RoundCompletionClassification.FORCED_END)))
+        val drawn = live.ended(abortive).let {
+            it.copy(roundCompletion = it.summary(RoundCompletionClassification.ABORTIVE_DRAW), pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION))
+        }
+        val forcedOverDraw = drawn.copy(
+            tableState = drawn.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ForcedEnd)),
+            roundCompletion = drawn.summary(RoundCompletionClassification.FORCED_END),
+        )
+        RoundConclusionWriteSource.entries.forEach { source -> assertViolation(drawn, forcedOverDraw, source) }
+
+        val forced = live.ended(RoundConclusion.ForcedEnd).let {
+            it.copy(roundCompletion = it.summary(RoundCompletionClassification.FORCED_END), pendingTransition = PendingGameTransition.BeginRoundEndDecision(REVISION))
+        }
+        val advancing = forced.copy(pendingTransition = PendingGameTransition.AdvanceRound)
+        assertEquals(advancing, RoundConclusionRegistration.register(forced, advancing, 0L).game)
+        val matchOver = advancing.copy(isMatchOver = true, roundCompletion = null, pendingTransition = PendingGameTransition.ReturnToRoom)
+        assertEquals(matchOver, RoundConclusionRegistration.register(advancing, matchOver, 0L).game)
+        assertViolation(advancing, advancing.copy(roundCompletion = null))
+        assertViolation(forced, advancing, RoundConclusionWriteSource.FORCED_END)
+        val summary = checkNotNull(advancing.roundCompletion)
+        assertViolation(advancing, advancing.copy(roundCompletion = summary.copy(settledScoresByPlayerId = summary.settledScoresByPlayerId.mapValues { (_, score) -> score + 1 })))
+        assertViolation(advancing, advancing.copy(isMatchOver = true, roundCompletion = null))
+        val toCurrentDealer = live.ended(RoundConclusion.ForcedEnd).let {
+            it.copy(roundCompletion = it.summary(RoundCompletionClassification.FORCED_END).copy(transitionDirective = RoundTransitionDirective.PassTo(it.tableState.dealerPlayerId)))
+        }
+        assertViolation(live, toCurrentDealer, RoundConclusionWriteSource.FORCED_END)
+    }
+
     /** 排定的一般流局結算換成本局結算後的待完成流程，只接受同筆寫入的摘要。 */
     @Test
     fun `the exhaustive draw settlement may schedule the round end decision itself`() {
@@ -421,11 +485,12 @@ class RoundConclusionRegistrationTest {
      * @return 摘要。
      */
     private fun Game.summary(classification: RoundCompletionClassification): RoundCompletionSummary = RoundCompletionSummary(
-        outcomeId = "test:outcome",
+        outcomeId = if (classification == RoundCompletionClassification.FORCED_END) RoundConclusion.ForcedEnd.OUTCOME_ID else "test:outcome",
         classification = classification,
         beneficiaryPlayerIds = emptySet(),
         transitionDirective = RoundTransitionDirective.PassToNextSeat,
         settledScoresByPlayerId = tableState.players.associate { it.id to it.score },
+        nextComboCountOverride = null,
     )
 
     private companion object {

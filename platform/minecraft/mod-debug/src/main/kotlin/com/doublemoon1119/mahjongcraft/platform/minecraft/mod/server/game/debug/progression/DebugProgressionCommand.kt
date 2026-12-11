@@ -62,6 +62,7 @@ class DebugProgressionCommand(
             beneficiaryPlayerIds = if (preview.dealerIsBeneficiary) setOf(state.dealerPlayerId) else emptySet(),
             transitionDirective = preview.directive,
             settledScoresByPlayerId = state.players.associate { it.id to it.score },
+            nextComboCountOverride = null,
         )
         val rankedPlayerIds = state.players
             .sortedWith(compareByDescending<MahjongPlayer> { it.score }.thenBy { it.initialSeatIndex })

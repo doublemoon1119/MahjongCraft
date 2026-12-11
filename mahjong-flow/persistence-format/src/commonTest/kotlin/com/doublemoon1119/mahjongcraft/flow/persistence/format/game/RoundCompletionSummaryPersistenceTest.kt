@@ -3,12 +3,17 @@ package com.doublemoon1119.mahjongcraft.flow.persistence.format.game
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.uuid.Uuid
 
-/** 驗證一局完成摘要保存的下一任莊家在存讀後不變。 */
+/** 驗證一局完成摘要保存的下一任莊家、分類與指定的連莊次數在存讀後不變。 */
 class RoundCompletionSummaryPersistenceTest {
     /** 連莊、交給下一位與交給指定玩家三種結果都原樣存讀。 */
     @Test
@@ -27,6 +32,7 @@ class RoundCompletionSummaryPersistenceTest {
                 beneficiaryPlayerIds = setOf(playerIds[2]),
                 transitionDirective = directive,
                 settledScoresByPlayerId = playerIds.associateWith { 25000 },
+                nextComboCountOverride = null,
             )
             val encoded = persistenceJson.encodeToString(RoundCompletionSummaryPersistenceDto.serializer(), summary.toPersistenceDto())
 
@@ -34,5 +40,66 @@ class RoundCompletionSummaryPersistenceTest {
 
             assertEquals(summary, decoded)
         }
+    }
+
+    /** 強制結束的摘要連同指定與沒有指定的連莊次數原樣存讀。 */
+    @Test
+    fun `forced round end summaries round-trip with and without a combo override`() {
+        val playerIds = List(3) { Uuid.random() }
+
+        listOf(null, 0, 12).forEach { override ->
+            val summary = RoundCompletionSummary(
+                outcomeId = RoundConclusion.ForcedEnd.OUTCOME_ID,
+                classification = RoundCompletionClassification.FORCED_END,
+                beneficiaryPlayerIds = emptySet(),
+                transitionDirective = RoundTransitionDirective.RepeatDealer,
+                settledScoresByPlayerId = playerIds.associateWith { 25000 },
+                nextComboCountOverride = override,
+            )
+            val encoded = persistenceJson.encodeToString(RoundCompletionSummaryPersistenceDto.serializer(), summary.toPersistenceDto())
+
+            val decoded = persistenceJson.decodeFromString(RoundCompletionSummaryPersistenceDto.serializer(), encoded).toDomain()
+
+            assertEquals(summary, decoded)
+        }
+    }
+
+    /** 保存的摘要缺少指定連莊次數的欄位時不讀。 */
+    @Test
+    fun `summaries without the combo override field are rejected`() {
+        val playerId = Uuid.random()
+        val encoded = persistenceJson.encodeToString(
+            serializer = RoundCompletionSummaryPersistenceDto.serializer(),
+            value = RoundCompletionSummary(
+                outcomeId = "test:win",
+                classification = RoundCompletionClassification.WIN,
+                beneficiaryPlayerIds = setOf(playerId),
+                transitionDirective = RoundTransitionDirective.RepeatDealer,
+                settledScoresByPlayerId = mapOf(playerId to 25000),
+                nextComboCountOverride = null,
+            ).toPersistenceDto(),
+        )
+        val withoutField = persistenceJson.parseToJsonElement(encoded).jsonObject.let { JsonObject(it - "nextComboCountOverride") }
+
+        assertFailsWith<SerializationException> {
+            persistenceJson.decodeFromJsonElement(RoundCompletionSummaryPersistenceDto.serializer(), withoutField)
+        }
+    }
+
+    /** 不是強制結束的摘要帶著指定的連莊次數時不讀。 */
+    @Test
+    fun `non-forced summaries with a combo override are rejected`() {
+        val playerId = Uuid.random()
+        val dto = RoundCompletionSummaryPersistenceDto(
+            outcomeId = "test:draw",
+            classification = RoundCompletionClassificationPersistenceDto.ABORTIVE_DRAW,
+            beneficiaryPlayerIds = emptySet(),
+            responsiblePlayerIds = emptySet(),
+            transitionDirective = RoundTransitionDirective.RepeatDealer.toPersistenceDto(),
+            settledScoresByPlayerId = mapOf(playerId.toString() to 25000),
+            nextComboCountOverride = 3,
+        )
+
+        assertFailsWith<IllegalArgumentException> { dto.toDomain() }
     }
 }

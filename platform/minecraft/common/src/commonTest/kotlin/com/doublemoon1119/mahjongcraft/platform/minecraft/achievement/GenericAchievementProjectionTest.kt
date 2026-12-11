@@ -491,6 +491,7 @@ class GenericAchievementProjectionTest {
         beneficiaryPlayerIds = emptySet(),
         transitionDirective = RoundTransitionDirective.PassToNextSeat,
         settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+        nextComboCountOverride = null,
     )
 
     /** 建立自摸動作的最小結果，動作者另由事實草稿明確指定。 */

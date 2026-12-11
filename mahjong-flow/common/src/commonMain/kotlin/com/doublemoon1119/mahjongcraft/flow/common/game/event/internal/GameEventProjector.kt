@@ -382,7 +382,7 @@ class GameEventProjector(
         RoundCompletionClassification.WIN -> RoundCompletionKind.WIN
         RoundCompletionClassification.EXHAUSTIVE_DRAW -> RoundCompletionKind.EXHAUSTIVE_DRAW
         RoundCompletionClassification.ABORTIVE_DRAW -> RoundCompletionKind.ABORTIVE_DRAW
-        RoundCompletionClassification.EXTENSION -> RoundCompletionKind.SPECIAL
+        RoundCompletionClassification.EXTENSION, RoundCompletionClassification.FORCED_END -> RoundCompletionKind.SPECIAL
     }
 
     /** 保留完成前局數，場風只使用規則明確公開的值，不能把預設東風當作規則能力。 */

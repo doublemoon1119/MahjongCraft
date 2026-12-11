@@ -338,6 +338,9 @@ internal object ReplaySourceKeys {
     /** 結算後玩家分數。 */
     const val SETTLED_SCORES_BY_PLAYER_ID = "settledScoresByPlayerId"
 
+    /** 結算摘要指定的下一局連莊次數。 */
+    const val NEXT_COMBO_COUNT_OVERRIDE = "nextComboCountOverride"
+
     /** 結算受益玩家。 */
     const val BENEFICIARY_PLAYER_IDS = "beneficiaryPlayerIds"
 

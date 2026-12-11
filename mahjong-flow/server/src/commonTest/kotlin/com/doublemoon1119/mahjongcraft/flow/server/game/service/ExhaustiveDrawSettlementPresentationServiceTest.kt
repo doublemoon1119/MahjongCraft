@@ -80,7 +80,7 @@ class ExhaustiveDrawSettlementPresentationServiceTest {
         previousState = previous,
         currentState = current,
         aiPlayerIds = emptySet(),
-        reason = RiichiExhaustiveDrawReason.Normal,
+        reasonId = RiichiExhaustiveDrawReason.Normal.id,
         tenpaiPlayerIds = tenpaiPlayerIds,
         revealedHands = revealedHands,
     )
