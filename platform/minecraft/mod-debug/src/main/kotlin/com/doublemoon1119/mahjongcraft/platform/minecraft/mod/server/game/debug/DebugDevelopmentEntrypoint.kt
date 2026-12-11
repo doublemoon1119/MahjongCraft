@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWorldOpenings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
@@ -37,7 +38,8 @@ import org.koin.core.module.Module
  *
  * - 程序初始化：載入 debug 服務，登記 `/mahjongcraft debug` 指令樹。開發執行帶自動測試設定時，掛上專用伺服器的自動測試；
  *   帶啟動故障測試設定時，掛上啟動失敗的故障注入。
- * - 每次開啟存檔的第一段：建立這次存檔的胡牌後續模式狀態，以它登記可切換胡牌後本局繼續流程的解析器，並提供給這次存檔的容器。
+ * - 每次開啟存檔的第一段：建立這次存檔的胡牌後續模式狀態，以它登記可切換胡牌後本局繼續流程的解析器，並提供給這次存檔的容器；
+ *   伺服器自動測試的存檔另外提供不限時的停止時限。
  * - 第二段：建立並附加 [DebugWorldServices]，接上和牌展示調整與牌桌結束通知，登記 debug 的
  *   tick 工作與壓力測試的補償，並讓自動測試登記它在存檔中的監聽器。
  */
@@ -63,6 +65,8 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
     override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
         val continuationState = DebugWinRoundContinuationState()
         preparation.provide(continuationState)
+        // 伺服器自動測試的存檔停止時不設上限：關服的檢查與機器速度無關，各段逾時的處理由以受控時間驅動的測試檢查。
+        if (serverAutotest != null) preparation.provide(WorldStopTimings.UNLIMITED)
         DebugMahjongExtension.DEBUG_RULE_MODULE_IDS.forEach { ruleModuleId ->
             preparation.addWinRoundContinuation(DebugWinRoundContinuationResolver(ruleModuleId = ruleModuleId, state = continuationState))
         }

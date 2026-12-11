@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
@@ -8,7 +9,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * 停止一個世界時各段等待的時限。預設值供正式環境使用，測試可以縮短。
+ * 停止一個世界時各段等待的時限。預設值供正式環境使用。
+ *
+ * - 預設由 [WorldRuntimeLifecycle] 的建構參數決定；開發工具可以在準備存檔時以這個型別提供這次存檔自己的時限。
+ * - 測試可以縮短上限來檢查逾時，也可以全部改成不限時，讓預期完成的等待與機器速度無關。
  *
  * @property applicationShutdown 等待應用作用域的工作自行結束的上限。
  * @property applicationCancellationGrace 要求取消應用作用域的工作之後，再等它們結束的上限。
@@ -21,6 +25,9 @@ import kotlin.time.Duration.Companion.seconds
  * @property runnerCancellationGrace 一組步驟逾時被取消之後，再等它收尾的上限。
  * @property venueDrain 關閉場地寫入之後等待持有中的寫入結束的上限，短於 [finalStep]。
  * @property permitRevoke 結束權威寫入時等待進行中發布許可的上限。
+ * @property decisionTimerSettlement 結算決策計時器時，每個場地的上限。
+ * @property decisionTimerCancellationGrace 決策計時器的結算逾時被取消之後，再等它收尾的上限。
+ * @property historyFinalWrite 牌譜寫入器最後一次寫入的上限，包含在 [historyGroup] 之內；兩者各自設定，加長這一項時 [historyGroup] 也要一起加長。
  */
 @MahjongCraftInternalApi
 class WorldStopTimings(
@@ -33,9 +40,28 @@ class WorldStopTimings(
     val runnerCancellationGrace: Duration = ServerStopRunner.CANCELLATION_GRACE,
     val venueDrain: Duration = 4.seconds,
     val permitRevoke: Duration = 2.seconds,
+    val decisionTimerSettlement: Duration = GameDecisionTimerManager.SETTLE_VENUE_TIMEOUT,
+    val decisionTimerCancellationGrace: Duration = GameDecisionTimerManager.SETTLE_CANCELLATION_GRACE,
+    val historyFinalWrite: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT,
 ) {
-    private companion object {
+    companion object {
         /** 牌譜寫入器最後寫入之外，等待背景工作與結束進行中移轉的時間。 */
-        val HISTORY_DETACH_ALLOWANCE: Duration = 3.seconds
+        private val HISTORY_DETACH_ALLOWANCE: Duration = 3.seconds
+
+        /** 每一段等待都不限時的停止時限。 */
+        val UNLIMITED: WorldStopTimings = WorldStopTimings(
+            applicationShutdown = Duration.INFINITE,
+            applicationCancellationGrace = Duration.INFINITE,
+            ordinaryGroup = Duration.INFINITE,
+            historyGroup = Duration.INFINITE,
+            presentationGroup = Duration.INFINITE,
+            finalStep = Duration.INFINITE,
+            runnerCancellationGrace = Duration.INFINITE,
+            venueDrain = Duration.INFINITE,
+            permitRevoke = Duration.INFINITE,
+            decisionTimerSettlement = Duration.INFINITE,
+            decisionTimerCancellationGrace = Duration.INFINITE,
+            historyFinalWrite = Duration.INFINITE,
+        )
     }
 }

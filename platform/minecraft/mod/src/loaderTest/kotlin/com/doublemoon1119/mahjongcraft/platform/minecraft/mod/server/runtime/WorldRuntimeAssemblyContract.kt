@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
@@ -102,6 +103,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -286,6 +288,44 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
+     * 停止時限依存檔決定：
+     *
+     * - 開發工具在準備存檔時提供的時限，就是停止流程與牌譜寫入器讀到的那一份。
+     * - 沒有提供時，兩者都讀生命週期的預設時限。
+     */
+    @Test
+    fun `a development tool's stop timings replace the default for that world`() {
+        val koin = startProduction()
+        val provided = WorldStopTimings(venueDrain = 3.seconds)
+        val tool = StopTimingsDevelopmentTool(provided)
+        val loader = CapturingServerEvents()
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
+        val providing = schedulingServer(ConcurrentLinkedQueue())
+        loader.fire("onServerAboutToStart", providing)
+        val withProvided = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(providing))
+        assertSame(provided, withProvided.attachment(WorldRuntimeLifecycle.STOP_TIMINGS))
+        assertSame(provided, worldSource(koin, withProvided).prepared(WorldStopTimings::class))
+        loader.fire("onServerStopped", providing)
+
+        tool.timings = null
+        val plain = schedulingServer(ConcurrentLinkedQueue())
+        loader.fire("onServerAboutToStart", plain)
+        val withDefault = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(plain))
+        assertSame(UNLIMITED_STOP_TIMINGS, withDefault.attachment(WorldRuntimeLifecycle.STOP_TIMINGS))
+        assertSame(UNLIMITED_STOP_TIMINGS, worldSource(koin, withDefault).prepared(WorldStopTimings::class))
+        loader.fire("onServerStopped", plain)
+    }
+
+    /**
+     * 取得執行環境的存檔 scope 來源。
+     *
+     * @param koin 本體容器。
+     * @param runtime 存檔執行環境。
+     * @return 開啟這次存檔時建立的來源。
+     */
+    private fun worldSource(koin: Koin, runtime: WorldRuntime): WorldScopeSource = checkNotNull(koin.getScope(checkNotNull(runtime.resources.scopeId)).getSource<WorldScopeSource>())
+
+    /**
      * 應用作用域的工作在等待與取消寬限之後仍沒有結束時：
      *
      * - 場地寫入立刻中止，沒有排空，即使沒有持有中的寫入；
@@ -361,16 +401,44 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
+     * 開發工具在準備存檔時提供的時限就是停止流程使用的時限：生命週期的預設不限時，工具提供的發布許可上限會逾時，
+     * 結果與預設本身就是那組時限時相同。
+     */
+    @Test
+    fun `a stop uses the timings a development tool provides for that world`() {
+        val outcome = stopWithApplicationWork(
+            timings = UNLIMITED_STOP_TIMINGS,
+            provided = unlimitedStopTimings(permitRevoke = EXPIRING_WAIT),
+        ) { work ->
+            work.helper = thread(isDaemon = true, name = "held publish permit") {
+                work.store.withinPublishPermit {
+                    work.started.complete(Unit)
+                    runBlocking { work.release.await() }
+                }
+            }
+        }
+
+        assertTrue(outcome.venueWritesDrained)
+        assertTrue(outcome.authorityRetired)
+        assertTrue(outcome.membershipKept, "the stop waited without a limit instead of using the provided permit limit")
+    }
+
+    /**
      * 以 [timings] 停止一個綁定伺服器的存檔，在停止前於應用作用域啟動 [work]，並記下玩家場地歸屬是否保留。
      *
-     * @param timings 停止的時限；只有 [work] 擋住的那一段等待有上限，其他等待不限時。
+     * @param timings 生命週期的預設停止時限；只有 [work] 擋住的那一段等待有上限，其他等待不限時。
+     * @param provided 開發工具在準備存檔時提供的停止時限；為 null 時不提供，使用 [timings]。
      * @param work 停止前啟動的工作，見 [StopWork]；停止前等它開始，停止之後才放行。
      * @return 停止結果。
      */
-    private fun stopWithApplicationWork(timings: WorldStopTimings, work: (StopWork) -> Unit): StopOutcome {
+    private fun stopWithApplicationWork(
+        timings: WorldStopTimings,
+        provided: WorldStopTimings? = null,
+        work: (StopWork) -> Unit,
+    ): StopOutcome {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        val tool = StopStepDevelopmentTool()
+        val tool = StopStepDevelopmentTool(provided)
         WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = timings).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         put(server, MinecraftServer::class.java, "serverThread", Thread.currentThread())
@@ -902,6 +970,8 @@ abstract class WorldRuntimeAssemblyContract {
         source.completeWinRoundContinuation(
             resolution = WinRoundContinuationChain.of(registry = koin.get<WinRoundContinuationResolverRegistry>(), additional = emptyList()),
         )
+        // 開存檔流程在建立服務之前一定提供這次存檔的停止時限。
+        source.prepare(WorldStopTimings::class, UNLIMITED_STOP_TIMINGS)
         return koin.createScope<WorldScope>(scopeId = id, source = source)
     }
 
@@ -1092,8 +1162,28 @@ abstract class WorldRuntimeAssemblyContract {
         }
     }
 
-    /** 組裝時登記一個停止柵欄、一個一般與一個最後關服步驟的開發工具，記下執行當下的執行緒、伺服器綁定、存檔協程範圍與權威寫入。 */
-    private class StopStepDevelopmentTool : MahjongCraftDevelopmentEntrypoint {
+    /**
+     * 準備存檔時提供停止時限的開發工具。
+     *
+     * @property timings 下一次準備時提供的時限；為 null 時不提供。
+     */
+    private class StopTimingsDevelopmentTool(var timings: WorldStopTimings?) : MahjongCraftDevelopmentEntrypoint {
+        override fun koinModules(): List<Module> = emptyList()
+
+        override fun initialize(koin: Koin, events: ServerEvents) = Unit
+
+        override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
+            timings?.let { preparation.provide(it) }
+            return DevelopmentWorldHook { _, _ -> }
+        }
+    }
+
+    /**
+     * 組裝時登記一個停止柵欄、一個一般與一個最後關服步驟的開發工具，記下執行當下的執行緒、伺服器綁定、存檔協程範圍與權威寫入。
+     *
+     * @property provided 準備存檔時提供的停止時限；為 null 時不提供。
+     */
+    private class StopStepDevelopmentTool(private val provided: WorldStopTimings? = null) : MahjongCraftDevelopmentEntrypoint {
         /** 依序記下的觀察。 */
         val observed: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
@@ -1105,6 +1195,7 @@ abstract class WorldRuntimeAssemblyContract {
         override fun initialize(koin: Koin, events: ServerEvents) = Unit
 
         override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
+            provided?.let { preparation.provide(it) }
             val serverThread = Thread.currentThread()
             return DevelopmentWorldHook { runtime, assembly ->
                 this.assembly = assembly
@@ -1166,10 +1257,7 @@ abstract class WorldRuntimeAssemblyContract {
 
     /** 只屬於每次開啟存檔的型別與測試用的停止時限。 */
     private companion object {
-        /**
-         * [WorldStopTimings] 的每一段等待都不限時的停止時限：機器多慢都不會讓預期完成的等待逾時。
-         * 停止流程另有不由 [WorldStopTimings] 決定上限的等待，例如牌譜寫入器的最後寫入；使用這組時限的測試不讓任何工作擋住它們。
-         */
+        /** [WorldStopTimings] 的每一段等待都不限時的停止時限：機器多慢都不會讓預期完成的等待逾時。 */
         val UNLIMITED_STOP_TIMINGS = unlimitedStopTimings()
 
         /** 預期會逾時的等待使用的上限。擋住它的工作在停止之後才放行，所以逾時與機器速度無關，長度只影響測試時間。 */
@@ -1197,6 +1285,9 @@ abstract class WorldRuntimeAssemblyContract {
             runnerCancellationGrace = Duration.INFINITE,
             venueDrain = Duration.INFINITE,
             permitRevoke = permitRevoke,
+            decisionTimerSettlement = Duration.INFINITE,
+            decisionTimerCancellationGrace = Duration.INFINITE,
+            historyFinalWrite = Duration.INFINITE,
         )
 
         /** 在根層必須無法解析的存檔服務，含介面別名。 */

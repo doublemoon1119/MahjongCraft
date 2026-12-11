@@ -103,9 +103,17 @@ class WorldScopeSource(val server: MinecraftServer) {
      * @return 準備階段提供的物件。
      * @throws IllegalStateException 準備階段沒有提供這個型別時拋出。
      */
-    fun <T : Any> prepared(type: KClass<T>): T {
-        val instance = checkNotNull(prepared[type]) { "${type.simpleName} was not prepared for this world" }
+    fun <T : Any> prepared(type: KClass<T>): T = checkNotNull(preparedOrNull(type)) { "${type.simpleName} was not prepared for this world" }
+
+    /**
+     * 讀取開發工具準備階段提供的物件。
+     *
+     * @param T 物件型別。
+     * @param type 物件型別。
+     * @return 準備階段提供的物件；沒有提供這個型別時為 null。
+     */
+    fun <T : Any> preparedOrNull(type: KClass<T>): T? {
         @Suppress("UNCHECKED_CAST") // prepare 以同一個型別放入。
-        return instance as T
+        return prepared[type] as T?
     }
 }

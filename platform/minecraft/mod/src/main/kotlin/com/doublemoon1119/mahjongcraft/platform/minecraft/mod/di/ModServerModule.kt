@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftServerModu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocationSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
@@ -357,7 +358,7 @@ val modServerModule = module {
         scoped<TablePresentationSettlementListeners>()
 
         scoped<HistoryCommand>()
-        // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。
+        // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。最後寫入的上限取自這次存檔的停止時限。
         scoped {
             val persistence = get<AuthoritativeStatePersistence>()
             HistoryOutboxWriter(
@@ -370,6 +371,7 @@ val modServerModule = module {
                 configState = get(),
                 retentionCoordinator = get(),
                 characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId) },
+                shutdownFlushTimeout = checkNotNull(getSource<WorldScopeSource>()).prepared(WorldStopTimings::class).historyFinalWrite,
             )
         }
         scoped<HistoryQueryService>()
