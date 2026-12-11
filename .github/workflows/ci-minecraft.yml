@@ -48,6 +48,8 @@ jobs:
     name: Verify (${{ matrix.target }})
     needs: targets
     runs-on: ubuntu-latest
+    # Backstop for a step that cannot be stopped from inside the job; the build step stops a stuck build itself.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
