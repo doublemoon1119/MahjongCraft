@@ -7,9 +7,12 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
+import com.mojang.brigadier.suggestion.Suggestions
+import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.network.chat.Component
+import java.util.concurrent.CompletableFuture
 
 /**
  * 建立 `[key=value,...]` 選項的指令引數：整段剩餘文字由 [syntax] 補全，執行時再以 [parseDebugOptions] 解析。
@@ -19,13 +22,24 @@ import net.minecraft.network.chat.Component
  * @return 選項引數節點。
  */
 internal fun debugOptionsArgument(name: String, syntax: DebugOptionSyntax): RequiredArgumentBuilder<CommandSourceStack, String> = argument(name, StringArgumentType.greedyString()).suggests { _, builder ->
+    CompletableFuture.completedFuture(debugOptionSuggestions(builder, syntax))
+}
+
+/**
+ * 依 [syntax] 補全 [builder] 剩餘的選項文字。[builder] 的剩餘文字必須是整段選項文字。
+ *
+ * @param builder 選項引數的補全建構器。
+ * @param syntax 選項語法。
+ * @return 補全結果。
+ */
+internal fun debugOptionSuggestions(builder: SuggestionsBuilder, syntax: DebugOptionSyntax): Suggestions {
     val suggestions = syntax.suggest(builder.remaining)
     val offset = builder.createOffset(builder.start + suggestions.start)
     val typed = offset.remainingLowerCase
     suggestions.candidates.filter { it.text.startsWith(typed) }.forEach { candidate ->
         if (candidate.tooltip == null) offset.suggest(candidate.text) else offset.suggest(candidate.text, Component.literal(candidate.tooltip))
     }
-    offset.buildFuture()
+    return offset.build()
 }
 
 /**
@@ -76,7 +90,7 @@ internal fun debugOptionNotMoreThan(key: String, limitKey: String, limit: Int): 
  * @param syntax 提供可用名稱的語法。
  * @return 錯誤訊息。
  */
-private fun debugOptionErrorMessage(error: DebugOptionError, syntax: DebugOptionSyntax): Component {
+internal fun debugOptionErrorMessage(error: DebugOptionError, syntax: DebugOptionSyntax): Component {
     val keys = syntax.options.joinToString(", ") { it.key }
     return when (error) {
         is DebugOptionError.ExpectedOpen -> Component.translatableWithFallback(DebugOptionKeys.EXPECTED_OPEN, "Options start with [, for example [key=value]")

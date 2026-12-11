@@ -29,7 +29,8 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 同一張牌桌換成新的一場時，舊場留下的呈現不落到新場上。
  *
- * - 關上牌桌的呈現等待點，讓舊場的一份呈現工作停在確認場次之前，並把桌子的兩條呈現時間軸延到很久以後，代表舊場還在播的長演出。
+ * - 輪到本機玩家動作時，關上牌桌的呈現等待點但只停下流局結算，以帶選項的開發指令強制結束舊場這一局，讓它的結算呈現停在確認場次之前；
+ *   之後等待點改為停下所有工作。並把桌子的兩條呈現時間軸延到很久以後，代表舊場還在播的長演出。
  * - 中止舊場、回到房間後，以舊場的表演識別碼在桌旁擺一個很久以後才播放的演出實體，代表中止清理沒趕上而留下的舊場演出；
  *   舊場已不在場地，它在新的一場開始之前就移除。
  * - 新的一場關掉砌牌牆，開局沒有實體牌牆。
@@ -56,7 +57,6 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         checkNotNull(tableId)
         var original: GameConfig? = null
         val gate = AutotestWorldServices.debug().presentationGate
-        gate.close(tableId)
         val dealOccupant = AutotestWorldServices.debug().dealOccupant
         val switched = try {
             context.switchMatch(tableId, gate) { original = it }
@@ -72,15 +72,19 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * 在關上的牌桌上換場並檢查舊場的呈現不落到新場。
      *
      * @param tableId 牌桌識別碼。
-     * @param gate 已關上這張牌桌的等待點。
+     * @param gate 這張牌桌的等待點，在這裡關上。
      * @param rememberSettings 舊場中止、回到房間後，收到房間改設定前的原本設定。
      * @return 新場開局完成時為 true。
      */
     private suspend fun AutotestContext.switchMatch(tableId: Uuid, gate: DebugTablePresentationGate, rememberSettings: (GameConfig) -> Unit): Boolean {
+        if (!waitForLocalTurn()) return false
         val old = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
-        if (!runCheckedCommand("mahjongcraft debug round combo 1")) return false
-        val oldHeld = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.matchId == old.matchId } }
+        // 只停下結算，強制結束之前的其他呈現照常進行，桌子不會因此忙碌而拒絕強制結束。
+        gate.close(tableId, operations = setOf(DRAW_OPERATION))
+        if (!endRoundByCommand(options = "[combo=1]")) return false
+        val oldHeld = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.matchId == old.matchId && it.operation == DRAW_OPERATION } }
         if (!check("A presentation of the old match waits before its check", oldHeld, gate.held(tableId).toString())) return false
+        gate.close(tableId)
         val stretch = onServer { server ->
             val state = tableState(server, tableId) ?: return@onServer null
             val until = server.overworld().gameTime + STRETCHED_TICKS
@@ -93,7 +97,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         val oldKey = onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) }
         if (!check("The old match has a presentation key", oldKey != null)) return false
 
-        // 本場數指令已改過對局，中止以目前的對局為依據。
+        // 強制結束已改過對局，中止以目前的對局為依據。
         val current = AutotestWorldServices.services().gameRepository.getGame(tableId)
         if (!check("The old match is still at the table", current?.matchId == old.matchId)) return false
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest switches matches")
@@ -357,6 +361,9 @@ internal object AutotestMatchSwitchStep : AutotestStep {
 
     /** 新場座位工作在等待點上的操作名稱，是開局的第一個項目。 */
     private const val SEAT_OPERATION = "publishGameStarted"
+
+    /** 舊場強制結束後，停在等待點的流局結算呈現工作。 */
+    private const val DRAW_OPERATION = "publishExhaustiveDrawSettlement"
 
     /** 這個步驟中止舊場使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_match_switch"

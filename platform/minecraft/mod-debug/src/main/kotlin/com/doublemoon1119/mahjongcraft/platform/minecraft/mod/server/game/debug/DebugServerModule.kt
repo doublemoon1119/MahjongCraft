@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ForceEndRoundUseCase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modServerModule
@@ -80,6 +81,7 @@ val debugServerModule: Module = module {
         scoped<DebugPresentationCommand>()
         scoped<DebugProgressionCommand>()
         scoped<DebugRoundCommand>()
+        scoped<ForceEndRoundUseCase>()
         scoped<DebugRoomCommand>()
         scoped<DebugGameScenarioLoader>()
         scoped<DebugGameScenarioPresentationPublisher>()

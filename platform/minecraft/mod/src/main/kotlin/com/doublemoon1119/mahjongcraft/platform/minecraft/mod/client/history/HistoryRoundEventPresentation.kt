@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
@@ -515,6 +516,7 @@ internal class HistoryRoundEventPresenter(
     private fun outcomeText(reasonId: String, ruleId: String?): Component = when (reasonId) {
         BuiltInRoundOutcomeIds.TSUMO -> Component.translatable(requireNotNull(actionVocabulary.find(ruleId, MinecraftBuiltInGameActionIds.TSUMO)) { "Tsumo has a built-in label" }.labelKey)
         BuiltInRoundOutcomeIds.RON -> Component.translatable(requireNotNull(actionVocabulary.find(ruleId, MinecraftBuiltInGameActionIds.RON)) { "Ron has a built-in label" }.labelKey)
+        RoundConclusion.ForcedEnd.OUTCOME_ID -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_FORCED_END)
         BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_SCHEDULE_COMPLETED)
         BuiltInMatchEndReasonIds.TARGET_SCORE_REACHED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_TARGET_SCORE_REACHED)
         BuiltInMatchEndReasonIds.EXTRA_ROUND_LIMIT_REACHED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_EXTRA_ROUND_LIMIT_REACHED)

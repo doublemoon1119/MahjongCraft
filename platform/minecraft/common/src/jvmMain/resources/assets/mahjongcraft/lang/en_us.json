@@ -895,6 +895,7 @@
   "mahjongcraft.message.round_info_paused": "paused",
   "mahjongcraft.message.round_info_round_number": "Round %d",
   "mahjongcraft.message.round_info_wall_remaining": "Wall Remaining: %d",
+  "mahjongcraft.message.round_outcome_forced_end": "Round ended by command",
   "mahjongcraft.message.round_result_broadcast": "Round ended: %s",
   "mahjongcraft.message.round_result_details_label": "Details",
   "mahjongcraft.message.round_result_player_line": "%s: rank %s -> %s %s, %s -> %s pts",

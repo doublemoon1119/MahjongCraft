@@ -895,6 +895,7 @@
   "mahjongcraft.message.round_info_paused": "一時停止中",
   "mahjongcraft.message.round_info_round_number": "第%d局",
   "mahjongcraft.message.round_info_wall_remaining": "残り牌数：%d",
+  "mahjongcraft.message.round_outcome_forced_end": "局の強制終了",
   "mahjongcraft.message.round_result_broadcast": "局終了：%s",
   "mahjongcraft.message.round_result_details_label": "詳細",
   "mahjongcraft.message.round_result_player_line": "%s：%s位→%s位%s　%s→%s点",

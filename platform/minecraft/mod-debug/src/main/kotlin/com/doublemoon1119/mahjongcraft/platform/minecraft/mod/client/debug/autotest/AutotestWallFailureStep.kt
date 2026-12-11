@@ -18,13 +18,15 @@ import net.minecraft.world.phys.AABB
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
  * 下一局的牌牆生成失敗時，上一局的牌不留在桌上，新的一局直接把牌發到手牌。
  *
- * - 先讓牌桌回到房間，把房間改成東風戰再開一場：一局戰在莊家沒聽牌的流局後就結束整場，東風戰的第一局流局不會。
- * - 牌桌玩日麻，這一局以實體牌牆開局。讓這張牌桌之後的牌牆生成失敗，以 `/mahjongcraft debug round next` 用流局結束這一局並開下一局。
+ * - 先讓牌桌回到房間，把房間改成東風戰再開一場：一局戰在第一局結束後可能就結束整場，東風戰的第一局結束後不會。
+ * - 牌桌玩日麻，這一局以實體牌牆開局。確認強制結束的選項補全列出日麻的選項。
+ * - 讓這張牌桌之後的牌牆生成失敗，等輪到本機玩家動作時以 `/mahjongcraft debug round end` 結束這一局並開下一局。
  * - 第一次拒絕牌牆生成時（新牌牆的牌都還沒有加入世界），記下桌上所有屬於這張牌桌的牌與這時的對局，也就是牌牆失敗的那個開局。
  * - 那個開局的牌牆結果是失敗，發牌之後它的手牌在桌上，記下的牌都已移除。
  * - 對局在等待中結束或換成別場時直接記錄失敗並說明，不等到時限。
@@ -72,12 +74,16 @@ internal object AutotestWallFailureStep : AutotestStep {
      * @param fault 讓牌牆生成失敗的故障。
      */
     private suspend fun AutotestContext.checkFailedWallDeal(tableId: Uuid, original: GameConfig, fault: DebugEntitySpawnFault) {
-        // 日麻在牌山還有牌時也可以用一般流局結束本局；其他規則可能拒絕，下一局就不會開。
+        // 東風戰的設定只有日麻有，其他規則的牌桌不適用這個步驟。
         val rule = original.ruleConfig
         if (!check("The table plays riichi", rule is RiichiRuleConfig, rule::class.simpleName)) return
         val east = original.copy(ruleConfig = (rule as RiichiRuleConfig).copy(gameLength = RiichiGameLength.East))
         if (!applyRoomSettings(tableId, east, "The room plays an East match")) return
         if (!check("A match is ready at the table", ensureGameRunning())) return
+        val prefix = "mahjongcraft debug round end ["
+        val suggested = commandSuggestions(prefix, SUGGESTION_TIMEOUT)
+        // 指令補全依候選文字排序，所以只比對候選。
+        if (!check("The round end options follow the table's rule", suggested.toSet() == setOf("${prefix}dealer=", "${prefix}combo="), suggested.toString())) return
         val started = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
         val length = (started.tableState.config as? RiichiRuleConfig)?.gameLength
         if (!check("The started match is an East match", length == RiichiGameLength.East, "length $length")) return
@@ -95,7 +101,8 @@ internal object AutotestWallFailureStep : AutotestStep {
                 ),
             )
         }
-        if (!runCheckedCommand("mahjongcraft debug round next")) return
+        if (!waitForLocalTurn(sameRoundAs = started)) return
+        if (!endRoundByCommand()) return
 
         val attempted = waitUntil(ROUND_TIMEOUT) { refused.get() != null || leftMatch(tableId, started) }
         if (!check("The next hand tries to build its wall", attempted && refused.get() != null, matchState(tableId, started))) return
@@ -198,4 +205,7 @@ internal object AutotestWallFailureStep : AutotestStep {
 
     /** 等牌牆結果與發牌的最長時間。 */
     private val READY_TIMEOUT = 2.minutes
+
+    /** 等強制結束選項補全的最長時間。 */
+    private val SUGGESTION_TIMEOUT = 10.seconds
 }
