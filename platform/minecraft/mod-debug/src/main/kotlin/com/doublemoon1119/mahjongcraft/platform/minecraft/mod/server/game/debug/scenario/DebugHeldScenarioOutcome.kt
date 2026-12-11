@@ -8,12 +8,22 @@ internal sealed interface DebugHeldScenarioOutcome {
      * 情境已換上、整批呈現已完成，牌桌由載入時的 [DebugScenarioFixtureHold] 保持忙碌。
      *
      * @property tableId 牌桌。
+     * @property loadGeneration 換上時權威狀態的載入代數。
      * @property matchId 換上的場次。
      * @property openingGeneration 換上的開局世代。
-     * @property reactionId 換上的局面等待的反應。
+     * @property roundSerial 換上的局序。
+     * @property wait 換上的局面在等發起的玩家做什麼。
      * @property handTileIds 發起的玩家的立牌與摸牌的邏輯牌識別碼，不為空也不重複。
      */
-    data class Held(val tableId: Uuid, val matchId: Uuid, val openingGeneration: Long, val reactionId: Uuid, val handTileIds: List<Uuid>) : DebugHeldScenarioOutcome
+    data class Held(
+        val tableId: Uuid,
+        val loadGeneration: Long,
+        val matchId: Uuid,
+        val openingGeneration: Long,
+        val roundSerial: Int,
+        val wait: DebugHeldScenarioWait,
+        val handTileIds: List<Uuid>,
+    ) : DebugHeldScenarioOutcome
 
     /**
      * 載入失敗。忙碌標記已放開或從未取得。

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.DebugClientCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.autotestClientSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
@@ -21,6 +22,7 @@ object MahjongCraftDebugNeoForge {
     init {
         if (NeoForgeLoaderPlatform.isClient) {
             NeoForgeClientEvents.onRegisterClientCommand(DebugClientCommand(configStore = { GlobalContext.get().get() }))
+            AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get())
             AutotestSelection.current?.let { AutotestClientRunner(it, autotestClientSteps).register(NeoForgeClientEvents) }
         }
     }

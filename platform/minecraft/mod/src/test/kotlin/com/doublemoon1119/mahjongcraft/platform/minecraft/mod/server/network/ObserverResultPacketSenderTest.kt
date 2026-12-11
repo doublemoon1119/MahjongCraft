@@ -37,6 +37,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -90,7 +91,7 @@ class ObserverResultPacketSenderTest {
         val (connection, ticket) = setUp()
         transport.failPrepareAt = 1
 
-        assertEquals(ObserverResultSendOutcome.Deferred(packets = 0), sendRound(connection, ticket))
+        assertDeferred(packets = 0, failure = "prepare", outcome = sendRound(connection, ticket))
         assertEquals(listOf(identityChannel), transport.prepared)
         assertTrue(transport.dispatched.isEmpty())
 
@@ -104,7 +105,7 @@ class ObserverResultPacketSenderTest {
         val (connection, ticket) = setUp()
         transport.failAvailability = true
 
-        assertEquals(ObserverResultSendOutcome.Deferred(packets = 0), sendRound(connection, ticket))
+        assertDeferred(packets = 0, failure = "availability", outcome = sendRound(connection, ticket))
         assertTrue(transport.dispatched.isEmpty())
         assertEquals(ObserverResultSendOutcome.Sent(packets = 2), sendRound(connection, ticket))
     }
@@ -116,7 +117,7 @@ class ObserverResultPacketSenderTest {
         names.pin(tableId, match, ResultNameDescriptors.withoutCharacters(emptyList()))
         transport.failDispatch += namesChannel
 
-        assertEquals(ObserverResultSendOutcome.Deferred(packets = 1), sendFinal(connection, ticket))
+        assertDeferred(packets = 1, failure = "dispatch", outcome = sendFinal(connection, ticket))
         assertEquals(ObserverResultSendOutcome.Sent(packets = 2), sendFinal(connection, ticket))
         assertEquals(listOf(namesChannel, namesChannel, matchChannel), transport.dispatched)
         assertEquals(1, transport.chatMessages)
@@ -128,7 +129,7 @@ class ObserverResultPacketSenderTest {
         val (connection, ticket) = setUp()
         transport.failDispatch += identityChannel
 
-        assertEquals(ObserverResultSendOutcome.Deferred(packets = 1), sendRound(connection, ticket))
+        assertDeferred(packets = 1, failure = "dispatch", outcome = sendRound(connection, ticket))
         assertEquals(listOf(identityChannel), transport.dispatched)
         assertEquals(0, transport.chatMessages)
     }
@@ -325,6 +326,19 @@ class ObserverResultPacketSenderTest {
         }
 
         override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
+    }
+
+    /**
+     * 結果是延後，送出過 [packets] 個封包，並附上訊息為 [failure] 的錯誤。
+     *
+     * @param packets 送出過的封包數。
+     * @param failure 附上的錯誤訊息。
+     * @param outcome 送出的結果。
+     */
+    private fun assertDeferred(packets: Int, failure: String, outcome: ObserverResultSendOutcome) {
+        val deferred = assertIs<ObserverResultSendOutcome.Deferred>(outcome)
+        assertEquals(packets, deferred.packets)
+        assertEquals(failure, deferred.failure?.message)
     }
 
     /** 在呼叫端直接執行的排程器。 */

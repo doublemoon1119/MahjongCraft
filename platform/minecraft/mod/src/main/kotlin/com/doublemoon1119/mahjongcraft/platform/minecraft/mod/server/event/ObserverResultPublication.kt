@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamesPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
@@ -111,18 +112,20 @@ class ObserverResultPublication(
      * @param request 和牌結算呈現請求。
      * @param roundContinues 本局是否在這次和牌之後仍然繼續。
      */
-    fun revealWin(identity: RevealIdentity?, ticket: TableStateTicket, game: Game, request: WinSettlementPresentationRequest, roundContinues: Boolean) = reveal(
-        identity = identity,
-        ticket = ticket,
-        game = game,
-        result = RoundResult(
-            ruleModuleId = moduleRegistry.getModule(game.tableState.config).id,
-            outcomeId = request.outcomeId,
-            kind = RoundResultKind.WIN,
-            roundContinues = roundContinues,
-            ranking = request.ranking,
-        ),
-    )
+    fun revealWin(identity: RevealIdentity?, ticket: TableStateTicket, game: Game, request: WinSettlementPresentationRequest, roundContinues: Boolean) {
+        reveal(
+            identity = identity,
+            ticket = ticket,
+            game = game,
+            result = RoundResult(
+                ruleModuleId = moduleRegistry.getModule(game.tableState.config).id,
+                outcomeId = request.outcomeId,
+                kind = RoundResultKind.WIN,
+                roundContinues = roundContinues,
+                ranking = request.ranking,
+            ),
+        )
+    }
 
     /**
      * 揭曉一次流局結算（包含途中流局）。在伺服器主執行緒呼叫。
@@ -131,6 +134,7 @@ class ObserverResultPublication(
      * @param ticket 排定結算時捕捉的桌子來源。
      * @param game 結算呈現開始時確認的對局。
      * @param request 流局結算呈現請求。
+     * @return 結果交付接受的局結算。沒有揭曉時為 null。
      */
     fun revealDraw(identity: RevealIdentity?, ticket: TableStateTicket, game: Game, request: ExhaustiveDrawSettlementPresentationRequest) = reveal(
         identity = identity,
@@ -248,17 +252,20 @@ class ObserverResultPublication(
      * @param ticket 排定結算時捕捉的桌子來源。
      * @param game 結算呈現開始時確認的對局。
      * @param result 局結算內容。
+     * @return 結果交付接受的局結算。沒有揭曉時為 null。
      */
-    private fun reveal(identity: RevealIdentity?, ticket: TableStateTicket, game: Game, result: RoundResult) {
+    private fun reveal(identity: RevealIdentity?, ticket: TableStateTicket, game: Game, result: RoundResult): RoundResultKey? {
         drain()
         val index = identity?.takeIf { tableStateDelivery.hasSameSource(ticket) }?.let {
             delivery.reveal(game.id, it.loadGeneration, it.matchId, it.openingGeneration, it.roundSerial, ticket, result)
         }
         if (identity == null || index == null) {
             logger.debug("Skipped a round result that no longer belongs to the current round: venueId={} matchId={}", game.id, game.matchId)
-            return
+            return null
         }
-        names.remember(ResultMatchKey(identity.loadGeneration, identity.matchId), game)
+        val match = ResultMatchKey(identity.loadGeneration, identity.matchId)
+        names.remember(match, game)
+        return RoundResultKey(match, index)
     }
 
     /** 取用上限。 */

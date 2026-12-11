@@ -6,8 +6,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestPacketGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarkerChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWorldOpenings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
@@ -54,6 +56,8 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
     override fun koinModules(): List<Module> = listOf(debugServerModule)
 
     override fun initialize(koin: Koin, events: ServerEvents) {
+        // 頻道必須在模組初始化時宣告，客戶端的接收器才能在加入伺服器之前登記。
+        AutotestMarkerChannel.channel
         koin.get<DebugCommand>().register(events)
         events.onServerStopped(AutotestPacketGate::discardOwnedBy)
         // 伺服器自動測試只在 autotestServer 任務啟動、指定了階段的伺服器上執行，其他伺服器照常啟動。
@@ -92,7 +96,11 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
             register(showcaseOverride::applyTo)
             register(probe::failAdjustmentIfArmed)
         }
-        assembly.get<WinPresentationProbes>().register(probe)
+        assembly.get<WinPresentationProbes>().apply {
+            register(probe)
+            register(debug.drawAttempts)
+        }
+        assembly.get<DecisionTimerHolds>().register(debug.decisionTimerHold)
         assembly.get<InitialDealProbes>().register(debug.dealOccupant)
         assembly.get<ReturnToRoomHolds>().register(debug.returnGate)
         assembly.get<RemovedMatchClearListeners>().register(debug.removedMatchClears)
@@ -103,6 +111,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
             continuationState.clear(tableId)
             showcaseOverride.clear(tableId)
             probe.clear(tableId)
+            debug.drawAttempts.clear(tableId)
         }
         runtime.attach(DebugWorldServices.KEY, debug)
         runtime.resources.registerCompensation("abandon stress test") { debug.stressController.abandon() }
@@ -111,8 +120,13 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
             debug.entityLifecycle.registerTicking(runtime.events)
             debug.stressController.registerTicking(runtime.events)
             debug.tableTickRecorder.registerTicking(runtime.events)
+            // 結果標記排在正式的結果交付之後處理：正式的每刻處理在這次存檔組裝時先登記。
+            debug.resultMarkers.registerTicking(runtime.events)
             assembly.registerStopSteps(
-                steps = listOf(StopStep("stop the stress test", debug.stressController::stopForShutdown)),
+                steps = listOf(
+                    StopStep("stop the stress test", debug.stressController::stopForShutdown),
+                    StopStep("fail pending result markers") { debug.resultMarkers.stop() },
+                ),
                 finalSteps = listOf(StopStep("close the stress test environment", debug.stressController::closeEnvironment)),
             )
         }

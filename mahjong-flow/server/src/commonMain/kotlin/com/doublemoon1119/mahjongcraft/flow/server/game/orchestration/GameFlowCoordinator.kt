@@ -1729,11 +1729,11 @@ class GameFlowCoordinator(
         TIMED_OUT(timedOut = true, releasesForcedAutoPlay = true),
     }
 
-    private companion object {
-        /** 命令因 blocking presentation 暫時不可執行時使用的穩定原因 ID。 */
+    companion object {
+        /** 場地暫時不接受命令（例如仍有呈現中的工作）而不執行時，[GameError.UnsupportedAction] 使用的穩定原因識別碼。 */
         const val PRESENTATION_BUSY_REASON_ID = "mahjongcraft:presentation_busy"
 
         /** [driveAutomatedPlayers] 預設的最大迭代次數，避免收斂性 bug 讓自動操作鏈路無限跑下去。 */
-        const val MAX_ITERATIONS = 5000
+        private const val MAX_ITERATIONS = 5000
     }
 }

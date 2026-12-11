@@ -14,6 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioLoader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioShape
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioWait
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioFixtureHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
@@ -177,7 +179,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         val future = CompletableFuture.supplyAsync(
             {
                 val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
-                AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold)
+                AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.DISCARD_REACTION)
             },
             server,
         ).thenCompose { it }
@@ -252,7 +254,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         return when {
             game.matchId != loaded.matchId -> "The match changed to ${game.matchId}"
             game.openingGeneration != loaded.openingGeneration -> "The opening changed to ${game.openingGeneration}"
-            phase !is TurnPhase.AwaitingDiscardReaction || phase.reaction.id != loaded.reactionId -> "The turn moved on to $phase"
+            phase !is TurnPhase.AwaitingDiscardReaction || DebugHeldScenarioWait.DiscardReaction(phase.reaction.id) != loaded.wait -> "The turn moved on to $phase"
             hand != loaded.handTileIds -> "The hand changed to $hand"
             else -> null
         }

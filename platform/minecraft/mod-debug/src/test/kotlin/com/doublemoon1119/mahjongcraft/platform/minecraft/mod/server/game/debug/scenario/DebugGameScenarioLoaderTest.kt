@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
@@ -349,12 +351,23 @@ class DebugGameScenarioLoaderTest {
         val before = fixture.storedGame()
         val hold = DebugScenarioFixtureHold()
 
-        val held = assertIs<DebugHeldScenarioOutcome.Held>(fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold))
+        val held = assertIs<DebugHeldScenarioOutcome.Held>(fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION))
 
         val stored = fixture.storedGame()
         val phase = assertIs<TurnPhase.AwaitingDiscardReaction>(stored.tableState.turnPhase)
         val hand = stored.tableState.players.single { it.id == fixture.invokerId }.hand.standingTiles.map { it.id }
-        assertEquals(DebugHeldScenarioOutcome.Held(fixture.tableId, stored.matchId, stored.openingGeneration, phase.reaction.id, hand), held)
+        assertEquals(
+            expected = DebugHeldScenarioOutcome.Held(
+                tableId = fixture.tableId,
+                loadGeneration = fixture.store.published.value.loadGeneration,
+                matchId = stored.matchId,
+                openingGeneration = stored.openingGeneration,
+                roundSerial = stored.tableState.roundSerial,
+                wait = DebugHeldScenarioWait.DiscardReaction(phase.reaction.id),
+                handTileIds = hand,
+            ),
+            actual = held,
+        )
         assertEquals(before.openingGeneration + 1, stored.openingGeneration)
         assertTrue(fixture.exclusions.contains(before.matchId))
         assertEquals(1, fixture.busyTracker.pendingOperations(fixture.tableId).size)
@@ -369,7 +382,7 @@ class DebugGameScenarioLoaderTest {
         val before = closedFirst.storedGame()
         val early = DebugScenarioFixtureHold().apply { close() }
         val rejected = DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false)
-        assertEquals(rejected, closedFirst.loader.loadHeld(closedFirst.invokerId, BEFORE_PAO_PON, early))
+        assertEquals(rejected, closedFirst.loader.loadHeld(closedFirst.invokerId, BEFORE_PAO_PON, early, DebugHeldScenarioShape.DISCARD_REACTION))
         assertEquals(before, closedFirst.storedGame())
         assertFalse(closedFirst.exclusions.contains(before.matchId))
 
@@ -377,7 +390,7 @@ class DebugGameScenarioLoaderTest {
         val waitingBefore = waiting.storedGame()
         val busy = waiting.busyTracker.beginPending(waiting.tableId, waitingBefore.matchId, "test")
         val hold = DebugScenarioFixtureHold()
-        val load = async(start = CoroutineStart.UNDISPATCHED) { waiting.loader.loadHeld(waiting.invokerId, BEFORE_PAO_PON, hold) }
+        val load = async(start = CoroutineStart.UNDISPATCHED) { waiting.loader.loadHeld(waiting.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION) }
         hold.close()
         assertEquals(rejected, load.await())
         busy.complete()
@@ -396,7 +409,7 @@ class DebugGameScenarioLoaderTest {
         fixture.beforeUpdate = { updates++ }
         val hold = DebugScenarioFixtureHold()
         val load = try {
-            async(start = CoroutineStart.UNDISPATCHED) { fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold) }.also {
+            async(start = CoroutineStart.UNDISPATCHED) { fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION) }.also {
                 assertEquals(0, updates)
                 hold.close()
             }
@@ -420,7 +433,7 @@ class DebugGameScenarioLoaderTest {
         val hold = DebugScenarioFixtureHold()
         fixture.insideUpdate = hold::close
 
-        val result = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+        val result = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION)
 
         assertEquals(DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false), result)
         assertEquals(before, fixture.storedGame())
@@ -438,7 +451,7 @@ class DebugGameScenarioLoaderTest {
         val pendingAtAdmission = mutableListOf<List<String>>()
         fixture.presenter.onAdmit = { pendingAtAdmission += fixture.busyTracker.pendingOperations(fixture.tableId) }
 
-        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION)
 
         assertEquals(before.openingGeneration + 1, fixture.storedGame().openingGeneration)
         assertEquals(1, fixture.presenter.admitted.size)
@@ -457,7 +470,7 @@ class DebugGameScenarioLoaderTest {
             pendingAfterClose += fixture.busyTracker.pendingOperations(fixture.tableId)
         }
 
-        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION)
 
         assertEquals(1, pendingAfterClose.single().size)
         assertEquals(1, fixture.presenter.admitted.size)
@@ -472,7 +485,7 @@ class DebugGameScenarioLoaderTest {
         val pendingAtHandoff = mutableListOf<Int>()
         val hold = DebugScenarioFixtureHold(afterHandoff = { pendingAtHandoff += fixture.busyTracker.pendingOperations(fixture.tableId).size })
 
-        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION)
 
         assertEquals(listOf(0), pendingAtHandoff)
     }
@@ -490,7 +503,7 @@ class DebugGameScenarioLoaderTest {
             val fixture = Fixture()
             arrange(fixture)
 
-            val result = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, DebugScenarioFixtureHold())
+            val result = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, DebugScenarioFixtureHold(), DebugHeldScenarioShape.DISCARD_REACTION)
 
             assertEquals(DebugHeldScenarioOutcome.Rejected(reason, committed = true), result)
             assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty(), reason)
@@ -503,12 +516,91 @@ class DebugGameScenarioLoaderTest {
         val fixture = Fixture()
         val before = fixture.storedGame()
 
-        val result = assertIs<DebugHeldScenarioOutcome.Rejected>(fixture.loader.loadHeld(fixture.invokerId, DEALER_FLOWER, DebugScenarioFixtureHold()))
+        val result = assertIs<DebugHeldScenarioOutcome.Rejected>(fixture.loader.loadHeld(fixture.invokerId, DEALER_FLOWER, DebugScenarioFixtureHold(), DebugHeldScenarioShape.DISCARD_REACTION))
 
         assertFalse(result.committed)
         assertEquals(before, fixture.storedGame())
         assertFalse(fixture.exclusions.contains(before.matchId))
         assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
+    }
+
+    /** 等自己打牌的局面：以剛摸的牌回報，局面同樣保持到持有結束。 */
+    @Test
+    fun `a held load of the own discard shape reports the drawn tile`() = runBlocking {
+        val fixture = Fixture()
+        val hold = DebugScenarioFixtureHold()
+
+        val held = assertIs<DebugHeldScenarioOutcome.Held>(fixture.loader.loadHeld(fixture.invokerId, NOTEN_DRAW, hold, DebugHeldScenarioShape.OWN_DISCARD))
+
+        val drawn = assertNotNull(fixture.storedGame().tableState.players.single { it.id == fixture.invokerId }.hand.lastDrawn)
+        assertEquals(DebugHeldScenarioWait.OwnDiscard(drawn.id), held.wait)
+        assertEquals(1, fixture.busyTracker.pendingOperations(fixture.tableId).size)
+        hold.close()
+    }
+
+    /** 局面不符合要求的種類：拒絕，不寫入、不排除場次。 */
+    @Test
+    fun `a scenario of another shape is rejected with no write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+
+        val outcome = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, DebugScenarioFixtureHold(), DebugHeldScenarioShape.OWN_DISCARD)
+        val result = assertIs<DebugHeldScenarioOutcome.Rejected>(outcome)
+
+        assertFalse(result.committed)
+        assertEquals(before, fixture.storedGame())
+        assertFalse(fixture.exclusions.contains(before.matchId))
+    }
+
+    /** 換上的局面中，發起的玩家沒有啟用的自動操作；其他玩家接續原本的設定。 */
+    @Test
+    fun `a held load clears only the invoker's automatic controls`() = runBlocking {
+        val enabled = setOf(BuiltInAutomaticControlIds.AUTO_WIN)
+        val fixture = Fixture { game -> game.copy(enabledAutomaticControlIdsByPlayerId = game.tableState.players.associate { it.id to enabled }) }
+        val hold = DebugScenarioFixtureHold()
+
+        assertIs<DebugHeldScenarioOutcome.Held>(fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION))
+
+        val stored = fixture.storedGame()
+        val others = stored.tableState.players.map { it.id } - fixture.invokerId
+        assertEquals(others.associateWith { enabled }, stored.enabledAutomaticControlIdsByPlayerId)
+        assertEquals(emptySet(), stored.forcedAutoPlayPlayerIds)
+        hold.close()
+    }
+
+    /** 整理發起的玩家的自動操作：移出強制自動操作、清掉啟用的控制，其他玩家不變。 */
+    @Test
+    fun `the invoker's automation is removed from a scenario result`() {
+        val result = assertNotNull(DebugGameScenarioRegistry().get(BEFORE_PAO_PON)).build(createRiichiScenarioContext())
+        val ids = result.game.tableState.players.map { it.id }
+        val invokerId = ids.first()
+        val enabled = setOf(BuiltInAutomaticControlIds.AUTO_WIN)
+        val automated = result.copy(
+            game = result.game.copy(forcedAutoPlayPlayerIds = ids.toSet(), enabledAutomaticControlIdsByPlayerId = ids.associateWith { enabled }),
+        )
+
+        val cleared = automated.withoutAutomationFor(invokerId).game
+
+        assertEquals((ids - invokerId).toSet(), cleared.forcedAutoPlayPlayerIds)
+        assertEquals((ids - invokerId).associateWith { enabled }, cleared.enabledAutomaticControlIdsByPlayerId)
+    }
+
+    /** 決策計時停住時載入：換上的局面沒有執行中的計時器；沒有停住時有。 */
+    @Test
+    fun `a timer hold open during the load leaves the fixture without a running timer`() = runBlocking {
+        val held = Fixture().apply { timersHeld = true }
+        val heldHold = DebugScenarioFixtureHold()
+        assertIs<DebugHeldScenarioOutcome.Held>(held.loader.loadHeld(held.invokerId, BEFORE_PAO_PON, heldHold, DebugHeldScenarioShape.DISCARD_REACTION))
+        heldHold.close()
+        held.availability.reconcile(held.tableId)
+        assertEquals(emptyMap(), held.timerManager.samples.value.timersOf(held.tableId))
+
+        val free = Fixture()
+        val freeHold = DebugScenarioFixtureHold()
+        assertIs<DebugHeldScenarioOutcome.Held>(free.loader.loadHeld(free.invokerId, BEFORE_PAO_PON, freeHold, DebugHeldScenarioShape.DISCARD_REACTION))
+        freeHold.close()
+        free.availability.reconcile(free.tableId)
+        assertTrue(free.invokerId in free.timerManager.samples.value.timersOf(free.tableId))
     }
 
     /** 記錄提交的對局，結果由測試決定的呈現器。 */
@@ -535,7 +627,7 @@ class DebugGameScenarioLoaderTest {
     }
 
     /** 以權威儲存、正式開窗用例與台灣麻將補花流程組成的載入器。 */
-    private class Fixture {
+    private class Fixture(seed: (Game) -> Game = { it }) {
         /** 情境輸入，提供開局前的對局與呼叫者。 */
         private val context = createRiichiScenarioContext()
 
@@ -562,6 +654,9 @@ class DebugGameScenarioLoaderTest {
 
         /** 載入器的一次對局更新已進入交易、建立情境之前執行。 */
         var insideUpdate: () -> Unit = {}
+
+        /** 為 true 時場地的決策計時停住，見 [DecisionTimerHold]。 */
+        var timersHeld = false
 
         /** 載入器使用的對局存取：讀取場地對局之後執行 [afterReRead]，更新前後執行 [beforeUpdate] 與 [afterUpdate]，交易內執行 [insideUpdate]。 */
         private val observedRepository = object : GameRepository by gameRepository {
@@ -600,19 +695,32 @@ class DebugGameScenarioLoaderTest {
             freeze()
         }
 
+        /** 載入器使用的決策計時。 */
+        val timerManager: GameDecisionTimerManager
+
+        /** 載入器交接計時使用的服務，計時依 [timersHeld] 停住。 */
+        val availability: GameDecisionAvailabilityService
+
         /** 受測物件。 */
         val loader: DebugGameScenarioLoader
 
         init {
             val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
             runBlocking {
-                store.initializeVenueWrites { store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to context.currentGame))) }
+                store.initializeVenueWrites { store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to seed(context.currentGame)))) }
                 store.openVenueWrites()
                 PlayerMembershipRepositoryImpl().also { it.claim(invokerId, tableId) }
             }.let { membership ->
                 val clock = object : MonotonicClock {
                     override fun now(): Duration = Duration.ZERO
                 }
+                timerManager = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+                availability = GameDecisionAvailabilityService(
+                    busyGate = FakeGamePresentationBusyGate(),
+                    timerManager = timerManager,
+                    synchronizer = venueSynchronizer,
+                    timerHold = { timersHeld },
+                )
                 loader = DebugGameScenarioLoader(
                     minecraftEnvironment = object : MinecraftEnvironment {
                         override val isDevelopment: Boolean = true
@@ -623,11 +731,7 @@ class DebugGameScenarioLoaderTest {
                     gameRepository = observedRepository,
                     busyTracker = busyTracker,
                     presentationSynchronizer = presenter,
-                    decisionAvailabilityService = GameDecisionAvailabilityService(
-                        busyGate = FakeGamePresentationBusyGate(),
-                        timerManager = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock),
-                        synchronizer = venueSynchronizer,
-                    ),
+                    decisionAvailabilityService = availability,
                     exclusions = exclusions,
                     stateStore = store,
                     moduleRegistry = scenarioModuleRegistry,
@@ -681,5 +785,8 @@ class DebugGameScenarioLoaderTest {
 
         /** 停在只有呼叫者能反應的打牌反應、可以保持的情境。 */
         const val BEFORE_PAO_PON = "mahjongcraft:riichi/debug/before_pao_pon"
+
+        /** 輪到呼叫者打出剛摸的牌、之後流局的情境。 */
+        const val NOTEN_DRAW = "mahjongcraft:riichi/debug/noten_declaration_exhaustive_draw"
     }
 }

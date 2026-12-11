@@ -92,6 +92,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Latest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.toModelPredicateValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
@@ -263,6 +264,7 @@ class MahjongCraftClientBootstrap(
         val playerNames = koin.get<ClientPlayerDisplayNameResolver>()
         val profileResolver = koin.get<ClientPlayerProfileResolver>()
         val resultInbox = ClientResultInbox()
+        val resultObservers = koin.get<ClientResultObservers>()
         val sessionLifecycle = ClientSessionLifecycleOwner(
             clearHistoryQueries = historyQueries::clear,
             clearHistoryArchiveStatus = historyArchiveStatus::clear,
@@ -371,9 +373,14 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.resultNames.registerClientReceiver(json) { connection, key, payload ->
             resultInbox.receiveNames(connection, key, payload)
         }
-        MahjongChannels.roundResultIdentity.registerClientReceiver { connection, key -> resultInbox.receiveRoundIdentity(connection, key) }
+        MahjongChannels.roundResultIdentity.registerClientReceiver { connection, key ->
+            resultObservers.roundIdentityReceived(connection, key)
+            resultInbox.receiveRoundIdentity(connection, key)
+        }
         MahjongChannels.roundResult.registerConnectionReceiver(json) { connection, payload ->
-            val key = resultInbox.receiveRoundBody(connection) ?: return@registerConnectionReceiver
+            val key = resultInbox.receiveRoundBody(connection)
+            resultObservers.roundBodyReceived(connection, key, payload)
+            if (key == null) return@registerConnectionReceiver
             val player = Minecraft.getInstance().player ?: return@registerConnectionReceiver
             val message = buildRoundResultChatMessage(
                 result = payload,
@@ -383,6 +390,7 @@ class MahjongCraftClientBootstrap(
                 playerDisplayName = resultPlayerNames(playerNames, resultInbox, parseCanonicalUuid(payload.gameId), key.match),
             )
             player.sendSystemMessage(message)
+            resultObservers.roundLineShown(connection, key)
         }
         MahjongChannels.matchResult.registerClientReceiver(json) { connection, key, payload ->
             if (!resultInbox.receiveMatch(connection, key)) return@registerClientReceiver

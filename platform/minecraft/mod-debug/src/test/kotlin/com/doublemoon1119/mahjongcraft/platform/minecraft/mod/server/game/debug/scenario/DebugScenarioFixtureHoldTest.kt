@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -35,14 +36,41 @@ class DebugScenarioFixtureHoldTest {
         val hold = DebugScenarioFixtureHold()
         hold.close()
         assertTrue(hold.isClosed)
-        assertFalse(hold.tryReserve())
+        assertFalse(hold.tryReserve(Uuid.random()))
+    }
+
+    /** 預留成功時記下要換上的場次，失敗之後仍讀得到；沒有預留成功時為 null。 */
+    @Test
+    fun `a reservation records the match it reserves`() {
+        val closed = DebugScenarioFixtureHold().apply { close() }
+        assertFalse(closed.tryReserve(Uuid.random()))
+        assertNull(closed.reservedMatchId)
+
+        val matchId = Uuid.random()
+        val hold = DebugScenarioFixtureHold()
+        assertTrue(hold.tryReserve(matchId))
+        hold.fail()
+        assertEquals(matchId, hold.reservedMatchId)
+    }
+
+    /** 結束並讀預留：還沒預留時回傳 null，之後預留失敗；已預留時回傳那一場。 */
+    @Test
+    fun `closing reads the reservation at the cutoff`() {
+        val open = DebugScenarioFixtureHold()
+        assertNull(open.closeAndReservedMatchId())
+        assertFalse(open.tryReserve(Uuid.random()))
+
+        val matchId = Uuid.random()
+        val reserved = DebugScenarioFixtureHold()
+        assertTrue(reserved.tryReserve(matchId))
+        assertEquals(matchId, reserved.closeAndReservedMatchId())
     }
 
     /** 正常交接後持有到結束；結束放開，重複結束沒有作用。 */
     @Test
     fun `a handed-off hold keeps its lease until closed`() {
         val hold = DebugScenarioFixtureHold()
-        assertTrue(hold.tryReserve())
+        assertTrue(hold.tryReserve(Uuid.random()))
         hold.adopt(lease())
         hold.finishHandoff()
         assertEquals(1, leases)
@@ -57,7 +85,7 @@ class DebugScenarioFixtureHoldTest {
     @Test
     fun `a close after the reservation releases at the handoff`() {
         val hold = DebugScenarioFixtureHold()
-        assertTrue(hold.tryReserve())
+        assertTrue(hold.tryReserve(Uuid.random()))
         hold.close()
         assertTrue(hold.isClosed)
         hold.adopt(lease())
@@ -70,7 +98,7 @@ class DebugScenarioFixtureHoldTest {
     @Test
     fun `a close during the handoff keeps the lease until the handoff ends`() {
         val hold = DebugScenarioFixtureHold()
-        hold.tryReserve()
+        hold.tryReserve(Uuid.random())
         hold.adopt(lease())
         hold.close()
         assertEquals(1, leases)
@@ -82,12 +110,12 @@ class DebugScenarioFixtureHoldTest {
     @Test
     fun `a failed handoff releases whatever it holds`() {
         val reserved = DebugScenarioFixtureHold()
-        reserved.tryReserve()
+        reserved.tryReserve(Uuid.random())
         reserved.fail()
         assertTrue(reserved.isClosed)
 
         val held = DebugScenarioFixtureHold()
-        held.tryReserve()
+        held.tryReserve(Uuid.random())
         held.adopt(lease())
         held.fail()
         assertEquals(0, leases)
@@ -99,7 +127,7 @@ class DebugScenarioFixtureHoldTest {
     @Test
     fun `a throwing reservation hook releases the hold`() {
         val hold = DebugScenarioFixtureHold(afterReserve = { error("hook") })
-        assertEquals("hook", assertFailsWith<IllegalStateException> { hold.tryReserve() }.message)
+        assertEquals("hook", assertFailsWith<IllegalStateException> { hold.tryReserve(Uuid.random()) }.message)
         assertTrue(hold.isClosed)
         hold.close()
         val lease = lease()
@@ -111,7 +139,7 @@ class DebugScenarioFixtureHoldTest {
     fun `a second reservation and an adoption without reservation are caller errors`() {
         val hold = DebugScenarioFixtureHold()
         assertFailsWith<IllegalStateException> { hold.adopt(lease()) }
-        hold.tryReserve()
-        assertFailsWith<IllegalStateException> { hold.tryReserve() }
+        hold.tryReserve(Uuid.random())
+        assertFailsWith<IllegalStateException> { hold.tryReserve(Uuid.random()) }
     }
 }

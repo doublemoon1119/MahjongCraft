@@ -34,11 +34,25 @@ class WinPresentationProbes : WinPresentationProbe {
 
     override fun winPresentationSettled(tableId: Uuid, settlement: WinPresentationSettlement) = probes.forEach { it.winPresentationSettled(tableId, settlement) }
 
-    override fun suppressesExhaustiveDrawCapture(tableId: Uuid): Boolean = probes.any { it.suppressesExhaustiveDrawCapture(tableId) }
+    override fun exhaustiveDrawScheduled(publication: ExhaustiveDrawPublication) = probes.forEach { it.exhaustiveDrawScheduled(publication) }
 
-    override fun beforeExhaustiveDrawPreparation(tableId: Uuid) = probes.forEach { it.beforeExhaustiveDrawPreparation(tableId) }
+    override fun suppressesExhaustiveDrawCapture(publication: ExhaustiveDrawPublication): Boolean = probes.any {
+        it.suppressesExhaustiveDrawCapture(publication)
+    }
 
-    override fun exhaustiveDrawSettled(tableId: Uuid, captured: Boolean, prepared: Boolean, staged: Boolean) = probes.forEach {
-        it.exhaustiveDrawSettled(tableId, captured, prepared, staged)
+    override fun exhaustiveDrawStarted(publication: ExhaustiveDrawPublication) = probes.forEach { it.exhaustiveDrawStarted(publication) }
+
+    override fun beforeExhaustiveDrawPreparation(publication: ExhaustiveDrawPublication) = probes.forEach {
+        it.beforeExhaustiveDrawPreparation(publication)
+    }
+
+    override fun exhaustiveDrawBodyEnded(publication: ExhaustiveDrawPublication) = probes.forEach { it.exhaustiveDrawBodyEnded(publication) }
+
+    override fun exhaustiveDrawFinished(publication: ExhaustiveDrawPublication, outcome: ExhaustiveDrawOutcome) = probes.forEach {
+        it.exhaustiveDrawFinished(publication, outcome)
+    }
+
+    override fun exhaustiveDrawPublicationFailed(tableId: Uuid, failure: Throwable) = probes.forEach {
+        it.exhaustiveDrawPublicationFailed(tableId, failure)
     }
 }

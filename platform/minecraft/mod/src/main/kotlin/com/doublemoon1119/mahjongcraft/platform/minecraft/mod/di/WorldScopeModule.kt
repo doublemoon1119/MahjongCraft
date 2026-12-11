@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
@@ -93,6 +94,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ConfiguredMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import org.koin.core.module.Module
@@ -157,6 +159,7 @@ val worldScopeModule: Module = module {
         scoped<ExhaustiveDrawSettlementPresentationService>()
         scoped<GameDecisionAuthorityResolver>()
         scoped<GameDecisionAvailabilityService>()
+        scoped<DecisionTimerHolds>() bind DecisionTimerHold::class
         scoped<GameDecisionTimeoutService>()
         scoped<GameDecisionTimerManager>() bind DecisionTimerSampleSource::class
         scoped<HandSortPreferenceStore>()
