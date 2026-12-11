@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
+import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletionKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
@@ -103,6 +105,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseC
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.EndContinuationPresentationWaitUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ForceEndRoundUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ForcedRoundEndResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ResolvePostReactionRoundOutcomeUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
@@ -142,6 +146,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
@@ -7407,6 +7412,107 @@ class GameFlowCoordinatorTest {
         fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
     }
 
+    /**
+     * 強制結束本局的接續：
+     *
+     * - 結算呈現在交易鎖釋放之後、預備釋放之前排入一次，同時搶先的恢復流程不接續。
+     * - 在待開局末選擇、選擇開著與待換局時各重新載入一次，恢復照常接續；選擇確認後換局，下一局的本場數是寫出的 0。
+     * - 本局結算與本局完成的事件各一次，都是特殊結果、強制結束本局的結果 ID。
+     */
+    @Test
+    fun `a forced round end continues through the round end decision across reloads`() = runTest {
+        val busyGate = RoundConclusionReservationBusyGate()
+        val resolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.ROUND_END))) }
+        val fixtures = Fixtures(busyGate = busyGate, ruleDecisionResolvers = resolvers)
+        busyGate.publisher = fixtures.presentationPublisher
+        val playerId = Uuid.random()
+        val table = kyuushuTable(playerId).let { it.copy(comboCount = 2, players = it.players.map { player -> player.copy(score = 25_000) }) }
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), matchSeed = testMatchSeed(0)))
+        val observation = observeQueueing(fixtures, busyGate, "publishExhaustiveDrawSettlement")
+        val read = assertNotNull(fixtures.gameRepo.getGame(gameId))
+
+        assertEquals(
+            expected = ForcedRoundEndResult.Ended,
+            actual = fixtures.forceEndRoundUseCase(resolvers, busyGate)(read, fixtures.gameRepo.loadGeneration(), mapOf("combo" to ForcedRoundEndValue.WholeNumber(0))),
+        )
+
+        assertQueuedOnceUnderReservation(fixtures, observation)
+        assertIs<PendingGameTransition.BeginRoundEndDecision>(fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        fixtures.gameRepo.reload()
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+        val waiting = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        val window = assertNotNull(waiting.pendingRuleDecision)
+        assertEquals(RuleDecisionTiming.ROUND_END, window.timing)
+        assertEquals(PendingGameTransition.AdvanceRound, waiting.pendingTransition)
+        fixtures.gameRepo.reload()
+        assertIs<Outcome.Success<Unit>>(
+            value = fixtures.coordinator.dispatch(gameId, playerId, GameCommand.SubmitRuleDecision(window.id, RuleDecisionSubmission.Confirmed)).outcome,
+        )
+        assertEquals(PendingGameTransition.AdvanceRound, fixtures.gameRepo.getGame(gameId)?.pendingTransition)
+        fixtures.gameRepo.reload()
+        assertTrue(fixtures.coordinator.resumePendingGameTransition(gameId))
+
+        val next = assertNotNull(fixtures.gameRepo.getGame(gameId)).tableState
+        assertEquals(table.roundSerial + 1, next.roundSerial)
+        assertEquals(table.players[1].id, next.dealerPlayerId)
+        assertEquals(0, next.comboCount)
+        assertEquals(1, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+        assertEquals(listOf(RoundConclusion.ForcedEnd.OUTCOME_ID), fixtures.settledEvents().map { it.outcomeId })
+        fixtures.assertSingleSettlement(RoundSettlementKind.SPECIAL)
+        val completed = fixtures.gameRepo.committedFacts.flatMap(GameEventProjector(fixtures.moduleRegistry)::project).filterIsInstance<RoundCompletedEvent>().single()
+        assertEquals(RoundCompletionKind.SPECIAL, completed.classification)
+        assertEquals(RoundConclusion.ForcedEnd.OUTCOME_ID, completed.outcomeId)
+    }
+
+    /** 摸牌時牌山已摸完、記下待處理的牌山摸完之後才下的強制結束被拒絕；牌山摸完照常以一般流局結算一次。 */
+    @Test
+    fun `a recorded wall exhaustion wins over a later forced round end`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
+        val forceEnd = fixtures.forceEndRoundUseCase()
+        val results = mutableListOf<ForcedRoundEndResult>()
+        var attempted = false
+        val seen = mutableListOf<PendingGameTransition?>()
+        fixtures.gameRepo.beforeWrite = {
+            val current = fixtures.gameRepo.peekGame(gameId)
+            seen += current?.pendingTransition
+            if (!attempted && current?.pendingTransition is PendingGameTransition.ResolveExhaustedWall) {
+                attempted = true
+                results += forceEnd(current, fixtures.gameRepo.loadGeneration(), emptyMap())
+            }
+        }
+
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw).outcome }
+        fixtures.gameRepo.beforeWrite = null
+
+        assertIs<ForcedRoundEndResult.Rejected>(results.singleOrNull(), seen.toString())
+        assertEquals(1, fixtures.presentationPublisher.getExhaustiveDrawSettlementCount(gameId))
+        fixtures.assertSingleSettlement(RoundSettlementKind.DRAW)
+    }
+
+    /** AI 還在決定要打哪張牌時本局被強制結束：AI 的決定不套用，本局維持強制結束，也不中止這一場。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an ai decision captured before a forced round end does not apply`() = runTest {
+        val strategy = GatedStrategy()
+        val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to strategy))
+        fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
+        val step = async { fixtures.coordinator.advanceAutomatedPlayerStep(gameId) }
+        runCurrent()
+        val read = assertNotNull(fixtures.gameRepo.getGame(gameId))
+
+        assertEquals(ForcedRoundEndResult.Ended, fixtures.forceEndRoundUseCase()(read, fixtures.gameRepo.loadGeneration(), emptyMap()))
+        val ended = fixtures.gameRepo.getGame(gameId)
+        strategy.release.complete(Unit)
+
+        assertFalse(step.await())
+        assertEquals(1, strategy.calls)
+        assertEquals(ended, fixtures.gameRepo.getGame(gameId))
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.ForcedEnd), ended?.tableState?.turnPhase)
+        assertEquals(0, fixtures.abortCount)
+    }
+
     /** 牌山摸完的一般流局結算：流局呈現在交易鎖釋放之後、預備釋放之前排入一次，同時搶先的恢復流程不接續。 */
     @Test
     fun `an exhaustive draw settlement queues its presentation before releasing the reservation`() = runTest {
@@ -9753,6 +9859,26 @@ class GameFlowCoordinatorTest {
         assertNotNull(changed().tableState.pendingReaction)
         assertEquals(RoundPlayerActivity(), changed().roundActivity)
     }
+
+    /**
+     * 以受測環境的倉庫、規則與呈現建立強制結束本局的用例。
+     *
+     * @param resolvers 規則選擇的解析器，應與受測環境相同。
+     * @param busyGate 呈現忙碌查詢，應與受測環境給協調器的相同。
+     * @return 用例。
+     */
+    private fun Fixtures.forceEndRoundUseCase(
+        resolvers: RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply { freeze() },
+        busyGate: GamePresentationBusyGate = presentationBusyGate,
+    ): ForceEndRoundUseCase = ForceEndRoundUseCase(
+        gameRepository = gameRepo,
+        moduleRegistry = moduleRegistry,
+        resolverRegistry = resolvers,
+        presentationPublisher = presentationPublisher,
+        presentationBusyGate = busyGate,
+        drawPresentation = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
+        failurePolicy = ExtensionFailurePolicy.Default,
+    )
 
     /**
      * 建立輪到 AI 打牌的兩人桌。

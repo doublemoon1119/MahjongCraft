@@ -40,7 +40,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = revealedState,
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(tenpaiPlayer.id),
             revealedHands = listOf(RevealedHandSettlement(tenpaiPlayer.id, setOf(Tile.Numeric(Tile.Suit.Character, 1)))),
         )
@@ -61,7 +61,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state,
             module = module,
             aiPlayerIds = setOf(aiPlayer.id),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = emptySet(),
             revealedHands = emptyList(),
         )
@@ -80,7 +80,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = revealedState,
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.KyuushuKyuuhai,
+            reasonId = RiichiExhaustiveDrawReason.KyuushuKyuuhai.id,
             tenpaiPlayerIds = null,
             revealedHands = listOf(RevealedHandSettlement(declarer.id, emptySet())),
         )
@@ -101,7 +101,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
                 currentState = state,
                 module = module,
                 aiPlayerIds = emptySet(),
-                reason = RiichiExhaustiveDrawReason.SuufonRenda,
+                reasonId = RiichiExhaustiveDrawReason.SuufonRenda.id,
                 tenpaiPlayerIds = null,
                 revealedHands = emptyList(),
             )
@@ -135,7 +135,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state,
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.SuufonRenda,
+            reasonId = RiichiExhaustiveDrawReason.SuufonRenda.id,
             tenpaiPlayerIds = null,
             revealedHands = emptyList(),
         )
@@ -160,7 +160,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state.copy(publicTileEvidenceIds = setOf(firstTileId)),
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(player.id),
             revealedHands = listOf(RevealedHandSettlement(player.id, emptySet())),
         )
@@ -189,7 +189,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state.copy(publicTileEvidenceIds = player.hand.allTiles.map { it.id }.toSet()),
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(player.id),
             revealedHands = listOf(RevealedHandSettlement(player.id, emptySet())),
         )
@@ -219,7 +219,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state.copy(publicTileEvidenceIds = player.hand.allTiles.map { it.id }.toSet()),
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = emptySet(),
             revealedHands = emptyList(),
         )
@@ -240,7 +240,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state.copy(publicTileEvidenceIds = player.hand.standingTiles.map { it.id }.toSet()),
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(player.id),
             revealedHands = listOf(
                 element = RevealedHandSettlement(
@@ -276,7 +276,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state,
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(base.players.first().id),
             revealedHands = emptyList(),
         )
@@ -307,7 +307,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             currentState = state,
             module = module,
             aiPlayerIds = emptySet(),
-            reason = RiichiExhaustiveDrawReason.Normal,
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(finished.id),
             revealedHands = listOf(
                 element = RevealedHandSettlement(

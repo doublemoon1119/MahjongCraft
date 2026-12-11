@@ -394,7 +394,8 @@ class GameEventProjectorTest {
             roundCompletion = summary(RoundConclusion.ForcedEnd.OUTCOME_ID, RoundCompletionClassification.FORCED_END, before, beneficiaries = emptySet()),
         )
 
-        val settled = assertIs<RoundSettledEvent>(project(before, forced, HistoryFact.TilePresentationChanged(emptyMap())).single())
+        val effect = HistoryFact.RuleEffectResolved(reasonId = RoundConclusion.ForcedEnd.OUTCOME_ID, roundCompletion = forced.roundCompletion)
+        val settled = project(before, forced, effect).filterIsInstance<RoundSettledEvent>().single()
 
         assertEquals(RoundSettlementKind.SPECIAL, settled.kind)
         assertEquals(RoundConclusion.ForcedEnd.OUTCOME_ID, settled.outcomeId)
