@@ -45,6 +45,10 @@ gradlePlugin {
             id = "mahjongcraft.repository-verification"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.RepositoryVerificationPlugin"
         }
+        register("ciScripts") {
+            id = "mahjongcraft.ci-scripts"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftCiScriptsPlugin"
+        }
         register("publicApiAbi") {
             id = "mahjongcraft.public-api-abi"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.PublicApiAbiPlugin"

@@ -13,6 +13,7 @@ class AutotestReportMarkdownTest {
     fun `markdown lists the results, failed checks, screenshots, sounds and errors`() {
         val report = AutotestReport(
             target = "minecraft_v1.20.1_fabric",
+            runId = null,
             startedAt = "2026-11-24T10:00",
             durationMillis = 1_500,
             status = AutotestStatus.FAILED,
@@ -63,6 +64,7 @@ class AutotestReportMarkdownTest {
         )
         val report = AutotestReport(
             target = "minecraft_v1.21.1_neoforge",
+            runId = null,
             startedAt = "2026-12-02T10:00",
             durationMillis = 10,
             status = AutotestStatus.PASSED,

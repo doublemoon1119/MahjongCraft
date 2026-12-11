@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSoundRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
@@ -23,6 +24,7 @@ import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.client.tutorial.TutorialSteps
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
 import kotlin.time.TimeSource
@@ -31,7 +33,7 @@ import kotlin.time.TimeSource
  * 用戶端自動測試的執行者：遊戲到主選單後依序執行各步驟，寫出報告並關閉遊戲。
  *
  * - 報告寫在遊戲資料夾的 `autotest/<開始時間>/`，包含 `report.md`、`report.json` 與截圖。
- * - `autotest/latest.txt` 記錄最近一次的資料夾名稱。
+ * - `autotest/latest.txt` 記錄最近一次的資料夾名稱，只供人查看；總報告依這一輪的紀錄（[AutotestRunEvidence]）找報告。
  * - 只保留最近幾次的報告（[AutotestReportRetention]），更舊的在開始時刪掉。
  * - 遊戲在測試途中被關閉時，仍寫出報告，未完成的步驟記為中止。
  *
@@ -68,16 +70,21 @@ internal class AutotestClientRunner(
     /** 報告所在的資料夾。 */
     private lateinit var outputDirectory: Path
 
+    /** 這一輪的紀錄。啟動時沒有收到清單的路徑（例如從 IDE 執行）時為 null。 */
+    private val evidence = AutotestRunEvidence.open(target = target(), phase = PHASE, clock = Clock.systemUTC())
+
     /**
      * 掛上用戶端事件。
      *
      * - 遊戲第一次到主選單、而且啟動時的資源載入已經結束時，開始執行。
      * - 第一次啟動的無障礙設定引導會被略過。
      * - 開始計算世界繪製的幀數，見 [AutotestRenderFrames]。
+     * - 記下遊戲已啟動（[AutotestRunEvidence.launched]）。
      *
      * @param events 登記用戶端事件用的事件來源。
      */
     fun register(events: ClientEvents) {
+        evidence?.launched()
         AutotestRenderFrames.register(events)
         events.onClientTickEnd { client ->
             // Gradle 的自動測試啟動前已寫好選項，不會出現無障礙設定引導；不經過 Gradle 啟動時（例如從 IDE 執行）執行目錄
@@ -105,6 +112,7 @@ internal class AutotestClientRunner(
         outputDirectory = root.resolve(startedAt.format(AutotestReportRetention.FOLDER_FORMAT)).toAbsolutePath().normalize()
         Files.createDirectories(outputDirectory)
         Files.writeString(root.resolve("latest.txt"), outputDirectory.fileName.toString())
+        evidence?.running(outputDirectory)
         val keep = AutotestReportRetention.keepCount(System.getProperty(AutotestReportRetention.KEEP_PROPERTY))
         val pruned = AutotestReportRetention.prune(root, keep)
         if (pruned.isNotEmpty()) logger.info("Autotest kept the latest {} reports and removed {} older ones", keep, pruned.size)
@@ -200,7 +208,7 @@ internal class AutotestClientRunner(
     }
 
     /**
-     * 寫出報告，只寫一次。
+     * 寫出報告，只寫一次。兩個報告檔都寫好之後才記下這一段已完成（[AutotestRunEvidence.finished]）。
      *
      * @param aborted 是否因遊戲在測試途中關閉而寫出。
      */
@@ -215,15 +223,17 @@ internal class AutotestClientRunner(
             else -> AutotestStatus.PASSED
         }
         val report = AutotestReport(
-            target = System.getProperty(TARGET_PROPERTY) ?: "unknown",
+            target = target(),
+            runId = evidence?.runId,
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
             notes = emptyList(),
             steps = stepResults,
         )
-        Files.writeString(outputDirectory.resolve("report.json"), JSON.encodeToString(AutotestReport.serializer(), report))
-        Files.writeString(outputDirectory.resolve("report.md"), autotestReportMarkdown(report))
+        AutotestRunEvidence.writeAtomically(outputDirectory.resolve("report.json"), JSON.encodeToString(AutotestReport.serializer(), report))
+        AutotestRunEvidence.writeAtomically(outputDirectory.resolve("report.md"), autotestReportMarkdown(report))
+        evidence?.finished(outputDirectory)
     }
 
     private companion object {
@@ -232,6 +242,16 @@ internal class AutotestClientRunner(
 
         /** 開發執行以這個系統屬性傳入測試的目標。 */
         const val TARGET_PROPERTY = "mahjongcraft.autotest.target"
+
+        /** 這一段在一輪紀錄中的名稱。 */
+        const val PHASE = "client"
+
+        /**
+         * 測試的目標。
+         *
+         * @return 系統屬性 [TARGET_PROPERTY] 的值，沒有時為 `unknown`。
+         */
+        fun target(): String = System.getProperty(TARGET_PROPERTY) ?: "unknown"
 
         /** 截圖時的視野角度。 */
         const val FOV = 70

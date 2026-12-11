@@ -33,23 +33,25 @@ fun Project.registerAutotestClientTasks(clientTask: String) {
         description = "Writes the options the automated client test needs from startup."
         runDirectory.set(layout.projectDirectory.dir(clientRunDirectory()))
     }
+    // 準備會寫入共用的執行目錄，必須在開始任務確認上一輪沒有遊戲還在執行之後。
+    prepare.configure { dependsOn(":$AUTOTEST_START_TASK") }
     tasks.named(clientTask) { dependsOn(prepare) }
-    limitAutotestRun(clientTask)
+    limitAutotestRun(clientTask, startsRun = true)
     if (rootProject.findProject(exampleProjectPath(name)) != null) return
     val label = "$name client"
     val runDirectory = layout.projectDirectory.dir(clientRunDirectory())
-    val reportRoot = runDirectory.dir("autotest").asFile.absolutePath
+    val endRecord = AutotestRun.recordName(target = name, phase = "client")
     val logRoot = runDirectory.dir(RUN_LOG_FOLDER).asFile.absolutePath
     val client = tasks.register(AUTOTEST_CLIENT_TASK, AutotestTargetTask::class.java) {
         group = "verification"
         description = "Runs the automated client test: opens a world, goes through each step and writes a report."
         dependsOn(clientTask)
-        reportRoots.put(label, reportRoot)
+        endRecords.put(label, endRecord)
         diagnosticRoots.put(label, logRoot)
     }
     autotestTarget().configure {
         dependsOn(client)
-        reportRoots.put(label, reportRoot)
+        endRecords.put(label, endRecord)
         diagnosticRoots.put(label, logRoot)
     }
 }
@@ -80,24 +82,26 @@ fun Project.registerAutotestServerTasks(startTask: String, resumeTask: String) {
         this.runDirectory.set(runDirectory)
         this.port.set(port)
     }
+    // 準備會刪掉共用的測試世界，必須在開始任務確認上一輪沒有伺服器還在執行之後。
+    prepare.configure { dependsOn(":$AUTOTEST_START_TASK") }
     tasks.named(startTask) { dependsOn(prepare) }
     tasks.named(resumeTask) { mustRunAfter(startTask) }
-    limitAutotestRun(startTask)
-    limitAutotestRun(resumeTask)
+    limitAutotestRun(startTask, startsRun = true)
+    limitAutotestRun(resumeTask, startsRun = true)
     val label = "$name server"
-    val reportRoot = runDirectory.dir("autotest").asFile.absolutePath
+    val endRecord = AutotestRun.recordName(target = name, phase = "server-resume")
     val logRoot = runDirectory.dir(RUN_LOG_FOLDER).asFile.absolutePath
     val server = tasks.register(AUTOTEST_SERVER_TASK, AutotestTargetTask::class.java) {
         group = "verification"
         description = "Runs the automated server test: plays at tables, restarts the server and checks what was restored."
         dependsOn(startTask, resumeTask)
-        reportRoots.put(label, reportRoot)
+        endRecords.put(label, endRecord)
         diagnosticRoots.put(label, logRoot)
     }
     if (autotestSystemProperties().isEmpty()) return
     autotestTarget().configure {
         dependsOn(server)
-        reportRoots.put(label, reportRoot)
+        endRecords.put(label, endRecord)
         diagnosticRoots.put(label, logRoot)
     }
 }
@@ -126,7 +130,7 @@ fun Project.registerAutotestStartupFaultTasks(runTask: String) {
         dependsOn(prepare)
         timeout.set(STARTUP_FAULT_RUN_TIMEOUT)
     }
-    limitAutotestRun(runTask)
+    limitAutotestRun(runTask, startsRun = false)
     tasks.register(AUTOTEST_STARTUP_FAULT_TASK, AutotestStartupFaultCheckTask::class.java) {
         group = "verification"
         description = "Runs a server whose startup fails after the world opens and checks that the world was closed."
@@ -155,15 +159,18 @@ private fun Project.autotestServerPort(offset: Int): Int {
  * 讓一個遊戲執行任務排進自動測試。
  *
  * - 遵守同時執行數的限制，並在總任務開始之後才執行。
+ * - 屬於一輪自動測試的遊戲（[startsRun]）依賴開始任務 [AUTOTEST_START_TASK]，單獨執行這個任務時也會開始新的一輪、寫出清單。
+ *   伺服器第二段單獨執行時沒有同一輪第一段的紀錄，第二段不執行測試。
  * - 遊戲以非零代碼結束時不中斷建置：總報告記為沒有報告，其他目標照常執行。
  *
  * @param taskName 遊戲執行任務名稱。
+ * @param startsRun 遊戲是否屬於一輪自動測試、需要這一輪的清單。
  */
-private fun Project.limitAutotestRun(taskName: String) {
+private fun Project.limitAutotestRun(taskName: String, startsRun: Boolean) {
     val slots = autotestSlots()
     tasks.named(taskName) {
         usesService(slots)
-        mustRunAfter(":$AUTOTEST_START_TASK")
+        if (startsRun) dependsOn(":$AUTOTEST_START_TASK") else mustRunAfter(":$AUTOTEST_START_TASK")
         (this as? JavaExec)?.isIgnoreExitValue = true
     }
 }

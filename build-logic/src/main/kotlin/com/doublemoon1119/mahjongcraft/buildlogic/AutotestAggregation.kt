@@ -41,7 +41,9 @@ fun Project.registerAutotestAggregate() {
 }
 
 /**
- * 記下開始時間的根專案任務，沒有時建立。各個總任務共用同一個。
+ * 記下開始時間並開始新的一輪的根專案任務，沒有時建立。各個總任務與各個自動測試遊戲共用同一個。
+ *
+ * - Gradle 屬性 `mahjongcraftAutotestRunId` 指定這一輪的識別碼，沒有指定時在執行時產生。
  *
  * @return 任務。
  */
@@ -50,6 +52,8 @@ private fun Project.autotestStart(): TaskProvider<AutotestStartTask> = if (AUTOT
 } else {
     tasks.register(AUTOTEST_START_TASK, AutotestStartTask::class.java) {
         startFile.set(layout.buildDirectory.file("autotest/start.txt"))
+        manifestFile.set(layout.buildDirectory.file(AutotestRun.MANIFEST_PATH))
+        runId.set(providers.gradleProperty("mahjongcraftAutotestRunId"))
     }
 }
 
@@ -77,7 +81,8 @@ private fun Project.registerAutotestSummary(
         description = summary
         dependsOn(start, targets)
         startFile.set(start.flatMap { it.startFile })
-        reportRoots.putAll(provider { targets.flatMap { tasks -> tasks.flatMap { it.reportRoots.get().entries } }.associate { it.key to it.value } })
+        manifestFile.set(start.flatMap { it.manifestFile })
+        endRecords.putAll(provider { targets.flatMap { tasks -> tasks.flatMap { it.endRecords.get().entries } }.associate { it.key to it.value } })
         diagnosticRoots.putAll(
             provider { targets.flatMap { tasks -> tasks.flatMap { it.diagnosticRoots.get().entries } }.associate { it.key to it.value } },
         )

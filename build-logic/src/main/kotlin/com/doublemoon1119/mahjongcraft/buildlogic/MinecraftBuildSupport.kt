@@ -114,6 +114,7 @@ internal fun isAutotestEnabled(value: String?): Boolean {
  *
  * - `mahjongcraftAutotest` 的值原樣傳給 debug 模組，例如 `true` 執行全部步驟、`world,screens` 只執行列出的步驟。
  * - 另外傳入這個模組的名稱，例如 `minecraft_v1.20.1_fabric`，供報告記錄測試的目標。
+ * - 另外傳入這一輪清單的路徑（[AutotestRun.MANIFEST_PROPERTY]），遊戲在執行時從清單讀出這一輪的識別碼。
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
  * - 自動測試沒有開啟時（[isAutotestEnabled]）為空，開發執行與平常相同。
  *
@@ -142,7 +143,8 @@ private fun Project.autotestProperties(selection: String): Map<String, String> {
     val profile = providers.gradleProperty("mahjongcraftAutotestProfile").orNull?.let { value ->
         value.toBooleanStrictOrNull()?.toString() ?: throw GradleException("mahjongcraftAutotestProfile must be true or false: $value")
     }
-    return mapOf("mahjongcraft.autotest" to selection, "mahjongcraft.autotest.target" to name) +
+    val manifest = rootProject.layout.buildDirectory.file(AutotestRun.MANIFEST_PATH).get().asFile.absolutePath
+    return mapOf("mahjongcraft.autotest" to selection, "mahjongcraft.autotest.target" to name, AutotestRun.MANIFEST_PROPERTY to manifest) +
         listOfNotNull(keep?.let { "mahjongcraft.autotest.keep" to it.toString() }, profile?.let { "mahjongcraft.autotest.profile" to it })
 }
 
