@@ -18,13 +18,15 @@ import kotlin.time.TimeSource
  *
  * @property dispatcherDrain 全域主執行緒派送器的抽取。
  * @property queue 存檔的呈現佇列。
+ * @property timeSource 計算時限的時間來源。
  */
 class PresentationAwareDrain(
     private val dispatcherDrain: MainThreadDrain,
     private val queue: TablePresentationQueue<*>,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : MainThreadDrain {
     override fun drainUntil(isDone: () -> Boolean, timeout: Duration): Boolean {
-        val deadline = TimeSource.Monotonic.markNow() + timeout
+        val deadline = timeSource.markNow() + timeout
         var first = true
         while (true) {
             if (!first && !(-deadline.elapsedNow()).isPositive()) return isDone() && !queue.hasStopWork()

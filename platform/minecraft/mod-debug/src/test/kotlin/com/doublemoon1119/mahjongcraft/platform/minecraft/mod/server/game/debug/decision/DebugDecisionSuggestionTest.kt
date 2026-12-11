@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import net.minecraft.SharedConstants
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
@@ -27,12 +26,10 @@ import net.minecraft.world.phys.Vec3
 import sun.misc.Unsafe
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證 rule decision 的非同步補全在工作未開始就取消、執行中取消與查詢失敗時都會完成，回傳空的候選。 */
@@ -47,7 +44,7 @@ class DebugDecisionSuggestionTest {
 
         val suggestions = suggest(scope, BlockingMembership(CompletableDeferred()))
 
-        assertTrue(suggestions.get(5, TimeUnit.SECONDS).isEmpty)
+        assertTrue(suggestions.get().isEmpty)
     }
 
     /** 工作在等待查詢時被取消，補全以空的候選完成。 */
@@ -58,10 +55,10 @@ class DebugDecisionSuggestionTest {
         val membership = BlockingMembership(entered)
 
         val suggestions = suggest(scope, membership)
-        runBlocking { withTimeout(5.seconds) { entered.await() } }
+        runBlocking { entered.await() }
         scope.cancel()
 
-        assertTrue(suggestions.get(5, TimeUnit.SECONDS).isEmpty)
+        assertTrue(suggestions.get().isEmpty)
     }
 
     /** 查詢失敗時，補全以空的候選完成。 */
@@ -69,7 +66,7 @@ class DebugDecisionSuggestionTest {
     fun `a failing query completes the suggestions`() {
         val suggestions = suggest(TestScope(), FailingMembership)
 
-        assertTrue(suggestions.get(5, TimeUnit.SECONDS).isEmpty)
+        assertTrue(suggestions.get().isEmpty)
     }
 
     /**

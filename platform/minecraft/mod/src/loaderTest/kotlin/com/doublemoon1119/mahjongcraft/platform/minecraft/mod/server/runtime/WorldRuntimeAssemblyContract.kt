@@ -58,7 +58,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import net.minecraft.SharedConstants
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
@@ -101,8 +100,8 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -153,7 +152,7 @@ abstract class WorldRuntimeAssemblyContract {
     fun `every world definition builds through the real opening`() {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = allocate(DedicatedServer::class.java)
 
         loader.fire("onServerAboutToStart", server)
@@ -221,7 +220,7 @@ abstract class WorldRuntimeAssemblyContract {
     fun `the world scope stays open through the stop events and closes before the notification`() {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         loader.fire("onServerAboutToStart", server)
         val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
@@ -261,7 +260,7 @@ abstract class WorldRuntimeAssemblyContract {
         val koin = startProduction()
         val loader = CapturingServerEvents()
         val tool = StopStepDevelopmentTool()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool)).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         val serverThread = Thread.currentThread()
         put(server, MinecraftServer::class.java, "serverThread", serverThread)
@@ -295,8 +294,9 @@ abstract class WorldRuntimeAssemblyContract {
      */
     @Test
     fun `a stop whose application work never finishes aborts venue writes and keeps derived state`() {
-        val outcome = stopWithApplicationWork { work ->
-            work.scope.launch {
+        val timings = unlimitedStopTimings(applicationShutdown = EXPIRING_WAIT, applicationCancellationGrace = EXPIRING_WAIT)
+        val outcome = stopWithApplicationWork(timings) { work ->
+            work.job = work.scope.launch {
                 work.started.complete(Unit)
                 withContext(NonCancellable) { work.release.await() }
             }
@@ -312,8 +312,8 @@ abstract class WorldRuntimeAssemblyContract {
     @Test
     fun `a stop whose application work ends within the cancellation grace clears derived state`() {
         val cancelled = CompletableDeferred<Unit>()
-        val outcome = stopWithApplicationWork { work ->
-            work.scope.launch {
+        val outcome = stopWithApplicationWork(unlimitedStopTimings(applicationShutdown = EXPIRING_WAIT)) { work ->
+            work.job = work.scope.launch {
                 try {
                     work.started.complete(Unit)
                     awaitCancellation()
@@ -333,7 +333,7 @@ abstract class WorldRuntimeAssemblyContract {
     /** 應用作用域沒有工作時，正常停止：場地寫入排空，權威寫入結束，衍生狀態清除。 */
     @Test
     fun `a normal stop drains venue writes, retires authority and clears derived state`() {
-        val outcome = stopWithApplicationWork { work -> work.started.complete(Unit) }
+        val outcome = stopWithApplicationWork(UNLIMITED_STOP_TIMINGS) { work -> work.started.complete(Unit) }
 
         assertTrue(outcome.venueWritesDrained)
         assertTrue(outcome.authorityRetired)
@@ -346,7 +346,7 @@ abstract class WorldRuntimeAssemblyContract {
      */
     @Test
     fun `a stop whose publish permit outlives the revoke deadline keeps derived state`() {
-        val outcome = stopWithApplicationWork { work ->
+        val outcome = stopWithApplicationWork(unlimitedStopTimings(permitRevoke = EXPIRING_WAIT)) { work ->
             work.helper = thread(isDaemon = true, name = "held publish permit") {
                 work.store.withinPublishPermit {
                     work.started.complete(Unit)
@@ -361,16 +361,17 @@ abstract class WorldRuntimeAssemblyContract {
     }
 
     /**
-     * 以短時限停止一個綁定伺服器的存檔，在停止前於應用作用域啟動 [work]，並記下玩家場地歸屬是否保留。
+     * 以 [timings] 停止一個綁定伺服器的存檔，在停止前於應用作用域啟動 [work]，並記下玩家場地歸屬是否保留。
      *
-     * @param work 停止前啟動的工作，見 [StopWork]；停止前等它開始。
+     * @param timings 停止的時限；只有 [work] 擋住的那一段等待有上限，其他等待不限時。
+     * @param work 停止前啟動的工作，見 [StopWork]；停止前等它開始，停止之後才放行。
      * @return 停止結果。
      */
-    private fun stopWithApplicationWork(work: (StopWork) -> Unit): StopOutcome {
+    private fun stopWithApplicationWork(timings: WorldStopTimings, work: (StopWork) -> Unit): StopOutcome {
         val koin = startProduction()
         val loader = CapturingServerEvents()
         val tool = StopStepDevelopmentTool()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = SHORT_STOP_TIMINGS).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = timings).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         put(server, MinecraftServer::class.java, "serverThread", Thread.currentThread())
         loader.fire("onServerAboutToStart", server)
@@ -393,13 +394,13 @@ abstract class WorldRuntimeAssemblyContract {
         val work = StopWork(services.appScope, store, release, started)
         try {
             work(work)
-            runBlocking { withTimeout(5.seconds) { started.await() } }
+            runBlocking { started.await() }
             loader.fire("onServerStopped", server)
         } finally {
             release.complete(Unit)
-            work.helper?.join(5.seconds.inWholeMilliseconds)
+            work.helper?.join()
+            work.job?.let { job -> runBlocking { job.join() } }
         }
-        assertFalse(work.helper?.isAlive == true, "the helper thread ended after the release")
         return StopOutcome(
             venueWritesDrained = drainedAtStopped,
             authorityRetired = retiredAtStopped,
@@ -424,6 +425,9 @@ abstract class WorldRuntimeAssemblyContract {
     ) {
         /** 工作另外開的執行緒；停止後放行時等它結束。 */
         var helper: Thread? = null
+
+        /** 工作在應用作用域啟動的協程；停止後放行時等它結束。 */
+        var job: Job? = null
     }
 
     /**
@@ -447,7 +451,7 @@ abstract class WorldRuntimeAssemblyContract {
         val koin = startProduction()
         val loader = CapturingServerEvents()
         val tool = StopStepDevelopmentTool()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool)).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         loader.fire("onServerAboutToStart", server)
         val runtime = assertNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
@@ -471,7 +475,7 @@ abstract class WorldRuntimeAssemblyContract {
     fun `stopping plays queued presentation work on the server thread before closing the queue`() {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = schedulingServer(ConcurrentLinkedQueue())
         val serverThread = Thread.currentThread()
         put(server, MinecraftServer::class.java, "serverThread", serverThread)
@@ -540,7 +544,7 @@ abstract class WorldRuntimeAssemblyContract {
     fun `the about-to-start callback opens a world that receives events before started`() {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = allocate(DedicatedServer::class.java)
         val holder = koin.get<WorldRuntimeHolder>()
         assertNull(holder.findOwnedBy(server))
@@ -569,7 +573,7 @@ abstract class WorldRuntimeAssemblyContract {
     fun `the opened world registers its start, stop and connection handling`() {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = allocate(DedicatedServer::class.java)
 
         loader.fire("onServerAboutToStart", server)
@@ -592,7 +596,7 @@ abstract class WorldRuntimeAssemblyContract {
     fun `every opening registers the same handling`() {
         val koin = startProduction()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val holder = koin.get<WorldRuntimeHolder>()
         val firstServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", firstServer)
@@ -661,7 +665,7 @@ abstract class WorldRuntimeAssemblyContract {
         val holder = koin.get<WorldRuntimeHolder>()
         val loader = CapturingServerEvents()
         val tool = FailingDevelopmentTool()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool)).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(tool), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val staleServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", staleServer)
         val stale = assertNotNull(holder.findOwnedBy(staleServer))
@@ -712,7 +716,7 @@ abstract class WorldRuntimeAssemblyContract {
         val koin = startProduction()
         val holder = koin.get<WorldRuntimeHolder>()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val staleServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", staleServer)
         val stale = assertNotNull(holder.findOwnedBy(staleServer))
@@ -740,7 +744,7 @@ abstract class WorldRuntimeAssemblyContract {
                 }
             }
             try {
-                withTimeout(5.seconds) { held.await() }
+                held.await()
                 // 不經派送、就地登記並暫停在被持有的場地上；被拒絕時在中止的執行緒上就地記下當下的發布許可。
                 val queued = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
                     try {
@@ -762,7 +766,7 @@ abstract class WorldRuntimeAssemblyContract {
             } finally {
                 release.complete(Unit)
             }
-            withTimeout(5.seconds) { holding.join() }
+            holding.join()
         }
     }
 
@@ -774,7 +778,7 @@ abstract class WorldRuntimeAssemblyContract {
         val competitor = WorldRuntime(server = allocate(DedicatedServer::class.java), services = allocate(WorldEntryServices::class.java))
         val scopeIds = mutableListOf<String>()
         val lost = mutableListOf<WorldRuntime>()
-        val lifecycle = WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()) { runtime ->
+        val lifecycle = WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS) { runtime ->
             scopeIds += checkNotNull(runtime.resources.scopeId)
             lost += runtime
             holder.publish(competitor)
@@ -797,7 +801,7 @@ abstract class WorldRuntimeAssemblyContract {
         val koin = startProduction()
         val holder = koin.get<WorldRuntimeHolder>()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val server = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", server)
         val opened = assertNotNull(holder.findOwnedBy(server))
@@ -814,7 +818,7 @@ abstract class WorldRuntimeAssemblyContract {
         val koin = startProduction()
         val holder = koin.get<WorldRuntimeHolder>()
         val loader = CapturingServerEvents()
-        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList()).install(loader.events)
+        WorldRuntimeLifecycle(koin = koin, developmentTools = emptyList(), stopTimings = UNLIMITED_STOP_TIMINGS).install(loader.events)
         val firstServer = allocate(DedicatedServer::class.java)
         loader.fire("onServerAboutToStart", firstServer)
         val first = assertNotNull(holder.findOwnedBy(firstServer))
@@ -1162,17 +1166,37 @@ abstract class WorldRuntimeAssemblyContract {
 
     /** 只屬於每次開啟存檔的型別與測試用的停止時限。 */
     private companion object {
-        /** 縮短的停止時限：一般步驟那一組長於應用工作的等待加取消寬限。 */
-        val SHORT_STOP_TIMINGS = WorldStopTimings(
-            applicationShutdown = 100.milliseconds,
-            applicationCancellationGrace = 100.milliseconds,
-            ordinaryGroup = 3.seconds,
-            historyGroup = 2.seconds,
-            presentationGroup = 2.seconds,
-            finalStep = 2.seconds,
-            runnerCancellationGrace = 200.milliseconds,
-            venueDrain = 1.seconds,
-            permitRevoke = 500.milliseconds,
+        /**
+         * [WorldStopTimings] 的每一段等待都不限時的停止時限：機器多慢都不會讓預期完成的等待逾時。
+         * 停止流程另有不由 [WorldStopTimings] 決定上限的等待，例如牌譜寫入器的最後寫入；使用這組時限的測試不讓任何工作擋住它們。
+         */
+        val UNLIMITED_STOP_TIMINGS = unlimitedStopTimings()
+
+        /** 預期會逾時的等待使用的上限。擋住它的工作在停止之後才放行，所以逾時與機器速度無關，長度只影響測試時間。 */
+        val EXPIRING_WAIT: Duration = 100.milliseconds
+
+        /**
+         * 建立只有指定的等待有上限、其他等待都不限時的停止時限。
+         *
+         * @param applicationShutdown 等待應用作用域的工作自行結束的上限。
+         * @param applicationCancellationGrace 要求取消應用作用域的工作之後，再等它們結束的上限。
+         * @param permitRevoke 結束權威寫入時等待進行中發布許可的上限。
+         * @return 停止時限。
+         */
+        fun unlimitedStopTimings(
+            applicationShutdown: Duration = Duration.INFINITE,
+            applicationCancellationGrace: Duration = Duration.INFINITE,
+            permitRevoke: Duration = Duration.INFINITE,
+        ): WorldStopTimings = WorldStopTimings(
+            applicationShutdown = applicationShutdown,
+            applicationCancellationGrace = applicationCancellationGrace,
+            ordinaryGroup = Duration.INFINITE,
+            historyGroup = Duration.INFINITE,
+            presentationGroup = Duration.INFINITE,
+            finalStep = Duration.INFINITE,
+            runnerCancellationGrace = Duration.INFINITE,
+            venueDrain = Duration.INFINITE,
+            permitRevoke = permitRevoke,
         )
 
         /** 在根層必須無法解析的存檔服務，含介面別名。 */

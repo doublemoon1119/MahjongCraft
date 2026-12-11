@@ -39,7 +39,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.compo
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutorService
@@ -53,7 +52,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證橋接將背景提交交給主執行緒佇列，並隔離舊 session。 */
@@ -138,7 +136,7 @@ class CommittedFactsDispatcherTest {
                 received += "started"
                 callbackThread = Thread.currentThread()
                 observedContext = context
-                observedGame = runBlocking { withTimeout(5.seconds) { store.getGame(activeGame.id) } }
+                observedGame = runBlocking { store.getGame(activeGame.id) }
             },
         )
         subscriptions.roundSettled.register(RoundSettledListener { _, _ -> received += "settled" })
@@ -177,7 +175,7 @@ class CommittedFactsDispatcherTest {
                         )
                     },
                 ) { oldGame to Unit }
-            }.get(5, TimeUnit.SECONDS)
+            }.get()
             submit(executor) {
                 repository.updateGame(
                     gameId = oldGame.id,
@@ -193,7 +191,7 @@ class CommittedFactsDispatcherTest {
                         )
                     },
                 ) { oldGame.copy(tableState = oldGame.tableState.copy(comboCount = 1)) to Unit }
-            }.get(5, TimeUnit.SECONDS)
+            }.get()
             assertTrue(gateway.granted.isEmpty())
             dispatcher.stopSession()
             dispatcher.startSession(scheduler = scheduler, serverProvider = serverProvider, subscriptions = subscriptions)
@@ -233,7 +231,7 @@ class CommittedFactsDispatcherTest {
                         )
                     },
                 ) { changedGame to Unit }
-            }.get(5, TimeUnit.SECONDS)
+            }.get()
 
             assertEquals(1, scheduler.size())
             assertTrue(received.isEmpty())
@@ -315,7 +313,7 @@ class CommittedFactsDispatcherTest {
                         )
                     },
                 ) { excludedGame to Unit }
-            }.get(5, TimeUnit.SECONDS)
+            }.get()
             assertEquals(0, scheduler.size())
             scheduler.runAll()
             assertEquals(receivedBeforeExclusion, received)
@@ -331,7 +329,8 @@ class CommittedFactsDispatcherTest {
             assertTrue(reporter.schedulingFailures.isEmpty())
         } finally {
             dispatcher.stopSession()
-            executor.shutdownNow()
+            executor.shutdown()
+            executor.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
         }
     }
 

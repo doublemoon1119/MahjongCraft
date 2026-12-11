@@ -27,6 +27,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -36,8 +37,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlin.uuid.Uuid
 
 /** [ServerStopRunner] 的關服收尾等待測試。以單一執行緒模擬伺服器主執行緒。 */
@@ -50,8 +52,8 @@ class ServerStopRunnerTest {
     /** 模擬主執行緒的執行緒實例。 */
     private val mainThread: Thread = executor.submit<Thread> { Thread.currentThread() }.get()
 
-    /** 排給模擬主執行緒的工作佇列。 */
-    private val queue = MainThreadTaskQueue()
+    /** 排給模擬主執行緒的工作佇列。時間來源不會自己前進，等待不會逾時。 */
+    private val queue = MainThreadTaskQueue(TestTimeSource())
 
     /** 比照伺服器排程器：已在主執行緒時直接執行，否則排入佇列並請主執行緒處理。 */
     private val mainDispatcher = object : CoroutineDispatcher() {
@@ -63,18 +65,35 @@ class ServerStopRunnerTest {
         }
     }
 
-    /** 受測的關服收尾執行器。 */
+    /** 受測的關服收尾執行器。等待不會逾時。 */
     private val runner = ServerStopRunner(mainDispatcher = mainDispatcher, drain = queue)
 
-    /** 關閉模擬主執行緒。 */
+    /** [expiringDrain] 每次等待收到的時限，依呼叫順序。 */
+    private val budgets = CopyOnWriteArrayList<Duration>()
+
+    /**
+     * 每次等待都記下時限、只處理一輪已排入的工作，完成條件仍不成立就當作時限已到。用於步驟只會因取消而結束的情境：
+     * 不論等待多久結果都相同，所以直接讓時限到期。
+     */
+    private val expiringDrain = MainThreadDrain { isDone, timeout ->
+        budgets += timeout
+        queue.drain()
+        isDone()
+    }
+
+    /** 每次等待都立即到期的關服收尾執行器，取消寬限為 [GRACE]。 */
+    private val expiringRunner = ServerStopRunner(mainDispatcher = mainDispatcher, drain = expiringDrain, cancellationGrace = GRACE)
+
+    /** 等模擬主執行緒上的工作結束後關閉它。 */
     @AfterTest
     fun shutdownExecutor() {
-        executor.shutdownNow()
+        executor.shutdown()
+        executor.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
     }
 
     /**
      * 主執行緒上的同步持有同步鎖、在交付桌子移除時排隊等權威狀態的鎖時開始關服：收尾在主執行緒處理工作，
-     * 同步得以完成並釋放同步鎖，作用域關閉與清除同步狀態都在時限內完成。
+     * 同步得以完成並釋放同步鎖，作用域關閉與清除同步狀態都完成。等待不會逾時，所以結果只取決於收尾能否完成。
      */
     @Test
     fun `stop cleanup completes while a main-thread replication still holds its lock`() {
@@ -147,27 +166,27 @@ class ServerStopRunnerTest {
                 release.complete(Unit)
                 runner.run(
                     steps = listOf(
-                        StopStep("shutdown application scope") { sessionScope.shutdown(500.milliseconds) },
+                        StopStep("shutdown application scope") { check(sessionScope.shutdown(Duration.INFINITE)) },
                         StopStep("stop observer replication") { replicator.clearAll() },
                     ),
-                    timeout = 5.seconds,
                 )
             }
 
-            assertEquals(emptyList(), unfinished.get(5, TimeUnit.SECONDS))
+            assertEquals(emptyList(), unfinished.get())
         } finally {
             // 等背景工作完成解鎖及喚醒排程，再由測試收尾關閉模擬主執行緒。
             runBlocking { background.coroutineContext.job.cancelAndJoin() }
         }
     }
 
-    /** 收尾一直無法完成時在時限後放行，取消卡住的步驟，並回報它與之後未執行的步驟。 */
+    /** 收尾一直無法完成時在時限到期後放行，取消卡住的步驟並在取消寬限內等它收尾，回報它與之後未執行的步驟。 */
     @Test
     fun `stop cleanup gives up after the timeout`() {
         val log = mutableListOf<String>()
 
         val unfinished = executor.submit<List<String>> {
-            runner.run(
+            expiringRunner.run(
+                timeout = STEPS,
                 steps = listOf(
                     StopStep("first") { log += "first" },
                     StopStep("wait forever") {
@@ -179,12 +198,12 @@ class ServerStopRunnerTest {
                     },
                     StopStep("after") { log += "after" },
                 ),
-                timeout = 200.milliseconds,
             )
         }
 
-        assertEquals(listOf("wait forever", "after"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("wait forever", "after"), unfinished.get())
         assertEquals(listOf("first", "cancelled"), log)
+        assertEquals(listOf(STEPS, GRACE), budgets.toList())
     }
 
     /** 一般步驟逾時被取消後，最後的收尾步驟仍依序執行。 */
@@ -193,7 +212,9 @@ class ServerStopRunnerTest {
         val log = mutableListOf<String>()
 
         val unfinished = executor.submit<List<String>> {
-            runner.run(
+            expiringRunner.run(
+                timeout = STEPS,
+                finalTimeout = FINAL,
                 steps = listOf(
                     StopStep("wait forever") { awaitCancellation() },
                     StopStep("skipped") { log += "skipped" },
@@ -202,26 +223,27 @@ class ServerStopRunnerTest {
                     StopStep("release") { log += "release" },
                     StopStep("clear") { log += "clear" },
                 ),
-                timeout = 200.milliseconds,
             )
         }
 
-        assertEquals(listOf("wait forever", "skipped"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("wait forever", "skipped"), unfinished.get())
         assertEquals(listOf("release", "clear"), log)
+        assertEquals(listOf(STEPS, GRACE, FINAL, FINAL), budgets.toList())
     }
 
     /** 最後的收尾步驟有自己的時限，卡住時也會放行並回報。 */
     @Test
     fun `final steps give up after their own timeout`() {
         val unfinished = executor.submit<List<String>> {
-            runner.run(
+            expiringRunner.run(
                 steps = emptyList(),
                 finalSteps = listOf(StopStep("stuck final") { awaitCancellation() }),
-                finalTimeout = 200.milliseconds,
+                finalTimeout = FINAL,
             )
         }
 
-        assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("stuck final"), unfinished.get())
+        assertEquals(listOf(FINAL, GRACE), budgets.toList())
     }
 
     /** 一個最後收尾步驟卡住到逾時，之後的最後收尾步驟仍各自執行。 */
@@ -230,19 +252,20 @@ class ServerStopRunnerTest {
         val log = mutableListOf<String>()
 
         val unfinished = executor.submit<List<String>> {
-            runner.run(
+            expiringRunner.run(
                 steps = emptyList(),
                 finalSteps = listOf(
                     StopStep("stuck final") { awaitCancellation() },
                     StopStep("detach") { log += "detach" },
                     StopStep("clear") { log += "clear" },
                 ),
-                finalTimeout = 200.milliseconds,
+                finalTimeout = FINAL,
             )
         }
 
-        assertEquals(listOf("stuck final"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("stuck final"), unfinished.get())
         assertEquals(listOf("detach", "clear"), log)
+        assertEquals(listOf(FINAL, GRACE, FINAL, FINAL), budgets.toList())
     }
 
     /**
@@ -294,11 +317,10 @@ class ServerStopRunnerTest {
                     StopStep("cancelling itself") { throw CancellationException("step cancelled itself") },
                     StopStep("last") { log += "last" },
                 ),
-                timeout = 5.seconds,
             )
         }
 
-        assertEquals(listOf("failing", "cancelling itself"), unfinished.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf("failing", "cancelling itself"), unfinished.get())
         assertEquals(listOf("first", "last"), log)
     }
 
@@ -314,5 +336,17 @@ class ServerStopRunnerTest {
         override val main: CoroutineDispatcher = main
         override val aiDecision: CoroutineDispatcher = Dispatchers.Default
         override val aiDecisionParallelism: Int = 1
+    }
+
+    /** 測試使用的時限。三者不同，才能從記下的時限分辨是哪一段等待。 */
+    private companion object {
+        /** 一般步驟的時限。 */
+        val STEPS = 3.seconds
+
+        /** 每一個最後步驟的時限。 */
+        val FINAL = 5.seconds
+
+        /** 取消之後等待收尾的寬限。 */
+        val GRACE = 7.seconds
     }
 }

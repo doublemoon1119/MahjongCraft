@@ -24,7 +24,6 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
-import java.util.concurrent.TimeUnit
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -260,10 +259,10 @@ class WorldReplyGateTest {
         // 查詢失敗是預期的；吞掉例外，不讓它變成未處理的協程例外。
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
         val completed = scope.suggestAsync(SuggestionsBuilder("", 0)) { SuggestionsBuilder("", 0).suggest("a").build() }
-        assertEquals(listOf("a"), completed.get(5, TimeUnit.SECONDS).list.map(Suggestion::getText))
+        assertEquals(listOf("a"), completed.get().list.map(Suggestion::getText))
 
         val failing = scope.suggestAsync(SuggestionsBuilder("", 0)) { error("query failed") }
-        assertTrue(failing.get(5, TimeUnit.SECONDS).isEmpty)
+        assertTrue(failing.get().isEmpty)
 
         val blocked = CompletableDeferred<Unit>()
         val cancelled = CoroutineScope(SupervisorJob() + Dispatchers.Default).apply { cancel() }
@@ -271,7 +270,7 @@ class WorldReplyGateTest {
             blocked.await()
             SuggestionsBuilder("", 0).suggest("late").build()
         }
-        assertTrue(neverStarted.get(5, TimeUnit.SECONDS).isEmpty)
+        assertTrue(neverStarted.get().isEmpty)
         scope.cancel()
     }
 

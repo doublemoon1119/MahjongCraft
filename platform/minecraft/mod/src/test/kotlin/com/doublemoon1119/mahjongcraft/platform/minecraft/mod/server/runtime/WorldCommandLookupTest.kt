@@ -25,7 +25,6 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -183,7 +182,7 @@ class WorldCommandLookupTest {
             pending.complete(SuggestionsBuilder("", 0).suggest("late").build())
 
             val expected = if (name == "unchanged") listOf("late") else emptyList()
-            assertEquals(expected, result.get(5, TimeUnit.SECONDS).list.map { it.text }, name)
+            assertEquals(expected, result.get().list.map { it.text }, name)
         }
     }
 
