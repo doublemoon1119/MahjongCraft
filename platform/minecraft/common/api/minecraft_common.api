@@ -2167,6 +2167,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 	public final fun beginMatch (Lkotlin/uuid/Uuid;)Z
 	public final fun extendContinuingWinPresentationUntil (J)V
 	public final fun extendPresentationUntil (J)V
+	public final fun getBusyObserver ()Lkotlin/jvm/functions/Function0;
 	public final fun getContinuingWinPresentationBusyUntilGameTime ()J
 	public final fun getPresentationBusyUntilGameTime ()J
 	public final fun getPresentedMatchId ()Lkotlin/uuid/Uuid;
@@ -2174,6 +2175,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 	public final fun isPresenting (J)Z
 	public final fun isPresentingContinuingWin (J)Z
 	public final fun restore (Lkotlin/uuid/Uuid;JJLkotlin/uuid/Uuid;)V
+	public final fun setBusyObserver (Lkotlin/jvm/functions/Function0;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/MahjongTableFacing : java/lang/Enum {
