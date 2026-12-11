@@ -607,12 +607,13 @@ internal class SqliteHistoryDatabase private constructor(
      * 查詢至多一百個生成場次的封存及清理證據，不反序列化 Replay。
      *
      * @param matchIds 此批工作建立的場次 ID。
-     * @return 仍存在的 Replay 存放位元組數（壓縮後）、已清理 ID 及目前磁碟大小。
+     * @return 仍存在的 Replay 存放位元組數（壓縮後）、已清理 ID、資料庫記下不會封存的 ID 及目前磁碟大小。
      */
     fun readGenerationReceipt(matchIds: Set<String>): HistoryGenerationReceipt {
         require(matchIds.size <= 100) { "History generation receipt is limited to 100 matches" }
         val sizes = mutableMapOf<String, Long>()
         val pruned = mutableSetOf<String>()
+        val unarchivable = mutableSetOf<String>()
         if (matchIds.isNotEmpty()) {
             leasedTransaction {
                 val placeholders = matchIds.joinToString(",") { "?" }
@@ -623,9 +624,15 @@ internal class SqliteHistoryDatabase private constructor(
                 TransactionManager.current().exec("SELECT match_id FROM history_tombstone WHERE match_id IN ($placeholders)", arguments) { rows ->
                     while (rows.next()) pruned += rows.getString(1)
                 }
+                val failed = "SELECT match_id FROM history_gap WHERE match_id IN ($placeholders) " +
+                    "UNION SELECT match_id FROM history_recording_stop WHERE match_id IN ($placeholders) " +
+                    "UNION SELECT match_id FROM history_terminal WHERE completed = 0 AND match_id IN ($placeholders)"
+                TransactionManager.current().exec(failed, arguments + arguments + arguments) { rows ->
+                    while (rows.next()) unarchivable += rows.getString(1)
+                }
             }
         }
-        return HistoryGenerationReceipt(sizes, pruned, measureDiskUsage())
+        return HistoryGenerationReceipt(sizes, pruned, unarchivable, measureDiskUsage())
     }
 
     /**

@@ -273,12 +273,7 @@ internal class HistoryArchiveService(
                 check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) {
                     "History event sequence is incomplete"
                 }
-                val replay = CompactReplayCodec.encodeCompact(
-                    events = events,
-                    mapper = mapper,
-                    registries = registries,
-                    presentationNotes = presentationNotes,
-                )
+                val replay = encodeReplay(events)
                 CompactReplayCodec.decodeCompact(replay)
                 val archive = buildArchive(events, replay)
                 if (database.archive(archive)) {
@@ -311,6 +306,19 @@ internal class HistoryArchiveService(
         ) { "History event payload does not match its SQLite envelope" }
         return mapper.decodePendingEvent(dto)
     }
+
+    /**
+     * 把一場完整的事件編碼成封存用的 Replay 文件。
+     *
+     * @param events 同一場對局依序號排列的完整事件。
+     * @return 封存時寫入的 Replay 文件。
+     */
+    fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject = CompactReplayCodec.encodeCompact(
+        events = events,
+        mapper = mapper,
+        registries = registries,
+        presentationNotes = presentationNotes,
+    )
 
     /**
      * 從開局、換局、終局事實建立可查閱摘要，不猜測不存在的維度位置。
