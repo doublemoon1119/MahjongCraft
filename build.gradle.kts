@@ -5,6 +5,8 @@ plugins {
     base
     alias(libs.plugins.mahjongcraft.target.management)
     alias(libs.plugins.mahjongcraft.repository.verification)
+    // ktlint and detekt for the CI Kotlin scripts under .github/scripts.
+    alias(libs.plugins.mahjongcraft.ci.scripts)
     // Declared once here so every module loads the same classes of these plugins. Loom modules that apply
     // different plugin sets would otherwise load Loom in separate class loaders, and Loom fails when it
     // reaches another project's extension, for example while an IDE sync creates genSources tasks.

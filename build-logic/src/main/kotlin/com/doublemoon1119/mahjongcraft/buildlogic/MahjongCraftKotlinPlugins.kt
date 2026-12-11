@@ -91,17 +91,17 @@ private fun Project.configureDetekt() {
 }
 
 /** 共用 detekt 設定檔相對於 root project 的路徑。 */
-private const val DETEKT_CONFIG_PATH: String = "config/detekt/detekt.yml"
+internal const val DETEKT_CONFIG_PATH: String = "config/detekt/detekt.yml"
 
 /** included build 提供的開發工具規則。只加入 detekt 外掛 classpath，不進入正式模組依賴。 */
-private const val DETEKT_RULES_COORDINATES: String =
+internal const val DETEKT_RULES_COORDINATES: String =
     "com.doublemoon1119.mahjongcraft.buildlogic:mahjongcraft-detekt-rules:0.0.0-dev"
 
 /** 彙整帶型別解析 detekt 任務、供手動執行的任務名稱。 */
-private const val DETEKT_ALL_TASK_NAME: String = "detektAll"
+internal const val DETEKT_ALL_TASK_NAME: String = "detektAll"
 
 /** detekt 外掛建立、不做型別解析的整體任務名稱。 */
-private const val PLAIN_DETEKT_TASK_NAME: String = "detekt"
+internal const val PLAIN_DETEKT_TASK_NAME: String = "detekt"
 
 /** detekt 外掛為各 source set 建立、不做型別解析的任務名稱後綴。 */
 private const val SOURCE_SET_DETEKT_TASK_SUFFIX: String = "SourceSet"

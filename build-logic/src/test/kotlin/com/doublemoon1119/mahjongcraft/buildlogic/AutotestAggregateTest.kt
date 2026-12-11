@@ -107,6 +107,47 @@ class AutotestAggregateTest {
         assertTrue(result.output.contains("Automated tests did not pass: minecraft_test_fabric client missing"), result.output)
     }
 
+    /** 指定的識別碼成為這一輪的識別碼，總報告與 `summary.json` 都記下它。 */
+    @Test
+    fun `the given run id names the run`() = withFixture(withLoader = true) { root ->
+        runner(root, "autotestServer", "-PfakeServerStatus=passed", "-PmahjongcraftAutotestRunId=ci-7").build()
+
+        assertTrue(summary(root).contains("- Run: ci-7"), summary(root))
+        assertTrue(summaryFile(root).resolveSibling("summary.json").readText().contains("\"runId\":\"ci-7\""))
+    }
+
+    /** 上一輪留下的報告與紀錄不算這一輪：再執行一次而遊戲沒有寫出報告時，總任務記為沒有報告。 */
+    @Test
+    fun `a report left by the previous run does not count`() = withFixture(withLoader = true) { root ->
+        runner(root, "autotestServer", "-PfakeServerStatus=passed").build()
+
+        val result = runner(root, "autotestServer").buildAndFail()
+
+        assertTrue(result.output.contains("Automated tests did not pass: minecraft_test_fabric server missing"), result.output)
+    }
+
+    /** 設定快取命中時仍開始新的一輪：第二次執行重用快取，但識別碼不同，總報告也找得到報告。 */
+    @Test
+    fun `a configuration cache hit still starts a fresh run`() = withFixture(withLoader = true) { root ->
+        val first = runner(root, "autotestServer", "-PfakeServerStatus=passed", "--configuration-cache").build()
+        val second = runner(root, "autotestServer", "-PfakeServerStatus=passed", "--configuration-cache").build()
+
+        assertTrue(second.output.contains("Reusing configuration cache"), second.output)
+        val runIds = listOf(first, second).map { result -> Regex("""Automated test run (\S+)""").find(result.output)?.groupValues?.get(1) }
+        assertTrue(runIds.all { it != null } && runIds[0] != runIds[1], runIds.toString())
+        val summaries = root.resolve("build/reports/autotest-server").walkTopDown().filter { it.name == "summary.json" }.map(File::readText).toList()
+        assertTrue(summaries.any { it.contains("\"runId\":\"${runIds[1]}\"") && it.contains("\"complete\":true") }, summaries.toString())
+    }
+
+    /** 單獨執行遊戲任務時也開始新的一輪，寫出清單。 */
+    @Test
+    fun `a game task run alone starts a run`() = withFixture(withLoader = true) { root ->
+        val result = runner(root, ":minecraft_test_fabric:runClient", "-PmahjongcraftAutotest=true").build()
+
+        assertTrue(result.ran(":autotestStart"), result.output)
+        assertTrue(root.resolve("build/autotest/run/manifest.json").isFile)
+    }
+
     /** `autotest` 執行用戶端與伺服器，並彙整兩者的報告。 */
     @Test
     fun `full aggregate still runs and summarizes both sides`() = withFixture(withLoader = true) { root ->
@@ -150,9 +191,10 @@ class AutotestAggregateTest {
     /**
      * 建立 fixture。載入器模組以假的遊戲執行任務代替真正的遊戲，依 Gradle 屬性寫出報告：
      *
-     * - `fakeServerStatus`：`runAutotestServerStart` 寫出這個結果的伺服器報告，沒有指定時不寫報告。
+     * - 假的遊戲讀這一輪的清單，報告與紀錄都帶這一輪的識別碼。
+     * - `fakeServerStatus`：`runAutotestServerStart` 寫出這個結果的伺服器報告與第二段的紀錄，沒有指定時都不寫。
      * - 這兩個任務都在執行目錄的 `logs` 寫一份紀錄檔。
-     * - `fakeClientStatus`：`runClient` 寫出這個結果的用戶端報告，沒有指定時不寫報告。
+     * - `fakeClientStatus`：`runClient` 寫出這個結果的用戶端報告與紀錄，沒有指定時都不寫。
      *
      * @param root fixture 根目錄。
      * @param withLoader 是否加入有用戶端與伺服器自動測試的載入器模組。
@@ -199,7 +241,8 @@ class AutotestAggregateTest {
                 id("mahjongcraft.minecraft-loader")
             }
 
-            def fakeRun = { String name, String side, String statusProperty ->
+            def manifest = rootProject.layout.buildDirectory.file("autotest/run/manifest.json").get().asFile
+            def fakeRun = { String name, String side, String statusProperty, String phase ->
                 def status = providers.gradleProperty(statusProperty).orNull
                 def reports = layout.projectDirectory.dir("run/autotest-" + side + "/autotest").asFile
                 def logs = layout.projectDirectory.dir("run/autotest-" + side + "/logs").asFile
@@ -208,16 +251,29 @@ class AutotestAggregateTest {
                         logs.mkdirs()
                         new File(logs, "latest.log").text = "started"
                         if (status != null) {
+                            def runId = new groovy.json.JsonSlurper().parse(manifest).runId
                             def folder = new File(reports, "$REPORT_FOLDER")
                             folder.mkdirs()
-                            new File(reports, "latest.txt").text = "$REPORT_FOLDER"
-                            new File(folder, "report.json").text = '{"status": "' + status + '", "notes": [], "steps": []}'
+                            new File(folder, "report.json").text = groovy.json.JsonOutput.toJson(
+                                [target: "minecraft_test_fabric", runId: runId, status: status, notes: [], steps: []]
+                            )
+                            new File(folder, "report.md").text = "# Report"
+                            def record = new File(manifest.parentFile, "phases/minecraft_test_fabric-" + phase + ".json")
+                            record.parentFile.mkdirs()
+                            record.text = groovy.json.JsonOutput.toJson([
+                                // 這個 PID 屬於啟動時間不同的行程，下一輪不會當成還在執行的遊戲。
+                                runId: runId, target: "minecraft_test_fabric", phase: phase, pid: ProcessHandle.current().pid(),
+                                processStart: "2000-01-01T00:00:00Z",
+                                runDirectory: logs.parentFile.absolutePath, state: "finished", reportFolder: folder.absolutePath,
+                                updatedAt: "2099-01-01T00:00:00Z",
+                            ])
                         }
                     }
                 }
             }
-            fakeRun("runClient", "client", "fakeClientStatus")
-            fakeRun("runAutotestServerStart", "server", "fakeServerStatus")
+            fakeRun("runClient", "client", "fakeClientStatus", "client")
+            // 伺服器測試以第二段的紀錄結束；假的第一段直接寫出第二段的紀錄。
+            fakeRun("runAutotestServerStart", "server", "fakeServerStatus", "server-resume")
             tasks.register("runAutotestServerResume")
             tasks.register("runServer")
 

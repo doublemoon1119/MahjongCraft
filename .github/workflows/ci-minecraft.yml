@@ -53,6 +53,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    env:
+      # Names this job's automated test run; the summary, the phase records and the collector all carry it.
+      AUTOTEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-target
@@ -74,16 +77,28 @@ jobs:
       # match, starts it again on the same world and finishes the matches.
       # The test writes eula=true into its own run directory on the runner: running this workflow accepts the
       # Minecraft EULA (https://aka.ms/MinecraftEULA) on behalf of the owner of the repository it runs in.
+      # The supervisor stops a run that reaches 30 minutes after dumping every JVM's threads; the step limit leaves
+      # time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every JVM on it
+      # counts as part of the run, including the Gradle daemon the wrapper connects to.
       - name: Automated server test
         id: server-autotest
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: >-
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 30 --jvm-scope all --evidence build/autotest/supervisor
+          --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
           ./gradlew autotestServer --stacktrace
+          "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
           "-PmahjongcraftTarget=${{ matrix.target }}"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
           "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+      # Writes outcome.md for every run, and incomplete.md with the phase records, report folders, game logs and
+      # thread dumps when the run did not end with a complete summary.
+      - name: Collect automated server test evidence
+        id: server-collect
+        if: always() && steps.server-autotest.outcome != 'skipped'
+        run: kotlin .github/scripts/autotest-collect.main.kts --run-id "${AUTOTEST_RUN_ID}" --summary-root build/reports/autotest-server
       # The build collects the summary, each server's report and its logs into this folder.
       - name: Upload automated server test reports
         if: always() && steps.server-autotest.outcome != 'skipped'
@@ -93,18 +108,28 @@ jobs:
           path: build/reports/autotest-server/
           if-no-files-found: ignore
           retention-days: 7
-      # The build writes the summary last. When the step timed out or the build stopped before that, the reports
-      # and logs are still in each server's own run directory, so those are uploaded instead.
+      # The run records, the supervisor's record and dumps, and the collector's output.
+      - name: Upload automated server test evidence
+        if: always() && steps.server-autotest.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-autotest-evidence-${{ matrix.target }}
+          path: build/autotest/
+          if-no-files-found: ignore
+          retention-days: 7
+      # When the run did not end with a complete summary or the collector failed, each server's run directory
+      # is uploaded as it is, which also covers a hang before a server wrote any phase record.
       - name: Upload uncollected automated server test files
         if: >-
           always() && steps.server-autotest.outcome != 'skipped'
-          && hashFiles('build/reports/autotest-server/*/summary.md') == ''
+          && (steps.server-collect.outcome != 'success' || hashFiles('build/autotest/collected/incomplete.md') != '')
         uses: actions/upload-artifact@v7
         with:
           name: server-autotest-raw-${{ matrix.target }}
           path: |
             platform/minecraft/*/*/run/autotest-server/logs/
             platform/minecraft/*/*/run/autotest-server/autotest/
+            platform/minecraft/*/*/run/autotest-server/crash-reports/
           if-no-files-found: ignore
           retention-days: 7
 

@@ -92,6 +92,8 @@ potential-bugs:
     active: true
   MissingPackageDeclaration:
     active: true
+    # A Kotlin script, such as a CI script, has no package.
+    excludes: ['**/*.kts']
   MissingSuperCall:
     active: true
   UnconditionalJumpStatementInLoop:

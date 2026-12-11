@@ -75,8 +75,9 @@ jobs:
           path: build-logic/**/build/reports/
           retention-days: 7
 
-  # Runs the verify step's hang limit on this runner image: a command's own status passes through, and a command
-  # still running at the limit is stopped with the thread dumps of the running JVMs saved.
+  # Runs the self-test of hang-limit.main.kts, the hang limit of the verify step and the automated tests, on this
+  # runner image: a command's exit status passes through, an exit seen at the deadline counts as the limit, a stuck
+  # JVM is dumped and stopped, and a fake Gradle daemon that keeps launching processes is frozen and stopped.
   hang-limit:
     name: Hang limit
     needs: changes
@@ -90,34 +91,7 @@ jobs:
           distribution: temurin
           java-version: "25"
       - name: Check the hang limit
-        run: |
-          script="${GITHUB_WORKSPACE}/.github/actions/verify-target/run-with-hang-limit.sh"
-          cd "$(mktemp -d)"
-          bash "${script}" 1 true
-          status=0
-          bash "${script}" 1 bash -c 'exit 3' || status=$?
-          test "${status}" -eq 3
-          # The stuck JVM writes ready.txt from inside main and then sleeps. The command under the limit only waits;
-          # it starts after the JVM is ready, so the dump taken at the limit includes Stuck.main.
-          printf '%s\n' 'public class Stuck { public static void main(String[] args) throws Exception { java.nio.file.Files.writeString(java.nio.file.Path.of(args[0]), "ready"); Thread.sleep(Long.MAX_VALUE); } }' > Stuck.java
-          java Stuck.java ready.txt &
-          stuck=$!
-          trap 'kill "${stuck}" 2> /dev/null || true' EXIT
-          while [ ! -s ready.txt ]; do
-            if ! kill -0 "${stuck}" 2> /dev/null; then
-              wait "${stuck}" || true
-              echo "::error::The stuck JVM exited before it was ready."
-              exit 1
-            fi
-            sleep 0.1
-          done
-          status=0
-          bash "${script}" 0 sleep 3601 || status=$?
-          test "${status}" -eq 1
-          grep -q 'Stuck.main' build/reports/hang/thread-dumps.txt
-          status=0
-          pgrep -x -f 'sleep 3601' || status=$?
-          test "${status}" -eq 1
+        run: kotlin .github/scripts/hang-limit-test.main.kts
 
   targets:
     name: List targets

@@ -52,6 +52,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    env:
+      # Names this job's automated test run; the summary, the phase records and the collector all carry it.
+      AUTOTEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-target
@@ -65,14 +68,20 @@ jobs:
           sudo apt-get install --yes --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0
       # Opens a flat world in the development client, goes through each step of the test and closes the game.
       # A target with an example mod runs the example's client, which also loads the mod.
+      # The supervisor stops a run that reaches 45 minutes after dumping every JVM's threads; the step limit
+      # leaves time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every
+      # JVM on it counts as part of the run, including the Gradle daemon the wrapper connects to.
       - name: Automated client test
         id: client-autotest
-        timeout-minutes: 45
+        timeout-minutes: 55
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: >-
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 45 --jvm-scope all --evidence build/autotest/supervisor
+          --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
           ./gradlew autotestClient --stacktrace
+          "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
           "-PmahjongcraftAutotest=true"
           "-PmahjongcraftExample=${{ matrix.examples }}"
           "-PmahjongcraftTarget=${{ matrix.target }}"
@@ -80,6 +89,12 @@ jobs:
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
           "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+      # Writes outcome.md for every run, and incomplete.md with the phase records, report folders, game logs and
+      # thread dumps when the run did not end with a complete summary.
+      - name: Collect automated client test evidence
+        id: client-collect
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        run: kotlin .github/scripts/autotest-collect.main.kts --run-id "${AUTOTEST_RUN_ID}" --summary-root build/reports/autotest-client
       # The build collects the summary, the client's report with its screenshots and its logs into this folder.
       - name: Upload automated client test reports
         if: always() && steps.client-autotest.outcome != 'skipped'
@@ -89,20 +104,31 @@ jobs:
           path: build/reports/autotest-client/
           if-no-files-found: ignore
           retention-days: 7
-      # The build writes the summary last. When the step timed out or the build stopped before that, the report
-      # and logs are still in the client's own run directory, so those are uploaded instead.
+      # The run records, the supervisor's record and dumps, and the collector's output.
+      - name: Upload automated client test evidence
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-autotest-evidence-${{ matrix.target }}
+          path: build/autotest/
+          if-no-files-found: ignore
+          retention-days: 7
+      # When the run did not end with a complete summary or the collector failed, the client's run directory
+      # is uploaded as it is, which also covers a hang before the game wrote any phase record.
       - name: Upload uncollected automated client test files
         if: >-
           always() && steps.client-autotest.outcome != 'skipped'
-          && hashFiles('build/reports/autotest-client/*/summary.md') == ''
+          && (steps.client-collect.outcome != 'success' || hashFiles('build/autotest/collected/incomplete.md') != '')
         uses: actions/upload-artifact@v7
         with:
           name: client-autotest-raw-${{ matrix.target }}
           path: |
             platform/minecraft/*/*/run/autotest-client/logs/
             platform/minecraft/*/*/run/autotest-client/autotest/
+            platform/minecraft/*/*/run/autotest-client/crash-reports/
             example/platform/minecraft/*/*/run/autotest-client/logs/
             example/platform/minecraft/*/*/run/autotest-client/autotest/
+            example/platform/minecraft/*/*/run/autotest-client/crash-reports/
           if-no-files-found: ignore
           retention-days: 7
 

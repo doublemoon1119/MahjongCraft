@@ -18,9 +18,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedLi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
@@ -73,6 +75,7 @@ import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Collections
 import java.util.UUID
@@ -115,8 +118,10 @@ import kotlin.uuid.Uuid
  * 其他：
  *
  * - 兩段都檢查關機時間，以及本 mod 沒有記錄錯誤。
- * - 報告寫在伺服器資料夾的 `autotest/<開始時間>/`。第一段寫出後，由第二段接著寫進同一份報告。`autotest/latest.txt` 記錄最近
- *   一次的資料夾名稱。
+ * - 報告寫在伺服器資料夾的 `autotest/<開始時間>/`。第一段寫出後，由第二段接著寫進同一份報告；第二段開始時先把第一段的報告複製成
+ *   `start-report.json` 與 `start-report.md`。
+ * - 兩段都在這一輪的紀錄（[AutotestRunEvidence]）記下進度；第二段從同一輪第一段的紀錄找到報告資料夾，第一段沒有完成時不執行。
+ *   `autotest/latest.txt` 記錄最近一次的資料夾名稱，只供人查看。
  * - 伺服器自動測試不分步驟選擇，開發執行帶自動測試設定時一律執行全部步驟。
  *
  * @property koin 取得 mod 的服務。
@@ -139,6 +144,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 報告所在的資料夾。 */
     private lateinit var outputDirectory: Path
+
+    /** 這一段在這一輪的紀錄。伺服器自動測試只由 Gradle 啟動，一定有這一輪的清單。 */
+    private val evidence = checkNotNull(AutotestRunEvidence.open(target = target(), phase = "server-$phase", clock = Clock.systemUTC())) {
+        "The server autotest has no run manifest (${AutotestRunEvidence.MANIFEST_PROPERTY})"
+    }
 
     /** 前一段已經寫進報告的步驟。 */
     private var earlierResults: List<AutotestStepResult> = emptyList()
@@ -255,6 +265,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param events 登記伺服器事件用的事件來源。
      */
     fun register(events: ServerEvents) {
+        evidence.launched()
         MahjongCraftEvents.MATCH_ENDED.register(
             listener = MatchEndedListener { event, context ->
                 val world = currentWorld ?: return@MatchEndedListener
@@ -270,7 +281,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         events.onServerAboutToStart { server ->
             if (!server.isDedicatedServer || phase != PHASE_RESUME) return@onServerAboutToStart
             val owned = synchronized(worldLock) { currentWorld?.let { it.server === server && !it.released } == true }
-            if (owned) earlyLoads.prepare(server) { readRun(server) }
+            if (owned) earlyLoads.prepare(server) { readRun() }
         }
         events.onServerStarted { server ->
             if (server.isDedicatedServer) start(server)
@@ -353,7 +364,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             runtime.services.historyWriter.writeProbe = stopFlush
             replayEncoder = runtime.services.historyWriter::encodeReplay
         } else {
-            readStopFlush(readRun(runtime.server).outputDirectory)?.let { (matchId, _) ->
+            readStopFlush(readRun().outputDirectory)?.let { (matchId, _) ->
                 stopFlush.watch(matchId)
                 runtime.services.historyWriter.writeProbe = stopFlush
             }
@@ -369,18 +380,30 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         if (phase != PHASE_RESUME) return
         earlyLoads.attach(runtime)
-        collisionConfig.attach(runtime) { readRun(runtime.server).record?.collisionTile?.let(UUID::fromString) }
+        collisionConfig.attach(runtime) { readRun().record?.collisionTile?.let(UUID::fromString) }
+    }
+
+    /**
+     * 同一輪第一段的報告資料夾。
+     *
+     * @return 報告資料夾。
+     * @throws IllegalStateException 同一輪第一段沒有紀錄、紀錄屬於別輪或別的模組、第一段沒有完成或沒有報告資料夾時拋出。
+     */
+    private fun startPhaseFolder(): Path {
+        val start = checkNotNull(AutotestRunEvidence.readPhase(target(), "server-$PHASE_START")) { "The start phase left no record in this run" }
+        check(start.runId == evidence.runId) { "The start phase record belongs to run ${start.runId}, not ${evidence.runId}" }
+        check(start.target == target() && start.phase == "server-$PHASE_START") { "The start phase record is for ${start.target} ${start.phase}" }
+        check(start.state == AutotestPhaseState.FINISHED) { "The start phase did not finish (${start.state})" }
+        return Path.of(checkNotNull(start.reportFolder) { "The start phase record has no report folder" })
     }
 
     /**
      * 讀取第二段開服前的本輪報告。
      *
-     * @param server 即將啟動的伺服器。
      * @return 本輪報告的資料夾、第一段記下的狀態，以及報告是否已經有第二段的結果。
      */
-    private fun readRun(server: MinecraftServer): AutotestEarlyTableLoads.Run {
-        val root = serverDirectory(server).resolve("autotest")
-        val folder = root.resolve(Files.readString(root.resolve("latest.txt")).trim())
+    private fun readRun(): AutotestEarlyTableLoads.Run {
+        val folder = startPhaseFolder()
         val report = JSON.decodeFromString(AutotestReport.serializer(), Files.readString(folder.resolve(REPORT_JSON)))
         return AutotestEarlyTableLoads.Run(
             outputDirectory = folder,
@@ -427,7 +450,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
             Files.writeString(root.resolve("latest.txt"), outputDirectory.fileName.toString())
             AutotestReportRetention.prune(root, AutotestReportRetention.keepCount(System.getProperty(AutotestReportRetention.KEEP_PROPERTY)))
         } else {
-            outputDirectory = root.resolve(Files.readString(root.resolve("latest.txt")).trim())
+            outputDirectory = startPhaseFolder()
+            // 第二段把兩段的結果寫回同一份報告；先保留第一段寫完的報告，第二段中途被終止時仍看得到第一段的原樣。
+            for (file in listOf(REPORT_JSON, "report.md")) {
+                val kept = outputDirectory.resolve("start-$file")
+                if (!Files.exists(kept)) Files.copy(outputDirectory.resolve(file), kept)
+            }
             val earlier = JSON.decodeFromString(AutotestReport.serializer(), Files.readString(outputDirectory.resolve(REPORT_JSON)))
             startedAt = earlier.startedAt
             earlierResults = earlier.steps
@@ -438,6 +466,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             // 牌局在第一個遊戲刻就可能繼續進行，開機後立刻取得讀回的樣子。
             captureRestored()
         }
+        evidence.running(outputDirectory)
         logger.info("Server autotest {} phase started; report folder {}", phase, outputDirectory)
         val job = CoroutineScope(SupervisorJob() + (server as Executor).asCoroutineDispatcher()).launch(start = CoroutineStart.LAZY) {
             // 任何測試動作之前確認仍是這次開啟登記的工作，而且存檔還沒開始停止、還沒清理；停止或清理先取得鎖時直接結束。
@@ -1505,7 +1534,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         writeReport()
     }
 
-    /** 寫出包含前一段與這一段的報告。 */
+    /** 寫出包含前一段與這一段的報告，兩個報告檔都寫好之後才記下這一段已完成。 */
     private fun writeReport() {
         val steps = earlierResults + results
         val finished = phase == PHASE_RESUME
@@ -1515,7 +1544,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
             else -> AutotestStatus.PASSED
         }
         val report = AutotestReport(
-            target = System.getProperty(TARGET_PROPERTY) ?: "unknown",
+            target = target(),
+            runId = evidence.runId,
             startedAt = startedAt,
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
@@ -1529,8 +1559,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
             ),
             steps = steps,
         )
-        Files.writeString(outputDirectory.resolve(REPORT_JSON), JSON.encodeToString(AutotestReport.serializer(), report))
-        Files.writeString(outputDirectory.resolve("report.md"), autotestReportMarkdown(report))
+        AutotestRunEvidence.writeAtomically(outputDirectory.resolve(REPORT_JSON), JSON.encodeToString(AutotestReport.serializer(), report))
+        AutotestRunEvidence.writeAtomically(outputDirectory.resolve("report.md"), autotestReportMarkdown(report))
+        evidence.finished(outputDirectory)
     }
 
     /**
@@ -1609,6 +1640,13 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 開發執行以這個系統屬性傳入測試的目標。 */
         private const val TARGET_PROPERTY = "mahjongcraft.autotest.target"
+
+        /**
+         * 測試的目標。
+         *
+         * @return 系統屬性 [TARGET_PROPERTY] 的值，沒有時為 `unknown`。
+         */
+        private fun target(): String = System.getProperty(TARGET_PROPERTY) ?: "unknown"
 
         /** 值為 `true` 時第一場對局以原版 `/tick sprint` 加速。 */
         private const val SPRINT_PROPERTY = "mahjongcraft.autotest.sprint"

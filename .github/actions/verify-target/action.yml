@@ -15,8 +15,9 @@ inputs:
 runs:
   using: composite
   steps:
-    # A build running longer than 60 minutes counts as stuck: run-with-hang-limit.sh then saves best-effort
-    # thread dumps under build/reports/hang/, stops the build and fails the step. Normal runs take well under that.
+    # A build running longer than 60 minutes counts as stuck: hang-limit.main.kts then saves best-effort thread
+    # dumps and its record under build/reports/hang/, stops the build and fails the step. Normal runs take well
+    # under that. The runner belongs to the job, so every JVM on it counts as part of the build.
     - name: Build and verify
       shell: bash
       env:
@@ -26,7 +27,7 @@ runs:
       # The tests run once, with coverage measured, and the coverage report is written from that run.
       run: |
         read -r -a extra_arguments <<< "${GRADLE_ARGUMENTS}"
-        bash "${GITHUB_ACTION_PATH}/run-with-hang-limit.sh" 60 \
+        kotlin "${GITHUB_WORKSPACE}/.github/scripts/hang-limit.main.kts" --limit-minutes 60 --jvm-scope all --evidence build/reports/hang -- \
           ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace \
           "-PmahjongcraftTarget=${TARGET}" \
           "-PmahjongcraftCoverage=true" \
