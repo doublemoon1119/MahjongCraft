@@ -96,6 +96,8 @@ private fun Project.configureCompilerTasks(toolchain: Int, release: Int, overrid
             },
         )
         inputs.property("mahjongcraftEnvironment", testEnvironment)
+        // runTest 預設以真實時間限制整個測試；機器較慢時結果會因此改變。卡住的測試在 CI 上交給驗證建置的停滯時限。
+        systemProperty("kotlinx.coroutines.test.default_timeout", "Infinity")
         // 失敗的測試在終端與 CI 記錄中印出錯誤訊息、堆疊與所有原因，不必另外開測試報告；通過的測試輸出不變。
         testLogging {
             exceptionFormat = TestExceptionFormat.FULL

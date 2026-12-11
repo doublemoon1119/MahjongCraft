@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertNull
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * 部分 AI 決策逾時、改用固定命令時，台灣麻將仍能正常打完整場。
@@ -16,7 +15,7 @@ import kotlin.time.Duration.Companion.minutes
 class StalledDecisionSimulationTest {
     /** 三成決策逾時時，每一場都正常結束，沒有流程中止、不合法命令或點數不守恆。 */
     @Test
-    fun `Taiwan matches finish when some AI decisions time out`() = runTest(timeout = TEST_TIMEOUT) {
+    fun `Taiwan matches finish when some AI decisions time out`() = runTest {
         SEEDS.forEach { seed ->
             val result = MatchSimulator(TaiwanRuleConfig(), stalledDecisionRate = STALLED_DECISION_RATE)
                 .play(List(PLAYER_COUNT) { BuiltInAiStrategyKeys.BEGINNER }, seed = seed)
@@ -34,8 +33,5 @@ class StalledDecisionSimulationTest {
 
         /** 打的對局。每個數字決定一場不同的牌局與逾時位置。 */
         val SEEDS: List<Int> = listOf(1, 2)
-
-        /** 逾時會實際等待決策執行器的等待上限，整場比一般模擬慢。 */
-        val TEST_TIMEOUT = 5.minutes
     }
 }

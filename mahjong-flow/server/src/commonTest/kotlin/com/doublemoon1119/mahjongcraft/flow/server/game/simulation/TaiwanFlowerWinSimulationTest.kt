@@ -21,14 +21,13 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
 /** 以正式流程驗證內建 AI 遇到特殊花胡時會接受。 */
 class TaiwanFlowerWinSimulationTest {
     /** 開局時莊家下家起手七張花、再下家起手一張花：每個內建策略都接受七搶一，只有被搶花者付款，之後流程接著結束整場。 */
     @Test
-    fun `every built-in strategy accepts a seven-flower win`() = runTest(timeout = 5.minutes) {
+    fun `every built-in strategy accepts a seven-flower win`() = runTest {
         BUILT_IN_STRATEGIES.forEach { key ->
             val (runtime, dealt) = setUp(key)
             val dealerIndex = dealt.players.indexOfFirst { it.id == dealt.dealerPlayerId }
@@ -46,7 +45,7 @@ class TaiwanFlowerWinSimulationTest {
 
     /** 開局時莊家下家起手八張花：每個內建策略都接受八仙過海，由其他三家付款，之後流程接著結束整場。 */
     @Test
-    fun `every built-in strategy accepts an eight-flower win`() = runTest(timeout = 5.minutes) {
+    fun `every built-in strategy accepts an eight-flower win`() = runTest {
         BUILT_IN_STRATEGIES.forEach { key ->
             val (runtime, dealt) = setUp(key)
             val dealerIndex = dealt.players.indexOfFirst { it.id == dealt.dealerPlayerId }

@@ -19,7 +19,6 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
 
 /**
  * 以環境變數啟動的 AI 設定校準：[CANDIDATES] 中的每個候選設定輪流坐在中間的座位，與初級、高級、隨機出牌同桌打東風戰，
@@ -50,7 +49,7 @@ import kotlin.time.Duration.Companion.hours
 class StrategyCalibrationTest {
     /** 依環境變數對每個候選設定執行指定場數並輸出統計。 */
     @Test
-    fun `compare candidate settings against the built-in levels`() = runTest(timeout = 24.hours) {
+    fun `compare candidate settings against the built-in levels`() = runTest {
         val matches = System.getenv(MATCHES_VARIABLE)?.toIntOrNull() ?: return@runTest
         val parallelism = (System.getenv(PARALLELISM_VARIABLE)?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors())
             .coerceIn(1, matches.coerceAtLeast(1))
