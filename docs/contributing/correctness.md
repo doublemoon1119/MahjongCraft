@@ -94,3 +94,34 @@ build check for it.
   IDs, positions and snapshots; the platform layer only reads native objects, calls the decision and applies
   its result. Test the decision with fakes instead of mocking platform classes.
 - Every fix ships with a regression test for the behaviour it fixes.
+- No test passes or fails depending on thread scheduling or machine speed:
+  - An order the test relies on ("A happens before B") comes from a signal that the code under test or
+    its fake produces, such as a latch, a deferred, a hook or a recorded event. Never from `delay`,
+    `Thread.sleep` or a wait of some milliseconds.
+  - A wall-clock limit never decides the result. Waits that must succeed have no deadline; a stuck test
+    is reported by the hang limit around CI verification, with thread dumps. Where a contract bounds
+    logical attempts, such as retries or rounds, the test asserts that bound instead.
+  - To test an expiry, run the caller until it has registered its deadline, keep the competing
+    completion blocked, advance through the deadline, run the work due at that instant, observe the
+    result, and only then release the competitor. To test success, keep virtual time frozen until the
+    caller has consumed the completion. Put competing events at different virtual times unless the
+    test is about how ties are resolved.
+  - A fake that blocks stays blocked until the test releases it, never after a time limit. Release it
+    in `finally`, also when setup fails, wait for the released work to finish, and let worker
+    exceptions reach the test. Shut down executors and threads only after their work has finished.
+    Cancel or interrupt work only when that is the behaviour under test, and only after synchronizing
+    with the code under test.
+  - Prove that a thread waits on a lock or queue from the code under test, for example a queued-thread
+    check or a waiter hook that neither blocks nor re-enters while the lock is held, not from
+    `Thread.State`.
+  - Check "X did not happen" only after every producer of X has finished or signalled that it can no
+    longer produce X: joined, drained, or stepped on a test scheduler.
+  - Use `runTest` virtual time only when no real thread competes with a deadline in the case under test.
+    When real threads can still post work, drive a separate `TestCoroutineScheduler` with
+    `runCurrentUntil`, keeping virtual time frozen until the caller has observed the expected condition;
+    the driving thread never blocks on work that needs the scheduler. `runTest`'s own wall-clock
+    watchdog is disabled centrally; do not set `runTest(timeout = …)`.
+- Production code reads time through an injected source whenever the value can reach a test result:
+  `MonotonicClock` or tick clocks for game time, `Clock` for epoch timestamps, `TimeSource` for deadlines
+  in blocking code, and the injected dispatcher for suspending delays and timeouts. Time used only for
+  logs and reports may read the system clock.

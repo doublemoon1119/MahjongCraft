@@ -128,5 +128,8 @@ Examples of failures:
 
 - Is the decision logic separate from code that holds platform-native objects?
 - Does the fix come with a regression test that fails without it?
+- Could a test in the change pass or fail depending on thread scheduling or machine speed? See the
+  rules under [Testability](correctness.md#testability).
+- Does every time value that can reach a test result come from an injected source?
 - If a path is left without an automated test, is the reason stated and is the untested part as small
   as possible?
