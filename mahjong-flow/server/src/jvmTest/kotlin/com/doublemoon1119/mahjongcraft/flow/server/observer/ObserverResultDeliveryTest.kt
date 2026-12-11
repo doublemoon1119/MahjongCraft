@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -360,6 +361,85 @@ class ObserverResultDeliveryTest {
         assertEquals(1, fixture.sender.attempts.size)
     }
 
+    /** 交付進度依連線的位置回報：處理之前是待處理，送出或越過之後是已越過；沒有帳本或已換線的連線是沒有登記。 */
+    @Test
+    fun `the delivery state follows the connection's position`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val old = fixture.connect(hostId)
+        val guest = fixture.connect(guestId)
+        fixture.reveal()
+        fixture.reveal()
+        val generation = fixture.store.published.value.loadGeneration
+
+        fun state(connection: ObserverConnection, sequence: Int) = fixture.delivery.roundDeliveryState(connection, venueId, generation, game.matchId, sequence)
+
+        assertEquals(ObserverRoundDeliveryState.PENDING, state(old, 0))
+        fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PASSED, state(old, 0), "A permanently skipped round is passed")
+        assertEquals(ObserverRoundDeliveryState.PASSED, state(old, 1))
+        assertEquals(ObserverRoundDeliveryState.PASSED, state(guest, 1))
+        assertEquals(ObserverRoundDeliveryState.GONE, state(old, 2), "A sequence that was never revealed is not held")
+        assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(old, venueId, generation + 1, game.matchId, 0))
+
+        val replacement = fixture.connect(hostId)
+        assertEquals(ObserverRoundDeliveryState.NOT_REGISTERED, state(old, 0), "A replaced connection has no ledger")
+        assertEquals(ObserverRoundDeliveryState.PENDING, state(replacement, 0), "A new ledger has not processed the venue yet")
+        fixture.delivery.unregister(guest)
+        assertEquals(ObserverRoundDeliveryState.NOT_REGISTERED, state(guest, 1))
+    }
+
+    /** 封包不夠、待交付的失效與未確認的終局事實都讓交付進度留在待處理，送出之後才越過。 */
+    @Test
+    fun `the delivery state stays pending while a round cannot be sent yet`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        val generation = fixture.store.published.value.loadGeneration
+
+        fun state(sequence: Int) = fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, sequence)
+
+        fixture.reveal()
+        fixture.sender.outcomes += ObserverResultSendOutcome.BudgetShort
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "Short of packets")
+        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 1)
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "Deferred after a partial send")
+        fixture.invalidated += venueId
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "A pending invalidation")
+        fixture.invalidated.clear()
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PASSED, state(0))
+
+        fixture.reveal()
+        fixture.finish()
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PENDING, state(1), "Paused by the match's unacknowledged final")
+        fixture.drain()
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PASSED, state(1))
+    }
+
+    /** 重新載入之後，舊載入代數的交付進度都是已不保存。 */
+    @Test
+    fun `the delivery state of a reloaded generation is gone`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.reveal()
+        val generation = fixture.store.published.value.loadGeneration
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.PASSED, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
+
+        fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
+        assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0), "Before the delivery has synchronised")
+        fixture.delivery.tick()
+        assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
+    }
+
     /** 換線後舊連線的帳本移除，新連線從登記之後開始；登出只移除那一條。 */
     @Test
     fun `replaced and unregistered connections get nothing`() = runTest {
@@ -551,6 +631,41 @@ class ObserverResultDeliveryTest {
         fixture.sender.script = { null }
         fixture.delivery.tick()
         assertEquals(listOf<Sent>(Sent.Round(guest, game.matchId, 0), Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
+    }
+
+    /** 卡住的交付錯誤只屬於那條連線與場地，送出成功、場地不再保存或重新載入後清掉。 */
+    @Test
+    fun `a delivery failure is reported until the position advances`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        val guest = fixture.connect(guestId)
+        val failure = IllegalStateException("send failure")
+        fixture.sender.script = { call -> if (call.connection === host) throw failure else null }
+        fixture.reveal()
+
+        fixture.delivery.tick()
+        assertSame(failure, fixture.delivery.deliveryFailure(host, venueId))
+        assertNull(fixture.delivery.deliveryFailure(guest, venueId), "Another connection")
+        assertNull(fixture.delivery.deliveryFailure(host, Uuid.random()), "Another venue")
+        fixture.delivery.tick()
+        assertSame(failure, fixture.delivery.deliveryFailure(host, venueId), "A repeated failure stays reported")
+
+        fixture.sender.script = { null }
+        val deferredFailure = IllegalStateException("identity dispatch failure")
+        fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 1, failure = deferredFailure)
+        fixture.delivery.tick()
+        assertSame(deferredFailure, fixture.delivery.deliveryFailure(host, venueId), "A failure the sender attached to a deferral")
+        fixture.delivery.tick()
+        assertNull(fixture.delivery.deliveryFailure(host, venueId), "Cleared once the round is sent")
+
+        fixture.sender.script = { throw failure }
+        fixture.reveal()
+        fixture.delivery.tick()
+        assertSame(failure, fixture.delivery.deliveryFailure(host, venueId))
+        fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
+        fixture.delivery.tick()
+        assertNull(fixture.delivery.deliveryFailure(host, venueId), "Cleared by a reload")
     }
 
     /** 不可隔離的失敗原樣往外丟，那一項仍在待重試中。 */

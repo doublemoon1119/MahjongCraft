@@ -126,6 +126,9 @@ class ObserverResultDelivery(
     private class ConnectionLedger(val connection: ObserverConnection, val ordinal: Long, val watermark: Long, val revealCutoff: Long) {
         /** 以場地索引的位置。沒有紀錄的場地從最前面開始。 */
         val positions = mutableMapOf<Uuid, EventKey>()
+
+        /** 以場地索引、位置之後下一筆最近一次交付失敗的錯誤，包括送出者延後時附上的錯誤。位置前進、場地不再保存或重新載入時清掉。 */
+        val failures = mutableMapOf<Uuid, Throwable>()
     }
 
     /**
@@ -313,6 +316,34 @@ class ObserverResultDelivery(
     fun revealedRoundCount(venueId: Uuid, matchId: Uuid): Int = histories[venueId]?.firstOrNull { it.matchId == matchId }?.rounds?.size ?: 0
 
     /**
+     * 一筆局結算對 [connection] 的交付進度。只讀取，不同步權威狀態，也不送出。
+     *
+     * @param connection 收件連線，以物件身分比較。
+     * @param venueId 場地。
+     * @param loadGeneration 這一筆所屬的載入代數。
+     * @param matchId 場次。
+     * @param sequence 這一筆在同一場內的揭曉順序。
+     * @return 交付進度。載入代數與目前發布的或交付保存的不同時為 [ObserverRoundDeliveryState.GONE]。
+     */
+    fun roundDeliveryState(connection: ObserverConnection, venueId: Uuid, loadGeneration: Long, matchId: Uuid, sequence: Int): ObserverRoundDeliveryState {
+        val ledger = ledgers.firstOrNull { it.connection === connection } ?: return ObserverRoundDeliveryState.NOT_REGISTERED
+        if (this.loadGeneration != loadGeneration || store.published.value.loadGeneration != loadGeneration) return ObserverRoundDeliveryState.GONE
+        val entry = histories[venueId]?.firstOrNull { it.matchId == matchId }?.rounds?.getOrNull(sequence) ?: return ObserverRoundDeliveryState.GONE
+        val position = ledger.positions[venueId]
+        return if (position != null && position >= entry.key) ObserverRoundDeliveryState.PASSED else ObserverRoundDeliveryState.PENDING
+    }
+
+    /**
+     * [connection] 在場地上卡住的交付錯誤：位置之後的下一筆最近一次交付時丟出、已回報給監聽者的錯誤，或送出者延後時附上的錯誤
+     * （見 [ObserverResultSendOutcome.Deferred.failure]）。只讀取，不同步權威狀態。
+     *
+     * @param connection 收件連線，以物件身分比較。
+     * @param venueId 場地。
+     * @return 錯誤。連線沒有登記，或那之後位置已前進、場地不再保存、重新載入時為 null。
+     */
+    fun deliveryFailure(connection: ObserverConnection, venueId: Uuid): Throwable? = ledgers.firstOrNull { it.connection === connection }?.failures?.get(venueId)
+
+    /**
      * 判斷是否仍保存指定到場序號與場次的結果。只讀取，不同步權威狀態。
      *
      * @param venueId 場地。
@@ -437,7 +468,10 @@ class ObserverResultDelivery(
             if (previousGeneration != null) histories.keys.toList().forEach { removeHistory(it, previousGeneration) }
             acceptedFacts.clear()
             currentMatches.clear()
-            ledgers.forEach { it.positions.clear() }
+            ledgers.forEach {
+                it.positions.clear()
+                it.failures.clear()
+            }
             retries.clear()
             retryKeys.clear()
             budgetPriority = null
@@ -565,12 +599,14 @@ class ObserverResultDelivery(
                     ObserverResultSendOutcome.Skipped -> Unit
                     is ObserverResultSendOutcome.Deferred -> {
                         budget.packets -= outcome.packets
+                        outcome.failure?.let { ledger.failures[venueId] = it }
                         return Disposition.WAIT
                     }
                     ObserverResultSendOutcome.BudgetShort -> return Disposition.BUDGET_SHORT
                 }
             }
             ledger.positions[venueId] = target
+            ledger.failures -= venueId
         }
     }
 
@@ -714,7 +750,10 @@ class ObserverResultDelivery(
     private fun forgetVenue(venueId: Uuid) {
         histories -= venueId
         currentMatches -= venueId
-        ledgers.forEach { it.positions -= venueId }
+        ledgers.forEach {
+            it.positions -= venueId
+            it.failures -= venueId
+        }
     }
 
     /**
@@ -753,6 +792,7 @@ class ObserverResultDelivery(
      * @param failure 失敗原因。
      */
     private fun reportFailure(key: RetryKey, failure: Throwable) {
+        key.ledger.failures[key.venueId] = failure
         try {
             listener.deliveryFailed(key.venueId, key.ledger.connection.observerId, failure)
         } catch (reportFailure: Throwable) {

@@ -63,12 +63,18 @@ class DebugScenarioCommand(
      * @param player 發起的玩家，坐在要載入的牌桌。
      * @param scenarioId 情境識別碼。
      * @param hold 這次載入使用的持有。
+     * @param shape 要求的局面種類。
      * @return 載入的結果。
      */
-    internal fun loadHeld(player: ServerPlayer, scenarioId: String, hold: DebugScenarioFixtureHold): CompletableFuture<DebugHeldScenarioOutcome> {
+    internal fun loadHeld(
+        player: ServerPlayer,
+        scenarioId: String,
+        hold: DebugScenarioFixtureHold,
+        shape: DebugHeldScenarioShape,
+    ): CompletableFuture<DebugHeldScenarioOutcome> {
         val future = CompletableFuture<DebugHeldScenarioOutcome>()
         val job = scope.launch {
-            val outcome = when (val loaded = loader.loadHeld(player.uuid.toKotlinUuid(), scenarioId, hold)) {
+            val outcome = when (val loaded = loader.loadHeld(playerId = player.uuid.toKotlinUuid(), scenarioId = scenarioId, hold = hold, shape = shape)) {
                 is DebugHeldScenarioOutcome.Rejected -> loaded
                 is DebugHeldScenarioOutcome.Held -> withContext(dispatchers.main) {
                     val missing = loaded.handTileIds.filter { ManagedTileEntityIds.find(player.serverLevel(), loaded.matchId, it) == null }

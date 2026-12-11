@@ -238,13 +238,20 @@ internal enum class AutotestRoundAdvance {
  * @param tableId 牌桌。
  * @param expected 停住的那一局。當下的對局已不是這一局時不寫入。
  * @param advance 前進的方式。
+ * @param expectedLoadGeneration 停住的那一局所在的權威狀態載入代數，寫入時也要求它。為 null 時以呼叫當下的載入代數為準。
  * @return 寫入且上述確認都通過時為 true。
  */
-internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId: Uuid, expected: Game, advance: AutotestRoundAdvance): Boolean {
+internal suspend fun AutotestContext.advanceRoundIdentity(
+    name: String,
+    tableId: Uuid,
+    expected: Game,
+    advance: AutotestRoundAdvance,
+    expectedLoadGeneration: Long? = null,
+): Boolean {
     val services = AutotestWorldServices.services()
     val delivery = AutotestWorldServices.debug().tableStateDelivery
     val presentationBefore = onServer { _ -> services.activeTablePresentations.current(tableId) }
-    val loadGenerationBefore = services.authoritativeStore.published.value.loadGeneration
+    val loadGenerationBefore = expectedLoadGeneration ?: services.authoritativeStore.published.value.loadGeneration
     val source = onServer { _ -> delivery.capture(tableId) }
     if (!check("[$name] The table has a state delivery source", source != null) || source == null) return false
     val expectedSerial = expected.tableState.roundSerial + if (advance == AutotestRoundAdvance.ROUND_SERIAL) 1 else 0
@@ -253,7 +260,9 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
     val written = services.authoritativeStore.writeVenue(tableId) { proof ->
         services.authoritativeStore.update(held = proof) { state ->
             val game = state.games[tableId]
-            val sameRound = game != null &&
+            // 權威狀態只在沒有場地寫入時重新載入，寫入持有內讀到的載入代數就是這次寫入所在的代數。
+            val sameRound = services.authoritativeStore.published.value.loadGeneration == loadGenerationBefore &&
+                game != null &&
                 game.matchId == expected.matchId &&
                 game.tableState.roundSerial == expected.tableState.roundSerial &&
                 game.openingGeneration == expected.openingGeneration

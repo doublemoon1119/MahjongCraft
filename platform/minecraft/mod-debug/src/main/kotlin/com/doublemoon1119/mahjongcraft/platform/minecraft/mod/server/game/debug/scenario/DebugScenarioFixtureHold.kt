@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import kotlin.uuid.Uuid
 
 /**
  * 自動測試以 [DebugGameScenarioLoader.loadHeld] 載入情境後，讓牌桌保持忙碌、對局停在載入的局面，直到測試結束觀察。只用一次。
@@ -38,6 +39,11 @@ internal class DebugScenarioFixtureHold(
     val heldLease: TablePresentationBusyTracker.PendingLease?
         @Synchronized get() = lease
 
+    /** 預留時要換上的場次。還沒預留時為 null。載入失敗時，呼叫端以它知道牌桌上可能是哪一場。 */
+    var reservedMatchId: Uuid? = null
+        @Synchronized get
+        private set
+
     /** 是否已經結束或要求結束。載入等牌桌可以換上時每一輪讀一次，結束了就不再等。 */
     val isClosed: Boolean
         @Synchronized get() = state == State.RELEASED || closeRequested
@@ -45,15 +51,17 @@ internal class DebugScenarioFixtureHold(
     /**
      * 在寫入對局的更新內預留換上。必須在情境已建立並驗證之後、任何副作用（排除場次、寫入）之前呼叫。
      *
+     * @param matchId 要換上的場次，預留成功時記為 [reservedMatchId]。
      * @return 預留成功時為 true。已結束時為 false，這時更新不寫入任何東西。
      * @throws IllegalStateException 已經預留過時拋出。
      * @throws Throwable [afterReserve] 丟出的例外，這時持有已放開，更新不應寫入任何東西。
      */
-    fun tryReserve(): Boolean {
+    fun tryReserve(matchId: Uuid): Boolean {
         val reserved = synchronized(this) {
             when (state) {
                 State.OPEN -> {
                     state = State.RESERVED
+                    reservedMatchId = matchId
                     true
                 }
                 State.RELEASED -> false
@@ -100,6 +108,18 @@ internal class DebugScenarioFixtureHold(
             (state == State.RESERVED || state == State.HELD).also { if (it) release() }
         }
         if (released) afterHandoff()
+    }
+
+    /**
+     * [close] 並在同一個同步區塊中讀 [reservedMatchId]。回傳 null 時之後的 [tryReserve] 一定失敗，不會再換上任何場次；
+     * 回傳場次時，那一場可能仍在換上的途中。
+     *
+     * @return 結束當下已預留的場次。沒有預留時為 null。
+     */
+    @Synchronized
+    fun closeAndReservedMatchId(): Uuid? {
+        close()
+        return reservedMatchId
     }
 
     /** 結束。重複呼叫沒有作用，見類別說明。 */

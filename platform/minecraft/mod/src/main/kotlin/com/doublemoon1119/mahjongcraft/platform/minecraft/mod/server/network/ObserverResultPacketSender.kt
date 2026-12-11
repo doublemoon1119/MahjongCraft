@@ -163,14 +163,15 @@ class ObserverResultPacketSender(
         if (resultPackets > packetBudget) return ObserverResultSendOutcome.BudgetShort
         val descriptor = if (sentNames[minecraftConnection]?.contains(match) == true) null else names.find(venueId, match)
         val transport = ModPackets.transport
-        val built = isolate(venueId = venueId, match = match) {
+        var buildFailure: Throwable? = null
+        val built = isolate(venueId = venueId, match = match, onFailure = { buildFailure = it }) {
             val result = encode() ?: return ObserverResultSendOutcome.Skipped
             val namesPacket = descriptor?.let { MahjongChannels.resultNames.encode(json, match, it) }?.let { OutgoingPacket(MahjongChannels.resultNames.channelId, it) }
             val packets = listOfNotNull(namesPacket) + result
             if (packets.size > packetBudget) return ObserverResultSendOutcome.BudgetShort
             if (packets.any { !transport.isAvailable(player, it.channelId) }) return ObserverResultSendOutcome.Sent(packets = 0)
             (namesPacket != null) to packets.map { transport.prepare(it.channelId, it.buf) }
-        } ?: return ObserverResultSendOutcome.Deferred(packets = 0)
+        } ?: return ObserverResultSendOutcome.Deferred(packets = 0, failure = buildFailure)
         val (hasNamesPacket, prepared) = built
         var dispatched = 0
         var failure: Throwable? = null
@@ -188,7 +189,7 @@ class ObserverResultPacketSender(
         }
         if (!recorded) return if (tableStateDelivery.hasSameSource(ticket)) ObserverResultSendOutcome.Deferred(packets = 0) else ObserverResultSendOutcome.Skipped
         val bodyReached = dispatched == prepared.size
-        val outcome = if (bodyReached) ObserverResultSendOutcome.Sent(dispatched) else ObserverResultSendOutcome.Deferred(dispatched)
+        val outcome = if (bodyReached) ObserverResultSendOutcome.Sent(dispatched) else ObserverResultSendOutcome.Deferred(packets = dispatched, failure = failure)
         quietly {
             // 描述超過上限時同樣記下，記號還在時不再重新編碼。
             val namesDelivered = descriptor != null && (!hasNamesPacket || dispatched > 1 || failure == null)
@@ -199,18 +200,20 @@ class ObserverResultPacketSender(
     }
 
     /**
-     * 執行建立封包的步驟，可以隔離的失敗記錄後回傳 `null`，不能隔離的往外丟。
+     * 執行建立封包的步驟，可以隔離的失敗記錄並交給 [onFailure] 後回傳 `null`，不能隔離的往外丟。
      *
      * @param venueId 結果所屬的場地。
      * @param match 結果所屬的場次身分。
+     * @param onFailure 收到可以隔離的失敗。
      * @param block 編碼並建立封包。
      * @return [block] 的結果。可以隔離的失敗時為 `null`。
      */
-    private inline fun <T> isolate(venueId: Uuid, match: ResultMatchKey, block: () -> T): T? = try {
+    private inline fun <T> isolate(venueId: Uuid, match: ResultMatchKey, onFailure: (Throwable) -> Unit, block: () -> T): T? = try {
         block()
     } catch (failure: Throwable) {
         if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
         quietly { logger.warn("Failed to prepare a result; it will be retried: venueId={} matchId={}", venueId, match.matchId, failure) }
+        onFailure(failure)
         null
     }
 

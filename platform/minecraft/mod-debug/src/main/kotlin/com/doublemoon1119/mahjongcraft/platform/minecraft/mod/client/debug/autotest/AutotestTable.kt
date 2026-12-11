@@ -343,15 +343,20 @@ internal suspend fun AutotestContext.endRoundByCommand(options: String? = null):
  * - 對局可能剛好自己結束：中止不被採用，改等它照一般流程回房。一般回房要先播完整場結算，所以等待上限是
  *   [NATURAL_RETURN_TIMEOUT]；中止被採用時是 [SYNC_TIMEOUT]。最後以場地是否回到房間為準。
  *
+ * - 指定 [ownedMatchIds] 時只中止其中的場次：讀到的對局是別場時不中止，回傳 false。中止以讀到的對局為依據，讀取與中止之間
+ *   換場時中止不被採用，重讀後同樣只中止其中的場次。
+ *
  * @param venueId 場地識別碼。
  * @param reasonId 中止原因。
  * @param diagnostic 中止的診斷說明。
- * @return 場地在時限內是房間時為 true。
+ * @param ownedMatchIds 只中止這些場次。null 時中止讀到的任何一場。
+ * @return 場地在時限內是房間時為 true。場地是別場時為 false。
  */
-internal suspend fun AutotestContext.endMatchAt(venueId: Uuid, reasonId: String, diagnostic: String): Boolean {
+internal suspend fun AutotestContext.endMatchAt(venueId: Uuid, reasonId: String, diagnostic: String, ownedMatchIds: Set<Uuid>? = null): Boolean {
     var aborted = false
     for (attempt in 1..ABORT_ATTEMPTS) {
         val game = AutotestWorldServices.services().gameRepository.getGame(venueId) ?: break
+        if (ownedMatchIds != null && game.matchId !in ownedMatchIds) return false
         aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)
         if (aborted) break
     }

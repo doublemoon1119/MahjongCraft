@@ -21,8 +21,9 @@ sealed interface ObserverResultSendOutcome {
      * 暫時無法送出，例如場地正在移除、玩家暫時不在伺服器上，或本體之前的封包送出時丟錯。稍後重試同一筆。
      *
      * @property packets 呼叫過原生送出的封包數，包含丟錯的那一個。
+     * @property failure 建立或送出本體之前的封包時丟出、已記錄的錯誤。因為其他原因延後時為 null。
      */
-    data class Deferred(val packets: Int) : ObserverResultSendOutcome {
+    data class Deferred(val packets: Int, val failure: Throwable? = null) : ObserverResultSendOutcome {
         init {
             require(packets >= 0) { "Packet count must not be negative" }
         }

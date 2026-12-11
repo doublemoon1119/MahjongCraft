@@ -234,6 +234,10 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      * @param operation 診斷記錄與忙碌標記使用的名稱。
      * @param blocksTable 是否在加入至結算期間讓整桌忙碌。
      * @param capture 在佇列鎖內執行，只讀取狀態。
+     * @param onAccepted 佇列接受工作時、這個呼叫返回之前執行。佇列沒有接受時不執行。
+     * @param onStart 項目開始時、等待 holds 之前執行。
+     * @param onStale 確認局時場地已不是這一局時執行，收到確認當下場地的對局（沒有對局時為 null）。之後 [block] 不執行。
+     * @param onSkipped 開始後確認局時場地已不是這一局，或佇列已不允許這份工作，[block] 不執行時執行。
      * @param block 要在伺服器執行緒執行的不掛起工作，收到擷取的伺服器、擷取的內容與確認過的對局。
      * @return 項目結算時完成的工作。沒有被接受時已完成。
      */
@@ -245,17 +249,24 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         operation: String,
         blocksTable: Boolean,
         capture: () -> T,
+        onAccepted: () -> Unit = {},
+        onStart: () -> Unit = {},
+        onStale: (Game?) -> Unit = {},
+        onSkipped: () -> Unit = {},
         block: (W, T, Game) -> Unit,
     ): Job = submitOwned(
         venueId = venueId,
         matchId = matchId,
         operation = operation,
         blocksTable = blocksTable,
-        owned = { ownedRound(venueId, matchId, openingGeneration, roundSerial) },
+        owned = { ownedRound(venueId, matchId, openingGeneration, roundSerial) ?: null.also { onStale(currentGame(venueId)) } },
         checkAtStart = false,
-        onStart = {},
+        onStart = onStart,
         capture = capture,
-    ) { work, captured -> work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, captured, game) } }
+        onAccepted = onAccepted,
+    ) { work, captured ->
+        if (!work.effectOrSkip(venueId, matchId, operation) { game -> block(work.world, captured, game) }) onSkipped()
+    }
 
     /**
      * 加入屬於 [matchId] 這一場、[openingGeneration] 這個開局、中途要等待的工作。開始時場地已不是這個開局就略過。
@@ -404,11 +415,14 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      * @param matchId 工作所屬場次。
      * @param operation 診斷記錄使用的名稱。
      * @param block 收到確認過的對局。
+     * @return 區段是否執行。
      */
-    private fun OwnedPresentationWork<W>.effectOrSkip(venueId: Uuid, matchId: Uuid, operation: String, block: (Game) -> Unit) {
-        if (!effect(block)) {
+    private fun OwnedPresentationWork<W>.effectOrSkip(venueId: Uuid, matchId: Uuid, operation: String, block: (Game) -> Unit): Boolean {
+        val ran = effect(block)
+        if (!ran) {
             logger.debug("Skipped a presentation of another match or opening, or one the queue no longer allows: venueId={} matchId={} operation={}", venueId, matchId, operation)
         }
+        return ran
     }
 
     /**
@@ -423,6 +437,7 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      * @param checkAtStart 是否在 holds 之後、[block] 之前先確認一次，不符就略過。
      * @param onStart 項目開始時、等待 holds 之前執行。
      * @param capture 在佇列鎖內執行，只讀取狀態。
+     * @param onAccepted 佇列接受工作時、這個呼叫返回之前執行。
      * @param block 開始時確認過歸屬之後執行的工作。
      * @return 項目結算時完成的工作。沒有被接受時已完成。
      */
@@ -435,6 +450,7 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         checkAtStart: Boolean,
         onStart: () -> Unit,
         capture: () -> T,
+        onAccepted: () -> Unit = {},
         block: suspend (OwnedPresentationWork<W>, T) -> Unit,
     ): Job {
         val settled = Job()
@@ -475,7 +491,9 @@ class TablePresentationOwnership<W : PresentationServerThread>(
             throw fatal
         }
         if (submission == PresentationSubmission.CLOSED) batch?.noteClosed()
-        if (submission != PresentationSubmission.ACCEPTED) {
+        if (submission == PresentationSubmission.ACCEPTED) {
+            onAccepted()
+        } else {
             logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
             try {
                 settlementListeners.notifySettled(venueId, matchId, operation, failure = null)

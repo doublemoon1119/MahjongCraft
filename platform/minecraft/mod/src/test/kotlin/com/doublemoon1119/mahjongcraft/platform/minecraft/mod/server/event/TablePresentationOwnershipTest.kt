@@ -380,6 +380,102 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /**
+     * 局範圍工作的進度通知：接受時在呼叫返回之前通知，開始時通知；確認局時場地已前進到下一局就通知過時與確認當下的對局，再通知略過；
+     * 同一局照常執行，不通知過時或略過。
+     */
+    @Test
+    fun `round work reports acceptance, start and a stale round`() {
+        val fixture = Fixture()
+        val first = fixture.lookup.host(fixture.venueId)
+        val events = mutableListOf<String>()
+        fun launch(name: String, roundSerial: Int) = fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = first.matchId,
+            openingGeneration = first.openingGeneration,
+            roundSerial = roundSerial,
+            operation = name,
+            blocksTable = true,
+            capture = {},
+            onAccepted = { events += "$name accepted" },
+            onStart = { events += "$name started" },
+            onStale = { game -> events += "$name stale at ${game?.tableState?.roundSerial}" },
+            onSkipped = { events += "$name skipped" },
+        ) { _, _, _ -> events += "$name ran" }
+
+        launch("old", first.tableState.roundSerial)
+        assertEquals(listOf("old accepted"), events, "Accepted before the call returns, nothing started yet")
+        val next = fixture.lookup.host(fixture.venueId, first.matchId, first.openingGeneration, roundSerial = first.tableState.roundSerial + 1)
+        launch("current", next.tableState.roundSerial)
+        fixture.drain()
+
+        assertEquals(
+            expected = listOf(
+                "old accepted",
+                "current accepted",
+                "old started",
+                "old stale at ${next.tableState.roundSerial}",
+                "old skipped",
+                "current started",
+                "current ran",
+            ),
+            actual = events,
+        )
+    }
+
+    /** 局範圍工作停在等待點時佇列關閉：開始過，但沒有走到確認局，不通知過時或略過。 */
+    @Test
+    fun `round work held when the queue closes reports only its start`() {
+        val release = CompletableDeferred<Unit>()
+        val fixture = Fixture(hold = { _, _, _ -> release.await() })
+        val game = fixture.lookup.host(fixture.venueId)
+        val events = mutableListOf<String>()
+
+        fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = game.tableState.roundSerial,
+            operation = "draw",
+            blocksTable = true,
+            capture = {},
+            onStart = { events += "started" },
+            onStale = { events += "stale" },
+            onSkipped = { events += "skipped" },
+        ) { _, _, _ -> events += "ran" }
+        fixture.drain()
+        fixture.queue.close()
+        fixture.drain()
+
+        assertEquals(listOf("started"), events)
+    }
+
+    /** 佇列不接受的局範圍工作不通知接受、開始、過時或略過。 */
+    @Test
+    fun `refused round work reports nothing`() {
+        val fixture = Fixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        fixture.queue.close()
+        val events = mutableListOf<String>()
+
+        fixture.ownership.launchForRound(
+            venueId = fixture.venueId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            roundSerial = game.tableState.roundSerial,
+            operation = "draw",
+            blocksTable = true,
+            capture = {},
+            onAccepted = { events += "accepted" },
+            onStart = { events += "started" },
+            onStale = { events += "stale" },
+            onSkipped = { events += "skipped" },
+        ) { _, _, _ -> events += "ran" }
+        fixture.drain()
+
+        assertEquals(emptyList(), events)
+    }
+
     /** 工作結算時通知本體丟出的例外（略過的工作沒有例外），通知當下忙碌標記已釋放。 */
     @Test
     fun `settlement listeners receive the body failure after the lease is released`() {
