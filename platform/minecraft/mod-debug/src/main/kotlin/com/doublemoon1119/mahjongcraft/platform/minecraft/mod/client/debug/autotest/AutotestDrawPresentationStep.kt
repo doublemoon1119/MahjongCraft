@@ -141,9 +141,18 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * @property matchId 場次。
      * @property playerId 本機玩家。
      * @property roundSerial 流局的那一局的局序。
+     * @property openingGeneration 流局的那一局的開局世代。
      * @property revealedAtSubmit 送出選擇之前伺服器收下這一場的局結算次數。
      */
-    private class HeldDraw(val name: String, val tableId: Uuid, val matchId: Uuid, val playerId: Uuid, val roundSerial: Int, val revealedAtSubmit: Int)
+    private class HeldDraw(
+        val name: String,
+        val tableId: Uuid,
+        val matchId: Uuid,
+        val playerId: Uuid,
+        val roundSerial: Int,
+        val openingGeneration: Long,
+        val revealedAtSubmit: Int,
+    )
 
     /**
      * 演出結算後收集的結果。
@@ -204,6 +213,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
             matchId = loaded.matchId,
             playerId = playerId,
             roundSerial = loaded.tableState.roundSerial,
+            openingGeneration = loaded.openingGeneration,
             revealedAtSubmit = revealedAtSubmit,
         )
     }
@@ -340,8 +350,8 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         val name = "round serial advance"
         val chatBaseline = roundResultLines()
         val held = holdDraw(name, tableId) ?: return
-        val expected = waitUntilGameSettles(tableId, held.matchId)
-        if (!check("[$name] The game stops changing while the presentation is held", expected != null) || expected == null) return
+        val expected = heldRoundGame(tableId, held.matchId, held.roundSerial, held.openingGeneration)
+        if (!check("[$name] The held round is the table's current game", expected != null) || expected == null) return
         val pending = AutotestWorldServices.services().presentationBusyTracker.pendingOperations(tableId)
         check("[$name] Only the draw presentation holds a lease before the advance", pending == listOf(DRAW_OPERATION), pending.toString())
         check("[$name] The server has accepted no round result while held", revealedRounds(tableId, held.matchId) == held.revealedAtSubmit)

@@ -195,24 +195,19 @@ internal fun AutotestContext.checkPresentationSpawnsAfterRelease(name: String, r
 internal fun DebugTableTickRecording.spawnedEntities(): List<DebugPresentationEntitySpawn> = entities.flatMap { record -> record.spawns.filter { it.inserted } }.sortedBy { it.sequence }
 
 /**
- * 等伺服器上這一場的權威對局連續一段遊戲時間沒有換掉。牌桌要在記錄中。
- * 只表示這段時間內沒有寫入，不保證之後沒有；寫入端仍以預期的對局比對。
+ * 讀伺服器上這張牌桌目前的權威對局，和牌或流局演出停在閘門上之後，用來取得停住的那一局。
+ *
+ * - 演出在結束這一局的寫入提交、權威狀態換上新狀態之後才排入，停在閘門上時直接讀權威狀態一定看得到那筆寫入。
+ * - 只在對局仍是送出指令前的那一局（同一場、同一局序與開局世代）時回傳，避免把別的寫入換上的另一局當成停住的局。
  *
  * @param tableId 牌桌。
- * @param matchId 場次。
- * @return 穩定下來的對局。時限內沒有穩定時為 null。
+ * @param matchId 送出指令前的場次。
+ * @param roundSerial 送出指令前的局序。
+ * @param openingGeneration 送出指令前的開局世代。
+ * @return 停住的那一局；牌桌沒有對局或已不是那一局時為 null。
  */
-internal suspend fun AutotestContext.waitUntilGameSettles(tableId: Uuid, matchId: Uuid): Game? {
-    val recorder = AutotestWorldServices.debug().tableTickRecorder
-    var stable: Game? = null
-    waitUntil(GAME_SETTLE_TIMEOUT) {
-        val recording = recorder.recording(tableId)
-        val last = recording?.games?.lastOrNull()
-        val sampledAt = recording?.lastSampleAt
-        stable = last?.game?.takeIf { game -> game.matchId == matchId && sampledAt != null && sampledAt - last.gameTime >= GAME_STABLE_TICKS }
-        stable != null
-    }
-    return stable
+internal suspend fun heldRoundGame(tableId: Uuid, matchId: Uuid, roundSerial: Int, openingGeneration: Long): Game? = AutotestWorldServices.services().gameRepository.getGame(tableId)?.takeIf { game ->
+    game.matchId == matchId && game.tableState.roundSerial == roundSerial && game.openingGeneration == openingGeneration
 }
 
 /**
@@ -230,6 +225,9 @@ internal enum class AutotestRoundAdvance {
  * 在拋棄式的開發用對局上合成局序前進：同一場、同一個來源，局序或開局世代加一，並清掉舊局的待完成流程、規則選擇、本局結算摘要與
  * 規則選擇成立的和牌。呈現佇列、表演識別碼與忙碌標記不動。之後只用來中止對局。
  *
+ * 寫入時以當下的對局為準，只要求它仍是 [expected] 那一局（同一場、同一局序與開局世代）。上面清掉的欄位以外，停住期間其他寫入造成的
+ * 變動照樣保留。寫入被拒時，報告列出與 [expected] 不同的欄位名稱與局的身分，不列欄位內容（可能含有暗牌）。
+ *
  * 寫入後確認只有局的身分改變：讀回的局序與開局世代各是預期的值、權威狀態的載入代數不變、表演識別碼不變，
  * 牌桌狀態在寫入前擷取的送出來源仍有效（同一次執行與同一筆位置登記）。
  *
@@ -238,7 +236,7 @@ internal enum class AutotestRoundAdvance {
  *
  * @param name 案例名稱。
  * @param tableId 牌桌。
- * @param expected 寫入前預期的對局。對局已改變時不寫入。
+ * @param expected 停住的那一局。當下的對局已不是這一局時不寫入。
  * @param advance 前進的方式。
  * @return 寫入且上述確認都通過時為 true。
  */
@@ -251,10 +249,18 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
     if (!check("[$name] The table has a state delivery source", source != null) || source == null) return false
     val expectedSerial = expected.tableState.roundSerial + if (advance == AutotestRoundAdvance.ROUND_SERIAL) 1 else 0
     val expectedGeneration = expected.openingGeneration + if (advance == AutotestRoundAdvance.OPENING_GENERATION) 1 else 0
+    var rejected: Game? = null
     val written = services.authoritativeStore.writeVenue(tableId) { proof ->
         services.authoritativeStore.update(held = proof) { state ->
             val game = state.games[tableId]
-            if (game != expected) return@update AuthoritativeStateUpdate(state, null)
+            val sameRound = game != null &&
+                game.matchId == expected.matchId &&
+                game.tableState.roundSerial == expected.tableState.roundSerial &&
+                game.openingGeneration == expected.openingGeneration
+            if (!sameRound) {
+                rejected = game
+                return@update AuthoritativeStateUpdate(state, null)
+            }
             val advanced = game.copy(
                 tableState = game.tableState.copy(roundSerial = expectedSerial),
                 openingGeneration = expectedGeneration,
@@ -266,7 +272,10 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
             AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to advanced)), advanced)
         }
     }
-    if (!check("[$name] The round identity advances on the same match", written != null)) return false
+    val changed = rejected?.let { current ->
+        "round ${current.matchId}/${current.tableState.roundSerial}/${current.openingGeneration}; changed fields: ${gameFieldDifferences(expected, current)}"
+    } ?: "no game at the table"
+    if (!check("[$name] The round identity advances on the same match", written != null, if (written == null) "the held round is no longer current: $changed" else null)) return false
     val after = services.gameRepository.getGame(tableId)
     val identity = after?.let { Triple(it.matchId, it.tableState.roundSerial, it.openingGeneration) }
     val checks = listOf(
@@ -386,14 +395,48 @@ private const val SYNC_SOUND_ID = "minecraft:block.amethyst_block.chime"
 /** 等對照聲音的最長時間。 */
 private val SYNC_BOUNDARY_TIMEOUT = 10.seconds
 
-/** 對局要連續幾個遊戲刻沒有變化才算穩定。 */
-private const val GAME_STABLE_TICKS = 20
-
 /** 等回房清桌的最長時間。 */
 private val TABLE_CLEAR_TIMEOUT = 10.seconds
 
-/** 等對局穩定的最長時間。 */
-private val GAME_SETTLE_TIMEOUT = 60.seconds
-
 /** 等伺服器取樣到指定遊戲時間的預設最長時間。 */
 private val TICK_RECORD_TIMEOUT = 10.seconds
+
+/**
+ * 列出兩份牌局不同的欄位名稱，牌桌狀態另外列出局序與玩家，供寫入被拒時說明牌局哪裡變了。只列名稱，不列內容。
+ *
+ * @param before 先前讀到的牌局。
+ * @param after 之後讀到的牌局。
+ * @return 不同欄位的名稱，以逗號分隔。
+ */
+private fun gameFieldDifferences(before: Game, after: Game): String {
+    val fields = listOf<Pair<String, (Game) -> Any?>>(
+        "tableState.roundSerial" to { it.tableState.roundSerial },
+        "tableState.players" to { it.tableState.players },
+        "tableState" to { it.tableState },
+        "flowConfig" to { it.flowConfig },
+        "remainingReserveByPlayerId" to { it.remainingReserveByPlayerId },
+        "forcedAutoPlayPlayerIds" to { it.forcedAutoPlayPlayerIds },
+        "enabledAutomaticControlIdsByPlayerId" to { it.enabledAutomaticControlIdsByPlayerId },
+        "automaticControlRevision" to { it.automaticControlRevision },
+        "isMatchOver" to { it.isMatchOver },
+        "pendingTransition" to { it.pendingTransition },
+        "roundCompletion" to { it.roundCompletion },
+        "matchEndReasonId" to { it.matchEndReasonId },
+        "matchResult" to { it.matchResult },
+        "pendingRuleDecision" to { it.pendingRuleDecision },
+        "ruleDecisionWin" to { it.ruleDecisionWin },
+        "hostId" to { it.hostId },
+        "roomPlayerIds" to { it.roomPlayerIds },
+        "aiPlayerStrategyKeys" to { it.aiPlayerStrategyKeys },
+        "interruptedBaseByPlayerId" to { it.interruptedBaseByPlayerId },
+        "matchId" to { it.matchId },
+        "roomAdmission" to { it.roomAdmission },
+        "matchSeed" to { it.matchSeed },
+        "roundActivity" to { it.roundActivity },
+        "inactiveRoundStreak" to { it.inactiveRoundStreak },
+        "offlinePauseElapsed" to { it.offlinePauseElapsed },
+        "openingGeneration" to { it.openingGeneration },
+        "decisionRevision" to { it.decisionRevision },
+    )
+    return fields.filter { (_, read) -> read(before) != read(after) }.joinToString { (name, _) -> name }
+}
