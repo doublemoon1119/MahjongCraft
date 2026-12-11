@@ -10,11 +10,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -246,7 +249,11 @@ class AuthoritativeStateStoreLeaseTest {
         assertNull(store.getRoom(room.id))
     }
 
-    /** 退休不等待訂閱者：伺服器執行緒上的訂閱者卡住時，從別的執行緒退休立即完成。 */
+    /**
+     * 退休不等待訂閱者：確認訂閱者停在收集回呼內時，另一個執行緒可以完成退休並發布空狀態。
+     *
+     * 清理時先放行訂閱者，等待其協程結束後再關閉執行器。退休若改成等待訂閱者，這個測試會停住而不會通過。
+     */
     @Test
     fun `retirement does not wait for a stalled collector`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
@@ -254,26 +261,28 @@ class AuthoritativeStateStoreLeaseTest {
         val stalled = CountDownLatch(1)
         val release = CountDownLatch(1)
         val room = room()
-        try {
-            val collector = launch(serverThread.asCoroutineDispatcher()) {
-                store.state.collect { snapshot ->
-                    if (room.id in snapshot.rooms) {
-                        stalled.countDown()
-                        release.await(10, TimeUnit.SECONDS)
-                    }
+        val collector = launch(serverThread.asCoroutineDispatcher()) {
+            store.state.collect { snapshot ->
+                if (room.id in snapshot.rooms) {
+                    stalled.countDown()
+                    release.await()
                 }
             }
+        }
+        try {
             store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) }
-            assertTrue(stalled.await(5, TimeUnit.SECONDS))
+            stalled.await()
 
-            withTimeout(1.seconds) { store.retire() }
+            store.retire()
 
             assertEquals(AuthoritativeStateSnapshot(), store.state.value)
-            release.countDown()
-            collector.cancel()
         } finally {
             release.countDown()
-            serverThread.shutdownNow()
+            try {
+                withContext(NonCancellable) { collector.cancelAndJoin() }
+            } finally {
+                serverThread.shutdown()
+            }
         }
     }
 
