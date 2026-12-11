@@ -48,7 +48,7 @@ import kotlin.uuid.Uuid
  * @property validator 驗證情境產生的權威狀態。
  * @property membershipRepository 查詢玩家所在的牌桌。
  * @property gameRepository 原子更新目前對局。
- * @property busyTracker 查詢牌桌呈現是否仍在執行。
+ * @property busyTracker 查詢牌桌呈現是否仍在執行，壓力重播期間也以它讓牌桌保持忙碌。
  * @property presentationSynchronizer 提交情境的整批桌面呈現。
  * @property decisionAvailabilityService 更新可操作狀態與計時。
  * @property exclusions 成就與事件掛勾共用的 debug 場次排除名單。
@@ -89,6 +89,13 @@ class DebugGameScenarioLoader(
     /**
      * 載入情境並連續重建正式桌面呈現，以重現生命週期問題。
      *
+     * - 次數大於一時，從第一次載入的寫入到最後一次重建結束為止，牌桌對其他人一直算忙碌：計時暫停，伺服器不推進對局
+     *   （例如替莊家摸牌或 AI 出牌），玩家也不能操作，每一次重建都從同一個開局開始。重建結束後牌桌照常進行，再開局首的規則選擇。
+     *   次數為一時與 [load] 相同。
+     * - 忙碌標記在第一次載入的場地寫入持有內、提交整批呈現之前取得，與載入之間沒有空檔。
+     * - 仍可能被其他寫入打斷，例如所有真人離線超過時限而中止對局，或管理指令改寫對局。下一次重建前發現時，依改變的部分拒絕；
+     *   其他時候依整批呈現或局首選擇的結果拒絕。
+     *
      * @param playerId 發起指令的玩家識別碼。
      * @param scenarioId 已登記的開發情境識別碼。
      * @param presentationCount 重建呈現的次數，必須為正數。
@@ -119,8 +126,35 @@ class DebugGameScenarioLoader(
         val scenario = registry.get(scenarioId) ?: return DebugGameScenarioLoadResult.Rejected("Unknown scenario: $scenarioId")
         val tableId = membershipRepository.getVenueId(playerId)
             ?: return DebugGameScenarioLoadResult.Rejected("Player is not in a Mahjong game")
+        val stressHold = if (presentationCount > 1) StressHold(tableId) else null
+        try {
+            return presentAndOpen(tableId, playerId, scenarioId, scenario, presentationCount, stressHold)
+        } finally {
+            stressHold?.release()
+        }
+    }
+
+    /**
+     * 換上情境、依次數重建呈現，最後開局首的規則選擇並交接計時。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param playerId 發起指令的玩家識別碼。
+     * @param scenarioId 情境識別碼。
+     * @param scenario 要載入的情境。
+     * @param presentationCount 要重建的呈現次數。
+     * @param stressHold 壓力重播的忙碌標記，單次載入為 null。最後一次重建結束後在這裡釋放，例外時由呼叫端釋放。
+     * @return 載入成功或拒絕原因，見 [loadAndRepeatPresentation]。
+     */
+    private suspend fun presentAndOpen(
+        tableId: Uuid,
+        playerId: Uuid,
+        scenarioId: String,
+        scenario: DebugGameScenario,
+        presentationCount: Int,
+        stressHold: StressHold?,
+    ): DebugGameScenarioLoadResult {
         var replacement = try {
-            withTimeoutOrNull(READY_TIMEOUT) { replaceWhenReady(tableId, playerId, scenario) }
+            withTimeoutOrNull(READY_TIMEOUT) { replaceWhenReady(tableId, playerId, scenario, stressHold) }
                 ?: return DebugGameScenarioLoadResult.Rejected("The table did not become ready within $READY_TIMEOUT")
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -131,15 +165,24 @@ class DebugGameScenarioLoader(
         stateStore.stopHistoryRecording(replacement.result.game.matchId)
 
         try {
-            for (iteration in 0 until presentationCount) {
-                if (iteration > 0) {
-                    if (!awaitPresentationAvailable(tableId)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
-                    replacement = presentAgain(tableId, replacement)
-                        ?: return DebugGameScenarioLoadResult.Rejected("The game moved on before the scenario was presented again")
+            val hold = stressHold?.lease
+            try {
+                for (iteration in 0 until presentationCount) {
+                    if (iteration > 0) {
+                        if (!awaitPresentationAvailable(tableId, hold)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
+                        replacement = when (val next = presentAgain(tableId, replacement)) {
+                            is PresentAgainOutcome.Presented -> next.replacement
+                            is PresentAgainOutcome.Changed -> return DebugGameScenarioLoadResult.Rejected(
+                                reason = "The game moved on before the scenario was presented again; changed: ${next.changedParts.joinToString()}",
+                            )
+                        }
+                    }
+                    rejectionOf(replacement.admission)?.let { reason -> return DebugGameScenarioLoadResult.Rejected(reason) }
                 }
-                rejectionOf(replacement.admission)?.let { reason -> return DebugGameScenarioLoadResult.Rejected(reason) }
+                if (hold != null && !awaitPresentationAvailable(tableId, hold)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
+            } finally {
+                stressHold?.release()
             }
-            if (presentationCount > 1 && !awaitPresentationAvailable(tableId)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
             if (replacement.result.presentation is DebugGameScenarioPresentation.InitialRound) {
                 val rejection = openRoundStartDecision(
                     loaded = replacement.result.game,
@@ -167,6 +210,7 @@ class DebugGameScenarioLoader(
      * @param tableId 牌桌識別碼。
      * @param playerId 發起指令的玩家識別碼。
      * @param scenario 要載入的情境。
+     * @param stressHold 壓力重播的忙碌標記，在換上之後、提交整批呈現之前取得。單次載入為 null。
      * @return 實際採用的情境結果與它的呈現提交。
      * @throws IllegalArgumentException 沒有進行中的對局、對局已結束或情境驗證失敗時拋出。
      */
@@ -174,6 +218,7 @@ class DebugGameScenarioLoader(
         tableId: Uuid,
         playerId: Uuid,
         scenario: DebugGameScenario,
+        stressHold: StressHold?,
     ): ScenarioReplacement {
         while (true) {
             while (busyTracker.isBusy(tableId)) delay(PRESENTATION_POLL_INTERVAL)
@@ -198,7 +243,10 @@ class DebugGameScenarioLoader(
                     )
                     result.game to result
                 }
-                loaded?.let { admit(it, adopted) }
+                loaded?.let {
+                    stressHold?.take(checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId)
+                    admit(it, adopted)
+                }
             }
             if (replacement != null) return replacement
             delay(PRESENTATION_POLL_INTERVAL)
@@ -215,10 +263,11 @@ class DebugGameScenarioLoader(
      *
      * @param tableId 牌桌識別碼。
      * @param previous 上一次採用的情境結果。
-     * @return 這一次採用的情境結果與它的呈現提交。對局已被其他寫入改變時為 null。
+     * @return 這一次採用的情境結果與它的呈現提交；對局已改變或已移除時停止重播，並回報改變的部分。
      */
-    private suspend fun presentAgain(tableId: Uuid, previous: ScenarioReplacement): ScenarioReplacement? = stateStore.writeVenue(tableId) { proof ->
+    private suspend fun presentAgain(tableId: Uuid, previous: ScenarioReplacement): PresentAgainOutcome = stateStore.writeVenue(tableId) { proof ->
         var adopted: Game? = null
+        var changedParts: List<String> = emptyList()
         val next = gameRepository.updateGame(
             gameId = tableId,
             afterReleased = { game, _ ->
@@ -227,11 +276,16 @@ class DebugGameScenarioLoader(
             },
             held = proof,
         ) { currentGame ->
-            if (currentGame == null || !currentGame.equalsExceptTimerState(previous.result.game)) return@updateGame currentGame to null
+            if (currentGame == null) {
+                changedParts = listOf(REMOVED_GAME_PART)
+                return@updateGame null to null
+            }
+            changedParts = currentGame.changedPartsExceptTimerState(previous.result.game)
+            if (changedParts.isNotEmpty()) return@updateGame currentGame to null
             val result = previous.result.copy(game = currentGame).withNextOpeningGeneration(currentGame)
             result.game to result
         }
-        next?.let { admit(it, adopted) }
+        next?.let { PresentAgainOutcome.Presented(admit(it, adopted)) } ?: PresentAgainOutcome.Changed(changedParts)
     }
 
     /**
@@ -282,13 +336,39 @@ class DebugGameScenarioLoader(
     }
 
     /**
+     * 壓力重播期間讓牌桌對其他人保持忙碌的標記。
+     *
+     * @property tableId 牌桌識別碼。
+     */
+    private inner class StressHold(private val tableId: Uuid) {
+        /** 已取得的忙碌標記。還沒取得時為 null。 */
+        var lease: TablePresentationBusyTracker.PendingLease? = null
+            private set
+
+        /**
+         * 為 [matchId] 這一場取得忙碌標記。
+         *
+         * @param matchId 換上情境的場次。
+         */
+        fun take(matchId: Uuid) {
+            lease = busyTracker.beginPending(tableId, matchId, STRESS_HOLD_OPERATION)
+        }
+
+        /** 釋放忙碌標記。沒有取得或已釋放時不做任何事。 */
+        fun release() {
+            lease?.complete()
+        }
+    }
+
+    /**
      * 等待上一輪桌面呈現解除忙碌，最多等待設定的上限。
      *
      * @param tableId 要等待的牌桌識別碼。
+     * @param hold 壓力重播自己持有的忙碌標記，不列入等待。
      * @return 在上限內解除忙碌時為 true。
      */
-    private suspend fun awaitPresentationAvailable(tableId: Uuid): Boolean = withTimeoutOrNull(PRESENTATION_TIMEOUT) {
-        while (busyTracker.isBusy(tableId)) delay(PRESENTATION_POLL_INTERVAL)
+    private suspend fun awaitPresentationAvailable(tableId: Uuid, hold: TablePresentationBusyTracker.PendingLease?): Boolean = withTimeoutOrNull(PRESENTATION_TIMEOUT) {
+        while (busyTracker.isBusy(tableId, excluding = hold)) delay(PRESENTATION_POLL_INTERVAL)
     } != null
 
     /** 等待牌桌與呈現的上限與檢查間隔。 */
@@ -301,6 +381,9 @@ class DebugGameScenarioLoader(
 
         /** 呈現等待超過上限時回覆的原因。 */
         val PRESENTATION_BUSY: String = "The table stayed busy for $PRESENTATION_TIMEOUT; load the scenario again"
+
+        /** 壓力重播持有的忙碌標記名稱。 */
+        const val STRESS_HOLD_OPERATION: String = "debugScenarioStress"
 
         /** Busy 狀態的輪詢間隔。 */
         val PRESENTATION_POLL_INTERVAL: Duration = 50.milliseconds
@@ -352,19 +435,67 @@ internal fun DebugGameScenario.buildReplacement(
  */
 private class ScenarioReplacement(val result: DebugGameScenarioResult, val admission: DebugGameScenarioAdmission)
 
+/** 單次壓力重播的結果。 */
+private sealed interface PresentAgainOutcome {
+    /**
+     * 換上了新的開局。
+     *
+     * @property replacement 這一次採用的情境結果與它的呈現提交。
+     */
+    class Presented(val replacement: ScenarioReplacement) : PresentAgainOutcome
+
+    /**
+     * 對局已改變或已移除，沒有換上。
+     *
+     * @property changedParts 改變的部分，見 [changedPartsExceptTimerState]。
+     */
+    class Changed(val changedParts: List<String>) : PresentAgainOutcome
+}
+
+/** 對局已從場地移除時回報的改變部分。 */
+private const val REMOVED_GAME_PART = "game removed"
+
 /**
- * 兩局除了計時狀態之外是否相同，供壓力重播比較重播之間對局是否改變。
+ * 兩局除了計時狀態之外有哪些部分不同，供壓力重播比較重播之間對局是否改變，並在拒絕時說明改變了什麼。
  *
- * - 先比較牌桌，牌桌相同時玩家也相同，才能把計時狀態換成 [other] 的值再整局比較。
+ * - 不比較剩餘思考時間、中斷時的計時基準、離線暫停時間與決策修訂。
+ * - 逐一比較其他屬性，以屬性名稱回報。
+ * - 列出的屬性都相同，但把計時狀態換成 [other] 的值之後兩局仍不同時，回報 `other`。
  *
  * @receiver 目前的對局。
  * @param other 要比較的對局。
- * @return 除了剩餘思考時間、中斷時的計時基準、離線暫停時間與決策修訂之外都相同時為 true。
+ * @return 不同的部分，依屬性宣告順序；只有計時狀態不同或完全相同時為空。
  */
-internal fun Game.equalsExceptTimerState(other: Game): Boolean = tableState == other.tableState &&
-    copy(
+internal fun Game.changedPartsExceptTimerState(other: Game): List<String> {
+    val parts = buildList {
+        if (tableState != other.tableState) add("tableState")
+        if (flowConfig != other.flowConfig) add("flowConfig")
+        if (forcedAutoPlayPlayerIds != other.forcedAutoPlayPlayerIds) add("forcedAutoPlayPlayerIds")
+        if (enabledAutomaticControlIdsByPlayerId != other.enabledAutomaticControlIdsByPlayerId) add("enabledAutomaticControlIdsByPlayerId")
+        if (automaticControlRevision != other.automaticControlRevision) add("automaticControlRevision")
+        if (isMatchOver != other.isMatchOver) add("isMatchOver")
+        if (pendingTransition != other.pendingTransition) add("pendingTransition")
+        if (roundCompletion != other.roundCompletion) add("roundCompletion")
+        if (matchEndReasonId != other.matchEndReasonId) add("matchEndReasonId")
+        if (matchResult != other.matchResult) add("matchResult")
+        if (pendingRuleDecision != other.pendingRuleDecision) add("pendingRuleDecision")
+        if (ruleDecisionWin != other.ruleDecisionWin) add("ruleDecisionWin")
+        if (hostId != other.hostId) add("hostId")
+        if (roomPlayerIds != other.roomPlayerIds) add("roomPlayerIds")
+        if (aiPlayerStrategyKeys != other.aiPlayerStrategyKeys) add("aiPlayerStrategyKeys")
+        if (matchId != other.matchId) add("matchId")
+        if (roomAdmission != other.roomAdmission) add("roomAdmission")
+        if (matchSeed != other.matchSeed) add("matchSeed")
+        if (roundActivity != other.roundActivity) add("roundActivity")
+        if (inactiveRoundStreak != other.inactiveRoundStreak) add("inactiveRoundStreak")
+        if (openingGeneration != other.openingGeneration) add("openingGeneration")
+    }
+    if (parts.isNotEmpty()) return parts
+    val timerOnly = copy(
         remainingReserveByPlayerId = other.remainingReserveByPlayerId,
         interruptedBaseByPlayerId = other.interruptedBaseByPlayerId,
         offlinePauseElapsed = other.offlinePauseElapsed,
         decisionRevision = other.decisionRevision,
     ) == other
+    return if (timerOnly) emptyList() else listOf("other")
+}

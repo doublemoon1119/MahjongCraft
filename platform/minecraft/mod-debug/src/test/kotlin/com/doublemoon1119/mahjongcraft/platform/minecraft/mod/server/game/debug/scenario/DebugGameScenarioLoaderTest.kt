@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
@@ -20,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
@@ -34,6 +38,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -100,12 +107,12 @@ class DebugGameScenarioLoaderTest {
     /** 重播之間別的情境換上新開局，或對局有公開或不公開的其他寫入：不再重播、不開局首選擇、不同步，對局維持別人寫入的那一個。 */
     @Test
     fun `a stress replay stops when another write changed the game`() = runBlocking {
-        val writes = listOf<(Game) -> Game>(
-            { current -> current.copy(openingGeneration = current.openingGeneration + 1L) },
-            { current -> current.copy(tableState = current.tableState.copy(comboCount = current.tableState.comboCount + 1)) },
-            { current -> current.copy(inactiveRoundStreak = current.inactiveRoundStreak + 1) },
+        val writes = listOf<Pair<String, (Game) -> Game>>(
+            "openingGeneration" to { current -> current.copy(openingGeneration = current.openingGeneration + 1L) },
+            "tableState" to { current -> current.copy(tableState = current.tableState.copy(comboCount = current.tableState.comboCount + 1)) },
+            "inactiveRoundStreak" to { current -> current.copy(inactiveRoundStreak = current.inactiveRoundStreak + 1) },
         )
-        writes.forEach { change ->
+        writes.forEach { (changedPart, change) ->
             val fixture = Fixture()
             var written: Game? = null
             fixture.presenter.outcome = { call ->
@@ -115,11 +122,138 @@ class DebugGameScenarioLoaderTest {
 
             val result = fixture.loader.stress(fixture.invokerId, DEALER_FLOWER, presentationCount = 3)
 
-            assertEquals(DebugGameScenarioLoadResult.Rejected("The game moved on before the scenario was presented again"), result)
+            assertEquals(
+                expected = DebugGameScenarioLoadResult.Rejected("The game moved on before the scenario was presented again; changed: $changedPart"),
+                actual = result,
+            )
             assertEquals(1, fixture.presenter.admitted.size)
             assertSame(assertNotNull(written), fixture.storedGame())
             assertTrue(fixture.venueSynchronizer.synchronizations.isEmpty())
         }
+    }
+
+    /**
+     * 壓力重播從第一次載入的提交到最後一次重建結束，經由正式的忙碌判斷，牌桌對其他人一直算忙碌，結束後不再忙碌。
+     *
+     * - 第一次提交整批呈現時（仍在載入的場地寫入持有內）就已經忙碌。
+     * - 每一批等結果時與兩批之間都忙碌。
+     * - 開局首的規則選擇之前（重讀場地對局時）已不再忙碌。
+     */
+    @Test
+    fun `a stress replay keeps the table busy for others from the first admission to the last rebuild`() = runBlocking {
+        val fixture = Fixture()
+        val gate = TrackerGamePresentationBusyGate(fixture.busyTracker)
+        val busyAtAdmissions = mutableListOf<Boolean>()
+        val busyDuringBatches = mutableListOf<Boolean>()
+        fixture.presenter.onAdmit = { busyAtAdmissions += gate.isBusy(fixture.tableId) }
+        fixture.presenter.outcome = { _ ->
+            busyDuringBatches += gate.isBusy(fixture.tableId)
+            PresentationBatchResult.COMPLETED
+        }
+        val busyAtReReads = mutableListOf<Boolean>()
+        fixture.afterReRead = { busyAtReReads += gate.isBusy(fixture.tableId) }
+
+        val result = fixture.loader.stress(fixture.invokerId, DEALER_FLOWER, presentationCount = 3)
+
+        assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER, 3), result)
+        assertEquals(listOf(true, true, true), busyAtAdmissions)
+        assertEquals(listOf(true, true, true), busyDuringBatches)
+        assertTrue(busyAtReReads.isNotEmpty())
+        assertTrue(busyAtReReads.none { it }, "busy at re-reads: $busyAtReReads")
+        assertFalse(gate.isBusy(fixture.tableId))
+    }
+
+    /** 單次載入不取得壓力重播的忙碌標記。 */
+    @Test
+    fun `a single load takes no stress hold`() = runBlocking {
+        val fixture = Fixture()
+        val operations = mutableListOf<List<String>>()
+        fixture.presenter.onAdmit = { operations += fixture.busyTracker.pendingOperations(fixture.tableId) }
+        fixture.presenter.outcome = { _ ->
+            operations += fixture.busyTracker.pendingOperations(fixture.tableId)
+            PresentationBatchResult.COMPLETED
+        }
+
+        fixture.loader.load(fixture.invokerId, DEALER_FLOWER)
+
+        assertEquals(listOf(emptyList(), emptyList()), operations)
+    }
+
+    /** 第一次提交整批呈現失敗時，已在載入寫入內取得的忙碌標記同樣釋放。 */
+    @Test
+    fun `a stress replay whose first admission fails frees the table`() = runBlocking {
+        val fixture = Fixture()
+        fixture.presenter.onAdmit = { error("admission failed") }
+
+        val result = fixture.loader.stress(fixture.invokerId, DEALER_FLOWER, presentationCount = 2)
+
+        assertEquals(DebugGameScenarioLoadResult.Rejected("admission failed"), result)
+        assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
+    }
+
+    /** 重播之間被拒絕時同樣釋放忙碌標記。 */
+    @Test
+    fun `a rejected stress replay frees the table`() = runBlocking {
+        val fixture = Fixture()
+        fixture.presenter.outcome = { call ->
+            if (call == 1) fixture.write { current -> current.copy(inactiveRoundStreak = current.inactiveRoundStreak + 1) }
+            PresentationBatchResult.COMPLETED
+        }
+
+        val result = fixture.loader.stress(fixture.invokerId, DEALER_FLOWER, presentationCount = 2)
+
+        assertIs<DebugGameScenarioLoadResult.Rejected>(result)
+        assertFalse(fixture.busyTracker.isBusy(fixture.tableId))
+    }
+
+    /** 重播之間對局被移除：不再重播，回報對局已移除。 */
+    @Test
+    fun `a stress replay stops when the game was removed`() = runBlocking {
+        val fixture = Fixture()
+        fixture.presenter.outcome = { call ->
+            if (call == 1) fixture.gameRepository.removeTableState(fixture.tableId)
+            PresentationBatchResult.COMPLETED
+        }
+
+        val result = fixture.loader.stress(fixture.invokerId, DEALER_FLOWER, presentationCount = 2)
+
+        assertEquals(
+            expected = DebugGameScenarioLoadResult.Rejected("The game moved on before the scenario was presented again; changed: game removed"),
+            actual = result,
+        )
+        assertEquals(1, fixture.presenter.admitted.size)
+    }
+
+    /** 比較時不看計時狀態，其他屬性依宣告順序回報。 */
+    @Test
+    fun `changed parts skip the timer state and list the other parts in order`() = runBlocking {
+        val fixture = Fixture()
+        val game = fixture.storedGame()
+        val interrupted = InterruptedDecisionBase(
+            decision = PlayerDecisionIdentity(
+                matchId = game.matchId,
+                roundSerial = game.tableState.roundSerial,
+                openingGeneration = game.openingGeneration,
+                phase = PlayerDecisionPhase.OWN_TURN,
+                occasionId = null,
+                ownTurnRevision = 0L,
+            ),
+            base = 2.seconds,
+        )
+        val timerOnly = game.copy(
+            remainingReserveByPlayerId = game.remainingReserveByPlayerId.mapValues { 1.seconds },
+            interruptedBaseByPlayerId = mapOf(fixture.invokerId to interrupted),
+            offlinePauseElapsed = 3.seconds,
+            decisionRevision = game.decisionRevision + 1L,
+        )
+        assertNotEquals(game.interruptedBaseByPlayerId, timerOnly.interruptedBaseByPlayerId)
+        val changed = timerOnly.copy(
+            forcedAutoPlayPlayerIds = setOf(fixture.invokerId),
+            openingGeneration = game.openingGeneration + 1L,
+        )
+
+        assertEquals(emptyList(), timerOnly.changedPartsExceptTimerState(game))
+        assertEquals(listOf("forcedAutoPlayPlayerIds", "openingGeneration"), changed.changedPartsExceptTimerState(game))
     }
 
     /** 重播之間只有計時狀態被寫入（例如計時暫停）：照常重播，下一次以寫入後的對局換上新開局，計時狀態保留。 */
@@ -257,6 +391,9 @@ class DebugGameScenarioLoaderTest {
         /** 呈現器。 */
         val presenter = RecordingPresenter()
 
+        /** 載入器查詢與標記牌桌忙碌的追蹤器。 */
+        val busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() }
+
         /** 台灣麻將的規則選擇流程。 */
         private val resolverRegistry = RuleDecisionResolverRegistry().apply {
             register(TaiwanFlowerRuleDecisionResolver)
@@ -284,7 +421,7 @@ class DebugGameScenarioLoaderTest {
                     validator = DebugGameScenarioValidator(scenarioModuleRegistry),
                     membershipRepository = membership,
                     gameRepository = observedRepository,
-                    busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() },
+                    busyTracker = busyTracker,
                     presentationSynchronizer = presenter,
                     decisionAvailabilityService = GameDecisionAvailabilityService(
                         busyGate = FakeGamePresentationBusyGate(),

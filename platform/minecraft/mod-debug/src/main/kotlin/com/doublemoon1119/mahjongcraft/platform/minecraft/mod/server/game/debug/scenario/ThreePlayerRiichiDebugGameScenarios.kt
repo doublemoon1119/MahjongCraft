@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
  * - 全部沿用 [SeatSetupScenario]：呼叫者是莊家、剛摸到牌，座位順序為呼叫者 → 下家 → 上家，兩家對手依排定的牌摸切。
  * - 呼叫者預先有捨牌，牌局不在第一巡。
  * - 情境都停在還沒有人拔北的時候，拔北、補牌、搶北與槓都在載入後走正式流程。
- * - 牌牆開局的位置與三面牌牆的樣子另外用正式開局情境 `mahjongcraft:riichi_wall_opening` 驗收，
+ * - 牌牆開局的位置與三面牌牆的樣子另外用正式開局情境 `mahjongcraft:riichi/debug/wall_opening` 驗收，
  *   它在三人日麻的桌子會依三人規則擲骰開門。
  *
  * `auto_north_riichi` 開頭的情境改用開發用的自動拔北三人日麻，其餘情境載入後恢復一般的三人日麻：
