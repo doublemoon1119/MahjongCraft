@@ -21,6 +21,12 @@ enum class RoundConclusionWriteSource {
      */
     ABORTIVE_DRAW_DECLARATION,
 
+    /**
+     * 指令在同一筆寫入強制結束本局並寫入強制結束摘要。寫入自己交接本局的結算呈現，與 [ABORTIVE_DRAW_DECLARATION] 一樣由登記掛上
+     * [PendingGameTransition.BeginRoundEndDecision]。前值不能有待完成流程，只有這個來源可以寫入強制結束。
+     */
+    FORCED_END,
+
     /** 特殊結果不成立後排定一般流局結算：只能把 [PendingGameTransition.ResolveExhaustedWall] 換成 [PendingGameTransition.SettleExhaustiveDraw]。 */
     EXHAUSTED_WALL_SCHEDULE,
 }

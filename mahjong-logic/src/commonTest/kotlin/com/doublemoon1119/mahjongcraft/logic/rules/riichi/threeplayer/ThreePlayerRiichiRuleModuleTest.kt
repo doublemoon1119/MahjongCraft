@@ -554,6 +554,7 @@ class ThreePlayerRiichiRuleModuleTest {
                 beneficiaryPlayerIds = emptySet(),
                 transitionDirective = RoundTransitionDirective.PassToNextSeat,
                 settledScoresByPlayerId = state.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             ),
             rankedPlayerIds = players.sortedByDescending { it.score }.map { it.id },
         )

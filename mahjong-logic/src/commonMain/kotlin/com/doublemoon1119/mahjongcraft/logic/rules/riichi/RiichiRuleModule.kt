@@ -21,6 +21,8 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.layout.RiichiWallLayou
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.opening.RIICHI_WITHOUT_WALL_OPENING_PROCEDURE
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.opening.RiichiWallOpeningPolicy
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.DealerAndComboForcedRoundEndDeclaration
+import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -66,6 +68,9 @@ class RiichiRuleModule(
 
     /** 建立支援南入、西入、驟死、和了止め與擊飛的日麻 progression policy。 */
     override fun createMatchProgressionPolicy(): MatchProgressionPolicy = RiichiMatchProgressionPolicy(config)
+
+    /** 強制結束本局時可以指定下一局的莊家去留與連莊次數。 */
+    override fun forcedRoundEndDeclaration(): ForcedRoundEndDeclaration = DealerAndComboForcedRoundEndDeclaration
 
     /**
      * 莊家和牌、荒牌流局時莊家聽牌，或發生途中流局時，均由莊家連莊。其餘情況過莊。

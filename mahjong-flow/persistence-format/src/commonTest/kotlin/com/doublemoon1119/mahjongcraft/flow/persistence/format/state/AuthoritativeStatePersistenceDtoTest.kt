@@ -454,6 +454,55 @@ class AuthoritativeStatePersistenceDtoTest {
         }
     }
 
+    /** 驗證強制結束本局與它的摘要成對還原：局末待接續、待換局，以及終局後只剩最後一局的桌況。 */
+    @Test
+    fun `a forced round end round-trips with its summary`() {
+        val forcedTable = createGame().copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ForcedEnd))
+        val summary = forcedRoundCompletion(forcedTable)
+        val games = listOf(
+            Game(tableState = forcedTable, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = 7L), roundCompletion = summary, openingGeneration = 2L, decisionRevision = 7L),
+            Game(tableState = forcedTable, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.AdvanceRound, roundCompletion = summary, openingGeneration = 2L, decisionRevision = 7L),
+            Game(tableState = forcedTable, flowConfig = GameFlowConfig(), isMatchOver = true, pendingTransition = PendingGameTransition.ReturnToRoom, openingGeneration = 2L, decisionRevision = 7L),
+        )
+
+        games.forEach { game -> assertEquals(game, restore(game), "transition ${game.pendingTransition}") }
+    }
+
+    /** 驗證強制結束本局與摘要不成對時無法還原，不論掛著哪種待完成流程。 */
+    @Test
+    fun `an unpaired forced round end is rejected`() {
+        val table = createGame()
+        val forcedTable = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ForcedEnd))
+        val drawTable = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)))
+        val cases = mapOf(
+            "forced end with a win summary" to Game(tableState = forcedTable, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.AdvanceRound, roundCompletion = roundCompletion(forcedTable)),
+            "forced summary for a draw" to Game(tableState = drawTable, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.AdvanceRound, roundCompletion = forcedRoundCompletion(drawTable)),
+            "forced summary while the round is in progress" to Game(tableState = table, flowConfig = GameFlowConfig(), roundCompletion = forcedRoundCompletion(table)),
+            "forced end without a summary before the match is over" to Game(tableState = forcedTable, flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.AdvanceRound),
+            "forced end without a summary and a pending round transition" to Game(
+                tableState = forcedTable,
+                flowConfig = GameFlowConfig(),
+                isMatchOver = true,
+                pendingTransition = PendingGameTransition.AdvanceRound,
+            ),
+            "forced summary with changed scores" to Game(
+                tableState = forcedTable,
+                flowConfig = GameFlowConfig(),
+                pendingTransition = PendingGameTransition.AdvanceRound,
+                roundCompletion = forcedRoundCompletion(forcedTable).let { it.copy(settledScoresByPlayerId = it.settledScoresByPlayerId.mapValues { (_, score) -> score + 1 }) },
+            ),
+            "forced summary passing the deal to the current dealer" to Game(
+                tableState = forcedTable,
+                flowConfig = GameFlowConfig(),
+                pendingTransition = PendingGameTransition.AdvanceRound,
+                roundCompletion = forcedRoundCompletion(forcedTable).copy(transitionDirective = RoundTransitionDirective.PassTo(forcedTable.dealerPlayerId)),
+            ),
+        )
+        cases.forEach { (label, game) ->
+            assertFailsWith<IllegalArgumentException>(label) { restore(game) }
+        }
+    }
+
     /** 驗證牌山摸完的意圖只在實例等於決策修訂、場次未結束、本局進行中、沒有結算摘要也沒有開著的規則選擇時還原。 */
     @Test
     fun `an exhausted wall that does not fit the game is rejected`() {
@@ -603,6 +652,22 @@ class AuthoritativeStatePersistenceDtoTest {
         beneficiaryPlayerIds = setOf(table.players.single().id),
         transitionDirective = RoundTransitionDirective.RepeatDealer,
         settledScoresByPlayerId = table.players.associate { it.id to it.score },
+        nextComboCountOverride = null,
+    )
+
+    /**
+     * 建立 [table] 的強制結束摘要。
+     *
+     * @param table 已結算的桌況。
+     * @return 指定下一局連莊次數的強制結束摘要。
+     */
+    private fun forcedRoundCompletion(table: TableState): RoundCompletionSummary = RoundCompletionSummary(
+        outcomeId = RoundConclusion.ForcedEnd.OUTCOME_ID,
+        classification = RoundCompletionClassification.FORCED_END,
+        beneficiaryPlayerIds = emptySet(),
+        transitionDirective = RoundTransitionDirective.RepeatDealer,
+        settledScoresByPlayerId = table.players.associate { it.id to it.score },
+        nextComboCountOverride = 4,
     )
 
     /** 驗證存檔中的負數決策修訂或開局世代無法還原成權威遊戲。 */

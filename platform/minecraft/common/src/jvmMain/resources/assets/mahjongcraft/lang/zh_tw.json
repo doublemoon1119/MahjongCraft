@@ -584,6 +584,7 @@
   "mahjongcraft.history_screen.round.classification.abortive_draw": "途中流局",
   "mahjongcraft.history_screen.round.classification.exhaustive_draw": "流局",
   "mahjongcraft.history_screen.round.classification.extension": "擴充規則結算",
+  "mahjongcraft.history_screen.round.classification.forced_end": "強制結束本局",
   "mahjongcraft.history_screen.round.classification.other": "其他結算",
   "mahjongcraft.history_screen.round.classification.win": "和牌",
   "mahjongcraft.history_screen.round.completion": "本局結束：%s（%s）",

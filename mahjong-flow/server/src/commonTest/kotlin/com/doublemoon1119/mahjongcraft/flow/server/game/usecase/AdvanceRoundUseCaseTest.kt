@@ -171,6 +171,7 @@ class AdvanceRoundUseCaseTest {
                 beneficiaryPlayerIds = winners + drawPlayers,
                 transitionDirective = directive,
                 settledScoresByPlayerId = tableState.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             )
             gameRepo.setGame(
                 game = Game(

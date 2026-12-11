@@ -224,6 +224,29 @@ class TableStateTest {
         }
     }
 
+    /** 指定下一局的本場數時直接採用它，不累加也不歸零；已達上限時指定的值仍能套用。 */
+    @Test
+    fun `test round advancement applies the combo count override even at the limit`() {
+        val state = FakeTableStateFactory.create(players = fourPlayers, comboCount = TableState.MAX_COMBO_COUNT)
+        val nextPosition = MatchRoundPosition(1, Wind.EAST, 2)
+
+        val repeated = state.advanceRound(MatchRoundTransition.RepeatCurrentRound, RoundTransitionDirective.RepeatDealer, comboCountOverride = 0)
+        val continued = state.advanceRound(
+            transition = MatchRoundTransition.AdvanceTo(nextPosition = nextPosition, continuesCombo = true),
+            directive = RoundTransitionDirective.PassToNextSeat,
+            comboCountOverride = 5,
+        )
+        val reset = state.advanceRound(
+            transition = MatchRoundTransition.AdvanceTo(nextPosition = nextPosition, continuesCombo = false),
+            directive = RoundTransitionDirective.PassToNextSeat,
+            comboCountOverride = 7,
+        )
+
+        assertEquals(0, repeated.comboCount)
+        assertEquals(5, continued.comboCount)
+        assertEquals(7, reset.comboCount)
+    }
+
     /** 一場最多開上限數量的局：倒數第二局還能開下一局，最後一局就不能再開。 */
     @Test
     fun `test round serial stays within its limit`() {

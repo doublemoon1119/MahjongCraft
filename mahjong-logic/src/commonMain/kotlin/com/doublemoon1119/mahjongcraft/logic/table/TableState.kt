@@ -279,14 +279,16 @@ data class TableState(
      * @param transition 局位變化。
      * @param directive 本局結束時保存的下一任莊家。連莊必須搭配 [RoundTransitionDirective.RepeatDealer]，前進局位必須搭配過莊。
      * @param seatOrder 下一局完整的座位順序。null 表示不換位。
+     * @param comboCountOverride 指定的下一局連莊次數，取代照常累加或歸零的結果。null 表示照常計算。
      * @return 下一局初始化所需的權威資料。
      * @throws IllegalArgumentException 局位變化與下一任莊家矛盾、指定的莊家不在本桌或就是現任莊家，或座位順序不是本桌玩家的完整排列。
-     * @throws IllegalStateException 已開滿 [MAX_ROUND_COUNT] 局，或連莊次數已達 [MAX_COMBO_COUNT] 而下一局仍要累加時。
+     * @throws IllegalStateException 已開滿 [MAX_ROUND_COUNT] 局，或沒有指定連莊次數、次數已達 [MAX_COMBO_COUNT] 而下一局仍要累加時。
      */
     fun advanceRound(
         transition: MatchRoundTransition,
         directive: RoundTransitionDirective,
         seatOrder: List<Uuid>? = null,
+        comboCountOverride: Int? = null,
     ): RoundAdvancementResult {
         val nextPlayers = seatOrder?.let { order ->
             require(order.size == playerCount && order.toSet() == players.mapTo(mutableSetOf()) { it.id }) {
@@ -302,7 +304,7 @@ data class TableState(
                     dealerPlayerId = dealerPlayerId,
                     roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT - 1, name = "roundSerial"),
                     roundNumber = roundNumber,
-                    comboCount = incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount"),
+                    comboCount = comboCountOverride ?: incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount"),
                     prevalentWind = prevalentWind,
                     roundPosition = roundPosition,
                 )
@@ -325,7 +327,11 @@ data class TableState(
                     dealerPlayerId = nextDealerPlayerId,
                     roundSerial = incremented(value = roundSerial, maximum = MAX_ROUND_COUNT - 1, name = "roundSerial"),
                     roundNumber = transition.nextPosition.roundNumber,
-                    comboCount = if (transition.continuesCombo) incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount") else 0,
+                    comboCount = comboCountOverride ?: if (transition.continuesCombo) {
+                        incremented(value = comboCount, maximum = MAX_COMBO_COUNT, name = "comboCount")
+                    } else {
+                        0
+                    },
                     prevalentWind = transition.nextPosition.prevalentWind,
                     roundPosition = transition.nextPosition,
                 )

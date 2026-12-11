@@ -98,7 +98,7 @@ class TableStatePersistenceTest {
         assertEncodedRoundTrip(state.copy(turnPhase = TurnPhase.AwaitingAction))
     }
 
-    /** 驗證本局已結束時保留結束方式：贏家、荒牌流局的原因與聽牌玩家、途中流局的原因。 */
+    /** 驗證本局已結束時保留結束方式：贏家、荒牌流局的原因與聽牌玩家、途中流局的原因，以及強制結束。 */
     @Test
     fun `round over conclusions round-trip in complete game state`() {
         val state = createTableState()
@@ -109,6 +109,7 @@ class TableStatePersistenceTest {
             RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, setOf(ai)),
             RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, emptySet()),
             RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi),
+            RoundConclusion.ForcedEnd,
         ).forEach { conclusion ->
             assertEncodedRoundTrip(state.copy(turnPhase = TurnPhase.RoundOver(conclusion)))
         }

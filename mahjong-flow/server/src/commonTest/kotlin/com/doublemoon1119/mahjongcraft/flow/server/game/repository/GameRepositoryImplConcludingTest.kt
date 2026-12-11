@@ -268,6 +268,7 @@ class GameRepositoryImplConcludingTest {
         responsiblePlayerIds = emptySet(),
         transitionDirective = RoundTransitionDirective.PassToNextSeat,
         settledScoresByPlayerId = tableState.players.associate { it.id to it.score },
+        nextComboCountOverride = null,
     )
 
     /**

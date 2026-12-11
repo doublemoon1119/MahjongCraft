@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.requireConsistentForcedEnd
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.hasSameDecisionBasis
@@ -23,8 +24,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *
  * - 同一局從進行中變成「本局已結束」的寫入（本局新結束）：
  *   - 不能同時開著規則選擇視窗，前值的待完成流程只能是沒有或排定的一般流局結算。
- *   - 這筆寫入新寫入了結算摘要時，掛上 [PendingGameTransition.BeginRoundEndDecision]，只接受
- *     [RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION]（寫入自己交接結算呈現）；否則掛上
+ *   - 這筆寫入新寫入了結算摘要時，掛上 [PendingGameTransition.BeginRoundEndDecision]，只接受寫入自己交接結算呈現的
+ *     [RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION] 與 [RoundConclusionWriteSource.FORCED_END]；否則掛上
  *     [PendingGameTransition.ConcludeRound]，和牌時附上從這筆寫入推導的 [ConcludedWinBasis]。
  *   - 寫入自己掛上待完成流程時，只接受同筆新寫入摘要的 [PendingGameTransition.BeginRoundEndDecision]，而且只來自
  *     一般流局結算（前值是排定的一般流局結算），或來源是 [RoundConclusionWriteSource.SPECIAL_OUTCOME]（反應後特殊結果直接結束本局）。
@@ -43,6 +44,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *   - [RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE] 換成 [PendingGameTransition.SettleExhaustiveDraw]。
  *   移除對局與換局的寫入不受限制。
  * - 新建即已結束、換了局的身分卻同時結束本局的寫入一律拒絕。
+ * - 強制結束本局（[RoundConclusion.ForcedEnd]）不論哪一筆寫入都要與摘要成對，見 [requireForcedEndPaired]：
+ *   只有 [RoundConclusionWriteSource.FORCED_END] 能讓進行中的本局強制結束，而且前值不能有待完成流程；之後的寫入只能保留這一對，
+ *   或在終局時清除摘要。
  * - 移除對局不登記。前值已結束的寫入只在新掛上本局結算後的待完成流程時登記，見上一項。
  *
  * 結算摘要必須與本局結束方式一致，且結算分數等於候選桌況的分數：
@@ -50,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * - 和牌結束：分類是和牌，受益人是和牌的贏家。
  * - 流局結束：分類是同一種流局。來源是 [RoundConclusionWriteSource.SPECIAL_OUTCOME] 時，也接受反應後特殊結果的分類
  *   （和牌等價記為和牌，其他記為擴充）。
+ * - 強制結束：分類是強制結束。本局未結束時不能寫入強制結束的摘要。
  */
 internal object RoundConclusionRegistration {
     /**
@@ -77,6 +82,7 @@ internal object RoundConclusionRegistration {
         source: RoundConclusionWriteSource = RoundConclusionWriteSource.REGULAR,
     ): Registered {
         if (candidate == null) return Registered(null, null)
+        requireForcedEndPaired(previous, candidate, source)
         val ended = candidate.tableState.turnPhase is TurnPhase.RoundOver
         if (previous == null) {
             if (ended) violation("A game cannot be created with a concluded round")
@@ -104,6 +110,36 @@ internal object RoundConclusionRegistration {
         }
         return Registered(registered, RoundConclusionCredential.of(registered, loadGeneration))
     }
+
+    /**
+     * 確認強制結束本局與它的摘要成對：
+     *
+     * - 候選本身一致，見 [requireConsistentForcedEnd]。
+     * - 來源 [RoundConclusionWriteSource.FORCED_END] 只能讓同一局從進行中變成強制結束。其他來源只能保留前值同一局已有的強制結束。
+     *
+     * @param previous 寫入前的對局。
+     * @param candidate 寫入的候選對局。
+     * @param source 這筆寫入的來源。
+     */
+    private fun requireForcedEndPaired(previous: Game?, candidate: Game, source: RoundConclusionWriteSource) {
+        try {
+            candidate.requireConsistentForcedEnd()
+        } catch (error: IllegalArgumentException) {
+            violation(error.message ?: "Inconsistent forced round end")
+        }
+        val forced = candidate.tableState.isForcedEnd()
+        val sameRoundPrevious = previous?.takeIf { candidate.isSameRoundAs(it) }
+        val kept = sameRoundPrevious?.tableState?.isForcedEnd() == true
+        if (source == RoundConclusionWriteSource.FORCED_END) {
+            val forcing = forced && sameRoundPrevious != null && sameRoundPrevious.tableState.turnPhase !is TurnPhase.RoundOver
+            if (!forcing) violation("A forced round end write must force a round in progress to end")
+        } else if (forced && !kept) {
+            violation("Only a forced round end write can force the round to end")
+        }
+    }
+
+    /** 本局是否以 [RoundConclusion.ForcedEnd] 結束。 */
+    private fun TableState.isForcedEnd(): Boolean = (turnPhase as? TurnPhase.RoundOver)?.conclusion == RoundConclusion.ForcedEnd
 
     /**
      * 登記只記錄牌山已摸完的寫入。
@@ -151,17 +187,20 @@ internal object RoundConclusionRegistration {
         if (previousTransition != null && previousTransition != PendingGameTransition.SettleExhaustiveDraw && !replacesExhaustedWall) {
             violation("A round cannot conclude while ${previousTransition::class.simpleName} is pending")
         }
+        val forced = candidate.tableState.isForcedEnd()
+        if (forced && previousTransition != null) violation("A round cannot be forced to end while ${previousTransition::class.simpleName} is pending")
         val instance = previous.nextDecisionRevision()
         val newSummary = candidate.roundCompletion?.takeIf { it != previous.roundCompletion }
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance)
         return when (val transition = candidate.pendingTransition) {
             null -> if (newSummary != null) {
-                if (source != RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION) {
+                if (source != RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION && source != RoundConclusionWriteSource.FORCED_END) {
                     violation("Only a write that hands over its own presentation can conclude the round with a new summary")
                 }
                 requireConsistentSummary(candidate, newSummary, source)
                 candidate.copy(pendingTransition = roundEnd)
             } else {
+                if (forced) violation("A forced round end must write its summary in the same write")
                 if (candidate.roundCompletion != null) violation("A concluded round without a new summary cannot keep an earlier summary")
                 candidate.copy(
                     pendingTransition = PendingGameTransition.ConcludeRound(
@@ -258,7 +297,8 @@ internal object RoundConclusionRegistration {
             is RoundConclusion.Win -> summary.classification == RoundCompletionClassification.WIN && summary.beneficiaryPlayerIds == conclusion.winnerPlayerIds
             is RoundConclusion.ExhaustiveDraw -> summary.classification in drawCompatible(RoundCompletionClassification.EXHAUSTIVE_DRAW, source)
             is RoundConclusion.AbortiveDraw -> summary.classification in drawCompatible(RoundCompletionClassification.ABORTIVE_DRAW, source)
-            null -> true
+            RoundConclusion.ForcedEnd -> summary.classification == RoundCompletionClassification.FORCED_END
+            null -> summary.classification != RoundCompletionClassification.FORCED_END
         }
         if (!consistent) violation("The round completion summary does not match how the round concluded")
         if (summary.settledScoresByPlayerId != candidate.tableState.players.associate { it.id to it.score }) {
@@ -277,6 +317,7 @@ internal object RoundConclusionRegistration {
         RoundConclusionWriteSource.REGULAR,
         RoundConclusionWriteSource.ABORTIVE_DRAW_DECLARATION,
         RoundConclusionWriteSource.EXHAUSTED_WALL_SCHEDULE,
+        RoundConclusionWriteSource.FORCED_END,
         -> setOf(draw)
         RoundConclusionWriteSource.SPECIAL_OUTCOME -> setOf(draw, RoundCompletionClassification.WIN, RoundCompletionClassification.EXTENSION)
     }

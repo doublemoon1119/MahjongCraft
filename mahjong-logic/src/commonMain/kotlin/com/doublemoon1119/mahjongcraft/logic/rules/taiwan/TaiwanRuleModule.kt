@@ -25,7 +25,9 @@ import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.layout.TaiwanPhysicalW
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.layout.TaiwanWallLayout
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.opening.TaiwanWallOpeningPolicy
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.logic.table.DealerAndComboForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -94,6 +96,9 @@ class TaiwanRuleModule(
 
     /** 打完選定圈數後結束，末局莊家連莊時打到下莊為止。 */
     override fun createMatchProgressionPolicy(): MatchProgressionPolicy = TaiwanMatchProgressionPolicy(config.scheduledRoundCount)
+
+    /** 強制結束本局時可以指定下一局的莊家去留與連莊次數。 */
+    override fun forcedRoundEndDeclaration(): ForcedRoundEndDeclaration = DealerAndComboForcedRoundEndDeclaration
 
     /**
      * 荒牌流局與途中流局都由莊家連莊。其他結果由莊家是否為得利者決定。

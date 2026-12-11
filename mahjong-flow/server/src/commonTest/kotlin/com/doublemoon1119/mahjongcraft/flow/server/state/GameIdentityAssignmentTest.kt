@@ -406,6 +406,7 @@ class GameIdentityAssignmentTest {
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = RoundTransitionDirective.PassToNextSeat,
                         settledScoresByPlayerId = it.tableState.players.associate { player -> player.id to player.score },
+                        nextComboCountOverride = null,
                     ),
                 )
             },

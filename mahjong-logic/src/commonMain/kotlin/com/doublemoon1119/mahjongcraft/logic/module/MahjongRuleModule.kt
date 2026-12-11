@@ -21,9 +21,11 @@ import com.doublemoon1119.mahjongcraft.logic.module.internal.DefaultDiscardReact
 import com.doublemoon1119.mahjongcraft.logic.module.internal.NeutralPositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.internal.NoOpActionScoringPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.internal.NoOpAutomaticControlPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.DealerForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.FixedLengthMatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.RankablePlayer
@@ -129,6 +131,15 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      * @return 下一任莊家。
      */
     fun resolveRoundTransition(context: RoundTransitionContext): RoundTransitionDirective = RoundTransitionDirective.PassToNextSeat
+
+    /**
+     * 宣告強制結束本局時可以寫的參數，以及把參數換算成下一局莊家與連莊次數的方式。
+     *
+     * 強制結束本局不結算點數、不判定聽牌，也不公開手牌，不呼叫 [resolveRoundTransition]。未覆寫的規則只宣告莊家去留。
+     *
+     * @return 此規則的強制結束宣告。
+     */
+    fun forcedRoundEndDeclaration(): ForcedRoundEndDeclaration = DealerForcedRoundEndDeclaration
 
     /**
      * 建立適用於該規則的牌山生成工廠。
@@ -512,13 +523,7 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      * - 牌山已摸盡、沒有其他規則結果可以接管，且一般流局已由權威流程確認成立時，規則必須回傳結算結果。
      * - 此時回傳 null 代表規則契約失效。呼叫端應中止對局並留下診斷，不得把它當成普通拒絕或無分流局。
      *
-     * 預檢：
-     *
-     * - 呼叫端可在牌山還有牌時呼叫本方法，只用來確認本局現在能否以一般流局結束，並捨棄回傳的結算。
-     * - 因此實作不得有副作用；同一份桌況不論呼叫幾次，是否回傳 null 都必須相同。
-     * - 預檢回傳結算後，呼叫端可能稍後以同一份桌況正式計算一次。
-     *
-     * @param tableState 目前的桌況（尚未套用本次流局結算；正式計算時牌山應已摸盡，預檢時可能還有牌）。
+     * @param tableState 目前的桌況（尚未套用本次流局結算，牌山應已摸盡）。
      * @return 本次一般流局的結算結果。規則不支援或流局前置條件尚未成立時為 null。
      */
     fun declareExhaustiveDraw(tableState: TableState): ExhaustiveDrawSettlementResult?

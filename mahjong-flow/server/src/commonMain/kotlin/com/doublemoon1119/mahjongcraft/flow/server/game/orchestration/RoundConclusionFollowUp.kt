@@ -561,7 +561,7 @@ class RoundConclusionFollowUp(
     private fun drawReason(state: TableState): ExhaustiveDrawReason? = when (val conclusion = (state.turnPhase as? TurnPhase.RoundOver)?.conclusion) {
         is RoundConclusion.ExhaustiveDraw -> conclusion.reason
         is RoundConclusion.AbortiveDraw -> conclusion.reason
-        is RoundConclusion.Win, null -> null
+        is RoundConclusion.Win, RoundConclusion.ForcedEnd, null -> null
     }
 
     /** 呈現步驟名稱。 */

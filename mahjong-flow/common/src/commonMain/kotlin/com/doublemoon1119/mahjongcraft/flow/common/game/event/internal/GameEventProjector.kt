@@ -248,7 +248,7 @@ class GameEventProjector(
                 responsiblePlayerIds = wins.flatMapTo(linkedSetOf()) { it.responsiblePlayerIds },
             )
             specialOutcome != null -> Settlement(specialOutcome, RoundSettlementKind.SPECIAL)
-            else -> drawCompletion(previous, game)
+            else -> drawCompletion(previous, game) ?: forcedEnd(previous, game)
         } ?: return null
         val previousRanks = roundRanksByPlayer(previous.tableState, module)
         val currentRanks = roundRanksByPlayer(game.tableState, module)
@@ -299,6 +299,17 @@ class GameEventProjector(
             ?.takeIf { newlyConcluded }
             ?.let { Settlement(it, RoundSettlementKind.DRAW) }
     }
+
+    /**
+     * 建立這筆交易強制結束本局的事件資料：這筆交易新寫入了強制結束的摘要。沒有時為 null。
+     *
+     * @param previous 交易前的對局。
+     * @param game 交易後的對局。
+     * @return 強制結束本局的事件資料，分類為特殊結果。沒有時為 null。
+     */
+    private fun forcedEnd(previous: Game, game: Game): Settlement? = game.roundCompletion
+        ?.takeIf { previous.roundCompletion == null && it.classification == RoundCompletionClassification.FORCED_END }
+        ?.let { Settlement(it, RoundSettlementKind.SPECIAL) }
 
     /**
      * 由指定對局快照建立對局結束事件，不重新結算分數。正常終局使用已提交的名次，中止的對局依規則當場排名。
@@ -382,7 +393,7 @@ class GameEventProjector(
         RoundCompletionClassification.WIN -> RoundCompletionKind.WIN
         RoundCompletionClassification.EXHAUSTIVE_DRAW -> RoundCompletionKind.EXHAUSTIVE_DRAW
         RoundCompletionClassification.ABORTIVE_DRAW -> RoundCompletionKind.ABORTIVE_DRAW
-        RoundCompletionClassification.EXTENSION -> RoundCompletionKind.SPECIAL
+        RoundCompletionClassification.EXTENSION, RoundCompletionClassification.FORCED_END -> RoundCompletionKind.SPECIAL
     }
 
     /** 保留完成前局數，場風只使用規則明確公開的值，不能把預設東風當作規則能力。 */

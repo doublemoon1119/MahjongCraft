@@ -1421,6 +1421,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public abstract fun declareTsumo (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/module/WinResolutionResult;
 	public fun describeTileComponents (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/util/List;
 	public fun discardableTileIds (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Ljava/util/Set;
+	public fun forcedRoundEndDeclaration ()Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration;
 	public abstract fun getConfig ()Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;
 	public abstract fun getId ()Ljava/lang/String;
 	public fun getPublicPlayerIndicators (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Ljava/util/List;
@@ -1693,6 +1694,24 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/BuiltInMatchEndRe
 	public final fun getTARGET_SCORE_REACHED ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/DealerAndComboForcedRoundEndDeclaration : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/DealerAndComboForcedRoundEndDeclaration;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getParameters ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun resolve (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/DealerForcedRoundEndDeclaration : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/DealerForcedRoundEndDeclaration;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getParameters ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun resolve (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/table/DealerOpeningDrawKt {
 	public static final fun drawDealerOpeningTile (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerDraw;
 }
@@ -1841,6 +1860,117 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/DrawSource$Supple
 public final class com/doublemoon1119/mahjongcraft/logic/table/FixedLengthMatchProgressionPolicy : com/doublemoon1119/mahjongcraft/logic/table/MatchProgressionPolicy {
 	public fun <init> (I)V
 	public fun decide (Lcom/doublemoon1119/mahjongcraft/logic/table/MatchProgressionContext;)Lcom/doublemoon1119/mahjongcraft/logic/table/MatchProgressionDecision;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration {
+	public abstract fun getParameters ()Ljava/util/List;
+	public abstract fun resolve (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclarationKt {
+	public static final fun invalidValue (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration;Ljava/util/Map;)Ljava/lang/String;
+	public static final fun validatedParameters (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration;)Ljava/util/List;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues;)V
+	public final fun accepts (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue;)Z
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues;
+	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getValues ()Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter$Companion {
+	public final fun isValidName (Ljava/lang/String;)Z
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues {
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues$Choices : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTokens ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues$WholeNumber : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues {
+	public fun <init> (Lkotlin/ranges/IntRange;)V
+	public final fun component1 ()Lkotlin/ranges/IntRange;
+	public final fun copy (Lkotlin/ranges/IntRange;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues$WholeNumber;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues$WholeNumber;Lkotlin/ranges/IntRange;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameterValues$WholeNumber;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRange ()Lkotlin/ranges/IntRange;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameters {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameters;
+	public final fun comboCount (Ljava/util/Map;)Ljava/lang/Integer;
+	public final fun dealerDirective (Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
+	public final fun getCOMBO ()Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter;
+	public final fun getDEALER ()Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndParameter;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution {
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Accepted : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/lang/Integer;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/lang/Integer;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Accepted;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Accepted;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Accepted;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNextComboCount ()Ljava/lang/Integer;
+	public final fun getTransitionDirective ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Rejected : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Rejected;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Rejected;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndResolution$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDiagnostic ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue {
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$Choice : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$Choice;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$Choice;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$Choice;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getToken ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$WholeNumber : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$WholeNumber;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$WholeNumber;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndValue$WholeNumber;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer : com/doublemoon1119/mahjongcraft/logic/table/RankablePlayer {
@@ -2175,6 +2305,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionCl
 	public static final field ABORTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static final field EXHAUSTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static final field EXTENSION Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
+	public static final field FORCED_END Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static final field WIN Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
@@ -2182,25 +2313,32 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionCl
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary {
-	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public final fun component3 ()Ljava/util/Set;
 	public final fun component4 ()Ljava/util/Set;
 	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
 	public final fun component6 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBeneficiaryPlayerIds ()Ljava/util/Set;
 	public final fun getClassification ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
+	public final fun getNextComboCountOverride ()Ljava/lang/Integer;
 	public final fun getOutcomeId ()Ljava/lang/String;
 	public final fun getResponsiblePlayerIds ()Ljava/util/Set;
 	public final fun getSettledScoresByPlayerId ()Ljava/util/Map;
 	public final fun getTransitionDirective ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary$Companion {
+	public final fun requireConsistentClassification (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;ZLjava/lang/Integer;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/RoundConclusion {
@@ -2226,6 +2364,14 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundConclusion$E
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getReason ()Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;
 	public final fun getTenpaiPlayerIds ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/RoundConclusion$ForcedEnd : com/doublemoon1119/mahjongcraft/logic/table/RoundConclusion {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/RoundConclusion$ForcedEnd;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOUTCOME_ID ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -2376,8 +2522,8 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/TableState {
 	public static final field MAX_ROUND_COUNT I
 	public fun <init> (Lkotlin/uuid/Uuid;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;ILcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundPosition;IILcom/doublemoon1119/mahjongcraft/logic/table/TurnPhase;Lcom/doublemoon1119/mahjongcraft/logic/table/opening/WallOpening;Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallPhysicalLayout;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;ILjava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
 	public synthetic fun <init> (Lkotlin/uuid/Uuid;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;ILcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundPosition;IILcom/doublemoon1119/mahjongcraft/logic/table/TurnPhase;Lcom/doublemoon1119/mahjongcraft/logic/table/opening/WallOpening;Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallPhysicalLayout;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;ILjava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun advanceRound (Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundAdvancementResult;
-	public static synthetic fun advanceRound$default (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundAdvancementResult;
+	public final fun advanceRound (Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/List;Ljava/lang/Integer;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundAdvancementResult;
+	public static synthetic fun advanceRound$default (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/List;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundAdvancementResult;
 	public final fun component1 ()Lkotlin/uuid/Uuid;
 	public final fun component10 ()I
 	public final fun component11 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TurnPhase;

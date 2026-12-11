@@ -54,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -73,6 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -156,6 +158,7 @@ class CompactReplayRoundReaderGenuineTest {
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = RoundTransitionDirective.PassToNextSeat,
                         settledScoresByPlayerId = pulled.players.associate { it.id to it.score },
+                        nextComboCountOverride = null,
                     ),
                 ),
             ),
@@ -236,6 +239,7 @@ class CompactReplayRoundReaderGenuineTest {
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = RoundTransitionDirective.PassToNextSeat,
                         settledScoresByPlayerId = base.players.associate { it.id to it.score },
+                        nextComboCountOverride = null,
                     ),
                 ),
             ),
@@ -296,7 +300,7 @@ class CompactReplayRoundReaderGenuineTest {
         val events = listOf(
             event(matchId, base.id, 1, 0L, HistoryFact.MatchStarted(base, GameFlowConfig(), emptyMap())),
             event(matchId, base.id, 2, 0L, HistoryFact.TilePresentationChanged(opening)).copy(transactionFirstSequence = 1),
-            event(matchId, base.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = scores))),
+            event(matchId, base.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = scores, nextComboCountOverride = null))),
             event(matchId, base.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", scores, emptyMap())).copy(transactionFirstSequence = 3),
             event(matchId, base.id, 5, 250L, HistoryFact.TilePresentationChanged(mapOf(redFive.id to redPresentation.copy(audience = HistoryTileAudience.Public)))).copy(transactionFirstSequence = 3),
         )
@@ -342,7 +346,7 @@ class CompactReplayRoundReaderGenuineTest {
         val events = listOf(
             event(matchId, base.id, 1, 0L, HistoryFact.MatchStarted(base, GameFlowConfig(), emptyMap())),
             event(matchId, base.id, 2, 50L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:melds", changed))),
-            event(matchId, base.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = scores))),
+            event(matchId, base.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = scores, nextComboCountOverride = null))),
             event(matchId, base.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", scores, emptyMap())).copy(transactionFirstSequence = 3),
         )
         val registries = bundledPersistenceRegistries()
@@ -592,6 +596,46 @@ class CompactReplayRoundReaderGenuineTest {
         assertEquals(mapOf(0 to 1_000, 1 to -1_000), state.outcome?.scoreChangesBySeat)
     }
 
+    /**
+     * 強制結束本局、途中流局與擴充結果的局完成摘要記在終局交易時，分差以摘要的結算分數為準：終局分配桌上供託的分數變化
+     * 不算進這一局，局面仍反映分配後的分數，手牌與牌的擺放和完成前相同。強制結束指定的下一局連莊次數照常編碼與讀回。
+     */
+    @Test
+    fun `reader keeps the match end allocation out of an unsettled round completion`() = runTest {
+        listOf(RoundCompletionClassification.FORCED_END, RoundCompletionClassification.ABORTIVE_DRAW, RoundCompletionClassification.EXTENSION).forEach { classification ->
+            val fixture = terminalCompletionFixture(classification)
+            val completion = assertIs<ReplayReadResult.Success<HistoryRoundEvents>>(
+                value = reader().readEvents(fixture.document, fixture.matchId, 1, 2, 1),
+            ).value.transactions.single().facts.filterIsInstance<HistoryReplayFact.Completion>().single { it.typeKey == HistoryFactTypeKeys.ROUND_COMPLETED }
+
+            assertEquals(classification, completion.outcome?.classification)
+            assertEquals(mapOf(0 to 0, 1 to 0), completion.outcome?.scoreChangesBySeat, classification.name)
+            val state = assertIs<ReplayReadResult.Success<HistoryRoundState>>(
+                value = reader().readState(fixture.document, fixture.matchId, 1, HistoryRoundPosition.AfterTransaction(2)),
+            ).value
+            assertEquals(
+                expected = fixture.settled.players.associate { it.initialSeatIndex to it.score },
+                actual = state.players.associate { it.initialSeatIndex to it.score },
+                message = classification.name,
+            )
+            val states = (0..1).map { index ->
+                assertIs<ReplayReadResult.Success<HistoryRoundState>>(
+                    value = reader().readState(fixture.document, fixture.matchId, 1, HistoryRoundPosition.AfterTransaction(index)),
+                ).value
+            } + state
+            assertTrue(state.players.first { it.initialSeatIndex == 0 }.handTiles.isNotEmpty(), classification.name)
+            states.zipWithNext().forEach { (before, after) ->
+                assertEquals(before.tilePoses, after.tilePoses, classification.name)
+                assertEquals(before.players.map { it.handTiles }, after.players.map { it.handTiles }, classification.name)
+                assertEquals(before.players.map { it.discards }, after.players.map { it.discards }, classification.name)
+            }
+            val savedOverride = CompactReplayCodec.decodeCompact(fixture.document).single().flatMap { transaction ->
+                transaction.facts.mapNotNull { fact -> fact["summary"]?.jsonObject?.get("nextComboCountOverride") }
+            }.single()
+            assertEquals(if (classification == RoundCompletionClassification.FORCED_END) JsonPrimitive(3) else JsonNull, savedOverride, classification.name)
+        }
+    }
+
     /** 對局完成事實不應偽裝成單局結算差額。 */
     @Test
     fun `reader does not derive delta for match completion`() = runTest {
@@ -740,6 +784,7 @@ class CompactReplayRoundReaderGenuineTest {
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = RoundTransitionDirective.PassToNextSeat,
                         settledScoresByPlayerId = scores,
+                        nextComboCountOverride = null,
                     ),
                 ),
             ),
@@ -813,6 +858,7 @@ class CompactReplayRoundReaderGenuineTest {
             beneficiaryPlayerIds = emptySet(),
             transitionDirective = RoundTransitionDirective.RepeatDealer,
             settledScoresByPlayerId = settled.players.associate { it.id to it.score },
+            nextComboCountOverride = null,
         )
         val events = listOf(
             event(matchId, first.id, 1, 0L, HistoryFact.MatchStarted(first, GameFlowConfig(), emptyMap())),
@@ -854,7 +900,7 @@ class CompactReplayRoundReaderGenuineTest {
         val events = listOf(
             event(matchId, table.id, 1, 0L, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
             event(matchId, table.id, 2, 125L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:checkpoint", changed))),
-            event(matchId, table.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = settled.players.associate { it.id to it.score }))),
+            event(matchId, table.id, 3, 250L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:round_completed", RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet(), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = settled.players.associate { it.id to it.score }, nextComboCountOverride = null))),
             event(matchId, table.id, 4, 250L, HistoryFact.MatchCompleted("test:completed", settled.players.associate { it.id to it.score }, emptyMap())).copy(transactionFirstSequence = 3),
             event(matchId, table.id, 5, 250L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:settled", settled))).copy(transactionFirstSequence = 3),
         )
@@ -923,6 +969,7 @@ class CompactReplayRoundReaderGenuineTest {
                             beneficiaryPlayerIds = emptySet(),
                             transitionDirective = RoundTransitionDirective.PassToNextSeat,
                             settledScoresByPlayerId = settledScores,
+                            nextComboCountOverride = null,
                         ),
                     ),
                 ),
@@ -931,6 +978,56 @@ class CompactReplayRoundReaderGenuineTest {
         }
         val registries = bundledPersistenceRegistries()
         return Fixture(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE), matchId, table, settled, settled)
+    }
+
+    /**
+     * 建立本局不結算就結束、局完成摘要與終局分配供託記在同一筆交易的正式 Replay 文件。
+     *
+     * @param classification 局完成摘要的分類：強制結束或途中流局。
+     * @return [Fixture.changed] 是本局結束時的桌況，[Fixture.settled] 是終局分配供託後的桌況。
+     */
+    private fun terminalCompletionFixture(classification: RoundCompletionClassification): Fixture {
+        val concealed = List(2) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 5)) }
+        val discarded = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 9))
+        val base = FakeTableStateFactory.create(
+            players = listOf(
+                FakeMahjongPlayerFactory.create(hand = Hand(tiles = concealed), discardPile = RiichiDiscardPile()),
+                FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile(_entries = listOf(DiscardEntry(tile = discarded)))),
+            ),
+            currentPlayerIndex = 1,
+            config = RiichiRuleConfig(),
+        )
+        val table = base.copy(players = base.players.reversed()).reversedScores(25_000)
+        val conclusion = when (classification) {
+            RoundCompletionClassification.FORCED_END -> RoundConclusion.ForcedEnd
+            else -> RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi)
+        }
+        val ended = table.copy(turnPhase = TurnPhase.RoundOver(conclusion))
+        val allocated = ended.copy(players = ended.players.map { player -> player.copy(score = player.score + if (player.initialSeatIndex == 0) 1_000 else 0) })
+        val endedScores = ended.players.associate { it.id to it.score }
+        val summary = RoundCompletionSummary(
+            outcomeId = when (classification) {
+                RoundCompletionClassification.FORCED_END -> RoundConclusion.ForcedEnd.OUTCOME_ID
+                RoundCompletionClassification.EXTENSION -> "test:extension"
+                else -> RiichiExhaustiveDrawReason.SuuchaRiichi.id
+            },
+            classification = classification,
+            beneficiaryPlayerIds = emptySet(),
+            transitionDirective = RoundTransitionDirective.PassToNextSeat,
+            settledScoresByPlayerId = endedScores,
+            nextComboCountOverride = if (classification == RoundCompletionClassification.FORCED_END) 3 else null,
+        )
+        val matchId = Uuid.random()
+        val events = listOf(
+            event(matchId, table.id, 1, 0L, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
+            event(matchId, table.id, 2, 100L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:ended", ended))),
+            event(matchId, table.id, 3, 200L, HistoryFact.RoundCompleted(summary)),
+            event(matchId, table.id, 4, 200L, HistoryFact.MatchCompleted("test:completed", allocated.players.associate { it.id to it.score }, emptyMap()))
+                .copy(transactionFirstSequence = 3),
+            event(matchId, table.id, 5, 200L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:allocated", allocated))).copy(transactionFirstSequence = 3),
+        )
+        val registries = bundledPersistenceRegistries()
+        return Fixture(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE), matchId, table, ended, allocated)
     }
 
     /** 建立語意上對應反應完成後才成立途中流局的正式 Replay 文件。 */
@@ -977,6 +1074,7 @@ class CompactReplayRoundReaderGenuineTest {
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = RoundTransitionDirective.RepeatDealer,
                         settledScoresByPlayerId = scores,
+                        nextComboCountOverride = null,
                     ),
                 ),
             ),
@@ -1038,6 +1136,7 @@ class CompactReplayRoundReaderGenuineTest {
                             beneficiaryPlayerIds = setOf(winner.id),
                             transitionDirective = RoundTransitionDirective.PassToNextSeat,
                             settledScoresByPlayerId = changed.players.associate { it.id to it.score },
+                            nextComboCountOverride = null,
                         ),
                         winDetails = listOf(details),
                     )
@@ -1046,7 +1145,7 @@ class CompactReplayRoundReaderGenuineTest {
                 },
             ).copy(transactionFirstSequence = 3),
             event(matchId, table.id, 5, 300L, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:continuation", continued))),
-            event(matchId, table.id, 6, 400L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:win", RoundCompletionClassification.WIN, setOf(winner.id), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = continued.players.associate { it.id to it.score }))),
+            event(matchId, table.id, 6, 400L, HistoryFact.RoundCompleted(RoundCompletionSummary("test:win", RoundCompletionClassification.WIN, setOf(winner.id), transitionDirective = RoundTransitionDirective.PassToNextSeat, settledScoresByPlayerId = continued.players.associate { it.id to it.score }, nextComboCountOverride = null))),
             event(matchId, table.id, 7, 400L, HistoryFact.MatchCompleted("test:completed", continued.players.associate { it.id to it.score }, emptyMap())).copy(transactionFirstSequence = 6),
         )
         val registries = bundledPersistenceRegistries()

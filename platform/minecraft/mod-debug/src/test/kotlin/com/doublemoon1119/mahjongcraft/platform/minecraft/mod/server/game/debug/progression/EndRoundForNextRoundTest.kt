@@ -67,6 +67,7 @@ class EndRoundForNextRoundTest {
                         beneficiaryPlayerIds = emptySet(),
                         transitionDirective = RoundTransitionDirective.PassToNextSeat,
                         settledScoresByPlayerId = game.tableState.players.associate { player -> player.id to player.score },
+                        nextComboCountOverride = null,
                     ),
                 )
             },

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchStartedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletionKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultsResolvedEvent
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
@@ -180,6 +182,7 @@ class GameEventProjectorTest {
                 beneficiaryPlayerIds = mutableBeneficiaries,
                 transitionDirective = RoundTransitionDirective.PassToNextSeat,
                 settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             ),
             winDetails = listOf(HistoryWinDetails(east, mutableDetails)),
         )
@@ -380,6 +383,30 @@ class GameEventProjectorTest {
         assertEquals(RoundSettlementKind.DRAW, event.kind)
         assertEquals(reason.id, event.outcomeId)
         assertEquals(emptySet(), event.beneficiaryPlayerIds)
+    }
+
+    /** 強制結束本局的交易以特殊結果結算一次，分數不變、沒有得利者；換局時的完成通知也是特殊結果，保留同一個 outcome ID。 */
+    @Test
+    fun `a forced round end settles once as a special outcome`() {
+        val before = game(scores(25_000, 25_000, 25_000, 25_000))
+        val forced = before.copy(
+            tableState = before.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.ForcedEnd)),
+            roundCompletion = summary(RoundConclusion.ForcedEnd.OUTCOME_ID, RoundCompletionClassification.FORCED_END, before, beneficiaries = emptySet()),
+        )
+
+        val settled = assertIs<RoundSettledEvent>(project(before, forced, HistoryFact.TilePresentationChanged(emptyMap())).single())
+
+        assertEquals(RoundSettlementKind.SPECIAL, settled.kind)
+        assertEquals(RoundConclusion.ForcedEnd.OUTCOME_ID, settled.outcomeId)
+        assertEquals(emptySet(), settled.beneficiaryPlayerIds)
+        assertEquals(listOf(0, 0, 0, 0), settled.players.map { it.currentScore - it.previousScore })
+        val nextRound = forced.copy(tableState = table(scores(25_000, 25_000, 25_000, 25_000), roundNumber = 2), roundCompletion = null)
+        val completed = assertIs<RoundCompletedEvent>(
+            value = project(forced, nextRound, HistoryFact.RoundCompleted(checkNotNull(forced.roundCompletion)), HistoryFact.RoundStarted(nextRound.tableState)).single(),
+        )
+        assertEquals(RoundCompletionKind.SPECIAL, completed.classification)
+        assertEquals(RoundConclusion.ForcedEnd.OUTCOME_ID, completed.outcomeId)
+        assertEquals(emptyList(), project(forced, forced.copy(pendingTransition = PendingGameTransition.AdvanceRound), HistoryFact.TilePresentationChanged(emptyMap())))
     }
 
     /** 換局只產生完成通知，不重發結算。和牌後的去留決策也不重發。 */
@@ -642,6 +669,7 @@ class GameEventProjectorTest {
         beneficiaryPlayerIds = beneficiaries,
         transitionDirective = RoundTransitionDirective.PassToNextSeat,
         settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+        nextComboCountOverride = null,
     )
 
     private companion object {

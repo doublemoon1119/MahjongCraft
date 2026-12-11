@@ -301,6 +301,7 @@ class RiichiGameAchievementResolverTest {
                 responsiblePlayerIds = emptySet(),
                 transitionDirective = RoundTransitionDirective.PassToNextSeat,
                 settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             ),
             winDetails = emptyList(),
         )
@@ -326,6 +327,7 @@ class RiichiGameAchievementResolverTest {
                     responsiblePlayerIds = emptySet(),
                     transitionDirective = RoundTransitionDirective.PassToNextSeat,
                     settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+                    nextComboCountOverride = null,
                 ),
                 winDetails = listOf(HistoryWinDetails(winner.id, yakumanFields(RiichiYakuType.Daisangen))),
             ),
@@ -421,6 +423,7 @@ class RiichiGameAchievementResolverTest {
             beneficiaryPlayerIds = setOf(other.id),
             transitionDirective = RoundTransitionDirective.PassToNextSeat,
             settledScoresByPlayerId = game.tableState.players.associate { it.id to it.score },
+            nextComboCountOverride = null,
         )
         val result = resolve(
             game = game,

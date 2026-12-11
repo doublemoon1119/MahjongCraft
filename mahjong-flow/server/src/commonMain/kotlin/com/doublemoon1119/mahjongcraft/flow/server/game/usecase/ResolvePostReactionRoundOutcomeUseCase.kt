@@ -170,6 +170,7 @@ class ResolvePostReactionRoundOutcomeUseCase(
                 responsiblePlayerIds = resolved.responsiblePlayerIds,
                 transitionDirective = resolved.transitionDirective,
                 settledScoresByPlayerId = resolved.settledTableState.players.associate { it.id to it.score },
+                nextComboCountOverride = null,
             ),
         )
         return Result.Applied(resolved, winSettlement, settled, roundEnd)

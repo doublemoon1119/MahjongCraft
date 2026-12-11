@@ -584,6 +584,7 @@
   "mahjongcraft.history_screen.round.classification.abortive_draw": "Abortive draw",
   "mahjongcraft.history_screen.round.classification.exhaustive_draw": "Exhaustive draw",
   "mahjongcraft.history_screen.round.classification.extension": "Extension settlement",
+  "mahjongcraft.history_screen.round.classification.forced_end": "Round ended by command",
   "mahjongcraft.history_screen.round.classification.other": "Other settlement",
   "mahjongcraft.history_screen.round.classification.win": "Win",
   "mahjongcraft.history_screen.round.completion": "Round completed: %s (%s)",

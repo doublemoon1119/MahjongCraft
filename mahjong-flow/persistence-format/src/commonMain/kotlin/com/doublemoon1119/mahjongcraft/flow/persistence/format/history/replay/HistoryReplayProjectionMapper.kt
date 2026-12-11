@@ -37,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
@@ -403,7 +404,8 @@ internal object HistoryReplayProjectionMapper {
     }
 
     /**
-     * 讀取保存的結算摘要，不重新計分。
+     * 讀取保存的結算摘要，不重新計分。分類必須與結果 ID、受益人及指定的下一局連莊次數一致，
+     * 見 [RoundCompletionSummary.requireConsistentClassification]；指定的次數不帶進牌譜結果。
      *
      * @param value 完成摘要。
      * @param context 座位驗證上下文。
@@ -414,15 +416,26 @@ internal object HistoryReplayProjectionMapper {
         value: JsonObject,
         context: HistoryReplayProjectionContext,
         savedWinnerDetails: List<HistoryWinnerDetails>? = null,
-    ): HistoryRoundOutcome = HistoryRoundOutcome(
-        reasonId = string(value.getValue(ReplaySourceKeys.OUTCOME_ID)),
-        beneficiarySeats = array(value.getValue(ReplaySourceKeys.BENEFICIARY_PLAYER_IDS)).map { context.seat(integer(it)) },
-        scoresBySeat = scores(value.getValue(ReplaySourceKeys.SETTLED_SCORES_BY_PLAYER_ID), context),
-        classification = RoundCompletionClassification.valueOf(string(value.getValue(ReplaySourceKeys.CLASSIFICATION))),
-        responsibleSeats = array(value.getValue(ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS)).map { context.seat(integer(it)) },
-        transitionDirective = transitionDirective(obj(value.getValue(ReplaySourceKeys.TRANSITION_DIRECTIVE)), context),
-        winnerDetails = savedWinnerDetails ?: emptyList(),
-    )
+    ): HistoryRoundOutcome {
+        val classification = RoundCompletionClassification.valueOf(string(value.getValue(ReplaySourceKeys.CLASSIFICATION)))
+        val outcome = HistoryRoundOutcome(
+            reasonId = string(value.getValue(ReplaySourceKeys.OUTCOME_ID)),
+            beneficiarySeats = array(value.getValue(ReplaySourceKeys.BENEFICIARY_PLAYER_IDS)).map { context.seat(integer(it)) },
+            scoresBySeat = scores(value.getValue(ReplaySourceKeys.SETTLED_SCORES_BY_PLAYER_ID), context),
+            classification = classification,
+            responsibleSeats = array(value.getValue(ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS)).map { context.seat(integer(it)) },
+            transitionDirective = transitionDirective(obj(value.getValue(ReplaySourceKeys.TRANSITION_DIRECTIVE)), context),
+            winnerDetails = savedWinnerDetails ?: emptyList(),
+        )
+        val override = value.getValue(ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE).let { if (it is JsonNull) null else integer(it) }
+        RoundCompletionSummary.requireConsistentClassification(
+            outcomeId = outcome.reasonId,
+            classification = classification,
+            hasBeneficiariesOrResponsible = outcome.beneficiarySeats.isNotEmpty() || outcome.responsibleSeats.isNotEmpty(),
+            nextComboCountOverride = override,
+        )
+        return outcome
+    }
 
     /**
      * 讀取保存的下一任莊家。指定的玩家已轉成牌譜座位索引。

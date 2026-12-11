@@ -3056,6 +3056,7 @@ class GameFlowCoordinatorTest {
                     responsiblePlayerIds = setOf(discarderId),
                     transitionDirective = directive,
                     settledScoresByPlayerId = state.players.associate { it.id to it.score },
+                    nextComboCountOverride = null,
                 ),
             ) to Unit
         }

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
@@ -236,6 +237,28 @@ class RiichiMatchProgressionPolicyTest {
         )
     }
 
+    /** 原定最後局強制結束本局即使連莊，也不得誤套用和了止め。 */
+    @Test
+    fun `forced round end does not trigger dealer top finish`() {
+        val context = context(
+            gameLength = RiichiGameLength.East,
+            roundNumber = 4,
+            prevalentWind = Wind.EAST,
+            phase = MatchRoundPhase.REGULAR,
+            scores = listOf(25_000, 24_000, 21_000, 30_000),
+            directive = RoundTransitionDirective.RepeatDealer,
+            dealerIndex = 3,
+            rankedIndices = listOf(3, 0, 1, 2),
+            classification = RoundCompletionClassification.FORCED_END,
+            beneficiaryIndices = emptyList(),
+        )
+
+        assertEquals(
+            expected = MatchProgressionDecision.ContinueMatch(MatchRoundTransition.RepeatCurrentRound),
+            actual = policy(context).decide(context),
+        )
+    }
+
     /** 自訂返點必須直接控制是否進入延長賽，不得使用另一份隱藏常數。 */
     @Test
     fun `custom minimum points controls overtime`() {
@@ -252,10 +275,14 @@ class RiichiMatchProgressionPolicyTest {
         )
     }
 
-    /** 荒牌流局與途中流局即使過莊，本場數仍繼續累加。 */
+    /** 荒牌流局、途中流局與強制結束本局即使過莊，本場數仍繼續累加。 */
     @Test
-    fun `draws that advance the dealer continue the combo`() {
-        listOf(RoundCompletionClassification.EXHAUSTIVE_DRAW, RoundCompletionClassification.ABORTIVE_DRAW).forEach { classification ->
+    fun `draws and forced round ends that advance the dealer continue the combo`() {
+        listOf(
+            RoundCompletionClassification.EXHAUSTIVE_DRAW,
+            RoundCompletionClassification.ABORTIVE_DRAW,
+            RoundCompletionClassification.FORCED_END,
+        ).forEach { classification ->
             val context = context(
                 gameLength = RiichiGameLength.East,
                 roundNumber = 2,
@@ -397,11 +424,12 @@ class RiichiMatchProgressionPolicyTest {
     ): MatchProgressionContext = MatchProgressionContext(
         tableState = state,
         completion = RoundCompletionSummary(
-            outcomeId = "test:round_completed",
+            outcomeId = if (classification == RoundCompletionClassification.FORCED_END) RoundConclusion.ForcedEnd.OUTCOME_ID else "test:round_completed",
             classification = classification,
             beneficiaryPlayerIds = beneficiaryIndices.mapTo(mutableSetOf()) { state.players[it].id },
             transitionDirective = directive,
             settledScoresByPlayerId = state.players.associate { it.id to it.score },
+            nextComboCountOverride = null,
         ),
         rankedPlayerIds = rankedIndices.map { state.players[it].id },
     )

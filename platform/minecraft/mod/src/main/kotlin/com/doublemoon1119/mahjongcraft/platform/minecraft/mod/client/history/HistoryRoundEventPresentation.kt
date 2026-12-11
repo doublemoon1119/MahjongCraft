@@ -364,6 +364,7 @@ internal class HistoryRoundEventPresenter(
             RoundCompletionClassification.EXHAUSTIVE_DRAW.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXHAUSTIVE_DRAW
             RoundCompletionClassification.ABORTIVE_DRAW.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_ABORTIVE_DRAW
             RoundCompletionClassification.EXTENSION.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXTENSION
+            RoundCompletionClassification.FORCED_END.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_FORCED_END
             else -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_OTHER
         },
     )
