@@ -191,10 +191,18 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     JDKs through `org.gradle.java.installations.fromEnv`; toolchain downloads are disabled, so a missing JDK
     fails the job. Pushes save the Gradle cache; pull requests only read it.
   - `setup-gradle` sets up Gradle for every job that runs it, including `list-targets`, `setup-target` and the
-    core jobs. It raises Gradle's retries for dependency downloads to six attempts starting at two seconds, so a
-    Maven Central rate limit (HTTP 429) waits about a minute in all before the build fails. The settings go into
-    the Gradle user home's `gradle.properties`, because the daemon downloads dependencies and `GRADLE_OPTS` only
-    reaches the client.
+    core jobs. Maven Central rate-limits busy CI runners (HTTP 429), and GitHub-hosted runners share their
+    addresses with other jobs, so CI downloads from Google's mirror of Maven Central first:
+    - The init script `maven-central-mirror.init.gradle.kts` is copied into the Gradle user home's `init.d`. In
+      every repository list that holds Maven Central or the Gradle Plugin Portal, which forwards what it does not
+      host to Maven Central, the mirror takes the place of the first of them, and the Plugin Portal and then Maven
+      Central move to the end. Repositories added earlier, such as Loom's Mojang repository, keep their priority,
+      and Maven Central itself stays as the last fallback for modules the mirror does not have yet, such as a
+      release from the last day.
+      Local builds do not use the mirror.
+    - Gradle's retries for dependency downloads go up to six attempts starting at two seconds, about a minute
+      in all. The settings go into the Gradle user home's `gradle.properties`, because the daemon downloads
+      dependencies and `GRADLE_OPTS` only reaches the client.
   - `verify-target` runs the same full verification as a local check with [test coverage](#test-coverage)
     measured, with any further arguments the platform's workflow passes:
 
