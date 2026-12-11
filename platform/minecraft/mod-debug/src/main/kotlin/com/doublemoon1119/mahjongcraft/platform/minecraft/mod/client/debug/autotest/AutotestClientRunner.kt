@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
@@ -73,6 +74,10 @@ internal class AutotestClientRunner(
     /** 這一輪的紀錄。啟動時沒有收到清單的路徑（例如從 IDE 執行）時為 null。 */
     private val evidence = AutotestRunEvidence.open(target = target(), phase = PHASE, clock = Clock.systemUTC())
 
+    /** 這一段的等待紀錄。沒有這一輪的紀錄時只保存在記憶體。 */
+    private val pendingWaits = evidence?.pendingWaits()
+        ?: AutotestPendingWaits.inMemory(phase = PHASE, clock = Clock.systemUTC())
+
     /**
      * 掛上用戶端事件。
      *
@@ -113,6 +118,7 @@ internal class AutotestClientRunner(
         Files.createDirectories(outputDirectory)
         Files.writeString(root.resolve("latest.txt"), outputDirectory.fileName.toString())
         evidence?.running(outputDirectory)
+        pendingWaits.start()
         val keep = AutotestReportRetention.keepCount(System.getProperty(AutotestReportRetention.KEEP_PROPERTY))
         val pruned = AutotestReportRetention.prune(root, keep)
         if (pruned.isNotEmpty()) logger.info("Autotest kept the latest {} reports and removed {} older ones", keep, pruned.size)
@@ -180,7 +186,7 @@ internal class AutotestClientRunner(
     private suspend fun runStep(client: Minecraft, step: AutotestStep) {
         running = step.id
         logger.info("Autotest step {} started", step.id)
-        val context = AutotestContext(client, outputDirectory, step.id)
+        val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
         val mark = TimeSource.Monotonic.markNow()
         AutotestRuntime.drainSounds()
         val error = try {
@@ -209,6 +215,7 @@ internal class AutotestClientRunner(
 
     /**
      * 寫出報告，只寫一次。兩個報告檔都寫好之後才記下這一段已完成（[AutotestRunEvidence.finished]）。
+     * 寫出前先停止等待紀錄的背景寫出並寫出最後的內容，途中關閉時留下當時還在進行的等待。
      *
      * @param aborted 是否因遊戲在測試途中關閉而寫出。
      */
@@ -216,6 +223,7 @@ internal class AutotestClientRunner(
     private fun writeReport(aborted: Boolean) {
         if (reported || !::outputDirectory.isInitialized) return
         reported = true
+        pendingWaits.stop()
         val stepResults = results.toList() + listOfNotNull(running?.let(::abortedStep)) + steps.drop(results.size + if (running != null) 1 else 0).map { skipped(it.id) }
         val status = when {
             aborted -> AutotestStatus.ABORTED

@@ -100,6 +100,19 @@ internal class AutotestRunEvidence private constructor(
     fun finished(reportFolder: Path) = write(AutotestPhaseState.FINISHED, reportFolder)
 
     /**
+     * 建立這一段的等待紀錄，寫在這一段的紀錄旁的 `<模組>-<段>-pending-waits.json`。
+     *
+     * @return 等待紀錄，還沒開始寫出。
+     */
+    fun pendingWaits(): AutotestPendingWaits = AutotestPendingWaits.toFile(
+        file = recordFile.resolveSibling("$target-$phase${AutotestPendingWaits.FILE_SUFFIX}"),
+        runId = runId,
+        target = target,
+        phase = phase,
+        clock = clock,
+    )
+
+    /**
      * 寫出紀錄。
      *
      * @param state 進度。

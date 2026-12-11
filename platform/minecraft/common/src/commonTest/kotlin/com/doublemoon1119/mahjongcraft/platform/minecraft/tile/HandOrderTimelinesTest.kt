@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** [HandOrderTimelines] 的接收規則與本人入座時的選用規則。 */
@@ -81,13 +83,13 @@ class HandOrderTimelinesTest {
         assertEquals(HandOrderSample(snapshot, null, null, null), timelines.sample(venueId, matchId, 2L, 6.0) { snapshot })
     }
 
-    /** 同一份紀錄重複 reset 時保留已收的項目；重複的序號丟棄，跳號照收。 */
+    /** 同一份紀錄重複 reset 時回報沒有開始新的時間軸並保留已收的項目；重複的序號丟棄，跳號照收。 */
     @Test
     fun `repeated resets and duplicate entries are ignored and gaps are accepted`() {
         val first = order(Uuid.random())
         val log = reset(openingGeneration = 0L, backfill = true)
         assertEquals(HandOrderTimelines.EntryResult.ACCEPTED, timelines.entry(venueId, log, 0L, PrivateHandOrderEntry(1L, first)))
-        timelines.reset(venueId, matchId, 0L, log, 0L, backfill = true)
+        assertFalse(timelines.reset(venueId, matchId, 0L, log, 0L, backfill = true))
 
         assertEquals(HandOrderTimelines.EntryResult.DUPLICATE, timelines.entry(venueId, log, 0L, PrivateHandOrderEntry(2L, order(Uuid.random()))))
         assertEquals(first, select(openingGeneration = 0L, time = 3.0))
@@ -127,7 +129,7 @@ class HandOrderTimelinesTest {
      * @return 紀錄。
      */
     private fun reset(openingGeneration: Long, backfill: Boolean): Uuid = Uuid.random().also { logId ->
-        timelines.reset(venueId, matchId, openingGeneration, logId, firstSequence = 0L, backfill = backfill)
+        assertTrue(timelines.reset(venueId, matchId, openingGeneration, logId, firstSequence = 0L, backfill = backfill))
     }
 
     /** 列出一張桌子某一場保存的時間軸，不含其他場次與其他桌子。 */

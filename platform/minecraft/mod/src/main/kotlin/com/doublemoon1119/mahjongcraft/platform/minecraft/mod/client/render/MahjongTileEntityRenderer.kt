@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.prompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TileActionPopupKind
@@ -58,6 +60,7 @@ import kotlin.uuid.toJavaUuid
  * @property decisionPromptStore 提供目前選牌合法候選牌集合，以決定手牌是否降低亮度。
  * @property configStore 提供牌面提示等用戶端顯示設定。
  * @property handTileLayoutController 提供本人牌張本幀的絕對位置與姿態。
+ * @property renderProbes 開發工具觀察牌張繪製方式的探針，見 [HandTileRenderProbe]。
  */
 class MahjongTileEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -69,6 +72,7 @@ class MahjongTileEntityRenderer(
     private val decisionPromptStore: ClientDecisionPromptStore,
     private val configStore: MahjongClientConfigStore,
     private val handTileLayoutController: ClientHandTileLayoutController,
+    private val renderProbes: HandTileRenderProbes,
 ) : EntityRenderer<MahjongTileEntity>(context) {
     /** 本人牌張依顯示位置裁切，避免共享位置在畫面外時把私人格位中的牌一起隱藏。 */
     override fun shouldRender(
@@ -162,6 +166,15 @@ class MahjongTileEntityRenderer(
             matrices = matrices,
             consumers = consumers,
         )
+        if (renderProbes.active) {
+            renderProbes.tileSubmitted(
+                layoutFrame = handTileLayoutController.layoutFrame,
+                entityId = entity.uuid,
+                handLayoutOverride = localDisplay != null,
+                animating = animationFrame != null,
+                shadowPass = ShaderShadowPass.active(),
+            )
+        }
         if (highlighted) {
             // 單層光暈疊圖不夠明顯，額外疊一次「只有光暈、不含正常牌面」的
             // pass，讓同一個模型的光暈幾何再疊加一次（GLINT_TRANSPARENCY 是相加混合，疊兩次亮度會
@@ -488,8 +501,8 @@ class MahjongTileEntityRenderer(
     /**
      * 疊加附魔物品光暈疊圖層——用 [ItemRenderer.getFoilBufferDirect]（entity 世界渲染用的
      * direct 版本，不是 GUI 用的 [ItemRenderer.getFoilBuffer]）包一層，讓
-     * item renderer（`solid` 參數暫定 `false`，遊戲內驗證光暈貼合效果後可再調整）在同一次
-     * render 呼叫裡連同正常牌面一起疊畫，也不用 `Entity.setGlowingTag()`（保留給其他用途）。
+     * item renderer 在同一次 render 呼叫裡連同正常牌面一起疊畫，也不用 `Entity.setGlowingTag()`（保留給其他用途）。
+     * 第三個參數為 `false`，光暈畫進 [RenderType.entityGlintDirect]，不是物品用的 [RenderType.glintDirect]。
      *
      * @return 將 layer 請求包裝為直接物品光暈 consumer 的 provider。
      */

@@ -6,11 +6,12 @@
 // Usage: kotlin autotest-collect.main.kts --run-id <id> --summary-root <folder> [--run-dir <folder>]
 //        [--supervisor <folder>] [--out <folder>]
 //
-// Reads the supervisor record, the summary of the given run ID, the run manifest and the phase records (live and
-// the copy taken at the deadline), then writes outcome.md with three independent facts: whether every expected
-// report is present, the test result, and the supervisor outcome. When the run is not complete (no summary of this
-// run, an incomplete summary, or a supervisor outcome other than "exited"), it also writes incomplete.md and copies
-// each phase's report folder, game logs and crash reports next to it.
+// Reads the supervisor record, the summary of the given run ID, the run manifest, the phase records and each phase's
+// pending-wait record (live and the copy taken at the deadline), then writes outcome.md with three independent
+// facts: whether every expected report is present, the test result, and the supervisor outcome. When the run is not
+// complete (no summary of this run, an incomplete summary, or a supervisor outcome other than "exited"), it also
+// writes incomplete.md, lists each phase's last published pending waits and copies each phase's report folder, game
+// logs and crash reports next to it.
 //
 // It never fails because evidence is missing or torn: what cannot be read is listed as such, and the test step itself
 // carries the test failure. It exits with status 1 only when it cannot write its own output, so the workflow's raw
@@ -58,10 +59,75 @@ fun findSummary(root: File, runId: String): Pair<File, JsonMap>? = root.listFile
     .mapNotNull { file -> (readJson(file) as? Read.Found)?.value?.takeIf { it.string("runId") == runId }?.let { file to it } }
     .lastOrNull()
 
-/** Phase records by file name in a phases folder. */
-fun readRecords(folder: File): Map<String, Read> = folder.listFiles { file -> file.name.endsWith(".json") }.orEmpty()
+/** Suffix of the pending-wait record a game phase writes beside its phase record. */
+val pendingWaitsSuffix = "-pending-waits.json"
+
+/** Phase records by file name in a phases folder, without the pending-wait records. */
+fun readRecords(folder: File): Map<String, Read> = folder.listFiles { file -> file.name.endsWith(".json") && !file.name.endsWith(pendingWaitsSuffix) }
+    .orEmpty()
     .sortedBy { it.name }
     .associate { it.nameWithoutExtension to readJson(it) }
+
+/** Names of the phases that have a pending-wait record in a phases folder. */
+fun pendingWaitNames(folder: File): Set<String> = folder.listFiles { file -> file.name.endsWith(pendingWaitsSuffix) }
+    .orEmpty()
+    .map { it.name.removeSuffix(pendingWaitsSuffix) }
+    .toSet()
+
+/**
+ * Why a pending-wait record cannot be used for this run, or null when it can: it belongs to this run, names the
+ * target and phase of its file name, and has the published fields and well-formed waits.
+ */
+fun pendingWaitsProblem(record: JsonMap, name: String, runId: String): String? {
+    val target = record.string("target")
+    val phase = record.string("phase")
+    val waits = record["waits"] as? List<*>
+    return when {
+        record.string("runId") != runId -> "belongs to run ${text(record["runId"])}"
+        target == null || phase == null -> "no target or phase"
+        "$target-$phase" != name -> "belongs to $target $phase"
+        record["revision"] !is Long || record["failedWrites"] !is Long || record["updatedAt"] !is String -> "malformed revision, failed writes or time"
+        waits == null -> "malformed waits"
+        waits.any { wait -> wait !is Map<*, *> || !isWellFormedWait(wait) } -> "malformed wait"
+        else -> null
+    }
+}
+
+/** Whether a wait has every field the game writes, of its published type, and is owned by the client or the server. */
+fun isWellFormedWait(wait: Map<*, *>): Boolean = wait["id"] is Long &&
+    wait["owner"] in setOf("client", "server") &&
+    listOf("step", "operation", "startedAt").all { wait[it] is String } &&
+    listOf("startedGameTime", "observedGameTime").all { wait.containsKey(it) && (wait[it] == null || wait[it] is Long) } &&
+    wait.containsKey("observation") &&
+    (wait["observation"] == null || wait["observation"] is String)
+
+/** Appends the waits a phase's pending-wait record lists, or why it cannot be read or used. */
+fun describePendingWaits(label: String, file: File, name: String, runId: String, lines: MutableList<String>) {
+    if (!file.exists()) {
+        lines += "  - $label pending waits: no record"
+        return
+    }
+    val record = when (val read = readJson(file)) {
+        is Read.Found -> read.value
+        is Read.Problem -> {
+            lines += "  - $label pending waits: ${read.describe()}"
+            return
+        }
+    }
+    pendingWaitsProblem(record, name, runId)?.let { problem ->
+        lines += "  - $label pending waits: $problem"
+        return
+    }
+    val waits = record.objects("waits")
+    val failed = (record["failedWrites"] as? Long)?.takeIf { it > 0 }?.let { ", $it failed writes before" } ?: ""
+    lines += "  - $label pending waits (last published, revision ${text(record["revision"])}, taken ${text(record["updatedAt"])}): ${waits.size}$failed"
+    waits.forEach { wait ->
+        val since = wait["startedGameTime"]?.let { ", since game time ${text(it)}" } ?: ", outside a world"
+        val observedAt = wait["observedGameTime"]?.let { " (game time ${text(it)})" } ?: ""
+        val observed = wait.string("observation")?.let { " - last seen: $it$observedAt" } ?: " - not checked yet"
+        lines += "    - ${text(wait["owner"])} ${text(wait["step"])}: ${text(wait["operation"])}$since$observed"
+    }
+}
 
 /** Copies a folder when it exists and notes the result. */
 fun copyFolder(source: File, destination: File, lines: MutableList<String>) {
@@ -131,11 +197,13 @@ fun describeIncomplete(options: Options, supervisor: JsonMap?, outcome: String, 
         val reason = entry.string("reason")?.let { " - $it" } ?: ""
         lines += "  - ${text(entry["label"])}: ${text(entry["status"])}$reason"
     }
-    val snapshots = linkedMapOf(
-        "live" to readRecords(File(options.runDir, "phases")),
-        "at deadline" to readRecords(File(options.supervisor, "at-deadline/phases")),
+    val folders = linkedMapOf(
+        "live" to File(options.runDir, "phases"),
+        "at deadline" to File(options.supervisor, "at-deadline/phases"),
     )
-    val names = snapshots.values.flatMap { it.keys }.toSortedSet()
+    val snapshots = folders.mapValues { (_, folder) -> readRecords(folder) }
+    // A phase with only a pending-wait record is still listed, so its waits are not lost when its phase record is gone.
+    val names = (snapshots.values.flatMap { it.keys } + folders.values.flatMap(::pendingWaitNames)).toSortedSet()
     val copied = mutableSetOf<File>()
     lines += listOf("", "## Phases", "")
     if (names.isEmpty()) lines += "- No phase records: no game reached mod initialisation, or Gradle never started the run."
@@ -153,6 +221,7 @@ fun describeIncomplete(options: Options, supervisor: JsonMap?, outcome: String, 
                 "last update ${text(record.value["updatedAt"])}" + (problem?.let { ", not used: $it" } ?: "")
             if (problem == null) usable += label to record.value
         }
+        folders.forEach { (label, folder) -> describePendingWaits(label, File(folder, "$name$pendingWaitsSuffix"), name, options.runId, lines) }
         // A record whose report folder still exists wins, so an existing report is copied even when the other
         // record names a folder that is gone or no folder yet; otherwise the first usable record is used.
         val (label, record) = usable.firstOrNull { (_, record) -> record.string("reportFolder")?.let { File(it).isDirectory } == true }

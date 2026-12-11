@@ -2,7 +2,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.awaitWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.futureOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.mojang.blaze3d.platform.NativeImage
 import kotlinx.coroutines.delay
@@ -28,12 +35,14 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @property client 目前客戶端。
  * @property outputDirectory 報告所在的資料夾。
- * @property stepId 目前步驟的識別碼，用於截圖檔名。
+ * @property stepId 目前步驟的識別碼，用於截圖檔名與等待紀錄。
+ * @property pendingWaits 這一段的等待紀錄。
  */
 internal class AutotestContext(
     val client: Minecraft,
     private val outputDirectory: Path,
     private val stepId: String,
+    private val pendingWaits: AutotestPendingWaits,
 ) {
     /** 目前步驟的檢查。 */
     val checks = mutableListOf<AutotestCheck>()
@@ -187,14 +196,67 @@ internal class AutotestContext(
     } ?: false
 
     /**
-     * 等到下一幀開始繪製世界。
+     * 等到 [poll] 回報等到或不可能等到，沒有時限，見 [awaitWaitOutcome]。
      *
-     * 步驟在用戶端主執行緒上、兩幀之間執行，所以回傳時已有一幀在呼叫之後開始繪製，並依那一幀開始時的狀態算好顯示結果，例如本人
+     * - 用戶端離開 [captured] 的世界、連線換掉，或整合伺服器換掉或停止時，以失敗結束。
+     * - 兩次檢查之間暫停 50 毫秒。這只是檢查已保留資料的頻率，檢查幾次不影響結果。
+     * - 等待期間登記在這一段的等待紀錄。
+     *
+     * @param operation 在等什麼，寫進等待紀錄與失敗原因。
+     * @param captured 等待依附的世界、連線與伺服器。預設為開始等待時的，見 [waitAnchors]。
+     * @param poll 每次檢查。
+     * @return 等到的值或失敗原因。
+     */
+    suspend fun <T> awaitOutcome(operation: String, captured: AutotestWaitAnchors = waitAnchors(), poll: () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> {
+        val server = captured.server as? MinecraftServer
+        return awaitWaitOutcome(
+            registration = pendingWaits.register(owner = OWNER, step = stepId, operation = operation, gameTime = client.level?.gameTime),
+            lifetime = { waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true) },
+            gameTime = { client.level?.gameTime },
+            pause = { delay(TICK) },
+            poll = poll,
+        )
+    }
+
+    /**
+     * 等一個在別處執行的工作完成，沒有時限，見 [awaitOutcome] 與 [futureOutcome]。
+     *
+     * @param operation 在等什麼。
+     * @param future 工作。
+     * @param captured 等待依附的世界、連線與伺服器，見 [awaitOutcome]。
+     * @return 工作的結果或失敗原因。
+     */
+    suspend fun <T> awaitFuture(operation: String, future: CompletableFuture<T>, captured: AutotestWaitAnchors = waitAnchors()): AutotestWaitResult<T> = awaitOutcome(operation, captured) { futureOutcome(operation, future) }
+
+    /**
+     * 目前的世界、連線與整合伺服器，供等待比對。要讓幾段等待依附同一組對象時先取得，再交給 [awaitOutcome]。
+     *
+     * @return 目前的對象。
+     */
+    fun waitAnchors() = AutotestWaitAnchors(world = client.level, connection = client.connection, server = client.singleplayerServer)
+
+    /**
+     * 等待並把結果記為一項檢查，見 [awaitOutcome]。
+     *
+     * @param name 檢查內容。
+     * @param operation 在等什麼。
+     * @param poll 每次檢查。
+     * @return 等到的值。沒有等到時為 null，失敗原因已記在檢查中。
+     */
+    suspend fun <T : Any> awaitCheck(name: String, operation: String, poll: () -> AutotestWaitOutcome<T>): T? = when (val result = awaitOutcome(operation = operation, poll = poll)) {
+        is AutotestWaitResult.Ready -> result.value.also { check(name, passed = true) }
+        is AutotestWaitResult.Failed -> null.also { check(name, passed = false, detail = result.reason) }
+    }
+
+    /**
+     * 等到下一次世界繪製開始，由載入器的世界繪製開始事件得知（Fabric 為 `WorldRenderEvents.START`，Forge 與 NeoForge 為 `AFTER_SKY`）。
+     *
+     * 步驟在用戶端主執行緒上、兩幀之間執行，所以回傳時已有一幀在呼叫之後開始繪製世界，並依那一幀開始時的狀態算好顯示結果，例如本人
      * 手牌的擺放位置。呼叫之後到那一幀開始之間，狀態可能已經改變。
      *
-     * @return 逾時前有新的一幀開始繪製世界時為 true。
+     * @return 逾時前有新的一次世界繪製開始時為 true。
      */
-    suspend fun waitForRenderedFrame(): Boolean {
+    suspend fun waitForWorldRenderStart(): Boolean {
         val start = AutotestRenderFrames.started
         return waitUntil(SYNC_TIMEOUT) { AutotestRenderFrames.started > start }
     }
@@ -266,6 +328,9 @@ internal class AutotestContext(
     }
 
     private companion object {
+        /** 等待紀錄中用戶端等待的標示。 */
+        const val OWNER = "client"
+
         /** 一個遊戲刻的時間。 */
         val TICK = 50.milliseconds
 
