@@ -104,6 +104,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarat
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -174,6 +175,9 @@ class RoomToRoomFullLifecycleIntegrationTest {
 
         /** 回房等待點收到的場地、場次，以及當時場地是否仍是那一場對局而且還沒有房間。 */
         val returnHolds = mutableListOf<Triple<Uuid, Uuid, Boolean>>()
+
+        /** 回房等待點記錄之後額外執行的等待。 */
+        var onReturnHold: (suspend () -> Unit)? = null
         val gameRepo = componentValidatedGameRepository(store)
         val roomRepo = RoomRepositoryImpl(store)
         val membershipRepo = PlayerMembershipRepositoryImpl()
@@ -314,6 +318,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
             claims = roundConclusionClaims,
             returnToRoomHold = ReturnToRoomHold { venueId, matchId ->
                 returnHolds += Triple(venueId, matchId, store.getGame(venueId)?.matchId == matchId && store.getRoom(venueId) == null)
+                onReturnHold?.invoke()
             },
             gameActionRouter = router,
             gameRepository = gameRepo,
@@ -523,6 +528,57 @@ class RoomToRoomFullLifecycleIntegrationTest {
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
             currentPlayerIndex = 0,
         )
+    }
+
+    /**
+     * 回房流程在回房前的等待點停住時，同一場地照常換上另一場同樣排定回房的對局：等待不佔住場地，換場立刻完成；等待結束後舊的回房
+     * 不把新的一場轉回房間，也不留下回房事實或清桌。先以沒有換場的同一流程確認等待結束後會回房。
+     */
+    @Test
+    fun `a return held before it runs neither delays nor returns a replacement match`() = runTest {
+        for (replaces in listOf(false, true)) {
+            val case = "replaces: $replaces"
+            val fixtures = Fixtures(historyRecordingEnabled = true)
+            val gameId = Uuid.random()
+            fixtures.seed(roundEndGame(gameId, Uuid.random(), Uuid.random()).copy(isMatchOver = true, pendingTransition = PendingGameTransition.ReturnToRoom))
+            fixtures.recordCommits()
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            fixtures.onReturnHold = {
+                entered.complete(Unit)
+                release.await()
+            }
+
+            val advancing = async { fixtures.coordinator.advanceAutomatedPlayerStep(gameId) }
+            entered.await()
+            var replacement: Game? = null
+            var historyAfterReplacement: List<Any>? = null
+            if (replaces) {
+                val current = checkNotNull(fixtures.store.getGame(gameId))
+                val replacing = async(start = CoroutineStart.UNDISPATCHED) { fixtures.seed(current.copy(matchId = Uuid.random())) }
+                assertTrue(replacing.isCompleted, "The held return does not hold the venue: $case")
+                replacement = fixtures.store.getGame(gameId)
+                historyAfterReplacement = fixtures.store.snapshot().historyRecordingState.pendingEvents.toList()
+            }
+            val clearsBefore = fixtures.presentationPublisher.getRemovedMatchClears(gameId)
+            val commitsBefore = fixtures.commits.size
+            release.complete(Unit)
+            advancing.await()
+
+            if (!replaces) {
+                assertNull(fixtures.store.getGame(gameId), case)
+                assertNotNull(fixtures.store.getRoom(gameId), case)
+                continue
+            }
+            val replaced = assertNotNull(replacement, case)
+            assertEquals(replaced, fixtures.store.getGame(gameId), case)
+            assertNull(fixtures.store.getRoom(gameId), case)
+            assertEquals(commitsBefore, fixtures.commits.size, "Nothing is adopted after the hold ends: $case")
+            assertEquals(replaced, fixtures.commits.last().games[gameId], "The replacement is the last adopted write: $case")
+            assertEquals(historyAfterReplacement, fixtures.store.snapshot().historyRecordingState.pendingEvents.toList(), case)
+            assertEquals(clearsBefore, fixtures.presentationPublisher.getRemovedMatchClears(gameId), case)
+            assertEquals(0, fixtures.store.venueWrites.registeredVenueCount, case)
+        }
     }
 
     /**

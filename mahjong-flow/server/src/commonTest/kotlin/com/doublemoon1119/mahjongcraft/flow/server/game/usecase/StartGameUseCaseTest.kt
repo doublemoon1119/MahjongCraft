@@ -6,12 +6,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
@@ -35,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.opening.RiichiWallOpen
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRollRequest
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningCompletion
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
@@ -47,12 +50,14 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -335,6 +340,47 @@ class StartGameUseCaseTest {
         )
     }
 
+    /**
+     * 規則在第一次開局時違反契約，另一次開局排在它後面等同一個場地：失敗的開局保留房間並回報被規則拒絕，排在後面的開局照常開成，
+     * 失敗不中止也不改動它；牌譜只有後一場的開局事實。
+     */
+    @Test
+    fun `a start rejected by the rule leaves the room to the start queued behind it`() = runTest {
+        val resolver = UntimedOnceResolver()
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(resolver))
+        fixtures.roomRepo.setRoom(readyRoom())
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) { fixtures.store.venueWrites.write(roomId) { release.await() } }
+        val rejected = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId) }
+        val succeeding = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId) }
+        assertFalse(rejected.isCompleted)
+        assertFalse(succeeding.isCompleted)
+
+        release.complete(Unit)
+        holder.join()
+
+        assertIs<RoomError.StartRejectedByRule>(assertIs<Outcome.Error<RoomError>>(rejected.await()).error)
+        assertEquals(Outcome.Success(roomId), succeeding.await())
+        assertEquals(2, resolver.calls)
+        val game = assertNotNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(game.pendingRuleDecision)
+        assertNull(fixtures.roomRepo.getRoom(roomId))
+        val events = fixtures.store.snapshot().historyRecordingState.pendingEvents
+        assertEquals(1, events.count { it.fact is HistoryFact.MatchStarted })
+        assertTrue(events.all { it.matchId == game.matchId })
+        assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /** 第一次開局時給出沒有時間設定、會違反契約的局前選擇，之後不開選擇。 */
+    private class UntimedOnceResolver : RuleDecisionResolver by RoundStartUntimedResolver {
+        /** 被要求開局前選擇的次數。 */
+        var calls = 0
+            private set
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = RoundStartUntimedResolver.begin(timing, tableState, ruleModule).takeIf { timing == RuleDecisionTiming.ROUND_START && calls++ == 0 }
+    }
+
     /** 驗證第三方多輪程序的結果只計算一次，並由同一份記錄呈現及保存牌譜。 */
     @Test
     fun `multi roll opening records actors and results in one authoritative transaction`() = runTest {
@@ -546,6 +592,40 @@ class StartGameUseCaseTest {
         assertNotNull(revealedTileIds)
         assertEquals(1, revealedTileIds.size)
         assertTrue(wallContext.isNewOpening)
+    }
+
+    /**
+     * 開局呈現排入期間，同一場地的另一筆寫入（移除這一場並清桌）排在後面：入座、牌牆、骰子與發牌全部排入之後，那筆寫入才取得場地。
+     */
+    @Test
+    fun `a cleanup queued during the opening runs after every opening item`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val order = mutableListOf<String>()
+        var cleanup: Job? = null
+        fixtures.presentationPublisher.onPresented = { operation, _ ->
+            order += operation
+            if (cleanup == null) {
+                val queued = launch(start = CoroutineStart.UNDISPATCHED) {
+                    fixtures.store.writeVenueFor(roomId, immediate = false) { proof ->
+                        val removed = fixtures.store.update(held = proof) { state ->
+                            AuthoritativeStateUpdate(state.copy(games = state.games - roomId), checkNotNull(state.games[roomId]).matchId)
+                        }
+                        order += "cleanup"
+                        fixtures.presentationPublisher.clearRemovedMatch(roomId, removed)
+                    }
+                }
+                assertTrue(queued.isActive, "The cleanup waits for the opening")
+                cleanup = queued
+            }
+        }
+
+        assertEquals(Outcome.Success(roomId), fixtures.useCase(roomId, hostId))
+        checkNotNull(cleanup).join()
+
+        assertEquals(listOf("publishGameStarted", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal", "cleanup"), order)
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertEquals(1, fixtures.presentationPublisher.getRemovedMatchClears(roomId).size)
     }
 
     /** 驗證開局的牌、桌上物件與局況都由初次發牌呈現，不另外送出桌況步驟。 */

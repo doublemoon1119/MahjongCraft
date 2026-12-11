@@ -28,6 +28,9 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,6 +59,29 @@ class DebugGameScenarioLoaderTest {
         val decision = assertNotNull(fixture.storedGame().pendingRuleDecision)
         assertEquals(RuleDecisionTiming.ROUND_START, decision.timing)
         assertEquals(listOf(RecordingObserverVenueSynchronizer.Synchronization(fixture.tableId, correctDecision = false)), fixture.venueSynchronizer.synchronizations)
+    }
+
+    /** 載入的整批呈現提交時，同一牌桌的另一筆寫入排在後面：那筆寫入在整批提交之後才取得場地，載入照常完成。 */
+    @Test
+    fun `a writer queued during the load admission runs after the whole batch`() = runBlocking {
+        val fixture = Fixture()
+        val order = mutableListOf<String>()
+        var writer: Job? = null
+        fixture.presenter.onAdmit = {
+            order += "admitted"
+            val queued = launch(start = CoroutineStart.UNDISPATCHED) {
+                fixture.write { it }
+                order += "writer"
+            }
+            assertTrue(queued.isActive, "The writer waits for the load's venue hold")
+            writer = queued
+        }
+
+        val result = fixture.loader.load(fixture.invokerId, DEALER_FLOWER)
+        checkNotNull(writer).join()
+
+        assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
+        assertEquals(listOf("admitted", "writer"), order)
     }
 
     /** 壓力重播的每一次重複都把開局世代加一，以那一次實際採用的對局提交呈現。 */
@@ -188,9 +214,13 @@ class DebugGameScenarioLoaderTest {
         /** 第幾次提交的整批結果，在載入器等結果時（場地寫入持有之外）執行。 */
         var outcome: suspend (Int) -> PresentationBatchResult = { PresentationBatchResult.COMPLETED }
 
+        /** 每次提交整批之後執行。 */
+        var onAdmit: () -> Unit = {}
+
         override fun admit(result: DebugGameScenarioResult): DebugGameScenarioAdmission {
             if (superseded) return DebugGameScenarioAdmission.Superseded
             admitted += result.game
+            onAdmit()
             val call = admitted.size
             return DebugGameScenarioAdmission.Admitted { outcome(call) }
         }
