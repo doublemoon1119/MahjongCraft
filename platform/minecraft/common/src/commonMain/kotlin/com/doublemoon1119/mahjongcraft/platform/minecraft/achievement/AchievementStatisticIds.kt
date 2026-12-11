@@ -20,7 +20,7 @@ object AchievementStatisticIds {
     /** 自摸次數。 */
     val SELF_DRAW_WINS: String = MahjongCraftMetadata.id("self_draw_wins")
 
-    /** 胡別人打出的牌次數。 */
+    /** 胡別人的牌次數，包含搶槓等不是打出的牌。 */
     val DISCARD_WINS: String = MahjongCraftMetadata.id("discard_wins")
 
     /** 放槍次數。 */
