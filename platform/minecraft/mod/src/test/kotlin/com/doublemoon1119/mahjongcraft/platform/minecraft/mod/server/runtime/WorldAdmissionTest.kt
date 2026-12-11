@@ -135,6 +135,172 @@ class WorldAdmissionTest {
         assertEquals(WorldAdmission.CLEANED, stoppedOnly.admission)
     }
 
+    /**
+     * 停止柵欄在每一種進入停止的路徑都只執行一次，而且在新階段對外可見之前：
+     *
+     * - stopping 通知（含 started 轉送中重入）；
+     * - 只收到 stopped；
+     * - 沒有轉送任何生命週期事件就直接關閉，例如被取代或組裝失敗的執行環境。
+     */
+    @Test
+    fun `stopping fences run once before the stop becomes visible on every path`() {
+        fun fenced(runtime: WorldRuntime): MutableList<WorldAdmission> = mutableListOf<WorldAdmission>().also { seen ->
+            runtime.registerStoppingFence("record") { seen += runtime.admission }
+        }
+
+        val notified = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val notifiedSeen = fenced(notified)
+        holder.publish(notified)
+        loader.fire("started", notified.server)
+        loader.fire("stopping", notified.server)
+        loader.fire("stopped", notified.server)
+        assertEquals(listOf(WorldAdmission.READY), notifiedSeen)
+
+        val reentrant = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val reentrantSeen = fenced(reentrant)
+        val seenInStarted = mutableListOf<Int>()
+        reentrant.events.onServerStarted { server ->
+            loader.fire("stopping", server)
+            seenInStarted += reentrantSeen.size
+        }
+        holder.publish(reentrant)
+        loader.fire("started", reentrant.server)
+        reentrant.close(holder, WorldFailures())
+        assertEquals(listOf(1), seenInStarted, "the fence runs during the started delivery, before it returns")
+        assertEquals(listOf(WorldAdmission.EARLY), reentrantSeen)
+
+        val stoppedOnly = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val stoppedOnlySeen = fenced(stoppedOnly)
+        holder.publish(stoppedOnly)
+        loader.fire("stopped", stoppedOnly.server)
+        assertEquals(listOf(WorldAdmission.EARLY), stoppedOnlySeen)
+
+        val closedDirectly = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.EARLY)
+        val closedSeen = fenced(closedDirectly)
+        closedDirectly.close(holder, WorldFailures())
+        closedDirectly.close(holder, WorldFailures())
+        assertEquals(listOf(WorldAdmission.EARLY), closedSeen)
+        assertEquals(WorldAdmission.CLEANED, closedDirectly.admission)
+        assertFalse(closedDirectly.stoppingFenceFailed)
+    }
+
+    /** 兩個執行緒同時關閉、柵欄暫停時，另一個關閉等到柵欄確立才繼續，停止也在那之前不可見；柵欄只執行一次。 */
+    @Test
+    fun `a concurrent close waits until the stopping fences are established`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.READY)
+        val gate = ReentrantLock()
+        val runs = AtomicInteger()
+        runtime.registerStoppingFence("paused") {
+            runs.incrementAndGet()
+            gate.withLock { }
+        }
+        val failures = ConcurrentLinkedQueue<Throwable>()
+        gate.lock()
+        val closers = try {
+            List(2) { index ->
+                Thread({
+                    runCatching { runtime.close(holder, WorldFailures()) }.onFailure(failures::add)
+                }, "fence-closer-$index").apply { start() }
+            }.also { closers ->
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (closers.count { it.state == Thread.State.WAITING || it.state == Thread.State.BLOCKED } < 2) {
+                    check(System.nanoTime() < deadline) { "closers never blocked" }
+                    Thread.onSpinWait()
+                }
+                assertEquals(WorldAdmission.READY, runtime.admission)
+                assertTrue(runtime.admits(WorldEntryKind.BUSINESS))
+            }
+        } finally {
+            gate.unlock()
+        }
+        closers.forEach { it.join(TimeUnit.SECONDS.toMillis(5)) }
+
+        assertTrue(closers.none(Thread::isAlive))
+        assertEquals(emptyList(), failures.toList())
+        assertEquals(1, runs.get())
+        assertEquals(WorldAdmission.CLEANED, runtime.admission)
+    }
+
+    /** 只有一個柵欄在柵欄內推進准入時，這個違反約定本身就記為柵欄失敗，停止照常在柵欄之後可見。 */
+    @Test
+    fun `a reentrant advance alone is recorded as a fence failure`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.READY)
+        val refused = mutableListOf<Throwable>()
+        runtime.registerStoppingFence("reentrant advance") {
+            runCatching { runtime.advanceAdmission(WorldAdmission.CLEANED) }.exceptionOrNull()?.let(refused::add)
+        }
+
+        runtime.advanceAdmission(WorldAdmission.STOPPING)
+
+        assertTrue(refused.single() is IllegalStateException)
+        assertTrue(runtime.stoppingFenceFailed)
+        assertEquals(WorldAdmission.STOPPING, runtime.admission)
+    }
+
+    /** 柵欄確立之後才登記、在登記端立即執行的柵欄，同樣不能關閉執行環境或登記柵欄：違反時記為失敗，執行環境沒有被撤除或釋放。 */
+    @Test
+    fun `a late fence cannot close the runtime or register fences`() {
+        val resources = WorldRuntimeResources.unmanaged()
+        val runtime = WorldRuntime(
+            server = WorldRuntimeTestSupport.server(),
+            services = WorldRuntimeTestSupport.allocate(WorldEntryServices::class.java),
+            resources = resources,
+        )
+        holder.publish(runtime)
+        runtime.advanceAdmission(WorldAdmission.STOPPING)
+        val ran = mutableListOf<String>()
+
+        runtime.registerStoppingFence("late") {
+            ran += "late"
+            runtime.registerStoppingFence("nested") { ran += "nested" }
+        }
+        runtime.registerStoppingFence("late close") { runtime.close(holder, WorldFailures()) }
+
+        assertEquals(listOf("late"), ran)
+        assertTrue(runtime.stoppingFenceFailed)
+        assertEquals(WorldAdmission.STOPPING, runtime.admission)
+        assertSame(runtime, holder.findOwnedBy(runtime.server))
+        assertFalse(resources.isReleased)
+    }
+
+    /**
+     * 柵欄違反約定或失敗時：
+     *
+     * - 在柵欄內推進准入或登記柵欄被拒絕，不提早讓停止可見；
+     * - 失敗的柵欄不妨礙其餘柵欄，並記在 [WorldRuntime.stoppingFenceFailed]；
+     * - 柵欄確立之後才登記的，在登記端立即執行一次。
+     */
+    @Test
+    fun `fence violations and failures are recorded without stopping the other fences`() {
+        val runtime = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.READY)
+        val ran = mutableListOf<String>()
+        val seenInFence = mutableListOf<WorldAdmission>()
+        runtime.registerStoppingFence("reentrant advance") {
+            ran += "reentrant advance"
+            runtime.advanceAdmission(WorldAdmission.CLEANED)
+        }
+        runtime.registerStoppingFence("nested registration") {
+            ran += "nested registration"
+            runtime.registerStoppingFence("never") { ran += "never" }
+        }
+        runtime.registerStoppingFence("failing") {
+            ran += "failing"
+            error("fence failed")
+        }
+        runtime.registerStoppingFence("last") {
+            ran += "last"
+            seenInFence += runtime.admission
+        }
+
+        runtime.advanceAdmission(WorldAdmission.STOPPING)
+        runtime.registerStoppingFence("late") { ran += "late" }
+
+        assertEquals(listOf("reentrant advance", "nested registration", "failing", "last", "late"), ran)
+        assertEquals(listOf(WorldAdmission.READY), seenInFence)
+        assertEquals(WorldAdmission.STOPPING, runtime.admission)
+        assertTrue(runtime.stoppingFenceFailed)
+    }
+
     /** 清理一律先封閉准入，即使發布槽已經換成別的執行環境。 */
     @Test
     fun `closing a replaced runtime still seals its admission`() {

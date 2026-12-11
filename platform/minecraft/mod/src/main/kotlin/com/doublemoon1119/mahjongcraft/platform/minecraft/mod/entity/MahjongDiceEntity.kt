@@ -7,6 +7,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -37,7 +41,8 @@ class MahjongDiceEntity(
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     RecheckedManagedEntity,
-    ServerConfirmedDisplayEntity {
+    ServerConfirmedDisplayEntity,
+    TableBusySource {
     /** 目前朝上的點數。非法 tracked value 使用一點。 */
     var point: MahjongDicePoint
         get() = MahjongDicePoint.fromValueOrDefault(entityData[POINT])
@@ -238,7 +243,16 @@ class MahjongDiceEntity(
         managedTableId = tableId
         managedMatchId = matchId
         this.rollKey = rollKey
+        TableBusySourceEvents.refresh(this)
     }
+
+    override val busyTableId: Uuid?
+        get() = managedTableId
+
+    /** 佇列還有步驟時讓所屬牌桌整桌忙碌。 */
+    override fun busyContributions(dimensionId: String): List<TableBusyContribution> = if (isAnimating) listOf(TableBusyContribution(TableBusyKind.WHOLE_TABLE, dimensionId)) else emptyList()
+
+    override fun onAnimationQueueChanged() = TableBusySourceEvents.refresh(this)
 
     /** 生成時由呈現者確認：呼叫者剛登記這次投擲。 */
     fun confirmDisplay() {
@@ -357,6 +371,7 @@ class MahjongDiceEntity(
         entityData.set(DISPLAY_CONFIRMED, false)
         rolling = false
         readAnimationQueueFromNbt(nbt)
+        TableBusySourceEvents.refresh(this)
     }
 
     /** 將點數、管理狀態、動畫佇列與投擲動畫本身的參數寫入世界存檔，理由同 [readAdditionalSaveData]。 */

@@ -45,33 +45,35 @@ class JoinExternalRoomParticipantUseCase(
             "External admission must insert exactly one member"
         }
         val result = try {
-            store.update(waitForLock = false) { state ->
-                val room = state.rooms[expected.id]
-                val error = when {
-                    room == null -> RoomError.RoomNotFound(expected.id)
-                    room != expected -> RoomError.RoomLayoutConflict(expected.id)
-                    expected.id in state.games -> RoomError.GameAlreadyInProgress(expected.id)
-                    identity in room.admission.excludedParticipants -> RoomError.ParticipantExcluded(expected.id)
-                    room.isFull -> RoomError.RoomIsFull(expected.id)
-                    strategyKey !in strategies.getAllStrategyKeys() -> RoomError.UnknownAiStrategy(expected.id)
-                    state.rooms.values.any { playerId in it.playerIds || identity in it.admission.memberIdentities.values } ||
-                        state.games.values.any { playerId in it.roomPlayerIds || identity in it.roomAdmission.memberIdentities.values } ->
-                        RoomError.PlayerAlreadyInAnotherGame(playerId, expected.id)
-                    else -> null
-                }
-                if (error != null) return@update AuthoritativeStateUpdate(state, Outcome.Error(error))
-                val next = expected.copy(
-                    playerIds = playerOrder.toList(),
-                    readyPlayerIds = expected.readyPlayerIds + playerId,
-                    aiPlayerStrategyKeys = expected.aiPlayerStrategyKeys + (playerId to strategyKey),
-                    admission = expected.admission.copy(
-                        memberIdentities = expected.admission.memberIdentities + (playerId to identity),
-                    ),
-                )
-                if (!rosterPolicy.allows(expected, next)) {
-                    AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(expected.id)))
-                } else {
-                    AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (expected.id to next)), Outcome.Success(next))
+            store.writeVenueFor(expected.id, immediate = true) { proof ->
+                store.update(waitForLock = false, held = proof) { state ->
+                    val room = state.rooms[expected.id]
+                    val error = when {
+                        room == null -> RoomError.RoomNotFound(expected.id)
+                        room != expected -> RoomError.RoomLayoutConflict(expected.id)
+                        expected.id in state.games -> RoomError.GameAlreadyInProgress(expected.id)
+                        identity in room.admission.excludedParticipants -> RoomError.ParticipantExcluded(expected.id)
+                        room.isFull -> RoomError.RoomIsFull(expected.id)
+                        strategyKey !in strategies.getAllStrategyKeys() -> RoomError.UnknownAiStrategy(expected.id)
+                        state.rooms.values.any { playerId in it.playerIds || identity in it.admission.memberIdentities.values } ||
+                            state.games.values.any { playerId in it.roomPlayerIds || identity in it.roomAdmission.memberIdentities.values } ->
+                            RoomError.PlayerAlreadyInAnotherGame(playerId, expected.id)
+                        else -> null
+                    }
+                    if (error != null) return@update AuthoritativeStateUpdate(state, Outcome.Error(error))
+                    val next = expected.copy(
+                        playerIds = playerOrder.toList(),
+                        readyPlayerIds = expected.readyPlayerIds + playerId,
+                        aiPlayerStrategyKeys = expected.aiPlayerStrategyKeys + (playerId to strategyKey),
+                        admission = expected.admission.copy(
+                            memberIdentities = expected.admission.memberIdentities + (playerId to identity),
+                        ),
+                    )
+                    if (!rosterPolicy.allows(expected, next)) {
+                        AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(expected.id)))
+                    } else {
+                        AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (expected.id to next)), Outcome.Success(next))
+                    }
                 }
             }
         } catch (_: AuthoritativeStateBusyException) {

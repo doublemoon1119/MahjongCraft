@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
@@ -18,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerLifecycleAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
@@ -25,11 +27,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Pla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -43,6 +45,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -132,6 +135,100 @@ class PlayerConnectionLifecycleServiceTest {
         runCurrent()
 
         assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 進入停止、應用作用域關閉准入之後才到期的倒數不移出玩家。 */
+    @Test
+    fun `test a timeout expiring after the stop fence leaves nobody`() = runTest {
+        val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT, timeout = 5.seconds)
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        fixture.appScope.closeAdmission()
+        advanceTimeBy(10.seconds)
+        runCurrent()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /**
+     * 離開工作讀完玩家所屬場地、還沒取得場地時重連（中間沒有暫停）：取消的是離開工作，在取得場地時生效，玩家留在等待室。
+     */
+    @Test
+    fun `test reconnect inside the leave before it takes the venue keeps the player`() = runTest {
+        var reconnect: () -> Unit = {}
+        val fixture = createFixture(
+            policy = DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT,
+            timeout = 5.seconds,
+            onMembershipRead = { reconnect() },
+        )
+        reconnect = { fixture.service.onConnected(fixture.playerId) }
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        advanceUntilIdle()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /** 離開工作已開始、在讀取玩家所屬場地時暫停時重連，取消的是離開工作，玩家留在等待室。 */
+    @Test
+    fun `test reconnect while the leave is suspended on the membership lookup keeps the player`() = runTest {
+        val reading = CompletableDeferred<Unit>()
+        val proceed = CompletableDeferred<Unit>()
+        val fixture = createFixture(
+            policy = DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT,
+            timeout = 5.seconds,
+            onMembershipRead = {
+                reading.complete(Unit)
+                proceed.await()
+            },
+        )
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertTrue(reading.isCompleted, "the leave is suspended on the membership lookup")
+        fixture.service.onConnected(fixture.playerId)
+        proceed.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
+    /**
+     * 離開工作暫停時再次斷線：舊的離開工作被取消，新的倒數接手索引；舊工作結束時不移除新的倒數，新的倒數到期後照常移出玩家。
+     */
+    @Test
+    fun `test a second disconnect during the leave replaces it and still leaves later`() = runTest {
+        val firstRead = CompletableDeferred<Unit>()
+        val hold = CompletableDeferred<Unit>()
+        var reads = 0
+        val fixture = createFixture(
+            policy = DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT,
+            timeout = 5.seconds,
+            onMembershipRead = {
+                if (reads++ == 0) {
+                    firstRead.complete(Unit)
+                    hold.await()
+                }
+            },
+        )
+
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertTrue(firstRead.isCompleted)
+        fixture.service.onDisconnected(fixture.playerId)
+        runCurrent()
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertNull(fixture.memberships.getVenueId(fixture.playerId))
     }
 
     /** 玩家在寬限時間內重連時應取消逾時離開。 */
@@ -249,16 +346,18 @@ class PlayerConnectionLifecycleServiceTest {
      * @param policy 本次測試套用的斷線政策。
      * @param timeout 逾時離開的寬限時間。
      * @param backgroundScheduler 背景派送器使用的時鐘；省略時與其他派送器共用測試的時鐘。
+     * @param onMembershipRead 受測服務每次讀取玩家所屬場地之後呼叫，測試可以在這裡暫停離開工作。
      * @return 包含受測服務與測試 repository 的 fixture。
      */
     private suspend fun TestScope.createFixture(
         policy: DisconnectedPlayerPolicy,
         timeout: Duration = 300.seconds,
         backgroundScheduler: TestCoroutineScheduler = testScheduler,
+        onMembershipRead: suspend () -> Unit = {},
     ): Fixture {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val dispatchers = TestCoroutineDispatchers(default = StandardTestDispatcher(backgroundScheduler), io = dispatcher, main = dispatcher)
-        val scope = createTestAppCoroutineScope(dispatchers)
+        val scope = ServerLifecycleAppCoroutineScope(dispatchers)
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
         val gameRepository = componentValidatedGameRepository(store)
@@ -298,7 +397,9 @@ class PlayerConnectionLifecycleServiceTest {
             timeoutScope = timeoutScope,
             dispatchers = dispatchers,
             configState = configState,
-            membershipRepository = memberships,
+            membershipRepository = object : PlayerMembershipRepository by memberships {
+                override suspend fun getVenueId(playerId: Uuid): Uuid? = memberships.getVenueId(playerId).also { onMembershipRead() }
+            },
             roomRepository = roomRepository,
             gameRepository = gameRepository,
             leaveRoom = leaveRoom,
@@ -325,6 +426,7 @@ class PlayerConnectionLifecycleServiceTest {
             resendRequests = resendRequests,
             connections = connections,
             timeoutScope = timeoutScope,
+            appScope = scope,
         )
     }
 
@@ -355,6 +457,7 @@ class PlayerConnectionLifecycleServiceTest {
      * @property resendRequests 已要求從頭同步的連線所屬玩家。
      * @property connections 玩家目前的連線。
      * @property timeoutScope 斷線倒數所在的背景作用域，測試以取消它模擬關服。
+     * @property appScope 離開工作所在的應用作用域，測試以關閉它的准入模擬進入停止。
      */
     private data class Fixture(
         val service: PlayerConnectionLifecycleService,
@@ -369,5 +472,6 @@ class PlayerConnectionLifecycleServiceTest {
         val resendRequests: List<Uuid>,
         val connections: ObserverConnectionRegistry,
         val timeoutScope: SessionBackgroundScope,
+        val appScope: ServerLifecycleAppCoroutineScope,
     )
 }

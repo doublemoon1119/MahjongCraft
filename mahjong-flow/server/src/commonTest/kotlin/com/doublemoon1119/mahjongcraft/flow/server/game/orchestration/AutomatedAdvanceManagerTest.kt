@@ -181,6 +181,29 @@ class AutomatedAdvanceManagerTest {
         assertEquals(2, fixture.advances, "A new session accepts advances again")
     }
 
+    /** 關閉之後與停止相同地結束推進，而且之後開始新的 session 也不再接受推進。 */
+    @Test
+    fun `closing stops advances for good`() = runTest {
+        val fixture = Fixture(this)
+        val gate = CompletableDeferred<Unit>()
+        fixture.onAdvance = { if (fixture.advances == 1) gate.await() }
+        fixture.again = { true }
+        fixture.manager.request(gameId)
+        testScheduler.runCurrent()
+
+        fixture.manager.close()
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals(1, fixture.advances, "The running round finishes and no further round starts")
+
+        fixture.manager.startSession()
+        fixture.again = { false }
+        fixture.manager.request(gameId)
+        testScheduler.runCurrent()
+        assertEquals(1, fixture.advances, "A new session after closing still ignores requests")
+        assertNull(fixture.manager.runExclusive(gameId) { "step" })
+    }
+
     /**
      * 記錄推進次數與同時推進數的管理器。
      *

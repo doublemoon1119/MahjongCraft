@@ -1,15 +1,18 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
 /**
  * 設定「是否自動整理手牌」偏好（[HandSortPreferenceStore]）。啟用時，若玩家目前正坐在進行中對局且沒有尚未決定的摸牌，會立即整理
- * 並重新呈現手牌，不用等到下一次摸牌／打牌才生效。停用時只更新偏好，不會立即改變目前手牌順序。
+ * 並以這位玩家整理手牌（[TableStepEvent.HandsSorted]）的一步重新呈現手牌，不用等到下一次摸牌／打牌才生效。停用時只更新偏好，不會立即改變目前手牌順序。
  *
  * 若玩家手上還有一張尚未決定的摸牌（`Hand.lastDrawn != null`），這次先不整理——`Hand.organize` 會把
  * `lastDrawn` 併入排序結果，在玩家還沒決定要不要留下這張牌之前這麼做會打斷現有「摸牌獨立顯示」的
@@ -53,7 +56,22 @@ class SetHandSortPreferenceUseCase(
             gameRepository.getTableState(id)?.players?.any { it.id == playerId } == true
         } ?: return
 
-        val (newState, _, matchId, openingGeneration) = gameRepository.updateConcluding(gameId) { state ->
+        // 手牌已經整齊、寫入沒有改變時也重新呈現這個座位。這一步宣告這位玩家整理了手牌，先前直接補進、還沒理過的牌一起收進手牌。
+        val present: (Game?, TableState?) -> (() -> Unit)? = { game, newState ->
+            if (game == null || newState == null) {
+                null
+            } else {
+                {
+                    presentationPublisher.publishTableSteps(
+                        gameId = gameId,
+                        matchId = game.matchId,
+                        openingGeneration = game.openingGeneration,
+                        steps = listOf(TableStep(newState, listOf(TableStepEvent.HandsSorted(setOf(playerId))))),
+                    )
+                }
+            }
+        }
+        gameRepository.updateConcluding(gameId = gameId, afterReleased = present, afterUnchanged = present) { state ->
             val player = state?.players?.firstOrNull { it.id == playerId }
             if (state == null || player == null || player.hand.lastDrawn != null) {
                 state to null
@@ -64,13 +82,5 @@ class SetHandSortPreferenceUseCase(
                 updatedState to updatedState
             }
         }
-        if (newState == null) return
-
-        presentationPublisher.publishTableSteps(
-            gameId = gameId,
-            matchId = checkNotNull(matchId),
-            openingGeneration = checkNotNull(openingGeneration),
-            steps = listOf(TableStep(newState, emptyList())),
-        )
     }
 }

@@ -136,7 +136,10 @@ class DebugDecisionSuggestionTest {
             coroutineContext[Job]?.cancel()
         }
 
-        override suspend fun shutdown(timeout: Duration) = cancel()
+        override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
+            cancel()
+            return true
+        }
     }
 
     /**

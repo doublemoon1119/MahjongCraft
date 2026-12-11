@@ -11,6 +11,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
@@ -58,7 +62,8 @@ class MahjongTileEntity(
     type: EntityType<out MahjongTileEntity> = ModEntities.mahjongTile,
     world: Level,
 ) : AnimatedMahjongEntity<MahjongTilePose>(type, world),
-    RecheckedManagedEntity {
+    RecheckedManagedEntity,
+    TableBusySource {
     /** 僅供本地 client 同種牌提示使用的原版 outline RGB。不追蹤也不持久化。 */
     private var matchingHighlightColor: Int? = null
 
@@ -259,7 +264,20 @@ class MahjongTileEntity(
         check(!level().isClientSide) { "Non-blocking presentation lease is server-only" }
         if (endGameTime <= nonBlockingPresentationUntilGameTime) return
         nonBlockingPresentationUntilGameTime = endGameTime
+        TableBusySourceEvents.refresh(this)
     }
+
+    override val busyTableId: Uuid?
+        get() = managedTableId
+
+    /** 佇列還有步驟時讓所屬牌桌整桌忙碌，從不阻塞期限 [nonBlockingPresentationUntilGameTime] 開始算。 */
+    override fun busyContributions(dimensionId: String): List<TableBusyContribution> = if (isAnimating) {
+        listOf(TableBusyContribution(TableBusyKind.WHOLE_TABLE, dimensionId, from = nonBlockingPresentationUntilGameTime))
+    } else {
+        emptyList()
+    }
+
+    override fun onAnimationQueueChanged() = TableBusySourceEvents.refresh(this)
 
     /**
      * 這張牌目前的動畫是否應該讓整桌進入忙碌狀態。判斷規則本身見 [TablePresentationBusyPolicy]。
@@ -381,6 +399,7 @@ class MahjongTileEntity(
         managedTableId = tableId
         managedMatchId = matchId
         logicalTileId = tileId
+        TableBusySourceEvents.refresh(this)
     }
 
     /**
@@ -556,6 +575,7 @@ class MahjongTileEntity(
         entityData.set(MELD_ACTION_POPUP_TILES, nbt.getString(NBT_KEY_MELD_ACTION_POPUP_TILES))
         nonBlockingPresentationUntilGameTime = NonBlockingPresentationLeaseCodec.read(nbt)
         readAnimationQueueFromNbt(nbt)
+        TableBusySourceEvents.refresh(this)
     }
 
     /** 將牌面、姿態、管理狀態與動畫佇列寫入世界存檔，理由同 [readAdditionalSaveData]。 */

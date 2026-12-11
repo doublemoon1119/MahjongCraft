@@ -1,11 +1,12 @@
-# Sets up Gradle and makes dependency downloads retry longer.
-# Gradle retries a repository request that times out or answers 408, 429 or 5xx, doubling the wait each time, and
-# stops using that repository for the rest of the build once the attempts run out. Maven Central rate-limits busy
-# CI runners with 429, so the attempts and the first wait are raised: six attempts wait up to about a minute in all.
-# The properties go into the Gradle user home's gradle.properties because the daemon resolves dependencies, and
-# GRADLE_OPTS only reaches the client JVM.
+# Sets up Gradle, downloads from Google's mirror of Maven Central first and makes dependency downloads retry longer.
+# Maven Central rate-limits busy CI runners with 429, and GitHub-hosted runners share their addresses with other jobs.
+# maven-central-mirror.init.gradle.kts moves the downloads to the mirror and keeps Maven Central as the last fallback
+# in the lookup order. Gradle retries a repository request that times out or answers 408, 429 or 5xx, doubling the wait
+# each time, and stops using that repository for the rest of the build once the attempts run out; six attempts wait up
+# to about a minute in all. Both go into the Gradle user home because the daemon resolves dependencies, and GRADLE_OPTS
+# only reaches the client JVM.
 name: Set up Gradle
-description: Sets up Gradle with longer retries for dependency downloads.
+description: Sets up Gradle with a Maven Central mirror and longer retries for dependency downloads.
 
 runs:
   using: composite
@@ -22,3 +23,9 @@ runs:
           echo "systemProp.org.gradle.internal.repository.max.tentatives=6"
           echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
         } >> "$properties"
+    - name: Download from the Maven Central mirror first
+      shell: bash
+      run: |
+        init_scripts="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        mkdir -p "$init_scripts"
+        cp "$GITHUB_ACTION_PATH/maven-central-mirror.init.gradle.kts" "$init_scripts/"

@@ -106,7 +106,7 @@ class AuthoritativeStateStoreMatchResultFactTest {
             },
         )
         var dirtyNotified = false
-        store.setDirtyListener { dirtyNotified = true }
+        store.installRecordingSaveTarget { dirtyNotified = true }
         val game = store.putGame(newGame())
         dirtyNotified = false
 

@@ -133,7 +133,7 @@ class CommandWriteGuardTest {
                 gameId = game.id,
                 ruleSubmission = false,
                 forcedAutoPlayPlayerId = playerId,
-                isBusy = { true },
+                isBusy = { _, _ -> true },
                 sameDecision = { sameDecision },
             ) { touch(game.id) }
             assertEquals(GuardedCommandResult.Rejected<Nothing>(reason), result, "game: $game")
@@ -143,20 +143,22 @@ class CommandWriteGuardTest {
         assertEquals(GuardedCommandResult.Completed(Unit), runGuardedCommand(forced.id, ruleSubmission = false) { touch(forced.id) })
     }
 
-    /** 呈現忙碌的核對收到這筆寫入自己的預備：只有同一個場地的預備會交給它，沒有時收到 null。 */
+    /** 呈現忙碌的核對收到交易讀到的對局與這筆寫入自己的預備：只有同一個場地的預備會交給它，沒有時收到 null。 */
     @Test
     fun `the busy check receives only the write's own reservation`() = runTest {
         val game = inRound()
         repository.setGame(game)
         val owned = PresentationReservation {}
         val received = mutableListOf<PresentationReservation?>()
+        val games = mutableListOf<Game>()
 
         listOf(game.id to owned, Uuid.random() to owned, null).forEach { ownership ->
             val write: suspend () -> Unit = { touch(game.id) }
             val result = runGuardedCommand(
                 gameId = game.id,
                 ruleSubmission = false,
-                isBusy = { reservation ->
+                isBusy = { current, reservation ->
+                    games += current
                     received += reservation
                     false
                 },
@@ -167,6 +169,7 @@ class CommandWriteGuardTest {
         }
 
         assertEquals(listOf(owned, null, null), received)
+        assertEquals(game, games.first())
     }
 
     /** 命令的寫入改變對局之後，決策改變、送出者被列入強制自動操作名單或呈現開始忙碌，都不擋下命令之後的寫入。 */
@@ -181,7 +184,7 @@ class CommandWriteGuardTest {
             gameId = game.id,
             ruleSubmission = false,
             forcedAutoPlayPlayerId = playerId,
-            isBusy = { busy },
+            isBusy = { _, _ -> busy },
             sameDecision = { it == game },
         ) {
             touch(game.id)
@@ -241,7 +244,6 @@ class CommandWriteGuardTest {
             val writes = listOf<suspend () -> Unit>(
                 { repository.setTableState(open.tableState.copy(roundSerial = open.tableState.roundSerial + 1)) },
                 { repository.removeTableState(open.id) },
-                { repository.clearAll() },
             )
 
             writes.forEach { write ->

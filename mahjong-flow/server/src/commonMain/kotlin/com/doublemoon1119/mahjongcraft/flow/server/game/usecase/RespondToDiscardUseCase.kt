@@ -99,7 +99,7 @@ class RespondToDiscardUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
+        val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -175,6 +175,7 @@ class RespondToDiscardUseCase(
                     emptyList()
                 }
             },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, ::presentationSteps),
         ) { state, basis ->
             val pendingReaction = state?.pendingReaction
             when {
@@ -285,23 +286,6 @@ class RespondToDiscardUseCase(
         val result = (outcome as Outcome.Success).value
         val newState = result.tableState
 
-        val resolvedAction = result.resolvedAction
-        // 呈現回應的結果：鳴牌時牌從牌河移入副露，明槓再接著補牌與補牌後的自動處理；榮和時宣告和牌。
-        val steps = result.steps ?: listOf(
-            element = TableStep(
-                tableState = newState,
-                events = buildList {
-                    result.ronWinningTileId?.let { tileId ->
-                        result.ronWinnerIds.forEach { winnerId -> add(TableStepEvent.ActionDeclared(winnerId, GameAction.Ron(tileId))) }
-                    }
-                    val winnerId = result.winnerId
-                    if (winnerId != null && resolvedAction != null) add(TableStepEvent.ActionDeclared(winnerId, resolvedAction))
-                    result.scoring?.let { add(TableStepEvent.ActionScored(it)) }
-                },
-            ),
-        )
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), steps)
-
         // 建構胡牌演出內容並寫進交接槽——一炮多響時 result.ronWinnerIds 可能不只一人，打包成同一筆；
         // winningTileId 對每位贏家來說都是同一張放銃的捨牌。刻意不直接發布，理由同 DeclareTsumoUseCase。
         result.ronWinningTileId?.let { winningTileId ->
@@ -338,6 +322,30 @@ class RespondToDiscardUseCase(
         is GameAction.Kan -> listOf(tileId) + withTiles
         is GameAction.Ron -> listOf(tileId)
         else -> emptyList()
+    }
+
+    /**
+     * 回應採用後要排入的呈現步驟。
+     *
+     * @param result 採用的回應結果。
+     * @return 呈現步驟。
+     */
+    private fun presentationSteps(result: RespondResult): List<TableStep> {
+        val resolvedAction = result.resolvedAction
+        // 呈現回應的結果：鳴牌時牌從牌河移入副露，明槓再接著補牌與補牌後的自動處理；榮和時宣告和牌。
+        return result.steps ?: listOf(
+            element = TableStep(
+                tableState = result.tableState,
+                events = buildList {
+                    result.ronWinningTileId?.let { tileId ->
+                        result.ronWinnerIds.forEach { winnerId -> add(TableStepEvent.ActionDeclared(winnerId, GameAction.Ron(tileId))) }
+                    }
+                    val winnerId = result.winnerId
+                    if (winnerId != null && resolvedAction != null) add(TableStepEvent.ActionDeclared(winnerId, resolvedAction))
+                    result.scoring?.let { add(TableStepEvent.ActionScored(it)) }
+                },
+            ),
+        )
     }
 
     /**

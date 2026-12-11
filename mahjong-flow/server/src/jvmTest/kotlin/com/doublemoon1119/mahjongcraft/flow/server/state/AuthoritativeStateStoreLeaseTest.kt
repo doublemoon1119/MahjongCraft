@@ -1,0 +1,374 @@
+package com.doublemoon1119.mahjongcraft.flow.server.state
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+
+/** [AuthoritativeStateStore] 的寫入租約、存檔目標與退休：撤銷之後沒有發布，存檔交接與權威指派在同一個許可內。 */
+class AuthoritativeStateStoreLeaseTest {
+    /** 卡在候選計算中的交易不擋住撤銷；之後醒來無法發布，狀態不變。 */
+    @Test
+    fun `revocation does not wait for a transaction stuck before its permit`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val room = room()
+        val write = async(Dispatchers.IO) {
+            runCatching {
+                store.update { state ->
+                    entered.complete(Unit)
+                    release.await()
+                    AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit)
+                }
+            }
+        }
+        withTimeout(5.seconds) { entered.await() }
+
+        assertTrue(withTimeout(5.seconds) { store.revokeWrites(1.seconds) }, "Nothing holds a permit yet")
+        release.complete(Unit)
+
+        assertTrue(withTimeout(5.seconds) { write.await() }.exceptionOrNull() is AuthoritativeRuntimeEndedException)
+        assertNull(store.getRoom(room.id))
+        assertNull(store.published.value.snapshot.rooms[room.id])
+    }
+
+    /** 不經交易的直接發布：撤銷等進行中的區塊結束；撤銷之後不再執行區塊。 */
+    @Test
+    fun `revocation waits for a direct publish and refuses later ones`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val direct = async(Dispatchers.IO) {
+            store.withinPublishPermit {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                "published"
+            }
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        val revoked = async(Dispatchers.Default) { store.revokeWrites(5.seconds) }
+        delay(200.milliseconds)
+        assertFalse(revoked.isCompleted, "Revocation waits for the direct publish")
+        release.countDown()
+
+        assertTrue(withTimeout(5.seconds) { revoked.await() })
+        assertEquals("published", direct.await())
+        val ran = AtomicBoolean(false)
+        assertNull(store.withinPublishPermit { ran.set(true) })
+        assertFalse(ran.get())
+    }
+
+    /** 已把存檔交給容器、還沒指派權威狀態的寫入：撤銷等它完成，兩者都完成後才返回。 */
+    @Test
+    fun `revocation waits for a holder between the save and the assignment`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val target = store.installRecordingSaveTarget()
+        target.onPublish = {
+            entered.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val room = room()
+        val write = launch(Dispatchers.IO) { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        val revoked = async(Dispatchers.Default) { store.revokeWrites(5.seconds) }
+        delay(200.milliseconds)
+        assertFalse(revoked.isCompleted, "Revocation waits for the permit holder")
+        release.countDown()
+
+        assertTrue(withTimeout(5.seconds) { revoked.await() })
+        withTimeout(5.seconds) { write.join() }
+        assertEquals(room, store.getRoom(room.id))
+    }
+
+    /** 撤銷逾時後容器才凍結：之後醒來的持有者存檔發布失敗，不指派權威狀態，在許可之外回報，寫入以執行階段結束失敗。 */
+    @Test
+    fun `a holder past the deadline whose container froze adopts nothing`() = runBlocking<Unit> {
+        val reports = mutableListOf<Pair<CommitCallback, Boolean>>()
+        lateinit var store: AuthoritativeStateStore
+        store = AuthoritativeStateStore(failureReporter = reporter { callback -> reports += callback to store.writeLease.isPublishing })
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val frozen = AtomicBoolean(false)
+        store.installSaveTarget {
+            PreparedAuthoritativeSave {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                if (frozen.get()) AuthoritativeSavePublication.FROZEN else AuthoritativeSavePublication.PUBLISHED
+            }
+        }
+        val room = room()
+        val write = async(Dispatchers.IO) { runCatching { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } } }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        assertFalse(store.revokeWrites(100.milliseconds), "The paused holder outlives the deadline")
+        frozen.set(true)
+        release.countDown()
+
+        assertTrue(withTimeout(5.seconds) { write.await() }.exceptionOrNull() is AuthoritativeRuntimeEndedException)
+        assertNull(store.getRoom(room.id))
+        assertNull(store.published.value.snapshot.rooms[room.id])
+        assertEquals(listOf(CommitCallback.SAVE_HAND_OFF to false), reports, "The frozen save is reported once, outside the permit")
+    }
+
+    /** 檢查可寫入之後、領取許可之前撤銷：準備好的存檔不發布，寫入以執行階段結束失敗，狀態不變。 */
+    @Test
+    fun `revocation during save preparation publishes nothing`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val publishes = AtomicInteger()
+        store.installSaveTarget {
+            entered.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            PreparedAuthoritativeSave {
+                publishes.incrementAndGet()
+                AuthoritativeSavePublication.PUBLISHED
+            }
+        }
+        val room = room()
+        val write = async(Dispatchers.IO) { runCatching { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } } }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        assertTrue(store.revokeWrites(1.seconds))
+        release.countDown()
+
+        assertTrue(withTimeout(5.seconds) { write.await() }.exceptionOrNull() is AuthoritativeRuntimeEndedException)
+        assertEquals(0, publishes.get())
+        assertNull(store.getRoom(room.id))
+    }
+
+    /** 存檔準備的嚴重錯誤拒絕新的場次時不消耗到場序號：之後成功開的場次拿到原本會拿到的序號。 */
+    @Test
+    fun `a rejected write consumes no arrival sequence`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val target = store.installRecordingSaveTarget()
+        target.onPrepare = { throw PrepareError() }
+        val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
+
+        assertFailsWith<PrepareError> { store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) } }
+        target.onPrepare = {}
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+
+        assertEquals(1L, store.published.value.arrivalSequences.getValue(game.id))
+    }
+
+    /** 存檔已設定、但容器在標記待保存之前凍結：照常採用，可能遺失的存檔交給回報器。 */
+    @Test
+    fun `a late save is adopted and reported`() = runBlocking<Unit> {
+        val callbacks = mutableListOf<CommitCallback>()
+        val store = AuthoritativeStateStore(
+            failureReporter = object : AuthoritativeStateFailureReporter {
+                override fun onHistoryRecordingFailed(matchId: Uuid, failure: Throwable) = Unit
+
+                override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
+
+                override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) {
+                    callbacks += callback
+                }
+            },
+        )
+        store.installSaveTarget { PreparedAuthoritativeSave { AuthoritativeSavePublication.PUBLISHED_LATE } }
+        val room = room()
+
+        store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) }
+
+        assertEquals(room, store.getRoom(room.id))
+        assertEquals(listOf(CommitCallback.SAVE_HAND_OFF), callbacks)
+    }
+
+    /** 撤銷之後的載入不改任何東西：載入代數與狀態維持。 */
+    @Test
+    fun `a load after revocation changes nothing`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val kept = room()
+        store.load(AuthoritativeStateSnapshot(rooms = mapOf(kept.id to kept)))
+        val generation = store.published.value.loadGeneration
+        assertTrue(store.revokeWrites(1.seconds))
+
+        assertFailsWith<AuthoritativeRuntimeEndedException> { store.load(AuthoritativeStateSnapshot()) }
+
+        assertEquals(generation, store.published.value.loadGeneration)
+        assertEquals(kept, store.getRoom(kept.id))
+    }
+
+    /** 退休之後才完成的持有者：私有指派照常完成，但對外仍是退休的空狀態，讀取也是空的。 */
+    @Test
+    fun `retirement masks a holder that resumes afterwards`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        store.installRecordingSaveTarget().onPublish = {
+            entered.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val room = room()
+        val write = launch(Dispatchers.IO) { store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) } }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        store.retire()
+        release.countDown()
+        withTimeout(5.seconds) { write.join() }
+
+        assertFalse(store.isAvailable)
+        assertEquals(AuthoritativeStateSnapshot(), store.state.value)
+        assertEquals(-1L, store.published.value.loadGeneration)
+        assertNull(store.getRoom(room.id))
+    }
+
+    /** 退休不等待訂閱者：伺服器執行緒上的訂閱者卡住時，從別的執行緒退休立即完成。 */
+    @Test
+    fun `retirement does not wait for a stalled collector`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val serverThread = Executors.newSingleThreadExecutor()
+        val stalled = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val room = room()
+        try {
+            val collector = launch(serverThread.asCoroutineDispatcher()) {
+                store.state.collect { snapshot ->
+                    if (room.id in snapshot.rooms) {
+                        stalled.countDown()
+                        release.await(10, TimeUnit.SECONDS)
+                    }
+                }
+            }
+            store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) }
+            assertTrue(stalled.await(5, TimeUnit.SECONDS))
+
+            withTimeout(1.seconds) { store.retire() }
+
+            assertEquals(AuthoritativeStateSnapshot(), store.state.value)
+            release.countDown()
+            collector.cancel()
+        } finally {
+            release.countDown()
+            serverThread.shutdownNow()
+        }
+    }
+
+    /** 寫入端執行緒上直接恢復、卡住的訂閱者：它在許可之外執行，別的執行緒退休也不等它；之後送出的回執仍是這筆寫入採用的對局。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `retirement does not wait for an inline collector stalled on the writer thread`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val stalled = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val inPermit = AtomicBoolean(true)
+        val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val receipts = mutableListOf<VenueCommitReceipt>()
+        val sink = object : CommitReceiptSink() {
+            override fun onCommitted(receipt: VenueCommitReceipt) {
+                receipts += receipt
+            }
+        }
+        val collector = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            store.state.collect { snapshot ->
+                if (game.id in snapshot.games) {
+                    inPermit.set(store.writeLease.isPublishing)
+                    stalled.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                }
+            }
+        }
+        try {
+            val write = launch(Dispatchers.IO + sink) { store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) } }
+            assertTrue(stalled.await(5, TimeUnit.SECONDS))
+
+            store.retire()
+
+            assertFalse(inPermit.get(), "The collector resumed after the permit ended")
+            assertEquals(AuthoritativeStateSnapshot(), store.state.value)
+            release.countDown()
+            withTimeout(5.seconds) { write.join() }
+            assertEquals(game.id, receipts.single().after?.id, "The receipt describes the adopted game, not the retired view")
+        } finally {
+            release.countDown()
+            collector.cancel()
+        }
+    }
+
+    /** 立即派送的訂閱者也在發布許可之外執行。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an immediate collector runs outside the publish permit`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val observed = mutableListOf<Boolean>()
+        val collector = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            store.state.collect { observed += store.writeLease.isPublishing }
+        }
+        val room = room()
+
+        store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) }
+        collector.cancel()
+
+        assertEquals(listOf(false, false), observed)
+    }
+
+    /** 安裝時有尚未保存的變更就先交出；關閉之後不能再安裝。 */
+    @Test
+    fun `install hands off pending changes and close prevents later installs`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val room = room()
+        store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit) }
+        val saved = mutableListOf<AuthoritativeStateSnapshot>()
+
+        store.installRecordingSaveTarget { saved += it }
+
+        assertEquals(listOf(room), saved.single().rooms.values.toList())
+        val closed = AuthoritativeStateStore()
+        closed.closeSaveTarget()
+        assertFailsWith<AuthoritativeRuntimeEndedException> { closed.installRecordingSaveTarget() }
+    }
+
+    /** 不可隔離的存檔準備失敗。 */
+    private class PrepareError : Error("prepare")
+
+    /**
+     * @param onCommitCallbackFailed 收到提交通知失敗時呼叫。
+     * @return 只轉交提交通知失敗的回報器。
+     */
+    private fun reporter(onCommitCallbackFailed: (CommitCallback) -> Unit): AuthoritativeStateFailureReporter = object : AuthoritativeStateFailureReporter {
+        override fun onHistoryRecordingFailed(matchId: Uuid, failure: Throwable) = Unit
+
+        override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
+
+        override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) = onCommitCallbackFailed(callback)
+    }
+
+    /** @return 一個新的房間。 */
+    private fun room(): Room {
+        val hostId = Uuid.random()
+        return Room(id = Uuid.random(), hostId = hostId, gameConfig = GameConfig(FakeMahjongRuleConfig()), playerIds = listOf(hostId))
+    }
+}

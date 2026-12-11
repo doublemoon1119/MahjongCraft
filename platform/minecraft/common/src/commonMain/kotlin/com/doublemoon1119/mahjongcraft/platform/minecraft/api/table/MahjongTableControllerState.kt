@@ -13,6 +13,7 @@ import kotlin.uuid.Uuid
  *   已完成本局的玩家播放演出時，其他仍在本局中的玩家能照常行動。
  * - 兩條時間軸各自只會延長，因此同一條上的多筆演出依序播放。換成另一場對局時由 [beginMatch] 清除。
  * - 查詢時直接與世界時間比較，不需要每 tick 更新。
+ * - 桌子 ID 或任一條時間軸改變時呼叫 [busyObserver]。
  *
  * 實作者只建立這份狀態並在存讀檔時轉交給 MahjongCraft。修改與還原由 MahjongCraft 進行。
  *
@@ -34,6 +35,10 @@ class MahjongTableControllerState(
     var continuingWinPresentationBusyUntilGameTime: Long = 0L
         private set
 
+    /** 桌子 ID 或時間軸改變之後呼叫，由 MahjongCraft 設定。在改變狀態的同一個執行緒上呼叫。 */
+    @MahjongCraftInternalApi
+    var busyObserver: (() -> Unit)? = null
+
     /** 桌上目前呈現的場次。還沒有呈現過任何一場時為 null。 */
     var presentedMatchId: Uuid? = null
         private set
@@ -54,6 +59,7 @@ class MahjongTableControllerState(
         presentationBusyUntilGameTime = 0L
         continuingWinPresentationBusyUntilGameTime = 0L
         markDirty()
+        busyObserver?.invoke()
         return true
     }
 
@@ -83,6 +89,7 @@ class MahjongTableControllerState(
         if (endGameTime <= presentationBusyUntilGameTime) return
         presentationBusyUntilGameTime = endGameTime
         markDirty()
+        busyObserver?.invoke()
     }
 
     /**
@@ -95,10 +102,11 @@ class MahjongTableControllerState(
         if (endGameTime <= continuingWinPresentationBusyUntilGameTime) return
         continuingWinPresentationBusyUntilGameTime = endGameTime
         markDirty()
+        busyObserver?.invoke()
     }
 
     /**
-     * 以存檔內容還原狀態，不通知方塊實體存檔。
+     * 以存檔內容還原狀態，不通知方塊實體存檔，但會呼叫 [busyObserver]。
      *
      * @param tableId 存檔中的桌子 ID。null 表示存檔沒有可用的 ID，保留目前的 ID。
      * @param presentationBusyUntilGameTime 存檔中的整桌呈現期限。
@@ -116,5 +124,6 @@ class MahjongTableControllerState(
         this.presentationBusyUntilGameTime = presentationBusyUntilGameTime
         this.continuingWinPresentationBusyUntilGameTime = continuingWinPresentationBusyUntilGameTime
         this.presentedMatchId = presentedMatchId
+        busyObserver?.invoke()
     }
 }

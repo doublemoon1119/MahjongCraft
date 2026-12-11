@@ -43,7 +43,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
@@ -355,7 +354,7 @@ class MahjongTableGameActionServiceTest {
                     this@Fixture.feedback += feedback
                 }
             },
-            busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store)),
+            busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() },
             promptFactory = promptFactory,
             presentationPublisher = object : GamePresentationPublisher by FakeGamePresentationPublisher() {
                 override fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) {

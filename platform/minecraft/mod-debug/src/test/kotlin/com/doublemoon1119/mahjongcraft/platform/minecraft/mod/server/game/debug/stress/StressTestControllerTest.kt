@@ -69,8 +69,10 @@ class StressTestControllerTest {
         val starting = async(Dispatchers.Default) { controller.start(server(), SCENARIO, StressTestMode.Fixed(1), StressRunOptions.DEFAULT, null) }
         val stopping = try {
             withTimeout(10.seconds) { entered.await() }
-            // 立即執行到等鎖為止：關服旗標在放行開啟之前已經設下。
-            async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { controller.stopForShutdown() }
+            // 立即執行到開始等待為止：關服旗標在放行開啟之前已經設下。
+            async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { controller.stopForShutdown() }.also {
+                assertFalse(it.isCompleted, "the shutdown stop did not wait for the start in progress")
+            }
         } finally {
             gate.complete(Unit)
         }
@@ -80,6 +82,29 @@ class StressTestControllerTest {
         assertNull(controller.environment, "a start published its environment during shutdown")
         assertNull(controller.report(), "a start published a run during shutdown")
         assertFalse(databasePath.exists(), "the database opened during shutdown was not closed and deleted")
+    }
+
+    /** 開始指令還在開啟資料庫時，停止要求不排在它後面：沒有執行中的那一輪，立即回報沒有可停止的測試。 */
+    @Test
+    fun `a stop does not wait for a start that is still opening`() = runBlocking {
+        val controller = controller()
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        controller.openEnvironment = { _, _ ->
+            entered.complete(Unit)
+            gate.await()
+            null
+        }
+
+        val starting = async(Dispatchers.Default) { controller.start(server(), SCENARIO, StressTestMode.Fixed(1), StressRunOptions.DEFAULT, null) }
+        try {
+            withTimeout(10.seconds) { entered.await() }
+
+            assertFalse(withTimeout(5.seconds) { controller.stop() })
+        } finally {
+            gate.complete(Unit)
+        }
+        assertEquals(StressTestStartResult.StorageUnavailable, withTimeout(10.seconds) { starting.await() })
     }
 
     /** 關服收尾開始之後的開始指令不開啟資料庫，直接回報儲存端不可用。 */
@@ -124,8 +149,9 @@ class StressTestControllerTest {
             coroutineContext[Job]?.cancel()
         }
 
-        override suspend fun shutdown(timeout: Duration) {
+        override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
             coroutineContext[Job]?.cancel()
+            return true
         }
     }
 

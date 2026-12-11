@@ -107,11 +107,20 @@ open class TablePresentationQueue<W : PresentationServerThread>(
      * @param prepare 準備函式。
      * @return 項目被接受時為 true。
      */
-    fun submit(operation: String, prepare: (PresentationPreparation) -> PresentationAdmission<W>?): Boolean {
+    fun submit(operation: String, prepare: (PresentationPreparation) -> PresentationAdmission<W>?): Boolean = submitDetailed(operation, prepare) == PresentationSubmission.ACCEPTED
+
+    /**
+     * 同 [submit]，另外分辨沒有被接受的原因。
+     *
+     * @param operation 診斷用的名稱。
+     * @param prepare 準備函式。
+     * @return 加入的結果。
+     */
+    fun submitDetailed(operation: String, prepare: (PresentationPreparation) -> PresentationAdmission<W>?): PresentationSubmission {
         val session = current
         if (session == null) {
             logger.debug("Rejected presentation work without a running queue session: {}", operation)
-            return false
+            return PresentationSubmission.CLOSED
         }
         val preparation = PresentationPreparation()
         var accepted = false
@@ -119,7 +128,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
         val generation = session.lock.withLock {
             if (session.state != QueueState.Open || session.isCutOff()) {
                 logger.debug("Rejected presentation work after the queue closed: {}", operation)
-                return false
+                return PresentationSubmission.CLOSED
             }
             var failure: Throwable? = null
             val admission = try {
@@ -154,9 +163,9 @@ open class TablePresentationQueue<W : PresentationServerThread>(
             onFatal(session, failure)
             throw failure
         }
-        if (!accepted) return false
+        if (!accepted) return PresentationSubmission.REJECTED
         generation?.let { post(session, it) }
-        return true
+        return PresentationSubmission.ACCEPTED
     }
 
     /** 不再接受加入，放棄排隊中的項目並取消已認領的工作。已不是開放狀態時不做事。 */

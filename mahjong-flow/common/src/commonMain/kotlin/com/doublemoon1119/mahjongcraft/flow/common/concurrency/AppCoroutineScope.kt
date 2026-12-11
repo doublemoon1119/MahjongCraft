@@ -18,18 +18,23 @@ interface AppCoroutineScope : CoroutineScope {
     fun cancel()
 
     /**
-     * 開始關閉作用域，最多等待 [timeout] 讓子工作完成，再要求取消剩餘工作。
+     * 開始關閉作用域，最多等待 [timeout] 讓子工作完成，再要求取消剩餘工作，並再等最多 [cancellationGrace] 讓它們結束。
      *
      * 呼叫端應先停止啟動新工作。此方法不保證拒絕或取消關閉期間新增的協程。
-     * 逾時只會發出取消要求，不保證不配合取消的工作已經停止。
+     * 不配合取消的工作可能在寬限之後仍在執行，此時回傳 false。
      *
      * @param timeout 最多等待現有工作完成的時間。
+     * @param cancellationGrace 要求取消之後，最多等待剩餘工作結束的時間。
+     * @return 返回時所有工作都已結束為 true。
      */
-    suspend fun shutdown(timeout: Duration = DEFAULT_SHUTDOWN_TIMEOUT)
+    suspend fun shutdown(timeout: Duration = DEFAULT_SHUTDOWN_TIMEOUT, cancellationGrace: Duration = DEFAULT_CANCELLATION_GRACE): Boolean
 
     /** 共用的關閉預設值。 */
     companion object {
         /** [shutdown] 預設等待現有工作完成的時間。 */
         val DEFAULT_SHUTDOWN_TIMEOUT: Duration = 5.seconds
+
+        /** [shutdown] 預設在要求取消之後等待剩餘工作結束的時間。 */
+        val DEFAULT_CANCELLATION_GRACE: Duration = 1.seconds
     }
 }

@@ -8,9 +8,19 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -33,10 +43,15 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
@@ -45,15 +60,18 @@ import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.Recordin
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,6 +139,7 @@ class AbortGameUseCaseTest {
         val origins = mutableListOf<MatchOrigin>()
         val clearsBeforeEffects = mutableListOf<Int>()
         fixtures = Fixtures(
+            reloadable = true,
             effects = GameAbortEffects { game, _, origin, _, _ ->
                 origins += origin
                 clearsBeforeEffects += fixtures.presentation.getRemovedMatchClears(game.id).size
@@ -225,7 +244,7 @@ class AbortGameUseCaseTest {
     fun `old match cannot abort replacement game`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true)
         val oldGame = fixtures.openGame()
-        fixtures.store.update { state ->
+        fixtures.store.updateVenue(oldGame.id) { state ->
             AuthoritativeStateUpdate(state.copy(games = state.games - oldGame.id), Unit)
         }
         val newGame = fixtures.openGame(tableId = oldGame.id, matchId = Uuid.random())
@@ -289,13 +308,95 @@ class AbortGameUseCaseTest {
         assertEquals(1, fixtures.abortedFacts(game).size)
     }
 
+    /** 被移除的場次在交易採用時、仍持有場地時交出，早於計時退休與診斷；計時退休時場地已放開，可以再取得。 */
+    @Test
+    fun `the removed match is handed over before timer retirement and the diagnostic`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        var venuesHeldAtClear: Int? = null
+        fixtures.presentation.onRemovedMatchCleared = { venuesHeldAtClear = fixtures.store.venueWrites.registeredVenueCount }
+        var clearsAtRetirement: List<Uuid>? = null
+        var venuesHeldAtRetirement: Int? = null
+        fixtures.venueSync.onSynchronize = { venueId ->
+            clearsAtRetirement = fixtures.presentation.getRemovedMatchClears(venueId)
+            venuesHeldAtRetirement = fixtures.store.venueWrites.registeredVenueCount
+        }
+
+        var clearsAtDiagnostic: List<Uuid>? = null
+        val failure = object : RuntimeException() {
+            override val message: String
+                get() {
+                    clearsAtDiagnostic = fixtures.presentation.getRemovedMatchClears(game.id)
+                    return "observed failure"
+                }
+        }
+
+        assertTrue(fixtures.useCase.abortAfterFailure(game, "test:broken", failure))
+
+        assertEquals(listOf(game.matchId), clearsAtDiagnostic)
+        assertEquals(listOf(game.matchId), clearsAtRetirement)
+        assertEquals(1, venuesHeldAtClear)
+        assertEquals(0, venuesHeldAtRetirement)
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+    }
+
+    /** 診斷先丟出嚴重錯誤、清桌之後也丟出時，即使清桌實際上先執行，診斷這一步在前，它的錯誤在最外層。 */
+    @Test
+    fun `an earlier fatal diagnostic stays ahead of a fatal table clear`() = runTest {
+        val diagnosticFatal = AbortFatalError()
+        val clearFatal = AbortFatalError()
+        val fixtures = Fixtures(clearFailure = clearFatal)
+        val game = fixtures.openGame()
+
+        val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abortAfterFailure(game, "test:broken", UnprintableFailure(diagnosticFatal)) }
+
+        assertSame(diagnosticFatal, thrown)
+        assertEquals(listOf<Throwable>(clearFatal), thrown.suppressedExceptions)
+        assertNotNull(fixtures.store.getRoom(game.id))
+    }
+
+    /** 清桌丟出一般失敗或取消（呼叫端沒有被取消）時，只回報清桌這一步，之後的額外收尾照常執行。 */
+    @Test
+    fun `a failed or cancelled table clear is reported as that step and later cleanup runs`() = runTest {
+        listOf(IllegalStateException("clear failed"), CancellationException("clear cancelled")).forEach { clearFailure ->
+            var effectCalls = 0
+            val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ }, clearFailure = clearFailure)
+            val game = fixtures.openGame()
+
+            assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
+
+            assertEquals(1, effectCalls)
+            assertEquals(
+                expected = listOf(RecordingGameFailureDiagnosticsReporter.CleanupFailure(game.id, "clear-removed-match", null, clearFailure)),
+                actual = fixtures.diagnostics.cleanupFailures,
+            )
+            assertNotNull(fixtures.store.getRoom(game.id))
+        }
+    }
+
+    /** 清桌與額外收尾都丟出嚴重錯誤時，清桌在原本的步驟位置，所以它的錯誤在最外層，額外收尾的錯誤附在其 suppressed 中。 */
+    @Test
+    fun `a fatal table clear keeps its step position among fatal cleanup failures`() = runTest {
+        val clearFatal = AbortFatalError()
+        val effectFatal = AbortFatalError()
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> throw effectFatal }, clearFailure = clearFatal)
+        val game = fixtures.openGame()
+
+        val thrown = assertFailsWith<AbortFatalError> { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
+
+        assertSame(clearFatal, thrown)
+        assertEquals(listOf<Throwable>(effectFatal), thrown.suppressedExceptions)
+        assertEquals(emptyList(), fixtures.diagnostics.cleanupFailures)
+        assertNotNull(fixtures.store.getRoom(game.id))
+    }
+
     /** 額外收尾期間房間被修改但沒有開新場：照常清桌。 */
     @Test
     fun `a room changed during the abort effects still clears the table`() = runTest {
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
-            effects = GameAbortEffects { _, _, _, _, _ ->
-                fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
+            effects = GameAbortEffects { _, room, _, _, _ ->
+                fixtures.store.updateVenue(room.id) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
             },
         )
         val game = fixtures.openGame()
@@ -312,8 +413,8 @@ class AbortGameUseCaseTest {
         var effectCalls = 0
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
-        fixtures.venueSync.onSynchronize = { _ ->
-            fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
+        fixtures.venueSync.onSynchronize = { venueId ->
+            fixtures.store.updateVenue(venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
         }
         val game = fixtures.openGame()
 
@@ -620,7 +721,7 @@ class AbortGameUseCaseTest {
         assertFalse(changedBack.useCase.abortIfCurrent(reading, "test:missing", "changed back"))
         assertEquals(game, changedBack.store.getGame(game.id))
 
-        val reloaded = Fixtures()
+        val reloaded = Fixtures(reloadable = true)
         val reloadedGame = reloaded.openGame()
         val beforeReload = assertNotNull(reloaded.gameRepo.readGame(reloadedGame.id))
         reloaded.store.load(reloaded.store.snapshot())
@@ -640,7 +741,7 @@ class AbortGameUseCaseTest {
         val fixtures = Fixtures()
         val game = fixtures.openGame()
         val basis = fixtures.store.getGameVersioned(game.id)
-        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) }
+        fixtures.store.updateVenue(game.id) { state -> AuthoritativeStateUpdate(state.copy(games = state.games - game.id), Unit) }
         val absent = fixtures.store.getGameVersioned(game.id)
 
         assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", "present basis"))
@@ -663,7 +764,7 @@ class AbortGameUseCaseTest {
         val fixtures = Fixtures()
         val oldGame = fixtures.openGame()
         val basis = fixtures.store.getGameVersioned(oldGame.id)
-        fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games - oldGame.id), Unit) }
+        fixtures.store.updateVenue(oldGame.id) { state -> AuthoritativeStateUpdate(state.copy(games = state.games - oldGame.id), Unit) }
         val newGame = fixtures.openGame(tableId = oldGame.id, matchId = Uuid.random())
 
         assertFalse(fixtures.useCase.abortIfCurrent(basis, "test:broken", "old match"))
@@ -741,7 +842,7 @@ class AbortGameUseCaseTest {
         fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
         fixtures.venueSync.onSynchronize = { venueId ->
             if (reopened == null) {
-                fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
+                fixtures.store.updateVenue(venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
                 reopened = fixtures.openGame(tableId = venueId, matchId = Uuid.random())
             }
         }
@@ -762,7 +863,7 @@ class AbortGameUseCaseTest {
         lateinit var fixtures: Fixtures
         fixtures = Fixtures(
             effects = GameAbortEffects { _, _, _, _, _ ->
-                fixtures.store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - fixtures.venueId), Unit) }
+                fixtures.store.updateVenue(fixtures.venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - fixtures.venueId), Unit) }
                 reopened = fixtures.openGame(tableId = fixtures.venueId, matchId = Uuid.random())
             },
         )
@@ -772,6 +873,125 @@ class AbortGameUseCaseTest {
 
         assertEquals(reopened, fixtures.store.getGame(game.id))
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+    }
+
+    /**
+     * 中止先取得場地時，排在它後面的本局收尾排定讀到已移除的對局，不排定，也不向規則要求開窗。
+     *
+     * 先以一筆寫入佔住場地，讓中止與排定依序排隊，放開後中止先採用。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a schedule queued behind an abort finds the match gone and opens no window`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.seedRoundEnd()
+        val step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(game, roundEnd, loadGeneration = fixtures.gameRepo.loadGeneration())
+        val resolver = RecordingWindowResolver()
+        val schedule = fixtures.schedule(resolver = resolver)
+        val holderEntered = CompletableDeferred<Unit>()
+        val holderRelease = CompletableDeferred<Unit>()
+        val holder = launch {
+            fixtures.store.venueWrites.write(game.id) {
+                holderEntered.complete(Unit)
+                holderRelease.await()
+            }
+        }
+        holderEntered.await()
+
+        val aborted = async { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
+        runCurrent()
+        val scheduled = async { schedule(game.id, step) }
+        runCurrent()
+        assertFalse(aborted.isCompleted, "the abort waits behind the holder")
+        assertFalse(scheduled.isCompleted, "the schedule waits behind the holder")
+        holderRelease.complete(Unit)
+        holder.join()
+
+        assertTrue(aborted.await())
+        assertEquals(ScheduleRoundConclusionStepUseCase.Result.NotApplicable, scheduled.await())
+        assertEquals(0, resolver.begun)
+        assertNull(fixtures.store.getGame(game.id))
+        assertEquals(1, fixtures.abortFactCount(game))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /**
+     * 排定先取得場地時，中止要等排定的寫入結束才會採用；這時對局已經是排定後的版本，中止依它讀到的版本不採用。
+     *
+     * 排定在取得場地之後、進入權威交易之前停住，這段期間交易鎖是空的，中止只會被場地擋住；放開後排定照常開窗。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an abort waits for a schedule holding the venue and then finds a newer game`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.seedRoundEnd()
+        val step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(game, roundEnd, loadGeneration = fixtures.gameRepo.loadGeneration())
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val paused = PausingConcludingRepository(fixtures.store, fixtures.gameRepo) {
+            entered.complete(Unit)
+            release.await()
+        }
+        val schedule = fixtures.schedule(resolver = AutoWindowResolver, repository = paused)
+
+        val scheduled = async { schedule(game.id, step) }
+        entered.await()
+        val aborted = async { fixtures.useCase.abort(game, "test:broken", "test diagnostic") }
+        runCurrent()
+
+        assertFalse(aborted.isCompleted, "the abort waits while the schedule holds the venue")
+        assertEquals(game, fixtures.store.getGame(game.id), "the store is free while the schedule holds the venue")
+        release.complete(Unit)
+
+        assertEquals(ScheduleRoundConclusionStepUseCase.Result.Opened, scheduled.await())
+        assertFalse(aborted.await())
+        val opened = assertNotNull(fixtures.store.getGame(game.id))
+        assertEquals(RuleDecisionTiming.ROUND_END, assertNotNull(opened.pendingRuleDecision).timing)
+        assertEquals(0, fixtures.abortFactCount(game))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /**
+     * 排定開窗時規則違反契約：排定的寫入不採用，放開場地後由正式的中止流程依排定讀到的版本中止，只採用一次，之後沒有留下場地持有。
+     *
+     * 中止要自己取得同一個場地；在仍持有場地的協程中取得時會立即失敗，中止不會被採用。
+     */
+    @Test
+    fun `a window contract violation aborts after the schedule releases the venue`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.seedRoundEnd()
+        val step = ScheduleRoundConclusionStepUseCase.Step.RoundChange(game, roundEnd, loadGeneration = fixtures.gameRepo.loadGeneration())
+        val schedule = fixtures.schedule(resolver = FailingWindowResolver)
+
+        val result = schedule(game.id, step)
+
+        assertEquals(ScheduleRoundConclusionStepUseCase.Result.Aborted(GameAbortReasonIds.RULE_EXECUTION_FAILED), result)
+        assertNull(fixtures.store.getGame(game.id))
+        assertEquals(1, fixtures.abortFactCount(game))
+        assertEquals(game, fixtures.abortedFacts(game).single().previousGame)
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /**
+     * 換局帶著讀到它時的載入代數。重新載入後，帶著舊代數的換局不排定，即使重新載入後的待完成流程與原本相同；
+     * 以版本化讀取取得的新代數則照常排定。
+     */
+    @Test
+    fun `a round change carries the generation of its read across a reload`() = runTest {
+        val fixtures = Fixtures(reloadable = true)
+        val game = fixtures.seedRoundEnd()
+        val before = fixtures.gameRepo.getGameVersioned(game.id)
+        fixtures.store.load(fixtures.store.snapshot())
+        val after = fixtures.gameRepo.getGameVersioned(game.id)
+        val schedule = fixtures.schedule(resolver = AutoWindowResolver)
+
+        assertTrue(after.version.loadGeneration > before.version.loadGeneration)
+        assertEquals(before.game, after.game)
+        val stale = ScheduleRoundConclusionStepUseCase.Step.RoundChange(game, roundEnd, loadGeneration = before.version.loadGeneration)
+        assertEquals(ScheduleRoundConclusionStepUseCase.Result.NotApplicable, schedule(game.id, stale))
+        assertEquals(game, fixtures.store.getGame(game.id))
+        val current = ScheduleRoundConclusionStepUseCase.Step.RoundChange(checkNotNull(after.game), roundEnd, loadGeneration = after.version.loadGeneration)
+        assertEquals(ScheduleRoundConclusionStepUseCase.Result.Opened, schedule(game.id, current))
     }
 
     /**
@@ -789,15 +1009,19 @@ class AbortGameUseCaseTest {
      * @param historyRecordingEnabled 是否同時驗證中止後的歷史事實。
      * @param effects 額外清理出口，可模擬外部失敗。
      * @param resolvesRuleModules 中止診斷能否解析規則模組。
+     * @param clearFailure 清桌時丟出的失敗。null 時照常清桌。
+     * @param reloadable 是否允許測試在對局中途重新載入權威狀態。正式執行階段只在開檔時載入，所以可重新載入的 store 不要求寫入證明。
      */
-    private class Fixtures(
+    internal class Fixtures(
         historyRecordingEnabled: Boolean = false,
         effects: GameAbortEffects = GameAbortEffects.NONE,
         resolvesRuleModules: Boolean = true,
+        clearFailure: Throwable? = null,
+        reloadable: Boolean = false,
     ) {
         /** 需要事先知道場地時使用的桌子。 */
         val venueId: Uuid = Uuid.random()
-        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000, enforcesVenueWriteProofs = !reloadable)
         val gameRepo = componentValidatedGameRepository(store)
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val presentation = FakeGamePresentationPublisher()
@@ -807,7 +1031,7 @@ class AbortGameUseCaseTest {
         val venueSync = RecordingObserverVenueSynchronizer()
         val useCase = AbortGameUseCase(
             store = store,
-            presentation = presentation,
+            presentation = FailingClearPresentation(presentation, clearFailure),
             availability = availabilityService(),
             winHandoff = WinPresentationHandoff(),
             effects = effects,
@@ -828,7 +1052,7 @@ class AbortGameUseCaseTest {
             )
             val base = Game(tableState = scoredTable, flowConfig = GameFlowConfig(), matchId = matchId)
             val game = base.copy(aiPlayerStrategyKeys = base.tableState.players.take(1).associate { it.id to "test:ai" })
-            return store.update { state ->
+            return store.updateVenue(game.id) { state ->
                 AuthoritativeStateUpdate(
                     state = state.copy(games = state.games + (game.id to game)),
                     result = game,
@@ -852,6 +1076,14 @@ class AbortGameUseCaseTest {
 
         fun abortedFacts(game: Game): List<CommittedGameFacts> = committedFacts
             .filter { it.venueId == game.id && it.facts.any { draft -> draft.fact is HistoryFact.MatchAborted } }
+
+        /**
+         * 已提交的中止事實筆數，逐筆計算。
+         *
+         * @param game 對局。
+         * @return 這個場地已提交的 [HistoryFact.MatchAborted] 筆數。
+         */
+        fun abortFactCount(game: Game): Int = abortedFacts(game).sumOf { committed -> committed.facts.count { draft -> draft.fact is HistoryFact.MatchAborted } }
 
         private val committedFacts = mutableListOf<CommittedGameFacts>()
 
@@ -894,4 +1126,116 @@ private class WritingAfterReadRepository(
     override suspend fun getGameVersioned(gameId: Uuid): VersionedGame = delegate.getGameVersioned(gameId).also { afterRead(gameId) }
 
     override suspend fun <T> withExpectedDecision(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedDecision(reading, command)
+}
+
+/** 本局收尾排定測試等待中的換局待完成流程。 */
+private val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L)
+
+/**
+ * 寫入掛著 [roundEnd] 的日麻新場次，停在第三局的換局之前。
+ *
+ * @receiver 測試依賴。
+ * @return 寫入後的權威對局，包括 store 配發的場次身分。
+ */
+private suspend fun AbortGameUseCaseTest.Fixtures.seedRoundEnd(): Game {
+    val game = Game(
+        tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()).copy(roundSerial = 2),
+        flowConfig = GameFlowConfig(),
+        pendingTransition = roundEnd,
+        decisionRevision = roundEnd.instance,
+    )
+    store.updateVenue(game.id) { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+    return checkNotNull(store.getGame(game.id))
+}
+
+/**
+ * 以這組依賴的倉庫與中止流程建立本局收尾排定。
+ *
+ * @receiver 測試依賴。
+ * @param resolver 開窗時使用的規則選擇流程。
+ * @param repository 排定使用的倉庫。
+ * @return 本局收尾排定。
+ */
+private fun AbortGameUseCaseTest.Fixtures.schedule(
+    resolver: RuleDecisionResolver,
+    repository: GameRepository = gameRepo,
+): ScheduleRoundConclusionStepUseCase = ScheduleRoundConclusionStepUseCase(
+    gameRepository = repository,
+    moduleRegistry = moduleRegistry,
+    resolverRegistry = RuleDecisionResolverRegistry().apply { register(resolver) },
+    abortGameHandler = useCase,
+    failurePolicy = ExtensionFailurePolicy.Default,
+)
+
+/** 在任何時間點都只建立自動步驟的規則選擇流程。 */
+private object AutoWindowResolver : RuleDecisionResolver {
+    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+
+    override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
+        stepId = "test:auto_${timing.name.lowercase()}",
+        stepIndex = 0,
+        inputSpecsByPlayerId = emptyMap(),
+    )
+
+    override fun resolve(tableState: TableState, decision: PendingRuleDecision, ruleModule: MahjongRuleModule<*>) = RuleDecisionResolution(tableState, null)
+}
+
+/** 記下開窗次數、只建立自動步驟的規則選擇流程。 */
+private class RecordingWindowResolver : RuleDecisionResolver by AutoWindowResolver {
+    /** 已要求開窗的次數。 */
+    var begun = 0
+        private set
+
+    override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep {
+        begun++
+        return AutoWindowResolver.begin(timing, tableState, ruleModule)
+    }
+}
+
+/** 開窗時丟出可隔離失敗的規則選擇流程。 */
+private object FailingWindowResolver : RuleDecisionResolver {
+    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+
+    override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep = throw IllegalStateException("broken window")
+
+    override fun resolve(tableState: TableState, decision: PendingRuleDecision, ruleModule: MahjongRuleModule<*>) = RuleDecisionResolution(tableState, null)
+}
+
+/**
+ * 收尾寫入先自己取得場地，在進入權威交易之前執行 [beforeTransaction]，再帶著這次持有交給 [delegate]。
+ *
+ * @property store [delegate] 使用的權威儲存。
+ * @property delegate 實際保存對局的倉庫。
+ * @property beforeTransaction 持有場地、交易鎖仍空著時執行，可在這裡停住寫入。
+ */
+private class PausingConcludingRepository(
+    private val store: AuthoritativeStateStore,
+    private val delegate: GameRepository,
+    private val beforeTransaction: suspend () -> Unit,
+) : GameRepository by delegate {
+    override suspend fun <T> updateGameConcluding(
+        gameId: Uuid,
+        history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+        source: RoundConclusionWriteSource,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
+        exhaustedWall: (T) -> GameError.WallExhausted?,
+        held: VenueWriteProof?,
+        block: suspend (Game?) -> Pair<Game?, T>,
+    ): ConcludingWrite<T> {
+        check(held == null) { "The paused write acquires the venue itself" }
+        return store.writeVenue(gameId) { proof ->
+            beforeTransaction()
+            delegate.updateGameConcluding(
+                gameId = gameId,
+                history = history,
+                source = source,
+                afterReleased = afterReleased,
+                afterUnchanged = afterUnchanged,
+                exhaustedWall = exhaustedWall,
+                held = proof,
+                block = block,
+            )
+        }
+    }
 }

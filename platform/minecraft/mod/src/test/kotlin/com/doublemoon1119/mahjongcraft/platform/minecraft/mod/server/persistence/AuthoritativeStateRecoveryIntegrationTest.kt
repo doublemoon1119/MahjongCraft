@@ -54,9 +54,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewP
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeRuntimeEndedException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUnavailableException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -95,8 +95,17 @@ import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObs
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import net.minecraft.nbt.CompoundTag
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -104,8 +113,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -209,7 +221,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val saved = after.savedData(source)
         val original = saved.writeData(CompoundTag())
 
-        val attached = after.persistence.attachOrDisable { saved }
+        val attached = after.persistence.attachOrDisable(REVOKE_TIMEOUT) { saved }
 
         assertEquals(setOf(playerId), restoredTimers, "The first table resumes its saved timer before the second table fails")
         assertEquals(false, restoredBase?.contains(playerId), "The first table consumes its saved base time before the second table fails")
@@ -220,6 +232,163 @@ class AuthoritativeStateRecoveryIntegrationTest {
         assertNull(after.memberships.getVenueId(first.currentPlayer.id))
         assertFalse(after.dataStatus.isMahjongAvailable)
         assertTrue(after.rejectsWrites())
+        saved.update(AuthoritativeStateSnapshot())
+        assertEquals(original, saved.writeData(CompoundTag()), "The failed attach froze the save before clearing")
+    }
+
+    /** 脫離之後才到的寫入不進入保存容器，世界保存寫出脫離當下的內容。 */
+    @Test
+    fun `a commit after detach does not reach the save`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        assertTrue(runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) { saved })
+        val atDetach = saved.writeData(CompoundTag())
+
+        runtime.persistence.detach()
+        saved.update(AuthoritativeStateSnapshot())
+
+        assertEquals(atDetach, saved.writeData(CompoundTag()))
+    }
+
+    /** 還沒開始接上就拆下：之後的接上在讀取資料之前拒絕。 */
+    @Test
+    fun `an attach after detach is rejected before loading`() = runTest {
+        val runtime = RuntimeFixture()
+        var loads = 0
+
+        runtime.persistence.detach()
+
+        assertFailsWith<IllegalStateException> {
+            runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
+                loads++
+                runtime.savedData(AuthoritativeStateSnapshot())
+            }
+        }
+        assertEquals(0, loads)
+    }
+
+    /** 讀取期間被拆下：不還原，讀到的容器凍結、不安裝，權威寫入結束，也不回報成資料問題。 */
+    @Test
+    fun `a container returned after detach is frozen and not installed`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        val original = saved.writeData(CompoundTag())
+        var synchronizations = 0
+        runtime.venueSync.onSynchronize = { synchronizations++ }
+
+        val attached = runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
+            runtime.persistence.detach()
+            saved
+        }
+
+        assertFalse(attached)
+        assertEquals(0, synchronizations, "Nothing is restored from a container returned after detach")
+        assertTrue(runtime.dataStatus.problems.isEmpty())
+        assertNull(runtime.persistence.characterSnapshot())
+        assertFalse(saved.update(AuthoritativeStateSnapshot()))
+        assertEquals(original, saved.writeData(CompoundTag()))
+        assertEquals(AuthoritativeStateSnapshot(), runtime.snapshot())
+        assertTrue(runtime.rejectsWrites())
+    }
+
+    /** 還原期間被拆下：存檔目標裝不上，容器凍結在原檔內容，權威寫入結束。 */
+    @Test
+    fun `a detach during restore leaves the container frozen and the store retired`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        val original = saved.writeData(CompoundTag())
+        runtime.venueSync.onSynchronize = { runtime.persistence.detach() }
+
+        val attached = runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) { saved }
+
+        assertFalse(attached)
+        assertTrue(runtime.dataStatus.problems.isEmpty())
+        assertFalse(saved.update(AuthoritativeStateSnapshot()))
+        assertEquals(original, saved.writeData(CompoundTag()))
+        assertEquals(AuthoritativeStateSnapshot(), runtime.snapshot())
+        assertTrue(runtime.rejectsWrites())
+    }
+
+    /** 結束時仍有發布許可沒結束：回報逾時，但照樣拆下、凍結容器並退休。 */
+    @Test
+    fun `retirement reports a publish permit still held at the deadline`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        assertTrue(runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) { saved })
+        val atRetire = saved.writeData(CompoundTag())
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = thread {
+            runtime.store.withinPublishPermit {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        try {
+            assertFalse(runtime.persistence.retire(100.milliseconds))
+            assertFalse(saved.update(AuthoritativeStateSnapshot()))
+            assertEquals(atRetire, saved.writeData(CompoundTag()))
+            assertFalse(runtime.store.isAvailable)
+            assertNull(runtime.persistence.characterSnapshot())
+        } finally {
+            release.countDown()
+            holder.join()
+        }
+        assertTrue(runtime.persistence.retire(REVOKE_TIMEOUT), "A repeated retirement finds nothing in flight")
+    }
+
+    /** 等待進行中發布許可時被取消：照樣擋下寫入並凍結容器，不必等持有者結束。 */
+    @Test
+    fun `a cancelled retirement still freezes the container and refuses permits`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        assertTrue(runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) { saved })
+        val atRetire = saved.writeData(CompoundTag())
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = thread {
+            runtime.store.withinPublishPermit {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        try {
+            val retiring = launch(Dispatchers.Default) { runtime.persistence.retire(1.minutes) }
+            withContext(Dispatchers.Default) {
+                withTimeout(5.seconds) { while (runtime.store.withinPublishPermit { Unit } != null) delay(10.milliseconds) }
+            }
+            retiring.cancelAndJoin()
+
+            assertFalse(saved.update(AuthoritativeStateSnapshot()))
+            assertEquals(atRetire, saved.writeData(CompoundTag()))
+            assertNull(runtime.store.withinPublishPermit { Unit })
+        } finally {
+            release.countDown()
+            holder.join()
+        }
+    }
+
+    /** 不等待的柵欄：擋下寫入並凍結已接上的容器，但不退休，讀取與已發布的狀態照舊，不通知訂閱者。 */
+    @Test
+    fun `the fence freezes an attached container without retiring the store`() = runTest {
+        val runtime = RuntimeFixture()
+        val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
+        assertTrue(runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) { saved })
+        val atFence = saved.writeData(CompoundTag())
+        val published = runtime.store.published.value
+
+        runtime.persistence.fenceWithoutWaiting()
+
+        assertFalse(saved.update(AuthoritativeStateSnapshot()))
+        assertEquals(atFence, saved.writeData(CompoundTag()))
+        assertNull(runtime.store.withinPublishPermit { Unit })
+        assertTrue(runtime.rejectsWrites())
+        assertTrue(runtime.store.isAvailable)
+        assertSame(published, runtime.store.published.value)
     }
 
     /** 第一次還原被取消、脫離之後再嘗試還原：在讀取資料之前拒絕，權威狀態與麻將功能都不變。 */
@@ -230,14 +399,14 @@ class AuthoritativeStateRecoveryIntegrationTest {
         var loads = 0
 
         assertFailsWith<CancellationException> {
-            runtime.persistence.attachOrDisable {
+            runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
                 loads++
                 throw CancellationException("Server start cancelled")
             }
         }
         runtime.persistence.detach()
         assertFailsWith<IllegalStateException> {
-            runtime.persistence.attachOrDisable {
+            runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
                 loads++
                 saved
             }
@@ -256,14 +425,14 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val saved = runtime.savedData(runtime.snapshotWith(runtime.createGame()))
         var loads = 0
 
-        val attached = runtime.persistence.attachOrDisable {
+        val attached = runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
             loads++
             throw IllegalStateException("Unreadable save")
         }
         assertFalse(attached)
         val problems = runtime.dataStatus.problems
         assertFailsWith<IllegalStateException> {
-            runtime.persistence.attachOrDisable {
+            runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
                 loads++
                 saved
             }
@@ -286,7 +455,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         var loads = 0
 
         assertFailsWith<IllegalStateException> {
-            runtime.persistence.attachOrDisable {
+            runtime.persistence.attachOrDisable(REVOKE_TIMEOUT) {
                 loads++
                 saved
             }
@@ -621,7 +790,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
         /** 全新 server session 的權威 store。 */
-        private val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore()
 
         /** 恢復後使用的 Room repository。 */
         val roomRepository = RoomRepositoryImpl(store)
@@ -670,7 +839,6 @@ class AuthoritativeStateRecoveryIntegrationTest {
             store = store,
             stateRestorer = restorer,
             stateCleaner = ServerSessionStateCleaner(
-                authoritativeStateStore = store,
                 membershipRepository = memberships,
                 decisionTimerManager = timerManager,
                 offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
@@ -696,7 +864,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         suspend fun rejectsWrites(): Boolean = try {
             store.update { state -> AuthoritativeStateUpdate(state, Unit) }
             false
-        } catch (_: AuthoritativeStateUnavailableException) {
+        } catch (_: AuthoritativeRuntimeEndedException) {
             true
         }
 
@@ -862,5 +1030,10 @@ class AuthoritativeStateRecoveryIntegrationTest {
         var now: Duration = Duration.ZERO
 
         override fun now(): Duration = now
+    }
+
+    private companion object {
+        /** 接上失敗時等待進行中發布許可的上限。 */
+        val REVOKE_TIMEOUT: Duration = 1.seconds
     }
 }

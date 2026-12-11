@@ -3,14 +3,19 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 /**
@@ -55,5 +60,25 @@ class RoomRepositoryImplTest {
             actual = finalRoom.playerIds.size,
             message = "All concurrent updates should be reflected; none should be lost to a race condition.",
         )
+    }
+
+    /** 提交之後、寫入返回之前呼叫端被取消時，仍回傳已提交的結果，呼叫端可以依它完成收尾。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a committed update returns its result to a caller cancelled during commit`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = RoomRepositoryImpl(store)
+        val hostId = Uuid.random()
+        val room = Room(id = Uuid.random(), hostId = hostId, gameConfig = GameConfig(FakeMahjongRuleConfig()), playerIds = listOf(hostId))
+        repository.setRoom(room)
+        lateinit var caller: Job
+        store.installRecordingSaveTarget().onPublish = { caller.cancel() }
+        val removed = CompletableDeferred<Room?>()
+
+        caller = launch { removed.complete(repository.update(room.id) { current -> null to current }) }
+        caller.join()
+
+        assertEquals(room, removed.getCompleted())
+        assertNull(repository.getRoom(room.id))
     }
 }

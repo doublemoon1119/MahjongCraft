@@ -6,16 +6,21 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteSequenceClosedException
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
@@ -32,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.opening.RiichiWallOpen
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRollRequest
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningCompletion
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
@@ -42,10 +48,16 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleM
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -92,15 +104,17 @@ class StartGameUseCaseTest {
      * @param historyRecordingEnabled 是否記錄本次開局的歷史事實。
      * @param resolverRegistry 規則提供的局前選擇流程。
      * @param componentRegistry 開局使用的組件定義。
+     * @param seatFailure 排入入座呈現時丟出的失敗。null 時照常排入。
      */
     private class Fixtures(
         val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
         historyRecordingEnabled: Boolean = false,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         componentRegistry: ComponentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        seatFailure: Throwable? = null,
     ) {
         /** 同時保存測試房間與對局的權威狀態。 */
-        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, enforcesVenueWriteProofs = true)
 
         /** 測試用房間資料倉庫。 */
         val roomRepo = RoomRepositoryImpl(store)
@@ -119,7 +133,12 @@ class StartGameUseCaseTest {
             authoritativeStateStore = store,
             moduleRegistry = moduleRegistry,
             handSortPreferenceStore = handSortPreferenceStore,
-            presentationPublisher = presentationPublisher,
+            presentationPublisher = object : GamePresentationPublisher by presentationPublisher {
+                override fun publishGameStarted(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>) {
+                    seatFailure?.let { throw it }
+                    presentationPublisher.publishGameStarted(gameId, matchId, openingGeneration, roundSerial, seatedPlayerIds)
+                }
+            },
             componentRegistry = componentRegistry,
             resolverRegistry = resolverRegistry,
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -160,6 +179,96 @@ class StartGameUseCaseTest {
         assertNull(fixtures.gameRepo.getGame(roomId))
         assertNull(fixtures.presentationPublisher.getPublishedWallStructureContext(roomId))
         assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+    }
+
+    /** 要求立即提交時，權威狀態忙碌就立即拒絕開局，不等待、不寫入，房間維持原狀。 */
+    @Test
+    fun `an immediate start refuses a busy store without waiting`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) {
+            fixtures.store.update { state ->
+                release.await()
+                AuthoritativeStateUpdate(state, Unit)
+            }
+        }
+        try {
+            val starting = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+
+            assertTrue(starting.isCompleted, "An immediate start must not wait for the authoritative lock")
+            assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), starting.await())
+        } finally {
+            release.complete(Unit)
+            holder.join()
+        }
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount, "the refused attempt released its venue")
+    }
+
+    /** 另一個場地的寫入正持有權威狀態的交易時，立即開局不等待、回報版面衝突，也不留下自己場地的登記；交易結束後同一個開局成功。 */
+    @Test
+    fun `an immediate start refuses store contention from another venue and succeeds afterwards`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val otherVenue = Uuid.random()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) {
+            fixtures.store.venueWrites.write(otherVenue) {
+                fixtures.store.update { state ->
+                    release.await()
+                    AuthoritativeStateUpdate(state, Unit)
+                }
+            }
+        }
+
+        val starting = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+
+        assertTrue(starting.isCompleted, "An immediate start must not wait for another venue's transaction")
+        assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), starting.await())
+        assertEquals(1, fixtures.store.venueWrites.registeredVenueCount, "only the other venue stays registered")
+        release.complete(Unit)
+        holder.join()
+        assertEquals(Outcome.Success(roomId), fixtures.useCase(roomId, hostId, requireImmediateCommit = true))
+        assertNotNull(fixtures.gameRepo.getGame(roomId))
+    }
+
+    /** 同一個場地正被其他寫入持有時，立即開局不等待、回報版面衝突，也不打斷持有者；寫入關閉後改為丟出關閉，不當成忙碌。 */
+    @Test
+    fun `an immediate start reports a held venue as busy and a closed sequence as closed`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) { fixtures.store.venueWrites.write(roomId) { release.await() } }
+
+        val starting = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+
+        assertTrue(starting.isCompleted, "An immediate start must not wait for the venue")
+        assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), starting.await())
+        assertTrue(holder.isActive)
+        release.complete(Unit)
+        holder.join()
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+
+        fixtures.store.venueWrites.close()
+        assertFailsWith<VenueWriteSequenceClosedException> { fixtures.useCase(roomId, hostId, requireImmediateCommit = true) }
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+    }
+
+    /** 排入入座呈現時丟出一般失敗：開局已提交並回報成功，失敗只交給權威狀態的回報。 */
+    @Test
+    fun `an ordinary opening publish failure keeps the committed start`() = runTest {
+        val fixtures = Fixtures(seatFailure = IllegalStateException("seat publish failed"))
+        fixtures.roomRepo.setRoom(readyRoom())
+
+        assertEquals(Outcome.Success(roomId), fixtures.useCase(roomId, hostId))
+
+        assertNotNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(fixtures.roomRepo.getRoom(roomId))
     }
 
     /** 規則不砌實體牌牆時不查詢開局就公開的牌牆牌，開局照常。 */
@@ -229,6 +338,47 @@ class StartGameUseCaseTest {
             expected = listOf(FakeGamePresentationPublisher.RESERVED, FakeGamePresentationPublisher.RELEASED),
             actual = fixtures.presentationPublisher.getOpeningReservationEvents(roomId),
         )
+    }
+
+    /**
+     * 規則在第一次開局時違反契約，另一次開局排在它後面等同一個場地：失敗的開局保留房間並回報被規則拒絕，排在後面的開局照常開成，
+     * 失敗不中止也不改動它；牌譜只有後一場的開局事實。
+     */
+    @Test
+    fun `a start rejected by the rule leaves the room to the start queued behind it`() = runTest {
+        val resolver = UntimedOnceResolver()
+        val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(resolver))
+        fixtures.roomRepo.setRoom(readyRoom())
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(start = CoroutineStart.UNDISPATCHED) { fixtures.store.venueWrites.write(roomId) { release.await() } }
+        val rejected = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId) }
+        val succeeding = async(start = CoroutineStart.UNDISPATCHED) { fixtures.useCase(roomId, hostId) }
+        assertFalse(rejected.isCompleted)
+        assertFalse(succeeding.isCompleted)
+
+        release.complete(Unit)
+        holder.join()
+
+        assertIs<RoomError.StartRejectedByRule>(assertIs<Outcome.Error<RoomError>>(rejected.await()).error)
+        assertEquals(Outcome.Success(roomId), succeeding.await())
+        assertEquals(2, resolver.calls)
+        val game = assertNotNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(game.pendingRuleDecision)
+        assertNull(fixtures.roomRepo.getRoom(roomId))
+        val events = fixtures.store.snapshot().historyRecordingState.pendingEvents
+        assertEquals(1, events.count { it.fact is HistoryFact.MatchStarted })
+        assertTrue(events.all { it.matchId == game.matchId })
+        assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /** 第一次開局時給出沒有時間設定、會違反契約的局前選擇，之後不開選擇。 */
+    private class UntimedOnceResolver : RuleDecisionResolver by RoundStartUntimedResolver {
+        /** 被要求開局前選擇的次數。 */
+        var calls = 0
+            private set
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = RoundStartUntimedResolver.begin(timing, tableState, ruleModule).takeIf { timing == RuleDecisionTiming.ROUND_START && calls++ == 0 }
     }
 
     /** 驗證第三方多輪程序的結果只計算一次，並由同一份記錄呈現及保存牌譜。 */
@@ -442,6 +592,40 @@ class StartGameUseCaseTest {
         assertNotNull(revealedTileIds)
         assertEquals(1, revealedTileIds.size)
         assertTrue(wallContext.isNewOpening)
+    }
+
+    /**
+     * 開局呈現排入期間，同一場地的另一筆寫入（移除這一場並清桌）排在後面：入座、牌牆、骰子與發牌全部排入之後，那筆寫入才取得場地。
+     */
+    @Test
+    fun `a cleanup queued during the opening runs after every opening item`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val order = mutableListOf<String>()
+        var cleanup: Job? = null
+        fixtures.presentationPublisher.onPresented = { operation, _ ->
+            order += operation
+            if (cleanup == null) {
+                val queued = launch(start = CoroutineStart.UNDISPATCHED) {
+                    fixtures.store.writeVenueFor(roomId, immediate = false) { proof ->
+                        val removed = fixtures.store.update(held = proof) { state ->
+                            AuthoritativeStateUpdate(state.copy(games = state.games - roomId), checkNotNull(state.games[roomId]).matchId)
+                        }
+                        order += "cleanup"
+                        fixtures.presentationPublisher.clearRemovedMatch(roomId, removed)
+                    }
+                }
+                assertTrue(queued.isActive, "The cleanup waits for the opening")
+                cleanup = queued
+            }
+        }
+
+        assertEquals(Outcome.Success(roomId), fixtures.useCase(roomId, hostId))
+        checkNotNull(cleanup).join()
+
+        assertEquals(listOf("publishGameStarted", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal", "cleanup"), order)
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertEquals(1, fixtures.presentationPublisher.getRemovedMatchClears(roomId).size)
     }
 
     /** 驗證開局的牌、桌上物件與局況都由初次發牌呈現，不另外送出桌況步驟。 */

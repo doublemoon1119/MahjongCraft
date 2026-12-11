@@ -66,12 +66,14 @@ class DeclareExhaustiveDrawUseCase(
      * 這個用例返回之前執行；呼叫端在寫入之後被取消也照常排入。
      *
      * @param round 決定結算時讀到的對局，只用它的場地、場次、局序與開局世代辨認同一局。
+     * @param loadGeneration 讀到 [round] 時權威狀態的載入代數。交易讀到的狀態已是另一次載入時不處理，讀檔後重現的相同局面也被拒。
      * @param presentation 依採用的結算建立排入呈現的動作。必須同步、只建立動作，不讀權威狀態、不呼叫規則模組。不排入時回傳 null。
      * @return 執行結果，成功時帶出第一次結算後的對局、結算前的桌況與規則結果。對局不存在、已不是待結算的同一局，或規則違反契約時
      *   讀到的對局已被取代時為 [GameError.GameNotFound]。規則違反契約而中止這一場時為 [GameError.MatchAborted]。
      */
     suspend operator fun invoke(
         round: Game,
+        loadGeneration: Long,
         presentation: (DeclaredExhaustiveDraw) -> (() -> Unit)? = { null },
     ): Outcome<DeclaredExhaustiveDraw, GameError> {
         val gameId = round.id
@@ -79,7 +81,7 @@ class DeclareExhaustiveDrawUseCase(
         val ruleFailures = RuleFailureLedger.open()
         val outcome = try {
             ruleFailures.track {
-                settle(round, presentation)
+                settle(round, loadGeneration, presentation)
             }
         } catch (violation: RuleContractViolationException) {
             val evidence = ruleFailures.claim(violation, gameId) ?: throw violation
@@ -106,12 +108,14 @@ class DeclareExhaustiveDrawUseCase(
      * 在一筆寫入中結算排定的一般流局。
      *
      * @param round 決定結算時讀到的對局。
+     * @param loadGeneration 見 [invoke]。
      * @param presentation 見 [invoke]。
      * @return 結算結果，或不可結算時的錯誤。
      * @throws RuleContractViolationException 規則違反契約時。
      */
     private suspend fun settle(
         round: Game,
+        loadGeneration: Long,
         presentation: (DeclaredExhaustiveDraw) -> (() -> Unit)?,
     ): Outcome<ExhaustiveDrawResult, GameError> {
         val gameId = round.id
@@ -141,6 +145,7 @@ class DeclareExhaustiveDrawUseCase(
         ) { game ->
             val state = game?.tableState
             val scheduled = game != null &&
+                gameRepository.loadGeneration() == loadGeneration &&
                 game.isSameRoundAs(round) &&
                 game.pendingTransition == PendingGameTransition.SettleExhaustiveDraw &&
                 game.pendingRuleDecision == null &&

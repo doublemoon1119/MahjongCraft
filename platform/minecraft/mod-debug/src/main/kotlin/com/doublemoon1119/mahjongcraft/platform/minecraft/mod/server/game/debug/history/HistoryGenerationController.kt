@@ -70,7 +70,7 @@ class HistoryGenerationController(
     /** 原子發布的最新進度。 */
     private val state = MutableStateFlow<HistoryGenerationProgress?>(null)
 
-    /** 保護並發開始要求，避免建立多批工作。 */
+    /** 保護開始要求的核對與發布，避免建立多批工作。鎖內不等待舊批次，也不讀取寫入端狀態。 */
     private val startMutex = Mutex()
 
     /** 場間取消要求，不取消當前對局。 */
@@ -112,6 +112,9 @@ class HistoryGenerationController(
     /**
      * 驗證政策及 session 後啟動一批工作。
      *
+     * - 前一個 session 留下的批次在鎖外取消並等它結束；寫入端狀態也在鎖外讀取。
+     * - 發布新批次前在鎖內重新核對 session、執行中的批次與政策；這段期間有別的要求先開始時回報 busy。
+     *
      * @param label 進度顯示的情境或測試牌譜識別碼。
      * @param count 要求場數。
      * @param expectedSessionId 要求發出時所屬的存檔 session。
@@ -125,25 +128,54 @@ class HistoryGenerationController(
         expectedSessionId: Uuid?,
         create: suspend () -> HeadlessHistoryMatchRuntime,
         verify: (HeadlessHistoryMatchRuntime) -> Unit,
-    ): HistoryGenerationStartResult = startMutex.withLock {
-        val session = writer.currentSessionId ?: return@withLock HistoryGenerationStartResult.SessionUnavailable
-        if (expectedSessionId != session) return@withLock HistoryGenerationStartResult.SessionUnavailable
-        if (job?.isActive == true) {
-            if (sessionId == session) return@withLock HistoryGenerationStartResult.Busy
-            job?.cancelAndJoin()
+    ): HistoryGenerationStartResult {
+        while (true) {
+            val admission = startMutex.withLock { admit(expectedSessionId) }
+            val session = when (admission) {
+                is StartAdmission.Rejected -> return admission.result
+                is StartAdmission.Admitted -> admission.session
+            }
+            admission.staleJob?.cancelAndJoin()
+            val policy = configState.current.history
+            if (!policy.enabled || !policy.includeAiMatches) return HistoryGenerationStartResult.PolicyRejected
+            val status = writer.status()
+            if (!status.databaseConnected || status.storagePaused) return HistoryGenerationStartResult.StorageUnavailable
+            val published = startMutex.withLock {
+                // 鎖外等待期間 session、執行中的批次或政策都可能改變，發布前重新核對。
+                when (val recheck = admit(expectedSessionId)) {
+                    is StartAdmission.Rejected -> return@withLock recheck.result
+                    is StartAdmission.Admitted -> if (recheck.staleJob != null) return@withLock null
+                }
+                val current = configState.current.history
+                if (!current.enabled || !current.includeAiMatches) return@withLock HistoryGenerationStartResult.PolicyRejected
+                scope.coroutineContext.ensureActive()
+                cancellationRequested.set(false)
+                sessionId = session
+                state.value = HistoryGenerationProgress(label, count)
+                job = scope.launch(dispatchers.default, start = CoroutineStart.LAZY) { runBatch(count, session, create, verify) }
+                job?.start()
+                HistoryGenerationStartResult.Started
+            }
+            // 等待期間又有前一個 session 的批次時重來一輪。
+            if (published != null) return published
         }
-        val policy = configState.current.history
-        if (!policy.enabled || !policy.includeAiMatches) return@withLock HistoryGenerationStartResult.PolicyRejected
-        val status = writer.status()
-        if (!status.databaseConnected || status.storagePaused) return@withLock HistoryGenerationStartResult.StorageUnavailable
-        if (!writer.isCurrentSession(session)) return@withLock HistoryGenerationStartResult.SessionUnavailable
-        scope.coroutineContext.ensureActive()
-        cancellationRequested.set(false)
-        sessionId = session
-        state.value = HistoryGenerationProgress(label, count)
-        job = scope.launch(dispatchers.default, start = CoroutineStart.LAZY) { runBatch(count, session, create, verify) }
-        job?.start()
-        HistoryGenerationStartResult.Started
+    }
+
+    /**
+     * 在 [startMutex] 內核對 session 與目前的批次，不等待。
+     *
+     * @param expectedSessionId 要求發出時所屬的存檔 session。
+     * @return 拒絕原因，或可繼續時的 session 與需要先在鎖外結束的前一個 session 的批次。
+     */
+    private fun admit(expectedSessionId: Uuid?): StartAdmission {
+        val session = writer.currentSessionId ?: return StartAdmission.Rejected(HistoryGenerationStartResult.SessionUnavailable)
+        if (expectedSessionId != session || !writer.isCurrentSession(session)) {
+            return StartAdmission.Rejected(HistoryGenerationStartResult.SessionUnavailable)
+        }
+        // 已取消但還在收尾的批次仍算未結束：收尾會更新共用的進度。
+        val current = job?.takeUnless { it.isCompleted }
+        if (current != null && sessionId == session) return StartAdmission.Rejected(HistoryGenerationStartResult.Busy)
+        return StartAdmission.Admitted(session, current)
     }
 
     /**
@@ -400,5 +432,23 @@ class HistoryGenerationController(
 
         /** 等待 busy 或容量背壓的重試間隔。 */
         val RETRY_INTERVAL = 25.milliseconds
+    }
+
+    /** [admit] 的結果。 */
+    private sealed interface StartAdmission {
+        /**
+         * 不能開始。
+         *
+         * @property result 回報給要求者的原因。
+         */
+        data class Rejected(val result: HistoryGenerationStartResult) : StartAdmission
+
+        /**
+         * 可以繼續核對。
+         *
+         * @property session 目前的存檔 session。
+         * @property staleJob 前一個 session 留下、還沒結束（包括已取消、仍在收尾）的批次；需要先在鎖外取消並等它結束。
+         */
+        data class Admitted(val session: Uuid, val staleJob: Job?) : StartAdmission
     }
 }

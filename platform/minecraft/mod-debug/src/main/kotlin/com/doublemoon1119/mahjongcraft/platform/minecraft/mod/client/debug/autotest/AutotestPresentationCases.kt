@@ -233,6 +233,9 @@ internal enum class AutotestRoundAdvance {
  * 寫入後確認只有局的身分改變：讀回的局序與開局世代各是預期的值、權威狀態的載入代數不變、表演識別碼不變，
  * 牌桌狀態在寫入前擷取的送出來源仍有效（同一次執行與同一筆位置登記）。
  *
+ * 這次寫入直接進入世界的權威狀態，不經應用作用域，關服不會等它。案例被關服打斷時，合成的局可能留在存檔裡；
+ * 只在每次執行都重新建立的測試世界上使用。
+ *
  * @param name 案例名稱。
  * @param tableId 牌桌。
  * @param expected 寫入前預期的對局。對局已改變時不寫入。
@@ -248,18 +251,20 @@ internal suspend fun AutotestContext.advanceRoundIdentity(name: String, tableId:
     if (!check("[$name] The table has a state delivery source", source != null) || source == null) return false
     val expectedSerial = expected.tableState.roundSerial + if (advance == AutotestRoundAdvance.ROUND_SERIAL) 1 else 0
     val expectedGeneration = expected.openingGeneration + if (advance == AutotestRoundAdvance.OPENING_GENERATION) 1 else 0
-    val written = services.authoritativeStore.update { state ->
-        val game = state.games[tableId]
-        if (game != expected) return@update AuthoritativeStateUpdate(state, null)
-        val advanced = game.copy(
-            tableState = game.tableState.copy(roundSerial = expectedSerial),
-            openingGeneration = expectedGeneration,
-            pendingTransition = null,
-            pendingRuleDecision = null,
-            roundCompletion = null,
-            ruleDecisionWin = null,
-        )
-        AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to advanced)), advanced)
+    val written = services.authoritativeStore.writeVenue(tableId) { proof ->
+        services.authoritativeStore.update(held = proof) { state ->
+            val game = state.games[tableId]
+            if (game != expected) return@update AuthoritativeStateUpdate(state, null)
+            val advanced = game.copy(
+                tableState = game.tableState.copy(roundSerial = expectedSerial),
+                openingGeneration = expectedGeneration,
+                pendingTransition = null,
+                pendingRuleDecision = null,
+                roundCompletion = null,
+                ruleDecisionWin = null,
+            )
+            AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to advanced)), advanced)
+        }
     }
     if (!check("[$name] The round identity advances on the same match", written != null)) return false
     val after = services.gameRepository.getGame(tableId)

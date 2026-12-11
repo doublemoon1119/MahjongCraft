@@ -48,6 +48,28 @@ class DebugTablePresentationGateTest {
         assertTrue(gate.arrive(venueId, newMatch, "deal").isCompleted)
     }
 
+    /** 放行與打開場地時，被放行的工作在離開 monitor 之後才接續，接續時不持有它。 */
+    @Test
+    fun `released work resumes outside the gate's monitor`() {
+        val gate = DebugTablePresentationGate()
+        val venueId = Uuid.random()
+        val releasedMatch = Uuid.random()
+        val openedMatch = Uuid.random()
+        val heldWhileResuming = mutableListOf<Boolean>()
+        gate.close(venueId)
+        listOf(releasedMatch, openedMatch).forEach { matchId ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                gate.await(venueId, matchId, "deal")
+                heldWhileResuming += Thread.holdsLock(gate)
+            }
+        }
+
+        gate.release(venueId, releasedMatch)
+        gate.open(venueId)
+
+        assertEquals(listOf(false, false), heldWhileResuming)
+    }
+
     /** 取消停下的工作時，它不再列在停下的工作中。 */
     @Test
     fun `a cancelled waiter leaves the held list`() {

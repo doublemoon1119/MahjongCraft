@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,14 +57,14 @@ class PlayerConnectionLifecycleService(
     /** 記錄斷線政策、延遲工作與略過離開的原因。 */
     private val logger = mahjongCraftLogger(PlayerConnectionLifecycleService::class)
 
-    /** 依玩家 UUID 保存尚未到期的延遲離開工作。 */
+    /** 依玩家 UUID 保存延遲離開的工作：倒數還沒到期時是倒數，到期之後是應用作用域中的離開工作，結束時移除。 */
     private val pendingLeaveJobs = mutableMapOf<Uuid, Job>()
 
     /** 保護 [pendingLeaveJobs] 的跨 coroutine 存取。 */
     private val pendingLeaveJobsLock = Any()
 
     /**
-     * 玩家重連時取消尚未到期的離線離開工作。快照重建改由客戶端主動請求，見 [onSnapshotRequested]。
+     * 玩家重連時取消延遲離開的工作（倒數或已開始的離開）。快照重建改由客戶端主動請求，見 [onSnapshotRequested]。
      *
      * @param playerId 重連玩家 UUID。
      */
@@ -73,7 +74,8 @@ class PlayerConnectionLifecycleService(
     }
 
     /**
-     * 取消玩家尚未到期的逾時離開工作。重連與斷線都需要這個動作，見 [onConnected]／[onDisconnected]。
+     * 取消玩家延遲離開的工作。重連與斷線都需要這個動作，見 [onConnected]／[onDisconnected]。
+     * 離開工作在取得場地時檢查取消；已經取得場地的寫入照常完成。
      *
      * @param playerId 要取消延遲離開工作的玩家 UUID。
      */
@@ -118,18 +120,47 @@ class PlayerConnectionLifecycleService(
     }
 
     /**
-     * 依設定時間安排離開工作，完成或取消後移除工作索引。倒數以伺服器刻計時，見 [dispatchers]。
+     * 依設定時間安排離開工作。倒數以伺服器刻計時，見 [dispatchers]。
+     *
+     * - 倒數在可以捨棄的 [timeoutScope]；到期時把離開交給應用作用域 [scope] 執行，關服時由它等待，關閉准入之後不再執行。
+     * - 工作索引從倒數交給離開工作，直到離開工作結束才移除：重連或再次斷線取消的是當下持有索引的那一個工作。
+     *   離開工作在取得場地時檢查取消；已經取得場地的寫入照常完成。
      *
      * @param playerId 逾時後要離開等待室的玩家 UUID。
      * @param timeout 延遲離開的時間。
      */
     private fun scheduleTimeout(playerId: Uuid, timeout: Duration) {
         logger.debug("Scheduled disconnected-player timeout of {} for player {}", timeout, playerId)
-        val job = timeoutScope.launch(dispatchers.main) {
+        val countdown = timeoutScope.launch(dispatchers.main, start = CoroutineStart.LAZY) {
             delay(timeout)
             logger.debug("Disconnected-player timeout expired for player {}", playerId)
-            leaveWaitingRoom(playerId)
+            handOffLeave(playerId, countdown = checkNotNull(coroutineContext[Job]))
         }
+        track(playerId, countdown)
+        countdown.start()
+    }
+
+    /**
+     * 倒數仍持有索引時，改由應用作用域的離開工作持有並開始它。倒數已被取消或取代時不做事。
+     *
+     * @param playerId 要離開等待室的玩家 UUID。
+     * @param countdown 到期的倒數工作。
+     */
+    private fun handOffLeave(playerId: Uuid, countdown: Job) {
+        val leave = synchronized(pendingLeaveJobsLock) {
+            if (pendingLeaveJobs[playerId] !== countdown) return
+            scope.launch(dispatchers.main, start = CoroutineStart.LAZY) { leaveWaitingRoom(playerId) }.also { track(playerId, it) }
+        }
+        leave.start()
+    }
+
+    /**
+     * 以 [job] 作為玩家的工作索引，工作結束時只移除它自己。
+     *
+     * @param playerId 玩家 UUID。
+     * @param job 尚未開始的工作。
+     */
+    private fun track(playerId: Uuid, job: Job) {
         synchronized(pendingLeaveJobsLock) { pendingLeaveJobs[playerId] = job }
         job.invokeOnCompletion {
             synchronized(pendingLeaveJobsLock) {

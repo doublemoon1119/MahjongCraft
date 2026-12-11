@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceD
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -94,6 +95,64 @@ class MahjongAuthoritativeSavedDataTest {
 
         assertTrue(state.isDirty)
         assertEquals(expected, restored.snapshot)
+    }
+
+    /** 關閉之後的牌局更新與等待角色刷新都不生效，世界保存寫出關閉當下的內容。 */
+    @Test
+    fun `a closed container saves the content it had when it closed`() {
+        val room = createRoom()
+        val state = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
+        state.update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        val frozen = state.writeData(CompoundTag())
+
+        state.close()
+        state.update(AuthoritativeStateSnapshot())
+        val capture = AiCharacterParticipantCapture(room.admission.instanceId, Uuid.random(), RoomParticipantIdentity("example:actors", Uuid.random()), AiCharacterSnapshot(BuiltInAiCharacters.TILE_MASCOT_ID, BuiltInAiCharacters.TILE_MASCOT))
+
+        assertFalse(state.refreshParticipant(AuthoritativeStateSnapshot(), capture) { publish -> publish() })
+        assertEquals(frozen, state.writeData(CompoundTag()))
+        assertEquals(mapOf(room.id to room), state.snapshot.rooms)
+    }
+
+    /** 準備之後才凍結：發布回報凍結，容器內容不變。 */
+    @Test
+    fun `a save prepared before close publishes as frozen`() {
+        val room = createRoom()
+        val state = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
+        val prepared = state.saveTarget().prepare(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+
+        state.close()
+
+        assertEquals(AuthoritativeSavePublication.FROZEN, prepared.publish())
+        assertEquals(AuthoritativeStateSnapshot(), state.snapshot)
+        assertFalse(state.isDirty)
+    }
+
+    /** 準備好的存檔只在發布時寫入並標記待保存。 */
+    @Test
+    fun `a prepared save writes only when published`() {
+        val room = createRoom()
+        val state = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
+        val prepared = state.saveTarget().prepare(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+
+        assertEquals(AuthoritativeStateSnapshot(), state.snapshot)
+        assertFalse(state.isDirty)
+        assertEquals(AuthoritativeSavePublication.PUBLISHED, prepared.publish())
+        assertEquals(mapOf(room.id to room), state.snapshot.rooms)
+        assertTrue(state.isDirty)
+    }
+
+    /** 發布許可已撤銷時，等待角色刷新不寫入，容器不變。 */
+    @Test
+    fun `a waiting character refresh without a permit leaves the container unchanged`() {
+        val room = createRoom()
+        val state = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
+        state.update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        val before = state.writeData(CompoundTag())
+        val capture = AiCharacterParticipantCapture(room.admission.instanceId, Uuid.random(), RoomParticipantIdentity("example:actors", Uuid.random()), AiCharacterSnapshot(BuiltInAiCharacters.TILE_MASCOT_ID, BuiltInAiCharacters.TILE_MASCOT))
+
+        assertFalse(state.refreshParticipant(state.snapshot, capture) { null })
+        assertEquals(before, state.writeData(CompoundTag()))
     }
 
     /** 驗證兩個 NBT 容器各自還原自己的世界狀態，不共享 adapter 記憶體。 */

@@ -48,14 +48,17 @@ class StressTestEnvironment internal constructor(
 }
 
 /**
- * 以同一筆交易把多桌從共用權威來源移除。
+ * 把多桌從共用權威來源移除。每桌各自取得自己的場地寫入，在一筆交易中移除房間與對局；桌與桌之間沒有順序。
  *
  * @param store 這些桌所在的共用權威來源。
  * @param venueIds 要移除的桌的場地識別碼。
  */
 internal suspend fun discardStressTables(store: AuthoritativeStateStore, venueIds: Collection<Uuid>) {
-    if (venueIds.isEmpty()) return
-    store.update { state ->
-        AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueIds.toSet(), games = state.games - venueIds.toSet()), Unit)
+    venueIds.toSet().forEach { venueId ->
+        store.writeVenue(venueId) { proof ->
+            store.update { state ->
+                AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId, games = state.games - venueId), Unit, writeProof = proof)
+            }
+        }
     }
 }

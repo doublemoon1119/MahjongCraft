@@ -222,7 +222,7 @@ class TableLocationValidationService(
             removedTablePropCount,
             entry.tableId,
         )
-        cleanupQueue.submit(description = "missing table ${entry.tableId}") {
+        cleanupQueue.submit(tableId = entry.tableId, description = "missing table ${entry.tableId}") {
             cleanupService.cleanupMissing(entry)
         }
     }

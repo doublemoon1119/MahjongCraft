@@ -3,6 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -26,7 +30,8 @@ class DiceRollPresentationEntity(
     world: Level,
 ) : MahjongEntity(type, world),
     RecheckedManagedEntity,
-    ServerConfirmedDisplayEntity {
+    ServerConfirmedDisplayEntity,
+    TableBusySource {
     /** 所屬麻將桌。未完成設定或資料損壞時為 `null`。 */
     override val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
@@ -81,7 +86,14 @@ class DiceRollPresentationEntity(
         entityData.set(POINTS, points.joinToString(","))
         entityData.set(REVEAL_GAME_TIME, revealGameTime)
         entityData.set(END_GAME_TIME, endGameTime)
+        TableBusySourceEvents.refresh(this)
     }
+
+    override val busyTableId: Uuid?
+        get() = managedTableId
+
+    /** 結果面板結束之前讓所屬牌桌整桌忙碌。 */
+    override fun busyContributions(dimensionId: String): List<TableBusyContribution> = if (endGameTime > 0L) listOf(TableBusyContribution(TableBusyKind.WHOLE_TABLE, dimensionId, until = endGameTime)) else emptyList()
 
     /** 生成時由呈現者確認：呼叫者剛登記這次投擲。 */
     fun confirmDisplay() {
@@ -183,6 +195,7 @@ class DiceRollPresentationEntity(
         entityData.set(POINTS, nbt.getString(NBT_KEY_POINTS))
         entityData.set(REVEAL_GAME_TIME, nbt.getLong(NBT_KEY_REVEAL_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
+        TableBusySourceEvents.refresh(this)
     }
 
     /** 將完整擲骰結果時間線與所屬投擲寫入世界存檔。 */

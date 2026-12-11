@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Load
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
@@ -96,6 +97,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property openingControls 各場地開局的呈現控制。
  * @property gamePresentationPublisher 對局呈現。
  * @property presentationBusyTracker 牌桌呈現是否忙碌。
+ * @property presentationBusySources 把世界裡的忙碌來源登記到 [presentationBusyTracker]。
  * @property presentationQueue 牌桌呈現工作的佇列。
  * @property observerReplication 觀察者視圖同步。
  * @property observerViewSender 觀察者視圖與桌子移除的送出。
@@ -163,6 +165,7 @@ class WorldEntryServices internal constructor(
     val openingControls: OpeningControls,
     val gamePresentationPublisher: ServerThreadGamePresentationPublisher,
     val presentationBusyTracker: TablePresentationBusyTracker,
+    val presentationBusySources: TableBusySourceEvents,
     val presentationQueue: MinecraftTablePresentationQueue,
     val observerReplication: ObserverViewReplicationService,
     val observerViewSender: ObserverViewPacketSender,

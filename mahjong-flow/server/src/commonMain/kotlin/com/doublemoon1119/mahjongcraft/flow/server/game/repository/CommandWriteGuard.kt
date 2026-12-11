@@ -104,8 +104,8 @@ internal class CompletedCandidate(val game: Game?, val onAdopted: (() -> Unit)?)
  * @property gameId 受守門的對局。
  * @property ruleSubmission 命令是否是規則選擇的提交。
  * @property forcedAutoPlayPlayerId 由自己或平台代他送出命令的真人玩家。null 時不檢查強制自動操作名單，例如伺服器替名單內的玩家代打。
- * @property isBusy 查詢場地目前是否有需要等待的呈現，收到這筆寫入自己的預備（沒有時為 null）並排除它。在交易內呼叫，必須快、
- *   不可阻塞、不得讀寫權威狀態。null 時不檢查。
+ * @property isBusy 查詢場地目前是否有需要等待的呈現，收到交易讀到的對局與這筆寫入自己的預備（沒有時為 null）並排除它。在交易內
+ *   呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
  * @property sameDecision 寫入前的對局是否仍是送出者看到的那一個決策。在交易內呼叫，必須快、不可阻塞、不得讀寫權威狀態。null 時不檢查。
  * @property completion 命令完成決策時要一併寫入的紀錄。null 時不寫入。
  */
@@ -113,7 +113,7 @@ internal class CommandWriteGuard(
     val gameId: Uuid,
     private val ruleSubmission: Boolean,
     private val forcedAutoPlayPlayerId: Uuid? = null,
-    private val isBusy: ((owned: PresentationReservation?) -> Boolean)? = null,
+    private val isBusy: ((game: Game, owned: PresentationReservation?) -> Boolean)? = null,
     private val sameDecision: ((Game) -> Boolean)? = null,
     private val completion: CommandCompletionMark? = null,
 ) : AbstractCoroutineContextElement(Key) {
@@ -155,7 +155,7 @@ internal class CommandWriteGuard(
             changedGame -> null
             !acceptsPlayerCommand(current, ruleSubmission) -> CommandWriteRejection.NOT_ACCEPTED
             forcedAutoPlayPlayerId != null && forcedAutoPlayPlayerId in current.forcedAutoPlayPlayerIds -> CommandWriteRejection.FORCED_AUTO_PLAY
-            isBusy?.invoke(ownedPresentationReservationFor(gameId)) == true -> CommandWriteRejection.PRESENTATION_BUSY
+            isBusy?.invoke(current, ownedPresentationReservationFor(gameId)) == true -> CommandWriteRejection.PRESENTATION_BUSY
             else -> null
         }
         if (rejected != null) {
@@ -272,7 +272,7 @@ internal suspend fun <T> runGuardedCommand(
     gameId: Uuid,
     ruleSubmission: Boolean,
     forcedAutoPlayPlayerId: Uuid? = null,
-    isBusy: ((owned: PresentationReservation?) -> Boolean)? = null,
+    isBusy: ((game: Game, owned: PresentationReservation?) -> Boolean)? = null,
     sameDecision: ((Game) -> Boolean)? = null,
     completion: CommandCompletionMark? = null,
     command: suspend () -> T,

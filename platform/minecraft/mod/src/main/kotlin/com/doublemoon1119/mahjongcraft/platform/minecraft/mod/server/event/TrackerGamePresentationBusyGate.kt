@@ -12,8 +12,11 @@ import kotlin.uuid.Uuid
 class TrackerGamePresentationBusyGate(private val tracker: TablePresentationBusyTracker) : GamePresentationBusyGate {
     override fun isBusy(gameId: Uuid): Boolean = tracker.isBusy(gameId)
 
-    /** 只排除 [reservation] 背後的那張 lease；不是 [PendingLeaseReservation] 的預備沒有 lease，照 [isBusy]。 */
-    override fun isBusyExcluding(gameId: Uuid, reservation: PresentationReservation): Boolean = tracker.isBusy(gameId, excluding = (reservation as? PendingLeaseReservation)?.lease)
+    /** 只排除 [excluding] 背後的那張 lease；不是 [PendingLeaseReservation] 的預備沒有 lease，每張都算。 */
+    override fun isBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation?): Boolean = tracker.isBusyFor(gameId, matchId, excluding = (excluding as? PendingLeaseReservation)?.lease)
+
+    /** 整桌忙碌與中途和牌從同一份快照判斷，見 [TablePresentationBusyTracker.isProgressionBusyFor]。lease 的排除同 [isBusyFor]。 */
+    override fun isProgressionBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation?): Boolean = tracker.isProgressionBusyFor(gameId, matchId, excluding = (excluding as? PendingLeaseReservation)?.lease)
 
     override fun isPresentingContinuingWin(gameId: Uuid): Boolean = tracker.isPresentingContinuingWin(gameId)
 }

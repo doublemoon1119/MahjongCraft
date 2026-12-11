@@ -25,10 +25,14 @@ class EndContinuationPresentationWaitUseCase(
      *
      * @param round 讀到 [wait] 時的對局，只用它的場地、場次、局序與開局世代辨認同一局。
      * @param wait 要移除的等待。
+     * @param loadGeneration 讀到 [wait] 或採用它時權威狀態的載入代數。淘汰計時與移除等待兩筆交易都以這個值核對，
+     *   讀檔後重現的相同等待不處理。
      * @return 確實移除時為 true。對局已不再掛著這一次等待時為 false，不改變對局與計時。
      */
-    suspend operator fun invoke(round: Game, wait: PendingGameTransition.AwaitContinuationPresentation): Boolean {
-        val stillWaiting = { game: Game -> game.isSameRoundAs(round) && game.pendingTransition == wait }
+    suspend operator fun invoke(round: Game, wait: PendingGameTransition.AwaitContinuationPresentation, loadGeneration: Long): Boolean {
+        val stillWaiting = { game: Game ->
+            gameRepository.loadGeneration() == loadGeneration && game.isSameRoundAs(round) && game.pendingTransition == wait
+        }
         if (!timerManager.retireAll(round.id, stillWaiting)) return false
         val ended = gameRepository.updateGame(round.id) { game ->
             if (game == null || !stillWaiting(game)) return@updateGame game to false

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap
 
@@ -24,15 +25,35 @@ class WorldRuntime(
     val events: WorldServerEvents = WorldServerEvents(),
     val packets: WorldPacketHandlers = WorldPacketHandlers(),
 ) {
+    /** 停止柵欄失敗的記錄器。 */
+    private val logger = mahjongCraftLogger(WorldRuntime::class)
+
     /** 組裝時附加的關服收尾步驟。 */
     internal val stopSteps = WorldStopSteps()
 
     /** 生命週期事件的轉送狀態。只由 [WorldEventRouter] 在伺服器主執行緒讀寫。 */
     internal val lifecycle = WorldLifecycleState()
 
-    /** 目前的准入階段。只由生命週期轉送與清理在伺服器主執行緒推進，不會倒退；任何執行緒都可以讀。 */
+    /** 目前的准入階段。只由 [advanceAdmission] 推進，不會倒退；任何執行緒都可以讀。 */
     @Volatile
     var admission: WorldAdmission = WorldAdmission.EARLY
+        private set
+
+    /** 保護准入推進與停止柵欄的鎖。 */
+    private val admissionLock = Any()
+
+    /** 依登記順序的停止柵欄，第一次進入停止時執行一次。由 [admissionLock] 保護。 */
+    private val stoppingFences = mutableListOf<Pair<String, () -> Unit>>()
+
+    /** 停止柵欄是否已經執行過。由 [admissionLock] 保護。 */
+    private var stoppingFenced = false
+
+    /** 目前的執行緒是否正在執行這個執行環境的停止柵欄，包含柵欄確立之後才登記、在登記端執行的柵欄。 */
+    private val fencingOnThisThread: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+
+    /** 停止柵欄是否有失敗。有失敗時，關服不把應用工作的等待當成已確認全部結束。 */
+    @Volatile
+    var stoppingFenceFailed: Boolean = false
         private set
 
     /**
@@ -58,24 +79,92 @@ class WorldRuntime(
     fun admits(kind: WorldEntryKind): Boolean = admission.admits(kind)
 
     /**
-     * 推進准入階段。只往後推進；目標在目前階段之前或相同時不變。
+     * 登記一個停止柵欄。第一次進入 [WorldAdmission.STOPPING] 或之後的階段時，在新階段對外可見之前依登記順序執行一次。
+     * 與 [WorldRuntimeResources.registerFence] 不同：那些柵欄每次關閉都執行，這裡的只執行一次。
+     *
+     * - 柵欄只能設定旗標與要求取消：不轉送生命週期事件、不處理排入的工作、不等待，也不關閉執行環境。
+     * - 第一次執行時持有這個執行環境的准入鎖，同時關閉或推進准入的其他執行緒等它結束。所以柵欄只能取得不會在等待准入時被持有的鎖，
+     *   也不在持有這種鎖時要求取消；登記端也不在持有柵欄會取得的鎖時登記。
+     * - 柵欄可能在任何執行緒執行，例如被取代或組裝失敗的執行環境直接關閉時。
+     * - 柵欄已經執行過之後才登記的，在登記端立即執行一次，不持有准入鎖。它的效果只是盡力而為：關服流程可能已經開始等待。
+     * - 在柵欄內（包含立即執行的柵欄）登記柵欄或推進准入違反約定，丟出 [IllegalStateException]，記為柵欄失敗；
+     *   所以柵欄內的關閉在改變准入之前就失敗，不撤除、不釋放任何東西。
+     * - 失敗只記錄並記在 [stoppingFenceFailed]，其餘柵欄照常執行。
+     *
+     * @param name 診斷用的名稱。
+     * @param action 柵欄動作。
+     */
+    fun registerStoppingFence(name: String, action: () -> Unit) {
+        checkNotFencing()
+        val runNow = synchronized(admissionLock) {
+            if (!stoppingFenced) stoppingFences += name to action
+            stoppingFenced
+        }
+        if (runNow) runStoppingFence(name, action)
+    }
+
+    /**
+     * 推進准入階段。只往後推進；目標在目前階段之前或相同時不變。可從任何執行緒呼叫。
+     *
+     * 第一次推進到 [WorldAdmission.STOPPING] 或之後的階段時，先執行全部停止柵欄（見 [registerStoppingFence]），才讓新階段對外可見；
+     * 同時呼叫的其他執行緒等到柵欄確立後才繼續。
      *
      * @param next 要推進到的階段。
      */
     internal fun advanceAdmission(next: WorldAdmission) {
-        if (next > admission) admission = next
+        checkNotFencing()
+        synchronized(admissionLock) {
+            if (next >= WorldAdmission.STOPPING && !stoppingFenced) {
+                try {
+                    stoppingFences.forEach { (name, action) -> runStoppingFence(name, action) }
+                } finally {
+                    stoppingFenced = true
+                    stoppingFences.clear()
+                }
+            }
+            if (next > admission) admission = next
+        }
+    }
+
+    /** 由正在執行停止柵欄的執行緒再次登記或推進准入時，記為柵欄失敗並丟出例外。 */
+    private fun checkNotFencing() {
+        if (fencingOnThisThread.get()) {
+            stoppingFenceFailed = true
+            throw IllegalStateException("A stopping fence must not register fences or advance admission")
+        }
     }
 
     /**
-     * 清理這次開啟：先封閉准入，執行 [resources] 的柵欄，再從 [holder] 撤除自己，最後釋放 [resources]。
+     * 執行一個停止柵欄，期間標記目前的執行緒正在執行柵欄；失敗只記錄並記在 [stoppingFenceFailed]。
+     *
+     * @param name 診斷用的名稱。
+     * @param action 柵欄動作。
+     */
+    private fun runStoppingFence(name: String, action: () -> Unit) {
+        fencingOnThisThread.set(true)
+        try {
+            runCatching(action).onFailure { failure ->
+                stoppingFenceFailed = true
+                logger.error("Stopping fence '{}' failed", name, failure)
+            }
+        } finally {
+            fencingOnThisThread.set(false)
+        }
+    }
+
+    /**
+     * 清理這次開啟：先封閉准入（第一次時先執行停止柵欄，見 [registerStoppingFence]），執行 [resources] 的柵欄，
+     * 再從 [holder] 撤除自己，最後釋放 [resources]。
      *
      * - 准入一律先設為 [WorldAdmission.CLEANED]，不論 [holder] 是否已換成別的執行環境、這次呼叫是否重入。
+     *   例外是在停止柵欄內呼叫：違反約定，丟出 [IllegalStateException]，不做任何事。
      * - 每次呼叫都在撤除前執行全部柵欄，見 [WorldRuntimeResources.registerFence]。
      * - 每次呼叫都撤除：已清理的執行環境仍在 [holder] 時也撤除，不會一直佔著發布槽。已被取代時不撤除別人。
      * - [resources] 只釋放一次；之後的呼叫只執行柵欄與撤除。
      *
      * @param holder 發布槽。
-     * @param failures 收集失敗的地方；每一步的失敗都記在這裡，不中斷後面的步驟。
+     * @param failures 收集 [resources] 的柵欄、撤除與釋放的失敗；每一步的失敗都記在這裡，不中斷後面的步驟。
+     *   停止柵欄的失敗不在這裡，記在 [stoppingFenceFailed]。
      */
     internal fun close(holder: WorldRuntimeHolder, failures: WorldFailures) {
         advanceAdmission(WorldAdmission.CLEANED)

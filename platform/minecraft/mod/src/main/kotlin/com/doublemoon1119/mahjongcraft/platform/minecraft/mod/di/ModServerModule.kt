@@ -80,6 +80,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Resul
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
@@ -303,6 +304,7 @@ val modServerModule = module {
         scoped<TableTileArranger>()
         scoped<TablePropRestoration>()
         scoped<TablePresentationBusyTracker>()
+        scoped<TableBusySourceEvents>()
         scoped<StorePresentationMatchLookup>() bind PresentationMatchLookup::class
         scoped<TablePresentationOwnership<MinecraftPresentationServerThread>> {
             TablePresentationOwnership(

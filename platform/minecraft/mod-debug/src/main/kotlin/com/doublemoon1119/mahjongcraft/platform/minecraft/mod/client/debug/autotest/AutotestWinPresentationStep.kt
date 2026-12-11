@@ -441,11 +441,13 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val held = holdTsumo(name, tableId, continuing = true) ?: return
         if (!checkNoDrawWhileHeld(held)) return
         val services = AutotestWorldServices.services()
-        val wait = services.authoritativeStore.update { state ->
-            val game = state.games[tableId]
-            if (game == null || game.matchId != held.matchId || game.pendingTransition != null) return@update AuthoritativeStateUpdate(state, null)
-            val added = PendingGameTransition.AwaitContinuationPresentation(game.nextDecisionRevision())
-            AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to game.copy(pendingTransition = added))), added)
+        val wait = services.authoritativeStore.writeVenue(tableId) { proof ->
+            services.authoritativeStore.update(held = proof) { state ->
+                val game = state.games[tableId]
+                if (game == null || game.matchId != held.matchId || game.pendingTransition != null) return@update AuthoritativeStateUpdate(state, null)
+                val added = PendingGameTransition.AwaitContinuationPresentation(game.nextDecisionRevision())
+                AuthoritativeStateUpdate(state.copy(games = state.games + (tableId to game.copy(pendingTransition = added))), added)
+            }
         }
         if (!check("[$name] An unclaimed continuation wait is written", wait != null) || wait == null) return
         val written = services.gameRepository.getGame(tableId)?.pendingTransition

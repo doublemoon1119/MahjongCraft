@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
@@ -8,6 +11,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -39,15 +44,23 @@ class GameRepositoryImplConcludingTest {
     /** 登記表。 */
     private val claims = RoundConclusionClaims()
 
-    /** 範圍內結束本局的寫入：回傳憑據，採用後、通知 dirty listener 之前就已登記，範圍結束時移除。 */
+    /** 範圍內結束本局的寫入：回傳憑據，採用後、通知已提交事實的接收者之前就已登記，範圍結束時移除。 */
     @Test
-    fun `a concluding write is claimed before listeners observe it`() = runTest {
+    fun `a concluding write is claimed before observers see it`() = runTest {
         val game = load(inRound())
         var claimedWhenNotified: Boolean? = null
-        store.setDirtyListener { snapshot -> claimedWhenNotified = snapshot.games[game.id]?.let { claims.isClaimed(it, store.published.value.loadGeneration) } }
+        store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
+                    claimedWhenNotified = store.published.value.snapshot.games[game.id]?.let { claims.isClaimed(it, store.published.value.loadGeneration) }
+                }
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
 
         val credential = claims.withScope(game.id) {
-            val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> emptyList() }) { it?.endRound() to Unit }
+            val write = repository.updateGameConcluding(game.id, history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) }) { it?.endRound() to Unit }
             write.credential
         }
 
@@ -109,10 +122,11 @@ class GameRepositoryImplConcludingTest {
             inRound().copy(pendingTransition = PendingGameTransition.AdvanceRound) to RuleContractViolationException::class,
             inRound().copy(decisionRevision = Long.MAX_VALUE) to IllegalStateException::class,
         )
+        var notifications = 0
+        store.installRecordingSaveTarget { notifications++ }
         cases.forEach { (seeded, expected) ->
             val game = load(seeded)
-            var notifications = 0
-            store.setDirtyListener { notifications++ }
+            notifications = 0
 
             val failure = runCatching {
                 claims.withScope(game.id) {
@@ -190,6 +204,34 @@ class GameRepositoryImplConcludingTest {
         assertEquals(game.decisionRevision + 1, stored.decisionRevision)
         assertEquals(listOf<Pair<Game?, Int>>(stored to 7), received)
         assertEquals(1, ran)
+    }
+
+    /** 沒有改變的寫入以目前的對局取得鎖釋放後的動作，採用的寫入不取得；動作的失敗不往外丟，結果照常回傳。 */
+    @Test
+    fun `after unchanged receives the current game only when nothing changed`() = runTest {
+        val game = load(inRound())
+        val received = mutableListOf<Pair<Game?, Int>>()
+        var ran = 0
+
+        repository.updateGameConcluding(
+            gameId = game.id,
+            afterUnchanged = { current, result ->
+                received += current to result
+                { ran++ }
+            },
+        ) { it?.copy(isMatchOver = true) to 7 }
+        val stored = repository.getGame(game.id)!!
+        val unchanged = repository.updateGameConcluding(
+            gameId = game.id,
+            afterUnchanged = { current, result ->
+                received += current to result
+                { throw IllegalStateException("presentation failed") }
+            },
+        ) { it to 8 }
+
+        assertEquals(8, unchanged.result)
+        assertEquals(listOf<Pair<Game?, Int>>(stored to 8), received)
+        assertEquals(0, ran)
     }
 
     /**

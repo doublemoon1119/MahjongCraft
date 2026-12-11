@@ -156,6 +156,7 @@ class StressTestEnvironmentFactory(
             historyRecordingObserver = historyTimer,
             tilePresentationResolver = tilePresentationResolver,
             failureReporter = failureReporter,
+            enforcesVenueWriteProofs = true,
         )
         val sink = when (historyMode) {
             StressHistoryMode.WRITE -> openDatabase(store, writerTimer, path) ?: return null

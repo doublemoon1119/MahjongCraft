@@ -37,7 +37,7 @@ class CreateRoomUseCaseTest {
     /** 測試創建房間是否能正確持久化資料，並讓房主歸屬這張桌子。 */
     @Test
     fun `test create room persists the room and claims the host`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
         val memberships = PlayerMembershipRepositoryImpl()
         val useCase = CreateRoomUseCase(store, memberships)
@@ -57,7 +57,7 @@ class CreateRoomUseCaseTest {
     /** 驗證明確指定的 AI 房主在建立房間時保存策略與準備狀態。 */
     @Test
     fun `test create room with an ai host preserves strategy and readiness`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val useCase = CreateRoomUseCase(
             authoritativeStateStore = store,
             membershipRepository = PlayerMembershipRepositoryImpl(),
@@ -74,7 +74,7 @@ class CreateRoomUseCaseTest {
     /** 測試當房間 ID 已存在時，應回傳 [RoomError.RoomAlreadyExists]。 */
     @Test
     fun `test create room fails when room id already exists`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
         val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl())
 
@@ -93,7 +93,7 @@ class CreateRoomUseCaseTest {
     /** 測試當該識別碼已有進行中的對局時，應回傳 [RoomError.GameAlreadyInProgress]，且不應建立房間。 */
     @Test
     fun `test create room fails when game already in progress`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
         val gameRepo = componentValidatedGameRepository(store)
         val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl())
@@ -110,7 +110,7 @@ class CreateRoomUseCaseTest {
     /** 玩家已占用其他場地時不得建立第二個房間。 */
     @Test
     fun `test create room fails when host belongs to another table`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
         val memberships = PlayerMembershipRepositoryImpl()
         val otherVenueId = Uuid.random()
@@ -130,7 +130,7 @@ class CreateRoomUseCaseTest {
     /** 同一玩家的另一個建立請求已讓他成為房主時，這次建立失敗不釋放他的歸屬。 */
     @Test
     fun `a failed duplicate create keeps the membership of the create that succeeded`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         RoomRepositoryImpl(store).setRoom(Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId)))
         val memberships = PlayerMembershipRepositoryImpl()
         memberships.claim(hostId, roomId)

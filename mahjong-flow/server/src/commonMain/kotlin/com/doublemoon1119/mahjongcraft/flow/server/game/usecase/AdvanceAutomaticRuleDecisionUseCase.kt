@@ -43,6 +43,9 @@ class AdvanceAutomaticRuleDecisionUseCase(
         val (update, credential) = gameRepository.updateGameConcluding(
             gameId = gameId,
             history = { _, _, result -> result.historyDrafts },
+            afterReleased = { _, result ->
+                result.presentationUpdate?.takeIf { result.changed }?.let { presentation -> { presentation.publish(presentationPublisher) } }
+            },
         ) { game ->
             val currentGame = game
                 ?: return@updateGameConcluding null to AutomaticRuleDecisionUpdate(emptyList())
@@ -105,7 +108,6 @@ class AdvanceAutomaticRuleDecisionUseCase(
         }
         if (update.changed) {
             update.presentationUpdate?.let { presentation ->
-                presentation.publish(presentationPublisher)
                 update.win?.let { (win, settlement) ->
                     credential?.let { winPresentationStager.stage(it, presentation.current, win, settlement) }
                 }

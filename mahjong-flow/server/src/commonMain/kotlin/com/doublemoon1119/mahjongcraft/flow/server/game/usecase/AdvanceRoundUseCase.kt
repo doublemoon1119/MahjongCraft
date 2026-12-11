@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailur
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withOwnedPresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
@@ -108,7 +109,7 @@ class AdvanceRoundUseCase(
         val gameId = round.id
         val reservation = presentationPublisher.reserveOpening(gameId, round.matchId)
         try {
-            return advanceReserved(round)
+            return withOwnedPresentationReservation(gameId, reservation) { advanceReserved(round) }
         } finally {
             reservation.release()
         }

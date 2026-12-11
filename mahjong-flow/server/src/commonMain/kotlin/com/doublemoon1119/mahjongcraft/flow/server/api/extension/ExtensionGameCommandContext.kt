@@ -45,7 +45,8 @@ interface ExtensionGameCommandContext {
      * 套用一個由擴充自己定義效果的動作。
      *
      * - [transform] 檢查動作是否合法，並算出套用後的牌桌狀態；只能改變牌桌狀態，不能改變對局的其他資料。
-     * - 成功時 MahjongCraft 把動作寫入牌譜，並在桌上呈現這位玩家宣告了這個動作。
+     * - 成功時 MahjongCraft 在寫入之後排入這位玩家宣告這個動作的桌面呈現；牌桌狀態改變時另外把動作寫入牌譜。
+     *   排入呈現失敗只回報，不改變成功的結果。
      * - 以下情況直接拒絕，不呼叫 [transform]：玩家不在對局中、對局已結束、正在等待流程轉換或規則決策。
      * - [transform] 回傳 [GameError.WallExhausted]、而且它的場地與局面依據（[GameError.WallExhausted.basis]）都等於這次讀到的對局時，
      *   同一筆交易記下牌山已摸完，由 MahjongCraft 接著處理流局；之後這個命令的寫入都被拒絕，見 [ExtensionGameCommandHandler]。

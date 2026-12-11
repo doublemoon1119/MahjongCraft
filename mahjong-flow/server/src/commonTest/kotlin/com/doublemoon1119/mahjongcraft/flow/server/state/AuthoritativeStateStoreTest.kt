@@ -37,6 +37,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證 Room 與 Game 共用狀態儲存的交易與 dirty tracking。 */
@@ -177,7 +178,7 @@ class AuthoritativeStateStoreTest {
     fun `reads and unchanged updates remain clean`() = runTest {
         val store = AuthoritativeStateStore()
         var notifications = 0
-        store.setDirtyListener { notifications++ }
+        store.installRecordingSaveTarget { notifications++ }
 
         store.getRoom(Uuid.random())
         store.snapshot()
@@ -193,7 +194,7 @@ class AuthoritativeStateStoreTest {
         val store = AuthoritativeStateStore()
         val repository = RoomRepositoryImpl(store)
         var notifications = 0
-        store.setDirtyListener { notifications++ }
+        store.installRecordingSaveTarget { notifications++ }
 
         repository.setRoom(createRoom())
 
@@ -236,7 +237,7 @@ class AuthoritativeStateStoreTest {
         val tableState = FakeTableStateFactory.create(id = room.id)
         val game = Game(tableState, GameFlowConfig())
         var notifications = 0
-        store.setDirtyListener { notifications++ }
+        store.installRecordingSaveTarget { notifications++ }
 
         store.update { state ->
             AuthoritativeStateUpdate(
@@ -1024,35 +1025,31 @@ class AuthoritativeStateStoreTest {
         assertEquals(matchIds.drop(2) + matchIds.first() + newest, refreshed.endedMatches.keys.toList())
     }
 
-    /** 標記無法使用後交易被拒絕，狀態與 dirty 都不變。重新載入後恢復可用。 */
+    /** 退休之後交易被拒絕，狀態與 dirty 都不變，也不再恢復可用。 */
     @Test
-    fun `unavailable store rejects transactions until the next load`() = runTest {
+    fun `retired store rejects transactions`() = runTest {
         val store = AuthoritativeStateStore()
         val room = createRoom()
-        store.markUnavailable()
+        store.retire()
 
-        assertFailsWith<AuthoritativeStateUnavailableException> {
+        assertFailsWith<AuthoritativeRuntimeEndedException> {
             store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = mapOf(room.id to room)), Unit) }
         }
 
         assertFalse(store.isAvailable)
         assertTrue(store.snapshot().rooms.isEmpty())
         assertFalse(store.isDirty())
-        store.load(AuthoritativeStateSnapshot())
-        store.update { state -> AuthoritativeStateUpdate(state.copy(rooms = mapOf(room.id to room)), Unit) }
-        assertTrue(store.isAvailable)
-        assertEquals(room, store.snapshot().rooms[room.id])
     }
 
-    /** 不經 [AuthoritativeStateStore.update] 的歷史寫入同樣被拒絕，待寫事件保持原樣。 */
+    /** 不經 [AuthoritativeStateStore.update] 的歷史寫入同樣被拒絕，撤銷之前的待寫事件保持原樣。 */
     @Test
-    fun `unavailable store rejects history writes outside transactions`() = runTest {
+    fun `revoked store rejects history writes outside transactions`() = runTest {
         val store = AuthoritativeStateStore()
         val event = HistoryOutboxEvent(Uuid.random(), Uuid.random(), 1, 1, 1, 100L, null, HistoryFact.ReturnedToRoom)
         store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(event))))
-        store.markUnavailable()
+        assertTrue(store.revokeWrites(1.seconds))
 
-        assertFailsWith<AuthoritativeStateUnavailableException> {
+        assertFailsWith<AuthoritativeRuntimeEndedException> {
             store.acknowledgeHistoryEvents(setOf(event.matchId to event.sequence))
         }
 

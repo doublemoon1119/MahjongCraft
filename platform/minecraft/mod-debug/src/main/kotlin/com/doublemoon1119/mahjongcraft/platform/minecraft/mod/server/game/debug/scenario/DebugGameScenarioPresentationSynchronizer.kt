@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
@@ -12,39 +14,45 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 
 /**
- * 使用正式呈現介面重建開發情境的完整桌面。呼叫端須切換至伺服器主執行緒。
+ * 以正式呈現介面重建開發情境的完整桌面，整批同步提交到呈現佇列。
  *
- * @property serverHolder 目前伺服器，用於取得牌桌所在世界。
  * @property tableLocationRegistry 牌桌位置索引。
- * @property presentationCleaner 清除既有桌面呈現的服務。
- * @property presentationPublisher 發布新情境桌面的服務。
+ * @property presentationCleaner 使表演識別碼失效並移除已載入的呈現實體。
+ * @property presentationPublisher 提交新情境桌面的服務。
  * @property matchLookup 查詢場地目前的對局。
+ * @property ownership 提交移除實體的佇列項目。
  */
 class DebugGameScenarioPresentationSynchronizer(
-    private val serverHolder: ServerHolder,
     private val tableLocationRegistry: TableLocationRegistry,
     private val presentationCleaner: TablePresentationCleaner,
     private val presentationPublisher: DebugGameScenarioPresentationPublisher,
     private val matchLookup: PresentationMatchLookup,
+    private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
 ) : DebugGameScenarioPresenter {
     /**
-     * 見 [DebugGameScenarioPresenter.synchronize]。
+     * 見 [DebugGameScenarioPresenter.admit]。
      *
-     * @throws IllegalArgumentException 牌桌位置、維度識別碼或所在世界不可用時拋出。
+     * - 表演識別碼在提交之前同步失效，之後提交的項目取得新的識別碼。
+     * - 移除實體是第一個佇列項目，在伺服器執行緒解析世界；場地已不是這個開局時略過，牌桌位置或世界不可用時這個項目失敗。
      */
-    override fun synchronize(result: DebugGameScenarioResult): DebugGameScenarioSynchronization {
+    override fun admit(result: DebugGameScenarioResult): DebugGameScenarioAdmission {
         val game = result.game
         val current = matchLookup.currentGame(game.id)
         if (current?.matchId != game.matchId || current.openingGeneration != game.openingGeneration) {
-            return DebugGameScenarioSynchronization.SUPERSEDED
+            return DebugGameScenarioAdmission.Superseded
         }
-        val location = requireNotNull(tableLocationRegistry.get(game.id)?.location) { "No table location for debug scenario" }
-        val dimensionId = requireNotNull(ResourceLocation.tryParse(location.dimensionId)) { "Invalid table dimension ID" }
-        val worldKey = ResourceKey.create(Registries.DIMENSION, dimensionId)
-        val world = requireNotNull(serverHolder.current()?.getLevel(worldKey)) { "Table world is not loaded" }
         presentationCleaner.invalidateMatch(game.id, game.matchId)
-        presentationCleaner.removeLoaded(world, game.id, BlockPos(location.x, location.y, location.z))
-        presentationPublisher.publish(result)
-        return DebugGameScenarioSynchronization.PRESENTED
+        val batch = PresentationBatch.admit { steps ->
+            steps.step {
+                ownership.launch(game.id, game.matchId, game.openingGeneration, "removeScenarioPresentation", blocksTable = true) { world, _ ->
+                    val location = requireNotNull(tableLocationRegistry.get(game.id)?.location) { "No table location for debug scenario" }
+                    val dimensionId = requireNotNull(ResourceLocation.tryParse(location.dimensionId)) { "Invalid table dimension ID" }
+                    val level = requireNotNull(world.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId))) { "Table world is not loaded" }
+                    presentationCleaner.removeLoaded(level, game.id, BlockPos(location.x, location.y, location.z))
+                }
+            }
+            presentationPublisher.publish(result, steps::step)
+        }
+        return DebugGameScenarioAdmission.Admitted(batch::await)
     }
 }

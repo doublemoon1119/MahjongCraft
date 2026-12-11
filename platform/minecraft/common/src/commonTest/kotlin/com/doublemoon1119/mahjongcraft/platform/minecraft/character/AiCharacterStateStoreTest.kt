@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
@@ -14,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASS
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -53,6 +55,75 @@ class AiCharacterStateStoreTest {
     private fun store(): AiCharacterStateStore = AiCharacterStateStore(registry, {}).apply {
         restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap()))
         update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+    }
+
+    /** 關閉之後牌局更新與角色切換都不生效、不通知保存，快照一直是關閉當下的內容；重複關閉回傳同一份內容。 */
+    @Test
+    fun `a closed store ignores later updates and choices`() {
+        var changes = 0
+        val state = AiCharacterStateStore(registry) { changes++ }.apply {
+            restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap()))
+            update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        }
+        val before = state.snapshot()
+        val changesBefore = changes
+
+        val frozen = state.close()
+
+        assertSame(before, frozen)
+        assertFalse(state.update(AuthoritativeStateSnapshot()))
+        assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, state.select(before.authoritative, room.id, bot, host, alternate.id))
+        assertSame(frozen, state.snapshot())
+        assertSame(frozen, state.close())
+        assertEquals(changesBefore, changes)
+    }
+
+    /** 寫入之後、標記待保存的通知結束之前被關閉時，更新已寫入，回報可能沒有進入最後一次存檔。 */
+    @Test
+    fun `a close during the change notification reports a late publication`() {
+        lateinit var state: AiCharacterStateStore
+        state = AiCharacterStateStore(registry) { state.close() }.apply { restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap())) }
+        val next = AuthoritativeStateSnapshot(rooms = mapOf(room.id to room))
+
+        assertEquals(AuthoritativeSavePublication.PUBLISHED_LATE, state.publish(checkNotNull(state.prepareUpdate(next))))
+        assertEquals(next, state.snapshot().authoritative)
+        assertTrue(state.isClosed)
+    }
+
+    /** 準備與發布之間有別的寫入時，發布失敗而不覆寫它：所有寫入都應在同一個權威交易內準備與發布。 */
+    @Test
+    fun `a publish after a foreign write fails without overwriting it`() {
+        val state = AiCharacterStateStore(registry) {}.apply { restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap())) }
+        val prepared = checkNotNull(state.prepareUpdate(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room))))
+        state.update(AuthoritativeStateSnapshot())
+        val written = state.snapshot()
+
+        assertFailsWith<IllegalStateException> { state.publish(prepared) }
+        assertSame(written, state.snapshot())
+    }
+
+    /** 角色切換讀到開放的內容之後、套用之前被關閉時，切換不生效，凍結的內容不被取代。 */
+    @Test
+    fun `a choice that read the open store before close does not replace the frozen content`() {
+        var state: AiCharacterStateStore? = null
+        var frozen: AiCharacterStateSnapshot? = null
+        // 切換在讀到內容之後查詢角色；這時關閉，模擬與停機交錯的寫入。
+        val closingRegistry = object : AiCharacterRegistry by registry {
+            override fun find(id: String): AiCharacterDefinition? {
+                if (id == alternate.id && frozen == null) frozen = checkNotNull(state).close()
+                return registry.find(id)
+            }
+        }
+        state = AiCharacterStateStore(closingRegistry, {}).apply {
+            restore(AuthoritativeStateSnapshot(), AiCharacterMetadata(emptyMap(), emptyMap()))
+            update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        }
+
+        val result = state.select(state.snapshot().authoritative, room.id, bot, host, alternate.id)
+
+        assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, result)
+        assertSame(checkNotNull(frozen), state.snapshot())
+        assertTrue(state.isClosed)
     }
 
     /** 排除後保留辨識資料，只有房主可讀。解除後清理，不公開模型能力。 */

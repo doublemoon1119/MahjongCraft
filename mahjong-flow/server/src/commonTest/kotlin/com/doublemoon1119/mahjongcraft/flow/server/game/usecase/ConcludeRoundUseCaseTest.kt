@@ -115,6 +115,28 @@ class ConcludeRoundUseCaseTest {
         assertEquals(1, repository.historyDrafts.size)
     }
 
+    /** 讀到待補摘要之後權威狀態以同樣內容重新載入：重現的相同待辦不接手，對局不變、不記錄事實。 */
+    @Test
+    fun `a transition reappearing after a reload is stale`() = runTest {
+        val repository = FakeGameRepository()
+        val game = concludedWinGame()
+        repository.setGame(game)
+        val readGeneration = repository.loadGeneration()
+        repository.reload()
+
+        val result = ConcludeRoundUseCase(
+            gameRepository = repository,
+            moduleRegistry = moduleRegistry,
+            resolution = resolvers(WinRoundDirective.EndRound),
+            ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+            abortGameHandler = GameAbortHandler { _, _, _ -> true },
+        )(game, assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition), readGeneration)
+
+        assertEquals(Result.Stale, result)
+        assertEquals(game, repository.peekGame(testGameId))
+        assertTrue(repository.historyDrafts.isEmpty())
+    }
+
     /** 和牌後本局結束時，摘要只取保存的和牌依據，同筆清除規則選擇成立的和牌，並記錄判定。 */
     @Test
     fun `an ending win is summarised from the stored win basis`() = runTest {
@@ -384,7 +406,7 @@ class ConcludeRoundUseCaseTest {
         resolution = resolution,
         ruleDecisionResolverRegistry = windows,
         abortGameHandler = abortHandler,
-    )(round, assertIs<PendingGameTransition.ConcludeRound>(round.pendingTransition))
+    )(round, assertIs<PendingGameTransition.ConcludeRound>(round.pendingTransition), repository.loadGeneration())
 
     /**
      * 只註冊一個日麻模組，它的換局指示把莊家交給不在桌上的玩家。

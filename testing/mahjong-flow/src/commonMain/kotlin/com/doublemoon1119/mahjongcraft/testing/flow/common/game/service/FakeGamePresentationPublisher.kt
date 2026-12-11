@@ -90,7 +90,11 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     override fun clearRemovedMatch(venueId: Uuid, matchId: Uuid) {
         removedMatchClears += venueId to matchId
+        onRemovedMatchCleared(venueId)
     }
+
+    /** 每次清除被移除的場次記下之後收到場地，供測試在清除當下檢查狀態。 */
+    var onRemovedMatchCleared: (venueId: Uuid) -> Unit = {}
 
     /**
      * 取得場地收到的清除被移除場次的場次，依呼叫順序。
@@ -102,6 +106,9 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     /** 依對局 Uuid 依序紀錄開局呈現預備的取得與釋放。 */
     private val openingReservationEvents = mutableMapOf<Uuid, MutableList<String>>()
+
+    /** 依對局 Uuid 記錄尚未釋放的開局呈現預備。 */
+    private val activeOpeningReservations = mutableMapOf<Uuid, MutableList<PresentationReservation>>()
 
     /** 取得開局呈現預備時呼叫，供測試檢查當下的權威狀態。 */
     var onReserveOpening: (Uuid) -> Unit = {}
@@ -122,8 +129,25 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         val events = openingReservationEvents.getOrPut(gameId, ::mutableListOf)
         events += RESERVED
         val dealsBefore = initialDealCounts[gameId] ?: 0
-        return PresentationReservation { events += if ((initialDealCounts[gameId] ?: 0) > dealsBefore) RELEASED_AFTER_DEAL else RELEASED }
+        val active = activeOpeningReservations.getOrPut(gameId, ::mutableListOf)
+        val reservation = object : PresentationReservation {
+            override fun release() {
+                events += if ((initialDealCounts[gameId] ?: 0) > dealsBefore) RELEASED_AFTER_DEAL else RELEASED
+                active -= this
+            }
+        }
+        active += reservation
+        return reservation
     }
+
+    /**
+     * 除了 [reservation] 之外是否仍有尚未釋放的開局呈現預備。
+     *
+     * @param gameId 對局識別碼。
+     * @param reservation 不算的預備。null 時每個都算。
+     * @return 有其他尚未釋放的預備時為 true。
+     */
+    fun isOpeningReservedExcluding(gameId: Uuid, reservation: PresentationReservation?): Boolean = activeOpeningReservations[gameId].orEmpty().any { it !== reservation }
 
     /**
      * 取得開局呈現預備的事件，依發生順序排列：[RESERVED]、[RELEASED] 或 [RELEASED_AFTER_DEAL]（這次預備之後收到新的開局發牌）。

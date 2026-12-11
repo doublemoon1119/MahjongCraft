@@ -58,6 +58,9 @@ class SubmitRuleDecisionUseCase(
         val (result, credential) = gameRepository.updateGameConcluding(
             gameId = gameId,
             history = { _, _, update -> update.historyDrafts },
+            afterReleased = { _, update ->
+                update.presentationUpdate?.takeIf { update.outcome is Outcome.Success }?.let { presentation -> { presentation.publish(presentationPublisher) } }
+            },
         ) { game ->
             if (game == null) {
                 return@updateGameConcluding null to RuleDecisionSubmissionUpdate(
@@ -151,7 +154,6 @@ class SubmitRuleDecisionUseCase(
         val outcome = result.outcome
         if (outcome is Outcome.Success) {
             result.presentationUpdate?.let { update ->
-                update.publish(presentationPublisher)
                 result.win?.let { win ->
                     credential?.let { winPresentationStager.stage(it, update.current, win, checkNotNull(result.winSettlement)) }
                 }

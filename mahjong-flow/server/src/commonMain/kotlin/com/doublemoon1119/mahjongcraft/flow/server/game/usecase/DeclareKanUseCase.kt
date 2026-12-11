@@ -80,7 +80,7 @@ class DeclareKanUseCase(
         tileId: Uuid,
     ): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
-        val (outcome, _, matchId, openingGeneration) = gameRepository.updateTableStateWithBasis(
+        val (outcome) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -110,6 +110,7 @@ class DeclareKanUseCase(
                     emptyList<HistoryEventDraft>()
                 }
             },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> value.steps },
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
@@ -208,10 +209,6 @@ class DeclareKanUseCase(
         }
 
         if (outcome is Outcome.Error) return outcome
-        val result = (outcome as Outcome.Success).value
-
-        // 2. 依序呈現槓的成立、補牌與補牌後的自動處理
-        presentationPublisher.publishTableSteps(gameId, checkNotNull(matchId), checkNotNull(openingGeneration), result.steps)
         return Outcome.Success(Unit)
     }
 

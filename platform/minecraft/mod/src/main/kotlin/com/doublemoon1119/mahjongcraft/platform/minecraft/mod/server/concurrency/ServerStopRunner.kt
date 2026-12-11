@@ -15,7 +15,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  * - 收尾以主執行緒協程執行。暫停等待時不佔住主執行緒，在途協程與被取消的協程都能回到主執行緒繼續並釋放持有的鎖。
  * - 步驟丟出取消以外的 [Exception]，或收尾本身仍有效時步驟自己丟出取消，只記錄錯誤，其餘步驟照常執行。
- * - 一般步驟共用等待時限。逾時時記錄停在哪一步並要求取消剩下的收尾，再以 1 秒為時限等它收尾，讓關服繼續。
+ * - 一般步驟共用等待時限。逾時時記錄停在哪一步並要求取消剩下的收尾，再以 [cancellationGrace] 為時限等它收尾，讓關服繼續。
+ *   這些時限只限制等待：在主執行緒上同步執行的工作會超過它們，被取消但不配合取消的工作也可能在之後繼續。
  * - 接著逐一嘗試最後的收尾步驟，每一步有自己的時限，前一組不保證已經結束。
  *   放在這裡的是下一次啟動前必須完成的重設，例如解除存檔接線與清除 session 狀態，同一程序之後開啟的世界才能正常使用。
  * - 等待本身拋出例外時，取消那一段的工作並在取消寬限內嘗試等它收尾，尚未執行的一般步驟不再前進；之後仍逐一嘗試每一個最後步驟。
@@ -23,10 +24,12 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @property mainDispatcher 伺服器主執行緒排程器。
  * @property drain 在主執行緒直接處理排入工作的入口。
+ * @property cancellationGrace 一組步驟逾時或等待失敗而被取消之後，等它收尾的上限。
  */
 class ServerStopRunner(
     private val mainDispatcher: CoroutineDispatcher,
     private val drain: MainThreadDrain,
+    private val cancellationGrace: Duration = CANCELLATION_GRACE,
 ) {
     /** 記錄逾時與收尾失敗。 */
     private val logger = mahjongCraftLogger(ServerStopRunner::class)
@@ -153,7 +156,7 @@ class ServerStopRunner(
             }
             job.cancel()
             try {
-                drain.drainUntil(isDone = { job.isCompleted }, timeout = CANCELLATION_GRACE)
+                drain.drainUntil(isDone = { job.isCompleted }, timeout = cancellationGrace)
             } catch (failure: Throwable) {
                 logger.error("{} failed while waiting for the cancelled cleanup to finish", label, failure)
                 drainFailures += failure
@@ -171,7 +174,7 @@ class ServerStopRunner(
         /** 等待每一個最後收尾步驟的預設上限。這些步驟只做重設，正常很快結束。 */
         val FINAL_STEP_TIMEOUT: Duration = 5.seconds
 
-        /** 逾時取消後，讓被取消的收尾回到主執行緒結束的時間。 */
+        /** 逾時取消後，讓被取消的收尾回到主執行緒結束的預設時間。 */
         val CANCELLATION_GRACE: Duration = 1.seconds
     }
 }

@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -14,7 +13,7 @@ import kotlin.uuid.Uuid
 /**
  * 驗證牌桌呈現忙碌追蹤器的 lease 生命週期與桌間隔離。
  *
- * 測試使用不存在的牌桌位置，因此只會命中 pending lease 判斷，不需要啟動 Minecraft 世界。
+ * 測試沒有登記任何世界來源，因此只會命中 pending lease 判斷，不需要啟動 Minecraft 世界。
  */
 class TablePresentationBusyTrackerTest {
     /** 同一桌的任一 lease 尚未完成時，牌桌必須保持忙碌。 */
@@ -63,16 +62,20 @@ class TablePresentationBusyTrackerTest {
         val tracker = tracker()
         val gate = TrackerGamePresentationBusyGate(tracker)
         val tableId = Uuid.random()
-        val owned = PendingLeaseReservation(tracker.beginPending(tableId, lookup.matchOf(tableId), "round conclusion reservation"))
+        val matchId = lookup.matchOf(tableId)
+        val owned = PendingLeaseReservation(tracker.beginPending(tableId, matchId, "round conclusion reservation"))
 
         assertTrue(gate.isBusy(tableId))
-        assertFalse(gate.isBusyExcluding(tableId, owned))
-        assertTrue(gate.isBusyExcluding(tableId, PresentationReservation.NONE))
+        assertFalse(gate.isBusyFor(tableId, matchId, owned))
+        assertFalse(gate.isProgressionBusyFor(tableId, matchId, owned))
+        assertTrue(gate.isBusyFor(tableId, matchId, PresentationReservation.NONE))
+        assertTrue(gate.isProgressionBusyFor(tableId, matchId, PresentationReservation.NONE))
 
-        val other = tracker.beginPending(tableId, lookup.matchOf(tableId), "round conclusion reservation")
-        assertTrue(gate.isBusyExcluding(tableId, owned))
+        val other = tracker.beginPending(tableId, matchId, "round conclusion reservation")
+        assertTrue(gate.isBusyFor(tableId, matchId, owned))
+        assertTrue(gate.isProgressionBusyFor(tableId, matchId, owned))
         other.complete()
-        assertFalse(gate.isBusyExcluding(tableId, owned))
+        assertFalse(gate.isBusyFor(tableId, matchId, owned))
 
         owned.release()
         assertFalse(gate.isBusy(tableId))
@@ -206,7 +209,7 @@ class TablePresentationBusyTrackerTest {
      *
      * @return 僅依待完成工作判斷忙碌狀態的測試追蹤器。
      */
-    private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), lookup)
+    private fun tracker(): TablePresentationBusyTracker = TablePresentationBusyTracker(lookup, TableLocationRegistry()).apply { markSeeded() }
 
     /** 測試決定的各桌目前場次。每張桌子第一次用到時開始一場。 */
     private val lookup = FakePresentationMatchLookup()

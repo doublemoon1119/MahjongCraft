@@ -11,7 +11,8 @@ import kotlin.uuid.Uuid
 /**
  * 呼叫端為自己接下來的寫入取得的呈現預備，放在這筆寫入的協程情境中。
  *
- * 命令寫入守門核對呈現忙碌時只排除這一個預備，見 [CommandWriteGuard] 與 [GamePresentationBusyGate.isBusyExcluding]。
+ * 命令與推進對局的寫入守門核對呈現忙碌時只排除這一個預備，見 [CommandWriteGuard]、[PresentationIdleGuard] 與
+ * [GamePresentationBusyGate.isBusyFor]。
  *
  * @property gameId 預備所屬的場地。
  * @property reservation 預備。

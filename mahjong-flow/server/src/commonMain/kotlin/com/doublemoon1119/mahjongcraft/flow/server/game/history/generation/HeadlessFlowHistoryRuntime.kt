@@ -151,6 +151,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             store: AuthoritativeStateStore = AuthoritativeStateStore(
                 historyRecordingEnabled = true,
                 tilePresentationResolver = HistoryTilePresentationResolverImpl(registries.moduleRegistry, registries.componentRegistry),
+                enforcesVenueWriteProofs = true,
             ),
             stepTimer: HeadlessStepTimer? = null,
             decisionExecutor: AiDecisionExecutor,

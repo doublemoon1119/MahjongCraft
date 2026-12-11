@@ -9,13 +9,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkPresentationIdle
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import kotlin.uuid.Uuid
 
@@ -36,6 +39,7 @@ import kotlin.uuid.Uuid
  *
  * 轉移提交後的收尾：
  *
+ * - 被移除的場次在交易採用時、仍持有場地寫入中交出，見 [RemovedMatchClear]；結果在收尾的原步驟位置重放。
  * - 清除與通知逐步執行，見 [CleanupSteps]。一步失敗或呼叫端被取消都不會跳過其餘步驟，也不改變已提交的結果。
  * - 提交通知與收尾丟出的嚴重錯誤在收尾完成後才丟出，見 [deferringCommitFailures]。
  *
@@ -72,46 +76,62 @@ class ReturnToRoomUseCase(
      * @return 轉移結果。
      */
     private suspend fun returnWithin(gameId: Uuid, pendingOnly: Boolean): Outcome<Room, GameError> {
-        // 1. 驗證對局狀態、移除 Game 與新增 Room 都在同一次 store 交易內完成。
-        val outcome = authoritativeStateStore.updateVersioned { state, versions ->
-            val game = state.games[gameId]
-            checkVenueScopes(versions.versioned(state, gameId))
-            when {
-                game == null -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
-                pendingOnly && game.pendingTransition != PendingGameTransition.ReturnToRoom ->
-                    AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
-                !game.isMatchOver -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.MatchNotOver(gameId)))
-                else -> {
-                    val newRoom = GameRoomRestoration.roomFor(game)
-                    AuthoritativeStateUpdate(
-                        state = state.copy(
-                            games = state.games - gameId,
-                            rooms = state.rooms + (gameId to newRoom),
-                        ),
-                        result = Outcome.Success(newRoom),
-                        historyDraftsByVenueId = mapOf(
-                            pair = gameId to listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)),
-                        ),
-                    )
-                }
-            }
+        // 1. 驗證對局狀態、移除 Game 與新增 Room 都在同一次 store 交易內完成；採用時在持有場地寫入中清桌。
+        var clear: RemovedMatchClear? = null
+        val outcome = authoritativeStateStore.writeVenue(gameId) { proof ->
+            authoritativeStateStore.updateVersioned(held = proof) { state, versions -> transition(state, versions, gameId, pendingOnly) { clear = it } }
         }
 
         if (outcome is Outcome.Error) return outcome
         val newRoom = (outcome as Outcome.Success).value
 
         val steps = CleanupStepRunner.create(venueId = gameId, reporter = diagnostics, failurePolicy = failurePolicy)
-        // 回房的房間記下被移除的場次，見 [GameRoomRestoration.roomFor]。
-        newRoom.lastMatchId?.let { removedMatchId ->
-            GameRoomRestoration.clearPresentation(
-                venueId = newRoom.id,
-                matchId = removedMatchId,
-                presentation = presentationPublisher,
-                steps = steps,
-            )
-        }
+        clear?.replay(steps)
         steps.finish()
 
         return Outcome.Success(newRoom)
+    }
+
+    /**
+     * 回房交易的內容：驗證對局狀態，移除 Game、新增 Room，採用時清桌。
+     *
+     * @param state 交易內的狀態。
+     * @param versions 交易前的場地版本。
+     * @param gameId 欲轉回房間的對局。
+     * @param pendingOnly 只轉移排定回房的對局。
+     * @param onClear 收到採用時要執行的清桌。
+     * @return 交易結果。
+     */
+    private suspend fun transition(
+        state: AuthoritativeStateSnapshot,
+        versions: TransactionVersions,
+        gameId: Uuid,
+        pendingOnly: Boolean,
+        onClear: (RemovedMatchClear) -> Unit,
+    ): AuthoritativeStateUpdate<Outcome<Room, GameError>> {
+        val game = state.games[gameId]
+        checkVenueScopes(versions.versioned(state, gameId))
+        checkPresentationIdle(gameId, game)
+        return when {
+            game == null -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
+            pendingOnly && game.pendingTransition != PendingGameTransition.ReturnToRoom ->
+                AuthoritativeStateUpdate(state, Outcome.Error(GameError.GameNotFound(gameId)))
+            !game.isMatchOver -> AuthoritativeStateUpdate(state, Outcome.Error(GameError.MatchNotOver(gameId)))
+            else -> {
+                val newRoom = GameRoomRestoration.roomFor(game)
+                val clear = RemovedMatchClear(presentationPublisher, gameId, game.matchId).also(onClear)
+                AuthoritativeStateUpdate(
+                    state = state.copy(
+                        games = state.games - gameId,
+                        rooms = state.rooms + (gameId to newRoom),
+                    ),
+                    result = Outcome.Success(newRoom),
+                    historyDraftsByVenueId = mapOf(
+                        pair = gameId to listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)),
+                    ),
+                    afterReleased = clear.afterReleased(),
+                )
+            }
+        }
     }
 }

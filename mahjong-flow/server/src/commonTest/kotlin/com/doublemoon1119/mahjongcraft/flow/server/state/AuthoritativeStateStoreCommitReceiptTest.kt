@@ -172,7 +172,10 @@ class AuthoritativeStateStoreCommitReceiptTest {
         val store = AuthoritativeStateStore(failureReporter = reporter)
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
         val calls = mutableListOf<CommitCallback>()
-        store.setDirtyListener { calls += CommitCallback.DIRTY_LISTENER }
+        store.installRecordingSaveTarget().onPrepare = {
+            calls += CommitCallback.SAVE_HAND_OFF
+            error("save")
+        }
         store.setCommittedFactsListener(
             listener = object : CommittedFactsListener {
                 override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
@@ -228,7 +231,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         }
 
         assertEquals(CommitCallback.entries.toList(), calls)
-        assertEquals(CommitCallback.entries.toList() - CommitCallback.DIRTY_LISTENER, reporter.callbacks)
+        assertEquals(CommitCallback.entries.toList(), reporter.callbacks)
         assertEquals(1, store.getGame(game.id)!!.inactiveRoundStreak)
         assertNull(store.oldestPendingMatchResult(game.id)!!.attachment)
     }
@@ -242,10 +245,9 @@ class AuthoritativeStateStoreCommitReceiptTest {
         val store = AuthoritativeStateStore()
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
         val sink = RecordingReceiptSink()
-        val dirtyFailure = FatalError("dirty")
+        val adoptedFailure = FatalError("adopted")
         val committedFailure = FatalError("committed")
         val releasedFailure = FatalError("released")
-        store.setDirtyListener { throw dirtyFailure }
         store.setCommittedFactsListener(
             listener = object : CommittedFactsListener {
                 override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw committedFailure
@@ -261,12 +263,13 @@ class AuthoritativeStateStoreCommitReceiptTest {
                         state = state.copy(games = state.games + (game.id to game.copy(inactiveRoundStreak = 1))),
                         result = Unit,
                         historyDraftsByVenueId = mapOf(game.id to listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom))),
+                        afterAdopted = { throw adoptedFailure },
                     )
                 }
             }
         }
 
-        assertSame(dirtyFailure, thrown)
+        assertSame(adoptedFailure, thrown)
         assertEquals(listOf<Throwable>(committedFailure, releasedFailure), thrown.suppressedExceptions)
         assertEquals(1, sink.receipts.size)
         assertTrue(store.isDirty())
@@ -278,13 +281,18 @@ class AuthoritativeStateStoreCommitReceiptTest {
     fun `fatal callback failures wait for the deferring block`() = runTest {
         val store = AuthoritativeStateStore()
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
-        val failure = FatalError("dirty")
-        store.setDirtyListener { throw failure }
+        val failure = FatalError("adopted")
         var returned = false
 
         val thrown = assertFailsWith<FatalError> {
             deferringCommitFailures {
-                store.replaceGame(game.id) { it.copy(inactiveRoundStreak = 1) }
+                store.update { state ->
+                    AuthoritativeStateUpdate(
+                        state = state.copy(games = state.games + (game.id to game.copy(inactiveRoundStreak = 1))),
+                        result = Unit,
+                        afterAdopted = { throw failure },
+                    )
+                }
                 returned = true
             }
         }
@@ -301,17 +309,18 @@ class AuthoritativeStateStoreCommitReceiptTest {
         store.openGame(FakeTableStateFactory.create())
         store.openGame(FakeTableStateFactory.create())
         val (first, second) = store.snapshot().historyRecordingState.pendingEvents
-        store.setDirtyListener { error("dirty") }
+        val target = store.installRecordingSaveTarget()
+        target.onPrepare = { error("save") }
 
         assertEquals(1, store.acknowledgeHistoryEvents(setOf(first.matchId to first.sequence)))
-        assertEquals(listOf(CommitCallback.DIRTY_LISTENER), reporter.callbacks)
+        assertEquals(listOf(CommitCallback.SAVE_HAND_OFF), reporter.callbacks)
 
-        val failure = FatalError("dirty")
-        store.setDirtyListener { throw failure }
+        val failure = FatalError("save")
+        target.onPrepare = { throw failure }
         val thrown = assertFailsWith<FatalError> { store.acknowledgeHistoryEvents(setOf(second.matchId to second.sequence)) }
 
         assertSame(failure, thrown)
-        assertTrue(store.snapshot().historyRecordingState.pendingEvents.isEmpty())
+        assertEquals(listOf(second), store.snapshot().historyRecordingState.pendingEvents, "A fatal save preparation failure adopts nothing")
     }
 
     /** 多個場地的交易中，第一個場地的回執與事實通知失敗時，其他場地照常收到，鎖釋放的通知只有一次。 */
@@ -379,12 +388,11 @@ class AuthoritativeStateStoreCommitReceiptTest {
         }
         val store = AuthoritativeStateStore(failureReporter = reporter)
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
-        val dirtyFailure = FatalError("dirty")
+        val committedFailure = FatalError("committed")
         var released = false
-        store.setDirtyListener { throw dirtyFailure }
         store.setCommittedFactsListener(
             listener = object : CommittedFactsListener {
-                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = Unit
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw committedFailure
 
                 override fun onReleased(sequence: Long) {
                     released = true
@@ -404,7 +412,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         }
 
         assertSame(reporterFailure, thrown)
-        assertEquals(listOf<Throwable>(dirtyFailure), thrown.suppressedExceptions)
+        assertEquals(listOf<Throwable>(committedFailure), thrown.suppressedExceptions)
         assertTrue(released)
     }
 
@@ -416,15 +424,15 @@ class AuthoritativeStateStoreCommitReceiptTest {
         val store = AuthoritativeStateStore()
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
         val sink = RecordingReceiptSink()
-        val dirtyFailure = FatalError("dirty")
+        val committedFailure = FatalError("committed")
         val releasedFailure = FatalError("released")
         val cause = CancellationException("caller")
         var committed = false
-        store.setDirtyListener { throw dirtyFailure }
         store.setCommittedFactsListener(
             listener = object : CommittedFactsListener {
                 override fun onCommitted(sequence: Long, facts: CommittedGameFacts) {
                     committed = true
+                    throw committedFailure
                 }
 
                 override fun onReleased(sequence: Long) = throw releasedFailure
@@ -451,7 +459,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         writer.join()
 
         assertSame(cause, thrown)
-        assertEquals(listOf<Throwable>(dirtyFailure, releasedFailure), cause.suppressedExceptions)
+        assertEquals(listOf<Throwable>(committedFailure, releasedFailure), cause.suppressedExceptions)
         assertEquals(1, sink.receipts.size)
         assertTrue(committed)
         assertEquals(1, store.getGame(game.id)!!.inactiveRoundStreak)
@@ -491,10 +499,9 @@ class AuthoritativeStateStoreCommitReceiptTest {
     fun `an outer deferral keeps the cancellation ahead of a cleanup failure`() = runTest {
         val store = AuthoritativeStateStore()
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
-        val dirtyFailure = FatalError("dirty")
+        val adoptedFailure = FatalError("adopted")
         val cleanupFailure = IllegalStateException("cleanup")
         val cause = CancellationException("caller")
-        store.setDirtyListener { throw dirtyFailure }
         lateinit var writer: Job
         var thrown: Throwable? = null
         writer = launch {
@@ -504,7 +511,10 @@ class AuthoritativeStateStoreCommitReceiptTest {
                         AuthoritativeStateUpdate(
                             state = state.copy(games = state.games + (game.id to game.copy(inactiveRoundStreak = 1))),
                             result = Unit,
-                            afterAdopted = { writer.cancel(cause) },
+                            afterAdopted = {
+                                writer.cancel(cause)
+                                throw adoptedFailure
+                            },
                         )
                     }
                     throw cleanupFailure
@@ -517,8 +527,8 @@ class AuthoritativeStateStoreCommitReceiptTest {
         writer.join()
 
         assertSame(cause, thrown)
-        val (attachedDirty, attachedCleanup) = cause.suppressedExceptions.also { assertEquals(2, it.size) }
-        assertSame(dirtyFailure, attachedDirty)
+        val (attachedAdopted, attachedCleanup) = cause.suppressedExceptions.also { assertEquals(2, it.size) }
+        assertSame(adoptedFailure, attachedAdopted)
         // 收尾的錯誤經過協程邊界，JVM 上可能換成還原堆疊後的副本，只比對型別與訊息。
         assertEquals(cleanupFailure.message, assertIs<IllegalStateException>(attachedCleanup).message)
         assertEquals(1, store.getGame(game.id)!!.inactiveRoundStreak)

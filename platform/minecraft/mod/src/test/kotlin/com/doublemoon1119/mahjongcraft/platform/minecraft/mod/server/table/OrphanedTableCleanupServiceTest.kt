@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -25,6 +26,10 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -148,7 +153,7 @@ class OrphanedTableCleanupServiceTest {
         )
     }
 
-    /** 缺失桌子移除未完成對局時，應在同一交易提交一次中途終止事實。 */
+    /** 缺失桌子移除未完成對局時，應在同一交易提交一次中途終止事實；清桌在仍持有場地時交出，同一場地排隊的寫入等到之後。 */
     @Test
     fun `test missing table emits one aborted fact for unfinished game`() = runTest {
         val fixture = Fixture(OrphanedTablePolicy.REMOVE_ALL, recordHistory = true)
@@ -165,8 +170,15 @@ class OrphanedTableCleanupServiceTest {
             },
         ) { game to Unit }
         fixture.captureCommittedFacts()
+        var writer: Job? = null
+        fixture.presentation.onRemovedMatchCleared = {
+            val queued = launch(start = CoroutineStart.UNDISPATCHED) { fixture.gameRepository.updateGame(fixture.tableId) { it to Unit } }
+            assertTrue(queued.isActive, "The clear is submitted while the cleanup still holds the venue")
+            writer = queued
+        }
 
         val result = fixture.service.cleanupMissing(fixture.entry)
+        checkNotNull(writer).join()
 
         assertEquals(OrphanedTableCleanupResult.REMOVED_GAME, result)
         assertEquals(1, fixture.committedFacts.size)
@@ -200,6 +212,30 @@ class OrphanedTableCleanupServiceTest {
         assertNull(fixture.gameRepository.getGame(fixture.tableId))
         assertEquals(listOf(matchId), fixture.presentation.getRemovedMatchClears(fixture.tableId))
     }
+
+    /** 移除對局時清桌丟出一般失敗、取消或嚴重錯誤：對局已移除，失敗原樣丟出，位置、成員與移除通知都不處理。 */
+    @Test
+    fun `test a failed table clear is thrown before the location is removed`() = runTest {
+        listOf(IllegalStateException("test clear failure"), CancellationException("test clear cancelled"), TableClearFatalError()).forEach { clearFailure ->
+            val fixture = Fixture(OrphanedTablePolicy.REMOVE_ALL, clearFailure = clearFailure)
+            val tableState = FakeTableStateFactory.create(id = fixture.tableId)
+            fixture.gameRepository.setTableState(tableState)
+            val playerId = tableState.players.first().id
+            fixture.memberships.claim(playerId, fixture.tableId)
+
+            val thrown = assertFailsWith<Throwable> { fixture.service.cleanupMissing(fixture.entry) }
+
+            assertEquals(clearFailure::class, thrown::class)
+            assertEquals(clearFailure.message, thrown.message)
+            assertNull(fixture.gameRepository.getGame(fixture.tableId))
+            assertSame(fixture.entry, fixture.locations.get(fixture.tableId))
+            assertEquals(fixture.tableId, fixture.memberships.getVenueId(playerId))
+            assertTrue(fixture.removalNotifier.begunTableIds.isEmpty())
+        }
+    }
+
+    /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
+    private class TableClearFatalError : Error("test clear fatal error")
 
     /** 清理已正常結束的對局時，不得重複產生中途終止事實。 */
     @Test
@@ -423,16 +459,18 @@ class OrphanedTableCleanupServiceTest {
      *
      * @param policy 測試使用的缺失桌子清理政策。
      * @param recordHistory 是否啟用歷史記錄資格以驗證待寫事件與終止狀態。
+     * @param clearFailure 清桌時丟出的失敗。null 時照常清桌。
      */
     private class Fixture(
         policy: OrphanedTablePolicy,
         recordHistory: Boolean = false,
+        clearFailure: Throwable? = null,
     ) {
         /** 測試桌子 UUID。 */
         val tableId: Uuid = Uuid.random()
 
         /** 共用權威狀態。 */
-        val store = AuthoritativeStateStore(historyRecordingEnabled = recordHistory)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = recordHistory, enforcesVenueWriteProofs = true)
 
         /** Room repository。 */
         val roomRepository = RoomRepositoryImpl(store)
@@ -472,7 +510,12 @@ class OrphanedTableCleanupServiceTest {
             configState = configState,
             removalNotifier = removalNotifier,
             restoreDebts = restoreDebts,
-            presentation = presentation,
+            presentation = object : GamePresentationPublisher by presentation {
+                override fun clearRemovedMatch(venueId: Uuid, matchId: Uuid) {
+                    clearFailure?.let { throw it }
+                    presentation.clearRemovedMatch(venueId, matchId)
+                }
+            },
         )
 
         /** 已提交交易的事實通知。 */

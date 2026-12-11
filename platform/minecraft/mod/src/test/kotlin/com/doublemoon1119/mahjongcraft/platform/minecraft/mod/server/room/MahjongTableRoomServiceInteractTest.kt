@@ -243,7 +243,10 @@ class MahjongTableRoomServiceInteractTest {
 
         override fun cancel() = coroutineContext.cancel()
 
-        override suspend fun shutdown(timeout: Duration) = coroutineContext.cancel()
+        override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
+            coroutineContext.cancel()
+            return true
+        }
     }
 
     private companion object {

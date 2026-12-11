@@ -36,9 +36,10 @@ class AppCoroutineScopeImpl(
         coroutineContext.cancel()
     }
 
-    override suspend fun shutdown(timeout: Duration) {
+    override suspend fun shutdown(timeout: Duration, cancellationGrace: Duration): Boolean {
         job.complete()
-        withTimeoutOrNull(timeout) { job.join() }
+        if (withTimeoutOrNull(timeout) { job.join() } != null) return true
         job.cancel()
+        return withTimeoutOrNull(cancellationGrace) { job.join() } != null
     }
 }

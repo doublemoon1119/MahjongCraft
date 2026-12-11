@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.CommitReceiptSink
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.assignGameIdentity
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -50,7 +51,7 @@ internal class FakeGameRepository :
     /** 權威寫入讓它離開的場次，比照正式 store 不得再出現。[setGame] 與 [removeGame] 不檢查也不登記。 */
     private val retiredMatchIds = mutableSetOf<Uuid>()
 
-    /** 權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]）的累計次數。[setGame] 不計入。 */
+    /** 權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]）的累計次數。[setGame] 不計入。 */
     var writeCount: Int = 0
         private set
 
@@ -74,7 +75,7 @@ internal class FakeGameRepository :
     /** 每次 [getGame] 讀到結果後執行，供測試在兩次讀取之間插入其他寫入。 */
     var afterGetGame: (suspend () -> Unit)? = null
 
-    /** 每筆權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]、[clearAll]）開始時、讀取對局之前執行，供測試在寫入之前插入其他寫入。 */
+    /** 每筆權威寫入（[updateGame]、[update]、[setTableState]、[removeTableState]）開始時、讀取對局之前執行，供測試在寫入之前插入其他寫入。 */
     var beforeWrite: (suspend () -> Unit)? = null
 
     /** 比照正式 store 回報而不往外丟的 `afterReleased` 動作失敗（包括取消），依發生順序排列。 */
@@ -156,7 +157,10 @@ internal class FakeGameRepository :
      */
     fun peekGame(gameId: Uuid): Game? = games[gameId]
 
-    override suspend fun getAllGameIds(): Set<Uuid> = games.keys.toSet()
+    /** 每次 [getAllGameIds] 列出對局之後、回傳之前執行，供測試在列出之後插入其他寫入。 */
+    var afterGetAllGameIds: (suspend () -> Unit)? = null
+
+    override suspend fun getAllGameIds(): Set<Uuid> = games.keys.toSet().also { afterGetAllGameIds?.invoke() }
 
     /**
      * 直接寫入包含流程設定的 [Game]，不計入權威寫入次數。
@@ -185,7 +189,7 @@ internal class FakeGameRepository :
         getTableStateCallCount++
         return games[gameId]?.tableState
     }
-    override suspend fun setTableState(state: TableState) {
+    override suspend fun setTableState(state: TableState, held: VenueWriteProof?) {
         writeTableState(state, aiPlayerStrategyKeys = null)
     }
 
@@ -214,6 +218,7 @@ internal class FakeGameRepository :
         scope?.checkBeforeWrite(versionedNow(state.id))
         val guard = commandWriteGuardFor(state.id)
         guard?.checkBeforeWrite(previous)
+        checkPresentationIdle(state.id, previous)
         writeCount++
         val completed = ruleStep(versionedNow(state.id)) {
             val written = previous?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig(), matchSeed = testMatchSeed(0))
@@ -225,36 +230,26 @@ internal class FakeGameRepository :
         if (next != previous) completed.onAdopted?.invoke()
         scope?.onWriteCompleted()
     }
-    override suspend fun removeTableState(gameId: Uuid) {
+    override suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof?) {
         beforeWrite?.invoke()
         checkCommandLatch()
         checkVenueScopes(versionedNow(gameId))
         val scope = expectedGameScopeFor(gameId)
         scope?.checkBeforeWrite(versionedNow(gameId))
         commandWriteGuardFor(gameId)?.checkBeforeWrite(games[gameId])
+        checkPresentationIdle(gameId, games[gameId])
         writeCount++
         put(gameId, null)
         scope?.onWriteCompleted()
     }
-    override suspend fun clearAll() {
-        beforeWrite?.invoke()
-        checkCommandLatch()
-        currentCoroutineContext()[ExpectedMatchScope]?.let { checkVenueScopes(versionedNow(it.gameId)) }
-        currentCoroutineContext()[ProgressionChain]?.let { checkVenueScopes(versionedNow(it.gameId)) }
-        val scope = currentCoroutineContext()[ExpectedGameScope]
-        scope?.checkBeforeWrite(versionedNow(scope.gameId))
-        currentCoroutineContext()[CommandWriteGuard]?.let { it.checkBeforeWrite(games[it.gameId]) }
-        writeCount++
-        games.keys.toList().forEach { put(it, null) }
-        scope?.onWriteCompleted()
-    }
-
     override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         source: RoundConclusionWriteSource,
         afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
+        held: VenueWriteProof?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         beforeWrite?.invoke()
@@ -266,12 +261,10 @@ internal class FakeGameRepository :
             isWriting = false
         }
         val next = games[gameId]
-        if (next != previous) {
-            try {
-                afterReleased(next, written.result)?.invoke()
-            } catch (failure: Exception) {
-                afterReleasedFailures += failure
-            }
+        try {
+            if (next != previous) afterReleased(next, written.result)?.invoke() else afterUnchanged(next, written.result)?.invoke()
+        } catch (failure: Exception) {
+            afterReleasedFailures += failure
         }
         scope?.onWriteCompleted()
         afterUpdateGame?.invoke()
@@ -304,6 +297,7 @@ internal class FakeGameRepository :
         scope?.checkBeforeWrite(versionedNow(gameId))
         val guard = commandWriteGuardFor(gameId)
         guard?.checkBeforeWrite(previous)
+        checkPresentationIdle(gameId, previous)
         writeCount++
         val (completed, result, registration) = ruleStep(versionedNow(gameId)) {
             val (candidate, result) = block(previous)
@@ -331,7 +325,7 @@ internal class FakeGameRepository :
         if (next != previous) completed.onAdopted?.invoke()
         val credential = registration?.credential
         if (credential != null && previous != null) currentRoundConclusionClaimScope(gameId)?.accept(credential)
-        val drafts = history(previous, next, result)
+        val drafts = if (next != previous) history(previous, next, result) else emptyList()
         historyDrafts += drafts
         if (drafts.isNotEmpty() && (previous != null || next != null)) {
             committedFacts += CommittedGameFacts(gameId, previous, next, drafts)
@@ -351,10 +345,16 @@ internal class FakeGameRepository :
     override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
+        afterReleased: (Game?, T) -> (() -> Unit)?,
+        afterUnchanged: (Game?, T) -> (() -> Unit)?,
+        held: VenueWriteProof?,
         block: suspend (TableState?) -> Pair<TableState?, T>,
-    ): ConcludingWrite<T> = updateGameConcluding(gameId = gameId, history = { previous, next, result ->
-        history(previous?.tableState, next?.tableState, result)
-    }) { current ->
+    ): ConcludingWrite<T> = updateGameConcluding(
+        gameId = gameId,
+        history = { previous, next, result -> history(previous?.tableState, next?.tableState, result) },
+        afterReleased = afterReleased,
+        afterUnchanged = afterUnchanged,
+    ) { current ->
         val (nextTableState, result) = block(current?.tableState)
         val nextGame = when {
             nextTableState == null -> null

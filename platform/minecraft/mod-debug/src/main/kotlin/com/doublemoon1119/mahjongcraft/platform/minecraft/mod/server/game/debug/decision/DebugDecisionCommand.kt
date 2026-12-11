@@ -316,9 +316,7 @@ class DebugDecisionCommand(
      * @return Brigadier 指令結果碼。
      */
     private fun timeoutRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runSuspending(context.source) { tableId, playerId ->
-        gameRepository.updateGame(tableId) { game ->
-            game?.copy(forcedAutoPlayPlayerIds = game.forcedAutoPlayPlayerIds + playerId) to Unit
-        }
+        markDecisionTimedOut(tableId = tableId, playerId = playerId, gameRepository = gameRepository)
         advanceManager.request(tableId)
         "Rule decision timeout fallback requested"
     }
@@ -754,5 +752,18 @@ class DebugDecisionCommand(
 
         /** Brigadier 失敗回傳值。 */
         const val COMMAND_FAILURE: Int = 0
+    }
+}
+
+/**
+ * 把 [playerId] 標記為強制自動操作，比照決策逾時，讓之後的推進代為提交。沒有對局時不寫入。
+ *
+ * @param tableId 牌桌識別碼。
+ * @param playerId 要標記的玩家。
+ * @param gameRepository 讀取並寫入對局。
+ */
+internal suspend fun markDecisionTimedOut(tableId: Uuid, playerId: Uuid, gameRepository: GameRepository) {
+    gameRepository.updateGame(tableId) { game ->
+        game?.copy(forcedAutoPlayPlayerIds = game.forcedAutoPlayPlayerIds + playerId) to Unit
     }
 }

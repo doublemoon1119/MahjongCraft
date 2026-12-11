@@ -38,6 +38,8 @@ import kotlin.uuid.Uuid
  * - 在 [AuthoritativeStateStore] 的單次交易內把識別碼從 Room 移到 Game，並在同一筆交易開啟規則的局前選擇視窗：
  *   新局一提交就帶著局前流程，自動推進不會在局前流程之前行動。
  * - 交易之前預備開局呈現，排入開局呈現後才釋放。
+ * - 開局呈現（入座、牌牆、骰子、發牌）在交易採用時的釋放回呼中依序排入，仍持有場地寫入；一般的排入失敗只回報，
+ *   不改變已提交的開局；不可隔離的錯誤在收尾後丟出，見 [deferringCommitFailures]。
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property moduleRegistry 麻將規則模組註冊中心，用於依房間配置解析對應的規則模組。
@@ -156,58 +158,62 @@ class StartGameUseCase(
         require(preparedStart == null || seatOrder == null) { "A prepared start already decided its seat order" }
         // 1. 驗證房間狀態、初始化桌況、移除 Room、新增 Game 並開啟局前選擇視窗都在同一次 store 交易內完成。
         val outcome = try {
-            authoritativeStateStore.update(waitForLock = !requireImmediateCommit) { state ->
-                val room = state.rooms[roomId]
-                when {
-                    room == null -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomNotFound(roomId)))
-                    expectedRoom != null && room != expectedRoom -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
-                    preparedStart != null && preparedStart.room != room -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
-                    room.hostId != operatorId -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.NotHost(operatorId)))
-                    !room.isPlayerCountValid -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomPlayerCountInvalid(roomId)))
-                    !room.canStart -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomNotReadyToStart(roomId)))
-                    !room.accepts(seatOrder) -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
-                    else -> {
-                        val prepared = preparedStart ?: initialize(room, matchSeed ?: MatchSeed.generate(), seatOrder)
-                        val organizedResult = prepared.initializationResult
-                        val organizedState = organizedResult.tableState
-                        val created = Game(
-                            tableState = organizedState,
-                            flowConfig = room.gameConfig.flowConfig,
-                            matchId = matchId,
-                            hostId = room.hostId,
-                            roomPlayerIds = room.playerIds,
-                            roomAdmission = room.admission,
-                            aiPlayerStrategyKeys = room.aiPlayerStrategyKeys,
-                            matchSeed = prepared.matchSeed,
-                        )
-                        // 規則違反契約時例外離開交易，房間保持原狀。
-                        val module = moduleRegistry.getModule(organizedState.config)
-                        val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
-                        // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時開局被規則拒絕。
-                        val publicFaceUpWallTileIds = if (organizedResult.initialPhysicalWallLayout == null) {
-                            emptySet()
-                        } else {
-                            failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening public wall tiles failed" }) {
-                                module.publicFaceUpWallTileIds(organizedState, componentRegistry).toSet()
+            authoritativeStateStore.writeVenueFor(roomId, immediate = requireImmediateCommit) { proof ->
+                authoritativeStateStore.update(waitForLock = !requireImmediateCommit, held = proof) { state ->
+                    val room = state.rooms[roomId]
+                    when {
+                        room == null -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomNotFound(roomId)))
+                        expectedRoom != null && room != expectedRoom -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
+                        preparedStart != null && preparedStart.room != room -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
+                        room.hostId != operatorId -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.NotHost(operatorId)))
+                        !room.isPlayerCountValid -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomPlayerCountInvalid(roomId)))
+                        !room.canStart -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomNotReadyToStart(roomId)))
+                        !room.accepts(seatOrder) -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
+                        else -> {
+                            val prepared = preparedStart ?: initialize(room, matchSeed ?: MatchSeed.generate(), seatOrder)
+                            val organizedResult = prepared.initializationResult
+                            val organizedState = organizedResult.tableState
+                            val created = Game(
+                                tableState = organizedState,
+                                flowConfig = room.gameConfig.flowConfig,
+                                matchId = matchId,
+                                hostId = room.hostId,
+                                roomPlayerIds = room.playerIds,
+                                roomAdmission = room.admission,
+                                aiPlayerStrategyKeys = room.aiPlayerStrategyKeys,
+                                matchSeed = prepared.matchSeed,
+                            )
+                            // 規則違反契約時例外離開交易，房間保持原狀。
+                            val module = moduleRegistry.getModule(organizedState.config)
+                            val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
+                            // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時開局被規則拒絕。
+                            val publicFaceUpWallTileIds = if (organizedResult.initialPhysicalWallLayout == null) {
+                                emptySet()
+                            } else {
+                                failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening public wall tiles failed" }) {
+                                    module.publicFaceUpWallTileIds(organizedState, componentRegistry).toSet()
+                                }
                             }
+                            val committed = CommittedStart(prepared, opened.game.openingGeneration, publicFaceUpWallTileIds)
+                            AuthoritativeStateUpdate(
+                                state = state.copy(
+                                    rooms = state.rooms - roomId,
+                                    games = state.games + (roomId to opened.game),
+                                ),
+                                result = Outcome.Success(committed),
+                                afterReleased = { _ -> { publishOpening(roomId, matchId, committed) } },
+                                historyDraftsByVenueId = mapOf(
+                                    pair = roomId to listOf(
+                                        element = HistoryEventDraft(
+                                            actorPlayerId = null,
+                                            fact = HistoryFact.MatchStarted(organizedState, room.gameConfig.flowConfig, room.aiPlayerStrategyKeys),
+                                        ),
+                                    ) + organizedState.openingDiceRolls.map { roll ->
+                                        HistoryEventDraft(roll.playerId, HistoryFact.DiceRolled(roll))
+                                    } + opened.historyDrafts,
+                                ),
+                            )
                         }
-                        AuthoritativeStateUpdate(
-                            state = state.copy(
-                                rooms = state.rooms - roomId,
-                                games = state.games + (roomId to opened.game),
-                            ),
-                            result = Outcome.Success(CommittedStart(prepared, opened.game.openingGeneration, publicFaceUpWallTileIds)),
-                            historyDraftsByVenueId = mapOf(
-                                pair = roomId to listOf(
-                                    element = HistoryEventDraft(
-                                        actorPlayerId = null,
-                                        fact = HistoryFact.MatchStarted(organizedState, room.gameConfig.flowConfig, room.aiPlayerStrategyKeys),
-                                    ),
-                                ) + organizedState.openingDiceRolls.map { roll ->
-                                    HistoryEventDraft(roll.playerId, HistoryFact.DiceRolled(roll))
-                                } + opened.historyDrafts,
-                            ),
-                        )
                     }
                 }
             }
@@ -218,11 +224,23 @@ class StartGameUseCase(
         }
 
         if (outcome is Outcome.Error) return outcome
-        val (startOutcome, openingGeneration, publicFaceUpWallTileIds) = (outcome as Outcome.Success).value
+        return Outcome.Success(roomId)
+    }
+
+    /**
+     * 依序排入開局呈現：入座、牌牆、骰子、發牌。在開局交易採用時的釋放回呼中執行，仍持有場地寫入，
+     * 同場地之後的寫入排在整個開局呈現之後。
+     *
+     * @param roomId 開局的場地。
+     * @param matchId 這一場的場次。
+     * @param committed 交易內決定的開局資料。
+     */
+    private fun publishOpening(roomId: Uuid, matchId: Uuid, committed: CommittedStart) {
+        val (startOutcome, openingGeneration, publicFaceUpWallTileIds) = committed
         val initializationResult = startOutcome.initializationResult
         val tableState = initializationResult.tableState
 
-        // 2. 觸發平台呈現層：先讓玩家入座，再建牌牆、擲骰、發牌。牌牆先建、骰子後擲——真實麻將
+        // 先讓玩家入座，再建牌牆、擲骰、發牌。牌牆先建、骰子後擲——真實麻將
         // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序，這裡不能對調。
         // 規則不砌實體牌牆時牌牆為 null，仍發布牌牆步驟，讓平台在入座之後清除既有的牌張呈現。
         presentationPublisher.publishGameStarted(roomId, matchId, openingGeneration, tableState.roundSerial, tableState.players.map { it.id })
@@ -259,8 +277,6 @@ class StartGameUseCase(
             dealBatchSizes = tableState.config.dealBatchSizes(),
             openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
         )
-
-        return Outcome.Success(roomId)
     }
 
     /**

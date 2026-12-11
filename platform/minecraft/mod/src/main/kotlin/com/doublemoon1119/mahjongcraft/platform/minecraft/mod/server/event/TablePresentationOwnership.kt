@@ -9,8 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationEntryContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
 import kotlinx.coroutines.Job
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.uuid.Uuid
 
 /**
@@ -343,11 +345,15 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      * @param block 要在伺服器執行緒執行的工作，收到項目的佇列環境與擷取的內容，寫入自己經效果區段。
      */
     fun <T> launchForVenue(venueId: Uuid, operation: String, capture: () -> T, block: (PresentationEntryContext<W>, T) -> Unit) {
-        val accepted = queue.submit(operation) {
+        val batch = PresentationBatch.current()
+        val submission = queue.submitDetailed(operation) {
             val captured = capture()
-            PresentationAdmission(body = { context -> block(context, captured) })
+            PresentationAdmission<W>(body = { context -> block(context, captured) }).trackedBy(batch)
         }
-        if (!accepted) logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
+        if (submission != PresentationSubmission.ACCEPTED) {
+            if (submission == PresentationSubmission.CLOSED) batch?.noteClosed()
+            logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
+        }
     }
 
     /**
@@ -371,10 +377,11 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         blocksTable: Boolean,
         prepare: () -> OpeningAdmission<W>?,
     ): Boolean {
-        val accepted = queue.submit(operation) { preparation ->
+        val batch = PresentationBatch.current()
+        val submission = queue.submitDetailed(operation) { preparation ->
             val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
             lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
-            val opening = prepare() ?: return@submit null
+            val opening = prepare() ?: return@submitDetailed null
             PresentationAdmission(
                 body = { context -> opening.body(context) { holds.await(venueId, matchId, operation) } },
                 settlement = opening.settlement + listOfNotNull(
@@ -382,8 +389,10 @@ class TablePresentationOwnership<W : PresentationServerThread>(
                 ),
                 publish = opening.publish,
                 onClaim = opening.onClaim,
-            )
+            ).trackedBy(batch)
         }
+        if (submission == PresentationSubmission.CLOSED) batch?.noteClosed()
+        val accepted = submission == PresentationSubmission.ACCEPTED
         if (!accepted) logger.debug("The presentation queue refused opening work for venue {} (operation: {})", venueId, operation)
         return accepted
     }
@@ -429,8 +438,9 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         block: suspend (OwnedPresentationWork<W>, T) -> Unit,
     ): Job {
         val settled = Job()
-        val accepted = try {
-            queue.submit(operation) { preparation ->
+        val batch = PresentationBatch.current()
+        val submission = try {
+            queue.submitDetailed(operation) { preparation ->
                 val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
                 lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
                 val captured = capture()
@@ -458,13 +468,14 @@ class TablePresentationOwnership<W : PresentationServerThread>(
                         },
                         PresentationSettlementAction("complete $operation", worldAffine = false) { settled.complete() },
                     ),
-                )
+                ).trackedBy(batch)
             }
         } catch (fatal: Throwable) {
             settled.complete()
             throw fatal
         }
-        if (!accepted) {
+        if (submission == PresentationSubmission.CLOSED) batch?.noteClosed()
+        if (submission != PresentationSubmission.ACCEPTED) {
             logger.debug("The presentation queue refused work for venue {} (operation: {})", venueId, operation)
             try {
                 settlementListeners.notifySettled(venueId, matchId, operation, failure = null)
@@ -476,5 +487,30 @@ class TablePresentationOwnership<W : PresentationServerThread>(
             }
         }
         return settled
+    }
+
+    /**
+     * 提交時有進行中的 [PresentationBatch] 時，讓項目被接受時登記為它的成員：在提交回呼的最後登記，本體記錄開始與例外，
+     * 最後一個結算動作回報。沒有批次時原樣回傳。
+     *
+     * @receiver 項目原本的內容。
+     * @param batch 提交時進行中的批次。
+     * @return 追蹤後的內容。
+     */
+    private fun PresentationAdmission<W>.trackedBy(batch: PresentationBatch?): PresentationAdmission<W> {
+        batch ?: return this
+        val original = this
+        val member = AtomicReference<PresentationBatch.Member?>()
+        return PresentationAdmission(
+            body = { context -> checkNotNull(member.get()) { "Batch member is not registered" }.run { original.body(context) } },
+            settlement = original.settlement + PresentationSettlementAction("report to the presentation batch", worldAffine = false) {
+                member.get()?.settle()
+            },
+            publish = {
+                original.publish()
+                member.set(batch.register())
+            },
+            onClaim = original.onClaim,
+        )
     }
 }

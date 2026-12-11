@@ -3,28 +3,25 @@ package com.doublemoon1119.mahjongcraft.flow.server.lifecycle
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 
 /**
- * 清除一個伺服器工作階段的所有權威狀態與衍生索引。
+ * 清除一個伺服器工作階段在權威狀態之外的衍生狀態：決策計時器、離線暫停紀錄與玩家場地歸屬。
  *
- * @property authoritativeStateStore 權威狀態儲存。
+ * 權威狀態本身不在這裡清除，由權威儲存的退休結束；呼叫端在退休之後才清除這些衍生狀態。
+ *
  * @property membershipRepository 玩家場地歸屬倉庫。
  * @property decisionTimerManager 對局決策計時器管理器。
  * @property offlineMatchPause 全員離線暫停的計時紀錄。
  */
 class ServerSessionStateCleaner(
-    private val authoritativeStateStore: AuthoritativeStateStore,
     private val membershipRepository: PlayerMembershipRepository,
     private val decisionTimerManager: GameDecisionTimerManager,
     private val offlineMatchPause: OfflineMatchPause,
 ) {
-    /** 清除 session 狀態。持久化完成後應先 flush，再呼叫本方法釋放記憶體且不標記 dirty。 */
+    /** 清除衍生狀態，不寫回存檔。 */
     suspend fun clear() {
         decisionTimerManager.clearAll()
         offlineMatchPause.clear()
-        authoritativeStateStore.load(AuthoritativeStateSnapshot())
         membershipRepository.clearAll()
     }
 }

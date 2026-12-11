@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -54,20 +55,16 @@ class DebugRoundCommand(
      * 直接把本場數設成指定值，並重新發布受它影響的呈現。
      *
      * 本場數決定莊家桌角的積棒支數，局況顯示也帶本場數，因此桌上物件與局況顯示一起重新發布，與正式換局
-     * 路徑（`AdvanceRoundUseCase`）發布的內容相同。
+     * 路徑（`AdvanceRoundUseCase`）發布的內容相同。呈現在同一次寫入、仍持有場地時排入；本場數沒有改變時也重新發布。
      *
      * @param source 指令發起來源。
      * @param comboCount 指令參數已驗證的本場數。
      * @return 指令執行狀態碼。
      */
     private fun setComboCount(source: CommandSourceStack, comboCount: Int): Int = playerTableScope.runSuspending(source) { tableId, _ ->
-        val updated = gameRepository.updateGame(tableId) { game ->
-            val current = game ?: return@updateGame null to null
-            val next = current.copy(tableState = current.tableState.copy(comboCount = comboCount))
-            next to next
-        } ?: return@runSuspending "Game not found"
-        publishStickPresentation(tableId, updated.matchId, updated.openingGeneration, updated.tableState)
-        "Set the combo count to $comboCount"
+        setComboCount(tableId = tableId, comboCount = comboCount, gameRepository = gameRepository) { written ->
+            publishStickPresentation(tableId, written.matchId, written.openingGeneration, written.tableState)
+        }
     }
 
     /**
@@ -150,6 +147,30 @@ internal suspend fun endRoundForNextRound(
         else -> game.copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw) to
             "The round ends as an exhaustive draw; the next round follows the settlement"
     }
+}
+
+/**
+ * 把 [tableId] 的本場數設成 [comboCount]，並在同一次寫入、仍持有場地時排入受它影響的呈現。本場數沒有改變時也排入。
+ *
+ * @param tableId 牌桌識別碼。
+ * @param comboCount 新的本場數。
+ * @param gameRepository 讀取並寫入對局。
+ * @param publish 以寫入後的對局排入呈現，在寫入的釋放回呼中同步執行。
+ * @return 回覆給指令發起者的訊息。
+ */
+internal suspend fun setComboCount(
+    tableId: Uuid,
+    comboCount: Int,
+    gameRepository: GameRepository,
+    publish: (Game) -> Unit,
+): String {
+    val present = { game: Game?, _: Game? -> game?.let { written -> { publish(written) } } }
+    val written = gameRepository.updateGameConcluding(gameId = tableId, afterReleased = present, afterUnchanged = present) { game ->
+        val current = game ?: return@updateGameConcluding null to null
+        val next = current.copy(tableState = current.tableState.copy(comboCount = comboCount))
+        next to next
+    }.result
+    return if (written == null) "Game not found" else "Set the combo count to $comboCount"
 }
 
 /**

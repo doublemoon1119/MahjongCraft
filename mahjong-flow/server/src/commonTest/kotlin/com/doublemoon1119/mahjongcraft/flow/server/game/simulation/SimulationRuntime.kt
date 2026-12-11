@@ -328,7 +328,7 @@ internal class SimulationRuntime(
             failurePolicy = ExtensionFailurePolicy.Default,
         ),
         returnToRoomUseCase = ReturnToRoomUseCase(
-            authoritativeStateStore = AuthoritativeStateStore(),
+            authoritativeStateStore = AuthoritativeStateStore(enforcesVenueWriteProofs = true),
             presentationPublisher = presentationPublisher,
             diagnostics = GameFailureDiagnosticsReporter.NONE,
             failurePolicy = ExtensionFailurePolicy.Default,

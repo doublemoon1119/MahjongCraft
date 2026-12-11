@@ -21,8 +21,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.PreparedAuthoritativeSave
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
@@ -35,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -69,8 +70,9 @@ class MahjongAutoDrawServiceTest {
     private class Fixtures(
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         playerPresence: PlayerPresence? = null,
-    ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence) {
-        val busyTracker = TablePresentationBusyTracker(ServerHolder(), TableLocationRegistry(), StorePresentationMatchLookup(store))
+        startsInitializing: Boolean = false,
+    ) : GameFlowTestServices(resolverRegistry = resolverRegistry, playerPresence = playerPresence, startsInitializing = startsInitializing) {
+        val busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() }
 
         val autoDrawService = MahjongAutoDrawService(gameFlowCoordinator = coordinator, busyTracker = busyTracker)
 
@@ -290,11 +292,12 @@ class MahjongAutoDrawServiceTest {
             emptySet<RuleDecisionTiming>() to listOf("ResolveExhaustedWall", "SettleExhaustiveDraw", "BeginRoundEndDecision", "AdvanceRound"),
         )
         expectedLabels.forEach { (timings, labels) ->
-            fun fixtures() = Fixtures(
+            fun fixtures(startsInitializing: Boolean = false) = Fixtures(
                 resolverRegistry = RuleDecisionResolverRegistry().apply {
                     register(ConfirmationResolver(timings))
                     freeze()
                 },
+                startsInitializing = startsInitializing,
             )
             val reference = fixtures()
             val gameId = reference.createExhaustedGame()
@@ -309,9 +312,9 @@ class MahjongAutoDrawServiceTest {
                 pending?.let { (label, encoded) -> saves += SavePoint(label, encoded, facts.size) }
                 pending = null
             }
-            reference.store.setDirtyListener { snapshot ->
+            fun record(snapshot: AuthoritativeStateSnapshot) {
                 flush()
-                val game = snapshot.games[gameId] ?: return@setDirtyListener
+                val game = snapshot.games[gameId] ?: return
                 val transition = game.pendingTransition
                 if (transition is PendingGameTransition.ResolveExhaustedWall ||
                     transition is PendingGameTransition.SettleExhaustiveDraw ||
@@ -326,6 +329,14 @@ class MahjongAutoDrawServiceTest {
                     assertTrue(game.tableState.players.first { it.id == dealerId }.actionHistory.last() is GameAction.ExhaustiveDraw, "The tenpai dealer should record the draw")
                 }
             }
+            // 已記下的起點不再交出一次。
+            reference.store.markClean()
+            reference.store.installSaveTarget { snapshot ->
+                PreparedAuthoritativeSave {
+                    record(snapshot)
+                    AuthoritativeSavePublication.PUBLISHED
+                }
+            }
             reference.finishRoundEnd(this, gameId, roundSerial)
             flush()
             val nextRound = reference.gameRepo.getGame(gameId)!!
@@ -336,9 +347,10 @@ class MahjongAutoDrawServiceTest {
             assertEquals(1, facts.count { it.endsWith(ROUND_STARTED_FACT) }, "The next round should start once")
 
             saves.forEach { save ->
-                val restored = fixtures()
+                val restored = fixtures(startsInitializing = true)
                 val decoded = codec.decode(save.encoded)
                 restored.store.load(AuthoritativeStateSnapshot(decoded.rooms, decoded.games, decoded.historyRecordingState))
+                restored.store.openVenueWrites()
                 val restoredFacts = restored.captureCommittedFacts()
 
                 restored.finishRoundEnd(this, gameId, roundSerial)

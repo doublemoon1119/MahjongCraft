@@ -126,6 +126,26 @@ class TableTileArrangementTest {
         assertTrue(sortMotions.any { it.kind == TileMotionKind.ARC }, "Sorting carries the unsorted tiles over the hand.")
     }
 
+    /** 一位玩家整理手牌時，只有他還沒理過的牌收進手牌；其他玩家補進的牌仍留在各自立牌的最右邊。 */
+    @Test
+    fun `sorting one hand keeps the other players' replacement tiles waiting`() {
+        val east = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it + 1)) }))
+        val south = FakeMahjongPlayerFactory.create(Wind.SOUTH, hand = Hand(tiles = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }))
+        val before = FakeTableStateFactory.create(players = listOf(east, south), turnPhase = TurnPhase.AwaitingAction)
+        val eastReplacement = FakeIdentifiedTileFactory.create(Tile.Honor.North)
+        val southReplacement = FakeIdentifiedTileFactory.create(Tile.Honor.West)
+        val replaced = before.copy(
+            players = before.players.map { player ->
+                val replacement = if (player.id == east.id) eastReplacement else southReplacement
+                player.copy(hand = Hand(tiles = player.hand.tiles + replacement))
+            },
+        )
+        val previous = TableTileArrangement.arrange(input(before)) + listOf(eastReplacement, southReplacement).associate { tile -> tile.id to inWall(tile.id) }
+        val waiting = TableTileArrangement.arrange(input(replaced).copy(unsortedTileIds = UnsortedHandTiles.after(previous, replaced, sortedPlayerIds = emptySet())))
+
+        assertEquals(listOf(southReplacement.id), UnsortedHandTiles.after(waiting, replaced, sortedPlayerIds = setOf(east.id)))
+    }
+
     /** 玩家打出牌時正在整理手牌：摸牌位的牌直接理進去，不會留在最右邊。 */
     @Test
     fun `discarding sorts the drawn tile straight into the hand`() {

@@ -127,7 +127,7 @@ class RoundTransitionFlowTest {
         suspend fun settleExhaustiveDraw(): Outcome<DeclaredExhaustiveDraw, GameError> {
             val scheduled = checkNotNull(gameRepo.peekGame(gameId)).copy(pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
             gameRepo.setGame(scheduled)
-            return exhaustiveDrawUseCase(scheduled)
+            return exhaustiveDrawUseCase(scheduled, gameRepo.loadGeneration())
         }
 
         /**

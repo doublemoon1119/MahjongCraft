@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersionedOrNull
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.abortIfCurrent
+import kotlin.uuid.Uuid
 
 /**
  * 中止因所有真人都離線而暫停太久的對局。
@@ -23,22 +24,32 @@ class OfflinePauseExpiryService(
     private val settings: MatchAbsenceSettings,
     private val abortHandler: GameAbortHandler,
 ) {
-    /** 中止所有暫停超過時限的對局。 */
+    /** 中止所有暫停超過時限的對局，逐場以 [abortExpired] 處理。 */
     suspend fun abortExpired() {
+        if (!settings.offlinePauseLimit.isPositive()) return
+        gameRepository.getAllGameIds().forEach { gameId -> abortExpired(gameId) }
+    }
+
+    /**
+     * 暫停超過時限時中止 [gameId] 的對局。
+     *
+     * @param gameId 場地。
+     * @return 對局已超過時限時為 true，不論中止是否因版本不符而沒有生效；呼叫端這一輪不再處理這個場地。
+     */
+    suspend fun abortExpired(gameId: Uuid): Boolean {
         val limit = settings.offlinePauseLimit
-        if (!limit.isPositive()) return
-        gameRepository.getAllGameIds().forEach { gameId ->
-            // 倉庫沒有提供版本讀取時（例如自訂的倉庫），退回以讀到的對局值比對中止。
-            val read = gameRepository.getGameVersionedOrNull(gameId)
-            val game = (if (read != null) read.game else gameRepository.getGame(gameId)) ?: return@forEach
-            if (game.isMatchOver || game.offlinePauseElapsed < limit) return@forEach
-            val reasonId = GameAbortReasonIds.PLAYERS_OFFLINE
-            val diagnostic = "Every human player was offline for ${game.offlinePauseElapsed}; the limit is $limit"
-            if (read != null) {
-                abortHandler.abortIfCurrent(basis = read, reasonId = reasonId, diagnostic = diagnostic)
-            } else {
-                abortHandler.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)
-            }
+        if (!limit.isPositive()) return false
+        // 倉庫沒有提供版本讀取時（例如自訂的倉庫），退回以讀到的對局值比對中止。
+        val read = gameRepository.getGameVersionedOrNull(gameId)
+        val game = (if (read != null) read.game else gameRepository.getGame(gameId)) ?: return false
+        if (game.isMatchOver || game.offlinePauseElapsed < limit) return false
+        val reasonId = GameAbortReasonIds.PLAYERS_OFFLINE
+        val diagnostic = "Every human player was offline for ${game.offlinePauseElapsed}; the limit is $limit"
+        if (read != null) {
+            abortHandler.abortIfCurrent(basis = read, reasonId = reasonId, diagnostic = diagnostic)
+        } else {
+            abortHandler.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)
         }
+        return true
     }
 }
