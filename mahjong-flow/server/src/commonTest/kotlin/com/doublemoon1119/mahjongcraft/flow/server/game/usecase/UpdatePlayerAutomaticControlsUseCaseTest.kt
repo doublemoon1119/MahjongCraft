@@ -3,10 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
@@ -90,6 +92,27 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val saved = fixtures.gameRepository.getGame(game.id)
         assertEquals(5L, saved?.automaticControlRevision)
         assertEquals(enabledIds, saved?.enabledAutomaticControlIdsByPlayerId?.get(playerId))
+    }
+
+    /** 權威儲存要求寫入證明時，合法變更經場地寫入提交並保存。 */
+    @Test
+    fun `an accepted change commits under enforced venue write proofs`() = runTest {
+        val repository = componentValidatedGameRepository(AuthoritativeStateStore(enforcesVenueWriteProofs = true))
+        val source = Fixtures()
+        val (game, playerId) = source.createGame()
+        repository.updateGame(game.id) { game to Unit }
+        val enabledIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN)
+
+        val result = UpdatePlayerAutomaticControlsUseCase(repository, source.moduleRegistry)(
+            gameId = game.id,
+            playerId = playerId,
+            expectedMatchId = game.matchId,
+            expectedRevision = 0L,
+            enabledControlIds = enabledIds,
+        )
+
+        assertTrue(assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(result).changed)
+        assertEquals(enabledIds, repository.getGame(game.id)?.enabledAutomaticControlIdsByPlayerId?.get(playerId))
     }
 
     /** revision 已用完時這次更新失敗，不繞回也不改動已保存的對局。 */

@@ -50,7 +50,7 @@ class HistoryGenerationControllerTest {
     /** 設定停用時不建立隔離 runtime，也不啟動生成工作。 */
     @Test
     fun `disabled policy rejects before runtime creation`() = runBlocking {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = false, includeAiMatches = true)))
         val writer = writer(store, config)
         val path = createTempDirectory("history-controller-").resolve("history.sqlite")
@@ -79,7 +79,7 @@ class HistoryGenerationControllerTest {
     /** 第二次開始要求回報 busy，取消只在第一場完成後停止批次。 */
     @Test
     fun `busy and cancel stop after current real match`() = runBlocking {
-        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true, enforcesVenueWriteProofs = true)
         val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = true, includeAiMatches = true)))
         val writer = writer(store, config)
         val path = createTempDirectory("history-controller-busy-").resolve("history.sqlite")
@@ -136,7 +136,7 @@ class HistoryGenerationControllerTest {
      */
     @Test
     fun `waiting for the previous session's batch does not hold the start lock`() = runBlocking {
-        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true, enforcesVenueWriteProofs = true)
         val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = true, includeAiMatches = true)))
         val writer = writer(store, config)
         val firstPath = createTempDirectory("history-controller-stale-").resolve("history.sqlite")

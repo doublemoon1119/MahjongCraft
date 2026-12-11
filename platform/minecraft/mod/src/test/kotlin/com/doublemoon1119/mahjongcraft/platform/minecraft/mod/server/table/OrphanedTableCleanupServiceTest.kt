@@ -27,6 +27,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfi
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -150,7 +153,7 @@ class OrphanedTableCleanupServiceTest {
         )
     }
 
-    /** 缺失桌子移除未完成對局時，應在同一交易提交一次中途終止事實。 */
+    /** 缺失桌子移除未完成對局時，應在同一交易提交一次中途終止事實；清桌在仍持有場地時交出，同一場地排隊的寫入等到之後。 */
     @Test
     fun `test missing table emits one aborted fact for unfinished game`() = runTest {
         val fixture = Fixture(OrphanedTablePolicy.REMOVE_ALL, recordHistory = true)
@@ -167,8 +170,15 @@ class OrphanedTableCleanupServiceTest {
             },
         ) { game to Unit }
         fixture.captureCommittedFacts()
+        var writer: Job? = null
+        fixture.presentation.onRemovedMatchCleared = {
+            val queued = launch(start = CoroutineStart.UNDISPATCHED) { fixture.gameRepository.updateGame(fixture.tableId) { it to Unit } }
+            assertTrue(queued.isActive, "The clear is submitted while the cleanup still holds the venue")
+            writer = queued
+        }
 
         val result = fixture.service.cleanupMissing(fixture.entry)
+        checkNotNull(writer).join()
 
         assertEquals(OrphanedTableCleanupResult.REMOVED_GAME, result)
         assertEquals(1, fixture.committedFacts.size)

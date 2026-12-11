@@ -90,7 +90,11 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     override fun clearRemovedMatch(venueId: Uuid, matchId: Uuid) {
         removedMatchClears += venueId to matchId
+        onRemovedMatchCleared(venueId)
     }
+
+    /** 每次清除被移除的場次記下之後收到場地，供測試在清除當下檢查狀態。 */
+    var onRemovedMatchCleared: (venueId: Uuid) -> Unit = {}
 
     /**
      * 取得場地收到的清除被移除場次的場次，依呼叫順序。

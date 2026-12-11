@@ -169,6 +169,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val store = AuthoritativeStateStore(
             historyRecordingEnabled = historyRecordingEnabled,
             maxPendingHistoryEvents = 20_000,
+            enforcesVenueWriteProofs = true,
             tilePresentationResolver = bundledCoreExtensionRegistries().let { HistoryTilePresentationResolverImpl(it.moduleRegistry, it.componentRegistry) },
         )
         val commits = mutableListOf<AuthoritativeStateSnapshot>()

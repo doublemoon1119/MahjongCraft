@@ -238,7 +238,7 @@ class DebugGameScenarioLoaderTest {
         val tableId: Uuid = context.currentGame.id
 
         /** 權威儲存。 */
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true)
 
         /** 權威對局存取。 */
         val gameRepository: GameRepository = componentValidatedGameRepository(store)
@@ -269,7 +269,8 @@ class DebugGameScenarioLoaderTest {
         init {
             val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
             runBlocking {
-                store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to context.currentGame)))
+                store.initializeVenueWrites { store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to context.currentGame))) }
+                store.openVenueWrites()
                 PlayerMembershipRepositoryImpl().also { it.claim(invokerId, tableId) }
             }.let { membership ->
                 val clock = object : MonotonicClock {

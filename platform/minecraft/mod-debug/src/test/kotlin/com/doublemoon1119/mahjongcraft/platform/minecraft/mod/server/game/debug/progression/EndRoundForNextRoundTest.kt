@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -39,7 +38,7 @@ class EndRoundForNextRoundTest {
     /** 進行中的一局登記待流局結算，其餘狀態不變。 */
     @Test
     fun `a running round is scheduled for an exhaustive draw settlement`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val repository = componentValidatedGameRepository(store)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
@@ -87,15 +86,16 @@ class EndRoundForNextRoundTest {
             },
         )
         blocked.forEach { (message, block) ->
-            val store = AuthoritativeStateStore()
+            val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true)
             val repository = componentValidatedGameRepository(store)
             val tableState = FakeTableStateFactory.create()
-            repository.setTableState(tableState)
-            // 直接寫入權威狀態：這些是指令要擋下的狀態，不經本局收尾的登記。
-            store.update { state ->
-                val current = requireNotNull(state.games[tableState.id])
-                AuthoritativeStateUpdate(state.copy(games = state.games + (tableState.id to block(current))), Unit)
+            // 以載入放進權威狀態：這些是指令要擋下的狀態，不經本局收尾的登記。
+            store.initializeVenueWrites {
+                repository.setTableState(tableState)
+                val current = requireNotNull(store.getGame(tableState.id))
+                store.load(AuthoritativeStateSnapshot(games = mapOf(tableState.id to block(current))))
             }
+            store.openVenueWrites()
             val before = assertNotNull(store.getGame(tableState.id))
 
             val reply = endRoundForNextRound(tableId = tableState.id, gameRepository = repository, canEndAsExhaustiveDraw = { true })
@@ -114,7 +114,7 @@ class EndRoundForNextRoundTest {
             RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()) to "The round ends as an exhaustive draw; the next round follows the settlement",
         )
         modules.forEach { (module, expectedReply) ->
-            val store = AuthoritativeStateStore()
+            val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true)
             val initialized = GameInitializer.initialize(
                 id = Uuid.random(),
                 playerIds = List(4) { Uuid.random() },
@@ -122,7 +122,8 @@ class EndRoundForNextRoundTest {
                 randomness = testRoundRandomness(),
             )
             val game = Game(tableState = initialized.tableState, flowConfig = GameFlowConfig())
-            store.load(AuthoritativeStateSnapshot(games = mapOf(game.id to game)))
+            store.initializeVenueWrites { store.load(AuthoritativeStateSnapshot(games = mapOf(game.id to game))) }
+            store.openVenueWrites()
             assertTrue(game.tableState.tileWall.remainingCount > 0)
 
             val reply = endRoundForNextRound(
@@ -144,7 +145,7 @@ class EndRoundForNextRoundTest {
     /** 沒有進行中的對局時不建立任何對局。 */
     @Test
     fun `a missing game is reported`() = runTest {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val tableId = FakeTableStateFactory.create().id
 
         val reply = endRoundForNextRound(tableId = tableId, gameRepository = componentValidatedGameRepository(store), canEndAsExhaustiveDraw = { true })

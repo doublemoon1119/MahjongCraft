@@ -559,7 +559,10 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val built = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
         val current = built.game.copy(openingGeneration = 1L, decisionRevision = 4L)
-        val store = AuthoritativeStateStore().apply { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true).apply {
+            initializeVenueWrites { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
+            openVenueWrites()
+        }
         val identical = object : DebugGameScenario {
             override val id: String = "test:identical"
 
@@ -586,7 +589,10 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val built = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
         val current = built.game.copy(openingGeneration = 1L, decisionRevision = 4L, aiPlayerStrategyKeys = emptyMap())
-        val store = AuthoritativeStateStore().apply { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true).apply {
+            initializeVenueWrites { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
+            openVenueWrites()
+        }
         val repository = componentValidatedGameRepository(store)
         val clock = object : MonotonicClock {
             var now = Duration.ZERO

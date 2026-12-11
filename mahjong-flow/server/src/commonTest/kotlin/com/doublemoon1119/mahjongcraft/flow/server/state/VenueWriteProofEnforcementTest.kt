@@ -108,6 +108,10 @@ class VenueWriteProofEnforcementTest {
         assertEquals(1, store.getGame(table.id)?.automaticControlRevision)
         games.update(table.id) { state -> state?.copy(roundSerial = state.roundSerial + 1) to Unit }
         assertEquals(table.roundSerial + 1, games.getTableState(table.id)?.roundSerial)
+        val replaced = table.copy(roundSerial = table.roundSerial + 5)
+        games.setTableState(replaced)
+        assertEquals(replaced, games.getTableState(table.id))
+        assertEquals(1, store.getGame(table.id)?.automaticControlRevision)
         games.removeTableState(table.id)
         assertNull(store.getGame(table.id))
         rooms.setRoom(room)

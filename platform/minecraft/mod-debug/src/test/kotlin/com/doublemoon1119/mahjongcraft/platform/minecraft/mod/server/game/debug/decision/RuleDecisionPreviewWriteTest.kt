@@ -35,6 +35,19 @@ class RuleDecisionPreviewWriteTest {
         assertNull(assertNotNull(store.getGame(game.id)).pendingRuleDecision)
     }
 
+    /** 逾時標記把玩家加入強制自動操作並寫入權威狀態；沒有對局時不寫入。 */
+    @Test
+    fun `a timeout mark adds the player to forced auto play`() = runTest {
+        val (store, repository, game) = setUp { it }
+        val playerId = game.tableState.players.first().id
+
+        markDecisionTimedOut(tableId = game.id, playerId = playerId, gameRepository = repository)
+        markDecisionTimedOut(tableId = Uuid.random(), playerId = playerId, gameRepository = repository)
+
+        assertEquals(setOf(playerId), assertNotNull(store.getGame(game.id)).forcedAutoPlayPlayerIds)
+        assertEquals(setOf(game.id), store.snapshot().games.keys)
+    }
+
     /** 已有正式選擇開著，或已掛著待完成流程時不開啟預覽，對局維持原物件。 */
     @Test
     fun `a preview neither replaces a formal decision nor joins a pending transition`() = runTest {
@@ -78,7 +91,7 @@ class RuleDecisionPreviewWriteTest {
      * @return 權威狀態、repository 與寫入後的對局。
      */
     private suspend fun setUp(block: (Game) -> Game): Triple<AuthoritativeStateStore, GameRepository, Game> {
-        val store = AuthoritativeStateStore()
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val repository = componentValidatedGameRepository(store)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)

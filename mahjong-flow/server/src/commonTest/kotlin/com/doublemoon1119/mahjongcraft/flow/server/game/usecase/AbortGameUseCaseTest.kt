@@ -308,13 +308,19 @@ class AbortGameUseCaseTest {
         assertEquals(1, fixtures.abortedFacts(game).size)
     }
 
-    /** 被移除的場次在交易採用時、計時退休與診斷之前就已交出。 */
+    /** 被移除的場次在交易採用時、仍持有場地時交出，早於計時退休與診斷；計時退休時場地已放開，可以再取得。 */
     @Test
     fun `the removed match is handed over before timer retirement and the diagnostic`() = runTest {
         val fixtures = Fixtures()
         val game = fixtures.openGame()
+        var venuesHeldAtClear: Int? = null
+        fixtures.presentation.onRemovedMatchCleared = { venuesHeldAtClear = fixtures.store.venueWrites.registeredVenueCount }
         var clearsAtRetirement: List<Uuid>? = null
-        fixtures.venueSync.onSynchronize = { venueId -> clearsAtRetirement = fixtures.presentation.getRemovedMatchClears(venueId) }
+        var venuesHeldAtRetirement: Int? = null
+        fixtures.venueSync.onSynchronize = { venueId ->
+            clearsAtRetirement = fixtures.presentation.getRemovedMatchClears(venueId)
+            venuesHeldAtRetirement = fixtures.store.venueWrites.registeredVenueCount
+        }
 
         var clearsAtDiagnostic: List<Uuid>? = null
         val failure = object : RuntimeException() {
@@ -329,6 +335,8 @@ class AbortGameUseCaseTest {
 
         assertEquals(listOf(game.matchId), clearsAtDiagnostic)
         assertEquals(listOf(game.matchId), clearsAtRetirement)
+        assertEquals(1, venuesHeldAtClear)
+        assertEquals(0, venuesHeldAtRetirement)
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 

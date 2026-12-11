@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -1073,6 +1074,42 @@ class GameDecisionTimerManagerTest {
         val running = fixtures.manager.getStatuses(game.id).getValue(playerId).time
         assertEquals(0.milliseconds, running.baseRemaining)
         assertEquals(18_000.milliseconds, running.reserveRemaining)
+    }
+
+    /** 權威儲存要求寫入證明時，暫停、恢復、淘汰、認領逾時與全部結算都經場地寫入提交並改變對局。 */
+    @Test
+    fun `every timer write commits under enforced venue write proofs`() = runTest {
+        fun enforced(): Pair<GameRepository, Fixtures> {
+            val repository = componentValidatedGameRepository(AuthoritativeStateStore(enforcesVenueWriteProofs = true))
+            return repository to Fixtures(gameRepository = repository)
+        }
+
+        val (ownTurnRepository, ownTurn) = enforced()
+        val playerId = Uuid.random()
+        val game = ownTurn.ownTurnGame(playerId)
+        ownTurnRepository.updateGame(game.id) { game to Unit }
+        ownTurn.manager.reconcile(game.id)
+        ownTurn.clock.now = 1_500.milliseconds
+        ownTurn.manager.pause(game.id)
+        assertEquals(savedBase(game, playerId, 3_500.milliseconds), ownTurnRepository.getGame(game.id)!!.interruptedBaseByPlayerId.getValue(playerId))
+        ownTurn.manager.reconcile(game.id)
+        assertEquals(emptyMap(), ownTurnRepository.getGame(game.id)!!.interruptedBaseByPlayerId)
+        ownTurn.clock.now = 10_000.milliseconds
+        assertTrue(ownTurn.manager.retireAll(game.id) { true })
+        assertEquals(15_000.milliseconds, ownTurnRepository.getGame(game.id)!!.remainingReserveByPlayerId.getValue(playerId))
+        ownTurn.manager.reconcile(game.id)
+        ownTurn.clock.now = 18_000.milliseconds
+        ownTurn.manager.settleAll()
+        assertEquals(12_000.milliseconds, ownTurnRepository.getGame(game.id)!!.remainingReserveByPlayerId.getValue(playerId))
+
+        val (reactionRepository, reaction) = enforced()
+        val reactingId = Uuid.random()
+        val reactionGame = reaction.reactionGame(reactingId)
+        reactionRepository.updateGame(reactionGame.id) { reactionGame to Unit }
+        reaction.manager.reconcile(reactionGame.id)
+        reaction.clock.now = 25_000.milliseconds
+        assertEquals(listOf(TimedOutPlayerDecision(reactionGame.id, reactingId, PlayerDecisionPhase.DISCARD_REACTION)), reaction.claim())
+        assertEquals(setOf(reactingId), reactionRepository.getGame(reactionGame.id)!!.forcedAutoPlayPlayerIds)
     }
 
     /** 交易在算好新的計時器之後被拒絕時，對局與原本的計時器都不變；之後成功時只結算一次。 */
