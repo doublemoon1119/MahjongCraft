@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -17,6 +18,7 @@ import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -50,6 +52,43 @@ class DebugScenarioCommand(
     private fun stressScenario(context: CommandContext<CommandSourceStack>): Int {
         val presentationCount = IntegerArgumentType.getInteger(context, PRESENTATION_COUNT_ARGUMENT)
         return runScenarioCommand(context) { playerId, scenarioId -> loader.stress(playerId, scenarioId, presentationCount) }
+    }
+
+    /**
+     * 為自動測試載入情境並保持局面，見 [DebugGameScenarioLoader.loadHeld]。
+     *
+     * - 換上之後，在伺服器執行緒確認玩家每張手牌的實體都在伺服器世界中；有缺的牌時拒絕並結束 [hold]，那些牌永遠不會到達用戶端。
+     * - 工作沒有執行、失敗或被取消時也結束 [hold]，結果以例外完成。
+     *
+     * @param player 發起的玩家，坐在要載入的牌桌。
+     * @param scenarioId 情境識別碼。
+     * @param hold 這次載入使用的持有。
+     * @return 載入的結果。
+     */
+    internal fun loadHeld(player: ServerPlayer, scenarioId: String, hold: DebugScenarioFixtureHold): CompletableFuture<DebugHeldScenarioOutcome> {
+        val future = CompletableFuture<DebugHeldScenarioOutcome>()
+        val job = scope.launch {
+            val outcome = when (val loaded = loader.loadHeld(player.uuid.toKotlinUuid(), scenarioId, hold)) {
+                is DebugHeldScenarioOutcome.Rejected -> loaded
+                is DebugHeldScenarioOutcome.Held -> withContext(dispatchers.main) {
+                    val missing = loaded.handTileIds.filter { ManagedTileEntityIds.find(player.serverLevel(), loaded.matchId, it) == null }
+                    if (missing.isEmpty()) {
+                        loaded
+                    } else {
+                        DebugHeldScenarioOutcome.Rejected("Hand tiles have no entity on the server: $missing", committed = true)
+                    }
+                }
+            }
+            if (outcome is DebugHeldScenarioOutcome.Rejected) hold.close()
+            future.complete(outcome)
+        }
+        job.invokeOnCompletion { cause ->
+            if (!future.isDone) {
+                hold.close()
+                future.completeExceptionally(cause ?: IllegalStateException("The held scenario load ended without a result"))
+            }
+        }
+        return future
     }
 
     /**

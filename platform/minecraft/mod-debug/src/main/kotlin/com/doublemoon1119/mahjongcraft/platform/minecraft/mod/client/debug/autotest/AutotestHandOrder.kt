@@ -78,7 +78,7 @@ internal suspend fun AutotestContext.checkTilePositions(
     var rendered: SeatedHandFrame? = null
     var detail = "no frame rendered"
     val ready = waitUntil(SETTLE_TIMEOUT) {
-        if (!waitForRenderedFrame()) return@waitUntil false
+        if (!waitForWorldRenderStart()) return@waitUntil false
         val inspected = controller.seatedHandFrame(tableId)
         val tiles = tileEntities()
         val unplaced = inspected?.sample?.tileIds().orEmpty().filter { id -> tiles[id]?.let(controller::display) == null }

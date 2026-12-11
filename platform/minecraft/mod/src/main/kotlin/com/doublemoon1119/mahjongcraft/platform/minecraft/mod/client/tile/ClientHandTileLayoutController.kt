@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
@@ -50,10 +52,12 @@ import kotlin.uuid.toKotlinUuid
  *
  * @property stateStore 已按本人視角裁切的對局快照。
  * @property moduleRegistry 取得各桌規則牌序。
+ * @property probes 開發工具觀察擺放與排列紀錄的探針，見 [HandTileRenderProbe]。
  */
 class ClientHandTileLayoutController(
     private val stateStore: ClientMahjongStateStore,
     private val moduleRegistry: MahjongModuleRegistry,
+    private val probes: HandTileRenderProbes,
 ) {
     /** 每一家由本機排列的手牌各自的連續布局，以桌子與玩家索引。 */
     private val slots = mutableMapOf<SlotKey, Slot>()
@@ -76,6 +80,10 @@ class ClientHandTileLayoutController(
     /** 最近一次解析牌序的規則設定與結果，同一桌的設定在對局中不變。 */
     private val tileOrders = mutableMapOf<MahjongRuleConfig, Comparator<Tile>?>()
 
+    /** 擺放幀號，每次 [beginFrame] 加一。供開發工具判斷資料屬於哪一幀，見 [HandTileRenderProbe]。 */
+    var layoutFrame: Long = 0
+        private set
+
     /** 本幀是否有需要替換原版位置的牌張。 */
     val hasOverrides: Boolean get() = frame.isNotEmpty()
 
@@ -86,6 +94,18 @@ class ClientHandTileLayoutController(
      * @param tickDelta 本幀部分 tick。
      */
     fun beginFrame(client: Minecraft, tickDelta: Float) {
+        layoutFrame++
+        buildFrame(client, tickDelta)
+        if (probes.active) probes.layoutSampled(layoutFrame, seatedFrame)
+    }
+
+    /**
+     * 建立這一幀的布局，見 [beginFrame]。
+     *
+     * @param client 目前客戶端。
+     * @param tickDelta 本幀部分 tick。
+     */
+    private fun buildFrame(client: Minecraft, tickDelta: Float) {
         val currentWorld = client.level ?: return clear()
         val localId = client.player?.uuid?.toKotlinUuid() ?: return clear()
         if (world !== currentWorld) {
@@ -110,7 +130,16 @@ class ClientHandTileLayoutController(
                 snapshot.players.firstOrNull { it.id == localId }?.let { player ->
                     seatedSample(tableId, player, time)?.let { sample ->
                         nextSeatedFrame = stateStore.matchId(tableId)?.let { matchId ->
-                            SeatedHandFrame(tableId = tableId, sample = sample, player = player, matchId = matchId, worldTime = time)
+                            stateStore.openingGeneration(tableId)?.let { openingGeneration ->
+                                SeatedHandFrame(
+                                    tableId = tableId,
+                                    sample = sample,
+                                    player = player,
+                                    matchId = matchId,
+                                    openingGeneration = openingGeneration,
+                                    worldTime = time,
+                                )
+                            }
                         }
                         player to sample.order
                     }
@@ -302,14 +331,17 @@ class ClientHandTileLayoutController(
      */
     fun receive(payload: HandOrderResetPayloadDto) {
         if (payload.epoch != stateStore.currentEpoch) return
-        timelines.reset(
-            venueId = parseCanonicalUuid(payload.venueId),
-            matchId = parseCanonicalUuid(payload.matchId),
+        val venueId = parseCanonicalUuid(payload.venueId)
+        val matchId = parseCanonicalUuid(payload.matchId)
+        val applied = timelines.reset(
+            venueId = venueId,
+            matchId = matchId,
             openingGeneration = payload.openingGeneration,
             logId = parseCanonicalUuid(payload.logId),
             firstSequence = payload.firstSequence,
             backfill = payload.backfill,
         )
+        if (applied && probes.active) probes.handOrderResetApplied(layoutFrame, venueId, matchId, payload.openingGeneration)
     }
 
     /**

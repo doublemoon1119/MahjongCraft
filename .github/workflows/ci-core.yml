@@ -77,7 +77,8 @@ jobs:
 
   # Runs the self-test of hang-limit.main.kts, the hang limit of the verify step and the automated tests, on this
   # runner image: a command's exit status passes through, an exit seen at the deadline counts as the limit, a stuck
-  # JVM is dumped and stopped, and a fake Gradle daemon that keeps launching processes is frozen and stopped.
+  # JVM is dumped and stopped, and a fake Gradle daemon that keeps launching processes is frozen and stopped. It also runs
+  # the self-test of autotest-collect.main.kts, which reads the evidence of an incomplete automated test run.
   hang-limit:
     name: Hang limit
     needs: changes
@@ -92,6 +93,8 @@ jobs:
           java-version: "25"
       - name: Check the hang limit
         run: kotlin .github/scripts/hang-limit-test.main.kts
+      - name: Check the automated test evidence collector
+        run: kotlin .github/scripts/autotest-collect-test.main.kts
 
   targets:
     name: List targets

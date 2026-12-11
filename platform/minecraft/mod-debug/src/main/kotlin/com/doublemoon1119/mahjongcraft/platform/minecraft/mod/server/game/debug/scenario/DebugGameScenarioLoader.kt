@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
@@ -105,6 +106,144 @@ class DebugGameScenarioLoader(
     suspend fun stress(playerId: Uuid, scenarioId: String, presentationCount: Int): DebugGameScenarioLoadResult {
         require(presentationCount > 0) { "Presentation count must be positive" }
         return loadAndRepeatPresentation(playerId, scenarioId, presentationCount)
+    }
+
+    /**
+     * 為自動測試載入情境，呈現完成後讓牌桌保持忙碌、對局停在載入的局面，直到 [hold] 結束。
+     *
+     * - 與 [load] 相同的替換與呈現，但不設等待上限：等牌桌可以換上時每一輪檢查 [hold]，已結束就不再等。
+     * - 只接受停在等待打牌反應、只有發起的玩家能反應、沒有換局途中也不是完整開局呈現的情境。
+     *   不符合時拒絕，不排除場次也不寫入。
+     * - 寫入對局的那一次更新內，情境建立並驗證之後才預留換上，見 [DebugScenarioFixtureHold.tryReserve]；
+     *   預留之後才排除原本的場次並寫入。忙碌標記在同一次場地寫入內、提交整批呈現之前取得。
+     * - 任何拒絕或例外都結束 [hold]；呈現沒有提交或沒有完成時也是。
+     *
+     * @param playerId 發起的玩家。
+     * @param scenarioId 情境識別碼。
+     * @param hold 這次載入使用的持有，只用一次。
+     * @return 換上的局面，或拒絕原因。
+     */
+    @Suppress("SuspendFunSwallowedCancellation") // 取消先由前一個 catch 結束持有再往外丟，取消沒有被吞掉。
+    internal suspend fun loadHeld(playerId: Uuid, scenarioId: String, hold: DebugScenarioFixtureHold): DebugHeldScenarioOutcome {
+        var reserved = false
+        val outcome = try {
+            loadHeldOrReject(playerId, scenarioId, hold) { reserved = true }
+        } catch (cancelled: CancellationException) {
+            hold.close()
+            throw cancelled
+        } catch (error: Exception) {
+            logger.warn("Debug scenario {} could not be loaded and held", scenarioId, error)
+            DebugHeldScenarioOutcome.Rejected(error.message ?: "Scenario loading failed", committed = reserved)
+        }
+        if (outcome is DebugHeldScenarioOutcome.Rejected) hold.close()
+        return outcome
+    }
+
+    /**
+     * [loadHeld] 的流程，拒絕與例外由呼叫端結束持有。
+     *
+     * @param playerId 發起的玩家。
+     * @param scenarioId 情境識別碼。
+     * @param hold 這次載入使用的持有。
+     * @param onReserved 預留成功時呼叫。
+     * @return 換上的局面，或拒絕原因。
+     */
+    private suspend fun loadHeldOrReject(
+        playerId: Uuid,
+        scenarioId: String,
+        hold: DebugScenarioFixtureHold,
+        onReserved: () -> Unit,
+    ): DebugHeldScenarioOutcome {
+        if (!minecraftEnvironment.isDevelopment) return DebugHeldScenarioOutcome.Rejected("Not a development environment", committed = false)
+        val scenario = registry.get(scenarioId) ?: return DebugHeldScenarioOutcome.Rejected("Unknown scenario: $scenarioId", committed = false)
+        val tableId = membershipRepository.getVenueId(playerId)
+            ?: return DebugHeldScenarioOutcome.Rejected("Player is not in a Mahjong game", committed = false)
+        val replacement = replaceHeldWhenReady(tableId, playerId, scenario, hold, onReserved)
+            ?: return DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false)
+        val game = replacement.replacement.result.game
+        stateStore.stopHistoryRecording(game.matchId)
+        rejectionOf(replacement.replacement.admission, timeout = null)?.let { reason -> return DebugHeldScenarioOutcome.Rejected(reason, committed = true) }
+        decisionAvailabilityService.reconcile(tableId)
+        return DebugHeldScenarioOutcome.Held(
+            tableId = tableId,
+            matchId = game.matchId,
+            openingGeneration = game.openingGeneration,
+            reactionId = replacement.fixture.reactionId,
+            handTileIds = replacement.fixture.handTileIds,
+        )
+    }
+
+    /**
+     * [loadHeld] 等牌桌可以換上時換上情境，見 [replaceWhenReady]。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 發起的玩家。
+     * @param scenario 情境。
+     * @param hold 這次載入使用的持有。
+     * @param onReserved 預留成功時呼叫。
+     * @return 採用的情境結果、呈現提交與局面。持有在換上之前已結束時為 null。
+     */
+    @Suppress("SuspendFunSwallowedCancellation") // 例外（包括取消）只在放開持有之後原樣往外丟，取消沒有被吞掉。
+    private suspend fun replaceHeldWhenReady(
+        tableId: Uuid,
+        playerId: Uuid,
+        scenario: DebugGameScenario,
+        hold: DebugScenarioFixtureHold,
+        onReserved: () -> Unit,
+    ): HeldReplacement? {
+        while (true) {
+            while (busyTracker.isBusy(tableId)) {
+                if (hold.isClosed) return null
+                delay(PRESENTATION_POLL_INTERVAL)
+            }
+            if (hold.isClosed) return null
+            var closedAtCutoff = false
+            var reserved = false
+            val replacement = stateStore.writeVenue(tableId) { proof ->
+                try {
+                    var adopted: Game? = null
+                    val loaded = gameRepository.updateGame(
+                        gameId = tableId,
+                        afterReleased = { game, _ ->
+                            adopted = game
+                            null
+                        },
+                        held = proof,
+                    ) { currentGame ->
+                        requireNotNull(currentGame) { "The table does not have a running game" }
+                        require(!currentGame.isMatchOver) { "The game has already ended" }
+                        if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
+                        val result = scenario.buildReplacement(
+                            context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
+                            validator = validator,
+                            configure = { it.withRuleFlowConfig() },
+                        )
+                        val fixture = result.heldFixture(playerId)
+                        if (!hold.tryReserve()) {
+                            closedAtCutoff = true
+                            return@updateGame currentGame to null
+                        }
+                        reserved = true
+                        onReserved()
+                        exclusions.exclude(currentGame.matchId)
+                        result.game to (result to fixture)
+                    }
+                    loaded?.let { (result, fixture) ->
+                        val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
+                        hold.adopt(busyTracker.beginPending(tableId, matchId, HELD_FIXTURE_OPERATION))
+                        val admitted = admit(result, adopted)
+                        if (admitted.admission is DebugGameScenarioAdmission.Admitted) hold.finishHandoff() else hold.fail()
+                        HeldReplacement(admitted, fixture)
+                    }
+                } catch (error: Throwable) {
+                    if (reserved) hold.fail()
+                    throw error
+                }
+            }
+            if (replacement != null) return replacement
+            if (closedAtCutoff) return null
+            delay(PRESENTATION_POLL_INTERVAL)
+        }
     }
 
     /**
@@ -304,12 +443,13 @@ class DebugGameScenarioLoader(
      * 等整批呈現的結果，不成功時回傳回覆給指令來源的原因。
      *
      * @param admission 呈現的提交。
+     * @param timeout 等整批呈現結束的上限。為 null 時不設上限。
      * @return 成功時為 null，否則為原因。
      */
-    private suspend fun rejectionOf(admission: DebugGameScenarioAdmission): String? = when (admission) {
+    private suspend fun rejectionOf(admission: DebugGameScenarioAdmission, timeout: Duration? = PRESENTATION_TIMEOUT): String? = when (admission) {
         DebugGameScenarioAdmission.Superseded -> "The table moved on before the scenario was presented"
-        is DebugGameScenarioAdmission.Admitted -> when (withTimeoutOrNull(PRESENTATION_TIMEOUT) { admission.result() }) {
-            null -> "The scenario presentation did not finish within $PRESENTATION_TIMEOUT; load the scenario again"
+        is DebugGameScenarioAdmission.Admitted -> when (if (timeout == null) admission.result() else withTimeoutOrNull(timeout) { admission.result() }) {
+            null -> "The scenario presentation did not finish within $timeout; load the scenario again"
             PresentationBatchResult.COMPLETED -> null
             PresentationBatchResult.REJECTED -> "The presentation queue is closed"
             PresentationBatchResult.ADMISSION_FAILED -> "The scenario presentation could not be queued; load the scenario again"
@@ -382,6 +522,9 @@ class DebugGameScenarioLoader(
         /** 呈現等待超過上限時回覆的原因。 */
         val PRESENTATION_BUSY: String = "The table stayed busy for $PRESENTATION_TIMEOUT; load the scenario again"
 
+        /** 自動測試載入並保持局面時持有的忙碌標記名稱。 */
+        const val HELD_FIXTURE_OPERATION: String = "debugScenarioFixtureHold"
+
         /** 壓力重播持有的忙碌標記名稱。 */
         const val STRESS_HOLD_OPERATION: String = "debugScenarioStress"
 
@@ -434,6 +577,45 @@ internal fun DebugGameScenario.buildReplacement(
  * @property admission 整批桌面呈現的提交。
  */
 private class ScenarioReplacement(val result: DebugGameScenarioResult, val admission: DebugGameScenarioAdmission)
+
+/**
+ * [DebugGameScenarioLoader.loadHeld] 換上的情境。
+ *
+ * @property replacement 採用的情境結果與它的呈現提交。
+ * @property fixture 換上的局面。
+ */
+private class HeldReplacement(val replacement: ScenarioReplacement, val fixture: HeldFixture)
+
+/**
+ * [DebugGameScenarioLoader.loadHeld] 可以保持的局面。
+ *
+ * @property reactionId 等待的反應。
+ * @property handTileIds 發起的玩家的立牌與摸牌。
+ */
+internal data class HeldFixture(val reactionId: Uuid, val handTileIds: List<Uuid>)
+
+/**
+ * 確認情境結果可以由 [DebugGameScenarioLoader.loadHeld] 保持，並取出局面。
+ *
+ * 可以保持：沒有換局途中、不是完整開局呈現、停在等待打牌反應且只有 [playerId] 能反應，[playerId] 的立牌與摸牌不為空也不重複。
+ *
+ * @receiver 情境結果。
+ * @param playerId 發起的玩家。
+ * @return 局面。
+ * @throws IllegalArgumentException 不能保持時拋出。
+ */
+internal fun DebugGameScenarioResult.heldFixture(playerId: Uuid): HeldFixture {
+    require(game.pendingTransition == null) { "A held scenario must not be between rounds" }
+    require(presentation !is DebugGameScenarioPresentation.InitialRound) { "A held scenario must not present an initial round" }
+    val phase = game.tableState.turnPhase
+    require(phase is TurnPhase.AwaitingDiscardReaction && phase.reaction.eligiblePlayerIds == setOf(playerId)) {
+        "A held scenario must await a discard reaction from the invoking player only; it is $phase"
+    }
+    val handTileIds = requireNotNull(game.tableState.players.firstOrNull { it.id == playerId }) { "The invoking player is not seated" }
+        .hand.standingTiles.map { it.id }
+    require(handTileIds.isNotEmpty() && handTileIds.toSet().size == handTileIds.size) { "A held scenario needs distinct hand tiles: $handTileIds" }
+    return HeldFixture(reactionId = phase.reaction.id, handTileIds = handTileIds)
+}
 
 /** 單次壓力重播的結果。 */
 private sealed interface PresentAgainOutcome {

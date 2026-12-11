@@ -458,6 +458,7 @@ class MahjongCraftClientBootstrap(
                 decisionPromptStore = decisionPromptStore,
                 configStore = clientConfigStore,
                 handTileLayoutController = handTileLayoutController,
+                renderProbes = koin.get(),
             )
         }
         MahjongChannels.decisionPreview.registerClientReceiver(json) { payload ->

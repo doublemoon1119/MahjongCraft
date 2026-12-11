@@ -2,26 +2,40 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioLoader
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioFixtureHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import net.minecraft.client.CameraType
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
+import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.atan2
 import kotlin.math.sqrt
+import kotlin.math.tan
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -31,8 +45,9 @@ import kotlin.uuid.toKotlinUuid
  *   視線對準的牌就是選到的牌。放行後擺放不變，沿同一個視線方向仍選到同一張牌。
  * - 對局狀態先到：扣住送給本人的手牌排列紀錄，新的對局狀態套用後，新開局還沒有時間軸，手牌依快照擺放，視線對準的牌就是選到的牌。
  *   放行後改用新開局的排列。
- * - 只有新開局的開頭先到：扣住送給本人的桌子視圖與排列項目，收到新開局的開頭時仍用舊開局的時間軸，新的牌都留在伺服器擺放的位置，
- *   視線對準的牌就是選到的牌。放行後改用新開局的排列。
+ * - 只有新開局的開頭先到：扣住送給本人的桌子視圖與排列項目，伺服器保持載入的局面。載入的呈現播完、鏡頭就位後，
+ *   第一次算數的完整世界繪製要用舊開局的快照與時間軸，新的牌都以預設的方式畫出，沒有本機手牌布局；視線對準的牌就是選到的牌。
+ *   放行後改用新開局的排列。
  * - 視線對準牌看得見的位置：本幀擺放位置底面中心往上半個牌厚，不經過受測的選取範圍計算。
  *   優先挑視線不會穿過伺服器包圍盒的牌，這時只有用本幀擺放選取才選得到它；沒有這種牌時，改為檢查每張牌的本幀擺放位置與伺服器位置相同。
  * - 每種順序都在視線對準時截圖，放行後都檢查手牌靜止時的排列與擺放，見 [checkHandOrderAtRest]。
@@ -103,7 +118,16 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         checkHandOrderAtRest(label = "after the held hand order arrives", requireTimeline = true)
     }
 
-    /** 新開局的排列紀錄開頭先到，對局狀態與排列項目都還沒到。 */
+    /**
+     * 新開局的排列紀錄開頭先到，對局狀態與排列項目都還沒到。
+     *
+     * 載入的局面由伺服器保持不變直到觀察結束（見 [DebugScenarioFixtureHold]），觀察期間每次檢查都確認伺服器的對局仍是載入的局面。
+     * 載入的呈現播完、鏡頭就位後，綁定之後第一次算數的完整世界繪製要以舊開局的快照與時間軸擺放，新的手牌都以預設的方式畫出，
+     * 沒有用本機手牌布局，也沒有播共享動畫，見 [AutotestHandRenderRecorder]：
+     *
+     * - 開始時有新手牌在播共享動畫的繪製不算，繼續等下一次。
+     * - 開始時有新手牌以本機手牌布局擺放時仍然失敗。
+     */
     private suspend fun AutotestContext.resetFirst() {
         val label = "reset before the game and entries"
         if (!check("A game is ready ($label)", ensureGameRunning())) return
@@ -112,31 +136,27 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
         val oldGeneration = checkNotNull(store.openingGeneration(tableId))
         val matchId = checkNotNull(store.matchId(tableId))
-        val localId = checkNotNull(client.player).uuid.toKotlinUuid()
-        val fromOldTimeline = { sample: HandOrderSample? -> sample != null && sample.timelineMatchId == matchId && sample.timelineOpeningGeneration == oldGeneration }
-        val before = waitUntil(ARRIVAL_TIMEOUT) { fromOldTimeline(handOrderSample(tableId)) }
-        if (!check("The hand follows the current opening's timeline before loading ($label)", before, handOrderSample(tableId).toString())) return
-        val newGeneration = withHeldPackets(MahjongChannels.observerView.channelId, MahjongChannels.handOrderEntry.channelId) { gate ->
-            if (!loadScenario(label)) return@withHeldPackets null
-            val reset = waitUntil(ARRIVAL_TIMEOUT) { controller.handOrderTimelineGenerations(tableId, matchId).any { it > oldGeneration } }
-            val heldGeneration = controller.handOrderTimelineGenerations(tableId, matchId).max()
-            if (!check("The new opening's reset arrives ($label)", reset, controller.handOrderTimelineGenerations(tableId, matchId).toString())) return@withHeldPackets null
-            if (!check("The table is idle ($label)", waitUntilTableIdle())) return@withHeldPackets null
-            val handIds = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players
-                ?.firstOrNull { it.id == localId }?.hand?.allTiles?.map { it.id }.orEmpty()
-            val spawned = waitUntil(ARRIVAL_TIMEOUT) { handIds.isNotEmpty() && handIds.all { tileEntity(it) != null } }
-            if (!check("The new hand tiles reach the client ($label)", spawned, handIds.toString())) return@withHeldPackets null
-            waitTicks(1)
-            if (!check("The client renders a frame with the new hand tiles ($label)", waitForRenderedFrame())) return@withHeldPackets null
-            val held = store.openingGeneration(tableId) == oldGeneration && (gate.heldCounts[MahjongChannels.handOrderEntry.channelId] ?: 0) > 0
-            if (!check("The game and the entries are still held ($label)", held, "generation ${store.openingGeneration(tableId)}, held ${gate.heldCounts}")) return@withHeldPackets null
-            val sample = controller.seatedHandFrame(tableId)?.sample
-            if (!check("The rendered hand order stays with the old opening's timeline ($label)", fromOldTimeline(sample), sample.toString())) return@withHeldPackets null
-            val tiles = handIds.map { checkNotNull(tileEntity(it)) }
-            if (!check("The new hand tiles stay where the server places them ($label)", tiles.none { controller.display(it) != null })) return@withHeldPackets null
-            val aim = aimAt(tiles[tiles.size / 2])
-            val targeted = targetedAlong(aim, screenshotName = "reset-first-held")
-            heldGeneration.takeIf { check("The crosshair selects the tile it aims at ($label)", targeted == aim.tile, "aimed ${aim.tile}, selected $targeted") }
+        awaitCheck("The hand follows the current opening's timeline before loading ($label)", "the hand order of the current opening") {
+            val sample = handOrderSample(tableId)
+            when {
+                store.matchId(tableId) != matchId || store.openingGeneration(tableId) != oldGeneration ->
+                    AutotestWaitOutcome.Failed("The client game changed to ${store.matchId(tableId)} opening ${store.openingGeneration(tableId)}")
+                sample != null && sample.timelineMatchId == matchId && sample.timelineOpeningGeneration == oldGeneration -> AutotestWaitOutcome.Ready(sample)
+                else -> AutotestWaitOutcome.Pending("Hand order $sample")
+            }
+        } ?: return
+        val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
+        val hold = DebugScenarioFixtureHold()
+        val recorder = AutotestHandRenderRecorder(tableId = tableId, oldMatchId = matchId, oldOpeningGeneration = oldGeneration)
+        val newGeneration = AutotestHandRenderObservation(client, controller, GlobalContext.get().get(), recorder).use { observation ->
+            withHeldPackets(MahjongChannels.observerView.channelId, MahjongChannels.handOrderEntry.channelId, beforeRelease = hold::close) {
+                val loaded = loadHeld(label, server, hold) ?: return@withHeldPackets null
+                val tiles = observeHeldHand(label, server, loaded, hold, observation) ?: return@withHeldPackets null
+                if (!check("The new hand tiles have no local layout ($label)", tiles.none { controller.display(it) != null })) return@withHeldPackets null
+                val aim = aimAt(tiles[tiles.size / 2])
+                val targeted = targetedAlong(aim, screenshotName = "reset-first-held")
+                loaded.openingGeneration.takeIf { check("The crosshair selects the tile it aims at ($label)", targeted == aim.tile, "aimed ${aim.tile}, selected $targeted") }
+            }
         } ?: return
         val loaded = waitUntil(ARRIVAL_TIMEOUT) { store.openingGeneration(tableId) == newGeneration }
         if (!check("The game of the held opening applies after its release ($label)", loaded, "expected $newGeneration, client ${store.openingGeneration(tableId)}")) return
@@ -145,29 +165,195 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     }
 
     /**
-     * 扣住送給本人的指定頻道封包，執行 [block] 後放行。
+     * 載入包牌前碰的場景並由伺服器保持局面，見 [DebugGameScenarioLoader.loadHeld]。
      *
-     * - 換上與放行都在伺服器執行緒進行；放行用換上時的伺服器，[block] 失敗或被取消時也會放行。
-     * - 放行最多等 [RELEASE_TIMEOUT]；逾時只停止等待並記錄失敗，已排入伺服器的放行照常執行。
+     * @param label 檢查名稱中標示情況的文字。
+     * @param server 整合伺服器。
+     * @param hold 這次載入使用的持有。
+     * @return 換上的局面。失敗時為 null，已記錄。
+     */
+    private suspend fun AutotestContext.loadHeld(label: String, server: MinecraftServer, hold: DebugScenarioFixtureHold): DebugHeldScenarioOutcome.Held? {
+        val playerId = checkNotNull(client.player).uuid
+        val future = CompletableFuture.supplyAsync(
+            {
+                val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
+                AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold)
+            },
+            server,
+        ).thenCompose { it }
+        val name = "The scenario loads and holds its position ($label)"
+        return when (val result = awaitFuture("the held scenario load", future)) {
+            is AutotestWaitResult.Failed -> null.also { check(name, passed = false, detail = result.reason) }
+            is AutotestWaitResult.Ready -> when (val outcome = result.value) {
+                is DebugHeldScenarioOutcome.Rejected -> null.also { check(name, passed = false, detail = "${outcome.reason} (may have been applied: ${outcome.committed})") }
+                is DebugHeldScenarioOutcome.Held -> outcome.also { check(name, passed = true) }
+            }
+        }
+    }
+
+    /**
+     * 等載入的呈現播完、新的手牌都到達用戶端，再從正上方的鏡頭看它們，等繪製的判斷結果。每次檢查都確認伺服器的對局仍是載入的局面，
+     * 見 [heldGameChange]。
      *
-     * @param channels 要扣住的頻道。
-     * @param block 扣住期間執行的檢查。
+     * - 呈現播完：牌桌除了 [hold] 持有的忙碌標記之外沒有在忙，與載入指令等牌桌空下來的條件相同。
+     *
+     * @param label 檢查名稱中標示情況的文字。
+     * @param server 整合伺服器。
+     * @param loaded 換上的局面。
+     * @param hold 保持局面的持有。
+     * @param observation 繪製的觀察。
+     * @return 新的手牌在用戶端的實體，依手牌順序。失敗時為 null，已記錄。
+     */
+    private suspend fun AutotestContext.observeHeldHand(
+        label: String,
+        server: MinecraftServer,
+        loaded: DebugHeldScenarioOutcome.Held,
+        hold: DebugScenarioFixtureHold,
+        observation: AutotestHandRenderObservation,
+    ): List<MahjongTileEntity>? {
+        val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
+        val tracker = AutotestWorldServices.services(server).presentationBusyTracker
+        awaitCheck("The held scenario's presentation finishes ($label)", "the held scenario's presentation") {
+            heldGameChange(server, loaded, playerId)?.let { return@awaitCheck AutotestWaitOutcome.Failed(it) }
+            if (tracker.isBusy(loaded.tableId, excluding = hold.heldLease)) {
+                AutotestWaitOutcome.Pending("Busy with ${tracker.pendingOperations(loaded.tableId)}")
+            } else {
+                AutotestWaitOutcome.Ready(Unit)
+            }
+        } ?: return null
+        val tiles = awaitCheck("The new hand tiles reach the client ($label)", "the new hand tiles on the client") {
+            heldGameChange(server, loaded, playerId)?.let { return@awaitCheck AutotestWaitOutcome.Failed(it) }
+            val found = loaded.handTileIds.associateWith { tileEntity(it) }
+            val missing = found.filterValues { it == null }.keys
+            if (missing.isEmpty()) AutotestWaitOutcome.Ready(found.values.map { checkNotNull(it) }) else AutotestWaitOutcome.Pending("Missing $missing")
+        } ?: return null
+        val entityIds = loaded.handTileIds.map { ManagedTileEntityIds.entityId(loaded.matchId, it).toJavaUuid() }.toSet()
+        val drawn = withOverheadCamera(tiles) {
+            observation.bind(entityIds = entityIds, openingGeneration = loaded.openingGeneration)
+            awaitCheck("The new hand tiles are drawn from the old opening by the default path ($label)", "a world pass drawing the new hand tiles") {
+                heldGameChange(server, loaded, playerId)?.let { AutotestWaitOutcome.Failed(it) } ?: observation.recorder.outcome
+            }
+        }
+        return tiles.takeIf { drawn != null }
+    }
+
+    /**
+     * 伺服器已發布的對局與載入的局面有什麼不同。保持期間對局不應推進，有不同代表保持失效。
+     *
+     * @param server 整合伺服器。
+     * @param loaded 換上的局面。
+     * @param playerId 本人。
+     * @return 不同之處。仍是載入的局面時為 null。
+     */
+    private fun heldGameChange(server: MinecraftServer, loaded: DebugHeldScenarioOutcome.Held, playerId: Uuid): String? {
+        val game = AutotestWorldServices.services(server).authoritativeStore.state.value.games[loaded.tableId] ?: return "The game is gone"
+        val phase = game.tableState.turnPhase
+        val hand = game.tableState.players.firstOrNull { it.id == playerId }?.hand?.standingTiles?.map { it.id }
+        return when {
+            game.matchId != loaded.matchId -> "The match changed to ${game.matchId}"
+            game.openingGeneration != loaded.openingGeneration -> "The opening changed to ${game.openingGeneration}"
+            phase !is TurnPhase.AwaitingDiscardReaction || phase.reaction.id != loaded.reactionId -> "The turn moved on to $phase"
+            hand != loaded.handTileIds -> "The hand changed to $hand"
+            else -> null
+        }
+    }
+
+    /**
+     * 以第一人稱、從正上方往下看 [tiles] 的鏡頭執行 [block]。鏡頭高度依牌的範圍、目前的垂直視野與畫面比例算出，留有餘裕。
+     *
+     * 結束後還原鏡頭模式；世界與連線沒有換掉、鏡頭仍是這個鏡頭時才還原鏡頭實體。
+     *
+     * @param tiles 要框住的牌。
+     * @param block 鏡頭就位後執行的工作。
      * @return [block] 的結果。
      */
-    private suspend fun <T> AutotestContext.withHeldPackets(vararg channels: ResourceLocation, block: suspend (AutotestPacketGate) -> T): T {
-        val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
-        val gate = AutotestPacketGate(checkNotNull(client.player).uuid, channels.toSet())
+    private suspend fun <T> AutotestContext.withOverheadCamera(tiles: List<MahjongTileEntity>, block: suspend () -> T): T {
+        val level = checkNotNull(client.level) { "No client level" }
+        val connection = client.connection
+        val bounds = tiles.map { it.boundingBox }.reduce(AABB::minmax)
+        val radius = maxOf(bounds.xsize, bounds.zsize) / 2
+        val halfFov = Math.toRadians(client.options.fov().get() / 2.0)
+        val aspect = client.window.width.toDouble() / client.window.height.coerceAtLeast(1)
+        val halfView = minOf(tan(halfFov), tan(halfFov) * aspect)
+        val height = bounds.maxY + radius / halfView * OVERHEAD_MARGIN
+        val camera = ArmorStand(level, bounds.center.x, height, bounds.center.z)
+        camera.setPos(bounds.center.x, height - camera.eyeHeight, bounds.center.z)
+        camera.isInvisible = true
+        camera.setNoGravity(true)
+        camera.xRot = STRAIGHT_DOWN_DEGREES
+        camera.xRotO = STRAIGHT_DOWN_DEGREES
+        camera.setOldPosAndRot()
+        val previousCamera = client.cameraEntity ?: client.player
+        val previousType = client.options.cameraType
+        client.options.cameraType = CameraType.FIRST_PERSON
+        client.setCameraEntity(camera)
         try {
-            onServer { gate.install() }
+            return block()
+        } finally {
+            client.options.cameraType = previousType
+            if (client.level === level && client.connection === connection && client.cameraEntity === camera) previousCamera?.let(client::setCameraEntity)
+        }
+    }
+
+    /**
+     * 扣住送給本人的指定頻道封包，執行 [block] 後放行。
+     *
+     * - 開始時記下世界、連線與整合伺服器，換上與放行都在這個伺服器的執行緒進行，等待都依附這一組對象：
+     *   用戶端已離開這個世界或伺服器已停止時，等待立刻以失敗結束，不會等一個不會再執行的工作。
+     * - 換上沒有完成時丟掉收送方式（之後才執行的換上沒有作用），記錄失敗並回傳 null，不執行 [block]。
+     * - [block] 失敗或被取消時也會放行。放行前先執行 [beforeRelease]。
+     * - 放行沒有完成時（無法排入、伺服器已停止、用戶端已離開世界，或收尾丟出例外）在用戶端直接丟掉扣住的封包並換回原本的傳輸，
+     *   記錄失敗。
+     *
+     * @param channels 要扣住的頻道。
+     * @param beforeRelease 放行前執行的收尾，例如結束伺服器保持的局面。
+     * @param block 扣住期間執行的檢查。
+     * @return [block] 的結果。換上沒有完成時為 null。
+     */
+    private suspend fun <T> AutotestContext.withHeldPackets(vararg channels: ResourceLocation, beforeRelease: () -> Unit = {}, block: suspend (AutotestPacketGate) -> T): T? {
+        val captured = waitAnchors()
+        val server = checkNotNull(captured.server as? MinecraftServer) { "No integrated server" }
+        val gate = AutotestPacketGate(checkNotNull(client.player).uuid, channels.toSet(), server)
+        var installed: AutotestWaitResult<Unit>? = null
+        try {
+            installed = onCapturedServer("the installation of the packet gate", server, captured, gate::install)
+        } finally {
+            if (installed !is AutotestWaitResult.Ready) gate.discard()
+        }
+        if (installed is AutotestWaitResult.Failed) return null.also { check("The packets are held", passed = false, detail = installed.reason) }
+        try {
             return block(gate)
         } finally {
             // 檢查失敗或步驟被取消時也要放行，否則之後的步驟收不到封包。
             withContext(NonCancellable) {
-                val release = CompletableFuture.runAsync(gate::release, server)
-                val released = waitUntil(RELEASE_TIMEOUT) { release.isDone }
-                check("The held packets are released", released && !release.isCompletedExceptionally)
+                var released: AutotestWaitResult<Unit>? = null
+                try {
+                    beforeRelease()
+                    released = onCapturedServer("the release of the held packets", server, captured, gate::release)
+                } finally {
+                    if (released !is AutotestWaitResult.Ready) gate.discard()
+                }
+                check("The held packets are released", released is AutotestWaitResult.Ready, (released as? AutotestWaitResult.Failed)?.reason)
             }
         }
+    }
+
+    /**
+     * 在 [server] 的執行緒執行 [work] 並等它完成，等待依附 [captured]，見 [AutotestContext.awaitFuture]。
+     *
+     * @param operation 在等什麼。
+     * @param server 執行的伺服器。
+     * @param captured 等待依附的世界、連線與伺服器。
+     * @param work 要執行的工作。
+     * @return 完成時為 Ready。無法排入或等待以失敗結束時為 Failed。
+     */
+    private suspend fun AutotestContext.onCapturedServer(operation: String, server: MinecraftServer, captured: AutotestWaitAnchors, work: () -> Unit): AutotestWaitResult<Unit> {
+        val future = try {
+            CompletableFuture.supplyAsync(work, server)
+        } catch (rejected: RejectedExecutionException) {
+            return AutotestWaitResult.Failed("$operation could not be scheduled: $rejected")
+        }
+        return awaitFuture(operation, future, captured)
     }
 
     /**
@@ -282,7 +468,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
             player.yRot = aim.yaw
             player.xRot = aim.pitch
             waitTicks(TARGET_SETTLE_TICKS)
-            if (!check("The client renders a frame along the new line of sight", waitForRenderedFrame())) return null
+            if (!check("The client renders a frame along the new line of sight", waitForWorldRenderStart())) return null
             val targeted = (client.hitResult as? EntityHitResult)?.entity?.uuid?.toKotlinUuid()
             screenshotName?.let { screenshot(it) }
             return targeted
@@ -391,6 +577,9 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     /** 等封包到達與套用的最長時間。 */
     private val ARRIVAL_TIMEOUT = 60.seconds
 
-    /** 等伺服器放行扣住封包的最長時間。 */
-    private val RELEASE_TIMEOUT = 10.seconds
+    /** 正上方鏡頭的高度相對於剛好框住牌所需高度的倍數。 */
+    private const val OVERHEAD_MARGIN = 1.5
+
+    /** 往正下方看的俯仰角度。 */
+    private const val STRAIGHT_DOWN_DEGREES = 90f
 }

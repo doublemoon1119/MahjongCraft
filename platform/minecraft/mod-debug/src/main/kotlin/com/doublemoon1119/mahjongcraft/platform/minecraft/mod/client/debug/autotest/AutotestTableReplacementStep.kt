@@ -57,6 +57,7 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 在真實的收送路徑上確認：同一個 ID 的桌子在舊桌移除送出之前重新登記時，客戶端先套用舊桌的移除，再收到新桌的內容。
  *
+ * - 開始時中止本機玩家參與中的對局並離開房間，不依賴之前的步驟留下的狀態。
  * - 使用範例模組的單格麻將桌。內建桌子的擺牌層就是桌子自己的上層，不會被擋住；單格桌子的擺牌層是空氣，可以放方塊擋住。
  *   用戶端自動測試一律在含範例模組的版本執行。
  * - 每一輪先在擺牌層放一個方塊、裝上除錯掛鉤，再以非玩家的方式拆掉舊桌的控制方塊；清理確定移除後，掛鉤在移除排入之前擋住它。
@@ -77,6 +78,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
     override val id: String = "table-replacement"
 
     override suspend fun run(context: AutotestContext) {
+        if (!endPlayerMatches(context)) return
         if (!leaveRooms(context)) return
         val tableId = placeTableWithRoom(context) ?: return
         val firstObstruction = obstructTable(context) ?: return
@@ -154,6 +156,27 @@ internal object AutotestTableReplacementStep : AutotestStep {
      * @return 桌子位置。
      */
     private fun locationOf(server: MinecraftServer, pos: BlockPos): TableLocation = TableLocation(server.overworld().dimension().location().toString(), pos.x, pos.y, pos.z)
+
+    /**
+     * 中止本機玩家參與中的對局，讓那些桌子回到房間，之後由 [leaveRooms] 離開。在對局中的玩家不能在別的桌子建立房間。
+     *
+     * @param context 自動測試的環境。
+     * @return 每一局都回到房間時為 true。
+     */
+    private suspend fun endPlayerMatches(context: AutotestContext): Boolean {
+        val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
+        val tables = context.onServer { server ->
+            AutotestWorldServices.services(server).authoritativeStore.state.value.games
+                .filterValues { game -> game.tableState.players.any { it.id == playerId } }
+                .keys
+        }
+        return tables.all { tableId ->
+            context.check(
+                name = "The player's match at $tableId returns to its room",
+                passed = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the player's match before replacing a table"),
+            )
+        }
+    }
 
     /**
      * 以真的離開封包離開本機玩家所在的房間。

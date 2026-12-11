@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
@@ -18,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
@@ -32,8 +35,10 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -337,6 +342,175 @@ class DebugGameScenarioLoaderTest {
         assertTrue(fixture.venueSynchronizer.synchronizations.isEmpty())
     }
 
+    /** 保持局面的載入：呈現完成後牌桌仍忙碌，回傳換上的局面；持有結束後才放開。 */
+    @Test
+    fun `a held load keeps the table busy until its hold closes`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        val hold = DebugScenarioFixtureHold()
+
+        val held = assertIs<DebugHeldScenarioOutcome.Held>(fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold))
+
+        val stored = fixture.storedGame()
+        val phase = assertIs<TurnPhase.AwaitingDiscardReaction>(stored.tableState.turnPhase)
+        val hand = stored.tableState.players.single { it.id == fixture.invokerId }.hand.standingTiles.map { it.id }
+        assertEquals(DebugHeldScenarioOutcome.Held(fixture.tableId, stored.matchId, stored.openingGeneration, phase.reaction.id, hand), held)
+        assertEquals(before.openingGeneration + 1, stored.openingGeneration)
+        assertTrue(fixture.exclusions.contains(before.matchId))
+        assertEquals(1, fixture.busyTracker.pendingOperations(fixture.tableId).size)
+        hold.close()
+        assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
+    }
+
+    /** 持有在載入之前、或等牌桌空下來時結束：不寫入、不排除場次。 */
+    @Test
+    fun `a hold closed before or while waiting for the table rejects with no write`() = runBlocking {
+        val closedFirst = Fixture()
+        val before = closedFirst.storedGame()
+        val early = DebugScenarioFixtureHold().apply { close() }
+        val rejected = DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false)
+        assertEquals(rejected, closedFirst.loader.loadHeld(closedFirst.invokerId, BEFORE_PAO_PON, early))
+        assertEquals(before, closedFirst.storedGame())
+        assertFalse(closedFirst.exclusions.contains(before.matchId))
+
+        val waiting = Fixture()
+        val waitingBefore = waiting.storedGame()
+        val busy = waiting.busyTracker.beginPending(waiting.tableId, waitingBefore.matchId, "test")
+        val hold = DebugScenarioFixtureHold()
+        val load = async(start = CoroutineStart.UNDISPATCHED) { waiting.loader.loadHeld(waiting.invokerId, BEFORE_PAO_PON, hold) }
+        hold.close()
+        assertEquals(rejected, load.await())
+        busy.complete()
+        assertEquals(waitingBefore, waiting.storedGame())
+        assertFalse(waiting.exclusions.contains(waitingBefore.matchId))
+    }
+
+    /** 排在別的場地寫入之後時結束：輪到它時照常進入更新，在預留時停下，不寫入、不排除場次。 */
+    @Test
+    fun `a hold closed while queued behind another venue write rejects with no write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        val occupied = CompletableDeferred<Unit>()
+        val occupant = launch(start = CoroutineStart.UNDISPATCHED) { fixture.store.writeVenue(fixture.tableId) { occupied.await() } }
+        var updates = 0
+        fixture.beforeUpdate = { updates++ }
+        val hold = DebugScenarioFixtureHold()
+        val load = try {
+            async(start = CoroutineStart.UNDISPATCHED) { fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold) }.also {
+                assertEquals(0, updates)
+                hold.close()
+            }
+        } finally {
+            occupied.complete(Unit)
+        }
+        occupant.join()
+
+        assertEquals(DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false), load.await())
+        assertEquals(1, updates)
+        assertEquals(before, fixture.storedGame())
+        assertFalse(fixture.exclusions.contains(before.matchId))
+        assertTrue(fixture.presenter.admitted.isEmpty())
+    }
+
+    /** 進入寫入對局的交易之後、預留之前結束：不寫入、不排除場次。 */
+    @Test
+    fun `a hold closed inside the update before its reservation rejects with no write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        val hold = DebugScenarioFixtureHold()
+        fixture.insideUpdate = hold::close
+
+        val result = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+
+        assertEquals(DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false), result)
+        assertEquals(before, fixture.storedGame())
+        assertFalse(fixture.exclusions.contains(before.matchId))
+        assertTrue(fixture.presenter.admitted.isEmpty())
+    }
+
+    /** 預留之後才結束：照常寫入、取得忙碌標記並提交呈現，交接結束時放開。 */
+    @Test
+    fun `a hold closed right after its reservation publishes and releases at the handoff`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        lateinit var hold: DebugScenarioFixtureHold
+        hold = DebugScenarioFixtureHold(afterReserve = { hold.close() })
+        val pendingAtAdmission = mutableListOf<List<String>>()
+        fixture.presenter.onAdmit = { pendingAtAdmission += fixture.busyTracker.pendingOperations(fixture.tableId) }
+
+        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+
+        assertEquals(before.openingGeneration + 1, fixture.storedGame().openingGeneration)
+        assertEquals(1, fixture.presenter.admitted.size)
+        assertEquals(1, pendingAtAdmission.single().size)
+        assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
+    }
+
+    /** 提交呈現期間結束：忙碌標記保留到交接結束才放開，換上與提交都保留。 */
+    @Test
+    fun `a hold closed during the admission keeps the lease until the handoff ends`() = runBlocking {
+        val fixture = Fixture()
+        val hold = DebugScenarioFixtureHold()
+        val pendingAfterClose = mutableListOf<List<String>>()
+        fixture.presenter.onAdmit = {
+            hold.close()
+            pendingAfterClose += fixture.busyTracker.pendingOperations(fixture.tableId)
+        }
+
+        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+
+        assertEquals(1, pendingAfterClose.single().size)
+        assertEquals(1, fixture.presenter.admitted.size)
+        assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
+    }
+
+    /** 提交時已被取代：在同一次場地寫入內就放開忙碌標記，不等載入結束時的收尾。 */
+    @Test
+    fun `a superseded admission releases the lease inside the venue write`() = runBlocking {
+        val fixture = Fixture()
+        fixture.presenter.superseded = true
+        val pendingAtHandoff = mutableListOf<Int>()
+        val hold = DebugScenarioFixtureHold(afterHandoff = { pendingAtHandoff += fixture.busyTracker.pendingOperations(fixture.tableId).size })
+
+        fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold)
+
+        assertEquals(listOf(0), pendingAtHandoff)
+    }
+
+    /** 換上之後失敗（提交例外、更新完成後例外、被取代、整批不成功）：回報可能已換上，忙碌標記已放開。 */
+    @Test
+    fun `failures after the reservation report a possible replacement and free the table`() = runBlocking {
+        val failures = mapOf<String, (Fixture) -> Unit>(
+            "admission failed" to { it.presenter.onAdmit = { error("admission failed") } },
+            "after the update" to { it.afterUpdate = { error("after the update") } },
+            "The table moved on before the scenario was presented" to { it.presenter.superseded = true },
+            "The scenario presentation failed; load the scenario again" to { it.presenter.outcome = { PresentationBatchResult.FAILED } },
+        )
+        failures.forEach { (reason, arrange) ->
+            val fixture = Fixture()
+            arrange(fixture)
+
+            val result = fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, DebugScenarioFixtureHold())
+
+            assertEquals(DebugHeldScenarioOutcome.Rejected(reason, committed = true), result)
+            assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty(), reason)
+        }
+    }
+
+    /** 不能保持的情境（完整開局呈現）：拒絕，不寫入、不排除場次。 */
+    @Test
+    fun `an unsupported scenario is rejected with no write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+
+        val result = assertIs<DebugHeldScenarioOutcome.Rejected>(fixture.loader.loadHeld(fixture.invokerId, DEALER_FLOWER, DebugScenarioFixtureHold()))
+
+        assertFalse(result.committed)
+        assertEquals(before, fixture.storedGame())
+        assertFalse(fixture.exclusions.contains(before.matchId))
+        assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
+    }
+
     /** 記錄提交的對局，結果由測試決定的呈現器。 */
     private class RecordingPresenter : DebugGameScenarioPresenter {
         /** 每次提交的對局，依提交順序。 */
@@ -380,10 +554,36 @@ class DebugGameScenarioLoaderTest {
         /** 載入器重讀場地對局之後執行。 */
         var afterReRead: suspend () -> Unit = {}
 
-        /** 載入器使用的對局存取：讀取場地對局之後執行 [afterReRead]。 */
+        /** 載入器開始一次對局更新、進入交易之前執行。 */
+        var beforeUpdate: () -> Unit = {}
+
+        /** 載入器的一次對局更新完成之後執行。 */
+        var afterUpdate: () -> Unit = {}
+
+        /** 載入器的一次對局更新已進入交易、建立情境之前執行。 */
+        var insideUpdate: () -> Unit = {}
+
+        /** 載入器使用的對局存取：讀取場地對局之後執行 [afterReRead]，更新前後執行 [beforeUpdate] 與 [afterUpdate]，交易內執行 [insideUpdate]。 */
         private val observedRepository = object : GameRepository by gameRepository {
             override suspend fun getGame(gameId: Uuid): Game? = gameRepository.getGame(gameId).also { afterReRead() }
+
+            override suspend fun <T> updateGame(
+                gameId: Uuid,
+                history: (Game?, Game?, T) -> List<HistoryEventDraft>,
+                afterReleased: (Game?, T) -> (() -> Unit)?,
+                held: VenueWriteProof?,
+                block: suspend (Game?) -> Pair<Game?, T>,
+            ): T {
+                beforeUpdate()
+                return gameRepository.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held) { game ->
+                    insideUpdate()
+                    block(game)
+                }.also { afterUpdate() }
+            }
         }
+
+        /** 成就與事件掛勾共用的排除名單。 */
+        val exclusions = GameEventExclusions()
 
         /** 記錄載入器交接計時時的場地同步。 */
         val venueSynchronizer = RecordingObserverVenueSynchronizer()
@@ -428,7 +628,7 @@ class DebugGameScenarioLoaderTest {
                         timerManager = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock),
                         synchronizer = venueSynchronizer,
                     ),
-                    exclusions = GameEventExclusions(),
+                    exclusions = exclusions,
                     stateStore = store,
                     moduleRegistry = scenarioModuleRegistry,
                     gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(resolverRegistry),
@@ -478,5 +678,8 @@ class DebugGameScenarioLoaderTest {
     private companion object {
         /** 莊家起手有花、載入後要補花的情境。 */
         const val DEALER_FLOWER = "mahjongcraft:taiwan/debug/dealer_flower"
+
+        /** 停在只有呼叫者能反應的打牌反應、可以保持的情境。 */
+        const val BEFORE_PAO_PON = "mahjongcraft:riichi/debug/before_pao_pon"
     }
 }
