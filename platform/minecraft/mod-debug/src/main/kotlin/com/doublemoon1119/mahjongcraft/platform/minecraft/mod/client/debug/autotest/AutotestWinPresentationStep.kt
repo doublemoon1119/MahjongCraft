@@ -193,6 +193,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @property nextPlayerId 下一家。
      * @property nextIsAi 下一家是否為 AI。
      * @property wallAtHold 停住時牌山剩下的張數。
+     * @property roundAtSubmit 送出自摸之前的局：場次、局序與開局世代。
      * @property roundAtHold 停住時的局：場次、局序與開局世代。
      * @property revealedAtSubmit 送出自摸之前伺服器收下這一場的局結算次數。
      */
@@ -204,6 +205,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val nextPlayerId: Uuid,
         val nextIsAi: Boolean,
         val wallAtHold: Int,
+        val roundAtSubmit: Triple<Uuid, Int, Long>,
         val roundAtHold: Triple<Uuid, Int, Long>,
         val revealedAtSubmit: Int,
     )
@@ -268,7 +270,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
         arm()
         casePresentationKey = onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) }
         debug.presentationGate.close(tableId)
-        val matchId = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId)).matchId
+        val submitted = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
+        val matchId = submitted.matchId
         val revealedAtSubmit = revealedRounds(tableId, matchId)
         if (!check("[$name] Tsumo is accepted", submit(tsumo))) return null
         val held = waitUntil(SYNC_TIMEOUT) { debug.presentationGate.held(tableId).any { it.operation == WIN_OPERATION } }
@@ -288,6 +291,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             nextPlayerId = next.id,
             nextIsAi = next.id in game.aiPlayerStrategyKeys,
             wallAtHold = game.tableState.tileWall.remainingCount,
+            roundAtSubmit = submitted.round(),
             roundAtHold = game.round(),
             revealedAtSubmit = revealedAtSubmit,
         )
@@ -477,8 +481,9 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val name = if (advance == AutotestRoundAdvance.ROUND_SERIAL) "round serial advance" else "opening generation advance"
         val chatBaseline = roundResultLines()
         val held = holdTsumo(name, tableId) ?: return
-        val expected = waitUntilGameSettles(tableId, held.matchId)
-        if (!check("[$name] The game stops changing while the presentation is held", expected != null) || expected == null) return
+        val (matchId, roundSerial, openingGeneration) = held.roundAtSubmit
+        val expected = heldRoundGame(tableId, matchId, roundSerial, openingGeneration)
+        if (!check("[$name] The held round is the table's current game", expected != null) || expected == null) return
         val pending = AutotestWorldServices.services().presentationBusyTracker.pendingOperations(tableId)
         check("[$name] Only the win presentation and the table steps queued behind it hold leases before the advance", pending.sorted() == ADVANCE_WIN_LEASES, pending.toString())
         val winnerTileIds = expected.tableState.players.first { it.id == held.winnerId }.hand.let { hand -> hand.tiles.map { it.id } + listOfNotNull(hand.lastDrawn?.id) }
