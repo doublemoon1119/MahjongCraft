@@ -23,7 +23,7 @@ class StressTestEnvironment internal constructor(
     val historyMode: StressHistoryMode,
     val historyTimer: HeadlessStepTimer,
     val writerTimer: StressWriterTimer,
-    private val sink: StressHistorySink,
+    internal val sink: StressHistorySink,
 ) {
     /** 對局歷史畫面讀取壓力測試紀錄的資料來源。只有寫進資料庫的模式才有。 */
     val historySource: HistoryDataSource? = (sink as? StressHistorySink.Database)?.let { HistoryDataSource(it.writer, store) }

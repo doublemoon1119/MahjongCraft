@@ -23,7 +23,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -34,8 +33,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
 /** 驗證壓力測試資料環境依歷史處理方式處理共用權威來源中的對局歷史。 */
@@ -44,13 +43,10 @@ class StressTestEnvironmentTest {
     @Test
     fun `matches sharing the stress store are archived to the stress database`() = runBlocking {
         val path = databasePath()
-        val environment = assertNotNull(factory().openAt(path, StressHistoryMode.WRITE))
+        val environment = assertNotNull(openUnlimited(path, StressHistoryMode.WRITE))
         try {
             val runtimes = playMatches(environment, count = 2)
-            withTimeout(3.minutes) {
-                val matchIds = runtimes.map { it.matchId().toString() }.toSet()
-                while (!archivedReplayIds(environment, matchIds).containsAll(matchIds)) delay(50.milliseconds)
-            }
+            awaitArchived(environment, runtimes.map { it.matchId() }.toSet())
             assertEquals(emptyMap(), environment.store.snapshot().historyRecordingState.firstMissingSequenceByMatchId)
             assertNotNull(environment.historySource, "Writing to the database must let the history screen read the stress test records.")
             val stages = environment.writerTimer.stageSummaries()
@@ -69,10 +65,9 @@ class StressTestEnvironmentTest {
         val environment = assertNotNull(factory().openAt(path, StressHistoryMode.ENCODE))
         try {
             playMatches(environment, count = 2)
-            withTimeout(3.minutes) {
-                while (environment.store.snapshot().historyRecordingState.let { it.pendingEvents.isNotEmpty() || it.terminalByMatchId.isNotEmpty() }) {
-                    delay(20.milliseconds)
-                }
+            while (environment.store.snapshot().historyRecordingState.let { it.pendingEvents.isNotEmpty() || it.terminalByMatchId.isNotEmpty() }) {
+                check(!environment.historyFailed()) { "The stress history encoding failed" }
+                delay(10.milliseconds)
             }
             val recording = environment.store.snapshot().historyRecordingState
             assertEquals(emptyMap(), recording.firstMissingSequenceByMatchId)
@@ -87,21 +82,31 @@ class StressTestEnvironmentTest {
         assertFalse(path.exists(), "Encoding only must not create a database file.")
     }
 
-    /** 放棄只編碼的環境時，背景工作立即停止：之後產生的待寫事件不再被編碼移除。 */
+    /**
+     * 放棄只編碼的環境會要求取消背景工作：背景工作先正常移除事件，放棄後結束且沒有回報錯誤，之後產生的待寫事件不再被移除。
+     */
     @Test
     fun `abandoning stops the encoding work`() = runBlocking {
         val environment = assertNotNull(factory().openAt(databasePath(), StressHistoryMode.ENCODE))
         try {
-            environment.abandon()
-            environment.abandon()
             val runtime = HeadlessFlowHistoryRuntime.create(
                 scenario = HeadlessHistoryScenario.RIICHI_EAST,
                 registries = bundledHeadlessHistoryRegistries(),
                 store = environment.store,
                 decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             )
-            repeat(RUNNING_STEPS) { runtime.step() }
-            delay(500.milliseconds)
+            repeat(RUNNING_STEPS) { check(runtime.step()) { "The match made no progress" } }
+            assertTrue(environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty(), "The steps recorded no history")
+            while (environment.writerTimer.eventsWritten() == 0L || environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) {
+                check(!environment.historyFailed()) { "The stress history encoding failed" }
+                delay(10.milliseconds)
+            }
+
+            environment.abandon()
+            environment.abandon()
+            (environment.sink as StressHistorySink.EncodeOnly).awaitStopped()
+            assertFalse(environment.historyFailed(), "The encoding stopped because of an error, not because it was abandoned")
+            repeat(RUNNING_STEPS) { check(runtime.step()) { "The match made no progress" } }
 
             assertTrue(environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty())
         } finally {
@@ -113,7 +118,7 @@ class StressTestEnvironmentTest {
     @Test
     fun `abandoning releases the stress database`() = runBlocking {
         val path = databasePath()
-        val environment = assertNotNull(factory().openAt(path, StressHistoryMode.WRITE))
+        val environment = assertNotNull(openUnlimited(path, StressHistoryMode.WRITE))
         try {
             environment.abandon()
 
@@ -209,7 +214,7 @@ class StressTestEnvironmentTest {
      * @param count 要建立並完成的場數。
      * @return 已完成的各場推進器，保留其場次與場地識別碼供斷言使用。
      */
-    private suspend fun playMatches(environment: StressTestEnvironment, count: Int) = withTimeout(3.minutes) {
+    private suspend fun playMatches(environment: StressTestEnvironment, count: Int): List<HeadlessFlowHistoryRuntime> {
         val registries = bundledHeadlessHistoryRegistries()
         val runtimes = List(count) { index ->
             HeadlessFlowHistoryRuntime.create(
@@ -221,12 +226,26 @@ class StressTestEnvironmentTest {
                 matchSeed = testMatchSeed(MATCH_SEED + index),
             )
         }
+        var steps = 0
         while (runtimes.any { it.currentGame() != null }) {
+            check(++steps <= MAX_ROUNDS_OF_STEPS) { "Stress test matches did not finish within $MAX_ROUNDS_OF_STEPS rounds of steps" }
             runtimes.filter { it.currentGame() != null }.forEach { runtime -> check(runtime.step()) { "Stress test match made no progress" } }
-            while (environment.store.snapshot().historyRecordingState.pendingEvents.size > BACKLOG_PAUSE) delay(10.milliseconds)
+            while (environment.store.snapshot().historyRecordingState.pendingEvents.size > BACKLOG_PAUSE) {
+                check(!environment.historyFailed()) { "The stress history work failed" }
+                delay(10.milliseconds)
+            }
         }
-        runtimes
+        return runtimes
     }
+
+    /**
+     * 開啟最後寫入與關閉都不限時的環境。
+     *
+     * @param path 壓力測試資料庫所在路徑。
+     * @param mode 歷史處理方式。
+     * @return 環境。資料庫無法開啟時為 null。
+     */
+    private suspend fun openUnlimited(path: Path, mode: StressHistoryMode): StressTestEnvironment? = factory().openAt(path, mode, shutdownFlushTimeout = Duration.INFINITE, closeTimeout = Duration.INFINITE)
 
     /** @return 新建暫存資料夾中的資料庫路徑。此時尚未建立資料庫檔案。 */
     private fun databasePath(): Path = createTempDirectory("mahjongcraft-stress-test-").resolve("stress-test-history.sqlite")
@@ -244,6 +263,9 @@ class StressTestEnvironmentTest {
     internal companion object {
         /** 待寫事件超過這個數量時等待背景工作追上。 */
         const val BACKLOG_PAUSE = 64
+
+        /** 輪流推進各場對局的輪數上限，與單場生成的步數上限相同。 */
+        const val MAX_ROUNDS_OF_STEPS = 10_000
 
         /** 移除進行中桌子前推進的步數。 */
         const val RUNNING_STEPS = 10
@@ -270,15 +292,42 @@ class StressTestEnvironmentTest {
     }
 
     /**
-     * 讀取壓力測試資料庫中已封存完整 Replay 的場次。
+     * 等已結束的 [matchIds] 都封存成完整 Replay。永遠不會完整封存的情況讓測試直接失敗：
+     *
+     * - 寫入元件回報錯誤，或收據回覆忙碌以外的失敗。
+     * - 紀錄出現序號缺口或未完成的場次，或場次被清理。
+     * - 權威狀態已不再留有某場的任何紀錄（寫入元件確認後才移除），收據卻沒有它的 Replay，也就是它只存成了不完整的紀錄。
+     *   先讀權威狀態再取收據，讀到已移除時，收據一定已經反映它的結果。
      *
      * @param environment 寫入資料庫的壓力測試環境。
-     * @param matchIds 要查詢的場次。
-     * @return 已封存的場次。資料庫忙碌時為空。
+     * @param matchIds 已打完的場次。
      */
-    private suspend fun archivedReplayIds(environment: StressTestEnvironment, matchIds: Set<String>): Set<String> {
+    private suspend fun awaitArchived(environment: StressTestEnvironment, matchIds: Set<Uuid>) {
         val writer = checkNotNull(environment.historySource).writer
-        val result = writer.generationReceipt(matchIds.mapTo(mutableSetOf(), Uuid::parse), checkNotNull(writer.currentSessionId))
-        return (result as? HistoryManagementResult.Success)?.value?.replayBytes?.keys.orEmpty()
+        val ids = matchIds.mapTo(mutableSetOf(), Uuid::toString)
+        while (true) {
+            check(!environment.historyFailed()) { "The stress history writer failed" }
+            val recording = environment.store.snapshot().historyRecordingState
+            assertEquals(emptyMap(), recording.firstMissingSequenceByMatchId, "A stress test match has a history gap")
+            assertTrue(recording.terminalByMatchId.values.all { it.completed }, "A stress test match ended without completing")
+            val settled = matchIds.filterTo(mutableSetOf()) { id ->
+                id !in recording.terminalByMatchId &&
+                    id !in recording.nextSequenceByMatchId &&
+                    id !in recording.decisionsByMatchId &&
+                    recording.pendingEvents.none { it.matchId == id }
+            }
+            when (val result = writer.generationReceipt(matchIds, checkNotNull(writer.currentSessionId))) {
+                is HistoryManagementResult.Success -> {
+                    val archived = result.value.replayBytes.keys
+                    assertTrue(ids.none { it in result.value.pruned }, "A stress test match was pruned: ${result.value.pruned}")
+                    if (archived.containsAll(ids)) return
+                    val partial = settled.filterNot { it.toString() in archived }
+                    assertTrue(partial.isEmpty(), "A stress test match was stored without a complete replay: $partial")
+                }
+                is HistoryManagementResult.Busy -> Unit
+                else -> error("The stress history receipt failed: $result")
+            }
+            delay(10.milliseconds)
+        }
     }
 }

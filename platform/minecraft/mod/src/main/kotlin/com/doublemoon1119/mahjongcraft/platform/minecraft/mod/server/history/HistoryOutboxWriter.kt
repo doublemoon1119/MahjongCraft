@@ -92,7 +92,7 @@ class HistoryOutboxWriter(
     private val retentionCoordinator: HistoryRetentionCoordinator,
     private val observer: HistoryWriterObserver? = null,
     characterAppearance: (Uuid, Uuid) -> AiCharacterSnapshot? = { _, _ -> null },
-    private val shutdownFlushTimeout: Duration = SHUTDOWN_FLUSH_TIMEOUT,
+    private val shutdownFlushTimeout: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT,
     private val clock: Clock = Clock.System,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
@@ -1561,9 +1561,6 @@ class HistoryOutboxWriter(
         /** 用量統計的最大背景更新頻率，不每次事件提交重建快照。 */
         val STORAGE_REFRESH_INTERVAL = 30.seconds
 
-        /** 正常關機時等待最後批次提交的時間上限。 */
-        val SHUTDOWN_FLUSH_TIMEOUT = 5.seconds
-
         /** 即使沒有新事件，也定期評估到期政策及可回收空間。 */
         val MAINTENANCE_INTERVAL = 1.minutes
     }
@@ -1571,6 +1568,9 @@ class HistoryOutboxWriter(
 
 /** 每次提交的最大待寫事件數量。 */
 const val HISTORY_WRITE_BATCH_SIZE = 64
+
+/** 正常關機時等待最後批次提交的時間上限。 */
+val HISTORY_SHUTDOWN_FLUSH_TIMEOUT = 5.seconds
 
 /** 背景寫入閒置時的輪詢間隔。 */
 val HISTORY_WRITER_IDLE_POLL_INTERVAL = 250.milliseconds

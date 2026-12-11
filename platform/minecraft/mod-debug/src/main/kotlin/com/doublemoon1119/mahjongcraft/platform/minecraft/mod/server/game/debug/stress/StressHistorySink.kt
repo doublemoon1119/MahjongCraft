@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -41,23 +42,20 @@ sealed interface StressHistorySink {
      * @property databasePath 壓力測試資料庫檔案。
      * @property closeTimeout 等停止與資料庫關閉完成的上限。
      * @property detachAndAwaitClosed 停止寫入並等資料庫關閉，傳入等待上限；最後寫入正常結束而且資料庫關閉完成時回傳 `true`。
+     * @param closeDispatcher 執行關閉與刪除的 dispatcher。
      */
     class Database internal constructor(
         val writer: HistoryOutboxWriter,
         val databasePath: Path,
         private val closeTimeout: Duration,
         private val detachAndAwaitClosed: suspend (Duration) -> Boolean,
+        closeDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : StressHistorySink {
-        /**
-         * 以正式寫入元件的停止流程建立。
-         *
-         * @param writer 背景寫入元件。
-         * @param databasePath 壓力測試資料庫檔案。
-         */
-        constructor(writer: HistoryOutboxWriter, databasePath: Path) : this(writer, databasePath, CLOSE_TIMEOUT, writer::detachAndAwaitClosed)
-
         /** 執行關閉與刪除的背景工作。不隨任何呼叫端取消。 */
-        private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val closeScope = CoroutineScope(SupervisorJob() + closeDispatcher)
+
+        /** 測試用的停點：關閉決定開始時、停止寫入之前執行。必須在第一次 [close] 之前設定。 */
+        internal var beforeClose: suspend () -> Unit = {}
 
         /**
          * 關閉與刪除的決定，在 [closeScope] 執行。
@@ -73,7 +71,7 @@ sealed interface StressHistorySink {
          * 停止寫入；最後寫入與關閉都及時回報成功才嘗試刪除主檔與 SQLite 附屬檔，其他情況保留檔案並記錄路徑，由使用者手動刪除。
          * 底層等待拋出的取消會傳遞給呼叫端。
          *
-         * - 同一個資料庫只做一次關閉與刪除的決定，由第一次呼叫在自己的背景工作（[Dispatchers.IO]）開始，從停止、等待到刪除都在那裡完成，
+         * - 同一個資料庫只做一次關閉與刪除的決定，由第一次呼叫在自己的背景工作（預設在 [Dispatchers.IO]）開始，從停止、等待到刪除都在那裡完成，
          *   不需要呼叫端的執行緒。之後或同時的呼叫等同一個結果，不再停止或刪除一次。
          * - 停止（等鎖、最後寫入、等關閉訊號）最多等 [closeTimeout]；逾時後停止照常在背景收尾，但不論結果都不刪檔。
          * - 只有最後寫入與關閉都在期限內回報成功時才嘗試刪除；回報失敗、逾時，或等待拋出取消以外的 [Exception] 時保留並記錄。
@@ -96,6 +94,7 @@ sealed interface StressHistorySink {
          * @return 全部刪除時為 `true`；有檔案保留時為 `false`。
          */
         private suspend fun closeOnce(): Boolean {
+            beforeClose()
             val closing = closeScope.async { detachAndAwaitClosed(closeTimeout) }
             val closed = try {
                 withTimeoutOrNull(closeTimeout) { closing.await() }
@@ -136,15 +135,15 @@ sealed interface StressHistorySink {
             logger.info("Kept the abandoned stress test history database {}; delete it manually when no longer needed", databasePath)
         }
 
-        private companion object {
+        internal companion object {
             /** 資料庫主檔與 SQLite WAL／SHM 附屬檔的檔名後綴。 */
-            val DATABASE_FILE_SUFFIXES: List<String> = listOf("", "-wal", "-shm")
+            private val DATABASE_FILE_SUFFIXES: List<String> = listOf("", "-wal", "-shm")
 
             /** 等資料庫關閉完成的上限。 */
             val CLOSE_TIMEOUT: Duration = 10.seconds
 
             /** 記錄保留的檔案。 */
-            val logger = mahjongCraftLogger(Database::class)
+            private val logger = mahjongCraftLogger(Database::class)
         }
     }
 
@@ -163,6 +162,9 @@ sealed interface StressHistorySink {
         override suspend fun close(): Boolean = true.also { job.cancelAndJoin() }
 
         override fun abandon() = job.cancel()
+
+        /** 等背景工作結束，不取消它。 */
+        internal suspend fun awaitStopped() = job.join()
     }
 
     /** 不記錄歷史，沒有背景工作。 */
