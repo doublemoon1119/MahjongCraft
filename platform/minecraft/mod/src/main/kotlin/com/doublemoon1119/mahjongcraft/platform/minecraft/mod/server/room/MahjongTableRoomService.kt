@@ -227,11 +227,12 @@ class MahjongTableRoomService internal constructor(
      *
      * @param tableId 要建立房間的桌子 UUID。
      * @param player 發起建立操作的玩家。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    fun createFromScreen(tableId: Uuid, player: ServerPlayer) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun createFromScreen(tableId: Uuid, player: ServerPlayer): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             if (!isTableReachable(tableId, player)) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableNotReachable)
                 return@launch
@@ -248,11 +249,12 @@ class MahjongTableRoomService internal constructor(
      *
      * @param tableId 要加入的桌子 UUID。
      * @param player 發起加入操作的玩家。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    fun joinFromScreen(tableId: Uuid, player: ServerPlayer) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun joinFromScreen(tableId: Uuid, player: ServerPlayer): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             if (!isTableReachable(tableId, player)) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableNotReachable)
                 return@launch
@@ -372,12 +374,13 @@ class MahjongTableRoomService internal constructor(
      *
      * @param table 玩家互動的麻將桌。
      * @param player 發起離開操作的玩家。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    internal fun leave(table: LocatedMahjongTable, player: ServerPlayer) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    internal fun leave(table: LocatedMahjongTable, player: ServerPlayer): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val tableId = table.tableId
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             if (membershipRepository.getVenueId(playerId) != tableId) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
                 return@launch
@@ -418,11 +421,12 @@ class MahjongTableRoomService internal constructor(
      * [ToggleReadyUseCase] 內部對房主的無操作分支被誤讀成一次真正的狀態切換。
      *
      * @param player 要切換準備狀態的玩家。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    fun ready(player: ServerPlayer) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun ready(player: ServerPlayer): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             val tableId = membershipRepository.getVenueId(playerId)
             if (tableId == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
@@ -637,11 +641,12 @@ class MahjongTableRoomService internal constructor(
      *
      * @param player 發起新增操作的房主。
      * @param strategyKey AI 使用的策略登記 key。不傳時使用 [AddAiPlayerUseCase] 的預設策略。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    fun addAi(player: ServerPlayer, strategyKey: String?) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun addAi(player: ServerPlayer, strategyKey: String?): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             val tableId = membershipRepository.getVenueId(playerId)
             if (tableId == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
@@ -663,11 +668,12 @@ class MahjongTableRoomService internal constructor(
      *
      * @param player 發起踢除操作的房主。
      * @param targetPlayerId 要移出房間的成員 UUID。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    fun kick(player: ServerPlayer, targetPlayerId: Uuid) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun kick(player: ServerPlayer, targetPlayerId: Uuid): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch(dispatchers.main) {
+        return scope.launch(dispatchers.main) {
             val tableId = membershipRepository.getVenueId(playerId)
             if (tableId == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
@@ -768,11 +774,12 @@ class MahjongTableRoomService internal constructor(
      *
      * @param player 發起更新操作的房主。
      * @param newConfig 要套用的新設定。
+     * @return 排入的工作，操作提交或被拒絕時結束。資料無法使用而沒有排入時為 null。
      */
-    fun updateConfig(player: ServerPlayer, newConfig: GameConfig) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun updateConfig(player: ServerPlayer, newConfig: GameConfig): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             val tableId = membershipRepository.getVenueId(playerId)
             if (tableId == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)

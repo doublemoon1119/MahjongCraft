@@ -21,9 +21,8 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
+import java.util.Collections
 import java.util.UUID
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -51,9 +50,9 @@ internal object AutotestConnectionStep : AutotestStep {
         if (!endMatchesWithPlayer(context)) return
 
         if (!context.runCheckedCommand("kill @s")) return
-        if (!context.check("The player died", context.waitUntil(SYNC_TIMEOUT) { client.player?.isDeadOrDying == true })) return
+        if (!context.check("The player died", context.waitUntil { client.player?.isDeadOrDying == true })) return
         checkNotNull(client.player).respawn()
-        val respawned = context.waitUntil(SYNC_TIMEOUT) {
+        val respawned = context.waitUntil {
             context.onServer { server -> server.playerList.getPlayer(playerUuid)?.let { it !== playerBefore && it.isAlive } == true }
         }
         client.setScreen(null)
@@ -81,13 +80,13 @@ internal object AutotestConnectionStep : AutotestStep {
         player.inventory.selected = 0
         if (!context.clearInventory()) return null
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
-        if (!context.check("Holding a wooden table", context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
+        if (!context.check("Holding a wooden table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
         val below = TABLE.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        val placed = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
+        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
         if (!context.check("Placed a table after respawning", placed)) return null
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
-        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen })) return null
+        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil { client.screen is RoomScreen })) return null
         val tableId = checkNotNull(client.screen as? RoomScreen).tableId
         client.setScreen(null)
         if (!context.clearInventory()) return null
@@ -99,11 +98,11 @@ internal object AutotestConnectionStep : AutotestStep {
             context.check("The player has no earlier room to leave", passed = true)
         } else {
             earlier.forEach { venue -> MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Leave(venue.toString())) }
-            val left = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
+            val left = context.waitUntil { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
             if (!context.check("A real leave packet after respawning leaves the earlier room", left, "${context.onServer { server -> roomsWith(server, playerId) }}")) return null
         }
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(tableId.toString()))
-        val inRoom = context.waitUntil(SYNC_TIMEOUT) { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
+        val inRoom = context.waitUntil { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
         val detail = context.onServer { server -> "rooms with the player ${roomsWith(server, playerId)}, room at $tableId ${AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.playerIds}" }
         return tableId.takeIf { context.check("A real room packet after respawning creates a room with the player", inRoom, detail) }
     }
@@ -156,10 +155,10 @@ internal object AutotestConnectionStep : AutotestStep {
     private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid) {
         val router = GlobalContext.get().get<WorldEventRouter>()
         val server = checkNotNull(context.client.singleplayerServer)
-        val decisions = ConcurrentLinkedQueue<Triple<UUID, BlockPos, Boolean>>()
+        val decisions = BreakDecisions()
         val previous = router.breakDecisionObserver
         router.breakDecisionObserver = { player, pos, allowed ->
-            if (player.server === server) decisions += Triple(player.uuid, pos, allowed)
+            if (player.server === server) decisions.record(player.uuid, pos, allowed)
             previous?.invoke(player, pos, allowed)
         }
         try {
@@ -174,33 +173,32 @@ internal object AutotestConnectionStep : AutotestStep {
      *
      * @param context 自動測試的環境。
      * @param tableId 有房間的桌子 ID。
-     * @param decisions 伺服器記下的破壞判斷：玩家 UUID、位置與是否允許。
+     * @param decisions 伺服器記下的破壞判斷。
      */
-    private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid, decisions: ConcurrentLinkedQueue<Triple<UUID, BlockPos, Boolean>>) {
+    private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid, decisions: BreakDecisions) {
         val client = context.client
         val playerId = checkNotNull(client.player).uuid
-
-        /** @return 伺服器對這位玩家在 [pos] 的破壞判斷；還沒判斷時為 null。 */
-        fun decisionAt(pos: BlockPos): Boolean? = decisions.lastOrNull { (id, at, _) -> id == playerId && at == pos }?.third
         if (!context.runCheckedCommand("setblock ${STONE.x} ${STONE.y} ${STONE.z} minecraft:stone")) return
-        if (!context.check("A stone block is placed", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).getBlockState(STONE).`is`(Blocks.STONE) })) return
+        if (!context.check("A stone block is placed", context.waitUntil { checkNotNull(client.level).getBlockState(STONE).`is`(Blocks.STONE) })) return
+        val stoneSince = decisions.count()
         if (!context.check("Breaking the stone is sent", client.gameMode?.startDestroyBlock(STONE, Direction.UP) == true)) return
-        if (!context.check("The server decides the stone break", context.waitUntil(SYNC_TIMEOUT) { decisionAt(STONE) != null })) return
-        if (!context.check("The server allows breaking an ordinary block", decisionAt(STONE) == true)) return
-        val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getBlockState(STONE).isAir } }
+        if (!context.check("The server decides the stone break", context.waitUntil { decisions.first(playerId, STONE, stoneSince) != null })) return
+        if (!context.check("The server allows breaking an ordinary block", decisions.first(playerId, STONE, stoneSince) == true)) return
+        val removed = context.waitUntil { context.onServer { server -> server.overworld().getBlockState(STONE).isAir } }
         if (!context.check("Breaking an ordinary block removes it", removed)) return
 
         val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS
-        if (!context.check("The break cooldown passed", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).gameTime > cooledAt })) return
+        if (!context.check("The break cooldown passed", context.waitUntil { checkNotNull(client.level).gameTime > cooledAt })) return
+        val tableSince = decisions.count()
         if (!context.check("Breaking the table is sent", client.gameMode?.startDestroyBlock(TABLE, Direction.UP) == true)) return
         if (!context.check("The client predicts the table break", checkNotNull(client.level).getBlockState(TABLE).isAir)) return
-        if (!context.check("The server decides the table break", context.waitUntil(SYNC_TIMEOUT) { decisionAt(TABLE) != null })) return
-        if (!context.check("The server refuses breaking a table with room $tableId", decisionAt(TABLE) == false)) return
-        val restored = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
+        if (!context.check("The server decides the table break", context.waitUntil { decisions.first(playerId, TABLE, tableSince) != null })) return
+        if (!context.check("The server refuses breaking a table with room $tableId", decisions.first(playerId, TABLE, tableSince) == false)) return
+        val restored = context.waitUntil { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
         if (!context.check("The server answers the table break by sending the table back", restored)) return
         val tableKept = context.onServer { server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(TABLE).block).toString() == TABLE_ITEM }
         if (!context.check("Breaking a table with room $tableId is refused and the table stays", tableKept)) return
-        breakEmptyTable(context, tableId, ::decisionAt)
+        breakEmptyTable(context, tableId, decisions)
     }
 
     /**
@@ -208,32 +206,64 @@ internal object AutotestConnectionStep : AutotestStep {
      *
      * @param context 自動測試的環境。
      * @param tableId 桌子 ID。
-     * @param decisionAt 伺服器對本機玩家在指定位置的破壞判斷；還沒判斷時為 null。
+     * @param decisions 伺服器記下的破壞判斷。
      */
-    private suspend fun breakEmptyTable(context: AutotestContext, tableId: Uuid, decisionAt: (BlockPos) -> Boolean?) {
+    private suspend fun breakEmptyTable(context: AutotestContext, tableId: Uuid, decisions: BreakDecisions) {
         val client = context.client
         val player = checkNotNull(client.player)
         val koin = GlobalContext.get()
         val states = koin.get<ClientMahjongStateStore>()
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Leave(tableId.toString()))
-        val dissolved = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> tableId !in AutotestWorldServices.services(server).authoritativeStore.state.value.rooms } }
+        val dissolved = context.waitUntil { context.onServer { server -> tableId !in AutotestWorldServices.services(server).authoritativeStore.state.value.rooms } }
         if (!context.check("Leaving as the only player dissolves the room", dissolved)) return
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
-        val opened = context.waitUntil(SYNC_TIMEOUT) {
+        val opened = context.waitUntil {
             (client.screen as? RoomScreen)?.tableId == tableId && states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.VACANT
         }
         if (!context.check("Right-clicking the empty table opens its room screen", opened)) return
         val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS
-        if (!context.check("The break cooldown passed again", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).gameTime > cooledAt })) return
+        if (!context.check("The break cooldown passed again", context.waitUntil { checkNotNull(client.level).gameTime > cooledAt })) return
         if (!context.check("The empty table's room screen is still open before breaking", (client.screen as? RoomScreen)?.tableId == tableId)) return
-        val refusedBefore = decisionAt(TABLE)
+        val since = decisions.count()
         if (!context.check("Breaking the empty table is sent", client.gameMode?.startDestroyBlock(TABLE, Direction.UP) == true)) return
-        val allowed = context.waitUntil(SYNC_TIMEOUT) { decisionAt(TABLE) == true }
-        if (!context.check("The server allows breaking an empty table", allowed, "earlier decision $refusedBefore")) return
-        val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getBlockState(TABLE).isAir } }
+        if (!context.check("The server decides the empty table break", context.waitUntil { decisions.first(player.uuid, TABLE, since) != null })) return
+        if (!context.check("The server allows breaking an empty table", decisions.first(player.uuid, TABLE, since) == true)) return
+        val removed = context.waitUntil { context.onServer { server -> server.overworld().getBlockState(TABLE).isAir } }
         if (!context.check("Breaking an empty table removes it", removed)) return
-        if (!context.check("The removed table closes its room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen !is RoomScreen })) return
-        context.check("The client forgets the removed table", context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId) == null })
+        if (!context.check("The removed table closes its room screen", context.waitUntil { client.screen !is RoomScreen })) return
+        context.check("The client forgets the removed table", context.waitUntil { states.tableOccupancy(tableId) == null })
+    }
+
+    /** 伺服器依序記下的破壞判斷。觀察者在伺服器執行緒寫入，測試在用戶端執行緒讀取。 */
+    private class BreakDecisions {
+        /** 依判斷順序排列：玩家 UUID、位置與是否允許。 */
+        private val entries = Collections.synchronizedList(mutableListOf<Triple<UUID, BlockPos, Boolean>>())
+
+        /**
+         * 記下一次判斷。
+         *
+         * @param playerId 玩家 UUID。
+         * @param pos 位置。
+         * @param allowed 是否允許。
+         */
+        fun record(playerId: UUID, pos: BlockPos, allowed: Boolean) {
+            entries += Triple(playerId, pos, allowed)
+        }
+
+        /** @return 目前記下的判斷數量。送出破壞前取得，之後只看這之後的判斷。 */
+        fun count(): Int = entries.size
+
+        /**
+         * 第 [since] 筆之後，伺服器對這位玩家在 [pos] 的第一次判斷。
+         *
+         * @param playerId 玩家 UUID。
+         * @param pos 位置。
+         * @param since 送出破壞前的 [count]。
+         * @return 是否允許。還沒判斷時為 null。
+         */
+        fun first(playerId: UUID, pos: BlockPos, since: Int): Boolean? = synchronized(entries) {
+            entries.drop(since).firstOrNull { (id, at, _) -> id == playerId && at == pos }?.third
+        }
     }
 
     /** 創造模式兩次破壞之間的冷卻 tick 數。 */
@@ -250,7 +280,4 @@ internal object AutotestConnectionStep : AutotestStep {
 
     /** 中止前面步驟留下的對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_connection"
-
-    /** 等伺服器與客戶端同步的上限。 */
-    private val SYNC_TIMEOUT = 30.seconds
 }

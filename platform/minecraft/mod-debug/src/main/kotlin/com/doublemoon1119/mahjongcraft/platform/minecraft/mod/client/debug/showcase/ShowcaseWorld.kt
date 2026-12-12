@@ -1,8 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.createFreshWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.leaveWorld
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
@@ -26,10 +28,12 @@ internal object ShowcaseWorld {
      * 刪掉上次留下的世界，建立新的世界並開始進入。進入的過程由原版的載入畫面接手。
      *
      * @param client 目前客戶端。
+     * @return 進入失敗時原版回到的畫面，交給 [AutotestContext.waitToEnterWorld]。
      */
-    fun createAndEnter(client: Minecraft) {
+    fun createAndEnter(client: Minecraft): Screen {
         val storage = client.levelSource
         if (storage.levelExists(LEVEL_ID)) storage.createAccess(LEVEL_ID).use { it.deleteLevel() }
+        val returnScreen = TitleScreen()
         val settings = LevelSettings(LEVEL_ID, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, GameRules(), WorldDataConfiguration.DEFAULT)
         createFreshWorld(
             client = client,
@@ -37,8 +41,9 @@ internal object ShowcaseWorld {
             settings = settings,
             options = WorldOptions(SEED, true, false),
             dimensions = { registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions() },
-            returnScreen = TitleScreen(),
+            returnScreen = returnScreen,
         )
+        return returnScreen
     }
 
     /**

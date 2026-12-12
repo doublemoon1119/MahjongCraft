@@ -17,8 +17,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.AABB
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -81,7 +79,7 @@ internal object AutotestWallFailureStep : AutotestStep {
         if (!applyRoomSettings(tableId, east, "The room plays an East match")) return
         if (!check("A match is ready at the table", ensureGameRunning())) return
         val prefix = "mahjongcraft debug round end ["
-        val suggested = commandSuggestions(prefix, SUGGESTION_TIMEOUT)
+        val suggested = commandSuggestions(prefix)
         // 指令補全依候選文字排序，所以只比對候選。
         if (!check("The round end options follow the table's rule", suggested.toSet() == setOf("${prefix}dealer=", "${prefix}combo="), suggested.toString())) return
         val started = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
@@ -104,7 +102,7 @@ internal object AutotestWallFailureStep : AutotestStep {
         if (!waitForLocalTurn(sameRoundAs = started)) return
         if (!endRoundByCommand()) return
 
-        val attempted = waitUntil(ROUND_TIMEOUT) { refused.get() != null || leftMatch(tableId, started) }
+        val attempted = waitUntil { refused.get() != null || leftMatch(tableId, started) }
         if (!check("The next hand tries to build its wall", attempted && refused.get() != null, matchState(tableId, started))) return
         val failure = checkNotNull(refused.get())
         val failedGame = failure.game
@@ -113,11 +111,11 @@ internal object AutotestWallFailureStep : AutotestStep {
         checkNotNull(failedGame)
         if (!check("The previous hand has tiles at the table when the wall fails", failure.tableTiles.isNotEmpty())) return
 
-        val settled = waitUntil(READY_TIMEOUT) { openingWall(tableId, started.matchId) == OpeningWallState.Failed || leftMatch(tableId, started) }
+        val settled = waitUntil { openingWall(tableId, started.matchId) == OpeningWallState.Failed || leftMatch(tableId, started) }
         val outcome = openingWall(tableId, started.matchId)
         if (!check("The next hand records a failed wall", settled && outcome == OpeningWallState.Failed, "wall $outcome, ${matchState(tableId, started)}")) return
         // 發牌在同一次呈現裡先移除舊牌再擺出手牌，所以手牌出現時舊牌已經移除。
-        val dealt = waitUntil(READY_TIMEOUT) { onServer { hasHandTiles(it, failedGame) } || leftMatch(tableId, started) }
+        val dealt = waitUntil { onServer { hasHandTiles(it, failedGame) } || leftMatch(tableId, started) }
         if (!check("The next hand deals its tiles straight to the hands", dealt && onServer { hasHandTiles(it, failedGame) }, matchState(tableId, started))) return
         val remaining = onServer { failure.tableTiles.count { id -> it.overworld().getEntity(id) != null } }
         check("No tile of the previous hand stays at the table", remaining == 0, "$remaining of ${failure.tableTiles.size} remain")
@@ -199,13 +197,4 @@ internal object AutotestWallFailureStep : AutotestStep {
 
     /** 找桌旁牌的水平與垂直範圍。 */
     private const val TILE_SEARCH_RADIUS = 16.0
-
-    /** 流局結算演出播完、開到下一局的最長時間。 */
-    private val ROUND_TIMEOUT = 2.minutes
-
-    /** 等牌牆結果與發牌的最長時間。 */
-    private val READY_TIMEOUT = 2.minutes
-
-    /** 等強制結束選項補全的最長時間。 */
-    private val SUGGESTION_TIMEOUT = 10.seconds
 }

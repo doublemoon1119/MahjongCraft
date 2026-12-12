@@ -16,7 +16,6 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.level.Level
 import java.util.UUID
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -102,10 +101,10 @@ internal fun AutotestContext.clientTablePresentation(id: UUID): TablePresentatio
  * @return 是否已移除。
  */
 internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: List<UUID>): Boolean {
-    val serverRemoved = waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) { onServer { server -> ids.none { id -> server.overworld().getEntity(id) != null } } }
+    val serverRemoved = waitUntil { onServer { server -> ids.none { id -> server.overworld().getEntity(id) != null } } }
     return serverRemoved &&
         awaitSyncBoundary() &&
-        waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) {
+        waitUntil {
             ids.none { id -> client.level?.entitiesForRendering()?.any { it.uuid == id } == true }
         }
 }
@@ -156,7 +155,7 @@ private suspend fun AutotestContext.checkConfirmationControl(confirmations: Auto
         entity.uuid
     }
     try {
-        val recorded = waitUntil(TABLE_PRESENTATION_SYNC_TIMEOUT) { confirmations.allConfirmed(listOf(control)) }
+        val recorded = waitUntil { confirmations.allConfirmed(listOf(control)) }
         check("The client confirmation record has a shown control before reloading table presentations $which", recorded)
     } finally {
         withContext(NonCancellable) { onServer { _ -> active.endPreview(previewTable) } }
@@ -169,6 +168,3 @@ private const val CONTROL_PLAY_TICKS = 20L * 60L
 
 /** 對照聲音時間線的聲音；它在播放前就移除，音量也是 0。 */
 private const val CONTROL_SOUND_ID = "mahjongcraft:voice.taiwan.chi"
-
-/** 等伺服器處理與客戶端收到一次性桌上表演變化的最長時間。 */
-private val TABLE_PRESENTATION_SYNC_TIMEOUT = 10.seconds

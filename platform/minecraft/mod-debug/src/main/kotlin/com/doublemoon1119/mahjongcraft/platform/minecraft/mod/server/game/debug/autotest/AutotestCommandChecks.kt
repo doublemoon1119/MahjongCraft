@@ -5,13 +5,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.mojang.brigadier.arguments.StringArgumentType
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
@@ -24,7 +23,6 @@ import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
 import java.util.Optional
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.time.Duration
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -38,13 +36,11 @@ import kotlin.uuid.toKotlinUuid
  * @property server 目前伺服器。
  * @property world 取得所屬存檔的伺服器端服務。每次使用時查找。
  * @property candidates 補全使用的房間成員候選來源。
- * @property timeout 等待重新載入、補全與非同步回覆的最長時間。
  */
 internal class AutotestCommandChecks(
     private val server: MinecraftServer,
     private val world: () -> WorldEntryServices,
     private val candidates: RoomMemberCandidateResolver,
-    private val timeout: Duration,
 ) {
     /**
      * 重新載入資料包，確認指令分派器換成新的。
@@ -53,18 +49,11 @@ internal class AutotestCommandChecks(
      */
     suspend fun AutotestServerContext.reload(): Boolean {
         val before = server.commands.dispatcher
-        val outcome = withTimeoutOrNull(timeout) {
-            try {
-                server.reloadResources(server.packRepository.selectedIds).await()
-                Result.success(Unit)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (exception: Exception) {
-                Result.failure(exception)
-            }
-        }
-        if (!check("The data packs reload within $timeout", outcome != null)) return false
-        if (!check("The data packs reload without an error", checkNotNull(outcome).isSuccess, outcome.exceptionOrNull()?.toString())) return false
+        val reload = server.reloadResources(server.packRepository.selectedIds)
+        val done = awaitCheck("The data packs reload", "the data pack reload") { if (reload.isDone) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Reloading") }
+        if (done == null) return false
+        val error = runCatching { reload.join() }.exceptionOrNull()
+        if (!check("The data packs reload without an error", error == null, error?.toString())) return false
         return check("Reloading replaces the command dispatcher", server.commands.dispatcher !== before)
     }
 
@@ -85,8 +74,8 @@ internal class AutotestCommandChecks(
         if (!check("The room has AI players", members.isNotEmpty() && initial.keys == members.toSet(), "$initial for $members")) return
         check("Every AI in the room is suggested as a strategy target", aiTargetSuggestions(host) == initial.values.toList(), "expected ${initial.values}")
         val removed = members.first()
-        rooms.kick(host, removed)
-        if (!check("An AI leaves the room", waitUntil(timeout) { world().roomRepository.getRoom(tableId)?.aiPlayerIds?.contains(removed) == false })) return
+        if (!awaitJob("An AI leaves the room", rooms.kick(host, removed))) return
+        if (!check("An AI leaves the room", world().roomRepository.getRoom(tableId)?.aiPlayerIds?.contains(removed) == false)) return
         val afterKick = expectedTargets(hostId)
         val kickSuggestions = aiTargetSuggestions(host)
         check(
@@ -94,9 +83,8 @@ internal class AutotestCommandChecks(
             passed = removed !in afterKick && afterKick.keys == initial.keys - removed && kickSuggestions == afterKick.values.toList(),
             detail = "expected ${afterKick.values}, suggested $kickSuggestions",
         )
-        rooms.addAi(host, AutotestServerTable.AI_STRATEGY)
-        val joined = waitUntil(timeout) { world().roomRepository.getRoom(tableId)?.aiPlayerIds?.size == members.size }
-        if (!check("An AI joins the room", joined)) return
+        if (!awaitJob("An AI joins the room", rooms.addAi(host, AutotestServerTable.AI_STRATEGY))) return
+        if (!check("An AI joins the room", world().roomRepository.getRoom(tableId)?.aiPlayerIds?.size == members.size)) return
         val afterAdd = expectedTargets(hostId)
         val added = afterAdd.keys - afterKick.keys
         val addSuggestions = aiTargetSuggestions(host)
@@ -133,12 +121,14 @@ internal class AutotestCommandChecks(
         check("The console's config show has no hover text", config != null && !config.hasHover())
         console.replies.clear()
         performCommand(server, source, "$ROOT history status")
-        val replied = waitUntil(timeout) { console.replies.any { MinecraftConfigCommandKeys.HISTORY_STATUS in it.keys() } }
-        val status = console.replies.firstOrNull { MinecraftConfigCommandKeys.HISTORY_STATUS in it.keys() }
+        // 牌譜狀態在背景讀取，讀完才回覆。
+        val status = awaitCheck("The console's history status replies", "the history status reply") {
+            console.replies.firstOrNull { MinecraftConfigCommandKeys.HISTORY_STATUS in it.keys() }?.let { AutotestWaitOutcome.Ready(it) }
+                ?: AutotestWaitOutcome.Pending("replies ${console.replies.map { it.keys() }}")
+        }
         check(
             name = "The console's history status reports a connected database that records matches",
-            passed = replied &&
-                status != null &&
+            passed = status != null &&
                 listOf(
                     MinecraftConfigCommandKeys.HISTORY_CONNECTED,
                     MinecraftConfigCommandKeys.HISTORY_RECORDING_ENABLED,
@@ -179,12 +169,13 @@ internal class AutotestCommandChecks(
      * @param host 執行指令的房主。
      * @return 候選文字。
      */
-    private suspend fun aiTargetSuggestions(host: ServerPlayer): List<String> {
+    private suspend fun AutotestServerContext.aiTargetSuggestions(host: ServerPlayer): List<String> {
         val dispatcher = server.commands.dispatcher
         val parsed = dispatcher.parse("$ROOT room ai strategy ", host.createCommandSourceStack())
-        return checkNotNull(withTimeoutOrNull(timeout) { dispatcher.getCompletionSuggestions(parsed).await() }) { "No suggestions within $timeout" }
-            .list
-            .map { it.text }
+        val suggestions = dispatcher.getCompletionSuggestions(parsed)
+        val result = awaitOutcome("the AI target suggestions") { if (suggestions.isDone) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Suggesting") }
+        check(result is AutotestWaitResult.Ready) { "No suggestions: $result" }
+        return suggestions.join().list.map { it.text }
     }
 
     /** 沒有實體的指令來源，記錄收到的回覆。 */

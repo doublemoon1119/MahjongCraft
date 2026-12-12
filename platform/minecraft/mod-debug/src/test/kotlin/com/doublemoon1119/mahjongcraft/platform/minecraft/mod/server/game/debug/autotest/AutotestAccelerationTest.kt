@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TestTimeSource
+import kotlin.test.assertIs
 
 /** 驗證刻加速依是否有牌局推進切換刻速、遵守安全上限並在停止時改回原速。 */
 class AutotestAccelerationTest {
@@ -19,9 +18,6 @@ class AutotestAccelerationTest {
 
     /** 依序設定過的刻速。 */
     private val setRates = mutableListOf<Float>()
-
-    /** 測試用的實際時間。 */
-    private val clock = TestTimeSource()
 
     /** 模擬的原版刻速狀態。 */
     private val vanilla = object : AutotestAcceleration.VanillaTickRate {
@@ -49,8 +45,6 @@ class AutotestAccelerationTest {
         vanilla = vanilla,
         fastTicksPerSecond = 1_000f,
         tickBudget = tickBudget,
-        timeBudget = 1.minutes,
-        timeSource = clock,
     )
 
     /** 沒有推進時提高刻速，有推進時改回每秒 20 刻；刻速相同時不重複設定；停止時改回原速並確認，第二次停止回傳同一個結果、不再設定。 */
@@ -59,10 +53,10 @@ class AutotestAccelerationTest {
         val acceleration = acceleration()
 
         assertEquals(AutotestAcceleration.StartResult.STARTED, acceleration.start())
-        acceleration.onTick(advancing = false)
-        acceleration.onTick(advancing = false)
-        acceleration.onTick(advancing = true)
-        acceleration.onTick(advancing = false)
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        acceleration.onTick(advancing = true, outcome = PENDING)
+        acceleration.onTick(advancing = false, outcome = PENDING)
         assertEquals(AutotestAcceleration.StopResult.RESTORED, acceleration.stop())
         assertEquals(AutotestAcceleration.StopResult.RESTORED, acceleration.stop())
 
@@ -93,34 +87,75 @@ class AutotestAccelerationTest {
         frozen = true
         val refused = acceleration()
         assertEquals(AutotestAcceleration.StartResult.BUSY, refused.start())
-        refused.onTick(advancing = false)
+        refused.onTick(advancing = false, outcome = PENDING)
         assertEquals(AutotestAcceleration.StopResult.NOT_RUNNING, refused.stop())
 
         assertEquals(emptyList(), setRates)
     }
 
-    /** 刻數上限用完時改回原速並不再加速；實際時間上限用完時也一樣。 */
+    /** 刻數上限用完時改回原速並不再加速。 */
     @Test
     fun `budgets end the acceleration`() {
         val byTicks = acceleration(tickBudget = 2)
         byTicks.start()
-        byTicks.onTick(advancing = false)
-        byTicks.onTick(advancing = false)
-        byTicks.onTick(advancing = false)
+        byTicks.onTick(advancing = false, outcome = PENDING)
+        byTicks.onTick(advancing = false, outcome = PENDING)
+        byTicks.onTick(advancing = false, outcome = PENDING)
         assertEquals(listOf(1_000f, 20f), setRates)
         assertEquals(1L, byTicks.timing().values["tickBudgetExhaustedCount"])
         assertEquals(true, byTicks.endedEarly)
+    }
 
-        setRates.clear()
-        val byTime = acceleration()
-        byTime.start()
-        byTime.onTick(advancing = false)
-        clock += 61.seconds
-        byTime.onTick(advancing = false)
-        byTime.onTick(advancing = false)
+    /** 要等的事有結果的那一刻剛好用完刻數上限時，先算有結果：改回原速，不算提早結束；之後的刻不再改刻速。 */
+    @Test
+    fun `a result on the tick the budget runs out is not an early end`() {
+        val acceleration = acceleration(tickBudget = 2)
+        acceleration.start()
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        acceleration.onTick(advancing = false, outcome = READY)
+        acceleration.onTick(advancing = false, outcome = READY)
         assertEquals(listOf(1_000f, 20f), setRates)
-        assertEquals(1L, byTime.timing().values["timeBudgetExhaustedCount"])
-        assertEquals(0L, byTime.timing().values["tickBudgetExhaustedCount"])
+        assertEquals(false, acceleration.endedEarly)
+        assertEquals(1L, acceleration.timing().values["settledCount"])
+        assertEquals(0L, acceleration.timing().values["tickBudgetExhaustedCount"])
+    }
+
+    /** 要等的事在刻結束時才算有結果：那一刻結束之前等待的一方還在等，結束之後讀到的是記下的結果，而且那一刻已算進快刻。 */
+    @Test
+    fun `the wait reads the result recorded at tick end`() {
+        val acceleration = acceleration()
+        acceleration.start()
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        assertIs<AutotestWaitOutcome.Pending>(acceleration.waitOutcome())
+        assertEquals(false, acceleration.ranFast)
+        acceleration.onTick(advancing = false, outcome = READY)
+        assertEquals(READY, acceleration.waitOutcome())
+        assertEquals(true, acceleration.ranFast)
+        acceleration.onTick(advancing = false, outcome = AutotestWaitOutcome.Failed("changed later"))
+        assertEquals(READY, acceleration.waitOutcome())
+        assertEquals(false, acceleration.endedEarly)
+    }
+
+    /** 有一桌不可能再回房時，記下的是那個失敗原因，不是之後用完上限。 */
+    @Test
+    fun `a terminal outcome keeps its reason`() {
+        val acceleration = acceleration(tickBudget = 2)
+        acceleration.start()
+        acceleration.onTick(advancing = false, outcome = AutotestWaitOutcome.Failed("riichi: no room"))
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        assertEquals(AutotestWaitOutcome.Failed("riichi: no room"), acceleration.waitOutcome())
+        assertEquals(false, acceleration.endedEarly)
+    }
+
+    /** 沒有結果而用完上限時，等待的一方得到提早結束的失敗。 */
+    @Test
+    fun `an exhausted budget without a result fails the wait`() {
+        val acceleration = acceleration(tickBudget = 1)
+        acceleration.start()
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        assertIs<AutotestWaitOutcome.Failed>(acceleration.waitOutcome())
     }
 
     /** 設定加速後在下一次刻結束前就停止時，沒有任何刻間隔以加速刻速排程，不算跑過快刻；連續兩次刻結束都在加速刻速下才算。 */
@@ -128,21 +163,21 @@ class AutotestAccelerationTest {
     fun `an acceleration stopped right after it was set has not run fast`() {
         val stoppedEarly = acceleration()
         stoppedEarly.start()
-        stoppedEarly.onTick(advancing = false)
+        stoppedEarly.onTick(advancing = false, outcome = PENDING)
         stoppedEarly.stop()
         assertEquals(false, stoppedEarly.ranFast)
 
         val ran = acceleration()
         ran.start()
-        ran.onTick(advancing = false)
-        ran.onTick(advancing = false)
+        ran.onTick(advancing = false, outcome = PENDING)
+        ran.onTick(advancing = false, outcome = PENDING)
         assertEquals(false, ran.ranFast, "only one tick ended after the rate was set")
-        ran.onTick(advancing = false)
+        ran.onTick(advancing = false, outcome = PENDING)
         assertEquals(true, ran.ranFast)
 
         val alternating = acceleration()
         alternating.start()
-        listOf(false, true, false, true, false, true).forEach { alternating.onTick(advancing = it) }
+        listOf(false, true, false, true, false, true).forEach { alternating.onTick(advancing = it, outcome = PENDING) }
         assertEquals(false, alternating.ranFast, "separate short accelerations were added together")
     }
 
@@ -163,9 +198,9 @@ class AutotestAccelerationTest {
 
             override fun frozen(): Boolean = false
         }
-        val acceleration = AutotestAcceleration(stuck, fastTicksPerSecond = 1_000f, tickBudget = 1_000, timeBudget = 1.minutes, timeSource = clock)
+        val acceleration = AutotestAcceleration(stuck, fastTicksPerSecond = 1_000f, tickBudget = 1_000)
         acceleration.start()
-        acceleration.onTick(advancing = false)
+        acceleration.onTick(advancing = false, outcome = PENDING)
 
         assertEquals(AutotestAcceleration.StopResult.RESTORE_FAILED, acceleration.stop())
         assertEquals(1L, acceleration.timing().values["stop:restore_failedCount"])
@@ -188,10 +223,10 @@ class AutotestAccelerationTest {
 
             override fun frozen(): Boolean = false
         }
-        val acceleration = AutotestAcceleration(ignoring, fastTicksPerSecond = 1_000f, tickBudget = 1_000, timeBudget = 1.minutes, timeSource = clock)
+        val acceleration = AutotestAcceleration(ignoring, fastTicksPerSecond = 1_000f, tickBudget = 1_000)
         acceleration.start()
-        acceleration.onTick(advancing = false)
-        acceleration.onTick(advancing = false)
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        acceleration.onTick(advancing = false, outcome = PENDING)
 
         assertEquals(true, acceleration.endedEarly)
         assertEquals(1L, acceleration.timing().values["applyFailedCount"])
@@ -216,13 +251,21 @@ class AutotestAccelerationTest {
 
             override fun frozen(): Boolean = false
         }
-        val acceleration = AutotestAcceleration(flaky, fastTicksPerSecond = 1_000f, tickBudget = 1_000, timeBudget = 1.minutes, timeSource = clock)
+        val acceleration = AutotestAcceleration(flaky, fastTicksPerSecond = 1_000f, tickBudget = 1_000)
         acceleration.start()
-        acceleration.onTick(advancing = false)
+        acceleration.onTick(advancing = false, outcome = PENDING)
         assertEquals(AutotestAcceleration.StopResult.RESTORE_FAILED, acceleration.stop())
 
         ignoreRestore = false
 
         assertEquals(AutotestAcceleration.StopResult.RESTORED, acceleration.stop())
+    }
+
+    private companion object {
+        /** 還沒有結果。 */
+        val PENDING = AutotestWaitOutcome.Pending("not yet")
+
+        /** 各桌都已回房。 */
+        val READY = AutotestWaitOutcome.Ready(Unit)
     }
 }

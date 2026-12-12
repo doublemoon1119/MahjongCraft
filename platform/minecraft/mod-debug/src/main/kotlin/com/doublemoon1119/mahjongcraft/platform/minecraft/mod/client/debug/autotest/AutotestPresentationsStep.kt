@@ -9,8 +9,6 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -40,10 +38,10 @@ internal object AutotestPresentationsStep : AutotestStep {
     private suspend fun runPresentation(context: AutotestContext, presentation: Presentation): Boolean {
         val before = context.modEntityPositions().keys
         if (!context.runCheckedCommand(presentation.command)) return false
-        val spawned = context.waitUntil(SPAWN_TIMEOUT) { (context.modEntityPositions().keys - before).isNotEmpty() }
+        val spawned = context.waitUntil { (context.modEntityPositions().keys - before).isNotEmpty() }
         if (!context.check("Presentation ${presentation.name} spawns its entities", spawned)) return false
         val firstSeen = mutableMapOf<UUID, Boolean>()
-        val paired = context.waitUntil(SPAWN_TIMEOUT) {
+        val paired = context.waitUntil {
             val serverIds = context.newTablePresentationIds(before)
             serverIds.forEach { id -> context.clientTablePresentation(id)?.let { entity -> firstSeen.getOrPut(id) { entity.displayConfirmed } } }
             serverIds.isNotEmpty() && firstSeen.keys.containsAll(serverIds)
@@ -58,7 +56,7 @@ internal object AutotestPresentationsStep : AutotestStep {
         val center = Vec3(positions.map { it.x }.average(), positions.minOf { it.y }, positions.map { it.z }.average())
         context.overheadScreenshot("presentation-${presentation.name}", center)
         val saved = context.checkReloadedPresentations(presentation, before)
-        val finished = context.waitUntil(FINISH_TIMEOUT) { (context.modEntityPositions().keys - before).isEmpty() }
+        val finished = context.waitUntil { (context.modEntityPositions().keys - before).isEmpty() }
         if (!context.check("Presentation ${presentation.name} finishes and removes its entities", finished)) return false
         saved?.let { context.checkReloadedTablePresentationsNeverShown(it, "of ${presentation.name} past their end") }
         return true
@@ -81,7 +79,7 @@ internal object AutotestPresentationsStep : AutotestStep {
         val saved = onServer { server -> newTablePresentations(server, before).map(::saveTablePresentation) }
         if (!check("Presentation $name has table presentations to reload", saved.isNotEmpty())) return null
         val copies = onServer { server -> reloadTablePresentations(server, saved) }
-        val shown = waitUntil(SPAWN_TIMEOUT) { copies.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
+        val shown = waitUntil { copies.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
         check("Reloaded table presentations of $name are confirmed while their key is current", shown)
         checkReloadedTablePresentationsNeverShown(saved.map { it.withKey(Uuid.random()) }, "of $name with another key")
         return saved
@@ -132,12 +130,6 @@ internal object AutotestPresentationsStep : AutotestStep {
      * @property captureTicks 觸發後到截圖的遊戲刻數，對應想看的畫面。
      */
     private data class Presentation(val name: String, val command: String, val captureTicks: Int)
-
-    /** 等預覽生成實體的最長時間。 */
-    private val SPAWN_TIMEOUT = 10.seconds
-
-    /** 等預覽播完的最長時間。 */
-    private val FINISH_TIMEOUT = 2.minutes
 
     /** 依序觸發的預覽。 */
     private val PRESENTATIONS = listOf(

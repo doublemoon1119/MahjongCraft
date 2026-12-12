@@ -228,7 +228,7 @@ class HistoryScreenController internal constructor(
             roundCount = state.summary?.detail?.rounds?.size,
             replayStep = replay?.step,
             replayStepReady = replay?.state != null && replay.status == HistoryBrowseStatus.Ready,
-            replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else emptyList(),
+            replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else null,
         )
     }
 

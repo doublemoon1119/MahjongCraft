@@ -13,7 +13,6 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -92,7 +91,7 @@ internal object AutotestTableOverlapStep : AutotestStep {
             state.block.setPlacedBy(level, controller, state, null, ItemStack.EMPTY)
         }
         var entry: TableLocationEntry? = null
-        val registered = context.waitUntil(SYNC_TIMEOUT) {
+        val registered = context.waitUntil {
             entry = context.onServer { server -> AutotestWorldServices.services(server).tableLocationRegistry.get(tableId) }
             entry?.location == locationOf(controller)
         }
@@ -135,7 +134,4 @@ internal object AutotestTableOverlapStep : AutotestStep {
 
     /** 範例模組矮桌的方塊 ID。 */
     private const val FLAT_TABLE = "mahjongcraft_example:low_table"
-
-    /** 等伺服器登記的上限。 */
-    private val SYNC_TIMEOUT = 30.seconds
 }

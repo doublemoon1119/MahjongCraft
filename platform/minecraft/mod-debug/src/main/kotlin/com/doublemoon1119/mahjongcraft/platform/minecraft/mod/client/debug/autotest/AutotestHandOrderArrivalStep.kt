@@ -34,8 +34,6 @@ import java.util.concurrent.RejectedExecutionException
 import kotlin.math.atan2
 import kotlin.math.sqrt
 import kotlin.math.tan
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
@@ -72,10 +70,10 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         val oldGeneration = checkNotNull(store.openingGeneration(tableId))
         val held = withHeldPackets(MahjongChannels.observerView.channelId) { gate ->
             if (!loadScenario(label)) return@withHeldPackets null
-            val reached = waitUntil(ARRIVAL_TIMEOUT) { handOrderSample(tableId)?.isNewerThan(oldGeneration) == true }
+            val reached = waitUntil { handOrderSample(tableId)?.isNewerThan(oldGeneration) == true }
             if (!check("The new opening's hand order applies before its game ($label)", reached, handOrderSample(tableId).toString())) return@withHeldPackets null
             if (!check("The table is idle ($label)", waitUntilTableIdle())) return@withHeldPackets null
-            val settled = waitUntil(ARRIVAL_TIMEOUT) { handOrderSample(tableId)?.latestEffectiveAt.let { it == null || it <= worldTime() } }
+            val settled = waitUntil { handOrderSample(tableId)?.latestEffectiveAt.let { it == null || it <= worldTime() } }
             if (!check("The hand order has no pending entry ($label)", settled)) return@withHeldPackets null
             val sample = checkNotNull(handOrderSample(tableId))
             val gameHeld = store.openingGeneration(tableId) == oldGeneration && gate.heldCounts.isNotEmpty()
@@ -84,7 +82,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
             val rendered = checkTilePositions(label, tableId) { it.sample.isNewerThan(oldGeneration) && isSettledAt(it.sample, it.worldTime) } ?: return@withHeldPackets null
             HandView.capture(this, label, rendered.sample, screenshotName = "entries-first-held")
         } ?: return
-        val applied = waitUntil(ARRIVAL_TIMEOUT) { checkNotNull(store.openingGeneration(tableId)) > oldGeneration }
+        val applied = waitUntil { checkNotNull(store.openingGeneration(tableId)) > oldGeneration }
         if (!check("The new game applies after its release ($label)", applied)) return
         val rendered = checkHandOrderAtRest(label = "after the held game arrives", requireTimeline = true) ?: return
         val released = HandView.positionsOf(this, rendered.sample)
@@ -103,7 +101,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         val oldGeneration = checkNotNull(store.openingGeneration(tableId))
         withHeldPackets(MahjongChannels.handOrderReset.channelId, MahjongChannels.handOrderEntry.channelId) { gate ->
             if (!loadScenario(label)) return@withHeldPackets null
-            val applied = waitUntil(ARRIVAL_TIMEOUT) { checkNotNull(store.openingGeneration(tableId)) > oldGeneration }
+            val applied = waitUntil { checkNotNull(store.openingGeneration(tableId)) > oldGeneration }
             if (!check("The new game applies before its hand order ($label)", applied)) return@withHeldPackets null
             if (!check("The table is idle ($label)", waitUntilTableIdle())) return@withHeldPackets null
             waitTicks(1)
@@ -160,7 +158,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
                 loaded.openingGeneration.takeIf { check("The crosshair selects the tile it aims at ($label)", targeted == aim.tile, "aimed ${aim.tile}, selected $targeted") }
             }
         } ?: return
-        val loaded = waitUntil(ARRIVAL_TIMEOUT) { store.openingGeneration(tableId) == newGeneration }
+        val loaded = waitUntil { store.openingGeneration(tableId) == newGeneration }
         if (!check("The game of the held opening applies after its release ($label)", loaded, "expected $newGeneration, client ${store.openingGeneration(tableId)}")) return
         if (!waitForCurrentTimeline(label, tableId)) return
         checkHandOrderAtRest(label = "after the held game and entries arrive", requireTimeline = true)
@@ -367,7 +365,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      */
     private suspend fun AutotestContext.waitForCurrentTimeline(label: String, tableId: Uuid): Boolean {
         val store = GlobalContext.get().get<ClientMahjongStateStore>()
-        val current = waitUntil(ARRIVAL_TIMEOUT) {
+        val current = waitUntil {
             val sample = handOrderSample(tableId)
             sample != null && sample.timelineMatchId == store.matchId(tableId) && sample.timelineOpeningGeneration == store.openingGeneration(tableId)
         }
@@ -391,8 +389,8 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     private suspend fun AutotestContext.loadScenario(label: String): Boolean {
         val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
         // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         return check("The scenario loads ($label)", answered && feedback.succeeded, detail)
     }
 
@@ -572,12 +570,6 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
 
     /** 原版水平角度與數學角度之間差的四分之一圈（度）。 */
     private const val QUARTER_TURN_DEGREES = 90f
-
-    /** 等場景載入結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
-    private val LOAD_TIMEOUT = 3.minutes
-
-    /** 等封包到達與套用的最長時間。 */
-    private val ARRIVAL_TIMEOUT = 60.seconds
 
     /** 正上方鏡頭的高度相對於剛好框住牌所需高度的倍數。 */
     private const val OVERHEAD_MARGIN = 1.5

@@ -7,8 +7,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGame
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.entity.Entity
 import org.koin.core.context.GlobalContext
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * 在開局的牌桌上依序載入日麻的 debug 場景，以玩家的身分做出場景預期的操作，檢查結果並截圖。
@@ -37,8 +35,8 @@ internal object AutotestScenesStep : AutotestStep {
     private suspend fun loadScenario(context: AutotestContext, name: String): Boolean {
         val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
         // 指令只排程載入，結果之後才以回饋送回。
-        val answered = context.waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = context.waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!context.check("Scenario $name loads", answered && feedback.succeeded, detail)) return false
         if (!context.check("Scenario $name presentation finishes", context.waitUntilTableIdle())) return false
         context.tableScreenshots("scenario-$name")
@@ -62,7 +60,7 @@ internal object AutotestScenesStep : AutotestStep {
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
         if (!context.check("Tsumo is accepted", context.submit(tsumo))) return
         context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO))
-        val settled = context.waitUntil(SETTLEMENT_TIMEOUT) { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true }
+        val settled = context.waitUntil { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true }
         if (!context.check("The win settlement appears", settled)) return
         context.tableScreenshots("ippatsu-tsumo-settlement")
     }
@@ -93,7 +91,7 @@ internal object AutotestScenesStep : AutotestStep {
      * @param soundId 聲音識別碼。
      * @return 在時限內被要求播放時為 true。
      */
-    private suspend fun AutotestContext.waitForSound(soundId: String): Boolean = waitUntil(SOUND_TIMEOUT) {
+    private suspend fun AutotestContext.waitForSound(soundId: String): Boolean = waitUntil {
         AutotestRuntime.peekSounds().any { it.soundId == soundId }
     }
 
@@ -112,15 +110,6 @@ internal object AutotestScenesStep : AutotestStep {
      * @property play 載入後做的操作與檢查。
      */
     private class Scenario(val name: String, val play: suspend (AutotestContext) -> Unit)
-
-    /** 等場景載入結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
-    private val LOAD_TIMEOUT = 3.minutes
-
-    /** 等聲音被要求播放的最長時間。 */
-    private val SOUND_TIMEOUT = 10.seconds
-
-    /** 和牌後等結算演出出現的最長時間。 */
-    private val SETTLEMENT_TIMEOUT = 60.seconds
 
     /** 和牌結算演出的實體類型名稱。 */
     private const val WIN_SETTLEMENT_ENTITY = "win_settlement_presentation"

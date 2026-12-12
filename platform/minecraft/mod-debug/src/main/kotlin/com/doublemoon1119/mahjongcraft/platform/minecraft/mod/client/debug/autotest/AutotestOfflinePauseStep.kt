@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -35,16 +34,16 @@ internal object AutotestOfflinePauseStep : AutotestStep {
         val tableId = context.onServer { table.place(bot) }
         if (!context.check("The bot places a table", tableId != null)) return
         val id = checkNotNull(tableId)
-        if (!context.check("The table location is registered", context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().tableLocationRegistry.get(id) != null })) return
+        if (!context.check("The table location is registered", context.waitUntil { AutotestWorldServices.services().tableLocationRegistry.get(id) != null })) return
         if (!openRoom(context, table, bot, id)) return
         if (!startMatch(context, table, bot, id)) return
 
         val standing = table.standingPosition
         if (!context.teleport(x = standing.x, y = standing.y, z = standing.z, yaw = 0f, pitch = 30f)) return
         context.onServer { AutotestBotPlayer.leave(bot) }
-        val paused = context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().offlineMatchPause.isPaused(id) }
+        val paused = context.waitUntil { AutotestWorldServices.services().offlineMatchPause.isPaused(id) }
         if (!context.check("The match pauses once its seated player is offline", paused)) return
-        val shown = context.waitUntil(SYNC_TIMEOUT) { context.roundInfo(id)?.offlinePaused == true }
+        val shown = context.waitUntil { context.roundInfo(id)?.offlinePaused == true }
         if (!context.check("The spectator's round info shows the pause", shown)) return
         val panel = checkNotNull(context.roundInfo(id)).position()
         // 局況顯示永遠面向鏡頭，從南方平視即可看到整塊面板。
@@ -64,14 +63,18 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      */
     private suspend fun openRoom(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Boolean {
         val koin = GlobalContext.get()
-        context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).createFromScreen(tableId, bot) }
-        if (!context.check("The bot opens a room", context.waitUntil(SYNC_TIMEOUT) { room(tableId) != null })) return false
+        val created = context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).createFromScreen(tableId, bot) }
+        if (!context.awaitJob("The bot's room request finishes", created)) return false
+        if (!context.check("The bot opens a room", room(tableId) != null)) return false
         val config = table.gameConfig(koin, checkNotNull(room(tableId)).gameConfig)
-        context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).updateConfig(bot, config) }
-        if (!context.check("The room uses riichi", context.waitUntil(SYNC_TIMEOUT) { AutotestServerTable.hasConfig(AutotestWorldServices.services(), tableId, config) })) return false
+        val configured = context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).updateConfig(bot, config) }
+        if (!context.awaitJob("The bot's settings request finishes", configured)) return false
+        if (!context.check("The room uses riichi", AutotestServerTable.hasConfig(AutotestWorldServices.services(), tableId, config))) return false
         for (count in 2..config.ruleConfig.maxPlayers) {
-            context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).addAi(bot, AutotestServerTable.AI_STRATEGY) }
-            if (!context.check("AI player ${count - 1} joins the room", context.waitUntil(SYNC_TIMEOUT) { room(tableId)?.playerIds?.size == count })) return false
+            val added = context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).addAi(bot, AutotestServerTable.AI_STRATEGY) }
+            if (!context.awaitJob("The bot's request for AI player ${count - 1} finishes", added)) return false
+            val players = room(tableId)?.playerIds
+            if (!context.check("AI player ${count - 1} joins the room", players?.size == count, "players $players")) return false
         }
         return true
     }
@@ -96,8 +99,8 @@ internal object AutotestOfflinePauseStep : AutotestStep {
                 AutotestServerTable.rooms(current.services).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(0))
             }
         }
-        if (!context.check("The bot starts a match", context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().gameRepository.getGame(tableId) != null })) return false
-        val counting = context.waitUntil(MATCH_TIMEOUT) { AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[bot.playerId()] != null }
+        if (!context.check("The bot starts a match", context.waitUntil { AutotestWorldServices.services().gameRepository.getGame(tableId) != null })) return false
+        val counting = context.waitUntil { AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[bot.playerId()] != null }
         return context.check("The bot's decision time is counting down", counting)
     }
 
@@ -114,7 +117,7 @@ internal object AutotestOfflinePauseStep : AutotestStep {
             context.onServer { current ->
                 if (current === server) AutotestWorldServices.services(current).configState.replace(original.copy(offlinePauseTimeout = 1.seconds))
             }
-            val aborted = context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services(server).gameRepository.getGame(tableId) == null }
+            val aborted = context.waitUntil { AutotestWorldServices.services(server).gameRepository.getGame(tableId) == null }
             context.check("The paused match is aborted once the pause limit has passed", aborted)
         } finally {
             withContext(NonCancellable) {
@@ -158,10 +161,4 @@ internal object AutotestOfflinePauseStep : AutotestStep {
 
     /** 鏡頭朝北，與原版相同：180 朝北（z 減少的方向）。 */
     private const val CAMERA_YAW = 180f
-
-    /** 等伺服器處理操作的最長時間。 */
-    private val SYNC_TIMEOUT = 30.seconds
-
-    /** 等開局演出結束、輪到機器人的最長時間。 */
-    private val MATCH_TIMEOUT = 2.minutes
 }

@@ -21,8 +21,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import java.util.UUID
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -82,7 +80,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         // 只停下結算，強制結束之前的其他呈現照常進行，桌子不會因此忙碌而拒絕強制結束。
         gate.close(tableId, operations = setOf(DRAW_OPERATION))
         if (!endRoundByCommand(options = "[combo=1]")) return false
-        val oldHeld = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.matchId == old.matchId && it.operation == DRAW_OPERATION } }
+        val oldHeld = waitUntil { gate.held(tableId).any { it.matchId == old.matchId && it.operation == DRAW_OPERATION } }
         if (!check("A presentation of the old match waits before its check", oldHeld, gate.held(tableId).toString())) return false
         gate.close(tableId)
         val stretch = onServer { server ->
@@ -102,12 +100,12 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The old match is still at the table", current?.matchId == old.matchId)) return false
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest switches matches")
         if (!check("The old match is aborted", aborted)) return false
-        val room = waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
+        val room = waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
         if (!check("The table returns to its room", room)) return false
         waitTicks(SETTLE_TICKS)
         val leftover = onServer { server -> spawnLeftoverPresentation(server, tableId, checkNotNull(oldKey)) }
         if (!check("A leftover presentation of the old match is placed at the table", leftover != null)) return false
-        val leftoverRemoved = waitUntil(SYNC_TIMEOUT) { onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null } }
+        val leftoverRemoved = waitUntil { onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null } }
         if (!check("A leftover presentation of the old match is removed once the table is a room", leftoverRemoved)) return false
         val settings = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
         if (!check("The room has its settings", settings != null)) return false
@@ -115,7 +113,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!configureWalls(tableId, buildsWall = false)) return false
         val seat = startMatchAtSeatOf(current) ?: return false
 
-        val newHeld = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != old.matchId && it.operation == SEAT_OPERATION } }
+        val newHeld = waitUntil { gate.held(tableId).any { it.matchId != old.matchId && it.operation == SEAT_OPERATION } }
         if (!check("The seats of the new match wait before their check", newHeld, gate.held(tableId).toString())) return false
         val newMatchId = gate.held(tableId).first { it.matchId != old.matchId && it.operation == SEAT_OPERATION }.matchId
         val committed = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
@@ -123,19 +121,19 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "while the new opening waits")) return false
 
         gate.release(tableId, old.matchId)
-        val oldResumed = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).none { it.matchId == old.matchId } }
+        val oldResumed = waitUntil { gate.held(tableId).none { it.matchId == old.matchId } }
         if (!check("The old presentation resumes", oldResumed)) return false
         waitTicks(SETTLE_TICKS)
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "after the old presentation resumes")) return false
 
         AutotestWorldServices.debug().dealOccupant.arm(tableId = tableId, matchId = newMatchId, occupantMatchId = old.matchId)
         gate.open(tableId)
-        val wallSettled = waitUntil(READY_TIMEOUT) { openingWall(tableId, newMatchId) != OpeningWallState.Pending }
+        val wallSettled = waitUntil { openingWall(tableId, newMatchId) != OpeningWallState.Pending }
         val wall = openingWall(tableId, newMatchId)
         if (!check("The new match opens without a physical wall", wallSettled && wall == OpeningWallState.NoWall, "wall $wall")) return false
         if (!checkTableResetFor(tableId, newMatchId, stretchedUntil)) return false
 
-        if (!check("The new match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
+        if (!check("The new match opens and can take the next action", waitUntil { isGameReady() })) return false
         if (!checkDealOccupantReplaced(newMatchId)) return false
         if (checkHandOrderAtRest("in the new match", requireTimeline = true) == null) return false
         if (!checkSeat(tableId, seat)) return false
@@ -176,10 +174,10 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The wall-less match is at the table", current != null)) return
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest restores the settings")
         if (!check("The wall-less match is aborted", aborted)) return
-        if (!check("The table returns to its room again", waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null })) return
+        if (!check("The table returns to its room again", waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null })) return
         if (!restoreSettings(tableId, original)) return
         val seat = startMatchAtSeatOf(current) ?: return
-        if (!check("A match with the original settings opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return
+        if (!check("A match with the original settings opens and can take the next action", waitUntil { isGameReady() })) return
         checkSeat(tableId, seat)
     }
 
@@ -222,9 +220,10 @@ internal object AutotestMatchSwitchStep : AutotestStep {
             .firstOrNull { (it.ruleConfig as RiichiRuleConfig).buildsWall == buildsWall }
         if (!check("A riichi variant builds walls: $buildsWall", config != null)) return false
         val playerId = checkNotNull(client.player).uuid
-        onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), checkNotNull(config)) }
-        val applied = waitUntil(SYNC_TIMEOUT) { roomBuildsWall(tableId) == buildsWall }
-        return check("The room builds walls: $buildsWall", applied, "room builds walls: ${roomBuildsWall(tableId)}")
+        val job = onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), checkNotNull(config)) }
+        if (!awaitJob("The settings request finishes", job)) return false
+        val builds = roomBuildsWall(tableId)
+        return check("The room builds walls: $buildsWall", builds == buildsWall, "room builds walls: $builds")
     }
 
     /**
@@ -376,10 +375,4 @@ internal object AutotestMatchSwitchStep : AutotestStep {
 
     /** 放行舊場工作後，讓它在主執行緒跑完的遊戲刻數。 */
     private const val SETTLE_TICKS = 5
-
-    /** 等伺服器處理一個操作的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
-
-    /** 等開局的最長時間。 */
-    private val READY_TIMEOUT = 2.minutes
 }

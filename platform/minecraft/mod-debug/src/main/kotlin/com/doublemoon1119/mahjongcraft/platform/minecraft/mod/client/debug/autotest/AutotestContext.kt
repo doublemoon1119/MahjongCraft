@@ -8,16 +8,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestPollPause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.awaitWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.futureOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.mojang.blaze3d.platform.NativeImage
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Job
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
+import net.minecraft.client.gui.screens.AlertScreen
+import net.minecraft.client.gui.screens.BackupConfirmScreen
+import net.minecraft.client.gui.screens.ConfirmScreen
+import net.minecraft.client.gui.screens.DatapackLoadFailureScreen
+import net.minecraft.client.gui.screens.DisconnectedScreen
+import net.minecraft.client.gui.screens.ErrorScreen
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
@@ -27,9 +33,7 @@ import net.minecraft.world.phys.Vec3
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * 一個步驟執行時使用的環境：記錄檢查、截圖、等待遊戲進展。
@@ -76,7 +80,7 @@ internal class AutotestContext(
     suspend fun <T> onServer(action: (MinecraftServer) -> T): T {
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
         val result = CompletableFuture.supplyAsync({ action(server) }, server)
-        while (!result.isDone) delay(TICK)
+        while (!result.isDone) autotestPollPause()
         return result.join()
     }
 
@@ -104,17 +108,19 @@ internal class AutotestContext(
      * 以本機玩家的身分在伺服器上取得指令的補全，套用到指令文字上。補全在伺服器主執行緒上開始，等待時不佔用它。
      *
      * @param command 不含開頭斜線、到游標為止的指令文字。
-     * @param timeout 等待補全的最長時間。
-     * @return 套用每個候選後的指令文字。時限內沒有補全時為空。
+     * @return 套用每個候選後的指令文字。等待沒能結束（見 [awaitFuture]）時為空，原因已記為一項檢查。
      */
-    suspend fun commandSuggestions(command: String, timeout: Duration): List<String> {
+    suspend fun commandSuggestions(command: String): List<String> {
         val playerId = checkNotNull(client.player) { "No player to complete the command" }.uuid
         val suggestions = onServer { server ->
             val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
             val dispatcher = server.commands.dispatcher
             dispatcher.getCompletionSuggestions(dispatcher.parse(command, player.createCommandSourceStack()))
         }
-        return withTimeoutOrNull(timeout) { suggestions.await() }?.list?.map { it.apply(command) }.orEmpty()
+        return when (val result = awaitFuture("the suggestions for /$command", suggestions)) {
+            is AutotestWaitResult.Ready -> result.value.list.map { it.apply(command) }
+            is AutotestWaitResult.Failed -> emptyList<String>().also { check("The suggestions for /$command arrive", passed = false, detail = result.reason) }
+        }
     }
 
     /**
@@ -142,12 +148,12 @@ internal class AutotestContext(
      *
      * - 背包已經是空的時不執行指令，因為原版對空背包執行清除會回報錯誤。
      *
-     * @return 在時限內清空時為 true。
+     * @return 清空時為 true。
      */
     suspend fun clearInventory(): Boolean {
         val player = checkNotNull(client.player) { "No player to clear" }
         if (!player.inventory.isEmpty && !runCheckedCommand("clear @s")) return false
-        return check("Inventory is empty", waitUntil(SYNC_TIMEOUT) { player.inventory.isEmpty })
+        return check("Inventory is empty", waitUntil { player.inventory.isEmpty })
     }
 
     /**
@@ -158,12 +164,12 @@ internal class AutotestContext(
      * @param z 腳下的 z 座標。
      * @param yaw 水平角度。
      * @param pitch 俯仰角度。
-     * @return 在時限內到達時為 true。
+     * @return 到達時為 true。
      */
     suspend fun teleport(x: Double, y: Double, z: Double, yaw: Float, pitch: Float): Boolean {
         if (!runCheckedCommand("tp @s $x $y $z $yaw $pitch")) return false
         val target = Vec3(x, y, z)
-        val arrived = waitUntil(SYNC_TIMEOUT) {
+        val arrived = waitUntil {
             val player = client.player
             player != null && player.position().distanceToSqr(target) < POSITION_TOLERANCE && player.yRot == yaw && player.xRot == pitch
         }
@@ -173,28 +179,100 @@ internal class AutotestContext(
     /**
      * 等待指定的遊戲刻數。
      *
-     * - 以用戶端世界的遊戲時間計算，不在世界中時以時間換算。
+     * - 以用戶端世界的遊戲時間計算，刻加速時跟著變快。離開這個世界時提早結束。
      * - 只用在截圖時機，例如等演出播到某個畫面。其他等待一律等明確的條件。
      *
      * @param ticks 遊戲刻數。
      */
     suspend fun waitTicks(ticks: Int) {
-        val level = client.level ?: return delay(TICK * ticks)
+        val level = checkNotNull(client.level) { "No world to count ticks in" }
         val end = level.gameTime + ticks
-        while (client.level === level && level.gameTime < end) delay(TICK)
+        while (client.level === level && level.gameTime < end) autotestPollPause()
     }
 
     /**
-     * 等到條件成立或逾時。
+     * 等到條件成立，沒有時限，見 [awaitOutcome]。
      *
-     * @param timeout 最長等待時間。
-     * @param condition 每個遊戲刻檢查一次的條件。
-     * @return 條件在逾時前成立時為 true。
+     * - 用戶端離開開始等待時的世界、連線換掉，或整合伺服器換掉或停止時，等待失敗，原因記為一項檢查。
+     * - 等待紀錄以呼叫的位置（檔名與行號）表示在等什麼。
+     * - 要等的就是進入或離開世界時，改用 [waitToEnterWorld] 或 [waitToLeaveWorld]。
+     *
+     * @param condition 每次檢查的條件。
+     * @return 條件成立時為 true。
      */
-    suspend fun waitUntil(timeout: Duration, condition: suspend () -> Boolean): Boolean = withTimeoutOrNull(timeout) {
-        while (!condition()) delay(TICK)
-        true
-    } ?: false
+    suspend fun waitUntil(condition: suspend () -> Boolean): Boolean {
+        val captured = waitAnchors()
+        val server = captured.server as? MinecraftServer
+        val operation = callSite()
+        return waitForCondition(operation, lifetime = { waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true) }, condition = condition)
+    }
+
+    /**
+     * 等本機玩家進入世界，畫面與載入都結束，沒有時限，並把結果記為一項檢查。
+     *
+     * 原版放棄進入時以失敗結束：
+     * - 顯示 [returnScreen]，也就是進入失敗或取消時回到的畫面；
+     * - 顯示斷線、錯誤、警告或要玩家確認的畫面。自動測試不回答這些畫面，進入不會再繼續。
+     *
+     * @param name 檢查的名稱。
+     * @param returnScreen 開始進入時交給原版的失敗畫面。
+     * @return 進入世界時為 true。
+     */
+    suspend fun waitToEnterWorld(name: String, returnScreen: Screen): Boolean {
+        val result = awaitWithLifetime(operation = callSite(), lifetime = { null }) {
+            val screen = client.screen
+            when {
+                client.level != null && client.player != null && screen == null && client.overlay == null -> AutotestWaitOutcome.Ready(Unit)
+                screen === returnScreen -> AutotestWaitOutcome.Failed("The game returned to the menu instead of entering the world")
+                screen is DisconnectedScreen ||
+                    screen is ErrorScreen ||
+                    screen is AlertScreen ||
+                    screen is ConfirmScreen ||
+                    screen is BackupConfirmScreen ||
+                    screen is DatapackLoadFailureScreen ->
+                    AutotestWaitOutcome.Failed("The game shows ${screen.javaClass.simpleName} \"${screen.title.string}\" instead of entering the world")
+                else -> AutotestWaitOutcome.Pending("Screen ${screen?.javaClass?.simpleName}")
+            }
+        }
+        return check(name, passed = result is AutotestWaitResult.Ready, detail = (result as? AutotestWaitResult.Failed)?.reason)
+    }
+
+    /**
+     * 等用戶端離開世界、整合伺服器結束，沒有時限，並把結果記為一項檢查。伺服器停不下來時一直等，由等待紀錄指出卡在這裡。
+     *
+     * @param name 檢查的名稱。
+     * @return 離開世界時為 true。
+     */
+    suspend fun waitToLeaveWorld(name: String): Boolean {
+        val result = awaitWithLifetime(operation = callSite(), lifetime = { null }) {
+            if (client.level == null && client.singleplayerServer == null) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Still in the world")
+        }
+        return check(name, passed = result is AutotestWaitResult.Ready, detail = (result as? AutotestWaitResult.Failed)?.reason)
+    }
+
+    /**
+     * 等條件成立：沒有等到時把原因記為一項檢查。
+     *
+     * @param operation 在等什麼。
+     * @param lifetime 等待已不可能結束的原因。還可以結束時為 null。
+     * @param condition 每次檢查的條件。
+     * @return 條件成立時為 true。
+     */
+    private suspend fun waitForCondition(operation: String, lifetime: () -> String?, condition: suspend () -> Boolean): Boolean {
+        val result = awaitWithLifetime(operation, lifetime) {
+            if (condition()) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Not yet")
+        }
+        return result is AutotestWaitResult.Ready || check("The wait at $operation can finish", passed = false, detail = (result as AutotestWaitResult.Failed).reason)
+    }
+
+    /**
+     * 呼叫等待的程式位置：第一個不屬於這個類別的呼叫框。
+     *
+     * @return 檔名與行號。
+     */
+    private fun callSite(): String = Throwable().stackTrace
+        .firstOrNull { it.className.substringBefore('$') != AutotestContext::class.java.name }
+        ?.let { "${it.fileName}:${it.lineNumber}" } ?: "an unknown place"
 
     /**
      * 等到 [poll] 回報等到或不可能等到，沒有時限，見 [awaitWaitOutcome]。
@@ -208,16 +286,26 @@ internal class AutotestContext(
      * @param poll 每次檢查。
      * @return 等到的值或失敗原因。
      */
-    suspend fun <T> awaitOutcome(operation: String, captured: AutotestWaitAnchors = waitAnchors(), poll: () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> {
+    suspend fun <T> awaitOutcome(operation: String, captured: AutotestWaitAnchors = waitAnchors(), poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> {
         val server = captured.server as? MinecraftServer
-        return awaitWaitOutcome(
-            registration = pendingWaits.register(owner = OWNER, step = stepId, operation = operation, gameTime = client.level?.gameTime),
-            lifetime = { waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true) },
-            gameTime = { client.level?.gameTime },
-            pause = { delay(TICK) },
-            poll = poll,
-        )
+        return awaitWithLifetime(operation, lifetime = { waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true) }, poll = poll)
     }
+
+    /**
+     * 以指定的結束條件等待，登記在這一段的等待紀錄，見 [awaitWaitOutcome]。
+     *
+     * @param operation 在等什麼。
+     * @param lifetime 等待已不可能結束的原因。還可以結束時為 null。
+     * @param poll 每次檢查。
+     * @return 等到的值或失敗原因。
+     */
+    private suspend fun <T> awaitWithLifetime(operation: String, lifetime: () -> String?, poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> = awaitWaitOutcome(
+        registration = pendingWaits.register(owner = OWNER, step = stepId, operation = operation, gameTime = client.level?.gameTime),
+        lifetime = lifetime,
+        gameTime = { client.level?.gameTime },
+        pause = ::autotestPollPause,
+        poll = poll,
+    )
 
     /**
      * 等一個在別處執行的工作完成，沒有時限，見 [awaitOutcome] 與 [futureOutcome]。
@@ -267,9 +355,28 @@ internal class AutotestContext(
      * @param poll 每次檢查。
      * @return 等到的值。沒有等到時為 null，失敗原因已記在檢查中。
      */
-    suspend fun <T : Any> awaitCheck(name: String, operation: String, poll: () -> AutotestWaitOutcome<T>): T? = when (val result = awaitOutcome(operation = operation, poll = poll)) {
+    suspend fun <T : Any> awaitCheck(name: String, operation: String, poll: suspend () -> AutotestWaitOutcome<T>): T? = when (val result = awaitOutcome(operation = operation, poll = poll)) {
         is AutotestWaitResult.Ready -> result.value.also { check(name, passed = true) }
         is AutotestWaitResult.Failed -> null.also { check(name, passed = false, detail = result.reason) }
+    }
+
+    /**
+     * 等一個排入的工作結束，沒有時限，見 [awaitOutcome]。只在沒有等到時記一項失敗的檢查；工作的結果由呼叫端再讀一次確認。
+     *
+     * @param name 檢查的名稱。
+     * @param job 排入的工作。null 表示操作沒有排入。
+     * @return 工作正常結束時為 true。
+     */
+    suspend fun awaitJob(name: String, job: Job?): Boolean {
+        if (job == null) return check(name, passed = false, detail = "The operation was not queued")
+        val result = awaitOutcome("the queued operation for: $name") {
+            when {
+                !job.isCompleted -> AutotestWaitOutcome.Pending("The operation is running")
+                job.isCancelled -> AutotestWaitOutcome.Failed("The operation was cancelled or failed")
+                else -> AutotestWaitOutcome.Ready(Unit)
+            }
+        }
+        return result is AutotestWaitResult.Ready || check(name, passed = false, detail = (result as AutotestWaitResult.Failed).reason)
     }
 
     /**
@@ -278,11 +385,11 @@ internal class AutotestContext(
      * 步驟在用戶端主執行緒上、兩幀之間執行，所以回傳時已有一幀在呼叫之後開始繪製世界，並依那一幀開始時的狀態算好顯示結果，例如本人
      * 手牌的擺放位置。呼叫之後到那一幀開始之間，狀態可能已經改變。
      *
-     * @return 逾時前有新的一次世界繪製開始時為 true。
+     * @return 有新的一次世界繪製開始時為 true。
      */
     suspend fun waitForWorldRenderStart(): Boolean {
         val start = AutotestRenderFrames.started
-        return waitUntil(SYNC_TIMEOUT) { AutotestRenderFrames.started > start }
+        return waitUntil { AutotestRenderFrames.started > start }
     }
 
     /**
@@ -360,9 +467,6 @@ internal class AutotestContext(
 
         /** 截圖前等待畫面穩定的遊戲刻數。 */
         const val SCREENSHOT_SETTLE_TICKS = 2
-
-        /** 等用戶端收到伺服器變化的最長時間。 */
-        val SYNC_TIMEOUT = 10.seconds
 
         /** 傳送後位置相同的容許誤差，為距離的平方。 */
         const val POSITION_TOLERANCE = 1.0e-4

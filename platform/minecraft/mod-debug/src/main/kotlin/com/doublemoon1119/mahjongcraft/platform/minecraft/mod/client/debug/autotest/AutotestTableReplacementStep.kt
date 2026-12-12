@@ -29,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstru
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -50,7 +49,6 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import org.koin.core.context.GlobalContext
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -105,7 +103,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
     private suspend fun removeStaleCopy(context: AutotestContext, tableId: Uuid): Boolean {
         if (!context.check("The match before the copy returns to its room", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the match before copying the table"))) return false
         context.onServer { server -> placeReplacement(server, tableId, server.overworld().getBlockState(TABLE), COPY) }
-        val moved = context.waitUntil(SYNC_TIMEOUT) {
+        val moved = context.waitUntil {
             context.onServer { server -> AutotestWorldServices.services(server).tableLocationRegistry.get(tableId)?.location == locationOf(server, COPY) }
         }
         if (!context.check("The copied table registers at its own position", moved)) return false
@@ -188,7 +186,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         val json = GlobalContext.get().get<NetworkJson>()
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
         context.onServer { server -> roomsWith(server, playerId) }.forEach { venue -> MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Leave(venue.toString())) }
-        return context.check("The player is in no room", context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId).isEmpty() } })
+        return context.check("The player is in no room", context.waitUntil { context.onServer { server -> roomsWith(server, playerId).isEmpty() } })
     }
 
     /**
@@ -204,11 +202,11 @@ internal object AutotestTableReplacementStep : AutotestStep {
         player.inventory.selected = 0
         if (!context.clearInventory()) return null
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
-        if (!context.check("Holding a one-block table", context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
+        if (!context.check("Holding a one-block table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
         val below = TABLE.below()
         val placement = client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
         var registered: Uuid? = null
-        val placed = context.waitUntil(SYNC_TIMEOUT) {
+        val placed = context.waitUntil {
             isTableAt(context) && context.onServer { server -> registeredTableId(server) }.also { registered = it } != null
         }
         if (!checkWithTable(context, "The server places and registers the table to replace", placed, "local placement $placement, table $registered")) return null
@@ -216,16 +214,16 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!context.clearInventory()) return null
         client.setScreen(null)
         val use = rightClickTable(context)
-        val opened = context.waitUntil(SYNC_TIMEOUT) { (client.screen as? RoomScreen)?.tableId == tableId }
+        val opened = context.waitUntil { (client.screen as? RoomScreen)?.tableId == tableId }
         val screenDetail = "expected $tableId, local use $use, screen ${screenTableId(client.screen)}"
         if (!checkWithTable(context, "Right-clicking the table opens its room screen", opened, screenDetail)) return null
         client.setScreen(null)
         val koin = GlobalContext.get()
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Create(tableId.toString()))
-        val inRoom = context.waitUntil(SYNC_TIMEOUT) { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
+        val inRoom = context.waitUntil { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
         if (!context.check("The player creates a room at the table", inRoom)) return null
         if (!context.runCheckedCommand("${MinecraftModMetadata.MOD_ID} room ai add")) return null
-        val withCharacter = context.waitUntil(SYNC_TIMEOUT) { characterPlayers(tableId) == serverAiIds(context, tableId) && characterPlayers(tableId).isNotEmpty() }
+        val withCharacter = context.waitUntil { characterPlayers(tableId) == serverAiIds(context, tableId) && characterPlayers(tableId).isNotEmpty() }
         return tableId.takeIf { context.check("The client has the room's AI character", withCharacter, "client ${characterPlayers(tableId)}, server ${serverAiIds(context, tableId)}") }
     }
 
@@ -238,9 +236,9 @@ internal object AutotestTableReplacementStep : AutotestStep {
      */
     private suspend fun openWaitingRoomScreen(context: AutotestContext, tableId: Uuid): Screen? {
         val client = context.client
-        if (!context.check("The waiting table shows its marker", context.waitUntil(SYNC_TIMEOUT) { obstructions().isObstructed(tableId) })) return null
+        if (!context.check("The waiting table shows its marker", context.waitUntil { obstructions().isObstructed(tableId) })) return null
         rightClickTable(context)
-        val opened = context.waitUntil(SYNC_TIMEOUT) { (client.screen as? RoomScreen)?.tableId == tableId }
+        val opened = context.waitUntil { (client.screen as? RoomScreen)?.tableId == tableId }
         return client.screen.takeIf { context.check("Right-clicking the waiting table opens its room screen", opened, "screen ${client.screen}") }
     }
 
@@ -259,7 +257,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!context.applyRoomSettings(tableId, config, "The room waits long for decisions")) return false
         if (!fillWithAi(context, tableId)) return false
         if (!context.runCheckedCommand("${MinecraftModMetadata.MOD_ID} debug room start 0")) return false
-        if (!context.check("The table starts a match", context.waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().gameRepository.getGame(tableId) != null })) return false
+        if (!context.check("The table starts a match", context.waitUntil { AutotestWorldServices.services().gameRepository.getGame(tableId) != null })) return false
         if (!context.check("The player receives the match's first decision", awaitDecision(context, tableId), "client ${context.currentPrompt?.decisionKey}")) return false
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val phase = AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[playerId]?.phase
@@ -298,7 +296,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
     private suspend fun clearObstruction(context: AutotestContext, tableId: Uuid, obstruction: BlockPos): Boolean {
         context.client.setScreen(null)
         if (!context.runCheckedCommand("setblock ${obstruction.x} ${obstruction.y} ${obstruction.z} minecraft:air")) return false
-        return context.check("The client clears the marker", context.waitUntil(SYNC_TIMEOUT) { !obstructions().isObstructed(tableId) })
+        return context.check("The client clears the marker", context.waitUntil { !obstructions().isObstructed(tableId) })
     }
 
     /**
@@ -375,23 +373,23 @@ internal object AutotestTableReplacementStep : AutotestStep {
         } else if (!context.runCheckedCommand("setblock ${TABLE.x} ${TABLE.y} ${TABLE.z} minecraft:air")) {
             return false
         }
-        if (!context.check("The committed removal is held before it is queued", context.waitUntil(SYNC_TIMEOUT) { reached.isCompleted })) return false
-        val removed = context.waitUntil(SYNC_TIMEOUT) {
+        if (!context.check("The committed removal is held before it is queued", context.waitUntil { reached.isCompleted })) return false
+        val removed = context.waitUntil {
             context.onServer { server -> AutotestWorldServices.services(server).authoritativeStore.state.value.let { it.rooms[tableId] == null && it.games[tableId] == null } }
         }
         if (!context.check("The server removes the old room and its match", removed)) return false
         if (!sameTick) context.onServer { server -> placeReplacement(server, tableId, placedState) }
-        val registered = context.waitUntil(SYNC_TIMEOUT) {
+        val registered = context.waitUntil {
             context.onServer { server -> AutotestWorldServices.services(server).tableLocationRegistry.get(tableId) != null } && isTableAt(context)
         }
         if (!context.check("The replacement table registers the same ID", registered)) return false
         val koin = GlobalContext.get()
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Create(tableId.toString()))
-        val created = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId) == listOf(tableId) } }
+        val created = context.waitUntil { context.onServer { server -> roomsWith(server, playerId) == listOf(tableId) } }
         if (!context.check("The player creates a room at the replacement table", created)) return false
         rightClickTable(context)
         context.runClientCommand("${MinecraftModMetadata.MOD_ID} room ai add")
-        val aiAdded = context.waitUntil(SYNC_TIMEOUT) { serverAiIds(context, tableId).size == 1 }
+        val aiAdded = context.waitUntil { serverAiIds(context, tableId).size == 1 }
         if (!context.check("The replacement room has an AI after the right-click", aiAdded)) return false
         val states = koin.get<ClientMahjongStateStore>()
         return when (old) {
@@ -459,7 +457,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         val states = GlobalContext.get().get<ClientMahjongStateStore>()
         val newAi = serverAiIds(context, tableId)
         val oldScreen = (old as? OldTable.WaitingRoom)?.screen
-        val arrived = context.waitUntil(SYNC_TIMEOUT) {
+        val arrived = context.waitUntil {
             client.screen !== oldScreen &&
                 (client.screen as? RoomScreen)?.tableId == tableId &&
                 states.roomSnapshot(tableId)?.aiPlayerIds?.toSet() == newAi &&
@@ -507,7 +505,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
             if (checkNotNull(room).isFull) return true
             val before = room.aiPlayerIds.size
             if (!context.runCheckedCommand("${MinecraftModMetadata.MOD_ID} room ai add")) return false
-            val grew = context.waitUntil(SYNC_TIMEOUT) { serverAiIds(context, tableId).size > before }
+            val grew = context.waitUntil { serverAiIds(context, tableId).size > before }
             if (!context.check("The room gains an AI", grew, "before $before, now ${serverAiIds(context, tableId).size}")) return false
         }
     }
@@ -519,7 +517,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
      * @param tableId 桌子 ID。
      * @return 收到時為 true。
      */
-    private suspend fun awaitDecision(context: AutotestContext, tableId: Uuid): Boolean = context.waitUntil(DECISION_TIMEOUT) {
+    private suspend fun awaitDecision(context: AutotestContext, tableId: Uuid): Boolean = context.waitUntil {
         val expected = serverDecisionKey(context, tableId)
         expected != null && context.currentPrompt?.decisionKey == expected
     }
@@ -534,7 +532,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!context.check("The copied table's match returns to its room", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the copied table's match"))) return
         if (!leaveRooms(context)) return
         if (!context.runCheckedCommand("setblock ${COPY.x} ${COPY.y} ${COPY.z} minecraft:air")) return
-        val forgotten = context.waitUntil(SYNC_TIMEOUT) { GlobalContext.get().get<ClientMahjongStateStore>().tableOccupancy(tableId) == null && !isTableAt(context, COPY) }
+        val forgotten = context.waitUntil { GlobalContext.get().get<ClientMahjongStateStore>().tableOccupancy(tableId) == null && !isTableAt(context, COPY) }
         context.check("The client forgets the copied table", forgotten)
     }
 
@@ -616,7 +614,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         val clientPart = "client time ${client.level?.gameTime}, block ${client.level?.let { blockId(it.getBlockState(TABLE)) }}, " +
             "player ${clientPlayer?.position()}, holding ${clientPlayer?.mainHandItem}"
         val serverPart = try {
-            withTimeoutOrNull(SYNC_TIMEOUT) { context.onServer { server -> describeServerTable(server, clientPlayer?.uuid) } } ?: "server state not read within $SYNC_TIMEOUT"
+            context.onServer { server -> describeServerTable(server, clientPlayer?.uuid) }
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
@@ -782,10 +780,4 @@ internal object AutotestTableReplacementStep : AutotestStep {
 
     /** 中止新桌對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_table_replacement"
-
-    /** 等伺服器與客戶端同步的上限。 */
-    private val SYNC_TIMEOUT = 30.seconds
-
-    /** 等開局後第一個操作提示的上限。 */
-    private val DECISION_TIMEOUT = 60.seconds
 }

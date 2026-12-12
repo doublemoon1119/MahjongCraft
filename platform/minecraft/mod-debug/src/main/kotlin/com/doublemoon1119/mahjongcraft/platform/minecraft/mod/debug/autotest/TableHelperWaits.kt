@@ -1,15 +1,14 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 
 /**
- * 共用牌桌步驟（[ensureGameRunning]、[endMatchAt]、[applyRoomSettings]）的判斷，對一次讀到的內容做的判斷。
+ * 自動測試等牌桌狀態時，對一次讀到的內容做的判斷，例如等對局回到房間、等開局，或準備牌桌時要不要再準備一次。
  *
  * - 每個判斷只看傳入的內容，同一份內容永遠得到同一個結果。
  * - 條件已不可能成立時回傳失敗並說明原因，不會繼續等。

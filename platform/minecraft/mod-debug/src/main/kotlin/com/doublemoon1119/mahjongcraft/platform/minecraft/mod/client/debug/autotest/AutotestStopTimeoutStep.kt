@@ -10,8 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * 關服收尾逾時之後，在同一個遊戲程序重新進入世界，麻將功能仍可使用。
@@ -42,32 +40,26 @@ internal object AutotestStopTimeoutStep : AutotestStep {
                     true
                 }
             }
-            if (!context.check("The history retention lock is held", context.waitUntil(SYNC_TIMEOUT) { holding.isCompleted })) return
+            if (!context.check("The history retention lock is held", context.waitUntil { holding.isCompleted })) return
             AutotestWorld.saveAndQuit(client)
-            val left = context.waitUntil(1.minutes) { client.level == null && client.singleplayerServer == null }
-            if (!context.check("Left the world after the stop cleanup timed out", left)) return
+            if (!context.waitToLeaveWorld("Left the world after the stop cleanup timed out")) return
         } finally {
             release.complete(Unit)
             holderScope.cancel()
         }
-        AutotestWorld.reenter(client)
-        val entered = context.waitUntil(2.minutes) { client.level != null && client.player != null && client.screen == null && client.overlay == null }
-        if (!context.check("Entered the world again in the same process", entered)) return
+        if (!context.waitToEnterWorld("Entered the world again in the same process", AutotestWorld.reenter(client))) return
         // 重新進入後從新的整合伺服器重新查找，必須是另一次開啟的執行環境。
         val secondWorld = AutotestWorldServices.runtime()
         context.check("The world was opened again with a new world runtime", secondWorld !== firstWorld)
         context.check("Mahjong stays available", secondWorld.services.dataStatus.isMahjongAvailable)
         // 每次輪詢都重新查找；換成另一次開啟的執行環境時不算接上。
-        val historyAttached = context.waitUntil(SYNC_TIMEOUT) {
+        val historyAttached = context.waitUntil {
             val current = AutotestWorldServices.runtime()
             current === secondWorld && current.services.historyWriter.currentSessionId != null
         }
         context.check("The history writer is attached again", historyAttached)
-        val inGame = context.waitUntil(SYNC_TIMEOUT) { AutotestTable.isSeated(client) }
+        val inGame = context.waitUntil { AutotestTable.isSeated(client) }
         if (!context.check("Still seated at the table in a game", inGame)) return
         context.check("The game is ready again", context.ensureGameRunning())
     }
-
-    /** 等伺服器狀態同步的最長時間。 */
-    private val SYNC_TIMEOUT = 30.seconds
 }

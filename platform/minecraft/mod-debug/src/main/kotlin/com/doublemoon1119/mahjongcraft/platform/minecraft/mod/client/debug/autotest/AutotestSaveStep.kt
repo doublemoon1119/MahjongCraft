@@ -11,8 +11,6 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * 牌局進行中存檔離開再重新進入。
@@ -37,20 +35,17 @@ internal object AutotestSaveStep : AutotestStep {
         if (!context.check("Both rulers are added to the world", rulers != null)) return
         val (preview, kept) = checkNotNull(rulers)
         AutotestWorld.saveAndQuit(client)
-        val left = context.waitUntil(1.minutes) { client.level == null && client.singleplayerServer == null }
-        if (!context.check("Saved and left the world", left)) return
-        AutotestWorld.reenter(client)
-        val entered = context.waitUntil(2.minutes) { client.level != null && client.player != null && client.screen == null && client.overlay == null }
-        if (!context.check("Entered the world again", entered)) return
-        val inGame = context.waitUntil(SYNC_TIMEOUT) { AutotestTable.isSeated(client) }
+        if (!context.waitToLeaveWorld("Saved and left the world")) return
+        if (!context.waitToEnterWorld("Entered the world again", AutotestWorld.reenter(client))) return
+        val inGame = context.waitUntil { AutotestTable.isSeated(client) }
         if (!context.check("Still seated at the table in a game", inGame)) return
         // 兩支牌尺在同一個位置、同一個實體區段，一起載入：等沒登記的那支載入後，登記的那支若有保存也已經載入。
-        val keptLoaded = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getEntity(kept) != null } }
+        val keptLoaded = context.waitUntil { context.onServer { server -> server.overworld().getEntity(kept) != null } }
         context.check("An entity of the same type that is not a preview is saved with the world", keptLoaded)
         context.check("A debug preview is not saved with the world", context.onServer { server -> server.overworld().getEntity(preview) == null })
         context.onServer { server -> server.overworld().getEntity(kept)?.discard() }
         // 實體在玩家進入後陸續送到用戶端，等數量回到存檔前的樣子。
-        val restored = context.waitUntil(SYNC_TIMEOUT) { modEntityCounts(client) == before }
+        val restored = context.waitUntil { modEntityCounts(client) == before }
         context.check("Mod entity counts are the same", restored, "before $before, after ${modEntityCounts(client)}")
         if (!context.check("The game is ready again", context.ensureGameRunning())) return
         context.checkHandOrderAtRest("after entering again", requireTimeline = false)
@@ -98,7 +93,4 @@ internal object AutotestSaveStep : AutotestStep {
 
     /** 預覽牌尺的到期時間，遠大於存檔與重新進入所需的時間。 */
     private const val PREVIEW_LIFETIME_TICKS = 72_000L
-
-    /** 等用戶端收到伺服器狀態的最長時間。 */
-    private val SYNC_TIMEOUT = 30.seconds
 }

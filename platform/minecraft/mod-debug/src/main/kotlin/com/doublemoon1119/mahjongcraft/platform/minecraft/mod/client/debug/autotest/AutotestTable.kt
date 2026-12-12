@@ -14,6 +14,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.PreparationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.PreparedGame
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
@@ -28,9 +32,6 @@ import org.koin.core.context.GlobalContext
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.RejectedExecutionException
 import kotlin.math.hypot
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -129,7 +130,7 @@ internal suspend fun AutotestContext.isTableBusy(): Boolean {
  *
  * @return 在時限內停下時為 true。
  */
-internal suspend fun AutotestContext.waitUntilTableIdle(): Boolean = waitUntil(READY_TIMEOUT) { !isTableBusy() }
+internal suspend fun AutotestContext.waitUntilTableIdle(): Boolean = waitUntil { !isTableBusy() }
 
 /**
  * 伺服器上這張牌桌的對局是否可以接受下一個操作，條件與 debug 場景載入時相同：
@@ -199,8 +200,8 @@ private enum class WithinMatch {
     /** 這一場先回到房間。 */
     ENDED,
 
-    /** 逾時。 */
-    TIMED_OUT,
+    /** 等待沒能結束，例如離開了世界；原因已記為一項檢查。 */
+    INTERRUPTED,
 
     /** 牌桌換成別的場次或被移除，已記錄失敗。 */
     REPLACED,
@@ -213,13 +214,7 @@ private enum class WithinMatch {
  * @param venueId 場地識別碼。
  * @return 讀到的場地。
  */
-private fun sampleVenue(server: MinecraftServer, venueId: Uuid): VenueSnapshot {
-    val services = AutotestWorldServices.services(server)
-    val state = services.authoritativeStore.state.value
-    val busy = services.presentationBusyTracker.isBusy(venueId)
-    val changed = services.authoritativeStore.state.value.games[venueId] !== state.games[venueId]
-    return VenueSnapshot.of(state = state, venueId = venueId, presentationBusy = busy || changed)
-}
+private fun sampleVenue(server: MinecraftServer, venueId: Uuid): VenueSnapshot = VenueSnapshot.read(AutotestWorldServices.services(server), venueId)
 
 /**
  * 確保牌桌有對局，並檢查本機玩家與 AI 都在座位上。牌桌已回到房間時先以 [restart] 再開一場。
@@ -260,14 +255,14 @@ private suspend fun AutotestContext.prepareGame(
     val matchId = game.matchId
     AutotestTable.rememberSeat(game, playerId)
     client.setScreen(null)
-    val seated = waitWithinMatch(tableId, matchId, SYNC_TIMEOUT) { AutotestTable.isSeated(client) }
+    val seated = waitWithinMatch(tableId, matchId) { AutotestTable.isSeated(client) }
     if (seated != WithinMatch.READY) return checkedWait("The player is seated at the table", seated, matchId) { null }
-    val atSeat = waitWithinMatch(tableId, matchId, SYNC_TIMEOUT) { seatDistance(tableId)?.let { it <= SEAT_TOLERANCE } == true }
+    val atSeat = waitWithinMatch(tableId, matchId) { seatDistance(tableId)?.let { it <= SEAT_TOLERANCE } == true }
     if (atSeat != WithinMatch.READY) return checkedWait("The player is at their seat", atSeat, matchId) { "distance ${seatDistance(tableId)}" }
-    val characters = waitWithinMatch(tableId, matchId, SYNC_TIMEOUT) { tableCharacters(tableId)?.isComplete == true }
+    val characters = waitWithinMatch(tableId, matchId) { tableCharacters(tableId)?.isComplete == true }
     if (characters != WithinMatch.READY) return checkedWait("Every AI seat at the table has a character", characters, matchId) { tableCharacters(tableId).toString() }
     // 檢查期間對局會繼續進行，可以接受操作的狀態放在最後確認，緊接著下一個操作。
-    val ready = waitWithinMatch(tableId, matchId, READY_TIMEOUT) { isGameReady() }
+    val ready = waitWithinMatch(tableId, matchId) { isGameReady() }
     if (ready != WithinMatch.READY) return checkedWait("The game can take the next action", ready, matchId) { null }
     return PreparedGame.Ready
 }
@@ -327,17 +322,16 @@ private suspend fun AutotestContext.startRequestedMatch(
  *
  * @param tableId 牌桌識別碼。
  * @param matchId 要等的那一場。
- * @param timeout 最長等待時間。
  * @param condition 要等的條件。
  * @return 等待的結果。
  */
-private suspend fun AutotestContext.waitWithinMatch(tableId: Uuid, matchId: Uuid, timeout: Duration, condition: suspend () -> Boolean): WithinMatch {
+private suspend fun AutotestContext.waitWithinMatch(tableId: Uuid, matchId: Uuid, condition: suspend () -> Boolean): WithinMatch {
     fun placement() = TableHelperWaits.preparedMatch(
         venue = VenueSnapshot.of(state = AutotestWorldServices.services().authoritativeStore.state.value, venueId = tableId, presentationBusy = false),
         matchId = matchId,
     )
     var left: TableHelperWaits.PreparedMatch? = null
-    val done = waitUntil(timeout) {
+    val done = waitUntil {
         left = placement().takeIf { it !is TableHelperWaits.PreparedMatch.Same }
         when {
             left != null -> true
@@ -352,7 +346,7 @@ private suspend fun AutotestContext.waitWithinMatch(tableId: Uuid, matchId: Uuid
     return when (val change = left) {
         is TableHelperWaits.PreparedMatch.Replaced -> WithinMatch.REPLACED.also { check("The prepared match stays at the table", passed = false, detail = change.detail) }
         TableHelperWaits.PreparedMatch.Returned -> WithinMatch.ENDED
-        else -> if (done) WithinMatch.READY else WithinMatch.TIMED_OUT
+        else -> if (done) WithinMatch.READY else WithinMatch.INTERRUPTED
     }
 }
 
@@ -367,7 +361,7 @@ private suspend fun AutotestContext.waitWithinMatch(tableId: Uuid, matchId: Uuid
  */
 private suspend fun AutotestContext.checkedWait(name: String, result: WithinMatch, matchId: Uuid, detail: suspend () -> String?): PreparedGame = when (result) {
     WithinMatch.ENDED -> PreparedGame.Ended(matchId)
-    WithinMatch.TIMED_OUT -> PreparedGame.Failed.also { check(name, passed = false, detail = detail()) }
+    WithinMatch.INTERRUPTED -> PreparedGame.Failed.also { check(name, passed = false, detail = detail()) }
     WithinMatch.READY, WithinMatch.REPLACED -> PreparedGame.Failed
 }
 
@@ -421,7 +415,7 @@ internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null)
     val playerId = checkNotNull(client.player) { "No player to wait for" }.uuid.toKotlinUuid()
     var detail = "No game at the table"
     var reached = false
-    val settled = waitUntil(READY_TIMEOUT) {
+    val settled = waitUntil {
         val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
         val state = game?.tableState
         detail = "phase ${state?.turnPhase}, current ${state?.currentPlayer?.id}, decision ${game?.pendingRuleDecision}, match over ${game?.isMatchOver}"
@@ -448,8 +442,8 @@ internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null)
 internal suspend fun AutotestContext.endRoundByCommand(options: String? = null): Boolean {
     val feedback = runCommand(listOfNotNull("mahjongcraft debug round end", options).joinToString(" "))
     // 指令在背景寫入，結果之後才以回饋送回。
-    val answered = waitUntil(SYNC_TIMEOUT) { feedback.answered }
-    val replies = (feedback.successes + feedback.failures).joinToString().ifEmpty { "No reply within $SYNC_TIMEOUT" }
+    val answered = waitUntil { feedback.answered }
+    val replies = (feedback.successes + feedback.failures).joinToString().ifEmpty { "No reply" }
     return check("The round ends by command", answered && feedback.succeeded && feedback.successes == listOf(DebugRoundCommand.ROUND_ENDED_MESSAGE), replies)
 }
 
@@ -606,12 +600,6 @@ private suspend fun AutotestContext.tableCharacters(tableId: Uuid): TableCharact
         )
     }
 }
-
-/** 等牌桌演出結束、換局或再開一場的最長時間。 */
-private val READY_TIMEOUT = 2.minutes
-
-/** 等用戶端收到伺服器狀態的最長時間。 */
-private val SYNC_TIMEOUT = 10.seconds
 
 /** 輪到本機玩家動作、其他人都在等的階段。 */
 private val LOCAL_TURN_PHASES: Set<TurnPhase> = setOf(TurnPhase.AwaitingAction, TurnPhase.AwaitingDiscard)
