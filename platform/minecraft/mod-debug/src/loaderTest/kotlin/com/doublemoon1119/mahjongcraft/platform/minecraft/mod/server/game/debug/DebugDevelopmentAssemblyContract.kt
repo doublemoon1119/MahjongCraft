@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecorder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
@@ -363,7 +364,7 @@ abstract class DebugDevelopmentAssemblyContract {
 
     /**
      * 開發環境開啟存檔時，進入點在這一次的存檔登記 debug 的 tick 工作，排在本體的登記之後：tick 結束時先清理到期的預覽，再更新壓力測試，
-     * 最後記錄自動測試觀察的牌桌。
+     * 再記錄自動測試觀察的牌桌，最後處理結果標記（排在正式的結果交付之後）。
      *
      * 這些工作執行時都要用到真實的世界，測試無法觀察它們的效果，所以以監聽器所屬的類別辨認是哪一項工作。
      */
@@ -379,8 +380,9 @@ abstract class DebugDevelopmentAssemblyContract {
                     DebugPreviewEntityLifecycle::class.java.simpleName,
                     StressTestController::class.java.simpleName,
                     DebugTableTickRecorder::class.java.simpleName,
+                    DebugResultMarkers::class.java.simpleName,
                 ),
-                actual = tickEndOwners(runtime).takeLast(3),
+                actual = tickEndOwners(runtime).takeLast(4),
             )
         }
     }
