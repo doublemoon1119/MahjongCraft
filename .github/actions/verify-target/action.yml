@@ -35,7 +35,7 @@ runs:
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}" \
           "-Porg.gradle.java.installations.auto-download=false" \
           "-Pkotlin.compiler.execution.strategy=in-process" \
-          "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
     - name: Upload reports
       if: failure()
       uses: actions/upload-artifact@v7
