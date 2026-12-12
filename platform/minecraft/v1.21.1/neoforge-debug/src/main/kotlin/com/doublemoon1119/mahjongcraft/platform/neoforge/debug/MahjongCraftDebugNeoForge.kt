@@ -7,8 +7,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeLoaderPlatform
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.fml.common.Mod
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent
 import org.koin.core.context.GlobalContext
+import thedarkcolour.kotlinforforge.neoforge.forge.MOD_BUS
 
 /**
  * debug 模組的 NeoForge 入口。
@@ -22,7 +25,10 @@ object MahjongCraftDebugNeoForge {
     init {
         if (NeoForgeLoaderPlatform.isClient) {
             NeoForgeClientEvents.onRegisterClientCommand(DebugClientCommand(configStore = { GlobalContext.get().get() }))
-            AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get())
+            // 載入器建構各模組的順序不由這裡決定，建構時不讀本體開始的 Koin；設定階段在所有模組建構之後、加入任何伺服器之前。
+            MOD_BUS.addListener(EventPriority.NORMAL, false, FMLClientSetupEvent::class.java) { event ->
+                event.enqueueWork { AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get()) }
+            }
             AutotestSelection.current?.let { AutotestClientRunner(it, autotestClientSteps).register(NeoForgeClientEvents) }
         }
     }
