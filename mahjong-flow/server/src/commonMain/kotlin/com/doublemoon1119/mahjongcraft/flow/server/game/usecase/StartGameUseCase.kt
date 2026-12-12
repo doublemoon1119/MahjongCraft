@@ -75,6 +75,8 @@ class StartGameUseCase(
      *   - null 時依種子隨機排座。
      *   - 必須剛好包含房間的每位玩家各一次，否則拒絕開局。
      *   - 有 [preparedStart] 時座位已決定，不可再指定。
+     * @param matchId 這一場的場次識別碼，開局呈現的預備與建立的對局都使用它。預設以亂數產生；呼叫端要在開局之前知道是哪一場時
+     *   自己產生後傳入，例如開發工具。同一次載入內不可重用。
      * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]；開局時規則違反契約為
      *   [RoomError.StartRejectedByRule]，沒有開局。提交通知丟出的嚴重錯誤在座位與發牌呈現
      *   排入後才丟出，見 [deferringCommitFailures]。
@@ -87,6 +89,7 @@ class StartGameUseCase(
         preparedStart: PreparedGameStart? = null,
         matchSeed: MatchSeed? = null,
         seatOrder: List<Uuid>? = null,
+        matchId: Uuid = Uuid.random(),
     ): Outcome<Uuid, RoomError> = deferringCommitFailures {
         start(
             roomId = roomId,
@@ -96,6 +99,7 @@ class StartGameUseCase(
             preparedStart = preparedStart,
             matchSeed = matchSeed,
             seatOrder = seatOrder,
+            matchId = matchId,
         )
     }
 
@@ -109,6 +113,7 @@ class StartGameUseCase(
      * @param preparedStart 預先建立的正式排位。
      * @param matchSeed 指定這場對局的種子。
      * @param seatOrder 指定開場的座位順序。
+     * @param matchId 這一場的場次識別碼。
      * @return 開局結果。
      */
     private suspend fun start(
@@ -119,10 +124,10 @@ class StartGameUseCase(
         preparedStart: PreparedGameStart?,
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
+        matchId: Uuid,
     ): Outcome<Uuid, RoomError> {
         // 新局一提交就可能被讀到；在提交之前預備呈現，開局呈現排入後才釋放，期間平台視這張牌桌為呈現忙碌。
-        // 預備要標明這一場，所以先決定場次 ID；同一次載入內場次 ID 不重用，交易內建立的對局沿用它。
-        val matchId = Uuid.random()
+        // 預備要標明這一場，所以場次 ID 在提交之前就決定；交易內建立的對局沿用它。
         val reservation = presentationPublisher.reserveOpening(roomId, matchId)
         try {
             return startReserved(roomId, matchId, operatorId, expectedRoom, requireImmediateCommit, preparedStart, matchSeed, seatOrder)

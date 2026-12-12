@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameCommandResult
@@ -19,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.DrawCaseWaits.DRAW_OPERATION
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ExhaustiveDrawOutcome
@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioShape
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioWait
@@ -91,10 +92,22 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.runCase(tableId: Uuid, case: DrawCase, original: GameConfig): Boolean {
         val debug = AutotestWorldServices.debug()
+        val services = AutotestWorldServices.services()
+        // 先確認是房間再開始任何紀錄，這裡結束時沒有要收拾的東西。
+        val room = services.roomRepository.getRoom(tableId)
+        if (!check("[${case.name}] The table is a room when the case starts", room != null) || room == null) return false
+        // 收拾時換回的設定就是案例開始時這間房的設定，兩者綁在同一份讀取上。
+        val baseline = CaseRoomBaseline.of(room, original)
+        if (!check("[${case.name}] The room has the step's original settings when the case starts", baseline != null) || baseline == null) return false
         debug.winPresentationProbe.clear(tableId)
         debug.drawAttempts.clear(tableId)
         watchTableTicks(tableId)
-        val owned = CaseResources(tableId = tableId, debug = debug, services = AutotestWorldServices.services())
+        val owned = CaseResources(
+            tableId = tableId,
+            debug = debug,
+            services = services,
+            baseline = baseline,
+        )
         var tableCleaned = false
         var released = false
         try {
@@ -103,7 +116,9 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         } finally {
             withContext(NonCancellable) {
                 try {
-                    tableCleaned = cleanUpCase(tableId, case.name, original, owned)
+                    // 案例排入的開局都結束之後才收拾，之後不會再有案例的開局提交。
+                    val settled = cleanupStep(case.name, "settle the case's match starts") { owned.starts.settle() } != null
+                    tableCleaned = cleanUpCase(tableId, case.name, original, owned) && settled
                 } finally {
                     try {
                         released = cleanupStep(case.name, "close the case's holds") { owned.close() } != null
@@ -147,6 +162,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * - 牌桌上的對局不是案例擁有的場次（見 [CaseResources.ownedMatchIds]）時不中止、不還原設定，以失敗結束。中止時重讀到的
      *   對局只要是案例擁有的就中止，例如被取消的載入在讀取之後才換上情境。
      * - 房間設定以本機玩家的房主身分直接寫到這個場地的房間，不經玩家目前所在的房間解析；房間不是案例擁有的場次結束後回到的房間時不寫。
+     * - 房間仍是案例開始時那一間、而且之後沒有任何一場結束回到這裡時（例如開局被拒絕），不寫設定，只確認設定沒變。
      *
      * @param tableId 牌桌。
      * @param name 案例名稱。
@@ -164,10 +180,12 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     ): Boolean {
         val services = owned.services
         // 案例可能已經中止了自己的對局，那時沒有要記下的內容。
-        val endingMatch = services.gameRepository.getGame(tableId)?.matchId
+        val endingGame = services.gameRepository.getGame(tableId)
+        val endingMatch = endingGame?.matchId
         if (endingMatch != null && endingMatch !in owned.ownedMatchIds) {
             return check("[$name] The table holds a match the case owns at cleanup", passed = false, detail = "The table holds $endingMatch")
         }
+        endingGame?.let(owned::recordReturn)
         val gateOpened = cleanupStep(name, "open the gate") { owned.debug.presentationGate.open(tableId) } != null
         val presentationBefore = casePresentationKey ?: onServer { _ -> services.activeTablePresentations.current(tableId) }
         // 記錄失敗時照樣中止對局並還原設定，只是不做依記錄的移除檢查。
@@ -183,9 +201,13 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         if (!check("[$name] The table is a room at the end of the case", inRoom && services.roomRepository.getRoom(tableId) != null)) return false
         val tableCleared = recorded != null && cleanupStep(name, "check the table is cleared") { checkTableCleared(name, tableId, presentationBefore, recorded) } == true
         val room = services.roomRepository.getRoom(tableId)
-        // 案例開過對局時，房間必須是從案例的場次回來的那一間；沒開過時房間就是原本那一間，沒有要比對的場次。
-        val returned = owned.ownedMatchIds.isEmpty() || room?.lastMatchId in owned.ownedMatchIds
-        if (!check("[$name] The room came back from the case's match", returned, "last match ${room?.lastMatchId}")) return false
+        if (owned.baseline.isUntouched(room)) {
+            // 案例開始之後沒有任何一場結束回到這間房：案例的開局沒有提交，也就沒換過設定，不寫任何設定。
+            return gateOpened && tableCleared
+        }
+        // 案例的場次只在案例開始時那一間房開，所以回到房間的是案例的場次時，房間也還是那一間。
+        val fromCase = owned.baseline.cameBackFromCase(room, owned.returnConfigs)
+        if (!check("[$name] The room came back from the case's match", fromCase, "room ${room?.admission?.instanceId}, last match ${room?.lastMatchId}")) return false
         if (room?.gameConfig == original) return gateOpened && tableCleared
         val restored = cleanupStep(name, "restore the room settings") { restoreRoomSettings(name, tableId, original, owned) } == true
         return restored && gateOpened && tableCleared
@@ -203,8 +225,11 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     private suspend fun AutotestContext.restoreRoomSettings(name: String, tableId: Uuid, original: GameConfig, owned: CaseResources): Boolean {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val outcome = withContext(owned.services.dispatchers.main) {
-            val lastMatch = owned.services.roomRepository.getPublishedRoom(tableId)?.lastMatchId
-            if (lastMatch !in owned.ownedMatchIds) return@withContext "The room did not come back from the case's match (last match $lastMatch)"
+            // 在寫入的執行緒上重讀一次：交過來的途中有人改了房間時不寫。
+            val room = owned.services.roomRepository.getPublishedRoom(tableId)
+            if (!owned.baseline.cameBackFromCase(room, owned.returnConfigs)) {
+                return@withContext "The room is no longer the one the case's match came back to (last match ${room?.lastMatchId})"
+            }
             owned.debug.updateRoomConfig(roomId = tableId, operatorId = playerId, newConfig = original)
         }
         return check("[$name] The room uses its original settings", (outcome as? Outcome.Success<*>)?.value == original, outcome.toString())
@@ -219,12 +244,34 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * @property tableId 案例的牌桌。
      * @property debug 案例開始時的 debug 服務。收拾與關掉時不再查目前的世界。
      * @property services 案例開始時的世界服務。
+     * @property baseline 案例開始時的房間。
      */
-    private class CaseResources(val tableId: Uuid, val debug: DebugWorldServices, val services: WorldEntryServices) {
+    private class CaseResources(
+        val tableId: Uuid,
+        val debug: DebugWorldServices,
+        val services: WorldEntryServices,
+        val baseline: CaseRoomBaseline,
+    ) {
         /**
-         * 案例擁有的場次：案例開始時牌桌上的那一場，以及載入情境時預留換上的那一場（載入失敗也算）。收拾時只中止這些場次。
+         * 案例擁有的場次：案例要求開局時先決定的場次（要求送出之前就記下），以及載入情境時預留換上的那一場（載入失敗也算）。
+         * 收拾時只中止這些場次。
          */
         val ownedMatchIds = mutableSetOf<Uuid>()
+
+        /** 案例的場次各自回到房間時會帶回的設定，見 [CaseRoomBaseline.returnConfig]。開局時記下房間的設定，之後每次讀到這一場就更新。 */
+        val returnConfigs = mutableMapOf<Uuid, GameConfig>()
+
+        /**
+         * 記下案例的這一場回到房間時會帶回的設定。不是案例的場次時不記。
+         *
+         * @param game 讀到的對局。
+         */
+        fun recordReturn(game: Game) {
+            if (game.matchId in ownedMatchIds) returnConfigs[game.matchId] = CaseRoomBaseline.returnConfig(game)
+        }
+
+        /** 案例排入的開局，收拾前等它們都結束。 */
+        val starts = AutotestMatchStarts()
 
         /** 案例關上了牌桌的演出閘門。 */
         var gateClosed = false
@@ -336,25 +383,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     )
 
     /**
-     * 伺服器在同一個工作中讀到的對局與嘗試。
-     *
-     * @property loadGeneration 權威狀態的載入代數。
-     * @property game 場地目前的對局。
-     * @property observation 嘗試的觀察。
-     * @property heldOperations 閘門上停住的工作名稱。
-     * @property pendingOperations 牌桌尚未完成的忙碌標記。
-     * @property recording 嘗試已有結果、而且要求取樣時，這個工作中取樣一次後牌桌到這次取樣為止的紀錄。其他時候為 null。
-     */
-    private class ServerSample(
-        val loadGeneration: Long,
-        val game: Game?,
-        val observation: DebugDrawAttemptObservation,
-        val heldOperations: List<String>,
-        val pendingOperations: List<String>,
-        val recording: DebugTableTickRecording?,
-    )
-
-    /**
      * 開一局、停住決策計時、載入流局情境並打出剛摸的牌，等三家摸切完、流局前的選擇開啟，再關上流局演出的閘門、武裝嘗試、送出選擇，
      * 等這次流局演出停在閘門上。
      *
@@ -372,11 +400,9 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         suppressCapture: Boolean = false,
         preparationFault: Boolean = false,
     ): HeldDraw? {
-        val ready = ensureGameRunning()
-        // 準備失敗時對局可能已經開始，照樣記為案例擁有，收拾時中止它。
+        val ready = ensureGameRunning { startOwnedMatch(it, owned) }
         val running = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
-        running?.let { owned.ownedMatchIds += it }
-        if (!check("[$name] A game is ready", ready && running != null)) return null
+        if (!check("[$name] A game the case started is ready", ready && running != null && running in owned.ownedMatchIds, "match $running")) return null
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
         val debug = AutotestWorldServices.debug()
         val services = AutotestWorldServices.services()
@@ -387,7 +413,9 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         // 停住之後校正一次：之前讀到「沒有停住」的校正都已結束，它們建立的計時在這次校正暫停。
         withContext(services.dispatchers.main) { debug.decisionAvailability.reconcile(tableId) }
 
-        val loaded = loadHeld(name, server, tableId, owned) ?: return null
+        val loaded = loadHeld(name, server, tableId, owned, expectedMatchId = checkNotNull(running)) ?: return null
+        // 情境換掉了規則，這一場回到房間時帶回的是情境的設定。
+        services.gameRepository.getGame(tableId)?.takeIf { it.matchId == loaded.matchId }?.let(owned::recordReturn)
         // 換上時的身分。之後的送出與等待都固定在它上面，流局也必須發生在這一局。
         val key = DebugDrawAttemptKey(
             tableId = tableId,
@@ -428,15 +456,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         if (!submitPinned(name, "Revealing tenpai is accepted", playerId, key, GameCommand.SubmitRuleDecision(window, choice))) return null
 
         val parked = awaitServer(name, "The draw presentation waits at the gate", "the bound draw presentation to wait at the gate", server, tableId, attempt) { sample ->
-            attemptFailure(sample, key)?.let { return@awaitServer AutotestWaitOutcome.Failed(it) }
-            val observation = sample.observation
-            when {
-                observation.outcome != null -> AutotestWaitOutcome.Failed("The draw presentation finished before it waited at the gate: ${observation.outcome}")
-                observation.bound == null -> AutotestWaitOutcome.Pending("No draw presentation is bound yet")
-                !observation.started -> AutotestWaitOutcome.Pending("The bound draw presentation has not started")
-                DRAW_OPERATION !in sample.heldOperations -> AutotestWaitOutcome.Pending("The gate holds ${sample.heldOperations}")
-                else -> AutotestWaitOutcome.Ready(sample)
-            }
+            DrawCaseWaits.parked(sample, key)
         } ?: return null
         check(
             name = "[$name] The draw presentation holds one lease while held",
@@ -459,6 +479,46 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     }
 
     /**
+     * 以房主身分開下一場，給 [ensureGameRunning] 當作開下一場的方式。
+     *
+     * - 場次識別碼由案例先決定，送出要求之前就記為擁有；排入開局的伺服器工作在送出的同一步記下，收拾前等它排入的開局結束。
+     * - 只開案例開始時那一間房，而且之後回到房間的只有案例自己的場次；送出時指定剛讀到的房間狀態，到提交前房間有任何變更時開局被拒絕。
+     *
+     * @param tableId 牌桌。
+     * @param owned 案例自己開的東西。
+     * @return 要求本機玩家坐的起家座位。本機玩家不在房間或開局沒有排入時為 null，已記錄。
+     */
+    private suspend fun AutotestContext.startOwnedMatch(tableId: Uuid, owned: CaseResources): Int? {
+        val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
+        val playerId = checkNotNull(client.player).uuid
+        val room = owned.services.roomRepository.getRoom(tableId)
+        if (!check("The room is the one the case started in", owned.baseline.allowsStart(room, owned.returnConfigs), "room $room") || room == null) return null
+        val members = room.playerIds
+        if (!check("The player is a member of the room", playerId.toKotlinUuid() in members)) return null
+        // 與預設的開下一場方式相同，坐到最近一次讀到的座位的下一席。
+        val seat = AutotestTable.lastSeat?.let { (it + 1) % members.size } ?: 0
+        val seatOrder = DebugRoomCommand.seatOrder(members, playerId.toKotlinUuid(), seat)
+        val matchId = Uuid.random()
+        owned.ownedMatchIds += matchId
+        owned.returnConfigs[matchId] = room.gameConfig
+        val start = try {
+            owned.starts.submit(server) {
+                server.playerList.getPlayer(playerId)?.let {
+                    owned.services.roomService.start(player = it, seatOrder = seatOrder, matchId = matchId, expectedRoom = room)
+                }
+            }
+        } catch (rejected: RejectedExecutionException) {
+            return null.also { check("The match start is queued", passed = false, detail = "The start could not be scheduled: $rejected") }
+        }
+        val queued = awaitFuture("the match start request", start.thenApply { it != null })
+        val detail = when (queued) {
+            is AutotestWaitResult.Failed -> queued.reason
+            is AutotestWaitResult.Ready -> "The player is not on the server or the data is unavailable".takeIf { !queued.value }
+        }
+        return if (check("The match start is queued", detail == null, detail)) seat else null
+    }
+
+    /**
      * 以保持局面的方式載入流局情境，載入後立刻結束保持，讓本機玩家的操作可以推進局面，見 [DebugHeldScenarioShape.OWN_DISCARD]。
      *
      * @param name 案例名稱。
@@ -466,9 +526,16 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * @param tableId 牌桌。
      * @param owned 案例自己開的東西。預留換上的場次記為案例擁有，載入失敗或被取消時也是：結束保持與讀取預留是同一個動作，
      *   結束之後不會再有預留。
+     * @param expectedMatchId 只換掉案例開的這一場。
      * @return 換上的局面。失敗時為 null，已記錄。
      */
-    private suspend fun AutotestContext.loadHeld(name: String, server: MinecraftServer, tableId: Uuid, owned: CaseResources): DebugHeldScenarioOutcome.Held? {
+    private suspend fun AutotestContext.loadHeld(
+        name: String,
+        server: MinecraftServer,
+        tableId: Uuid,
+        owned: CaseResources,
+        expectedMatchId: Uuid,
+    ): DebugHeldScenarioOutcome.Held? {
         val playerId = checkNotNull(client.player).uuid
         val hold = DebugScenarioFixtureHold()
         try {
@@ -476,7 +543,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
                 CompletableFuture.supplyAsync(
                     {
                         val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
-                        AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.OWN_DISCARD)
+                        AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.OWN_DISCARD, expectedMatchId)
                     },
                     server,
                 ).thenCompose { it }
@@ -510,27 +577,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         val store = AutotestWorldServices.services().authoritativeStore
         while (true) {
             val step = awaitCheck("[$name] The noten declaration opens for the local player", "the noten declaration for the local player") {
-                // 判斷與分類都用同一份發布的狀態。
-                val published = store.published.value
-                fixtureChange(key, published)?.let { return@awaitCheck AutotestWaitOutcome.Failed(it) }
-                val game = checkNotNull(published.snapshot.games[key.tableId]) { "fixtureChange accepted a venue without a game" }
-                val decision = game.pendingRuleDecision
-                val phase = game.tableState.turnPhase
-                val outstanding = decision != null && playerId in decision.inputSpecsByPlayerId && playerId !in decision.completedPlayerIds
-                when {
-                    phase is TurnPhase.RoundOver -> AutotestWaitOutcome.Failed("The round ended without the noten declaration: ${phase.conclusion}")
-                    outstanding && decision.timing == RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW -> AutotestWaitOutcome.Ready(NotenStep.Window(decision.id))
-                    outstanding -> AutotestWaitOutcome.Failed("Another rule decision opened for the local player: ${decision.timing}")
-
-                    phase is TurnPhase.AwaitingDiscardReaction && playerId in phase.reaction.eligiblePlayerIds && playerId !in phase.reaction.responses ->
-                        AutotestWaitOutcome.Ready(NotenStep.Reaction(phase.reaction.id))
-
-                    // 案例只會略過捨牌反應；其他要本機玩家做的事（例如又輪到他摸打）不會自己過去，決策計時也停住了。
-                    game.playerDecisionIdentity(playerId, PlayerActionContextResolver()) != null ->
-                        AutotestWaitOutcome.Failed("The game waits for a local player action the case does not take at $phase")
-
-                    else -> AutotestWaitOutcome.Pending("The turn is at $phase")
-                }
+                DrawCaseWaits.notenStep(store.published.value, key, playerId)
             } ?: return null
             when (step) {
                 is NotenStep.Window -> return step.windowId
@@ -540,23 +587,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
                 }
             }
         }
-    }
-
-    /** 等流局前的選擇時遇到的狀況。 */
-    private sealed interface NotenStep {
-        /**
-         * 選擇開啟。
-         *
-         * @property windowId 選擇的識別碼。
-         */
-        data class Window(val windowId: Uuid) : NotenStep
-
-        /**
-         * 本機玩家可以對捨牌反應。
-         *
-         * @property reactionId 反應視窗。
-         */
-        data class Reaction(val reactionId: Uuid) : NotenStep
     }
 
     /**
@@ -569,17 +599,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     private fun fixtureChange(
         key: DebugDrawAttemptKey,
         published: PublishedAuthoritativeState = AutotestWorldServices.services().authoritativeStore.published.value,
-    ): String? {
-        val game = published.snapshot.games[key.tableId]
-        return when {
-            published.loadGeneration != key.loadGeneration -> "The authoritative state was reloaded"
-            game == null -> "The game is gone"
-            game.matchId != key.matchId -> "The match changed to ${game.matchId}"
-            game.openingGeneration != key.openingGeneration -> "The opening changed to ${game.openingGeneration}"
-            game.tableState.roundSerial != key.roundSerial -> "The round moved on to ${game.tableState.roundSerial}"
-            else -> null
-        }
-    }
+    ): String? = DrawCaseWaits.fixtureChange(key, published)
 
     /**
      * 以本機玩家的身分送出一個命令，固定在送出當下等他做的決策與 [key] 這一局：對局已不在等這個決策、或已不是這一局時不執行。
@@ -711,38 +731,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     }
 
     /**
-     * 嘗試已不可能等到它的那一次演出的原因。
-     *
-     * - 嘗試已結束或被清掉（例如牌桌的對局結束）。
-     * - 記下了身分不同的演出、身分相同的第二次演出，或建立演出之前的例外。
-     * - 這一局以流局以外的方式結束。
-     * - 流局已提交（場地是這一局、已以流局結束，或已離開這一局），但沒有綁定任何演出。
-     *
-     * @param sample 讀到的內容。
-     * @param key 等待的流局。
-     * @return 原因。還可能等到時為 null。
-     */
-    private fun attemptFailure(sample: ServerSample, key: DebugDrawAttemptKey): String? {
-        val observation = sample.observation
-        val game = sample.game
-        val sameRound = game != null &&
-            game.matchId == key.matchId &&
-            game.openingGeneration == key.openingGeneration &&
-            game.tableState.roundSerial == key.roundSerial
-        val conclusion = (game?.tableState?.turnPhase as? TurnPhase.RoundOver)?.conclusion
-        val committed = !sameRound || conclusion is RoundConclusion.ExhaustiveDraw
-        return when {
-            observation.closed -> "The attempt was closed: the table's match ended or the case was cleaned up"
-            sameRound && conclusion != null && conclusion !is RoundConclusion.ExhaustiveDraw -> "The round ended with another conclusion: $conclusion"
-            observation.publicationFailure != null -> "Scheduling the draw presentation failed: ${observation.publicationFailure}"
-            observation.duplicates.isNotEmpty() -> "The same draw was scheduled ${observation.duplicates.size + 1} times"
-            observation.others.isNotEmpty() -> "Another draw presentation was scheduled on the table: ${observation.others.map { "${it.matchId}/${it.roundSerial}" }}"
-            observation.bound == null && committed -> "The draw was committed without scheduling its presentation"
-            else -> null
-        }
-    }
-
-    /**
      * 送出選擇之前伺服器收下這一場的局結算次數。場地是這一場、這個開局與這一局，而且權威狀態沒有重新載入時才算數；
      * 這一場還沒有任何局結算時為 0。
      *
@@ -807,21 +795,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
             tableId = held.tableId,
             attempt = held.attempt,
             recordOnOutcome = true,
-        ) { sample ->
-            val game = sample.game
-            attemptFailure(sample, held.key)?.let { return@awaitServer AutotestWaitOutcome.Failed(it) }
-            when {
-                sample.observation.outcome != null -> {
-                    sample.recording?.let { AutotestWaitOutcome.Ready(sample) } ?: AutotestWaitOutcome.Failed("The table is no longer recorded")
-                }
-
-                sample.loadGeneration != held.key.loadGeneration -> AutotestWaitOutcome.Failed("The authoritative state was reloaded before the outcome")
-                game == null || game.matchId != held.key.matchId || game.openingGeneration != held.key.openingGeneration ->
-                    AutotestWaitOutcome.Failed("The fixture's match is gone before the outcome")
-
-                else -> AutotestWaitOutcome.Pending("The bound draw presentation has no outcome yet")
-            }
-        } ?: return null
+        ) { sample -> DrawCaseWaits.released(sample, held.key) } ?: return null
         val observation = finished.observation
         val outcome = checkNotNull(observation.outcome)
         val settled = debug.winPresentationProbe.observations(held.tableId).settled.lastOrNull { it.operation == DRAW_OPERATION && it.matchId == held.key.matchId }
@@ -955,15 +929,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
             )
         }
         val unchanged = check("[${held.name}] The fixture, table source and connection are unchanged at the seal", read.mismatch == null, read.mismatch)
-        val observation = read.observation
-        val evidence = when {
-            observation.closed -> "The attempt was closed before the seal"
-            observation.publicationFailure != null -> "Scheduling a draw presentation failed: ${observation.publicationFailure}"
-            observation.duplicates.isNotEmpty() -> "The same draw was scheduled ${observation.duplicates.size + 1} times"
-            observation.others.isNotEmpty() -> "Another draw presentation was scheduled: ${observation.others.map { "${it.matchId}/${it.roundSerial}" }}"
-            observation.outcome != settled.outcome -> "The outcome changed to ${observation.outcome}"
-            else -> null
-        }
+        val evidence = DrawCaseWaits.sealEvidence(read.observation, settled.outcome)
         val clean = check("[${held.name}] No other draw presentation is scheduled up to the seal", evidence == null, evidence)
         return read.count.takeIf { unchanged && clean }
     }
@@ -1084,42 +1050,12 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkNextRoundStarts(held: HeldDraw) {
         val store = AutotestWorldServices.services().authoritativeStore
         val window = awaitCheck("[${held.name}] The round end confirmation opens", "the round end confirmation for the local player") {
-            val published = store.published.value
-            val game = published.snapshot.games[held.tableId]
-            val decision = game?.pendingRuleDecision
-            val outstanding = decision != null && held.playerId in decision.inputSpecsByPlayerId && held.playerId !in decision.completedPlayerIds
-            when {
-                published.loadGeneration != held.key.loadGeneration -> AutotestWaitOutcome.Failed("The authoritative state was reloaded")
-                game == null || game.matchId != held.key.matchId || game.openingGeneration != held.key.openingGeneration ->
-                    AutotestWaitOutcome.Failed("The match is gone or replaced")
-
-                game.tableState.roundSerial != held.key.roundSerial -> AutotestWaitOutcome.Failed("The round moved on to ${game.tableState.roundSerial} without the confirmation")
-                game.tableState.turnPhase !is TurnPhase.RoundOver -> AutotestWaitOutcome.Failed("The round is no longer over: ${game.tableState.turnPhase}")
-                outstanding && decision.timing == RuleDecisionTiming.ROUND_END -> AutotestWaitOutcome.Ready(decision.id)
-                decision?.timing == RuleDecisionTiming.ROUND_END -> AutotestWaitOutcome.Failed("The round end confirmation does not wait for the local player")
-                decision != null -> AutotestWaitOutcome.Failed("Another rule decision opened instead: ${decision.timing}")
-                else -> AutotestWaitOutcome.Pending("No round end confirmation yet")
-            }
+            DrawCaseWaits.roundEndConfirmation(store.published.value, held.key, held.playerId)
         } ?: return
         val confirm = GameCommand.SubmitRuleDecision(window, RuleDecisionSubmission.Confirmed)
         if (!submitPinned(held.name, "The round end is confirmed", held.playerId, held.key, confirm)) return
         awaitCheck("[${held.name}] The match moves on to the next round or ends normally", "the next round or the normal end of the match") {
-            // 對局、房間與載入代數從同一份發布的狀態讀，整場結束時對局與房間同時換上。
-            val published = store.published.value
-            val game = published.snapshot.games[held.tableId]
-            val lastResult = published.snapshot.rooms[held.tableId]?.lastMatchResult?.matchId
-            when {
-                published.loadGeneration != held.key.loadGeneration -> AutotestWaitOutcome.Failed("The authoritative state was reloaded")
-                game?.matchId == held.key.matchId && game.tableState.roundSerial > held.key.roundSerial -> AutotestWaitOutcome.Ready("next round ${game.tableState.roundSerial}")
-                game == null && lastResult == held.key.matchId -> AutotestWaitOutcome.Ready("match ended normally, back in the room")
-                game == null -> AutotestWaitOutcome.Failed("The game is gone without its normal end result")
-                game.matchId != held.key.matchId -> AutotestWaitOutcome.Failed("The table holds another match ${game.matchId}")
-                // 確認之後同一局又要本機玩家回應時，案例不會再送任何東西，決策計時也停住了。
-                game.playerDecisionIdentity(held.playerId, PlayerActionContextResolver()) != null ->
-                    AutotestWaitOutcome.Failed("The round waits for another local player decision after the confirmation")
-
-                else -> AutotestWaitOutcome.Pending("The match has not moved on yet")
-            }
+            DrawCaseWaits.continuation(store.published.value, held.key, held.playerId)
         }
     }
 
@@ -1128,7 +1064,4 @@ internal object AutotestDrawPresentationStep : AutotestStep {
 
     /** 牌山快摸完、輪到本機玩家打出剛摸的牌，之後要選擇公開聽牌或宣告不聽的情境。 */
     private const val SCENARIO_ID = "mahjongcraft:riichi/debug/noten_declaration_exhaustive_draw"
-
-    /** 流局演出在等待點與忙碌標記上的操作名稱。 */
-    private const val DRAW_OPERATION = "publishExhaustiveDrawSettlement"
 }

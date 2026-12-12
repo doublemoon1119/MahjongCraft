@@ -117,11 +117,13 @@ class DebugGameScenarioLoader(
      * - 寫入對局的那一次更新內，情境建立並驗證之後才預留換上，見 [DebugScenarioFixtureHold.tryReserve]；
      *   預留之後才排除原本的場次並寫入。忙碌標記在同一次場地寫入內、提交整批呈現之前取得。
      * - 任何拒絕或例外都結束 [hold]；呈現沒有提交或沒有完成時也是。
+     * - 指定 [expectedMatchId] 時，換上的那一次更新內牌桌的對局不是這一場就拒絕，不預留也不寫入。
      *
      * @param playerId 發起的玩家。
      * @param scenarioId 情境識別碼。
      * @param hold 這次載入使用的持有，只用一次。
      * @param shape 要求的局面種類。
+     * @param expectedMatchId 只換掉這一場。null 時換掉牌桌上的任何一場。
      * @return 換上的局面，或拒絕原因。
      */
     @Suppress("SuspendFunSwallowedCancellation") // 取消先由前一個 catch 結束持有再往外丟，取消沒有被吞掉。
@@ -130,10 +132,11 @@ class DebugGameScenarioLoader(
         scenarioId: String,
         hold: DebugScenarioFixtureHold,
         shape: DebugHeldScenarioShape,
+        expectedMatchId: Uuid? = null,
     ): DebugHeldScenarioOutcome {
         var reserved = false
         val outcome = try {
-            loadHeldOrReject(playerId = playerId, scenarioId = scenarioId, hold = hold, shape = shape) { reserved = true }
+            loadHeldOrReject(playerId = playerId, scenarioId = scenarioId, hold = hold, shape = shape, expectedMatchId = expectedMatchId) { reserved = true }
         } catch (cancelled: CancellationException) {
             hold.close()
             throw cancelled
@@ -152,6 +155,7 @@ class DebugGameScenarioLoader(
      * @param scenarioId 情境識別碼。
      * @param hold 這次載入使用的持有。
      * @param shape 要求的局面種類。
+     * @param expectedMatchId 只換掉這一場。null 時換掉牌桌上的任何一場。
      * @param onReserved 預留成功時呼叫。
      * @return 換上的局面，或拒絕原因。
      */
@@ -160,6 +164,7 @@ class DebugGameScenarioLoader(
         scenarioId: String,
         hold: DebugScenarioFixtureHold,
         shape: DebugHeldScenarioShape,
+        expectedMatchId: Uuid?,
         onReserved: () -> Unit,
     ): DebugHeldScenarioOutcome {
         if (!minecraftEnvironment.isDevelopment) return DebugHeldScenarioOutcome.Rejected("Not a development environment", committed = false)
@@ -172,6 +177,7 @@ class DebugGameScenarioLoader(
             scenario = scenario,
             hold = hold,
             shape = shape,
+            expectedMatchId = expectedMatchId,
             onReserved = onReserved,
         )
             ?: return DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false)
@@ -198,6 +204,7 @@ class DebugGameScenarioLoader(
      * @param scenario 情境。
      * @param hold 這次載入使用的持有。
      * @param shape 要求的局面種類。
+     * @param expectedMatchId 只換掉這一場。牌桌是別場時丟出，不預留也不寫入。null 時換掉任何一場。
      * @param onReserved 預留成功時呼叫。
      * @return 採用的情境結果、呈現提交與局面。持有在換上之前已結束時為 null。
      */
@@ -208,6 +215,7 @@ class DebugGameScenarioLoader(
         scenario: DebugGameScenario,
         hold: DebugScenarioFixtureHold,
         shape: DebugHeldScenarioShape,
+        expectedMatchId: Uuid?,
         onReserved: () -> Unit,
     ): HeldReplacement? {
         while (true) {
@@ -231,6 +239,7 @@ class DebugGameScenarioLoader(
                     ) { currentGame ->
                         requireNotNull(currentGame) { "The table does not have a running game" }
                         require(!currentGame.isMatchOver) { "The game has already ended" }
+                        require(expectedMatchId == null || currentGame.matchId == expectedMatchId) { "The table holds another match ${currentGame.matchId}" }
                         if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
                         val result = scenario.buildReplacement(
                             context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),

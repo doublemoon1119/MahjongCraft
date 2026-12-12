@@ -657,6 +657,21 @@ class StartGameUseCaseTest {
         assertTrue(presented.all { it.matchId == matchId })
     }
 
+    /** 呼叫端指定的場次識別碼就是預約與建立的對局的場次。 */
+    @Test
+    fun `a given match id names the reservation and the created game`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val matchId = Uuid.random()
+
+        fixtures.useCase(roomId, hostId, matchId = matchId)
+
+        assertEquals(matchId, fixtures.gameRepo.getGame(roomId)?.matchId)
+        val presented = fixtures.presentationPublisher.getPresentedMatches(roomId)
+        assertEquals(matchId, presented.single { it.operation == "reserveOpening" }.matchId)
+        assertTrue(presented.all { it.matchId == matchId })
+    }
+
     /** 入座與牌牆以下的開局呈現都帶提交的開局世代與開局的局。 */
     @Test
     fun `the seating carries the committed opening generation`() = runTest {

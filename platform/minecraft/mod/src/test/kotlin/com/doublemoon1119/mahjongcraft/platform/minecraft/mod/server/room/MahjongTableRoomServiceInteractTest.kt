@@ -42,7 +42,7 @@ import kotlin.test.assertNull
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
-/** 驗證已在桌上的玩家右鍵麻將桌時重新認領這張桌子，以及認領衝突時的回覆。 */
+/** 驗證已在桌上的玩家右鍵麻將桌時重新認領這張桌子、認領衝突時的回覆，以及開局時的房間檢查。 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MahjongTableRoomServiceInteractTest {
     /** 對局中與等待室中已入座的玩家右鍵桌子時取回這張桌子的歸屬，不另外收到回覆。 */
@@ -102,6 +102,21 @@ class MahjongTableRoomServiceInteractTest {
 
             assertEquals(otherVenueId, fixture.memberships.getVenueId(fixture.playerId), "venue=$kind")
             assertEquals(emptyList(), fixture.feedback, "venue=$kind")
+        }
+    }
+
+    /** 玩家所在的房間不是指定的狀態時拒絕開局，回覆版面衝突，不往下檢查：另一個實例，或同一個實例但中間有一場結束。 */
+    @Test
+    fun `a start for another room state is refused`() = runTest {
+        listOf<(Room) -> Room>(
+            { it.copy(admission = it.admission.copy(instanceId = Uuid.random())) },
+            { it.copy(lastMatchId = Uuid.random()) },
+        ).forEach { change ->
+            val fixture = Fixture(this, VenueKind.ROOM)
+
+            fixture.start(expectedRoom = { change(it) })
+
+            assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.RoomLayoutConflict), fixture.feedback)
         }
     }
 
@@ -191,8 +206,35 @@ class MahjongTableRoomServiceInteractTest {
             occupancyReplies = allocate(),
         )
 
+        /**
+         * 寫入玩家已入座的權威狀態，讓玩家要求開局並執行完排入的工作。
+         *
+         * @param expectedRoom 從寫入的房間得出開局指定的房間狀態。
+         */
+        suspend fun start(expectedRoom: (Room) -> Room) {
+            seat()
+            memberships.claim(playerId, tableId)
+            val room = checkNotNull(store.snapshot().rooms[tableId])
+            service.start(player = WorldRuntimeTestSupport.player(playerId), expectedRoom = expectedRoom(room))
+            testScope.advanceUntilIdle()
+        }
+
         /** 寫入玩家已入座的權威狀態，讓玩家右鍵桌子並執行完排入的工作。 */
         suspend fun interact() {
+            seat()
+            val table = LocatedMahjongTable(
+                blockEntity = allocate<ChestBlockEntity>(),
+                controller = object : MahjongTableController {
+                    override val mahjongTableState = tableState
+                    override val mahjongTableFacing = MahjongTableFacing.NORTH
+                },
+            )
+            service.interact(table, WorldRuntimeTestSupport.player(playerId))
+            testScope.advanceUntilIdle()
+        }
+
+        /** 寫入玩家已入座 [kind] 的權威狀態。 */
+        private suspend fun seat() {
             val players = listOf(playerId, otherPlayerId)
             store.load(
                 state = when (kind) {
@@ -209,15 +251,6 @@ class MahjongTableRoomServiceInteractTest {
                     )
                 },
             )
-            val table = LocatedMahjongTable(
-                blockEntity = allocate<ChestBlockEntity>(),
-                controller = object : MahjongTableController {
-                    override val mahjongTableState = tableState
-                    override val mahjongTableFacing = MahjongTableFacing.NORTH
-                },
-            )
-            service.interact(table, WorldRuntimeTestSupport.player(playerId))
-            testScope.advanceUntilIdle()
         }
 
         /** 把玩家移出桌子：對局已結束、房間只剩另一位玩家。 */
