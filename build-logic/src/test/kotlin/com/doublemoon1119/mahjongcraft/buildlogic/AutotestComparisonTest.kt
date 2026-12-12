@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -82,10 +83,43 @@ class AutotestComparisonTest {
         /** 不寫出的報告檔與牌譜檔，用來模擬複製失敗。 */
         val omitted = mutableSetOf<String>()
 
+        /** 各牌譜檔的內容，依相對路徑。 */
+        val replayTexts: MutableMap<String, String> = mutableMapOf()
+
         init {
             start["evidence"] = evidence(definition.inventory(AutotestScenarioDefinition.PHASE_START))
             resume["evidence"] = evidence(definition.inventory(AutotestScenarioDefinition.PHASE_RESUME))
+            for (row in rows(start, "replays") + rows(resume, "replays")) {
+                val rule = row["rule"] as String
+                val ordinal = row["ordinal"] as Int
+                setReplay(rule, ordinal, AutotestReplayFixture.text(rule, ordinal, definition.seats.getValue(rule)))
+            }
         }
+
+        /**
+         * 換掉一場的牌譜檔內容，並依新的內容重算記錄的雜湊與交易數（內容不是合法 JSON 時保留原本的交易數）。
+         *
+         * @param rule 規則。
+         * @param ordinal 第幾場。
+         * @param text 新的內容。
+         */
+        fun setReplay(rule: String, ordinal: Int, text: String) {
+            val row = (rows(start, "replays") + rows(resume, "replays")).single { it["rule"] == rule && it["ordinal"] == ordinal }
+            replayTexts[row["file"] as String] = text
+            row["sha256"] = sha256(text)
+            val rounds = runCatching { (Json.parseToJsonElement(text) as JsonObject)["rounds"] as JsonArray }.getOrNull()
+            rounds?.sumOf { ((it as? JsonObject)?.get("transactions") as? JsonArray)?.size ?: 0 }?.let { row["transactionCount"] = it }
+        }
+
+        /**
+         * 一場目前的牌譜檔內容。
+         *
+         * @param rule 規則。
+         * @param ordinal 第幾場。
+         * @return 內容。
+         */
+        fun replayOf(rule: String, ordinal: Int): String =
+            replayTexts.getValue(AutotestReplayFile.fileName(rule, ordinal))
 
         /**
          * 一場的識別碼，同一場每次相同。
@@ -211,9 +245,9 @@ class AutotestComparisonTest {
                     "matchId" to matchId(rule, ordinal),
                     "step" to step,
                     "normalization" to 1,
-                    "transactionCount" to 20 + ordinal,
-                    "sha256" to sha256("$target $rule $ordinal"),
-                    "file" to "replays/${rule.replace(':', '-')}-$ordinal.json",
+                    "transactionCount" to 0,
+                    "sha256" to "",
+                    "file" to AutotestReplayFile.fileName(rule, ordinal),
                 )
             }.toMutableList(),
         )
@@ -243,7 +277,7 @@ class AutotestComparisonTest {
             }
             // 只寫出牌譜資料夾內的檔案；指向其他位置的路徑留給比對拒絕。
             for (file in (rows(resume, "replays") + rows(start, "replays")).mapNotNull { it["file"] as? String }.filter { it.matches(Regex("replays/[^/]+")) && it !in omitted }) {
-                reports.resolve(file).apply { parentFile.mkdirs() }.writeText("{}")
+                reports.resolve(file).apply { parentFile.mkdirs() }.writeBytes((replayTexts[file] ?: "{}").toByteArray())
             }
             afterWrite(folder)
         }
@@ -410,17 +444,22 @@ class AutotestComparisonTest {
     @Test
     fun `different outcomes or replays fail`() {
         assertFails("outcomes differ", compare { _, b -> list(rows(b.runs.values.first().resume, "outcomes").first()["scores"])[0] = 1 })
-        assertFails("replays differ", compare { _, b -> rows(b.runs.values.last().start, "replays").first()["sha256"] = sha256("other") })
+        val changed = compare { _, b ->
+            val run = b.runs.values.last()
+            run.setReplay("mahjongcraft:taiwan", 0, run.replayOf("mahjongcraft:taiwan", 0).replace("\"projection\":{\"step\":3}", "\"projection\":{\"step\":-3}"))
+        }
+        assertFails("replays differ", changed)
+        assertFails("first difference at rounds[0].transactions[3].projection.step (round number 1): A 3, B -3", changed)
     }
 
     /** 牌譜檔不在報告資料夾內，或路徑離開牌譜資料夾。 */
     @Test
     fun `replay files must be in the report folder`() {
-        assertFails("is not a file in the replays folder", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["file"] = "../summary.json" })
+        assertFails("is not replays/", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["file"] = "../summary.json" })
+        assertFails("is not replays/", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["file"] = "replays/other.json" })
         val result = compare { a, _ ->
             val run = a.runs.values.first()
-            rows(run.start, "replays").first()["file"] = "replays/missing.json"
-            run.omitted += "replays/missing.json"
+            run.omitted += rows(run.start, "replays").first()["file"] as String
         }
         assertFails("missing from the report folder", result)
     }
@@ -626,6 +665,26 @@ class AutotestComparisonTest {
         assertFails("The outcome is missing", compare { a, _ -> rows(a.runs.values.first().resume, "outcomes").remove(offline(a.runs.values.first())) })
     }
 
+    /** 牌譜檔與記錄不符、內容損壞或屬於別場時失敗，即使兩邊同樣錯。 */
+    @Test
+    fun `replay files must match their records and keys`() {
+        val riichi = "mahjongcraft:riichi"
+        assertFails("hashes to", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["sha256"] = sha256("other") })
+        assertFails("transactions, not the recorded", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["transactionCount"] = 3 })
+        assertFails("not a positive integer", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["transactionCount"] = 0 })
+        val damaged = { side: Side -> side.runs.values.forEach { it.setReplay(riichi, 0, it.replayOf(riichi, 0).replace("\"actors\":[0]", "\"actors\":null")) } }
+        assertFails("is damaged", compare { a, b -> listOf(a, b).forEach(damaged) })
+        val swapped = { side: Side -> side.runs.values.forEach { it.setReplay(riichi, 0, it.replayOf("mahjongcraft:taiwan", 0)) } }
+        assertFails("rule type", compare { a, b -> listOf(a, b).forEach(swapped) })
+        val later = { side: Side -> side.runs.values.forEach { it.setReplay(riichi, 0, it.replayOf(riichi, 0).replace("\"number\":1", "\"number\":2")) } }
+        assertFails("the replay's last round is 2", compare { a, b -> listOf(a, b).forEach(later) })
+        // 很大的內容讓問題說明也很大時，留下的說明仍截短。
+        val huge = { side: Side -> side.runs.values.forEach { it.setReplay(riichi, 0, it.replayOf(riichi, 0).replaceFirst("{", "{\"${"東".repeat(200_000)}\":1,")) } }
+        val result = compare { a, b -> listOf(a, b).forEach(huge) }
+        assertFails("is damaged", result)
+        assertTrue(result.findings.all { it.message.length <= 2001 }, "A finding is not bounded")
+    }
+
     /** 兩場的牌譜是同一個檔案時失敗（同一個路徑，或不同檔名的硬連結），即使指紋都還在。 */
     @Test
     fun `replays cannot share a file`() {
@@ -635,7 +694,7 @@ class AutotestComparisonTest {
             run.omitted += other["file"] as String
             other["file"] = one["file"]
         }
-        assertFails("use the same file", result)
+        assertFails("is not replays/", result)
         // 不同檔名但是同一個檔案（硬連結），跨兩段。
         val linked = compare { a, _ ->
             val run = a.runs.values.first()

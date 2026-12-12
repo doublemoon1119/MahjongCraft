@@ -161,8 +161,18 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
      * @property revision 測試的提交。
      * @property outcomes 各場的終局。
      * @property replays 各場的牌譜。
+     * @property replayFiles 各場牌譜檔的實際路徑，指紋不同時用來找第一個不同。
      */
-    private class TargetEvidence(val revision: String, val outcomes: Map<Key, Outcome>, val replays: Map<Key, Replay>)
+    private class TargetEvidence(val revision: String, val outcomes: Map<Key, Outcome>, val replays: Map<Key, Replay>, val replayFiles: Map<Key, Path>)
+
+    /**
+     * 一場驗證過的牌譜檔。
+     *
+     * @property key 這一場。
+     * @property path 實際路徑。
+     * @property lastRound 最後一局的局號；內容沒有通過驗證時為 null。
+     */
+    private class ReplayFile(val key: Key, val path: Path, val lastRound: Long?)
 
     /**
      * 記下問題的範圍。
@@ -177,13 +187,19 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         val count: Int get() = findings.size
 
         /**
-         * 記下一個問題。
+         * 記下一個問題。說明與紀錄都截短：報告中的值可能很大，不能整份留在問題清單裡。
          *
          * @param message 問題的說明。
          * @param key 哪一筆紀錄；沒有時為 null。
          */
         fun fail(message: String, key: Any? = null) {
-            findings += AutotestComparisonFinding(side, target, source, key?.toString(), message)
+            findings += AutotestComparisonFinding(
+                side = side,
+                target = target,
+                source = source,
+                key = key?.toString()?.let { AutotestReplayFile.bounded(it, FINDING_LIMIT) },
+                message = AutotestReplayFile.bounded(message, FINDING_LIMIT),
+            )
         }
 
         /**
@@ -222,10 +238,32 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
                 if (one.outcomes[key] != other.outcomes[key]) scope.fail("The outcomes differ: A ${one.outcomes[key]}, B ${other.outcomes[key]}", key)
             }
             for (key in one.replays.keys) {
-                if (one.replays[key] != other.replays[key]) scope.fail("The replays differ: A ${one.replays[key]}, B ${other.replays[key]}", key)
+                if (one.replays[key] != other.replays[key]) {
+                    scope.fail("The replays differ: A ${one.replays[key]}, B ${other.replays[key]}; ${replayDifference(key, one, other)}", key)
+                }
             }
         }
         return AutotestComparisonResult(findings, targets, if (findings.isEmpty()) targets else emptyList())
+    }
+
+    /**
+     * 兩邊同一場牌譜第一個不同的地方。兩份檔案都已驗證過；重新讀取時確認雜湊仍等於記錄，差異才來自比對過的內容。
+     * 同時只載入這兩份。
+     *
+     * @param key 這一場。
+     * @param one A 邊的證據。
+     * @param other B 邊的證據。
+     * @return 說明。
+     */
+    private fun replayDifference(key: Key, one: TargetEvidence, other: TargetEvidence): String {
+        val seatCount = seats.getValue(key.rule)
+        val a = AutotestReplayFile.read(one.replayFiles.getValue(key), key.rule, seatCount)
+        val b = AutotestReplayFile.read(other.replayFiles.getValue(key), key.rule, seatCount)
+        val validA = a.getOrElse { return "the A replay file can no longer be read: ${it.message}" }
+        val validB = b.getOrElse { return "the B replay file can no longer be read: ${it.message}" }
+        if (validA.sha256 != one.replays.getValue(key).sha256) return "the A replay file changed after it was validated"
+        if (validB.sha256 != other.replays.getValue(key).sha256) return "the B replay file changed after it was validated"
+        return AutotestReplayFile.firstDifference(validA.document, validB.document)?.let { "first difference at $it" } ?: "the replay files have the same content"
     }
 
     /**
@@ -313,16 +351,22 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         val revision = revisions.first()
         if (revisions.toSet().size != 1) scope.fail("The two phases test different revisions: $revisions")
         val matchIds = HashMap<Key, String>()
-        val replayFiles = mutableListOf<Pair<Key, Path>>()
+        val replayFiles = mutableListOf<ReplayFile>()
         val startRows = checkEvidence(scope.at(startFile), start, startInventory, mode, folder, matchIds, replayFiles)
         val resumeRows = checkEvidence(scope.at(resumeFile), resume, resumeInventory, mode, folder, matchIds, replayFiles)
         // 每場的牌譜各有一個檔案：兩場是同一個檔案（同名、連結或硬連結）時，少掉的那一份不會被發現。
         for ((index, first) in replayFiles.withIndex()) {
             for (second in replayFiles.drop(index + 1)) {
-                if (runCatching { Files.isSameFile(first.second, second.second) }.getOrDefault(true)) {
-                    scope.fail("The replays of ${first.first} and ${second.first} use the same file ${second.second}")
+                if (runCatching { Files.isSameFile(first.path, second.path) }.getOrDefault(true)) {
+                    scope.fail("The replays of ${first.key} and ${second.key} use the same file ${second.path}")
                 }
             }
+        }
+        // 終局記錄的局號就是牌譜最後一局的局號。
+        val outcomeRounds = listOfNotNull(startRows?.first, resumeRows?.first).flatMap { it.entries }.associate { it.key to it.value.round }
+        for (file in replayFiles) {
+            val round = outcomeRounds[file.key] ?: continue
+            if (file.lastRound != null && round != file.lastRound) scope.fail("The outcome ends in round $round, but the replay's last round is ${file.lastRound}", file.key)
         }
         val restored = (restart["tables"] as? JsonArray)?.map { it as? JsonObject }
         val restoredIds = restored?.filterNotNull()?.mapNotNull { table -> table.string("rule")?.let { it to table.string("matchId") } }?.toMap()
@@ -337,7 +381,12 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         val reverse = matchIds.entries.groupBy({ it.value }, { it.key }).filterValues { it.size > 1 }
         reverse.forEach { (matchId, keys) -> scope.fail("Match $matchId is used by several keys: $keys") }
         if (scope.count != before || revision == null || startRows == null || resumeRows == null) return null
-        return TargetEvidence(revision = revision, outcomes = startRows.first + resumeRows.first, replays = startRows.second + resumeRows.second)
+        return TargetEvidence(
+            revision = revision,
+            outcomes = startRows.first + resumeRows.first,
+            replays = startRows.second + resumeRows.second,
+            replayFiles = replayFiles.associate { it.key to it.path },
+        )
     }
 
     /**
@@ -412,7 +461,7 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
      * @param mode 這一邊預期的刻模式。
      * @param folder 報告資料夾，牌譜檔在其中。
      * @param matchIds 這個目標各場的識別碼，兩段共用。
-     * @param replayFiles 這個目標各場牌譜檔的實際路徑，兩段共用。
+     * @param replayFiles 這個目標的牌譜檔，兩段共用。
      * @return 這一段的終局與牌譜；證據無法讀取時為 null。
      */
     private fun checkEvidence(
@@ -422,7 +471,7 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         mode: String,
         folder: File,
         matchIds: MutableMap<Key, String>,
-        replayFiles: MutableList<Pair<Key, Path>>,
+        replayFiles: MutableList<ReplayFile>,
     ): Pair<Map<Key, Outcome>, Map<Key, Replay>>? {
         val evidence = report["evidence"] as? JsonObject ?: return null.also { scope.fail("The report has no evidence") }
         if (evidence.long("schema") != SCHEMA) return null.also { scope.fail("Unsupported evidence schema ${evidence["schema"]}") }
@@ -618,33 +667,45 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
     }
 
     /**
-     * 讀出一場的牌譜指紋，並確認牌譜檔在報告資料夾內。
+     * 讀出一場的牌譜指紋，並驗證牌譜檔：檔名依寫出端的命名、實際路徑在報告資料夾內，內容依 [AutotestReplayFile] 驗證，
+     * 由檔案重算的雜湊與交易數等於記錄。
      *
      * @param scope 記下問題的範圍。
      * @param key 這一場。
      * @param row 紀錄。
      * @param folder 報告資料夾。
-     * @param replayFiles 收集各場牌譜檔的實際路徑。
-     * @return 指紋；格式不正確或檔案不存在時為 null。
+     * @param replayFiles 收集牌譜檔，內容損壞的也收。
+     * @return 指紋；格式不正確、檔案不存在或與記錄不符時為 null。
      */
-    private fun parseReplay(scope: Scope, key: Key, row: JsonObject, folder: File, replayFiles: MutableList<Pair<Key, Path>>): Replay? {
-        val normalization = row.long("normalization")?.takeIf { it == NORMALIZATION }
-        val count = row.long("transactionCount")?.takeIf { it >= 0 }
+    private fun parseReplay(scope: Scope, key: Key, row: JsonObject, folder: File, replayFiles: MutableList<ReplayFile>): Replay? {
+        val before = scope.count
+        val normalization = row.long("normalization")?.takeIf { it == AutotestReplayFile.NORMALIZATION }
+        val count = row.long("transactionCount")?.takeIf { it > 0 }
         val sha256 = row.string("sha256")?.takeIf(SHA256::matches)
-        val file = row.string("file")?.takeIf(REPLAY_FILE::matches)
+        val expectedFile = AutotestReplayFile.fileName(key.rule, key.ordinal)
+        val file = row.string("file")?.takeIf { it == expectedFile }
         if (normalization == null) scope.fail("Unsupported replay normalization ${row["normalization"]}", key)
-        if (count == null) scope.fail("The replay transaction count ${row["transactionCount"]} is not a non-negative integer", key)
+        if (count == null) scope.fail("The replay transaction count ${row["transactionCount"]} is not a positive integer", key)
         if (sha256 == null) scope.fail("The replay sha256 ${row["sha256"]} is malformed", key)
         if (file == null) {
-            scope.fail("The replay file ${row["file"]} is not a file in the replays folder", key)
-        } else {
-            // 以實際路徑確認：連結到報告資料夾以外的檔案不算。
-            val real = runCatching {
-                folder.resolve(file).toPath().toRealPath().takeIf { it.startsWith(folder.toPath().toRealPath()) && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
-            }.getOrNull()
-            if (real == null) scope.fail("The replay file $file is missing from the report folder", key) else replayFiles += key to real
+            scope.fail("The replay file ${row["file"]} is not $expectedFile", key)
+            return null
         }
-        return if (normalization != null && count != null && sha256 != null && file != null) Replay(normalization, count, sha256) else null
+        // 以實際路徑確認：連結到報告資料夾以外的檔案不算。
+        val real = runCatching {
+            folder.resolve(file).toPath().toRealPath().takeIf { it.startsWith(folder.toPath().toRealPath()) && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
+        }.getOrNull() ?: return null.also { scope.fail("The replay file $file is missing from the report folder", key) }
+        // 內容損壞的檔案也記下路徑，讓「同一個檔案」的檢查一樣涵蓋它。
+        val valid = AutotestReplayFile.read(real, key.rule, seats.getValue(key.rule))
+            .getOrElse { failure ->
+                replayFiles += ReplayFile(key, real, lastRound = null)
+                scope.fail("The replay file $file is damaged: ${failure.message}", key)
+                return null
+            }
+        replayFiles += ReplayFile(key, real, valid.lastRound)
+        if (sha256 != null && valid.sha256 != sha256) scope.fail("The replay file $file hashes to ${valid.sha256}, not the recorded $sha256", key)
+        if (count != null && valid.transactionCount != count) scope.fail("The replay file $file has ${valid.transactionCount} transactions, not the recorded $count", key)
+        return if (scope.count == before && normalization != null && count != null && sha256 != null) Replay(normalization, count, sha256) else null
     }
 
     /** 模式、格式版本與報告的寫法。 */
@@ -714,17 +775,14 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         /** 支援的報告身分、每場證據與重開紀錄的格式版本。 */
         private const val SCHEMA = 1L
 
-        /** 支援的牌譜整理格式版本。 */
-        private const val NORMALIZATION = 1L
+        /** 每個問題的說明與紀錄最多的字數。 */
+        private const val FINDING_LIMIT = 2000
 
         /** 完整雜湊。 */
         private val REVISION = Regex("[0-9a-f]{40}")
 
         /** SHA-256。 */
         private val SHA256 = Regex("[0-9a-f]{64}")
-
-        /** 報告資料夾內牌譜檔的相對路徑。 */
-        private val REPLAY_FILE = Regex("replays/[A-Za-z0-9._-]+\\.json")
 
         /** 終局原因：`命名空間:路徑`，兩段都不能是空的。 */
         private val REASON = Regex("[a-z0-9_.-]+:[a-z0-9_./-]+")
