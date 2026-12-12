@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
@@ -86,7 +85,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
@@ -154,8 +152,20 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 這一次開機是第幾段。只有指定了階段才會建立這個執行者。 */
     private val phase = checkNotNull(requestedPhase()) { "The server autotest phase is not set" }
 
-    /** 三張牌桌。 */
-    private val tables = AutotestServerTable.all()
+    /** 測試情境的定義：牌桌、用途與兩段的步驟。 */
+    private val scenario = AutotestServerScenario.load(reservedBots = RESERVED_BOTS)
+
+    /** 打牌用的牌桌，依定義的順序。 */
+    private val tables = scenario.tables.map(AutotestServerScenario.Table::toServerTable)
+
+    /** 打牌用的牌桌，以定義中的名稱索引。 */
+    private val tablesByName = scenario.tables.map { it.name }.zip(tables).toMap()
+
+    /** 各張打牌用牌桌的定義。 */
+    private val definitions = tables.zip(scenario.tables).toMap()
+
+    /** 第一場最後一筆交易留到關服才寫入的牌桌。 */
+    private val stopFlushTable = role(scenario.roles.stopFlush)
 
     /** 已加入的機器人玩家，以名稱索引。 */
     private val bots = mutableMapOf<String, ServerPlayer>()
@@ -225,13 +235,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
     /** 非預設碰撞設定在開服前載入與讀完設定後新放的牌上都生效。 */
     private val collisionConfig = AutotestCollisionConfig()
 
-    /** 第一段最後讓機器人坐在等待室的第四張牌桌。 */
-    private val waitingSeat = AutotestServerTable(
-        rule = BuiltInRuleModuleIds.RIICHI,
-        botName = "MahjongSeatBot",
-        position = BlockPos(36, -60, 6),
-        seedNumbers = listOf(1, 1, 1),
-    )
+    /** 第一段最後讓機器人坐在等待室的牌桌。 */
+    private val waitingSeat = scenario.waitingSeat.toServerTable()
 
     /** 坐在等待室的機器人的識別碼。第一段加入前為 null。只存識別碼，存檔清理後不保有玩家物件。 */
     private var waitingSeatBotId: Uuid? = null
@@ -487,7 +492,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         return AutotestEarlyTableLoads.Run(
             outputDirectory = folder,
             record = restart.getOrThrow(),
-            resumed = report.steps.any { it.id == "$PHASE_RESUME-shutdown" },
+            resumed = report.steps.any { it.id == AutotestServerScenario.shutdownStep(PHASE_RESUME) },
         )
     }
 
@@ -545,6 +550,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val restart = runCatching { readRecord() }.getOrNull()
             restart?.tables?.forEach { record ->
                 val tableId = Uuid.parse(record.tableId)
+                // 讀回紀錄時已確認規則與定義的牌桌相同。
                 tables.first { it.rule == record.rule }.tableId = tableId
                 // 第二場在第一個刻推進之前重新登記，重開後的決策從這裡分開累計。
                 val matchId = Uuid.parse(record.matchId)
@@ -578,40 +584,74 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * @param server 目前伺服器。
      */
-    private suspend fun runStart(server: MinecraftServer) {
-        if (!step("bots") { joinBots(server) }) return
-        if (!step("tables") { setUpTables() }) return
-        if (!step("first-match") { playFirstMatch() }) return
-        if (!step("room-owned-cleanup") { checkRoomOwnedCleanup(server) }) return
-        if (!step("second-match") { startSecondMatch() }) return
-        if (!step("game-owned-cleanup") { checkGameOwnedCleanup(server) }) return
-        if (!step("offline-pause") { pauseWhileOffline(server) }) return
-        if (!step("waiting-seat") { sitInWaitingRoom(server) }) return
-        if (!step("collision-config") { with(collisionConfig) { disableCollisionInFile(server, world()) } }) return
-        step("interrupt") { interruptSecondMatch() }
-    }
+    private suspend fun runStart(server: MinecraftServer) = runSteps(
+        ids = scenario.steps.start,
+        bodies = mapOf(
+            "bots" to { joinBots(server) },
+            "tables" to { setUpTables() },
+            "first-match" to { playFirstMatch() },
+            "room-owned-cleanup" to { checkRoomOwnedCleanup(server) },
+            "second-match" to { startSecondMatch() },
+            "game-owned-cleanup" to { checkGameOwnedCleanup(server) },
+            "offline-pause" to { pauseWhileOffline(server) },
+            "waiting-seat" to { sitInWaitingRoom(server) },
+            "collision-config" to { with(collisionConfig) { disableCollisionInFile(server, world()) } },
+            "interrupt" to { interruptSecondMatch() },
+        ),
+    )
 
     /**
      * 第二段：比對讀回的狀態，機器人重新加入後把牌局打完。
      *
      * @param server 目前伺服器。
      */
-    private suspend fun runResume(server: MinecraftServer) {
-        // 在任何機器人登入或碰到世界之前確認：機器人登入會載入牌桌附近的區塊。
-        if (!step("early-table-loads") { with(earlyLoads) { verify(server) } }) return
-        if (!step("restore") { checkRestored() }) return
-        if (!step("stop-flush") { checkStopFlushArchived() }) return
-        if (!step("waiting-seat-kept") { checkWaitingSeatKept() }) return
-        if (!step("collision-config-applied") { with(collisionConfig) { verify(server, world(), readRecord()?.collisionTile?.let(UUID::fromString)) } }) return
-        if (!step("restart-pause") { checkPausedAfterRestart(server) }) return
-        if (!step("rejoin") { joinBots(server) }) return
-        if (!step("resume") { checkResumedAfterRestart(server) }) return
-        if (!step("finish") { finishMatches() }) return
-        if (!step("offline-timeout") { abortAfterOfflineLimit(server) }) return
-        if (!step("inactive-end") { endInactiveMatch(server) }) return
-        if (!step("commands") { checkCommands(server) }) return
-        step("shutdown-bot") { with(shutdownOrder) { joinBot(server, tables) } }
+    private suspend fun runResume(server: MinecraftServer) = runSteps(
+        ids = scenario.steps.resume,
+        bodies = mapOf(
+            // 定義必須把它排在任何機器人登入或碰到世界之前：機器人登入會載入牌桌附近的區塊。
+            "early-table-loads" to { with(earlyLoads) { verify(server) } },
+            "restore" to { checkRestored() },
+            "stop-flush" to { checkStopFlushArchived() },
+            "waiting-seat-kept" to { checkWaitingSeatKept() },
+            "collision-config-applied" to { with(collisionConfig) { verify(server, world(), readRecord()?.collisionTile?.let(UUID::fromString)) } },
+            "restart-pause" to { checkPausedAfterRestart(server) },
+            "rejoin" to { joinBots(server) },
+            "resume" to { checkResumedAfterRestart(server) },
+            "finish" to { finishMatches() },
+            "offline-timeout" to { abortAfterOfflineLimit(server) },
+            "inactive-end" to { endInactiveMatch(server) },
+            "commands" to { checkCommands(server) },
+            "shutdown-bot" to { with(shutdownOrder) { joinBot(server, tables) } },
+        ),
+    )
+
+    /**
+     * 依情境定義的順序執行這一段的步驟，遇到沒通過的步驟就停下；最後的關服步驟（[AutotestServerScenario.shutdownStep]）由關服時記錄。
+     *
+     * 定義的步驟與這裡的步驟內容不一一對應時，不執行任何內容，第一個步驟記為失敗並列出差異。
+     *
+     * @param ids 情境定義的這一段步驟，以關服步驟結束。
+     * @param bodies 各步驟的內容。
+     */
+    private suspend fun runSteps(ids: List<String>, bodies: Map<String, suspend AutotestServerContext.() -> Unit>) {
+        val running = ids.dropLast(1)
+        if (running.toSet() != bodies.keys) {
+            val detail = "only defined ${running.toSet() - bodies.keys}; only implemented ${bodies.keys - running.toSet()}"
+            step(ids.first()) { check("The steps of the scenario definition match the implemented steps", passed = false, detail = detail) }
+            return
+        }
+        for (id in running) {
+            if (!step(id, bodies.getValue(id))) return
+        }
     }
+
+    /**
+     * 情境定義中負責一種用途的牌桌。
+     *
+     * @param name 牌桌名稱。
+     * @return 牌桌。
+     */
+    private fun role(name: String): AutotestServerTable = tablesByName.getValue(name)
 
     /**
      * 重新載入資料包之後，以新的指令分派器確認指令仍查到這個存檔：台麻桌房主的 AI 補全、主控台的設定與牌譜狀態，以及權限不同時的
@@ -620,7 +660,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private suspend fun AutotestServerContext.checkCommands(server: MinecraftServer) {
-        val table = tables[1]
+        val table = role(scenario.roles.commands)
         with(AutotestCommandChecks(server = server, world = ::world, candidates = worldTest().candidates)) {
             if (!reload()) return
             checkAiTargetSuggestions(host = bots.getValue(table.botName), tableId = checkNotNull(table.tableId))
@@ -901,7 +941,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 讓三位機器人玩家加入伺服器，並站到各自牌桌的前方。加入時的出生點是隨機的，可能落在牌桌要放的位置。
+     * 讓各打牌用牌桌的房主機器人加入伺服器，並站到各自牌桌的前方。加入時的出生點是隨機的，可能落在牌桌要放的位置。
      *
      * @param server 目前伺服器。
      */
@@ -916,8 +956,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 每張牌桌由機器人放下、開房、改成這張牌桌的規則並補滿 AI。 */
     private suspend fun AutotestServerContext.setUpTables() {
-        // 報告的每場證據以（規則、第幾場）標示場次，每種規則只能有一張打牌用的桌。
-        if (!check("Each playing table has its own rule", tables.map { it.rule }.toSet().size == tables.size, tables.map { it.rule }.toString())) return
         for (table in tables) {
             val bot = bots.getValue(table.botName)
             val tableId = table.place(bot)
@@ -927,6 +965,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
             if (!awaitTableLocated("The ${table.rule} table location is registered", table, id)) return
             if (!awaitRoomOperation("${table.botName} opens a room", AutotestServerTable.rooms(world()).createFromScreen(id, bot)) { world().roomRepository.getRoom(id)?.playerIds?.contains(bot.playerId()) == true }) return
             val config = table.gameConfig(koin, checkNotNull(world().roomRepository.getRoom(id)).gameConfig)
+            val seats = definitions.getValue(table).seats
+            if (!check("The ${table.rule} table has the ${config.ruleConfig.maxPlayers} seats of its rule", config.ruleConfig.maxPlayers == seats, "defined $seats")) return
             if (!awaitRoomOperation("The room uses ${table.rule}", AutotestServerTable.rooms(world()).updateConfig(bot, config)) { AutotestServerTable.hasConfig(world(), id, config) }) return
             for (count in 2..config.ruleConfig.maxPlayers) {
                 val added = awaitRoomOperation("AI player ${count - 1} joins the ${table.rule} room", AutotestServerTable.rooms(world()).addAi(bot, AutotestServerTable.AI_STRATEGY)) {
@@ -942,7 +982,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val aiBefore = aiDecisions.read()
         val games = startMatches(matchIndex = 0) ?: return
         planAiSegments(games, ordinal = 0, step = stepId, segment = AutotestAiSegment.WHOLE)
-        stopFlush.hold(games.getValue(STOP_FLUSH_RULE).matchId)
+        stopFlush.hold(games.getValue(stopFlushTable.rule).matchId)
         for (table in tables) {
             val game = games.getValue(table.rule)
             check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
@@ -967,7 +1007,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             observeArrivals(label = "first match", games = tables.map { it to games.getValue(it.rule) }, ordinal = 0, sprint = sprint != null) { windowId ->
                 if (accelerationRequested && !accelerateUntilReturned(server, tables.map { it to games.getValue(it.rule) }, label = "first match", windowId = windowId)) return@profiled
                 try {
-                    waitForMatchesToFinish(games, matchIndex = 0, heldForStopFlush = STOP_FLUSH_RULE)
+                    waitForMatchesToFinish(games, matchIndex = 0, heldForStopFlush = stopFlushTable.rule)
                 } finally {
                     sprint?.let {
                         activeSprint = null
@@ -1159,7 +1199,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private suspend fun AutotestServerContext.checkRoomOwnedCleanup(server: MinecraftServer) {
-        val table = tables.first()
+        val table = role(scenario.roles.ownership)
         checkOwnership(server, table, matchId = null, ownedEntities = { tableId, _ -> listOf("lobby info" to lobbyInfo(server, table, tableId)) })
     }
 
@@ -1169,7 +1209,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private suspend fun AutotestServerContext.checkGameOwnedCleanup(server: MinecraftServer) {
-        val table = tables.first()
+        val table = role(scenario.roles.ownership)
         val matchId = world().authoritativeStore.state.value.games[checkNotNull(table.tableId)]?.matchId
         if (!check("${table.botName} has a running match", matchId != null)) return
         checkOwnership(server, table, matchId = matchId) { tableId, ownerMatchId ->
@@ -1259,7 +1299,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 其他家坐莊時，可能在機器人輪到之前就讓這一場結束（例如九種九牌），或在記錄之後才做動作（例如拔北）。
         secondMatchAiStart = aiDecisions.read()
         val games = startMatches(matchIndex = 1, botsAsDealers = true) ?: return
-        planAiSegments(games, ordinal = 1, step = "$PHASE_START-shutdown", segment = AutotestAiSegment.BEFORE_RESTART)
+        planAiSegments(games, ordinal = 1, step = AutotestServerScenario.shutdownStep(PHASE_START), segment = AutotestAiSegment.BEFORE_RESTART)
         for (table in tables) {
             awaitDecisionTimer("${table.botName}'s decision time is counting down", games.getValue(table.rule), bots.getValue(table.botName).playerId())
         }
@@ -1302,14 +1342,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 讓沒有入座的機器人加入，站到中間那張牌桌前旁觀。有玩家在附近時，牌桌一帶才會持續運作，局況顯示才會更新。
+     * 讓沒有入座的機器人加入，站到情境指定的旁觀牌桌前。有玩家在附近時，牌桌一帶才會持續運作，局況顯示才會更新。
      *
      * @param server 目前伺服器。
      * @return 旁觀的機器人。
      */
     private fun AutotestServerContext.joinSpectator(server: MinecraftServer): ServerPlayer {
         val watcher = AutotestBotPlayer.join(server, SPECTATOR_NAME)
-        val standing = tables[tables.size / 2].standingPosition
+        val standing = role(scenario.roles.spectator).standingPosition
         watcher.teleportTo(watcher.serverLevel(), standing.x, standing.y, standing.z, 0f, 30f)
         check("The spectator bot is online", server.playerList.getPlayer(watcher.uuid) === watcher)
         return watcher
@@ -1435,11 +1475,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
         .getEntitiesOfClass(MahjongRoundInfoEntity::class.java, AABB(table.position).inflate(ROUND_INFO_SEARCH_RADIUS)) { it.managedTableId == table.tableId }
         .firstOrNull()
 
-    /** 記下各桌的牌局進度、日麻桌機器人剩下的決策時間、坐在等待室的機器人與碰撞檢查用的牌，供第二段比對。 */
+    /** 記下各桌的牌局進度、指定牌桌房主剩下的決策時間、坐在等待室的機器人與碰撞檢查用的牌，供第二段比對。 */
     private suspend fun AutotestServerContext.interruptSecondMatch() {
-        val riichi = tables.first()
-        val tableId = checkNotNull(riichi.tableId)
-        val botId = bots.getValue(riichi.botName).playerId()
+        val timed = role(scenario.roles.decisionTimer)
+        val tableId = checkNotNull(timed.tableId)
+        val botId = bots.getValue(timed.botName).playerId()
         val status = checkNotNull(world().decisionTimerManager.getStatuses(tableId)[botId]).time
         val records = tables.map { table ->
             val game = checkNotNull(world().gameRepository.getGame(checkNotNull(table.tableId)))
@@ -1624,7 +1664,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private suspend fun AutotestServerContext.abortAfterOfflineLimit(server: MinecraftServer) {
-        val table = tables.first()
+        val table = role(scenario.roles.offlineTimeout)
         val bot = bots.getValue(table.botName)
         val game = startMatch(table, matchIndex = 2) ?: return
         if (!awaitDecisionTimer("${table.botName}'s decision time is counting down", game, bot.playerId())) return
@@ -1650,31 +1690,35 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 目前伺服器。
      */
     private suspend fun AutotestServerContext.endInactiveMatch(server: MinecraftServer) {
-        val table = tables.last()
+        val table = role(scenario.roles.inactiveEnd)
         val tableId = checkNotNull(table.tableId)
         val host = bots.getValue(table.botName)
+        val guestNames = scenario.idleGuests
         for (aiId in checkNotNull(world().roomRepository.getRoom(tableId)).aiPlayerIds) {
             if (!awaitRoomOperation("AI player $aiId leaves the ${table.rule} room", AutotestServerTable.rooms(world()).kick(host, aiId)) { world().roomRepository.getRoom(tableId)?.aiPlayerIds?.contains(aiId) == false }) return
         }
         val current = checkNotNull(world().roomRepository.getRoom(tableId)).gameConfig
+        val ruleConfig = current.ruleConfig
+        if (!check("The idle match table uses the three-player riichi settings", ruleConfig is ThreePlayerRiichiRuleConfig, ruleConfig::class.simpleName)) return
+        if (!check("There is a guest bot for every other seat", guestNames.size == ruleConfig.maxPlayers - 1, "$guestNames")) return
         // 預設只打一局，打完規則就結束整場。改成東風場，第一局之後規則還要繼續，才看得出是因為無人操作而結束。
         val config = current.copy(
-            ruleConfig = (current.ruleConfig as ThreePlayerRiichiRuleConfig).copy(gameLength = RiichiGameLength.East),
+            ruleConfig = (ruleConfig as ThreePlayerRiichiRuleConfig).copy(gameLength = RiichiGameLength.East),
             flowConfig = current.flowConfig.copy(timeControl = ActionTimeControl.Custom(base = INACTIVE_BASE_TIME, reserve = Duration.ZERO)),
         )
         val configured = awaitRoomOperation("The ${table.rule} room plays an East round with a $INACTIVE_BASE_TIME decision time", AutotestServerTable.rooms(world()).updateConfig(host, config)) {
             AutotestServerTable.hasConfig(world(), tableId, config)
         }
         if (!configured) return
-        val guests = INACTIVE_GUEST_NAMES.map { name -> AutotestBotPlayer.join(server, name).also(table::approach) }
+        val guests = guestNames.map { name -> AutotestBotPlayer.join(server, name).also(table::approach) }
         // 逐一加入並等到進房，座位順序才固定，各次執行的牌譜可以比對。
-        for ((name, guest) in INACTIVE_GUEST_NAMES.zip(guests)) {
+        for ((name, guest) in guestNames.zip(guests)) {
             val joined = awaitRoomOperation("$name joins the ${table.rule} room", AutotestServerTable.rooms(world()).joinFromScreen(tableId, guest)) {
                 world().roomRepository.getRoom(tableId)?.humanPlayerIds?.contains(guest.playerId()) == true
             }
             if (!joined) return
         }
-        for ((name, guest) in INACTIVE_GUEST_NAMES.zip(guests)) {
+        for ((name, guest) in guestNames.zip(guests)) {
             val ready = awaitRoomOperation("$name is ready", AutotestServerTable.rooms(world()).ready(guest)) {
                 world().roomRepository.getRoom(tableId)?.readyPlayerIds?.contains(guest.playerId()) == true
             }
@@ -1684,7 +1728,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val aiBefore = aiDecisions.read()
             val game = startMatch(table, matchIndex = 2) ?: return@withServerConfig
             planAiSegments(mapOf(table.rule to game), ordinal = 2, step = stepId, segment = AutotestAiSegment.WHOLE)
-            val names = (INACTIVE_GUEST_NAMES + table.botName).associateBy(AutotestBotPlayer::playerIdOf)
+            val names = (guestNames + table.botName).associateBy(AutotestBotPlayer::playerIdOf)
             val activityByRound = linkedMapOf<Int, String>()
             profiled(listOf(table to game)) {
                 // 每個觀測到的局最後一次看到的操作紀錄，檢查沒通過時寫進報告。輪詢以實際時間進行，加速時可能漏掉某些局。
@@ -1857,7 +1901,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private suspend fun AutotestServerContext.checkStopFlushArchived() {
         val (matchId, expected) = readStopFlush(outputDirectory) ?: return run { check("The first phase passed its stop flush checks", false) }
-        val table = tables.first { it.rule == STOP_FLUSH_RULE }
+        val table = stopFlushTable
         val archived = checkArchived("The match written by the stop flush is archived after the restart", matchId)
         check("No event of the match written by the stop flush is still pending in the world save", !stopFlush.pendingSeenAfterRestart())
         if (!archived) return
@@ -2050,7 +2094,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val errors = AutotestErrorLog.drain()
         context.check("MahjongCraft logged no errors", errors.isEmpty(), errors.joinToString(" | ").takeIf(String::isNotEmpty))
         val passed = context.checks.all { it.passed }
-        results += result("$phase-shutdown", if (passed) AutotestStatus.PASSED else AutotestStatus.FAILED, elapsed ?: Duration.ZERO, context, null)
+        results += result(AutotestServerScenario.shutdownStep(phase), if (passed) AutotestStatus.PASSED else AutotestStatus.FAILED, elapsed ?: Duration.ZERO, context, null)
         writeReport()
     }
 
@@ -2152,8 +2196,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 target = target(),
                 revision = evidence.manifest.revision,
                 worktree = evidence.manifest.worktree,
-                scenario = SCENARIO,
-                scenarioVersion = SCENARIO_VERSION,
+                scenario = scenario.scenario,
+                scenarioVersion = scenario.version,
                 phase = phase,
                 tickMode = when {
                     sprintTrial -> AutotestTickMode.SPRINT_TRIAL
@@ -2212,10 +2256,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * - 以 [AutotestServerRestartRecord.requireHandoff] 驗證格式版本、runId、模組名稱，以及交接識別碼與第一段報告的執行身分相同。
      * - 第一段報告優先讀第二段保留的 `start-report.json`，還沒有保留時讀 `report.json`（此時仍是第一段寫的）。
+     * - 第一段執行的情境與版本、紀錄中的各桌規則，都要與這一段讀到的定義相同。
      *
      * @param folder 報告所在的資料夾。
      * @return 記下的狀態。沒有時為 null。
-     * @throws IllegalStateException 紀錄或第一段報告無法解讀，或紀錄不屬於這一輪時拋出，訊息寫明原因。
+     * @throws IllegalStateException 紀錄或第一段報告無法解讀、紀錄不屬於這一輪，或與定義的情境不同時拋出，訊息寫明原因。
      */
     private fun readRecord(folder: Path): AutotestServerRestartRecord? {
         val file = folder.resolve(RESTART_JSON).takeIf(Files::exists) ?: return null
@@ -2225,6 +2270,13 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val report: AutotestReport? = runCatching { JSON.decodeFromString(AutotestReport.serializer(), Files.readString(startReport)) }.getOrNull()
         val expected = checkNotNull(report) { "The start phase report $startReport cannot be read" }.identity?.handoffId
         record.requireHandoff(runId = evidence.runId, target = target(), startHandoffId = expected)
+        val identity = report.identity
+        check(identity?.scenario == scenario.scenario && identity.scenarioVersion == scenario.version) {
+            "The start phase ran ${identity?.scenario} ${identity?.scenarioVersion}, not ${scenario.scenario} ${scenario.version}"
+        }
+        check(record.tables.map { it.rule }.sorted() == tables.map { it.rule }.sorted()) {
+            "The restart record lists ${record.tables.map { it.rule }}, not the defined tables ${tables.map { it.rule }}"
+        }
         return record
     }
 
@@ -2261,13 +2313,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
         private const val PHASE_PROPERTY = "mahjongcraft.autotest.serverPhase"
 
         /** 第一段。 */
-        private const val PHASE_START = "start"
-
-        /** 第一場的最後一筆交易留到關服才寫入的牌桌規則：三人麻將最快打完，其他牌桌的封存不受影響。 */
-        private val STOP_FLUSH_RULE = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER
+        private const val PHASE_START = AutotestServerScenario.PHASE_START
 
         /** 第二段。 */
-        private const val PHASE_RESUME = "resume"
+        private const val PHASE_RESUME = AutotestServerScenario.PHASE_RESUME
 
         /** 開發執行以這個系統屬性傳入測試的目標。 */
         private const val TARGET_PROPERTY = "mahjongcraft.autotest.target"
@@ -2302,12 +2351,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 第一段記下狀態的檔名。 */
         private const val RESTART_JSON = "restart.json"
-
-        /** 報告執行身分中的情境名稱。 */
-        private const val SCENARIO = "server-matches"
-
-        /** 情境的版本。規則、桌、座位、AI 策略、亂數來源或關服重開的流程改變時遞增。 */
-        private const val SCENARIO_VERSION = 1
 
         /** 應得牌譜指紋的格式：64 個小寫十六進位字元。 */
         private val SHA256_PATTERN = Regex("[0-9a-f]{64}")
@@ -2346,6 +2389,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
         /** 加入等待室後正常離線、作為對照的機器人名稱。 */
         private const val WAITING_SEAT_GUEST = "MahjongSeatGuest"
 
+        /** 測試程式自己使用、情境定義中的機器人不能重複的名稱。 */
+        internal val RESERVED_BOTS: Set<String> = setOf(SPECTATOR_NAME, WAITING_SEAT_GUEST, AutotestShutdownOrder.BOT_NAME)
+
         /** 確認暫停時，對局至少要累計暫停這麼久。 */
         private val PAUSE_HOLD = 3.seconds
 
@@ -2360,9 +2406,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 確認連續無人操作結束時使用的基本思考時間。 */
         private val INACTIVE_BASE_TIME = 1.seconds
-
-        /** 加入三人麻將桌、和房主一起都不操作的機器人名稱。 */
-        private val INACTIVE_GUEST_NAMES = listOf("MahjongBot4", "MahjongBot5")
 
         /** 讀回的決策時間與關機前記下的時間可以相差的範圍。 */
         private val TIME_TOLERANCE = 5.seconds

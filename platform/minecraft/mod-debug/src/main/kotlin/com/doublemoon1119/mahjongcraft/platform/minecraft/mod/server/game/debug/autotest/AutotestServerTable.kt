@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
@@ -103,18 +102,6 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
     companion object {
         /** 放下的麻將桌物品。 */
         private const val TABLE_ITEM = "wooden_mahjong_table"
-
-        /** 測試的三張牌桌：日麻、台麻與三人麻將，各有一位機器人房主。 */
-        fun all(): List<AutotestServerTable> = listOf(
-            AutotestServerTable(rule = BuiltInRuleModuleIds.RIICHI, botName = "MahjongBot1", position = BlockPos(0, -60, 6), seedNumbers = listOf(1, 1, 1)),
-            AutotestServerTable(rule = BuiltInRuleModuleIds.TAIWAN, botName = "MahjongBot2", position = BlockPos(12, -60, 6), seedNumbers = listOf(1, 1, 1)),
-            AutotestServerTable(
-                rule = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
-                botName = "MahjongBot3",
-                position = BlockPos(24, -60, 6),
-                seedNumbers = listOf(1, 1, 1),
-            ),
-        )
 
         /** AI 玩家使用的策略：初級策略的決定只取決於牌局，沒有隨機成分。 */
         const val AI_STRATEGY: String = BuiltInAiStrategyKeys.BEGINNER

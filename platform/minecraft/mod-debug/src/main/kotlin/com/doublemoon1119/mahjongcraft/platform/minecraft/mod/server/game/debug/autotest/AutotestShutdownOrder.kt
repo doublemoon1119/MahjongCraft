@@ -245,9 +245,10 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
         return tile.uuid.takeIf { level.addFreshEntity(tile) }
     }
 
-    private companion object {
+    /** 關服順序檢查使用的常數與查詢。 */
+    internal companion object {
         /** 算作一張桌子的世界實體的範圍：控制方塊四周這麼多格以內。桌子彼此相距更遠。 */
-        const val TABLE_ENTITY_RADIUS = 3
+        private const val TABLE_ENTITY_RADIUS = 3
 
         /**
          * 找出一張桌子附近的 MahjongCraft 實體。
@@ -256,7 +257,7 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
          * @param table 桌子。
          * @return 實體的 UUID。
          */
-        fun tableEntities(server: MinecraftServer, table: AutotestServerTable): Set<UUID> {
+        private fun tableEntities(server: MinecraftServer, table: AutotestServerTable): Set<UUID> {
             val pos = table.position
             val area = AABB(
                 (pos.x - TABLE_ENTITY_RADIUS).toDouble(),
@@ -273,6 +274,6 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
         const val BOT_NAME = "MahjongShutdownBot"
 
         /** 關服前保持在線的機器人識別碼。 */
-        val BOT_ID = AutotestBotPlayer.playerIdOf(BOT_NAME)
+        private val BOT_ID = AutotestBotPlayer.playerIdOf(BOT_NAME)
     }
 }
