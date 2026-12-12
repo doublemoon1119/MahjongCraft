@@ -8,7 +8,7 @@ enum class HistoryWriterStage {
     /** 同步清理收據、場次結束時間、停止原因與序號缺口。 */
     DECISION_SYNC,
 
-    /** 讀取已清理場次的墓碑。 */
+    /** 在同一次交易分類待寫候選場次：已清理（有墓碑）與已有 Replay。 */
     TOMBSTONES,
 
     /** 把一批待寫事件編碼成持久化格式。 */

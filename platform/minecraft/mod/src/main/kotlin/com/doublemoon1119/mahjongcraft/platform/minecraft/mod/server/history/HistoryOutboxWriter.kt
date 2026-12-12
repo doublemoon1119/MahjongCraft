@@ -1438,8 +1438,8 @@ class HistoryOutboxWriter(
     /**
      * 對一份不可變快照提交最多一批，確認時只移除該批的穩定鍵。
      *
-     * - 權威紀錄狀態自上次同步後有變更時先同步診斷。有可嘗試提交的待寫事件時才讀取清理墓碑與已有 Replay 的場次。
-     * - 已有 Replay 的場次以資料庫為準：存檔中的事件不寫入，直接確認移除。
+     * - 權威紀錄狀態自上次同步後有變更時先同步診斷。有可嘗試提交的待寫事件時，才在同一次交易讀取這些候選場次中已清理與已有 Replay 的場次。
+     * - 已有 Replay 的場次以資料庫為準：存檔中的事件不寫入，直接確認移除；同一場也有墓碑時以墓碑為準，不以 Replay 為由移除。
      * - 背景寫入不寫 [writeProbe] 留下的事件；最後寫入照常寫入，提交後通知 [writeProbe]。
      *
      * @param activeDatabase 目前 session 的固定資料庫。
@@ -1460,7 +1460,7 @@ class HistoryOutboxWriter(
         val candidates = if (finalWrite) pending else backgroundWritable(pending)
         if (candidates.isEmpty()) return false
         val (pruned, archived) = measured(HistoryWriterStage.TOMBSTONES) {
-            activeDatabase.readTombstones() to activeDatabase.readReplayIds(candidates.mapTo(mutableSetOf()) { it.matchId.toString() })
+            activeDatabase.classifyPendingMatches(candidates.mapTo(mutableSetOf()) { it.matchId.toString() })
         }
         val superseded = candidates.filter { it.matchId.toString() !in pruned && it.matchId.toString() in archived }
         if (superseded.isNotEmpty()) {
@@ -1554,7 +1554,8 @@ class HistoryOutboxWriter(
             addAll(recording.firstMissingSequenceByMatchId.keys)
         }
             .filterTo(mutableSetOf()) { it.toString() in archived }
-        val persistedPartial = activeDatabase.readTerminalPartialIds()
+        // 部分紀錄只從取樣的終點中找；沒有終點時不必查詢。
+        val persistedPartial = if (recording.terminalByMatchId.isEmpty()) emptySet() else activeDatabase.readTerminalPartialIds()
         val partial = recording.terminalByMatchId.keys.filterTo(mutableSetOf()) { it.toString() in persistedPartial }
         store.acknowledgeSynchronizedHistory(recording, decisionIds = completed + stopped.keys, metadataIds = completed + partial) { owns(sessionId, finalWrite) }
         // 只記下實際寫入資料庫的那份狀態。取樣之後才出現的變動，以及確認本身造成的變動，都會讓下一次寫入前重新同步。

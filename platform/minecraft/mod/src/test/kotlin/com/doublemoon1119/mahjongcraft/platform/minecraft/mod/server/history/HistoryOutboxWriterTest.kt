@@ -151,6 +151,50 @@ class HistoryOutboxWriterTest {
         }
     }
 
+    /** 同一場同時有墓碑與 Replay（注入的資料庫狀態）時墓碑優先：可接續場次的待寫事件不寫入、也不以 Replay 為由確認移除。 */
+    @Test
+    fun `a tombstone wins over a replay of the same active match`() = runBlocking<Unit> {
+        val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val pending = event().copy(matchId = game.matchId, venueId = game.id)
+        val store = AuthoritativeStateStore()
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                games = mapOf(game.id to game),
+                historyRecordingState = HistoryRecordingState(pendingEvents = listOf(pending)),
+            ),
+        )
+        val path = createTempDirectory("history-tombstone-and-replay-").resolve("history.sqlite")
+        withDatabase(path) { database ->
+            database.recordTerminals(listOf(HistoryTerminalRecord(game.matchId.toString(), game.id.toString(), 100L, false)))
+            database.pruneMatches(mapOf(game.matchId.toString() to "EXPIRED"), 101L)
+            val classification = database.classifyPendingMatches(listOf(game.matchId.toString()))
+            assertEquals(setOf(game.matchId.toString()), classification.tombstoned)
+        }
+        // 正常的清理會刪掉 Replay；這裡直接寫入一列，模擬兩者並存。
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement("INSERT INTO history_replay (match_id, format_version, created_at_epoch_millis, payload) VALUES (?, 1, 102, ?)").use { statement ->
+                statement.setString(1, game.matchId.toString())
+                statement.setBytes(2, byteArrayOf(0))
+                statement.executeUpdate()
+            }
+        }
+        withDatabase(path) { database ->
+            val classification = database.classifyPendingMatches(listOf(game.matchId.toString()))
+            assertEquals(setOf(game.matchId.toString()), classification.tombstoned)
+            assertEquals(setOf(game.matchId.toString()), classification.archived)
+        }
+        val stages = CopyOnWriteArrayList<HistoryWriterStage>()
+        val writer = writer(store, observer = stageRecorder(stages))
+        try {
+            assertTrue(writer.attach(path))
+            awaitWorkerRounds(writer, stages, rounds = 1)
+            assertEquals(listOf(pending), store.snapshot().historyRecordingState.pendingEvents)
+            assertTrue(withDatabase(path) { it.readPending(game.matchId.toString()).isEmpty() })
+        } finally {
+            writer.detach()
+        }
+    }
+
     /** 容量不足與設定總開關分開回報，未知紀錄超標時不刪除資料。 */
     @Test
     fun `oversized unknown data pauses storage without disabling policy`() = runBlocking<Unit> {

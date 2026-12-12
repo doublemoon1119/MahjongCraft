@@ -532,21 +532,6 @@ internal class SqliteHistoryDatabase private constructor(
     }
 
     /**
-     * 讀取指定場次中已有 Replay 的場次，不載入 payload。
-     *
-     * @param matchIds 要檢查的場次 ID。
-     * @return 其中已有 Replay 的場次 ID。
-     */
-    fun readReplayIds(matchIds: Collection<String>): Set<String> {
-        if (matchIds.isEmpty()) return emptySet()
-        return leasedTransaction {
-            HistoryReplayTable.select(HistoryReplayTable.matchId)
-                .where { HistoryReplayTable.matchId inList matchIds }
-                .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
-        }
-    }
-
-    /**
      * 讀取並解壓單場 Replay。先在資料庫端檢查存放大小，不把超大內容載入 Kotlin 記憶體，解壓在交易結束後進行。
      *
      * - 上限指解壓後的 UTF-8 位元組數。gzip 存放大小不會明顯大於原文，存放大小超過同一上限時直接視為過大。
@@ -1245,6 +1230,26 @@ internal class SqliteHistoryDatabase private constructor(
                     .getOrElse { throw IllegalStateException("History tombstone has malformed match ID", it) },
                 prunedAtEpochMillis = row[HistoryTombstoneTable.prunedAtEpochMillis],
                 reason = row[HistoryTombstoneTable.reason],
+            )
+        }
+    }
+
+    /**
+     * 在同一次交易中分類一批待寫候選場次：哪些已清理、哪些已有 Replay。只查給定的場次；沒有場次時不開交易。
+     *
+     * @param matchIds 候選場次 ID。
+     * @return 分類。
+     */
+    fun classifyPendingMatches(matchIds: Collection<String>): HistoryPendingClassification {
+        if (matchIds.isEmpty()) return HistoryPendingClassification(tombstoned = emptySet(), archived = emptySet())
+        return leasedTransaction {
+            HistoryPendingClassification(
+                tombstoned = HistoryTombstoneTable.select(HistoryTombstoneTable.matchId)
+                    .where { HistoryTombstoneTable.matchId inList matchIds }
+                    .mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] },
+                archived = HistoryReplayTable.select(HistoryReplayTable.matchId)
+                    .where { HistoryReplayTable.matchId inList matchIds }
+                    .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] },
             )
         }
     }
