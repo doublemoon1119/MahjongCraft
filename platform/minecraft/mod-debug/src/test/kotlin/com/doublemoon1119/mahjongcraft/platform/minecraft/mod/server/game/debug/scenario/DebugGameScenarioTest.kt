@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
@@ -119,6 +120,28 @@ class DebugGameScenarioTest {
             val context = contextFor(id)
             assertEquals(context.currentGame.matchId, registry.get(id)!!.build(context).game.matchId, id)
         }
+    }
+
+    /** 所有內建情境都應沿用房間的加入資料，對局結束回到的仍是同一間房，成員身分與排除名單不變。 */
+    @Test
+    fun `test built in scenarios preserve the room admission`() {
+        val registry = DebugGameScenarioRegistry()
+
+        EXPECTED_IDS.forEach { id ->
+            val context = contextFor(id)
+            assertEquals(context.currentGame.roomAdmission, registry.get(id)!!.build(context).game.roomAdmission, id)
+        }
+    }
+
+    /** Validator 應拒絕換掉房間加入資料的情境結果。 */
+    @Test
+    fun `test validator rejects a changed room admission`() {
+        val fixture = createFixture()
+        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
+        val changed = result.copy(game = result.game.copy(roomAdmission = RoomAdmissionState()))
+
+        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, changed.withNextOpeningGeneration(fixture.context.currentGame)) }
+        assertEquals("Debug scenario must preserve the room admission", error.message)
     }
 
     /** Validator 應拒絕換掉場次身分的情境結果。 */

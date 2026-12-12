@@ -18,7 +18,7 @@ class DebugGameScenarioValidator(
     private val moduleRegistry: MahjongModuleRegistry,
 ) {
     /**
-     * 驗證候選結果保留遊戲身分並開始下一個開局世代，且玩家歸屬、牌張守恆與必要呈現資料完整。
+     * 驗證候選結果保留遊戲身分與房間的加入資料並開始下一個開局世代，且玩家歸屬、牌張守恆與必要呈現資料完整。
      *
      * @param context 情境建立前的權威對局與發起者。
      * @param result 要寫入的候選情境。
@@ -29,6 +29,7 @@ class DebugGameScenarioValidator(
         val candidate = result.game
         require(candidate.id == previous.id) { "Debug scenario must preserve the game ID" }
         require(candidate.matchId == previous.matchId) { "Debug scenario must preserve the match ID" }
+        require(candidate.roomAdmission == previous.roomAdmission) { "Debug scenario must preserve the room admission" }
         require(previous.openingGeneration < Long.MAX_VALUE && candidate.openingGeneration == previous.openingGeneration + 1L) {
             "Debug scenario must start the next opening generation"
         }
