@@ -89,14 +89,21 @@ internal data class AutotestComparisonSide(val name: String, val runIds: List<St
  * - 先各自驗證兩邊：總報告、目標、兩段報告與步驟、執行身分、重開紀錄、每場證據，以及這一邊的模式；任何一項不成立就記下問題。
  * - 兩邊都沒有問題時，才逐個目標比對終局與牌譜。
  * - 只讀檔案，不執行遊戲或 Git。
+ * - 總報告的根資料夾可以直接放報告資料夾，也可以多一層分組資料夾，名稱為 `<模式>-<目標目錄的識別碼>`，例如
+ *   `accelerated-minecraft-v1.21.1-fabric`（CI 下載每個目標每種模式的產物時使用）。分組內的總報告必須屬於那個目標，
+ *   而且只能用在宣告那個模式的一邊。兩種排列都以識別碼查找；同一個識別碼出現兩份總報告、無法讀取的總報告，以及
+ *   其他名稱的資料夾都是問題。
  *
  * @property definition 情境定義。
  * @property targets 每邊都必須各有一份報告的目標，例如 `minecraft_v1.21.1_fabric`。
+ * @property revision 兩邊都必須測的完整提交；沒有時只要求兩邊相同。
+ * @property catalog 目標目錄：識別碼對報告中的名稱，用來解讀分組資料夾的名稱。
  */
 internal class AutotestComparison(
     private val definition: AutotestScenarioDefinition,
     private val targets: List<String>,
     private val revision: String? = null,
+    private val catalog: Map<String, String> = emptyMap(),
 ) {
     /** 第一段應有的每場證據。 */
     private val startInventory = PhaseInventory.of(definition.inventory(AutotestScenarioDefinition.PHASE_START))
@@ -258,7 +265,12 @@ internal class AutotestComparison(
         val all = a.runIds + b.runIds
         if (all.toSet().size != all.size) global.fail("A run id is listed twice or on both sides: $all")
         if (targets.isEmpty()) global.fail("No target is expected")
-        val sides = listOf(a, b).map { side -> side to validateSide(summaryRoot, side, findings) }
+        val candidates = candidates(summaryRoot, global)
+        // 同一個識別碼在根資料夾任何位置有兩份總報告都失敗，不論是否為這次比對的一輪。
+        candidates.groupBy { it.summary.string("runId") }.filter { (runId, found) -> runId != null && found.size > 1 }.forEach { (runId, found) ->
+            global.fail("Run $runId has ${found.size} summaries: ${found.map { it.folder.relativeTo(summaryRoot).invariantSeparatorsPath }}")
+        }
+        val sides = listOf(a, b).map { side -> side to validateSide(summaryRoot, candidates, side, findings) }
         val revisions = sides.flatMap { (_, targets) -> targets.values.map { it.revision } }.toSet()
         if (revisions.size > 1) global.fail("The reports test different revisions: $revisions")
         if (revision != null && revisions.any { it != revision }) global.fail("The reports test $revisions; expected the pinned revision $revision")
@@ -326,28 +338,85 @@ internal class AutotestComparison(
     }
 
     /**
+     * 一份總報告。
+     *
+     * @property folder 報告資料夾。
+     * @property summary 總報告的內容。
+     * @property group 所在的分組；直接放在根資料夾時為 null。
+     */
+    private class Candidate(val folder: File, val summary: JsonObject, val group: Group?)
+
+    /**
+     * 一個分組資料夾。
+     *
+     * @property name 資料夾名稱。
+     * @property mode 模式。
+     * @property target 目標在報告中的名稱。
+     */
+    private class Group(val name: String, val mode: String, val target: String)
+
+    /**
+     * 根資料夾中的每一份總報告：直接放的報告資料夾，以及分組資料夾內的報告資料夾。無法讀取的總報告與其他名稱的資料夾記為問題。
+     *
+     * @param summaryRoot 伺服器總報告的根資料夾。
+     * @param scope 記錄問題的範圍。
+     * @return 讀得到的總報告，依資料夾名稱排序。
+     */
+    private fun candidates(summaryRoot: File, scope: Scope): List<Candidate> {
+        val found = mutableListOf<Candidate>()
+        val read = { folder: File, group: Group? ->
+            val file = folder.resolve("summary.json")
+            val summary = readJson(file)
+            if (summary == null) scope.at(file).fail("The summary cannot be read") else found += Candidate(folder, summary, group)
+        }
+        for (child in summaryRoot.listFiles().orEmpty().filter(File::isDirectory).sortedBy { it.name }) {
+            if (AutotestSummary.isReportFolder(child.name)) {
+                read(child, null)
+                continue
+            }
+            val group = MODES.firstNotNullOfOrNull { mode ->
+                catalog[child.name.removePrefix("$mode-")]?.takeIf { child.name.startsWith("$mode-") }?.let { Group(child.name, mode, it) }
+            }
+            if (group == null) {
+                scope.at(child).fail("The folder is neither a report folder nor a group named <mode>-<catalog target>")
+                continue
+            }
+            for (folder in child.listFiles().orEmpty().filter(File::isDirectory).sortedBy { it.name }) {
+                if (AutotestSummary.isReportFolder(folder.name)) read(folder, group) else scope.at(folder).fail("The folder in group ${group.name} is not a report folder")
+            }
+        }
+        return found
+    }
+
+    /**
      * 驗證一邊：每一輪恰好一份通過的總報告，每個目標恰好一份報告，每份報告各自通過驗證。
      *
      * @param summaryRoot 伺服器總報告的根資料夾。
+     * @param candidates 根資料夾中的每一份總報告。
      * @param side 這一邊。
      * @param findings 收集問題的清單。
      * @return 通過驗證的目標與證據；沒有通過或報告數不是恰好一份的目標不在其中。
      */
-    private fun validateSide(summaryRoot: File, side: AutotestComparisonSide, findings: MutableList<AutotestComparisonFinding>): Map<String, TargetEvidence> {
+    private fun validateSide(
+        summaryRoot: File,
+        candidates: List<Candidate>,
+        side: AutotestComparisonSide,
+        findings: MutableList<AutotestComparisonFinding>,
+    ): Map<String, TargetEvidence> {
         val scope = Scope(findings, side = side.name, target = null, source = summaryRoot.path)
         if (side.mode !in MODES) scope.fail("Unsupported mode ${side.mode}; expected one of $MODES")
         if (side.runIds.isEmpty()) scope.fail("No run id is given")
         // 目標、報告資料夾與所屬的那一輪。
         val located = mutableListOf<Triple<String, File, String>>()
         for (runId in side.runIds) {
-            val summaries = summaryRoot.listFiles().orEmpty()
-                .filter { it.isDirectory && AutotestSummary.isReportFolder(it.name) }
-                .mapNotNull { folder -> readJson(folder.resolve("summary.json"))?.takeIf { it.string("runId") == runId }?.let { folder to it } }
+            val summaries = candidates.filter { it.summary.string("runId") == runId }
             if (summaries.size != 1) {
                 scope.fail("Run $runId has ${summaries.size} summaries; expected exactly one", runId)
                 continue
             }
-            val (folder, summary) = summaries.single()
+            val candidate = summaries.single()
+            val folder = candidate.folder
+            val summary = candidate.summary
             val summaryScope = scope.at(folder.resolve("summary.json"))
             if (summary["complete"].bool() != true || summary["passed"].bool() != true) summaryScope.fail("The summary is not complete and passed", runId)
             val entries = (summary["entries"] as? JsonArray)?.map { it as? JsonObject }
@@ -362,6 +431,11 @@ internal class AutotestComparison(
                 val target = label?.removeSuffix(" server")?.takeIf { label.endsWith(" server") && it in targets }
                 if (target == null) {
                     summaryScope.fail("The entry is not a server report of a compared target", label)
+                    continue
+                }
+                val group = candidate.group
+                if (group != null && (group.mode != side.mode || group.target != target)) {
+                    summaryScope.fail("The summary of $target is in the group ${group.name}, which holds ${group.mode} runs of ${group.target}; this side is ${side.mode}", label)
                     continue
                 }
                 located += Triple(target, folder.resolve(AutotestSummary.folderName(checkNotNull(label))), runId)
@@ -857,7 +931,7 @@ internal class AutotestComparison(
                 val findings = problems.map { AutotestComparisonFinding(side = null, target = null, source = null, key = null, message = it) }
                 return AutotestComparisonRun(AutotestComparisonResult(findings, expected, emptyList()), a, b, declaredIds, scope, revision, scenario)
             }
-            val result = AutotestComparison(definition, expected, pinned).compare(summaryRoot, a, b)
+            val result = AutotestComparison(definition, expected, pinned, catalog.associate { it.id to it.name }).compare(summaryRoot, a, b)
             return AutotestComparisonRun(result, a, b, declaredIds, scope, pinned, scenario)
         }
 

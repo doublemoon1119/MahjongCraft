@@ -258,6 +258,9 @@ class AutotestComparisonTest {
         /** 寫進另一輪的總報告資料夾，不寫自己的總報告；用來模擬一份總報告代替好幾個目標。 */
         var sharedWith: Run? = null
 
+        /** 寫進根資料夾下的這個分組資料夾；null 時直接寫在根資料夾。 */
+        var group: String? = null
+
         /** 寫出的總報告資料夾，寫出前為 null。 */
         var folder: File? = null
 
@@ -271,7 +274,8 @@ class AutotestComparisonTest {
                 checkNotNull(shared.folder)
             } else {
                 summaries++
-                root.resolve("2026-12-13_00-00-%02d".format(summaries)).apply { mkdirs() }.also { it.resolve("summary.json").writeText(json(summary).toString()) }
+                (group?.let(root::resolve) ?: root).resolve("2026-12-13_00-00-%02d".format(summaries)).apply { mkdirs() }
+                    .also { it.resolve("summary.json").writeText(json(summary).toString()) }
             }
             this.folder = folder
             val reports = folder.resolve(AutotestSummary.folderName("$target server")).apply { mkdirs() }
@@ -432,6 +436,8 @@ class AutotestComparisonTest {
     @Test
     fun `summaries, targets and revisions are verified first`() {
         assertFails("2 summaries", compare { a, _ -> a.runs.values.first().write() })
+        // 同一輪的第二份總報告留在根資料夾會讓之後每次比對都失敗。
+        root.deleteRecursively()
         val missingTarget = compare()
         val a = Side("A", "normal").apply { runs.values.forEach { it.write() } }
         val partial = AutotestComparisonSide("A", a.runs.values.drop(1).map { it.runId }, "normal")
@@ -791,6 +797,41 @@ class AutotestComparisonTest {
         assertTrue(run(revision).result.passed)
         assertFails("expected the pinned revision", run("b".repeat(40)).result)
         assertFails("not a full commit hash", run("abc").result)
+    }
+
+    /**
+     * 分組的根資料夾：
+     *
+     * - 每輪放在 `<模式>-<目標目錄的識別碼>` 的分組內可以通過，與直接放的報告混用也可以。
+     * - 分組的模式或目標與那一輪不符、同一輪出現兩份總報告、無法讀取的總報告與其他名稱的資料夾都失敗。
+     */
+    @Test
+    fun `grouped summary roots are checked against their group`() {
+        val byName = catalog.associate { it.name to it.id }
+        val grouped = { mixed: Boolean, change: (Side, Side) -> Unit ->
+            val a = Side("A", "normal")
+            val b = Side("B", "accelerated")
+            listOf(a, b).forEach { side -> side.runs.forEach { (target, run) -> run.group = "${side.mode}-${byName.getValue(target)}" } }
+            if (mixed) a.runs.getValue(targets[0]).group = null
+            change(a, b)
+            (a.runs.values + b.runs.values).forEach { it.write() }
+            AutotestComparison(definition, targets, catalog = catalog.associate { it.id to it.name }).compare(root, a.input(), b.input()).also { root.deleteRecursively() }
+        }
+        assertEquals(emptyList(), grouped(false) { _, _ -> }.findings)
+        assertEquals(emptyList(), grouped(true) { _, _ -> }.findings)
+        assertFails("which holds accelerated runs", grouped(false) { a, _ -> a.runs.getValue(targets[1]).group = "accelerated-${byName.getValue(targets[1])}" })
+        assertFails("runs of ${targets[2]}", grouped(false) { a, _ -> a.runs.getValue(targets[1]).group = "normal-${byName.getValue(targets[2])}" })
+        assertFails("has 2 summaries", grouped(false) { a, _ -> a.runs.getValue(targets[3]).afterWrite = { folder -> folder.copyRecursively(root.resolve("2026-12-13_23-59-59")) } })
+        assertFails(
+            "Run other has 2 summaries",
+            grouped(false) { _, _ ->
+                listOf("2026-12-13_23-59-58", "normal-${byName.getValue(targets[0])}/2026-12-13_23-59-59").forEach { folder ->
+                    root.resolve(folder).apply { mkdirs() }.resolve("summary.json").writeText("{\"runId\":\"other\"}")
+                }
+            },
+        )
+        assertFails("The summary cannot be read", grouped(false) { _, _ -> root.resolve("normal-${byName.getValue(targets[0])}/2026-12-13_23-59-59").mkdirs() })
+        assertFails("neither a report folder nor a group", grouped(false) { _, _ -> root.resolve("normal-minecraft-v9-fabric").mkdirs() })
     }
 
     /** 牌譜檔與記錄不符、內容損壞或屬於別場時失敗，即使兩邊同樣錯。 */
