@@ -14,7 +14,8 @@ import org.jetbrains.kotlin.psi.KtCallExpression
  * - 只檢查自動測試與展示場景的套件（套件名稱含 `.debug.autotest` 或 `.debug.showcase`）。
  * - 自動測試一律等明確的條件，經過的時間以遊戲刻計；實際時間的時限會讓結果取決於機器快慢，也會擋住刻加速。
  * - 以函式名稱判斷，例如 `withTimeout`、`withTimeoutOrNull`、`delay`、`sleep`、`orTimeout`；以別名匯入時看原本的名稱。
- * - 等待框架唯一的輪詢暫停以 `@Suppress("AutotestTimedWait")` 標明例外。
+ * - 例外以 `@Suppress("AutotestTimedWait")` 標在只負責那段等待的宣告上，並說明為何不影響結果，例如等待框架的輪詢暫停、
+ *   等待紀錄的背景寫出間隔與停止時的等待上限。
  *
  * @param config 規則的 detekt 設定。
  */
@@ -43,7 +44,9 @@ class AutotestTimedWaitRule(
         val TIMED_CALLS: Set<String> = setOf("withTimeout", "withTimeoutOrNull", "delay", "sleep", "orTimeout", "completeOnTimeout")
 
         /** 規則說明。 */
-        const val DESCRIPTION: String = "Autotest code waits on explicit conditions and counts game ticks, never real time."
+        const val DESCRIPTION: String =
+            "Autotest code waits on explicit conditions and counts game ticks; real time is allowed only in declarations that " +
+                "suppress this rule and never decide a result."
 
         /** 回報訊息的開頭，後接函式名稱。 */
         const val MESSAGE_PREFIX: String = "Wait on an explicit condition instead of real time: "

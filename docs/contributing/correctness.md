@@ -120,8 +120,9 @@ build check for it.
     deadline; they end on the condition or when the world, connection or server they depend on goes
     away, and an open wait is listed in the run's pending-wait record. Time that must pass is counted
     in game ticks, so tick acceleration speeds it up. The `AutotestTimedWait` detekt rule rejects
-    `delay`, `sleep` and `withTimeout` in autotest packages; the wait loop's poll pause is the only
-    exception.
+    `delay`, `sleep` and `withTimeout` in autotest packages. An exception suppresses the rule on a
+    declaration that owns only that wait and states why it decides no result: the wait loop's poll pause,
+    and the pending-wait record's publication interval and its bounded wait when stopping.
   - Use `runTest` virtual time only when no real thread competes with a deadline in the case under test.
     When real threads can still post work, drive a separate `TestCoroutineScheduler` with
     `runCurrentUntil`, keeping virtual time frozen until the caller has observed the expected condition;

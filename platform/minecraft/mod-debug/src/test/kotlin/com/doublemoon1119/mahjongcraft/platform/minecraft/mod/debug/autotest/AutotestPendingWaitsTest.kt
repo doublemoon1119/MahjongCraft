@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.runCurrentUntil
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.time.Clock
@@ -225,6 +229,84 @@ class AutotestPendingWaitsTest {
         // 卡住的寫出放行後寫出它開始時的內容；停止之後不再寫出新的內容。
         stuck.publishIfChanged()
         assertEquals(listOf(null), written.map { it.waits.single().observation })
+    }
+
+    /**
+     * 背景寫出在第一次執行時就寫，之後每隔 [AutotestPendingWaits.PUBLISH_INTERVAL] 才再寫；停止先等背景工作結束，才寫出停止時的內容，之後不再寫出。
+     *
+     * 背景工作在虛擬時間的排程上執行，停止在另一條執行緒進行。測試先確認停止已在等背景工作、而背景工作還沒結束也還沒寫出最後一次，才推進排程；
+     * 虛擬時間在停止期間不前進，所以結果不依賴機器快慢。
+     */
+    @Test
+    fun `the background publisher writes at once, then after each interval, and a stop waits for it to end`() {
+        val scheduler = TestCoroutineScheduler()
+        val jobEndedAtWrite = mutableListOf<Boolean?>()
+        lateinit var record: AutotestPendingWaits
+        record = recordOn(StandardTestDispatcher(scheduler), stopWait = Duration.INFINITE) { jobEndedAtWrite += record.publisherJob?.isCompleted }
+        val wait = record.register(owner = "client", step = "step", operation = "operation", gameTime = null)
+        record.start()
+        scheduler.runCurrent()
+        assertEquals(listOf<String?>(null), written.map { it.waits.single().observation })
+        wait.observe("in the interval", gameTime = 1)
+        scheduler.advanceTimeBy(AutotestPendingWaits.PUBLISH_INTERVAL)
+        assertEquals(1, written.size)
+        scheduler.runCurrent()
+        assertEquals(listOf(null, "in the interval"), written.map { it.waits.single().observation })
+        wait.observe("at the stop", gameTime = 2)
+        val stopping = Worker { record.stop() }
+        awaitCondition(listOf(stopping)) { record.awaitingPublisherEnd }
+        assertTrue(record.publisherJob?.isCompleted == false)
+        assertEquals(2, written.size)
+        scheduler.runCurrentUntil { !stopping.thread.isAlive }
+        stopping.join()
+        assertTrue(record.publisherJob?.isCancelled == true)
+        assertEquals(listOf(null, "in the interval", "at the stop"), written.map { it.waits.single().observation })
+        // 最後一次寫出時背景工作已經結束。
+        assertEquals(true, jobEndedAtWrite.last())
+        wait.observe("after the stop", gameTime = 3)
+        scheduler.advanceTimeBy(AutotestPendingWaits.PUBLISH_INTERVAL * 3)
+        scheduler.runCurrent()
+        assertEquals(3, written.size)
+    }
+
+    /** 上限為零時停止不等背景工作：背景工作已取消但還沒結束時，鎖沒有人持有就寫出停止時的內容；背景工作之後結束，不再寫出。 */
+    @Test
+    fun `a zero budget stop still writes the last state when the lock is free`() {
+        val scheduler = TestCoroutineScheduler()
+        val record = recordOn(StandardTestDispatcher(scheduler), stopWait = Duration.ZERO)
+        val wait = record.register(owner = "client", step = "step", operation = "operation", gameTime = null)
+        record.start()
+        scheduler.runCurrent()
+        wait.observe("at the stop", gameTime = 1)
+        record.stop()
+        assertTrue(record.publisherJob?.isCancelled == true && record.publisherJob?.isCompleted == false)
+        assertEquals(listOf(null, "at the stop"), written.map { it.waits.single().observation })
+        scheduler.runCurrent()
+        assertTrue(record.publisherJob?.isCompleted == true)
+        wait.observe("after the stop", gameTime = 2)
+        scheduler.advanceTimeBy(AutotestPendingWaits.PUBLISH_INTERVAL * 3)
+        scheduler.runCurrent()
+        assertEquals(2, written.size)
+    }
+
+    /**
+     * 寫到 [written]、背景工作在 [dispatcher] 上執行的等待紀錄。
+     *
+     * @param dispatcher 背景寫出工作的排程。
+     * @param stopWait 停止時各段等待的上限。
+     * @param beforeEachWrite 每次寫出記下內容之前要做的事。
+     * @return 等待紀錄，還沒開始寫出。
+     */
+    private fun recordOn(dispatcher: CoroutineDispatcher, stopWait: Duration, beforeEachWrite: () -> Unit = {}): AutotestPendingWaits = AutotestPendingWaits(
+        runId = "run",
+        target = "target",
+        phase = "client",
+        clock = clock,
+        stopWait = stopWait,
+        publisherDispatcher = dispatcher,
+    ) { text ->
+        beforeEachWrite()
+        written += Json.decodeFromString(AutotestPendingWaitRecord.serializer(), text)
     }
 
     /**

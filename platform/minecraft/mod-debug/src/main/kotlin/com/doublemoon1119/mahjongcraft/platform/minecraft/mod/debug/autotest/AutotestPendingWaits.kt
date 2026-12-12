@@ -1,13 +1,21 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Path
 import java.time.Clock
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -65,18 +73,23 @@ internal data class AutotestPendingWaitRecord(
  *
  * - 等待開始時 [register]，結束時關閉取得的登記；檢查時以 [Registration.observe] 一次換掉看到的情況與當時的遊戲時間。
  *   登記、更新、移除與取得整份內容都在同一把鎖內完成，鎖內只改記憶體。
- * - [start] 之後，一條背景執行緒每 [PUBLISH_INTERVAL] 在內容的版本比最後成功寫出的新時寫出，不在遊戲刻或繪製的執行緒上寫檔：
+ * - [start] 之後，一項背景工作在第一次執行時就嘗試寫出，不先等待。之後每次嘗試結束再隔 [PUBLISH_INTERVAL] 嘗試。內容的版本比最後成功
+ *   寫出的新時才寫出。預設在 [Dispatchers.IO] 上執行，不在遊戲刻或繪製的執行緒上寫檔：
  *   - 寫出期間內容又改變時，新的版本留到下一輪寫出。
  *   - 寫出失敗時保留上一份檔案，只記錄並計次，下一輪重試；次數記在之後成功寫出的紀錄中。不影響任何檢查。
  *   - 最後一項等待移除後寫出空的清單。
- * - [stop] 停止背景寫出，內容有改變時嘗試最後寫出一次（可能放棄或失敗，見 [stop]），之後不再寫出。
+ * - [stop] 停止背景寫出，內容有改變時嘗試最後寫出一次（可能放棄或失敗，見 [stop]），之後不再寫出。背景工作在取得寫出的鎖之後才確認
+ *   是否已被停止，所以排在其他寫出之後的那一輪不會在停止之後才寫出。
+ * - 背景寫出的間隔依 [publisherDispatcher] 的時間計，預設是實際時間。停止時的等待以實際時間計。兩者只決定紀錄多新與停止最多等多久，
+ *   不決定任何檢查的結果。
  * - 沒有紀錄檔（不經過 Gradle 執行）時只保存在記憶體。
  *
  * @property runId 所屬的那一輪的識別碼。
  * @property target 測試的模組名稱。
  * @property phase 哪一段。
  * @property clock 紀錄時間的時鐘。
- * @property stopWait 停止時等背景執行緒結束、等取得寫出的鎖各自的上限。
+ * @property stopWait 停止時等背景工作結束、等取得寫出的鎖各自的上限。
+ * @property publisherDispatcher 背景寫出工作執行的 dispatcher。背景工作不屬於任何呼叫者的工作。測試可換成虛擬時間的排程。
  * @property write 以整個取代的方式寫出一份紀錄的文字；失敗時拋出例外。沒有紀錄檔時為 null。
  */
 internal class AutotestPendingWaits(
@@ -85,6 +98,7 @@ internal class AutotestPendingWaits(
     private val phase: String,
     private val clock: Clock,
     private val stopWait: Duration = STOP_WAIT,
+    private val publisherDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val write: ((String) -> Unit)?,
 ) {
     /** 等待紀錄寫入失敗的專用 logger。 */
@@ -111,8 +125,15 @@ internal class AutotestPendingWaits(
     /** 讓寫出依序進行的鎖。持有它時只在取得內容的片刻持有 [lock]，寫檔時不持有 [lock]。 */
     private val publishLock = ReentrantLock()
 
-    /** 寫出紀錄的背景執行緒。還沒開始或已停止時為 null。 */
-    private var publisher: ScheduledExecutorService? = null
+    /** 寫出紀錄的背景工作。還沒開始或已停止時為 null。 */
+    private var publisher: Job? = null
+
+    /** 背景寫出工作。只供測試確認停止後它已結束。 */
+    internal val publisherJob: Job?
+        @Synchronized get() = publisher ?: stoppedPublisher
+
+    /** 停止時取下的背景工作。只供測試確認它已結束。 */
+    private var stoppedPublisher: Job? = null
 
     /** 是否已停止，停止後不再開始。 */
     private var stopped = false
@@ -123,6 +144,11 @@ internal class AutotestPendingWaits(
 
     /** 停止時的最後一次寫出完成或放棄時完成，讓每個呼叫 [stop] 的一方都等到這時才返回。 */
     private val finalPublication = CompletableFuture<Unit>()
+
+    /** 第一個停止的一方是否正在等背景工作結束。只供測試確認停止先等背景工作、再寫出最後一次。 */
+    @Volatile
+    internal var awaitingPublisherEnd: Boolean = false
+        private set
 
     /** 是否已有一方開始停止。只供測試確認停止的先後。 */
     internal val stopClaimed: Boolean
@@ -178,29 +204,35 @@ internal class AutotestPendingWaits(
     @Synchronized
     fun start() {
         if (write == null || publisher != null || stopped) return
-        publisher = Executors.newSingleThreadScheduledExecutor { task ->
-            Thread(task, "MahjongCraft autotest pending waits").apply { isDaemon = true }
-        }.also { executor ->
-            executor.scheduleWithFixedDelay(::publishIfChanged, 0, PUBLISH_INTERVAL.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        publisher = CoroutineScope(publisherDispatcher + CoroutineName("MahjongCraft autotest pending waits")).launch {
+            while (true) {
+                publishLock.withLock {
+                    // 排在其他寫出之後才取得鎖時，停止可能已經放棄最後一次寫出；已被停止就不再寫出。
+                    if (!closed && isActive) publishLocked()
+                }
+                publicationPause()
+            }
         }
     }
 
     /**
      * 停止背景寫出並寫出最後一次，之後不再寫出。每個呼叫的一方都等最後一次寫出完成或放棄後才返回。
      *
-     * - 第一個呼叫的一方停止背景執行緒並等它結束，再取得寫出的鎖寫出當下的內容；兩次等待各最多 [stopWait]。
+     * - 第一個呼叫的一方停止背景工作並等它結束，再取得寫出的鎖寫出當下的內容；兩次等待各最多 [stopWait]。等背景工作逾時時仍嘗試取得
+     *   鎖，鎖可能已在這期間釋放。上限為零時不等背景工作，只嘗試取得一次鎖。
      * - 背景的寫出一直沒有結束而取不到鎖，或第一個呼叫的一方在等待中被中斷時，放棄最後一次寫出並記錄；被中斷時保留中斷狀態。
      *   卡住的那次寫出之後若繼續，仍會寫出它自己較舊的內容，除此之外不再寫出。
      * - 寫檔本身卡住時沒有上限，與寫出報告相同。
      */
     fun stop() {
         val first: Boolean
-        val executor: ScheduledExecutorService?
+        val job: Job?
         synchronized(this) {
             first = !stopped
             stopped = true
-            executor = publisher
+            job = publisher
             publisher = null
+            stoppedPublisher = job
         }
         if (!first) {
             finalPublication.join()
@@ -209,8 +241,14 @@ internal class AutotestPendingWaits(
         try {
             var abandoned = "an earlier write did not finish"
             val acquired = try {
-                executor?.shutdown()
-                executor?.awaitTermination(stopWait.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+                job?.let {
+                    awaitingPublisherEnd = true
+                    try {
+                        awaitPublisherEnd(it, stopWait)
+                    } finally {
+                        awaitingPublisherEnd = false
+                    }
+                }
                 publishLock.tryLock(stopWait.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -234,7 +272,7 @@ internal class AutotestPendingWaits(
         }
     }
 
-    /** 內容的版本比最後成功寫出的新時寫出一次。依序進行，鎖外寫檔；停止後不再寫出。 */
+    /** 內容的版本比最後成功寫出的新時寫出一次。依序進行；停止後不再寫出。 */
     internal fun publishIfChanged() {
         publishLock.withLock {
             if (!closed) publishLocked()
@@ -284,7 +322,7 @@ internal class AutotestPendingWaits(
         /** 背景寫出紀錄的間隔。只決定紀錄多新，不決定任何檢查。 */
         val PUBLISH_INTERVAL: Duration = 1.seconds
 
-        /** 停止時等背景執行緒結束、等取得寫出的鎖各自的預設上限。 */
+        /** 停止時等背景工作結束、等取得寫出的鎖各自的預設上限。 */
         val STOP_WAIT: Duration = 5.seconds
 
         /** 紀錄檔名稱的結尾，接在 `<模組>-<段>` 之後。 */
@@ -292,6 +330,30 @@ internal class AutotestPendingWaits(
 
         /** 寫出紀錄用的 JSON 設定。 */
         private val JSON = Json { prettyPrint = true }
+
+        /** 背景寫出兩輪之間的暫停，見 [PUBLISH_INTERVAL]。以實際時間計，只決定紀錄多新，不決定任何檢查的結果。 */
+        @Suppress("AutotestTimedWait")
+        private suspend fun publicationPause() = delay(PUBLISH_INTERVAL)
+
+        /**
+         * 取消背景寫出工作並等它結束，最多 [budget]。取消不會中斷正在寫檔的那一輪，所以這裡會等那一輪寫完或逾時。
+         *
+         * - 以實際時間計，只限制停止最多等多久，不決定任何檢查的結果。
+         * - 上限為零時不等；無限時一直等。
+         * - 呼叫的執行緒被中斷時丟出 [InterruptedException]。
+         *
+         * @param job 背景寫出工作。
+         * @param budget 最多等多久。
+         */
+        @Suppress("AutotestTimedWait")
+        private fun awaitPublisherEnd(job: Job, budget: Duration) {
+            job.cancel()
+            when {
+                budget == Duration.ZERO -> Unit
+                budget.isInfinite() -> runBlocking { job.join() }
+                else -> runBlocking { withTimeoutOrNull(budget.inWholeMilliseconds) { job.join() } }
+            }
+        }
 
         /**
          * 寫到 [file] 的等待紀錄，以同一資料夾中的暫存檔整個取代。

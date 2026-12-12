@@ -143,8 +143,9 @@ internal val AUTOTEST_POLL_INTERVAL = 50.milliseconds
 /**
  * 兩次檢查之間的暫停，見 [AUTOTEST_POLL_INTERVAL]。
  *
- * - 自動測試唯一的實際時間暫停：等待一律等明確的條件，經過的時間以遊戲刻計，刻加速時跟著變快。
- * - 程式檢查規則禁止自動測試的程式直接暫停或設時限，這裡是唯一的例外。
+ * - 等待檢查之間唯一的實際時間暫停。等待一律等明確的條件，經過的時間以遊戲刻計，刻加速時跟著變快。
+ * - 程式檢查規則禁止自動測試的程式直接暫停或設時限。例外只有這裡與等待紀錄（[AutotestPendingWaits]）的背景寫出。
+ *   兩者都不決定任何檢查的結果。
  */
 @Suppress("AutotestTimedWait")
 internal suspend fun autotestPollPause() = delay(AUTOTEST_POLL_INTERVAL)
