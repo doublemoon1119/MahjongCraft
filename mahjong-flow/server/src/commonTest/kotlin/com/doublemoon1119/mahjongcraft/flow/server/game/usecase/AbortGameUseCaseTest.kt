@@ -278,6 +278,73 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.abortedFacts(game).isEmpty())
     }
 
+    /** 以場次中止時不比對讀到的局面：同一場之後又有更新，仍中止這一場並還原房間，牌譜只有一筆提前終止。 */
+    @Test
+    fun `aborting by match ignores later updates of the same match`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true)
+        val game = fixtures.openGame()
+        fixtures.gameRepo.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
+
+        assertEquals(MatchAbortResult.ABORTED, fixtures.useCase.abortMatch(game.id, game.matchId, "test:debug", "debug"))
+        assertNull(fixtures.store.getGame(game.id))
+        assertEquals(game.matchId, fixtures.store.getRoom(game.id)?.lastMatchId)
+        assertEquals(1, fixtures.abortedFacts(game).size)
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+    }
+
+    /** 這一場已經結束、等著回房時不中止，對局原樣保留。 */
+    @Test
+    fun `aborting by match leaves an ended match to return on its own`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true)
+        val game = fixtures.openGame()
+        fixtures.gameRepo.updateGame(game.id) { game.copy(isMatchOver = true) to Unit }
+        val completed = checkNotNull(fixtures.store.getGame(game.id))
+
+        assertEquals(MatchAbortResult.MATCH_OVER, fixtures.useCase.abortMatch(game.id, game.matchId, "test:debug", "debug"))
+        assertEquals(completed, fixtures.store.getGame(game.id))
+        assertTrue(fixtures.abortedFacts(game).isEmpty())
+    }
+
+    /** 場地上是別的場次時不中止，新場次原樣保留。 */
+    @Test
+    fun `aborting by match leaves a replacement match untouched`() = runTest {
+        val fixtures = Fixtures(historyRecordingEnabled = true)
+        val oldGame = fixtures.openGame()
+        fixtures.store.updateVenue(oldGame.id) { state ->
+            AuthoritativeStateUpdate(state.copy(games = state.games - oldGame.id), Unit)
+        }
+        val newGame = fixtures.openGame(tableId = oldGame.id, matchId = Uuid.random())
+
+        assertEquals(MatchAbortResult.NOT_AT_VENUE, fixtures.useCase.abortMatch(oldGame.id, oldGame.matchId, "test:debug", "debug"))
+        assertEquals(newGame, fixtures.store.getGame(oldGame.id))
+        assertNull(fixtures.store.getRoom(oldGame.id))
+        assertTrue(fixtures.abortedFacts(newGame).isEmpty())
+    }
+
+    /** 場地已經回到房間時不中止，房間原樣保留。 */
+    @Test
+    fun `aborting by match keeps a room`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        assertEquals(MatchAbortResult.ABORTED, fixtures.useCase.abortMatch(game.id, game.matchId, "test:debug", "first"))
+        val room = fixtures.store.getRoom(game.id)
+
+        assertEquals(MatchAbortResult.NOT_AT_VENUE, fixtures.useCase.abortMatch(game.id, game.matchId, "test:debug", "second"))
+        assertEquals(room, fixtures.store.getRoom(game.id))
+    }
+
+    /** 推進鏈內不能以場次中止，對局原樣保留。 */
+    @Test
+    fun `aborting by match is refused inside a progression chain`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+
+        withProgressionChain(fixtures.store.getGameVersioned(game.id), game.matchId) {
+            assertFailsWith<IllegalStateException> { fixtures.useCase.abortMatch(game.id, game.matchId, "test:debug", "debug") }
+        }
+        assertEquals(game, fixtures.store.getGame(game.id))
+    }
+
     /** 中止診斷在規則模組解析之後、其他收尾之前回報，牌譜只有一筆提前終止。 */
     @Test
     fun `the abort diagnostic is reported before the venue cleanup`() = runTest {

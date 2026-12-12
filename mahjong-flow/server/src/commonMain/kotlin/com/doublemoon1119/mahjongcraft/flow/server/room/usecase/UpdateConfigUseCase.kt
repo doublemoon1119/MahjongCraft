@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
@@ -27,25 +28,31 @@ class UpdateConfigUseCase(
      * @param roomId 房間 Uuid。
      * @param operatorId 發起請求的玩家 Uuid。
      * @param newConfig 新的規則與流程設定。
+     * @param expectedInstanceId 只更新這個房間實例（[RoomAdmissionState.instanceId]）。房間已換成另一個實例時以
+     *   [RoomError.RoomLayoutConflict] 拒絕，不寫入。null 時不限實例。
      * @return 更新配置的結果，成功時為更新後的完整設定，失敗時為 [RoomError]。
      */
     suspend operator fun invoke(
         roomId: Uuid,
         operatorId: Uuid,
         newConfig: GameConfig,
-    ): Outcome<GameConfig, RoomError> = update(roomId, operatorId, newConfig)
+        expectedInstanceId: Uuid? = null,
+    ): Outcome<GameConfig, RoomError> = update(roomId, operatorId, newConfig, expectedInstanceId)
 
     /** 以單次 repository 交易更新設定並同步 read side。 */
     private suspend fun update(
         roomId: Uuid,
         operatorId: Uuid,
         newConfig: GameConfig,
+        expectedInstanceId: Uuid?,
     ): Outcome<GameConfig, RoomError> {
         val normalizedConfig = newConfig.withConsistentSpectatorVisibility()
         // 1. 以原子方式讀取房間、驗證權限並寫回，避免與其他房間操作產生競態
         val outcome = roomRepository.update(roomId) { room ->
             when {
                 room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
+                expectedInstanceId != null && room.admission.instanceId != expectedInstanceId ->
+                    room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
                 operatorId != room.hostId -> room to Outcome.Error(RoomError.NotHost(operatorId))
                 room.playerIds.size > normalizedConfig.ruleConfig.maxPlayers ->
                     room to Outcome.Error(RoomError.RoomPlayerCountInvalid(roomId))

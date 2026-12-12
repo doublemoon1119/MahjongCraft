@@ -5,6 +5,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -70,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property decisionAvailability 讓自動測試在停住決策計時之後校正一次場地的計時。
  * @property tableTickRecorder 讓自動測試讀取伺服器每一刻記下的牌桌演出變化。
  * @property gameAbort 讓自動測試中止對局。
+ * @property matchAbort 讓自動測試以場次中止對局，見 [AbortGameUseCase.abortMatch]。
  * @property tablePropPresenter 讓自動測試查詢桌中央的預約。
  * @property tablePropRestoreDebts 讓自動測試查詢桌上物件還沒重擺的牌桌。
  * @property resultDelivery 讓自動測試查詢伺服器已收下的局結算。
@@ -105,6 +107,7 @@ internal class DebugWorldServices(
     val decisionAvailability: GameDecisionAvailabilityService,
     val tableTickRecorder: DebugTableTickRecorder,
     val gameAbort: GameAbortHandler,
+    val matchAbort: AbortGameUseCase,
     val tablePropPresenter: TablePropPresenter,
     val tablePropRestoreDebts: TablePropRestoreDebts,
     val resultDelivery: ObserverResultDelivery,

@@ -3,6 +3,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
@@ -13,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.RequestedStart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.submit
@@ -34,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.hasR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
@@ -53,6 +56,7 @@ import net.minecraft.world.ticks.TickContainerAccess
 import org.koin.core.context.GlobalContext
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.CompletableFuture
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -442,7 +446,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
         if (!context.check("Started a game", started)) return false
         client.setScreen(null)
-        if (!context.check("The deal finishes", context.ensureGameRunning { restartWithFixedSeat(it) })) return false
+        if (!context.check("The deal finishes", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
         val level = checkNotNull(client.level)
         val stools = Direction.Plane.HORIZONTAL.map { site.relative(it, SEAT_DISTANCE) }
         val occupied = { stools.count { stool -> MahjongStoolSeatEntity.seatsAt(level, stool).any { it.isVehicle } } }
@@ -460,9 +464,10 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * @param site 牌桌的位置，也就是牌桌的控制方塊。
      * @param tableId 牌桌 ID。
      * @param members 房間成員，依加入順序。
-     * @return 伺服器收到開局要求時為本機玩家的起家座位，否則記錄失敗並回傳 null。之後是否真的開局由呼叫端等待。
+     * @param expectedRoom 只在房間仍是它時開局，見 [MahjongTableRoomService.start]。null 時不限。
+     * @return 伺服器收到開局要求時為要求，否則記錄失敗並回傳 null。之後是否真的開局由呼叫端等待。
      */
-    private suspend fun startWithFixedSeat(site: BlockPos, tableId: Uuid, members: List<Uuid>): Int? {
+    private suspend fun startWithFixedSeat(site: BlockPos, tableId: Uuid, members: List<Uuid>, expectedRoom: Room? = null): RequestedStart? {
         val me = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val center = Vec3.atBottomCenterOf(site)
         val seatIndex = context.onServer { server ->
@@ -483,11 +488,15 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("A seat on the ${PLAYER_SIDE.serializedName} side of the table exists", seatIndex >= 0, "seat index $seatIndex")) return null
         val others = members - me
         val seatOrder = others.take(seatIndex) + me + others.drop(seatIndex)
-        val requested = context.onServer { server ->
+        val matchId = Uuid.random()
+        val job = context.onServer { server ->
             val serverPlayer = server.playerList.getPlayer(me.toJavaUuid())
-            serverPlayer?.let { AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchSeed = SHOWCASE_MATCH_SEED) } != null
+            serverPlayer?.let {
+                AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchSeed = SHOWCASE_MATCH_SEED, matchId = matchId, expectedRoom = expectedRoom)
+            }
         }
-        return seatIndex.takeIf { context.check("The server receives the fixed-seat start", requested) }
+        if (!context.check("The server receives the fixed-seat start", job != null)) return null
+        return RequestedStart(seat = seatIndex, matchId = matchId, start = CompletableFuture.completedFuture(job))
     }
 
     /**
@@ -497,13 +506,10 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * - 等新場開局與之後的檢查由 [ensureGameRunning] 進行。
      *
      * @param tableId 牌桌 ID。
-     * @return 要求的起家座位。要求失敗時記錄失敗並回傳 null。
+     * @param room [ensureGameRunning] 讀到的房間。
+     * @return 要求。要求失敗時記錄失敗並回傳 null。
      */
-    private suspend fun restartWithFixedSeat(tableId: Uuid): Int? {
-        val members = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.playerIds
-        if (!context.check("The showcase table is a room with members", members != null)) return null
-        return startWithFixedSeat(checkNotNull(site), tableId, checkNotNull(members))
-    }
+    private suspend fun restartWithFixedSeat(tableId: Uuid, room: Room): RequestedStart? = startWithFixedSeat(checkNotNull(site), tableId, room.playerIds, expectedRoom = room)
 
     /**
      * 把以玩家為準的道具位置換成世界座標的位移。
@@ -555,7 +561,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * @return 載入成功而且演出播完時為 true。
      */
     private suspend fun loadScenario(name: String): Boolean {
-        if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { restartWithFixedSeat(it) })) return false
+        if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
         val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = context.waitUntil(LOAD_TIMEOUT) { feedback.answered }

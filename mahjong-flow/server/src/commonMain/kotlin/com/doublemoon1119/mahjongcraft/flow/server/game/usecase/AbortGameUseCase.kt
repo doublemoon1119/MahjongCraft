@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
@@ -221,16 +222,7 @@ class AbortGameUseCase(
                 if (current == null || notAdopted != null) {
                     return@updateVersioned AuthoritativeStateUpdate(state, AbortAdoption.NotAdopted(notAdopted ?: AbortNotAdoptedReason.REMOVED))
                 }
-                val restored = GameRoomRestoration.roomFor(current)
-                val removedMatchClear = RemovedMatchClear(presentation, gameId, current.matchId).also { clear = it }
-                AuthoritativeStateUpdate(
-                    state = state.copy(games = state.games - gameId, rooms = state.rooms + (gameId to restored)),
-                    result = AbortAdoption.Adopted(game = current, room = restored, origin = store.originInTransaction()),
-                    historyDraftsByVenueId = mapOf(
-                        pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
-                    ),
-                    afterReleased = removedMatchClear.afterReleased(),
-                )
+                adoptionUpdate<AbortAdoption>(state = state, current = current, reasonId = reasonId, onClear = { clear = it }, result = { it })
             }
         }
         when (adoption) {
@@ -252,6 +244,80 @@ class AbortGameUseCase(
                 return true
             }
         }
+    }
+
+    /**
+     * 中止場地上的 [matchId] 這一場，不論目前是哪一局，在場地的寫入交易內對照目前的對局判定。給開發工具使用。
+     *
+     * - 場地的對局是這一場而且還沒結束時中止，收尾同 [abort]。
+     * - 這一場已經結束、正在等回到房間時不中止，回傳 [MatchAbortResult.MATCH_OVER]。
+     * - 場地沒有對局或是別的場次時不中止，回傳 [MatchAbortResult.NOT_AT_VENUE]。
+     * - 沒有中止時不回報診斷，由呼叫端依結果處理。
+     * - 不能在推進鏈內呼叫：推進鏈內的中止必須核對鏈讀到的依據，見 [abortIfCurrent]。
+     *
+     * @param venueId 場地識別碼。
+     * @param matchId 要中止的那一場。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 僅提供給管理診斷的說明。
+     * @return 判定的結果。
+     * @throws IllegalStateException 在推進鏈內呼叫時。
+     */
+    suspend fun abortMatch(venueId: Uuid, matchId: Uuid, reasonId: String, diagnostic: String): MatchAbortResult = deferringCommitFailures {
+        check(progressionChainFor(venueId) == null) { "abortMatch must not run inside a progression chain" }
+        var clear: RemovedMatchClear? = null
+        val decision = store.writeVenue(venueId) { proof ->
+            store.updateVersioned(held = proof) { state, _ ->
+                val current = state.games[venueId]
+                when {
+                    current == null || current.matchId != matchId -> AuthoritativeStateUpdate<MatchAbortDecision>(state, MatchAbortDecision.Kept(MatchAbortResult.NOT_AT_VENUE))
+                    current.isMatchOver -> AuthoritativeStateUpdate(state, MatchAbortDecision.Kept(MatchAbortResult.MATCH_OVER))
+                    else -> adoptionUpdate<MatchAbortDecision>(
+                        state = state,
+                        current = current,
+                        reasonId = reasonId,
+                        onClear = { clear = it },
+                        result = { MatchAbortDecision.Aborted(it) },
+                    )
+                }
+            }
+        }
+        when (decision) {
+            is MatchAbortDecision.Kept -> decision.result
+            is MatchAbortDecision.Aborted -> {
+                cleanUpAdopted(adoption = decision.adoption, clear = checkNotNull(clear), reasonId = reasonId, diagnostic = { diagnostic })
+                MatchAbortResult.ABORTED
+            }
+        }
+    }
+
+    /**
+     * 採用中止的交易內容：移除對局、還原房間、記下中止的牌譜事件，交出場地前執行清桌。
+     *
+     * @param state 交易內的權威狀態。
+     * @param current 要移除的對局。
+     * @param reasonId 終止原因識別碼。
+     * @param onClear 收到清桌，供提交後在原步驟位置重放。
+     * @param result 由提交的中止產生交易結果。
+     * @return 交易的更新。
+     */
+    private fun <T> adoptionUpdate(
+        state: AuthoritativeStateSnapshot,
+        current: Game,
+        reasonId: String,
+        onClear: (RemovedMatchClear) -> Unit,
+        result: (AbortAdoption.Adopted) -> T,
+    ): AuthoritativeStateUpdate<T> {
+        val gameId = current.id
+        val restored = GameRoomRestoration.roomFor(current)
+        val removedMatchClear = RemovedMatchClear(presentation, gameId, current.matchId).also(onClear)
+        return AuthoritativeStateUpdate(
+            state = state.copy(games = state.games - gameId, rooms = state.rooms + (gameId to restored)),
+            result = result(AbortAdoption.Adopted(game = current, room = restored, origin = store.originInTransaction())),
+            historyDraftsByVenueId = mapOf(
+                pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
+            ),
+            afterReleased = removedMatchClear.afterReleased(),
+        )
     }
 
     /**
@@ -363,6 +429,23 @@ class AbortGameUseCase(
          * @property reason 沒有被採用的原因。
          */
         data class NotAdopted(val reason: AbortNotAdoptedReason) : AbortAdoption
+    }
+
+    /** [abortMatch] 交易的結果。 */
+    private sealed interface MatchAbortDecision {
+        /**
+         * 已提交中止。
+         *
+         * @property adoption 提交的中止。
+         */
+        data class Aborted(val adoption: AbortAdoption.Adopted) : MatchAbortDecision
+
+        /**
+         * 沒有中止。
+         *
+         * @property result 沒有中止的原因。
+         */
+        data class Kept(val result: MatchAbortResult) : MatchAbortDecision
     }
 }
 
