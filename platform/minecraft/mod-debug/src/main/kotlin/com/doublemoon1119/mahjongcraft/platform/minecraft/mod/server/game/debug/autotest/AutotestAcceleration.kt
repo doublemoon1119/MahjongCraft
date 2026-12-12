@@ -73,6 +73,10 @@ internal class AutotestAcceleration(
         RESTORE_FAILED,
     }
 
+    /** 是否已開始、還沒停止，而且還在加速：沒有記下結果、沒有用完上限、沒有設定失敗。 */
+    val isAccelerating: Boolean
+        get() = running && accelerating
+
     /** 是否用完安全上限或設定失敗而提早結束加速。 */
     val endedEarly: Boolean
         get() = tickBudgetExhausted || applyFailed

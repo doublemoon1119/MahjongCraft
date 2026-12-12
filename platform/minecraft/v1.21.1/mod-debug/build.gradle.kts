@@ -40,6 +40,8 @@ dependencies {
     implementation(project(":minecraft_common-debug"))
     // 自動測試的 mixin 只對註解編譯；各載入器在執行時提供 Mixin。
     compileOnly(mc1211.mixin)
+    // 伺服器主迴圈的 mixin 使用 MixinExtras；各載入器在執行時提供。
+    compileOnly(mc1211.mixinextras.common)
     // 本體附帶的專案模組與函式庫，與載入器模組相同的共用清單。
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)

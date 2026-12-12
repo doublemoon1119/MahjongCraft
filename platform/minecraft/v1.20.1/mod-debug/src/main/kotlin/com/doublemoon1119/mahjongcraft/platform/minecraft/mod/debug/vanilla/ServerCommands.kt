@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ServerLoopSampleListener
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Path
@@ -62,3 +63,16 @@ fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean {
  */
 @Suppress("UnusedParameter") // 與其他版本相同的簽名。
 fun serverFrozen(server: MinecraftServer): Boolean? = null
+
+/**
+ * 設定接收伺服器主迴圈每一輪開頭通知的對象，取代之前的對象。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @param listener 接收通知的對象；null 時不再通知。
+ * @return 有設定時為 `true`；伺服器沒有掛上除錯模組的主迴圈 mixin 時為 `false`。
+ */
+fun setServerLoopSampleListener(server: MinecraftServer, listener: ServerLoopSampleListener?): Boolean {
+    val access = server as? DebugServerLoopSampleAccess ?: return false
+    access.`mahjongcraft$setLoopSampleListener`(listener)
+    return true
+}

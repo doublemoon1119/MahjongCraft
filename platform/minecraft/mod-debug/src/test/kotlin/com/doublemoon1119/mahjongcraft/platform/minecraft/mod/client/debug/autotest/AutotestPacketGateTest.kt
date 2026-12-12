@@ -211,6 +211,7 @@ class AutotestPacketGateTest {
          * @param server 玩家所在的伺服器。
          * @return 玩家。
          */
+        @Suppress("DEPRECATION") // 測試以 JDK 內部工具寫入略過建構子的物件，沒有其他方式。
         fun player(id: UUID, server: MinecraftServer): ServerPlayer {
             val player = unsafe.allocateInstance(ServerPlayer::class.java) as ServerPlayer
             unsafe.putObject(player, unsafe.objectFieldOffset(Entity::class.java.getDeclaredField("uuid")), id)
