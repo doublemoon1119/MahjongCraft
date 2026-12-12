@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
@@ -13,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchro
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -22,16 +25,18 @@ import kotlin.uuid.Uuid
  *
  * 每張桌的處理：
  *
- * - 經由 [GameAdvanceRotation] 分散到一秒內的各個 tick，每張桌每秒一次，在它自己的工作中進行（見 [DecisionTickProcessor]）。
+ * - 經由 [GameAdvanceRotation] 分散到一秒遊戲時間內的各個 tick，每張桌每秒一次，在它自己的工作中進行
+ *   （見 [DecisionTickProcessor]）。世界停住時不處理。
  *   一張桌卡住（例如等待場地寫入）時，其他桌照常處理。
  * - 每張桌的工作依序：
  *   1. 依呈現與真人在線狀態暫停或恢復計時，之後同步決策提示與倒數。
+ *   之後的步驟在准許遊戲推進時才寫入（見 [GameplayAdmission.guarding]）；途中不准許時這一輪到此為止，下一次輪到時再處理。
  *   2. 所有真人離線太久時中止對局；超過時限時這一輪到此為止，不認領逾時。
  *   3. 認領這張桌已逾時的決策並請求推進，再同步決策提示。
  *   4. 沒有逾時、呈現閒置而且沒有在推進時，請求推進一次。推進本身由 [AutomatedAdvanceManager] 在各局自己的協程中進行，
  *      這裡只請求、不等待。
  *
- * 每秒一次的全域處理在它自己的工作中進行：丟掉對局已不存在的場地的計時紀錄，再以伺服器時間校正所有倒數。
+ * 每秒（伺服器 tick）一次的全域處理在它自己的工作中進行：丟掉對局已不存在的場地的計時紀錄，再以伺服器時間校正所有倒數。
  *
  * 每張桌的工作與全域處理中可以隔離的失敗記錄後等下一輪重試；取消照常往外傳。
  *
@@ -46,6 +51,7 @@ import kotlin.uuid.Uuid
  * @property advanceManager 請求推進各對局的自動操作，並查詢對局是否已在推進。
  * @property synchronizer 同步決策提示，並每秒以伺服器時間校正一次所有真人決策者的倒數。
  * @property busyGate 判斷對局是否仍在播放呈現。播放中的對局這一輪不請求推進。
+ * @property gameplayAdmission 是否准許遊戲推進。
  */
 class DecisionTimerScheduler(
     appScope: AppCoroutineScope,
@@ -59,6 +65,7 @@ class DecisionTimerScheduler(
     private val advanceManager: AutomatedAdvanceManager,
     private val synchronizer: ObserverVenueSynchronizer,
     private val busyGate: GamePresentationBusyGate,
+    private val gameplayAdmission: GameplayAdmission,
 ) {
     /** 決策逾時處理錯誤的專用 logger。 */
     private val logger = mahjongCraftLogger(DecisionTimerScheduler::class)
@@ -78,16 +85,21 @@ class DecisionTimerScheduler(
     )
 
     /**
-     * 登記每 tick 的處理。
+     * 登記每 tick 的處理：各桌跟著世界模擬的 tick，全域處理跟著伺服器 tick。
      *
      * @param events 登記事件用的伺服器事件來源。
+     * @param simulationTicks 世界模擬的 tick。
      */
-    fun registerEvents(events: ServerEvents) {
-        events.onServerTickEnd { tick() }
+    fun registerEvents(events: ServerEvents, simulationTicks: WorldSimulationTicks) {
+        simulationTicks.onSimulationTick { processor.tickTables() }
+        events.onServerTickEnd { processor.tickGlobal() }
     }
 
-    /** 執行一個 server tick 的處理，見 [DecisionTickProcessor.tick]。只在伺服器執行緒上呼叫。 */
-    internal fun tick() = processor.tick()
+    /** 執行一個世界有模擬的伺服器 tick 的處理，見 [DecisionTickProcessor]。只在伺服器執行緒上呼叫。 */
+    internal fun tick() {
+        processor.tickTables()
+        processor.tickGlobal()
+    }
 
     /**
      * 一張桌一輪的處理，步驟見類別說明。
@@ -96,6 +108,15 @@ class DecisionTimerScheduler(
      */
     private suspend fun processTable(gameId: Uuid) {
         availabilityService.reconcile(gameId)
+        gameplayAdmission.guarding { processGameplay(gameId) }
+    }
+
+    /**
+     * 一張桌一輪處理中推進對局的部分：因離線中止、認領逾時與請求推進，步驟見類別說明。
+     *
+     * @param gameId 對局。
+     */
+    private suspend fun processGameplay(gameId: Uuid) {
         if (offlinePauseExpiryService.abortExpired(gameId)) return
         if (timeoutService.processExpiredDecisions(gameId)) {
             synchronizer.synchronize(gameId, correctDecision = false)
@@ -103,7 +124,8 @@ class DecisionTimerScheduler(
         }
         // 每一輪都巡一次，不是只處理剛好逾時的對局：玩家一旦被標記成強制自動操作，或整桌都是 AI，就不會再產生任何逾時事件，
         // 這種桌子只能靠巡邏推進。桌子本來就沒事要做時，推進很快就會結束。
-        if (!busyGate.isBusy(gameId) && !advanceManager.isAdvancing(gameId)) advanceManager.request(gameId)
+        // 不准許遊戲推進時不建立推進工作，等再次准許後的巡邏。
+        if (gameplayAdmission.isOpen() && !busyGate.isBusy(gameId) && !advanceManager.isAdvancing(gameId)) advanceManager.request(gameId)
     }
 
     /**

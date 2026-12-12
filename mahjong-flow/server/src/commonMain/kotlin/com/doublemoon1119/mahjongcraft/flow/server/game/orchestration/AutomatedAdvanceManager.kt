@@ -253,7 +253,8 @@ class AutomatedAdvanceManager(
          * 以 [coordinator] 推進的管理器：每一輪以 [GameFlowCoordinator.advanceRound] 先補完待完成的流程，有補做就結束這一輪。否則驅動自動操作。
          *
          * - 只有自動操作結束、推進鏈完好且結束時讀到的仍是鏈尾時（[AutomatedRoundOutcome.Completed]）才執行 [followUp]，它改變了遊戲時再推進一輪。
-         *   [followUp] 在推進鏈結束後自行讀取場地，那次讀取之前的其他寫入由它自己判斷。
+         *   [followUp] 在推進鏈結束後自行讀取場地，那次讀取之前的其他寫入由它自己判斷。它同樣在遊戲推進的守門下執行，
+         *   被擋下時等到再次准許後重新執行，見 [GameFlowCoordinator.whileAdmitted]。
          * - 這一輪過期或被取代時不執行 [followUp]，也不自行再推進；推進期間收到的請求或下一次定期檢查以新的推進鏈重新推進。
          *
          * @param scope 啟動推進協程的作用域。
@@ -274,7 +275,7 @@ class AutomatedAdvanceManager(
             dispatcher = dispatcher,
             advanceOnce = { gameId ->
                 when (val round = coordinator.advanceRound(gameId)) {
-                    is AutomatedRoundOutcome.Completed -> followUp.afterAdvance(gameId, round.matchId)
+                    is AutomatedRoundOutcome.Completed -> coordinator.whileAdmitted { followUp.afterAdvance(gameId, round.matchId) }
                     AutomatedRoundOutcome.Idle, AutomatedRoundOutcome.Resumed, AutomatedRoundOutcome.Superseded -> false
                 }
             },

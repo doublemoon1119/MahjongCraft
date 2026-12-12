@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -165,6 +166,8 @@ class StartGameUseCase(
         val outcome = try {
             authoritativeStateStore.writeVenueFor(roomId, immediate = requireImmediateCommit) { proof ->
                 authoritativeStateStore.update(waitForLock = !requireImmediateCommit, held = proof) { state ->
+                    // 在遊戲推進的守門下開局時，同樣要在准許遊戲推進時寫入。
+                    checkGameplayAdmission()
                     val room = state.rooms[roomId]
                     when {
                         room == null -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomNotFound(roomId)))

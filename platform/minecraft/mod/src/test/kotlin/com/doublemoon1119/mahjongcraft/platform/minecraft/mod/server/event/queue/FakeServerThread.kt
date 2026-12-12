@@ -19,6 +19,9 @@ internal class FakeServerThread : PresentationServerThread {
 
     override val isCurrentThread: Boolean get() = Thread.currentThread() === owner
 
+    /** 已貼出、尚未執行的回呼數。 */
+    val postedCount: Int get() = posted.size
+
     override fun post(task: Runnable) {
         postFailure?.let { throw it }
         posted += task

@@ -62,7 +62,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ServerLoopTickScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -123,7 +125,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property tableSpaceObstruction 牌桌空間的阻擋檢查。
  * @property lobbyInfoLifecycle 大廳資訊。
  * @property decisionTimerScheduler 決策計時器的排程。
- * @property tickClock 以 tick 計算的時鐘。
+ * @property simulationTicks 世界模擬的 tick。
+ * @property tickClock 對局的遊戲時間。
+ * @property serverLoopTicks 伺服器維護工作的延遲排程。
  * @property tickWaiter 等待 tick 的工具。
  * @property winCelebrationEffects 和牌慶祝效果。
  * @property historyQueries 牌譜查詢。
@@ -191,7 +195,9 @@ class WorldEntryServices internal constructor(
     val tableSpaceObstruction: TableSpaceObstructionService,
     val lobbyInfoLifecycle: MahjongLobbyInfoLifecycleService,
     val decisionTimerScheduler: DecisionTimerScheduler,
+    val simulationTicks: WorldSimulationTicks,
     val tickClock: TickMonotonicClock,
+    val serverLoopTicks: ServerLoopTickScheduler,
     val tickWaiter: WorldTickWaiter,
     val winCelebrationEffects: WinCelebrationEffectScheduler,
     val historyQueries: HistoryQueryService,

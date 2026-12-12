@@ -231,8 +231,11 @@ class WorldRuntimeLifecycle(
         services.tablePropRefresh.registerEvents(worldEvents)
         services.tableSpaceObstruction.registerEvents(worldEvents)
         services.lobbyInfoLifecycle.registerEvents(worldEvents)
-        services.decisionTimerScheduler.registerEvents(worldEvents)
-        services.tickClock.registerEvents(worldEvents)
+        services.simulationTicks.registerEvents(worldEvents)
+        services.tickClock.registerEvents(services.simulationTicks)
+        // 各桌的決策處理在遊戲時間前進之後執行。
+        services.decisionTimerScheduler.registerEvents(events = worldEvents, simulationTicks = services.simulationTicks)
+        services.serverLoopTicks.registerEvents(worldEvents)
         services.tickWaiter.registerEvents(worldEvents)
         worldEvents.onServerTickEnd { server -> services.presentationQueue.onTickEnd(server) }
         services.winCelebrationEffects.registerEvents(worldEvents)

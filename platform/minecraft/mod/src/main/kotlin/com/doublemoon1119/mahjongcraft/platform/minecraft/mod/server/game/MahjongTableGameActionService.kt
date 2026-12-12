@@ -15,8 +15,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedA
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CommandAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
@@ -74,6 +76,7 @@ import kotlin.uuid.toKotlinUuid
  * @property dataStatus 麻將資料無法讀取時拒絕操作並提示玩家。
  * @property visibilityPolicy 依本人的讀取權裁切手牌與副露牌面。
  * @property replyGate 建立請求的回覆對象；提交結果只送回原提交的連線。
+ * @property gameplayAdmission 是否准許遊戲推進。不准許時（例如世界暫停）拒絕操作，提示稍後再試。
  */
 class MahjongTableGameActionService(
     private val scope: AppCoroutineScope,
@@ -94,6 +97,7 @@ class MahjongTableGameActionService(
     private val dataStatus: MahjongDataStatus,
     private val visibilityPolicy: GameVisibilityPolicy,
     private val replyGate: WorldReplyGate,
+    private val gameplayAdmission: GameplayAdmission,
 ) {
     /** 對局命令與自動銜接失敗時的專用 logger。 */
     private val logger = mahjongCraftLogger(MahjongTableGameActionService::class)
@@ -446,7 +450,9 @@ class MahjongTableGameActionService(
     /**
      * 分派動作並驅動後續流程。實體捨牌本身已提供明確回饋，因此不再額外傳送成功聊天訊息。
      *
-     * - 動畫進行中時拒絕；帶 [expectedDecision] 而決策已改變、或帶 [expectedMatchId] 而場地已不是那一場時回覆過期。
+     * - 動畫進行中或世界暫停時拒絕；帶 [expectedDecision] 而決策已改變、或帶 [expectedMatchId] 而場地已不是那一場時回覆過期。
+     * - 分派在遊戲推進的守門下執行（見 [GameplayAdmission.guarding]）：命令還沒被接受就遇到世界暫停時拒絕，什麼都沒有改變；
+     *   命令已被接受、之後的銜接遇到暫停時回覆已接受，請求一次推進，推進等到再次准許。
      * - 取得命令結果之後的回饋與推進見 [completeCommandSubmission]；它們的可以隔離的失敗不改變依命令結果回覆的提交結果。
      * - 分派本身發生可以隔離的失敗、沒有取得命令結果時，依 [adoption] 回覆；對局已接受命令時請求一次推進。
      *
@@ -466,19 +472,20 @@ class MahjongTableGameActionService(
         expectedDecision: PlayerDecisionIdentity? = null,
         expectedMatchId: Uuid? = null,
     ): PlayerDecisionSubmissionResultKindDto {
-        if (busyTracker.isBusy(gameId)) {
-            // 決策或場次已改變時以過期為準。
-            val current = if (expectedDecision != null || expectedMatchId != null) gameRepository.getGame(gameId) else null
-            val decisionChanged = expectedDecision != null && current?.playerDecisionIdentity(playerId, actionContextResolver) != expectedDecision
-            if (decisionChanged || (expectedMatchId != null && current?.matchId != expectedMatchId)) {
-                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
-                return PlayerDecisionSubmissionResultKindDto.STALE
-            }
-            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableAnimationBusy)
-            return PlayerDecisionSubmissionResultKindDto.REJECTED
+        val paused = !gameplayAdmission.isOpen()
+        if (paused || busyTracker.isBusy(gameId)) {
+            return rejectWhileWaiting(
+                gameId = gameId,
+                playerId = playerId,
+                expectedDecision = expectedDecision,
+                expectedMatchId = expectedMatchId,
+                feedback = if (paused) MinecraftPlayerFeedback.WorldPaused else MinecraftPlayerFeedback.TableAnimationBusy,
+            )
         }
         val result = try {
-            gameFlowCoordinator.dispatch(gameId, playerId, command, adoption = adoption, expectedDecision = expectedDecision, expectedMatchId = expectedMatchId)
+            gameplayAdmission.guarding {
+                gameFlowCoordinator.dispatch(gameId, playerId, command, adoption = adoption, expectedDecision = expectedDecision, expectedMatchId = expectedMatchId)
+            } ?: return heldDispatchResult(gameId, playerId, adoption, expectedDecision, expectedMatchId)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (throwable: Throwable) {
@@ -499,6 +506,64 @@ class MahjongTableGameActionService(
             },
             // 推進的最後會補做真人自動摸牌。
             requestAdvance = { advanceManager.request(gameId) },
+        )
+    }
+
+    /**
+     * 暫時不能操作（世界暫停或動畫進行中）時的回覆。決策或場次已改變時以過期為準，否則以 [feedback] 提示稍後再試。
+     *
+     * @param gameId 對局識別碼。
+     * @param playerId 發出命令的玩家識別碼。
+     * @param expectedDecision 玩家送出時看到的決策。null 時不檢查。
+     * @param expectedMatchId 送出依據的那一場。null 時不檢查。
+     * @param feedback 暫時不能操作的原因。
+     * @return 可回覆給 client 的提交結果種類。
+     */
+    private suspend fun rejectWhileWaiting(
+        gameId: Uuid,
+        playerId: Uuid,
+        expectedDecision: PlayerDecisionIdentity?,
+        expectedMatchId: Uuid?,
+        feedback: MinecraftPlayerFeedback,
+    ): PlayerDecisionSubmissionResultKindDto {
+        val current = if (expectedDecision != null || expectedMatchId != null) gameRepository.getGame(gameId) else null
+        val decisionChanged = expectedDecision != null && current?.playerDecisionIdentity(playerId, actionContextResolver) != expectedDecision
+        if (decisionChanged || (expectedMatchId != null && current?.matchId != expectedMatchId)) {
+            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
+            return PlayerDecisionSubmissionResultKindDto.STALE
+        }
+        feedbackPublisher.publish(playerId, feedback)
+        return PlayerDecisionSubmissionResultKindDto.REJECTED
+    }
+
+    /**
+     * 分派途中遇到世界暫停時的回覆。命令已被接受時回覆已接受並請求一次推進；否則同 [rejectWhileWaiting]，決策或場次已改變時
+     * 回覆過期，不然提示稍後再試。
+     *
+     * @param gameId 對局識別碼。
+     * @param playerId 發出命令的玩家識別碼。
+     * @param adoption 這次命令的採用紀錄。
+     * @param expectedDecision 玩家送出時看到的決策。null 時不檢查。
+     * @param expectedMatchId 送出依據的那一場。null 時不檢查。
+     * @return 可回覆給 client 的提交結果種類。
+     */
+    private suspend fun heldDispatchResult(
+        gameId: Uuid,
+        playerId: Uuid,
+        adoption: CommandAdoption,
+        expectedDecision: PlayerDecisionIdentity?,
+        expectedMatchId: Uuid?,
+    ): PlayerDecisionSubmissionResultKindDto {
+        if (adoption.accepted) {
+            advanceManager.request(gameId)
+            return PlayerDecisionSubmissionResultKindDto.ACCEPTED
+        }
+        return rejectWhileWaiting(
+            gameId = gameId,
+            playerId = playerId,
+            expectedDecision = expectedDecision,
+            expectedMatchId = expectedMatchId,
+            feedback = MinecraftPlayerFeedback.WorldPaused,
         )
     }
 

@@ -236,6 +236,9 @@ sealed interface MinecraftPlayerFeedback {
     /** 送出操作時看到的局面已被換掉，操作沒有生效，請重新操作。 */
     data object TableChanged : MinecraftPlayerFeedback
 
+    /** 世界暫停中（例如凍結），對局不推進，操作沒有生效，請稍候再試。 */
+    data object WorldPaused : MinecraftPlayerFeedback
+
     /**
      * 對局因無法安全繼續而提前終止。
      *

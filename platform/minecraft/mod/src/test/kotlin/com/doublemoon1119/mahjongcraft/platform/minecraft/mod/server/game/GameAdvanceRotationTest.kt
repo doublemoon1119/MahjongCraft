@@ -86,22 +86,6 @@ class GameAdvanceRotationTest {
         assertEquals(listOf(games[0], games[2]), rotation.takeDue())
     }
 
-    /** 全域處理每個週期到期一次。延後完成時維持到期，完成後重新計算。 */
-    @Test
-    fun `global work is due once per cycle`() {
-        val rotation = GameAdvanceRotation(CYCLE)
-
-        repeat(CYCLE - 1) { rotation.advanceTick() }
-        assertFalse(rotation.globalDue)
-        rotation.advanceTick()
-        assertTrue(rotation.globalDue)
-        rotation.advanceTick()
-        assertTrue(rotation.globalDue, "Global work stays due until it completes.")
-
-        rotation.completeGlobal()
-        assertFalse(rotation.globalDue)
-    }
-
     /** 前進一個 tick 並取出這個 tick 要推進的對局。 */
     private fun GameAdvanceRotation.tick(): List<Uuid> {
         advanceTick()

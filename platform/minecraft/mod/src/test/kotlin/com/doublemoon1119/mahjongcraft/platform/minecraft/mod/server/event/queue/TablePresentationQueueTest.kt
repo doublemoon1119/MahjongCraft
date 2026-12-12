@@ -281,6 +281,99 @@ class TablePresentationQueueTest {
         assertTrue("teardown" in fixture.state.events)
     }
 
+    /** 不准許開始時項目留在佇列，也不重新貼出喚醒；准許之後的 tick 結束依序開始。 */
+    @Test
+    fun `entries wait while starting is not admitted`() {
+        val fixture = Fixture()
+        val order = mutableListOf<String>()
+        fixture.admitted = false
+
+        listOf("wall", "dice").forEach { name -> fixture.submit(name) { order += name } }
+        assertEquals(1, fixture.server.postedCount)
+        fixture.server.runPosted()
+        assertEquals(0, fixture.server.postedCount)
+        fixture.queue.onTickEnd { true }
+        assertEquals(0, fixture.server.postedCount)
+
+        assertEquals(emptyList(), order)
+        assertFalse(fixture.queue.hasReadyStopWork())
+        fixture.admitted = true
+        assertTrue(fixture.queue.hasReadyStopWork())
+        fixture.queue.onTickEnd { true }
+        assertEquals(listOf("wall", "dice"), order)
+    }
+
+    /** 不准許開始新項目時，已開始項目的結算照常執行。 */
+    @Test
+    fun `settlements run while starting is not admitted`() {
+        val fixture = Fixture()
+        val release = CompletableDeferred<Unit>()
+        var settled = false
+        fixture.queue.submit("running") {
+            PresentationAdmission(
+                body = { release.await() },
+                settlement = listOf(PresentationSettlementAction("settle", worldAffine = true) { settled = true }),
+            )
+        }
+        fixture.server.runPosted()
+        assertFalse(settled)
+        fixture.admitted = false
+
+        release.complete(Unit)
+        fixture.queue.onTickEnd { true }
+
+        assertTrue(settled)
+    }
+
+    /** 致命退休的期限依期限排程前進；演出的遊戲時間不動、也不准許開始新項目時同樣到期。 */
+    @Test
+    fun `the fatal deadline follows the watchdog scheduler`() {
+        val fixture = Fixture(separateWatchdog = true)
+        val never = CompletableDeferred<Unit>()
+        var settled = false
+        fixture.queue.submit("stuck") {
+            PresentationAdmission(
+                body = { withContext(NonCancellable) { never.await() } },
+                settlement = listOf(PresentationSettlementAction("settle", worldAffine = true) { settled = true }),
+            )
+        }
+        fixture.submit("fatal") { throw OutOfMemoryError("simulated") }
+        fixture.server.runPosted()
+        fixture.admitted = false
+        fixture.queue.onTickEnd { true }
+
+        fixture.clock.advance(TablePresentationQueue.FATAL_SETTLE_TIMEOUT)
+        assertFalse(settled)
+        fixture.watchdog.advance(TablePresentationQueue.FATAL_SETTLE_TIMEOUT)
+
+        assertTrue(settled)
+    }
+
+    /** 停機的閒置等待不等不准許開始的排隊項目；關閉時它們不執行本體，直接結算。 */
+    @Test
+    fun `stop does not wait for entries that may not start`() {
+        val fixture = Fixture()
+        var ran = false
+        var settled = false
+        fixture.admitted = false
+        fixture.queue.submit("held") {
+            PresentationAdmission(
+                body = { ran = true },
+                settlement = listOf(PresentationSettlementAction("settle", worldAffine = true) { settled = true }),
+            )
+        }
+        fixture.server.runPosted()
+
+        val idle = CoroutineScope(Dispatchers.Unconfined).launch { fixture.queue.awaitIdle() }
+        assertTrue(idle.isCompleted)
+        fixture.queue.close()
+        fixture.server.runPosted()
+        fixture.queue.onTickEnd { true }
+
+        assertFalse(ran)
+        assertTrue(settled)
+    }
+
     /** 正常處置在伺服器執行緒結算排隊中的項目並清除呈現狀態，之後效果區段不再執行。 */
     @Test
     fun `disposal settles pending entries, clears the session and stops effects`() {
@@ -1335,8 +1428,9 @@ class TablePresentationQueueTest {
      * 一份佇列與它的測試替身。處置者等待效果鎖時，只有測試呼叫 [ControlledLockWait.expire] 才會到期。
      *
      * @param start 是否開始 session。
+     * @param separateWatchdog 致命退休期限是否使用與 tick 時鐘分開的排程。
      */
-    private class Fixture(start: Boolean = true) {
+    private class Fixture(start: Boolean = true, separateWatchdog: Boolean = false) {
         /** 計算處置等待剩餘時間的時間來源，只在測試推進時前進。 */
         val time = ManualTimeSource()
 
@@ -1349,6 +1443,12 @@ class TablePresentationQueueTest {
         /** tick 時鐘。 */
         val clock = FakeTickScheduler()
 
+        /** 致命退休期限的排程；沒有分開時就是 [clock]。 */
+        val watchdog = if (separateWatchdog) FakeTickScheduler() else clock
+
+        /** 是否准許開始新的項目，例如世界沒有凍結。 */
+        var admitted = true
+
         /** session 呈現狀態。 */
         val state = RecordingSessionState()
 
@@ -1358,6 +1458,8 @@ class TablePresentationQueueTest {
             sessionState = state,
             timeSource = time,
             effectLockWait = lockWait,
+            watchdogScheduler = watchdog,
+            startAdmitted = { admitted },
         ).also { if (start) it.startSession(server) }
 
         /**

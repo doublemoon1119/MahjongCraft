@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
@@ -152,13 +153,14 @@ class DecisionTimerSchedulerTest {
                 dispatchers = dispatchers(dispatcher),
                 failurePolicy = ExtensionFailurePolicy.Default,
                 availabilityService = availability,
-                timeoutService = GameDecisionTimeoutService(timerManager, advanceManager, busyGate),
+                timeoutService = GameDecisionTimeoutService(timerManager, advanceManager, busyGate, gameplayAdmission = GameplayAdmission.ALWAYS),
                 timerManager = timerManager,
                 offlinePauseExpiryService = OfflinePauseExpiryService(repository, MatchAbsenceSettings.DISABLED) { _, _, _ -> error("No match is aborted") },
                 store = store,
                 advanceManager = advanceManager,
                 synchronizer = synchronizer,
                 busyGate = busyGate,
+                gameplayAdmission = GameplayAdmission.ALWAYS,
             )
             appScope.startSession()
         }

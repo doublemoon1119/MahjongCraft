@@ -238,6 +238,7 @@ class GameFlowCoordinatorTest {
      * @param aiSnapshotFailure AI 擷取的可見性投影丟出的失敗。為 null 時照常投影。
      * @param winCelebrationCueResolverRegistry 自摸、榮和與搶槓解析額外展示理由的註冊中心。
      * @param onCommandResultNotAdopted 記下未採用的命令結果後執行的動作，可模擬回報器失敗。
+     * @param gameplayAdmission 是否准許遊戲推進。
      * @property gameRepo 保存測試對局與已提交事實的資料倉庫。
      * @property moduleRegistry 內建規則註冊中心。
      * @property handSortPreferenceStore 玩家手牌排序偏好的記憶體儲存。
@@ -273,6 +274,7 @@ class GameFlowCoordinatorTest {
         aiSnapshotFailure: Throwable? = null,
         winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
         onCommandResultNotAdopted: (RecordingGameFailureDiagnosticsReporter.CommandResultNotAdopted) -> Unit = {},
+        gameplayAdmission: GameplayAdmission = GameplayAdmission.ALWAYS,
     ) {
         /**
          * 驗證各交易產生的事件中只有一次指定種類的結算。
@@ -462,6 +464,7 @@ class GameFlowCoordinatorTest {
         )
         val roundConclusionClaims = RoundConclusionClaims()
         val coordinator = GameFlowCoordinator(
+            gameplayAdmission = gameplayAdmission,
             claims = roundConclusionClaims,
             returnToRoomHold = ReturnToRoomHold.NONE,
             failurePolicy = failurePolicy,
@@ -784,6 +787,168 @@ class GameFlowCoordinatorTest {
             actual = updated.tableState.players.first { it.id == ai.id }.discardPile.entries.isEmpty(),
             message = "A single step must not execute the following AI decision.",
         )
+    }
+
+    /** 不准許遊戲推進時，自動推進的一輪等到准許才開始，之前不改變對局。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an automated round waits until gameplay is admitted`() = runTest {
+        val admission = ControlledGameplayAdmission(initiallyOpen = false)
+        val fixtures = Fixtures(gameplayAdmission = admission)
+        val forcedPlayerId = setUpForcedDiscard(fixtures)
+        val before = fixtures.gameRepo.getGame(gameId)
+
+        val round = backgroundScope.launch(StandardTestDispatcher(testScheduler)) { fixtures.coordinator.advanceRound(gameId) }
+        runCurrent()
+        assertEquals(before, fixtures.gameRepo.getGame(gameId))
+        assertTrue(round.isActive)
+
+        admission.open()
+        round.join()
+        assertTrue(forcedPlayerId !in fixtures.gameRepo.getGame(gameId)!!.forcedAutoPlayPlayerIds)
+    }
+
+    /** 一輪推進途中不准許時，被擋下的寫入沒有發生；再次准許後從頭推進這一輪。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a write held mid round does not happen and the round restarts once admitted`() = runTest {
+        val admission = ControlledGameplayAdmission(initiallyOpen = true)
+        val fixtures = Fixtures(gameplayAdmission = admission)
+        val forcedPlayerId = setUpForcedDiscard(fixtures)
+        val before = fixtures.gameRepo.getGame(gameId)
+        var writes = 0
+        fixtures.gameRepo.beforeWrite = { if (writes++ == 0) admission.close() }
+
+        val round = backgroundScope.launch(StandardTestDispatcher(testScheduler)) { fixtures.coordinator.advanceRound(gameId) }
+        runCurrent()
+        assertEquals(before, fixtures.gameRepo.getGame(gameId), "The held write did not happen")
+        assertTrue(round.isActive, "The round waits for admission")
+
+        admission.open()
+        round.join()
+        val updated = fixtures.gameRepo.getGame(gameId)!!
+        assertTrue(forcedPlayerId !in updated.forcedAutoPlayPlayerIds)
+        assertEquals(1, updated.tableState.players.first { it.id == forcedPlayerId }.discardPile.entries.size, "The forced discard happens once")
+    }
+
+    /** AI 算出結果之後不准許時，提交等到再次准許；等待期間對局不變，之後提交一次。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an ai result waits for admission before its commit`() = runTest {
+        val strategy = GatedStrategy()
+        val admission = ControlledGameplayAdmission(initiallyOpen = true)
+        val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to strategy), gameplayAdmission = admission)
+        fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
+        val before = fixtures.gameRepo.getGame(gameId)
+
+        val step = async { fixtures.coordinator.advanceAutomatedPlayerStep(gameId) }
+        runCurrent()
+        assertTrue(strategy.entered.isCompleted)
+        admission.close()
+        strategy.release.complete(Unit)
+        runCurrent()
+        assertTrue(step.isActive, "The commit waits for admission")
+        assertEquals(before, fixtures.gameRepo.getGame(gameId))
+
+        admission.open()
+        assertTrue(step.await())
+        assertNotEquals(before, fixtures.gameRepo.getGame(gameId))
+        assertEquals(1, strategy.calls)
+    }
+
+    /** 一輪推進被擋下、場地在不准許期間換成另一場時，再次准許後不推進新的那一場。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a held round does not drive a replacement match`() = runTest {
+        val admission = ControlledGameplayAdmission(initiallyOpen = true)
+        val fixtures = Fixtures(gameplayAdmission = admission)
+        setUpForcedDiscard(fixtures)
+        var writes = 0
+        fixtures.gameRepo.beforeWrite = { if (writes++ == 0) admission.close() }
+
+        val round = backgroundScope.launch(StandardTestDispatcher(testScheduler)) { fixtures.coordinator.advanceRound(gameId) }
+        runCurrent()
+        assertTrue(round.isActive)
+        fixtures.gameRepo.beforeWrite = null
+        val replacement = fixtures.gameRepo.getGame(gameId)!!.copy(matchId = Uuid.random())
+        fixtures.gameRepo.setGame(replacement)
+
+        admission.open()
+        round.join()
+        assertEquals(replacement, fixtures.gameRepo.getGame(gameId), "The replacement match is left to its own advance")
+    }
+
+    /** 推進之後的流程檢查寫入時被擋下，寫入沒有發生；再次准許後從新的呼叫重新檢查，寫入一次。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `a follow up held at its write runs again once admitted`() = runTest {
+        val admission = ControlledGameplayAdmission(initiallyOpen = true)
+        val fixtures = Fixtures(gameplayAdmission = admission)
+        seedSingleAiDiscard(fixtures)
+        var followUps = 0
+        var closeAtWrite = true
+        val failures = mutableListOf<Exception>()
+        val manager = AutomatedAdvanceManager.forCoordinator(
+            scope = backgroundScope,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            coordinator = fixtures.coordinator,
+            followUp = { followedGameId, _ ->
+                followUps++
+                fixtures.gameRepo.beforeWrite = {
+                    if (closeAtWrite) admission.close()
+                    closeAtWrite = false
+                }
+                val table = fixtures.gameRepo.getTableState(followedGameId)!!
+                fixtures.gameRepo.setTableState(table.copy(comboCount = table.comboCount + 1), held = null)
+                fixtures.gameRepo.beforeWrite = null
+                false
+            },
+            failureReporter = { _, error -> failures += error },
+        )
+        val comboCount = fixtures.gameRepo.getTableState(gameId)!!.comboCount
+
+        manager.request(gameId)
+        runCurrent()
+        assertEquals(1, followUps)
+        assertEquals(comboCount, fixtures.gameRepo.getTableState(gameId)!!.comboCount, "The held write did not happen")
+        assertTrue(manager.isAdvancing(gameId))
+
+        admission.open()
+        runCurrent()
+        assertEquals(2, followUps)
+        assertEquals(comboCount + 1, fixtures.gameRepo.getTableState(gameId)!!.comboCount)
+        assertEquals(emptyList(), failures)
+        assertFalse(manager.isAdvancing(gameId))
+    }
+
+    /**
+     * 擺好一局：被強制自動操作的真人玩家輪到出牌，下一位是 AI。
+     *
+     * @param fixtures 測試環境。
+     * @return 被強制自動操作的玩家。
+     */
+    private fun setUpForcedDiscard(fixtures: Fixtures): Uuid {
+        val forcedPlayerId = Uuid.random()
+        val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
+        val forcedPlayer = FakeMahjongPlayerFactory.create(id = forcedPlayerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
+        val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())
+        val table = FakeTableStateFactory.create(
+            id = gameId,
+            players = listOf(forcedPlayer, ai),
+            config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+            tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 9)) }),
+            currentPlayerIndex = 0,
+        )
+        fixtures.gameRepo.setGame(
+            game = Game(
+                tableState = table,
+                flowConfig = GameFlowConfig(),
+                forcedAutoPlayPlayerIds = setOf(forcedPlayerId),
+                aiPlayerStrategyKeys = mapOf(ai.id to RandomAiStrategy.KEY),
+                matchSeed = testMatchSeed(0),
+            ),
+        )
+        return forcedPlayerId
     }
 
     /** 驗證呈現忙碌時單步入口回傳無進展，且不會修改權威桌況。 */

@@ -218,6 +218,8 @@ class PlayerFeedbackPublisher(
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.UNSUPPORTED_GAME_ACTION), true)
             MinecraftPlayerFeedback.TableAnimationBusy ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_ANIMATION_BUSY), true)
+            MinecraftPlayerFeedback.WorldPaused ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.WORLD_PAUSED), true)
             MinecraftPlayerFeedback.TableChanged ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_CHANGED), true)
             is MinecraftPlayerFeedback.MatchAborted ->

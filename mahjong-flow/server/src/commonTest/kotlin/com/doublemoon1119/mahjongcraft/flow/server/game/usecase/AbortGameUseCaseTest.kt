@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ControlledGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
@@ -26,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
@@ -89,6 +91,34 @@ import kotlin.uuid.Uuid
 /** 驗證對局中止的原子移除、回房後的收尾、歷史事實與過期保護。 */
 class AbortGameUseCaseTest {
     /** 中止未完成對局後，保留房間資料、清除舊對局呈現，並只寫入一筆提前終止事實。 */
+    /** 離線暫停逾時的中止在不准許遊戲推進時被擋下，對局保留；之後准許的那一輪再判斷並中止。 */
+    @Test
+    fun `an offline expiry held by gameplay admission aborts on a later admitted pass`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openGame()
+        fixtures.store.updateVenue(game.id) { state ->
+            AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game.copy(offlinePauseElapsed = 10.minutes))), Unit)
+        }
+        val expiry = OfflinePauseExpiryService(
+            gameRepository = fixtures.gameRepo,
+            settings = object : MatchAbsenceSettings {
+                override val inactiveRoundLimit: Int = 0
+                override val offlinePauseLimit: Duration = 10.minutes
+            },
+            abortHandler = fixtures.useCase,
+        )
+        val admission = ControlledGameplayAdmission(initiallyOpen = false)
+
+        assertNull(admission.guarding { expiry.abortExpired(game.id) })
+        assertNotNull(fixtures.store.getGame(game.id))
+        assertNull(fixtures.store.getRoom(game.id))
+
+        admission.open()
+        assertEquals(true, admission.guarding { expiry.abortExpired(game.id) })
+        assertNull(fixtures.store.getGame(game.id))
+        assertNotNull(fixtures.store.getRoom(game.id))
+    }
+
     @Test
     fun `abort atomically restores room and records one aborted fact`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true)

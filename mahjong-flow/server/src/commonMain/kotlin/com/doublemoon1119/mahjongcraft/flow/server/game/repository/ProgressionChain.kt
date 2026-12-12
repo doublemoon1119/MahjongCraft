@@ -183,14 +183,16 @@ internal suspend fun <T> withProgressionChain(start: VersionedGame, matchId: Uui
 }
 
 /**
- * 以目前協程的場次範圍（[withExpectedMatch]）與推進鏈（[withProgressionChain]）檢查這一局。用於權威交易內、執行修改區塊之前，
- * 以及流程讀到作為依據的對局之後。
+ * 以目前協程的遊戲推進守門（[GameplayAdmissionGuard]）、場次範圍（[withExpectedMatch]）與推進鏈（[withProgressionChain]）檢查這一局。
+ * 用於權威交易內、執行修改區塊之前，以及流程讀到作為依據的對局之後。
  *
  * @param current 交易內或讀取時讀到的場地對局與版本。
+ * @throws GameplayHeldException 不准許遊戲推進。
  * @throws MatchReplacedException 場地已沒有預期的那一場。
  * @throws ProgressionChainBrokenException 推進鏈已不能接續。
  */
 internal suspend fun checkVenueScopes(current: VersionedGame) {
+    checkGameplayAdmission()
     val chain = progressionChainFor(current.venueId)
     try {
         expectedMatchScopeFor(current.venueId)?.checkBeforeWrite(current)

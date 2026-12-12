@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -120,6 +121,17 @@ class MahjongTableRoomServiceInteractTest {
         }
     }
 
+    /** 世界暫停時拒絕開局並提示稍後再試，房間不變。 */
+    @Test
+    fun `a start while the world is paused is refused`() = runTest {
+        val fixture = Fixture(this, VenueKind.ROOM, admitted = false)
+
+        fixture.start(expectedRoom = { it })
+
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.WorldPaused), fixture.feedback)
+        assertEquals(fixture.seatedRoom, fixture.currentRoom())
+    }
+
     /** 玩家所在桌子的階段。 */
     private enum class VenueKind {
         /** 進行中的對局。 */
@@ -134,8 +146,9 @@ class MahjongTableRoomServiceInteractTest {
      *
      * @property testScope 執行互動工作的測試範圍。
      * @property kind 桌子目前的階段。
+     * @param admitted 是否准許遊戲推進。
      */
-    private class Fixture(private val testScope: TestScope, private val kind: VenueKind) {
+    private class Fixture(private val testScope: TestScope, private val kind: VenueKind, admitted: Boolean = true) {
         /** 右鍵桌子的玩家。 */
         val playerId: Uuid = Uuid.random()
 
@@ -204,6 +217,11 @@ class MahjongTableRoomServiceInteractTest {
             allowParticipant = allocate(),
             actionContextResolver = allocate(),
             occupancyReplies = allocate(),
+            gameplayAdmission = object : GameplayAdmission {
+                override fun isOpen(): Boolean = admitted
+
+                override suspend fun awaitOpen() = check(admitted) { "The room service never waits for admission" }
+            },
         )
 
         /**
@@ -215,9 +233,17 @@ class MahjongTableRoomServiceInteractTest {
             seat()
             memberships.claim(playerId, tableId)
             val room = checkNotNull(store.snapshot().rooms[tableId])
+            seatedRoom = room
             service.start(player = WorldRuntimeTestSupport.player(playerId), expectedRoom = expectedRoom(room))
             testScope.advanceUntilIdle()
         }
+
+        /** [start] 寫入的房間。 */
+        var seatedRoom: Room? = null
+            private set
+
+        /** @return 桌子目前的房間。 */
+        suspend fun currentRoom(): Room? = store.snapshot().rooms[tableId]
 
         /** 寫入玩家已入座的權威狀態，讓玩家右鍵桌子並執行完排入的工作。 */
         suspend fun interact() {
