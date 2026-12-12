@@ -926,6 +926,7 @@
   "mahjongcraft.message.unsupported_game_action": "The current rules do not support that action",
   "mahjongcraft.message.wall_exhausted": "The wall has been exhausted",
   "mahjongcraft.message.world_not_ready": "Mahjong is not available right now.",
+  "mahjongcraft.message.world_paused": "The world is paused, please try again later",
   "mahjongcraft.player.unknown": "Unknown Player",
   "mahjongcraft.riichi.action.chi": "Chi",
   "mahjongcraft.riichi.action.chi.message": "Chi %s",

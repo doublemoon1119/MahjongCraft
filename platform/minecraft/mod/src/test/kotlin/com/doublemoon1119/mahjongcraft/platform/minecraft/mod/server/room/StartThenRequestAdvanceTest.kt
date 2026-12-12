@@ -44,6 +44,7 @@ class StartThenRequestAdvanceTest {
                 },
                 requestAdvance = { requested += it },
                 reportFailure = { error("A committed start must not be reported as a failure") },
+                reportHeld = { error("A committed start was not held") },
             )
         }
 
@@ -60,9 +61,25 @@ class StartThenRequestAdvanceTest {
             start = { Outcome.Error(RoomError.RoomNotFound(roomId)) },
             requestAdvance = { error("A failed start must not request an advance") },
             reportFailure = { reported += it },
+            reportHeld = { error("A failed start was not held") },
         )
 
         assertEquals(listOf<RoomError>(RoomError.RoomNotFound(roomId)), reported)
+    }
+
+    /** 開局因不准許遊戲推進而沒有提交時回覆開局者，不登記推進，也不當成失敗。 */
+    @Test
+    fun `a held start is reported without an advance request`() = runTest {
+        var held = 0
+
+        startThenRequestAdvance(
+            start = { null },
+            requestAdvance = { error("A held start must not request an advance") },
+            reportFailure = { error("A held start is not a failure") },
+            reportHeld = { held++ },
+        )
+
+        assertEquals(1, held)
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */

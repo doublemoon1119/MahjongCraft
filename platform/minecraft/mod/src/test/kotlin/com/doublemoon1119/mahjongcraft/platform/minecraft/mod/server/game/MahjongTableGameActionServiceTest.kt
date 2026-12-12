@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionRes
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionCommandMapper
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -77,6 +78,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -216,6 +218,87 @@ class MahjongTableGameActionServiceTest {
         assertEquals(listOf(gameId), fixture.advanced)
     }
 
+    /** 世界暫停時拒絕操作並提示稍後再試：對局不變，也不請求推進。 */
+    @Test
+    fun `an action while the world is paused is rejected`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val selection = fixture.riichiSelection(gameId)
+        val before = fixture.gameRepo.getGame(gameId)
+        fixture.admitted = false
+
+        val reply = fixture.submit(gameId, selection)
+
+        assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.REJECTED), reply)
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.WorldPaused), fixture.feedback)
+        assertEquals(before, fixture.gameRepo.getGame(gameId))
+        assertTrue(fixture.advanced.isEmpty())
+    }
+
+    /** 命令送進協調器之後、寫入之前世界暫停時，寫入沒有發生；同樣拒絕並提示稍後再試，不請求推進。 */
+    @Test
+    fun `an action held before its write is rejected`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val selection = fixture.riichiSelection(gameId)
+        val before = fixture.gameRepo.getGame(gameId)
+        fixture.onBusyCheck = { fixture.admitted = false }
+
+        val reply = fixture.submit(gameId, selection)
+
+        assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.REJECTED), reply)
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.WorldPaused), fixture.feedback)
+        assertEquals(before, fixture.gameRepo.getGame(gameId))
+        assertTrue(fixture.advanced.isEmpty())
+        assertTrue(fixture.tileSelectionEnded.isEmpty())
+    }
+
+    /** 命令被採用、發布呈現之後世界暫停時，仍回覆已接受並請求一次推進；推進等到再次准許。 */
+    @Test
+    fun `an action paused after adoption stays accepted`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val selection = fixture.riichiSelection(gameId)
+        val dealerId = fixture.dealerId(gameId)
+        fixture.presentationPublisher.onPresented = { _, _ -> fixture.admitted = false }
+
+        val reply = fixture.submit(gameId, selection)
+
+        assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.ACCEPTED), reply, "feedback: ${fixture.feedback}")
+        assertNull(fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id == dealerId }.hand.lastDrawn)
+        assertEquals(listOf(gameId), fixture.advanced)
+        assertFalse(fixture.admitted, "The pause happened after the command was adopted")
+    }
+
+    /** 命令送進協調器之後決策換掉、接著世界暫停而擋下寫入時，以過期為準回覆，對局停在換掉之後的樣子。 */
+    @Test
+    fun `a held action whose decision changed is stale`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val selection = fixture.riichiSelection(gameId)
+        var changed: Game? = null
+        fixture.onBusyCheck = {
+            if (changed == null) {
+                runBlocking {
+                    fixture.gameRepo.updateGame(gameId) { game ->
+                        val dealer = game!!.tableState.currentPlayer
+                        val redrawn = dealer.hand.copy(lastDrawn = FakeIdentifiedTileFactory.create(DRAWN_TILE))
+                        game.copy(tableState = game.tableState.copy(players = game.tableState.players.map { if (it.id == dealer.id) it.copy(hand = redrawn) else it })) to Unit
+                    }
+                    changed = fixture.gameRepo.getGame(gameId)
+                }
+                fixture.admitted = false
+            }
+        }
+
+        val reply = fixture.submit(gameId, selection)
+
+        assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.STALE), reply)
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.TableChanged), fixture.feedback)
+        assertEquals(changed, fixture.gameRepo.getGame(gameId))
+        assertTrue(fixture.advanced.isEmpty())
+    }
+
     /**
      * 規則選擇的三種提交都送到提示所屬的視窗，並附上提示所屬的決策：
      *
@@ -296,6 +379,9 @@ class MahjongTableGameActionServiceTest {
         /** 依發布順序記錄的玩家提示。 */
         val feedback = mutableListOf<MinecraftPlayerFeedback>()
 
+        /** 服務看到的遊戲推進准許。 */
+        var admitted = true
+
         /** 背景工作未處理的失敗。 */
         val failures = mutableListOf<Throwable>()
 
@@ -373,6 +459,11 @@ class MahjongTableGameActionServiceTest {
                 holder = WorldRuntimeHolder().also { it.publish(runtime) },
                 dispatchers = MainOnlyDispatchers(main),
             ),
+            gameplayAdmission = object : GameplayAdmission {
+                override fun isOpen(): Boolean = admitted
+
+                override suspend fun awaitOpen() = check(admitted) { "The service never waits for admission" }
+            },
         )
 
         /**

@@ -18,7 +18,10 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
@@ -105,6 +108,7 @@ import kotlin.uuid.toKotlinUuid
  * @property allowParticipant 房主解除排除的權威操作。
  * @property actionContextResolver 判斷對局目前是否正在等某位玩家做決定。
  * @property occupancyReplies 會開啟桌子畫面的占用回覆。
+ * @property gameplayAdmission 是否准許遊戲推進。不准許時（例如世界暫停）拒絕開局，提示稍後再試。
  */
 class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
@@ -140,6 +144,7 @@ class MahjongTableRoomService internal constructor(
     private val allowParticipant: AllowRoomParticipantUseCase,
     private val actionContextResolver: PlayerActionContextResolver,
     private val occupancyReplies: TableOccupancyReplies,
+    private val gameplayAdmission: GameplayAdmission,
 ) {
     /**
      * 將 RoomScreen 的強型別操作路由到既有權威 use case。封包中的玩家身分一律忽略。
@@ -457,6 +462,7 @@ class MahjongTableRoomService internal constructor(
      *   再走遠，靠房主開局把自己傳送過去。
      * - 座位傳送與其他呈現由 `StartGameUseCase` 內部觸發，這裡不需要額外處理。
      * - 開局後向 [AutomatedAdvanceManager] 請求推進。第一位是 AI 時驅動自動操作，第一位是真人時推進最後的自動摸牌。
+     * - 不准許遊戲推進時（見 [gameplayAdmission]）拒絕，提示稍後再試；開局的提交在遊戲推進的守門下執行，提交前變成不准許時同樣拒絕。
      *
      * @param player 發起開始操作的房主。
      * @param seatOrder 指定開場的座位順序，例如除錯時固定某位玩家的座位。null 時依種子隨機排座，不符合房間成員時拒絕開局。
@@ -477,6 +483,10 @@ class MahjongTableRoomService internal constructor(
         if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
         return scope.launch {
+            if (!gameplayAdmission.isOpen()) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused)
+                return@launch
+            }
             val tableId = membershipRepository.getVenueId(playerId)
             if (tableId == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
@@ -518,9 +528,10 @@ class MahjongTableRoomService internal constructor(
                 return@launch
             }
             startThenRequestAdvance(
-                start = { startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId) },
+                start = { gameplayAdmission.guarding { startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId) } },
                 requestAdvance = advanceManager::request,
                 reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },
+                reportHeld = { feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused) },
             )
         }
     }
@@ -565,6 +576,8 @@ class MahjongTableRoomService internal constructor(
             } else {
                 null
             }
+            // 入座會移動玩家；不准許遊戲推進時在入座之前停下，不等到開局的交易才拒絕。
+            checkGameplayAdmission()
             val seating = prepared?.let { seatedParticipants.startSeating(it.room, it.playerIds) }
             if (prepared != null && seating == null) return@withParticipants Outcome.Error(RoomError.RoomLayoutConflict(tableId))
             try {
@@ -842,17 +855,20 @@ class MahjongTableRoomService internal constructor(
  * 開局與成功後的推進登記在同一個提交後錯誤延後範圍內：提交通知丟出嚴重錯誤時，先完成入座收尾與推進登記再往外丟，
  * 見 [deferringCommitFailures]。
  *
- * @param start 提交開局並完成入座收尾，回傳開局結果。
+ * @param start 提交開局並完成入座收尾，回傳開局結果。開局因不准許遊戲推進而沒有提交時為 null。
  * @param requestAdvance 開局成功後登記對局推進。
  * @param reportFailure 開局失敗時回覆開局者。
+ * @param reportHeld 開局因不准許遊戲推進而沒有提交時回覆開局者。
  */
 internal suspend fun startThenRequestAdvance(
-    start: suspend () -> Outcome<Uuid, RoomError>,
+    start: suspend () -> Outcome<Uuid, RoomError>?,
     requestAdvance: (Uuid) -> Unit,
     reportFailure: (RoomError) -> Unit,
+    reportHeld: () -> Unit,
 ) = deferringCommitFailures {
     when (val result = start()) {
         is Outcome.Success -> requestAdvance(result.value)
         is Outcome.Error -> reportFailure(result.error)
+        null -> reportHeld()
     }
 }

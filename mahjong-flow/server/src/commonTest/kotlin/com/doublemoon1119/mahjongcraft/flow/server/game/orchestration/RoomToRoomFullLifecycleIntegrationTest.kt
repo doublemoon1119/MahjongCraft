@@ -316,6 +316,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
         )
         val roundConclusionClaims = RoundConclusionClaims()
         val coordinator = GameFlowCoordinator(
+            gameplayAdmission = GameplayAdmission.ALWAYS,
             claims = roundConclusionClaims,
             returnToRoomHold = ReturnToRoomHold { venueId, matchId ->
                 returnHolds += Triple(venueId, matchId, store.getGame(venueId)?.matchId == matchId && store.getRoom(venueId) == null)

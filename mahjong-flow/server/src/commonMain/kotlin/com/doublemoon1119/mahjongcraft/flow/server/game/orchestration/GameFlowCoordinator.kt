@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.acceptsPlayer
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
@@ -109,6 +110,7 @@ import kotlin.uuid.Uuid
  * @property beginRuleDecisionUseCase 自動推進前開啟摸牌後的規則選擇視窗。
  * @property claims 一般流程登記的本局收尾。命令與規則選擇收斂在登記範圍內執行，接續自己提交的本局收尾；恢復流程不接手登記中的待完成流程。
  * @property returnToRoomHold 收斂回房流程時、呼叫 [returnToRoomUseCase] 之前的等待點。
+ * @property gameplayAdmission 是否准許遊戲推進。[advanceRound] 與 [whileAdmitted] 在不准許時等待，它們的寫入只在准許時發生。
  */
 class GameFlowCoordinator(
     private val gameActionRouter: GameActionRouter,
@@ -130,6 +132,7 @@ class GameFlowCoordinator(
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
     private val claims: RoundConclusionClaims,
     private val returnToRoomHold: ReturnToRoomHold,
+    private val gameplayAdmission: GameplayAdmission,
 ) {
     /** 避免玩家命令與恢復心跳同時重複執行同一個待完成流程。每張桌各自一把，一張桌的恢復卡住時不影響其他桌。 */
     private val pendingTransitionLocks = VenueLocks()
@@ -426,12 +429,57 @@ class GameFlowCoordinator(
      * - 其餘：偵測到待完成流程（接續的結果不是「沒有待完成流程」）時為 [AutomatedRoundOutcome.Resumed]，否則為
      *   [AutomatedRoundOutcome.Completed]。
      *
+     * 遊戲推進的准許（[gameplayAdmission]），見 [whileAdmitted]：
+     * - 開始前等到准許；推進鏈確認局面與寫入的交易都確認仍准許，不准許時被擋下的那一筆沒有發生，已生效的寫入維持。
+     * - 被擋下之後等到再次准許，從新的讀取重新推進這一輪，但只推進第一次選定的那一場：場地已換成另一場或重新載入時為
+     *   [AutomatedRoundOutcome.Superseded]。
+     * - AI 算出結果之後、提交之前也先等到准許，等待期間不持有任何鎖。
+     *
      * @param gameId 欲推進的場地。
      * @return 這一輪的結果。場地沒有對局時為 [AutomatedRoundOutcome.Idle]。
      */
-    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome = deferringCommitFailures {
+    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome {
+        var selected: SelectedMatch? = null
+        return whileAdmitted { advanceRoundOnce(gameId, selected) { selected = it } }
+    }
+
+    /**
+     * 在遊戲推進的守門下執行 [block]（見 [GameplayAdmission.guarding]）。開始前等到准許；中途被擋下時等到再次准許後重新執行。
+     *
+     * [block] 的權威寫入只在准許時發生；每次重新執行都要從新的讀取開始，不沿用被擋下那次的結果。
+     *
+     * @param T 結果型別。
+     * @param block 推進遊戲的工作，例如自動推進之後替真人玩家自動摸牌。
+     * @return [block] 沒有被擋下的那一次結果。
+     */
+    internal suspend fun <T : Any> whileAdmitted(block: suspend () -> T): T {
+        while (true) {
+            gameplayAdmission.awaitOpen()
+            gameplayAdmission.guarding { block() }?.let { return it }
+        }
+    }
+
+    /**
+     * [advanceRound] 的一輪，在遊戲推進的守門下執行。
+     *
+     * @param gameId 欲推進的場地。
+     * @param selected 之前被擋下的那一輪選定的場次。第一次為 null。
+     * @param onSelected 收到這一輪選定的場次。
+     * @return 這一輪的結果。
+     */
+    private suspend fun advanceRoundOnce(
+        gameId: Uuid,
+        selected: SelectedMatch?,
+        onSelected: (SelectedMatch) -> Unit,
+    ): AutomatedRoundOutcome = deferringCommitFailures {
         val start = gameRepository.getGameVersioned(gameId)
-        val matchId = start.game?.matchId ?: return@deferringCommitFailures AutomatedRoundOutcome.Idle
+        val current = start.game?.let { SelectedMatch(it.matchId, start.version.loadGeneration) }
+        when {
+            selected != null && current != selected -> return@deferringCommitFailures AutomatedRoundOutcome.Superseded
+            current == null -> return@deferringCommitFailures AutomatedRoundOutcome.Idle
+        }
+        onSelected(current)
+        val matchId = current.matchId
         stoppingWhenSuperseded(onSuperseded = { AutomatedRoundOutcome.Superseded }) {
             withProgressionChain(start, matchId) { chain ->
                 val resumed = resumePending(gameId, matchId) != ResumeResult.NONE
@@ -554,7 +602,11 @@ class GameFlowCoordinator(
                 ruleFailures.track {
                     when (val prepared = prepareAutomatedStep(gameId, matchId, ruleFailures)) {
                         is PreparedStep.Done -> prepared.stopped
-                        is PreparedStep.Compute -> !commitAutomatedDecision(prepared, computeAutomatedDecision(prepared), ruleFailures)
+                        is PreparedStep.Compute -> {
+                            val computed = computeAutomatedDecision(prepared)
+                            gameplayAdmission.awaitOpen()
+                            !commitAutomatedDecision(prepared, computed, ruleFailures)
+                        }
                     }
                 }
             }
@@ -1737,3 +1789,11 @@ class GameFlowCoordinator(
         private const val MAX_ITERATIONS = 5000
     }
 }
+
+/**
+ * [GameFlowCoordinator.advanceRound] 選定推進的那一場。
+ *
+ * @property matchId 場次。
+ * @property loadGeneration 選定時權威狀態的載入代數。
+ */
+private data class SelectedMatch(val matchId: Uuid, val loadGeneration: Long)

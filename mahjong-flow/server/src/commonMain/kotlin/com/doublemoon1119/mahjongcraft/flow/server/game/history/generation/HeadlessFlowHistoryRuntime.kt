@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionG
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAutoPlayDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
@@ -237,6 +238,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             // 協調者以這個倉庫提交 AI 決策；量測時一併計算過期而沒有套用的決策。
             val decisionRepository = if (stepTimer == null) gameRepository else StaleCountingGameRepository(gameRepository, stepTimer)
             val coordinator = GameFlowCoordinator(
+                gameplayAdmission = GameplayAdmission.ALWAYS,
                 gameActionRouter = router,
                 gameRepository = decisionRepository,
                 roundConclusionFollowUp = RoundConclusionFollowUp(

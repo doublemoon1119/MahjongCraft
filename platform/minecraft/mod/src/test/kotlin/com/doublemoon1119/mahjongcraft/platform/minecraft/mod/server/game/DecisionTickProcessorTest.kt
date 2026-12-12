@@ -62,6 +62,27 @@ class DecisionTickProcessorTest {
         runCurrent()
     }
 
+    /** 世界凍結時各桌不處理、輪轉不前進；全域處理照伺服器 tick 的週期進行，卡住時維持到期，結束後的第一個 tick 啟動。 */
+    @Test
+    fun `frozen ticks skip the tables and keep the global cadence`() = runTest {
+        val fixture = Fixture(this, cycleTicks = 4, games = games(1))
+        val release = CompletableDeferred<Unit>()
+        fixture.globalGate = release
+
+        repeat(4) { fixture.frozenTick() }
+        assertEquals(emptyList(), fixture.started)
+        assertEquals(1, fixture.globalRuns)
+        repeat(5) { fixture.frozenTick() }
+        assertEquals(1, fixture.globalRuns, "A running global work stays due without overlapping.")
+        release.complete(Unit)
+        runCurrent()
+        fixture.frozenTick()
+        assertEquals(2, fixture.globalRuns, "Overdue global work starts on the first tick after the previous one ended.")
+
+        repeat(4) { fixture.tick() }
+        assertEquals(1, fixture.started.size, "The table is processed once in its first simulated cycle.")
+    }
+
     /** 對局移除後以同一 ID 重建時，舊工作還在跑就不啟動新的工作，避免同一張桌同時跑兩個。 */
     @Test
     fun `a table recreated while its old work runs waits for that work`() = runTest {
@@ -122,9 +143,16 @@ class DecisionTickProcessorTest {
             },
         )
 
-        /** 執行一個 tick，並讓這個 tick 啟動的工作跑到暫停點。 */
+        /** 執行一個世界有模擬的 tick，並讓這個 tick 啟動的工作跑到暫停點。 */
         fun tick() {
-            processor.tick()
+            processor.tickTables()
+            processor.tickGlobal()
+            scope.runCurrent()
+        }
+
+        /** 執行一個世界凍結的伺服器 tick，並讓這個 tick 啟動的工作跑到暫停點。 */
+        fun frozenTick() {
+            processor.tickGlobal()
             scope.runCurrent()
         }
     }

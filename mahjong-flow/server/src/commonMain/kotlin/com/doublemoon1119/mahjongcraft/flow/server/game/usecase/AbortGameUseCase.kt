@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.abortDiagn
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.fallbackAbortDiagnostic
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
@@ -209,6 +210,8 @@ class AbortGameUseCase(
         var clear: RemovedMatchClear? = null
         val adoption = store.writeVenue(gameId) { proof ->
             store.updateVersioned(held = proof) { state, versions ->
+                // 推進對局的流程因失敗、步數上限或離線暫停逾時中止時，同樣要在准許遊戲推進時寫入。
+                checkGameplayAdmission()
                 val current = state.games[gameId]
                 val notAdopted = when {
                     current == null -> AbortNotAdoptedReason.REMOVED

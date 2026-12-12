@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ExtensionG
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAutoPlayDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
@@ -280,6 +281,7 @@ internal class SimulationRuntime(
 
     /** 驅動 AI 與系統銜接的遊戲流程協調器。 */
     val coordinator = GameFlowCoordinator(
+        gameplayAdmission = GameplayAdmission.ALWAYS,
         claims = roundConclusionClaims,
         returnToRoomHold = ReturnToRoomHold.NONE,
         gameActionRouter = router,

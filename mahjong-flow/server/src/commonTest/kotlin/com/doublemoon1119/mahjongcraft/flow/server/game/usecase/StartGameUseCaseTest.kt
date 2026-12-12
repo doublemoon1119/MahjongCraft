@@ -14,7 +14,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ControlledGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -269,6 +271,25 @@ class StartGameUseCaseTest {
 
         assertNotNull(fixtures.gameRepo.getGame(roomId))
         assertNull(fixtures.roomRepo.getRoom(roomId))
+    }
+
+    /** 在遊戲推進的守門下開局而不准許時，開局沒有提交：房間保持原狀，沒有對局與開局呈現；准許之後照常開局。 */
+    @Test
+    fun `a start held by gameplay admission does not commit`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val admission = ControlledGameplayAdmission(initiallyOpen = false)
+
+        assertNull(admission.guarding { fixtures.useCase(roomId, hostId) })
+
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+
+        admission.open()
+        assertEquals(Outcome.Success(roomId), admission.guarding { fixtures.useCase(roomId, hostId) })
+        assertNotNull(fixtures.gameRepo.getGame(roomId))
     }
 
     /** 規則不砌實體牌牆時不查詢開局就公開的牌牆牌，開局照常。 */
