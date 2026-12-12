@@ -32,10 +32,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.acceptsPlayer
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingWhenSuperseded
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.whenPresentationIdle
@@ -444,20 +444,13 @@ class GameFlowCoordinator(
     }
 
     /**
-     * 在遊戲推進的守門下執行 [block]（見 [GameplayAdmission.guarding]）。開始前等到准許；中途被擋下時等到再次准許後重新執行。
-     *
-     * [block] 的權威寫入只在准許時發生；每次重新執行都要從新的讀取開始，不沿用被擋下那次的結果。
+     * 以這個協調器的遊戲推進准許執行 [block]，見 [GameplayAdmission.runAdmitted]。
      *
      * @param T 結果型別。
      * @param block 推進遊戲的工作，例如自動推進之後替真人玩家自動摸牌。
      * @return [block] 沒有被擋下的那一次結果。
      */
-    internal suspend fun <T : Any> whileAdmitted(block: suspend () -> T): T {
-        while (true) {
-            gameplayAdmission.awaitOpen()
-            gameplayAdmission.guarding { block() }?.let { return it }
-        }
-    }
+    internal suspend fun <T : Any> whileAdmitted(block: suspend () -> T): T = gameplayAdmission.runAdmitted(block)
 
     /**
      * [advanceRound] 的一輪，在遊戲推進的守門下執行。

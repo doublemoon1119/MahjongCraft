@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameCommandResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.state.PublishedAuthoritativeState
@@ -622,9 +623,11 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         if (!check("[$name] $checkName", identity != null, fixtureChange(key) ?: "The game is not waiting for the local player") || identity == null) return false
         while (true) {
             // 在送出命令的同一個執行緒確認仍是這次載入，重新載入同一份存檔時不會把命令送到新的對局。
-            val result = withContext(services.dispatchers.main) {
-                fixtureChange(key)?.let { return@withContext it }
-                coordinator.dispatch(gameId = key.tableId, playerId = playerId, command = command, expectedDecision = identity, expectedMatchId = key.matchId)
+            val result = AutotestWorldServices.debug().gameplayAdmission.runAdmitted {
+                withContext(services.dispatchers.main) {
+                    fixtureChange(key)?.let { return@withContext it }
+                    coordinator.dispatch(gameId = key.tableId, playerId = playerId, command = command, expectedDecision = identity, expectedMatchId = key.matchId)
+                }
             }
             if (result is String) return check("[$name] $checkName", passed = false, detail = result)
             result as GameCommandResult

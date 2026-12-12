@@ -15,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
  *   等待的一方以 [waitOutcome] 讀記下的結果，不自己再讀一次。
  * - 設定刻速後讀回確認；沒有生效時改回每秒 20 刻並不再加速，記為設定失敗。
  * - 刻數達到安全上限時改回每秒 20 刻並不再加速，記為上限用完。
+ * - 加速中世界被凍結（例如原版 `/tick freeze`，包括單步）時改回每秒 20 刻，凍結期間的刻不算進上限也不算快刻；要等的事有結果時
+ *   照常記下並不再加速。解除凍結後照常決定刻速。
  * - [stop] 改回每秒 20 刻並確認；已確認改回時重複呼叫回傳同一個結果，改回失敗時重複呼叫會再試。
  * - 加速期間只能由這個物件調整刻速。不是執行緒安全的；只在伺服器主執行緒上使用。
  *
@@ -103,6 +105,9 @@ internal class AutotestAcceleration(
     /** 因為有牌局在推進而以每秒 20 刻經過的刻數。 */
     private var gatedTicks = 0L
 
+    /** 加速中因世界凍結而以每秒 20 刻經過的刻數。 */
+    private var frozenTicks = 0L
+
     /** 改變刻速的次數。 */
     private var rateChanges = 0L
 
@@ -147,6 +152,16 @@ internal class AutotestAcceleration(
      */
     fun onTick(advancing: Boolean, outcome: AutotestWaitOutcome<Unit>) {
         if (!running || !accelerating) return
+        if (vanilla.frozen() == true) {
+            frozenTicks++
+            fastStreak = 0
+            if (outcome !is AutotestWaitOutcome.Pending) {
+                verdict = outcome
+                accelerating = false
+            }
+            apply(NORMAL_TICKS_PER_SECOND)
+            return
+        }
         if (currentRate == fastTicksPerSecond) {
             ticksEndedAtFastRate++
             fastStreak++
@@ -197,7 +212,7 @@ internal class AutotestAcceleration(
     }
 
     /**
-     * @return 這次加速的量測值：開始與停止的結果、刻數（依每刻結束時是否有牌局在推進分類，不是實際刻速）、改變刻速的次數、
+     * @return 這次加速的量測值：開始與停止的結果、刻數（依每刻結束時是否凍結、是否有牌局在推進分類，不是實際刻速）、改變刻速的次數、
      *   是否用完上限、設定失敗或在加速中有了結果，以及加速的刻速。
      */
     fun timing(): AutotestTiming = AutotestTiming(
@@ -207,6 +222,7 @@ internal class AutotestAcceleration(
             StopResult.entries.forEach { put("stop:${it.name.lowercase()}Count", if (stopResult == it) 1L else 0L) }
             put("fastTicks", fastTicks)
             put("gatedTicks", gatedTicks)
+            put("frozenTicks", frozenTicks)
             put("rateChangesCount", rateChanges)
             put("tickBudgetExhaustedCount", if (tickBudgetExhausted) 1L else 0L)
             put("ticksEndedAtFastRate", ticksEndedAtFastRate)

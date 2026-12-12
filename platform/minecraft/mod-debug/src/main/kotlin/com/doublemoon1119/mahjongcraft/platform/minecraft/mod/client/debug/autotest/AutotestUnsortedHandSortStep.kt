@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -198,7 +199,7 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
     }
 
     /**
-     * 以本機玩家的身分在伺服器送出命令。
+     * 以本機玩家的身分在伺服器送出命令。等到准許遊戲推進才送出，被擋下時等到再次准許後重送。
      *
      * @param tableId 牌桌。
      * @param playerId 本機玩家。
@@ -207,7 +208,10 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
      */
     private suspend fun dispatch(tableId: Uuid, playerId: Uuid, command: GameCommand): Boolean {
         val services = AutotestWorldServices.services()
-        return withContext(services.dispatchers.main) { AutotestWorldServices.debug().gameFlowCoordinator.dispatch(tableId, playerId, command).accepted }
+        val debug = AutotestWorldServices.debug()
+        return debug.gameplayAdmission.runAdmitted {
+            withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command).accepted }
+        }
     }
 
     /** 步驟中止對局時的原因。 */

@@ -176,6 +176,36 @@ class ObserverViewReplicatorDecisionTest {
         assertIs<ObserverDecisionDelivery.Active>(decisionsTo(connection).single())
     }
 
+    /**
+     * 對局已在等下一個決策、計時器還沒換上時，一般同步不送；校正重送客戶端持有的同一個決策與提示，剩餘時間依它目前的計時器算出，
+     * 例如暫停後換成的計時器。新的計時器換上後照常送新的決策。
+     */
+    @Test
+    fun `a correction during a timer handoff resends the held decision with its current timer`() = runTest {
+        store.putGame(game)
+        val timer = hostTimer()
+        publishTimer(version = 1L, timer = timer)
+        val connection = initialized(hostId)
+        val next = game.copy(decisionRevision = game.nextDecisionRevision())
+        store.putGame(next)
+        replicator.replicate()
+        assertEquals(1, decisionsTo(connection).size, "A handoff sends nothing new")
+
+        val paused = timer.copy(timer = timer.timer.copy(startedAt = 2.seconds))
+        publishTimer(version = 2L, timer = paused)
+        clock.now = 5.seconds
+        replicator.correctAll()
+        replicator.replicate()
+
+        val held = assertIs<ObserverDecisionDelivery.Active>(decisionsTo(connection).drop(1).single())
+        assertEquals(ObserverDecisionDelivery.Active(timer.decision.phase, paused.timer.statusAt(5.seconds), TestDecisionPrompt), held)
+        val published = checkNotNull(store.published.value.snapshot.games[venueId])
+        val replacement = activeTimer(published, hostId, store.published.value.loadGeneration, startedAt = 5.seconds)
+        publishTimer(version = 3L, timer = replacement)
+        replicator.replicate()
+        assertEquals(replacement.timer.statusAt(5.seconds), assertIs<ObserverDecisionDelivery.Active>(decisionsTo(connection).last()).remaining)
+    }
+
     @Test
     fun `a timer handed over between projection and sending blocks the stale decision`() = runTest {
         store.putGame(game)

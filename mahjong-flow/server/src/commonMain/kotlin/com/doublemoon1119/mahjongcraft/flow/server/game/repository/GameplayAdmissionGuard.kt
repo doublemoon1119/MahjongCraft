@@ -67,3 +67,19 @@ suspend fun <T> GameplayAdmission.guarding(block: suspend () -> T): T? {
     }
     return result.takeUnless { guard.held }
 }
+
+/**
+ * 等到准許遊戲推進，在 [this] 的守門下執行 [block]（見 [guarding]）；被擋下時等到再次准許後重新執行。
+ *
+ * [block] 的權威寫入只在准許時發生；每次重新執行都要從新的讀取開始，不沿用被擋下那次的結果。
+ *
+ * @param T 結果型別。
+ * @param block 推進遊戲的工作。
+ * @return [block] 沒有被擋下的那一次結果。
+ */
+suspend fun <T : Any> GameplayAdmission.runAdmitted(block: suspend () -> T): T {
+    while (true) {
+        awaitOpen()
+        guarding(block)?.let { return it }
+    }
+}

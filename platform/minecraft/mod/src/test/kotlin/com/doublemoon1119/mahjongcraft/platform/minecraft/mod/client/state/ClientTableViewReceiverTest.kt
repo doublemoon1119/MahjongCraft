@@ -261,7 +261,7 @@ class ClientTableViewReceiverTest {
         characters.apply(AiCharacterSyncSnapshot(SESSION_ID, 1, tableId, true, emptyList(), emptyMap()))
         obstructions.apply(obstruction(tableId))
         assertEquals(RIICHI_APPEARANCE, tileAppearances.resolve(tableId).id)
-        decisionTimers.apply(tableId, PlayerDecisionPhase.OWN_TURN, 4.seconds, 20.seconds)
+        decisionTimers.apply(tableId, PlayerDecisionPhase.OWN_TURN, 4.seconds, 20.seconds, pace = 1.0)
         decisionPrompts.apply(tableId, prompt = null)
         screens.opened.clear()
     }

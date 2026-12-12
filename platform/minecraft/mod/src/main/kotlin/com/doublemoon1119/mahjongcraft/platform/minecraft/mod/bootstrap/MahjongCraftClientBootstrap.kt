@@ -13,9 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ClientSessionLifecycleOwner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
@@ -78,6 +75,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoomForTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableScreens
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableViewReceiver
@@ -359,17 +357,8 @@ class MahjongCraftClientBootstrap(
             screens = tableScreens,
         )
         MahjongChannels.observerView.registerClientReceiver(json, tableViews::receive)
-        MahjongChannels.observerDecision.registerClientReceiver(json) { payload ->
-            if (payload.epoch != stateStore.currentEpoch) return@registerClientReceiver
-            val tableId = parseCanonicalUuid(payload.venueId)
-            when (val decision = payload.decision) {
-                ObserverDecisionDto.None -> {
-                    decisionTimerStore.stop(tableId)
-                    decisionPromptStore.stop(tableId)
-                }
-                is ObserverDecisionDto.Active -> applyDecisionStatus(decisionTimerStore, decisionPromptStore, tableId, decision.status)
-            }
-        }
+        val decisions = ClientDecisionReceiver(currentEpoch = { stateStore.currentEpoch }, timers = decisionTimerStore, prompts = decisionPromptStore)
+        MahjongChannels.observerDecision.registerClientReceiver(json, decisions::receive)
         MahjongChannels.resultNames.registerClientReceiver(json) { connection, key, payload ->
             resultInbox.receiveNames(connection, key, payload)
         }
@@ -469,16 +458,7 @@ class MahjongCraftClientBootstrap(
                 renderProbes = koin.get(),
             )
         }
-        MahjongChannels.decisionPreview.registerClientReceiver(json) { payload ->
-            val previewId = parseCanonicalUuid(payload.previewId)
-            val status = payload.status
-            if (status == null) {
-                decisionTimerStore.stop(previewId)
-                decisionPromptStore.stop(previewId)
-            } else {
-                applyDecisionStatus(decisionTimerStore, decisionPromptStore, previewId, status)
-            }
-        }
+        MahjongChannels.decisionPreview.registerClientReceiver(json, decisions::receivePreview)
         MahjongChannels.decisionSubmissionResult.registerClientReceiver(json, decisionHudController::handleSubmissionResult)
         events.onClientJoin {
             sessionLifecycle.beginSession()
@@ -518,29 +498,6 @@ class MahjongCraftClientBootstrap(
             }
         }.toMap()
         return { id, isAi -> playerNames.described(playerId = id, isAi = isAi, aiOrder = aiOrder, appearances = appearances) }
-    }
-
-    /**
-     * 以伺服器送來的決策狀態更新一個場地的倒數與提示。
-     *
-     * @param timerStore 倒數狀態儲存。
-     * @param promptStore 決策提示儲存。
-     * @param venueId 狀態所屬的場地。
-     * @param status 送出當下的剩餘時間與提示。
-     */
-    private fun applyDecisionStatus(
-        timerStore: ClientDecisionTimerStateStore,
-        promptStore: ClientDecisionPromptStore,
-        venueId: Uuid,
-        status: DecisionTimerStatusDto,
-    ) {
-        timerStore.apply(
-            gameId = venueId,
-            phase = status.phase.toDomain(),
-            baseRemaining = status.baseRemaining,
-            reserveRemaining = status.reserveRemaining,
-        )
-        promptStore.apply(venueId, status.prompt)
     }
 
     /**

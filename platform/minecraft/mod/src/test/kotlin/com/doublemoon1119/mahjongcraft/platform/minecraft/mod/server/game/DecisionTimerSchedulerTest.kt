@@ -17,7 +17,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflinePauseExpi
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerLifecycleAppCoroutineScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.RecordingServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -57,6 +61,35 @@ class DecisionTimerSchedulerTest {
         assertEquals(emptySet(), fixture.forcedAutoPlay(fixture.stuck))
         release.complete(Unit)
         fixture.cycle()
+        fixture.appScope.cancel()
+    }
+
+    /** 倒數速率改變（暫停、恢復）的那個伺服器 tick 結束時就開始校正，呼叫同步的校正所有倒數；速率不變時不另外校正。 */
+    @Test
+    fun `a countdown pace change starts a correction at that tick end`() = runTest {
+        val fixture = Fixture(this)
+        val events = RecordingServerEvents()
+        val server = WorldRuntimeTestSupport.server()
+        var simulates = true
+        val ticks = WorldSimulationTicks(simulatesThisTick = { simulates }, ranThisTick = { simulates }, timePace = { 1.0 }, frozen = { false }, sprinting = { false })
+        ticks.registerEvents(events)
+        fixture.registerEvents(events, ticks)
+        val tick = {
+            events.fire("tickStart", server)
+            events.fire("tickEnd", server)
+            runCurrent()
+        }
+
+        tick()
+        assertEquals(0, fixture.synchronizer.correctAllCount)
+        simulates = false
+        tick()
+        assertEquals(1, fixture.synchronizer.correctAllCount, "Pausing starts a correction at once")
+        tick()
+        assertEquals(1, fixture.synchronizer.correctAllCount)
+        simulates = true
+        tick()
+        assertEquals(2, fixture.synchronizer.correctAllCount, "Resuming starts a correction at once")
         fixture.appScope.cancel()
     }
 
@@ -164,6 +197,14 @@ class DecisionTimerSchedulerTest {
             )
             appScope.startSession()
         }
+
+        /**
+         * 以伺服器 tick 事件與世界模擬的 tick 登記排程器。
+         *
+         * @param events 伺服器 tick 事件。
+         * @param ticks 世界模擬的 tick。
+         */
+        fun registerEvents(events: ServerEvents, ticks: WorldSimulationTicks) = scheduler.registerEvents(events, ticks)
 
         /** 寫入兩張牌桌。 */
         suspend fun insertGames() {

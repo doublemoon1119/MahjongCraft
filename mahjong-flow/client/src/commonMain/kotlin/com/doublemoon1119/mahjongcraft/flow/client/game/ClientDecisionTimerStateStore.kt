@@ -24,22 +24,26 @@ class ClientDecisionTimerStateStore(
      * @param phase 同步時的決策階段。
      * @param baseRemaining 剩餘基本思考時間。
      * @param reserveRemaining 剩餘保留思考時間。
-     * @throws IllegalArgumentException 任一剩餘時間為負數或無限長時拋出。
+     * @param pace 之後每單位本地時間倒數前進多少。0 代表倒數暫停。
+     * @throws IllegalArgumentException 任一剩餘時間為負數或無限長，或速率為負數或不是有限數時拋出。
      */
     fun apply(
         gameId: Uuid,
         phase: PlayerDecisionPhase,
         baseRemaining: Duration,
         reserveRemaining: Duration,
+        pace: Double,
     ) {
         require(baseRemaining.isFinite() && !baseRemaining.isNegative()) { "Base remaining time must be finite and not negative" }
         require(reserveRemaining.isFinite() && !reserveRemaining.isNegative()) { "Reserve remaining time must be finite and not negative" }
+        require(pace.isFinite() && pace >= 0.0) { "Countdown pace must be finite and not negative" }
         state = ClientDecisionTimerState(
             gameId = gameId,
             phase = phase,
             baseRemainingAtSync = baseRemaining,
             reserveRemainingAtSync = reserveRemaining,
             receivedAt = clock.now(),
+            pace = pace,
         )
     }
 

@@ -70,6 +70,33 @@ class AutotestAccelerationTest {
         assertEquals(1L, values["stop:restoredCount"])
     }
 
+    /** 加速中世界被凍結時改回每秒 20 刻，凍結期間不用掉上限；解除後再加速；凍結中有了結果照常記下並不再加速。 */
+    @Test
+    fun `a freeze during acceleration restores the normal rate without using the budget`() {
+        val acceleration = acceleration(tickBudget = 3)
+
+        assertEquals(AutotestAcceleration.StartResult.STARTED, acceleration.start())
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        frozen = true
+        repeat(5) { acceleration.onTick(advancing = false, outcome = PENDING) }
+        assertEquals(20f, rate)
+        frozen = false
+        acceleration.onTick(advancing = false, outcome = PENDING)
+        assertEquals(1_000f, rate)
+        frozen = true
+        acceleration.onTick(advancing = false, outcome = AutotestWaitOutcome.Ready(Unit))
+        frozen = false
+        acceleration.onTick(advancing = false, outcome = PENDING)
+
+        assertEquals(listOf(1_000f, 20f, 1_000f, 20f), setRates)
+        assertEquals(false, acceleration.endedEarly)
+        assertEquals(AutotestWaitOutcome.Ready(Unit), acceleration.waitOutcome())
+        val values = acceleration.timing().values
+        assertEquals(2L, values["fastTicks"])
+        assertEquals(6L, values["frozenTicks"])
+        assertEquals(0L, values["tickBudgetExhaustedCount"])
+    }
+
     /** 不能調整刻速的版本、刻速不是原速、正在 sprint 或凍結時不開始，也不改刻速。 */
     @Test
     fun `it does not start over another tick state`() {

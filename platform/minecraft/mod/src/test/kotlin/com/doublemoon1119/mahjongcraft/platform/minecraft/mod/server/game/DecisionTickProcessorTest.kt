@@ -83,6 +83,41 @@ class DecisionTickProcessorTest {
         assertEquals(1, fixture.started.size, "The table is processed once in its first simulated cycle.")
     }
 
+    /** 要求校正時，下一個伺服器 tick 就啟動，不等也不影響定期處理；上一個校正還沒結束時，期間的要求合併為結束後的一次。 */
+    @Test
+    fun `a requested correction starts on the next tick apart from the periodic work`() = runTest {
+        val fixture = Fixture(this, cycleTicks = 20, games = emptyList())
+        val maintenance = CompletableDeferred<Unit>()
+        fixture.globalGate = maintenance
+        repeat(20) { fixture.frozenTick() }
+        assertEquals(1, fixture.globalRuns)
+
+        fixture.processor.requestCorrection()
+        fixture.frozenTick()
+        assertEquals(1, fixture.correctionRuns, "A correction does not wait for the periodic work")
+        assertEquals(1, fixture.globalRuns)
+        fixture.frozenTick()
+        assertEquals(1, fixture.correctionRuns, "A correction runs only when requested")
+
+        val correction = CompletableDeferred<Unit>()
+        fixture.correctionGate = correction
+        fixture.processor.requestCorrection()
+        fixture.frozenTick()
+        assertEquals(2, fixture.correctionRuns)
+        fixture.processor.requestCorrection()
+        fixture.processor.requestCorrection()
+        fixture.frozenTick()
+        assertEquals(2, fixture.correctionRuns, "A running correction is not overlapped")
+        fixture.correctionGate = null
+        correction.complete(Unit)
+        runCurrent()
+        fixture.frozenTick()
+        assertEquals(3, fixture.correctionRuns, "Requests made meanwhile start one correction afterwards")
+        fixture.frozenTick()
+        assertEquals(3, fixture.correctionRuns)
+        maintenance.complete(Unit)
+    }
+
     /** 對局移除後以同一 ID 重建時，舊工作還在跑就不啟動新的工作，避免同一張桌同時跑兩個。 */
     @Test
     fun `a table recreated while its old work runs waits for that work`() = runTest {
@@ -127,6 +162,12 @@ class DecisionTickProcessorTest {
         /** 全域處理要等待時的訊號。 */
         var globalGate: CompletableDeferred<Unit>? = null
 
+        /** 校正開始的次數。 */
+        var correctionRuns = 0
+
+        /** 校正要等待時的訊號。 */
+        var correctionGate: CompletableDeferred<Unit>? = null
+
         /** 受測的處理。 */
         val processor = DecisionTickProcessor(
             rotation = GameAdvanceRotation(cycleTicks),
@@ -140,6 +181,10 @@ class DecisionTickProcessorTest {
             globalWork = {
                 globalRuns++
                 globalGate?.await()
+            },
+            correctionWork = {
+                correctionRuns++
+                correctionGate?.await()
             },
         )
 

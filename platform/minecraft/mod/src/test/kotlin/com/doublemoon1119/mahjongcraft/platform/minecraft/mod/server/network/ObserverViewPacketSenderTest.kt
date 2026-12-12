@@ -40,10 +40,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.H
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.RecordingServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
@@ -101,6 +103,21 @@ class ObserverViewPacketSenderTest {
     /** 手牌排列紀錄的交付。 */
     private val handOrders = HandOrderDelivery(HandOrderLogs(), store, delivery, connections, serverHolder, bundledNetworkJson()).also(connections::addListener)
 
+    /** 伺服器 tick 事件。 */
+    private val tickEvents = RecordingServerEvents()
+
+    /** 下一個伺服器 tick 是否模擬世界。 */
+    private var simulates = true
+
+    /** 決策倒數的速率來源。 */
+    private val simulationTicks = WorldSimulationTicks(
+        simulatesThisTick = { simulates },
+        ranThisTick = { simulates },
+        timePace = { 0.5 },
+        frozen = { false },
+        sprinting = { false },
+    ).also { it.registerEvents(tickEvents) }
+
     /** 受測的送出器。 */
     private val sender = ObserverViewPacketSender(
         serverHolder = serverHolder,
@@ -111,6 +128,7 @@ class ObserverViewPacketSenderTest {
         json = bundledNetworkJson(),
         networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
         handOrders = handOrders,
+        simulationTicks = simulationTicks,
     )
 
     /** 測試桌。 */
@@ -338,6 +356,26 @@ class ObserverViewPacketSenderTest {
         assertEquals(emptyList(), characters.forgotten)
     }
 
+    /** 倒數速率取送出當下的值：世界模擬時是刻速換算的速率，暫停時為 0，剩餘時間照送。 */
+    @Test
+    fun `a decision carries the countdown pace at sending`() {
+        val connection = join()
+        val remaining = DecisionTimeStatus(baseRemaining = 4.seconds, reserveRemaining = 20.seconds, isTimedOut = false)
+        val paces = listOf(true, false, true).map { simulating ->
+            simulates = simulating
+            tickEvents.fire("tickStart", server)
+            transport.payloads.clear()
+            val source = sender.captureSource(tableId) ?: error("table ticket missing")
+            assertTrue(sender.sendDecision(connection, tableId, epoch = 3L, decision = ObserverDecisionDelivery.Active(PlayerDecisionPhase.OWN_TURN, remaining, prompt = null), source = source))
+            val payload = bundledNetworkJson().decodeFromString(ObserverDecisionPayloadDto.serializer(), transport.payloads.single())
+            val status = (payload.decision as ObserverDecisionDto.Active).status
+            assertEquals(4.seconds, status.baseRemaining)
+            status.pace
+        }
+
+        assertEquals(listOf(0.5, 0.0, 0.5), paces)
+    }
+
     @Test
     fun `a decision is sent with its source and its recipient receives the later removal`() {
         val connection = join()
@@ -347,7 +385,7 @@ class ObserverViewPacketSenderTest {
         assertTrue(sender.sendDecision(connection, tableId, epoch = 3L, decision = ObserverDecisionDelivery.Active(PlayerDecisionPhase.OWN_TURN, remaining, prompt = null), source = source))
 
         val payload = bundledNetworkJson().decodeFromString(ObserverDecisionPayloadDto.serializer(), transport.payloads.single())
-        val expected = ObserverDecisionDto.Active(DecisionTimerStatusDto(PlayerDecisionPhaseDto.OWN_TURN, 4.seconds, 20.seconds, prompt = null))
+        val expected = ObserverDecisionDto.Active(DecisionTimerStatusDto(PlayerDecisionPhaseDto.OWN_TURN, 4.seconds, 20.seconds, pace = 1.0, prompt = null))
         assertEquals(ObserverDecisionPayloadDto(tableId.toString(), 3L, expected), payload)
         val ticket = commitRemoval()
         assertTrue(runBlocking { sender.invalidateVenue(emptySet(), tableId, ticket.requestId) })

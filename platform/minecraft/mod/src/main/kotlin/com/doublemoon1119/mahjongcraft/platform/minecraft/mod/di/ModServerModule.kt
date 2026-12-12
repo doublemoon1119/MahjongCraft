@@ -458,8 +458,7 @@ val modServerModule = module {
         scoped<EntityMahjongPlayerAreaPresenter>() bind MahjongPlayerAreaPresenter::class
         scoped<EntityMahjongTileWallPresenter>() bind MahjongTileWallPresenter::class
 
-        // 原版凍結的判斷在玩家輸入的拒絕與倒數顯示都跟著世界模擬之後才接上；在那之前每個伺服器 tick 都算世界模擬的 tick。
-        scoped { WorldSimulationTicks(simulatesThisTick = { true }, ranThisTick = { true }) } bind GameplayAdmission::class
+        scoped { WorldSimulationTicks() } bind GameplayAdmission::class
         scoped<TickMonotonicClock>() bind MonotonicClock::class
         scoped<ServerLoopTickScheduler>()
         scoped<WorldTickWaiter>()
