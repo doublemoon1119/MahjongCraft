@@ -178,8 +178,9 @@ mixin {
     add(sourceSets.main.get(), "mahjongcraft.refmap.json")
     config(forgeMixinConfig)
     config(sharedMixinConfig)
-    // debug 模組的自動測試 mixin；只有開發執行會載入 debug 模組，正式 JAR 的 MixinConfigs 不含它。
+    // debug 模組的 mixin（自動測試的用戶端與伺服器主迴圈刻速）；只有開發執行會載入 debug 模組，正式 JAR 的 MixinConfigs 不含它。
     config("mahjongcraft.debug.mixins.json")
+    config("mahjongcraft.debug.server.mixins.json")
 }
 
 tasks.jar {
