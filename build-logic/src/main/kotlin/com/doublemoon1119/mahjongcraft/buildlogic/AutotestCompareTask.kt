@@ -1,0 +1,112 @@
+package com.doublemoon1119.mahjongcraft.buildlogic
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
+import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+/**
+ * 比對兩邊的伺服器自動測試報告（[AutotestComparison]），不執行遊戲。
+ *
+ * - 應比對的目標是目標目錄中每個有載入器的目標（[autotestServerTargets]），步驟與每場證據的預期來自情境定義檔。
+ * - 每邊以逗號分隔各輪的識別碼；每一輪只測一個目標，每個應比對的目標各一輪。
+ * - 模式為兩個以逗號分隔的值，依序是 A 邊與 B 邊預期的刻模式，例如 `normal,accelerated`。
+ * - 結果寫在 [outputRoot] 底下每次不同的資料夾（`<時間>-<A 的第一輪前綴>-<B 的第一輪前綴>`），有 `compare.md` 與
+ *   `compare.json`；任務開始後才發現的輸入問題或驗證失敗也寫。沒有通過時讓建置失敗。
+ *
+ * @property runsA A 邊各輪的識別碼，以逗號分隔。
+ * @property runsB B 邊各輪的識別碼，以逗號分隔。
+ * @property modes 兩邊預期的刻模式，以逗號分隔。
+ * @property targets 應比對的目標。
+ * @property scenarioFile 情境定義檔。
+ * @property summaryRoot 伺服器總報告的根資料夾。
+ * @property outputRoot 比對結果的根資料夾。
+ */
+@DisableCachingByDefault(because = "Compares reports written by earlier game runs")
+abstract class AutotestCompareTask : DefaultTask() {
+    @get:Internal
+    abstract val runsA: Property<String>
+
+    @get:Internal
+    abstract val runsB: Property<String>
+
+    @get:Internal
+    abstract val modes: Property<String>
+
+    @get:Internal
+    abstract val targets: ListProperty<String>
+
+    @get:Internal
+    abstract val scenarioFile: RegularFileProperty
+
+    @get:Internal
+    abstract val summaryRoot: DirectoryProperty
+
+    @get:Internal
+    abstract val outputRoot: DirectoryProperty
+
+    /** 比對並寫出結果；沒有通過時讓建置失敗。 */
+    @TaskAction
+    fun compare() {
+        // 先建立結果資料夾：輸入有問題時也寫出結果檔。
+        val output = uniqueFolder(outputRoot.get().asFile, "${LocalDateTime.now().format(FOLDER_TIME)}-${prefix(runsA.orNull)}-${prefix(runsB.orNull)}")
+        val (result, a, b) = AutotestComparison.run(
+            runsA = runsA.orNull,
+            runsB = runsB.orNull,
+            modes = modes.orNull,
+            targets = targets::get,
+            scenarioFile = scenarioFile.get().asFile,
+            summaryRoot = summaryRoot.get().asFile,
+        )
+        val markdown = output.resolve("compare.md")
+        AutotestRun.writeAtomically(markdown, AutotestComparison.markdown(result, a, b))
+        AutotestRun.writeAtomically(output.resolve("compare.json"), AutotestComparison.json(result, a, b))
+        logger.lifecycle("Automated server test comparison: {}", markdown.absolutePath)
+        if (!result.passed) throw GradleException("The automated server test runs do not match (${result.findings.size} findings). See ${markdown.absolutePath}")
+    }
+
+    internal companion object {
+        /** 結果資料夾名稱的時間格式。 */
+        private val FOLDER_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")
+
+        /** 資料夾名稱中每一邊識別碼的長度。 */
+        private const val PREFIX_LENGTH = 8
+
+        /**
+         * 一邊第一輪識別碼的前 8 個字元，只留檔名安全的字元。
+         *
+         * @param runs 這一邊各輪的識別碼，以逗號分隔。
+         * @return 前綴；沒有時為 `none`。
+         */
+        private fun prefix(runs: String?): String = runs?.substringBefore(',')?.filter { it.isLetterOrDigit() || it == '-' }?.take(PREFIX_LENGTH)?.ifEmpty { null } ?: "none"
+
+        /**
+         * 建立還不存在的資料夾，名稱已存在時加上序號。
+         *
+         * @param root 根資料夾。
+         * @param name 名稱。
+         * @return 新建立的資料夾。
+         * @throws GradleException 根資料夾或新資料夾無法建立時拋出。
+         */
+        internal fun uniqueFolder(root: File, name: String): File {
+            root.mkdirs()
+            if (!root.isDirectory) throw GradleException("The comparison output folder $root cannot be created")
+            var index = 1
+            while (true) {
+                val candidate = root.resolve(if (index == 1) name else "$name-$index")
+                if (candidate.mkdir()) return candidate
+                // 只有名稱已被使用時才換下一個序號；其他原因的失敗立刻回報。
+                if (!candidate.exists()) throw GradleException("The comparison output folder $candidate cannot be created")
+                index++
+            }
+        }
+    }
+}

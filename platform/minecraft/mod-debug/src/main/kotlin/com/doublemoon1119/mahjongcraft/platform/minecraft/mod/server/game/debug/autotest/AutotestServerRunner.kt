@@ -118,7 +118,7 @@ import kotlin.uuid.Uuid
  * - 由等待室或對局管理的物件指派給不存在的牌桌時，在第一個遊戲刻移除自己；擁有者還在時保留。第一場打完後的等待室與第二場
  *   進行中的對局各檢查一次。
  * - 第二場開局後，等各桌機器人的決策時間開始倒數。
- * - 一位沒有入座的機器人站到牌桌旁旁觀，三位房主機器人離線：確認各桌暫停、局況顯示暫停提示，牌局與決策時間都不前進。房主重新
+ * - 一位沒有入座的機器人站到牌桌旁旁觀，各桌房主機器人離線：確認各桌暫停、局況顯示暫停提示，牌局與決策時間都不前進。房主重新
  *   加入後確認各桌從暫停前的剩餘時間繼續。
  * - 記下各桌的牌局進度後正常關機。
  *
@@ -128,8 +128,8 @@ import kotlin.uuid.Uuid
  * - 讀回世界，比對牌局進度、房間成員與剩下的決策時間。
  * - 房主機器人還沒加入時，旁觀的機器人確認各桌仍在暫停；房主重新加入後確認各桌繼續。
  * - 房主開自動操作把牌局打完。
- * - 日麻桌再開一場，暫停時限縮短後房主離線，確認這一場以所有玩家離線過久中止。
- * - 三人麻將桌換成三位機器人玩家，改打東風場，連續無人操作的局數設為 1、思考時間 1 秒，都不操作，確認這一場打完一局就以
+ * - 情境指定的牌桌再開一場，暫停時限縮短後房主離線，確認這一場以所有玩家離線過久中止，並把終局寫進報告。
+ * - 負責無人操作結束的牌桌（三人麻將）換成三位機器人玩家，改打東風場，連續無人操作的局數設為 1、思考時間 1 秒，都不操作，確認這一場打完一局就以
  *   連續無人操作正常結束並封存進牌譜。
  * - 重新載入資料包後，以新的指令分派器確認指令仍查到這個存檔。
  * - 一位專用的機器人保持在線並正常關機：確認存檔在關服途中收到它的離線，關服完成後才撤除。
@@ -1659,7 +1659,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 日麻桌再開一場，等房主的決策時間開始倒數後，把暫停時限縮短並讓房主離線：這一場應以所有玩家離線過久中止。房主之後重新加入。
+     * 情境指定的牌桌再開一場，等房主的決策時間開始倒數後，把暫停時限縮短並讓房主離線：這一場應以所有玩家離線過久中止，終局寫進報告。
+     * 房主之後重新加入。
      *
      * @param server 目前伺服器。
      */
@@ -1672,6 +1673,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
             AutotestBotPlayer.leave(bot)
             if (awaitMatchEnded("The ${table.rule} match ends once its seated player has been offline for $OFFLINE_LIMIT", game)) {
                 val event = checkNotNull(worldTest().endedMatches[game.matchId])
+                // 這一場沒有窗口、AI 區段與牌譜；終局寫進報告，比對時確認它以所有玩家離線中止。
+                recordOutcome(table, game, ordinal = 2, event)
                 check(
                     name = "The match is aborted because every seated player was offline",
                     passed = event.completion == MatchCompletion.ABORTED && event.reasonId == GameAbortReasonIds.PLAYERS_OFFLINE,
@@ -1684,7 +1687,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 三人麻將桌的 AI 換成兩位機器人玩家，改打東風場、思考時間改為 1 秒，連續無人操作的局數設為 1，三位都不操作：這一場應打完
+     * 負責無人操作結束的牌桌（只支援三人麻將）的 AI 換成兩位機器人玩家，改打東風場、思考時間改為 1 秒，連續無人操作的局數設為 1，三位都不操作：這一場應打完
      * 第一局就以連續無人操作正常結束，並封存進牌譜。
      *
      * @param server 目前伺服器。

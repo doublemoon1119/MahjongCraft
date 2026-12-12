@@ -86,21 +86,6 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
         )
     }
 
-    /** 將 repository-relative module path 映射為穩定 Gradle project path。 */
-    private fun modulePathToProjectPath(path: String): String = when {
-        // 與正式 loader 保持同層，讓 Loom 共用外掛類別；實體目錄仍集中於 example/platform。
-        path.startsWith("example/platform/") ->
-            ":example-" + path.removePrefix("example/platform/").replace('/', '_')
-        path.startsWith("example/") -> {
-            val name = path.removePrefix("example/")
-            if (name.isEmpty() || name.contains('/')) {
-                throw GradleException("Root example module must be an immediate child of example/: $path")
-            }
-            ":example:example-$name"
-        }
-        else -> ":" + path.removePrefix("platform/").replace('/', '_')
-    }
-
     companion object {
         /** Gradle extra 中選擇的 target ID 清單的 key。core 時只有 `core`。 */
         const val SELECTED_TARGET_IDS_EXTRA: String = "mahjongcraft.selectedTargetIds"
@@ -121,4 +106,24 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
          */
         const val TARGET_INDEX_EXTRA: String = "mahjongcraft.targetIndex"
     }
+}
+
+/**
+ * 將 repository-relative module path 映射為穩定 Gradle project path。
+ *
+ * @param path module 路徑，例如 `platform/minecraft/v1.21.1/fabric`。
+ * @return Gradle project path，例如 `:minecraft_v1.21.1_fabric`。
+ */
+internal fun modulePathToProjectPath(path: String): String = when {
+    // 與正式 loader 保持同層，讓 Loom 共用外掛類別；實體目錄仍集中於 example/platform。
+    path.startsWith("example/platform/") ->
+        ":example-" + path.removePrefix("example/platform/").replace('/', '_')
+    path.startsWith("example/") -> {
+        val name = path.removePrefix("example/")
+        if (name.isEmpty() || name.contains('/')) {
+            throw GradleException("Root example module must be an immediate child of example/: $path")
+        }
+        ":example:example-$name"
+    }
+    else -> ":" + path.removePrefix("platform/").replace('/', '_')
 }
