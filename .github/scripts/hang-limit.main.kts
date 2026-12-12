@@ -5,6 +5,10 @@
 //
 // Usage: kotlin hang-limit.main.kts --limit-minutes <n> --evidence <folder> [options] -- <command> [arguments...]
 //
+// The `kotlin` command takes every argument that starts with -D or -J as an option of its own JVM, wherever it
+// stands, so such an argument never reaches the command. Pass a Gradle system property as
+// --system-prop=<name>=<value> instead.
+//
 // Options:
 // - --run-dir <folder>: run records copied as they were at the deadline, for example build/autotest/run.
 // - --run-id <id>: recorded in supervisor.json so a collector can match it to its run.
