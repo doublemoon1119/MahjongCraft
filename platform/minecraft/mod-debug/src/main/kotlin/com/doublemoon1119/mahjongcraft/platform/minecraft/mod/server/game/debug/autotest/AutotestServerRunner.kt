@@ -9,11 +9,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedListener
@@ -21,11 +23,18 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestAiSegment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestAiSegmentEvidence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestArrivalEvidence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestOutcomeEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRestoreState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
@@ -33,9 +42,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWindowEvidence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWindowState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.seatOrderedScores
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverDirectory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFrozen
@@ -253,13 +265,31 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private var activeAcceleration: ActiveAcceleration? = null
 
     /** 受測牌桌上每次有結果的 AI 決策累計。 */
-    private val aiDecisions = AutotestAiDecisionCounter { id -> tables.any { it.tableId == id } }
+    private val aiDecisions = AutotestAiDecisionCounter()
 
     /** 第二場對局開局前的讀數，第一段關服時以它結算第二場在重啟前的 AI 決策。沒有開到第二場時為 null。 */
     private var secondMatchAiStart: AutotestAiDecisionCounter.Count? = null
 
-    /** 第二場對局開局時伺服器權威工作所屬的工作；關服時確認它自行結束，才採用第二場在重啟前的次數。 */
-    private var secondMatchAppJob: Job? = null
+    /** 這一段開服時伺服器權威工作所屬的工作；關服時確認它自行結束，才採用這一段的 AI 決策次數。 */
+    private var appJob: Job? = null
+
+    /** 這一段要寫進報告的每場 AI 決策區段，依登記順序。只在伺服器主執行緒讀寫。 */
+    private val plannedAiSegments = mutableListOf<PlannedAiSegment>()
+
+    /** 這一段的每場終局證據，依記錄順序。只在伺服器主執行緒讀寫。 */
+    private val outcomeEvidence = mutableListOf<AutotestOutcomeEvidence>()
+
+    /** 這一段的牌譜指紋證據，依記錄順序。只在伺服器主執行緒讀寫。 */
+    private val replayEvidence = mutableListOf<AutotestReplayEvidence>()
+
+    /** 這一段結束觀察的等待，依結束順序。只在伺服器主執行緒讀寫。 */
+    private val closedWindows = mutableListOf<ClosedArrivalWindow>()
+
+    /** 在步驟中加速控制器成功改回原速的觀察窗口；關服時的重試不算。只在伺服器主執行緒讀寫。 */
+    private val restoredWindows = mutableSetOf<Uuid>()
+
+    /** 關服後記下的每場 AI 決策區段；決策沒有結算或場次沒有登記時為空。 */
+    private var aiSegmentEvidence = emptyList<AutotestAiSegmentEvidence>()
 
     /** 第二段開服時的讀數，第二場重啟後的 AI 決策從這裡算起。 */
     private var resumedAiStart = AutotestAiDecisionCounter.Count.NONE
@@ -337,7 +367,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 active.awaitRestore(arrivals)
                 accelerationAtShutdown = active
             }
-            arrivals.interrupt("The server is stopping")?.let { tracker -> interruptedArrivals = arrivalWindows.remove(tracker) }
+            arrivals.interrupt(SERVER_STOPPING)?.let { tracker -> interruptedArrivals = arrivalWindows.remove(tracker) }
         }
         events.onServerStopped { server ->
             if (!server.isDedicatedServer || server !== boundServer?.get()) return@onServerStopped
@@ -510,15 +540,23 @@ internal class AutotestServerRunner(private val koin: Koin) {
             startedAt = earlier.startedAt
             earlierResults = earlier.steps
             earlyLoads.onStarted()
-            // 先填回受測牌桌，計數才認得它們；之後才讀起算點，第二場重啟後的決策都從這裡算起。
+            // 先登記讀回的第二場，計數才認得它們；之後才讀起算點，第二場重啟後的決策都從這裡算起。
             // 重開紀錄不屬於這一輪時不使用它的內容；原因在還原步驟記為失敗的檢查。
             val restart = runCatching { readRecord() }.getOrNull()
-            restart?.tables?.forEach { record -> tables.first { it.rule == record.rule }.tableId = Uuid.parse(record.tableId) }
+            restart?.tables?.forEach { record ->
+                val tableId = Uuid.parse(record.tableId)
+                tables.first { it.rule == record.rule }.tableId = tableId
+                // 第二場在第一個刻推進之前重新登記，重開後的決策從這裡分開累計。
+                val matchId = Uuid.parse(record.matchId)
+                aiDecisions.track(tableId, matchId)
+                plannedAiSegments += PlannedAiSegment(record.rule, ordinal = 1, matchId, step = "finish", AutotestAiSegment.AFTER_RESTART)
+            }
             handoffId = restart?.handoffId
             resumedAiStart = aiDecisions.read()
             // 牌局在第一個遊戲刻就可能繼續進行，開機後立刻取得讀回的樣子。
             captureRestored()
         }
+        appJob = world().appScope.coroutineContext[Job]
         evidence.running(outputDirectory)
         pendingWaits.start()
         logger.info("Server autotest {} phase started; report folder {}", phase, outputDirectory)
@@ -664,17 +702,20 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * @param label 牌局步驟名稱。
      * @param games 要觀察的牌桌與開局時的牌局。
+     * @param ordinal 這些牌局是各自牌桌的第幾場，從 0 起算。
      * @param sprint 這段等待是否為 sprint 試驗。
-     * @param block 等待。
+     * @param block 等待，參數為這段等待的識別碼，供加速控制器連結回到原速的確認。
      * @return [block] 的結果。
      */
     private inline fun <T> AutotestServerContext.observeArrivals(
         label: String,
         games: List<Pair<AutotestServerTable, Game>>,
+        ordinal: Int,
         sprint: Boolean = false,
-        block: () -> T,
+        block: (windowId: Uuid) -> T,
     ): T {
-        if (!check("The server loop is observed for the $label", arrivalsInstalled)) return block()
+        val windowId = Uuid.random()
+        if (!check("The server loop is observed for the $label", arrivalsInstalled)) return block(windowId)
         val byMatch = games.associate { (_, game) -> game.matchId to game }
         val tracker = arrivals.begin(byMatch.keys) { matchId ->
             when (val outcome = tickMatchReturn(byMatch.getValue(matchId))) {
@@ -684,25 +725,40 @@ internal class AutotestServerRunner(private val koin: Koin) {
             }
         }
         val mode = when {
-            sprint -> ArrivalMode.SPRINT_TRIAL
-            accelerationRequested -> ArrivalMode.ACCELERATED
-            else -> ArrivalMode.NORMAL
+            sprint -> AutotestTickMode.SPRINT_TRIAL
+            accelerationRequested -> AutotestTickMode.ACCELERATED
+            else -> AutotestTickMode.NORMAL
         }
-        arrivalWindows[tracker] = ArrivalWindow(label, mode, games.associate { (table, game) -> game.matchId to table.rule }, tracker)
+        arrivalWindows[tracker] = ArrivalWindow(
+            windowId = windowId,
+            step = stepId,
+            label = label,
+            mode = mode,
+            ordinal = ordinal,
+            rules = games.associate { (table, game) -> game.matchId to table.rule },
+            tracker = tracker,
+        )
         try {
-            return block()
+            return block(windowId)
         } finally {
-            // 關服時已由關機那一步拿走的不在這裡記錄。
-            if (arrivals.finish(tracker, "The wait ended")) recordArrivals(checkNotNull(arrivalWindows.remove(tracker)))
+            // 關服時已由關機那一步拿走的不在這裡記錄。存檔已開始停止時，不論等待的一方或關機那一步先執行，都交給關機那一步記為中斷。
+            if (waitLifetime() != null) {
+                arrivals.interrupt(SERVER_STOPPING)?.let { interruptedArrivals = arrivalWindows.remove(it) }
+            } else if (arrivals.finish(tracker, WAIT_ENDED)) {
+                recordArrivals(checkNotNull(arrivalWindows.remove(tracker)), AutotestWindowState.COMPLETED, WAIT_ENDED)
+            }
         }
     }
 
     /**
-     * 記下一段等待每場的「抵達的快刻」，並檢查是否符合這段等待的模式（sprint 試驗只記錄）。
+     * 記下一段等待每場的「抵達的快刻」，並檢查是否符合這段等待的模式（sprint 試驗只記錄）。報告的每場證據在寫報告時產生。
      *
      * @param window 結束觀察的等待。
+     * @param state 等待的一方結束觀察，還是關服時中斷。
+     * @param reason 結束觀察時其餘場次的關閉原因。
      */
-    private fun AutotestServerContext.recordArrivals(window: ArrivalWindow) {
+    private fun AutotestServerContext.recordArrivals(window: ArrivalWindow, state: AutotestWindowState, reason: String) {
+        closedWindows += ClosedArrivalWindow(window, state, reason)
         val tracker = window.tracker
         val counts = tracker.counts()
         val modeName = window.mode.name.lowercase().replace('_', ' ')
@@ -715,9 +771,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
             "${window.rules.getValue(matchId)} $matchId: ${counts.getValue(matchId)} (${tracker.closeReason(matchId)})"
         }
         when (window.mode) {
-            ArrivalMode.SPRINT_TRIAL -> check("The fast arrivals of the ${window.label} sprint trial are recorded", true, summary)
-            ArrivalMode.ACCELERATED, ArrivalMode.NORMAL -> {
-                val accelerated = window.mode == ArrivalMode.ACCELERATED
+            AutotestTickMode.SPRINT_TRIAL -> check("The fast arrivals of the ${window.label} sprint trial are recorded", true, summary)
+            AutotestTickMode.ACCELERATED, AutotestTickMode.NORMAL -> {
+                val accelerated = window.mode == AutotestTickMode.ACCELERATED
                 val mismatch = tracker.mismatch(accelerated = accelerated)
                 val name = if (accelerated) {
                     "Every match of the ${window.label} had fast ticks arrive while it was observed"
@@ -860,6 +916,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 每張牌桌由機器人放下、開房、改成這張牌桌的規則並補滿 AI。 */
     private suspend fun AutotestServerContext.setUpTables() {
+        // 報告的每場證據以（規則、第幾場）標示場次，每種規則只能有一張打牌用的桌。
+        if (!check("Each playing table has its own rule", tables.map { it.rule }.toSet().size == tables.size, tables.map { it.rule }.toString())) return
         for (table in tables) {
             val bot = bots.getValue(table.botName)
             val tableId = table.place(bot)
@@ -883,6 +941,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun AutotestServerContext.playFirstMatch() {
         val aiBefore = aiDecisions.read()
         val games = startMatches(matchIndex = 0) ?: return
+        planAiSegments(games, ordinal = 0, step = stepId, segment = AutotestAiSegment.WHOLE)
         stopFlush.hold(games.getValue(STOP_FLUSH_RULE).matchId)
         for (table in tables) {
             val game = games.getValue(table.rule)
@@ -905,8 +964,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 }
                 activeSprint = sprint
             }
-            observeArrivals(label = "first match", games = tables.map { it to games.getValue(it.rule) }, sprint = sprint != null) {
-                if (accelerationRequested && !accelerateUntilReturned(server, tables.map { it to games.getValue(it.rule) }, label = "first match")) return@profiled
+            observeArrivals(label = "first match", games = tables.map { it to games.getValue(it.rule) }, ordinal = 0, sprint = sprint != null) { windowId ->
+                if (accelerationRequested && !accelerateUntilReturned(server, tables.map { it to games.getValue(it.rule) }, label = "first match", windowId = windowId)) return@profiled
                 try {
                     waitForMatchesToFinish(games, matchIndex = 0, heldForStopFlush = STOP_FLUSH_RULE)
                 } finally {
@@ -919,7 +978,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 }
             }
         }
-        recordOutcomes(games, expectedReason = BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED)
+        recordOutcomes(games, ordinal = 0, expectedReason = BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED)
         // sprint 試驗刻意縮短 AI 的等待時間，只記錄不檢查。
         checkAiDecisions(label = "first match", count = aiDecisions.read() - aiBefore, required = !sprintTrial)
     }
@@ -943,6 +1002,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param server 這一段的伺服器；關服時存檔解除綁定後，改回刻速仍設定到同一個伺服器。
      * @param games 要等待的牌桌與它們進行中的牌局；任一桌推進中時以原速執行。
      * @param label 檢查名稱中的步驟說明，例如 `first match`。
+     * @param windowId 所在的觀察窗口，回到原速的確認記在它底下。
      * @param observe 每次檢查是否回房前呼叫，供步驟記錄診斷資料。檢查以約 50 毫秒的實際時間輪詢，加速時兩次之間可能跨過許多刻。
      * @return 加速有開始、至少有一個刻間隔以加速刻速排程、沒有提早結束、各桌在時限內回到房間，而且確認改回原速時為 `true`；
      *   否則已記下失敗的檢查，呼叫端不再等待封存。
@@ -951,6 +1011,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         server: MinecraftServer,
         games: List<Pair<AutotestServerTable, Game>>,
         label: String,
+        windowId: Uuid,
         observe: suspend () -> Unit = {},
     ): Boolean {
         val acceleration = AutotestAcceleration(
@@ -975,6 +1036,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             acceleration = acceleration,
             gameIds = games.map { (_, game) -> game.id },
             label = label,
+            windowId = windowId,
             outcome = {
                 val outcomes = games.map { (table, game) -> table.rule to tickMatchReturn(game) }
                 val failed = outcomes.firstNotNullOfOrNull { (rule, outcome) -> (outcome as? AutotestWaitOutcome.Failed)?.let { "$rule: ${it.reason}" } }
@@ -1004,6 +1066,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             val stopped = acceleration.stop()
             activeAcceleration?.takeIf { it.acceleration === acceleration }?.awaitRestore(arrivals)
             restored = stopped == AutotestAcceleration.StopResult.RESTORED
+            if (restored) restoredWindows += windowId
             // 改回失敗時保留，關服時再試一次並寫進關機那一步的報告。
             if (restored) activeAcceleration = null
             timings += acceleration.timing()
@@ -1024,28 +1087,70 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private fun runServerCommand(server: MinecraftServer, command: String): Int = performCommand(server, server.createCommandSourceStack().withSuppressedOutput(), command)
 
     /**
-     * 記下各桌這一場的終局摘要（完成方式、原因、最後一局的局數與名次分數），供加速前後的執行互相比對。
-     * 指定 [expectedReason] 時，正常完成而且原因相同才通過；否則收到終局事件就通過。
+     * 記下各桌這一場的終局（完成方式、原因、最後一局的局數與依座位順序的分數），供加速前後的執行互相比對。
+     *
+     * - 沒有終局事件、終局沒有局數、或有座位對不到分數時，記錄的檢查失敗。
+     * - 指定 [expectedReason] 時，另檢查終局為正常完成且原因相同。
      *
      * @param games 各規則開局時的牌局。
+     * @param ordinal 這些牌局是各自牌桌的第幾場，從 0 起算。
      * @param expectedReason 預期的終局原因；只記錄、不要求原因時為 null。
      */
-    private fun AutotestServerContext.recordOutcomes(games: Map<String, Game>, expectedReason: String?) {
+    private fun AutotestServerContext.recordOutcomes(games: Map<String, Game>, ordinal: Int, expectedReason: String?) {
         for (table in tables) {
-            val event = worldTest().endedMatches[games.getValue(table.rule).matchId]
-            val summary = event?.let { ended ->
-                "${ended.completion} ${ended.reasonId} round ${ended.roundContext?.roundNumber ?: "missing"} scores ${ended.standings.map { it.score }}"
-            }
+            val game = games.getValue(table.rule)
+            val event = worldTest().endedMatches[game.matchId]
+            val recorded = event?.let { recordOutcome(table, game, ordinal, it) }
+            val complete = recorded?.round != null && recorded.scores != null
+            val summary = recorded?.let { "${it.completion} ${it.reason} round ${it.round ?: "missing"} seat scores ${it.scores ?: "unmatched"}" }
             if (expectedReason == null) {
-                check("The ${table.rule} match outcome is recorded for comparison", event != null, summary)
+                check("The ${table.rule} match outcome is recorded for comparison", complete, summary)
             } else {
                 check(
                     name = "The ${table.rule} match completes with $expectedReason; its outcome is recorded for comparison",
-                    passed = event?.completion == MatchCompletion.COMPLETED && event.reasonId == expectedReason,
+                    passed = complete && recorded.completion == MatchCompletion.COMPLETED.name && recorded.reason == expectedReason,
                     detail = summary,
                 )
             }
         }
+    }
+
+    /**
+     * 把一場的終局加進報告的每場證據。分數依開局座位（[MahjongPlayer.initialSeatIndex]）的順序排列，不受換位影響；
+     * 名次清單有重複或缺少的玩家時沒有分數。
+     *
+     * @param table 牌桌。
+     * @param game 開局或讀回時的牌局，提供座位順序。
+     * @param ordinal 這是這張牌桌的第幾場，從 0 起算。
+     * @param event 這一場的結束事件。
+     * @return 記下的終局。
+     */
+    private fun AutotestServerContext.recordOutcome(table: AutotestServerTable, game: Game, ordinal: Int, event: MatchEndedEvent): AutotestOutcomeEvidence {
+        val seats = game.tableState.players.map { it.initialSeatIndex to it.id }
+        val outcome = AutotestOutcomeEvidence(
+            rule = table.rule,
+            ordinal = ordinal,
+            matchId = game.matchId.toString(),
+            step = stepId,
+            completion = event.completion.name,
+            reason = event.reasonId,
+            round = event.roundContext?.roundNumber,
+            scores = seatOrderedScores(seats, event.standings.map { it.playerId to it.score }),
+        )
+        outcomeEvidence += outcome
+        return outcome
+    }
+
+    /**
+     * 登記這些牌局要寫進報告的 AI 決策區段。場次已在開局前以 [AutotestAiDecisionCounter.track] 登記。
+     *
+     * @param games 各規則開局時的牌局，可以只有部分牌桌。
+     * @param ordinal 這些牌局是各自牌桌的第幾場，從 0 起算。
+     * @param step 區段所屬的步驟。
+     * @param segment 區段涵蓋的期間。
+     */
+    private fun planAiSegments(games: Map<String, Game>, ordinal: Int, step: String, segment: AutotestAiSegment) {
+        for ((rule, game) in games) plannedAiSegments += PlannedAiSegment(rule, ordinal, game.matchId, step, segment)
     }
 
     /**
@@ -1153,8 +1258,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 機器人都坐莊家位置，各桌第一個要做決定的就是它；牌局停在等機器人決定，記錄後到關機前不會再前進。
         // 其他家坐莊時，可能在機器人輪到之前就讓這一場結束（例如九種九牌），或在記錄之後才做動作（例如拔北）。
         secondMatchAiStart = aiDecisions.read()
-        secondMatchAppJob = world().appScope.coroutineContext[Job]
         val games = startMatches(matchIndex = 1, botsAsDealers = true) ?: return
+        planAiSegments(games, ordinal = 1, step = "$PHASE_START-shutdown", segment = AutotestAiSegment.BEFORE_RESTART)
         for (table in tables) {
             awaitDecisionTimer("${table.botName}'s decision time is counting down", games.getValue(table.rule), bots.getValue(table.botName).playerId())
         }
@@ -1500,12 +1605,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         val started = games.mapValues { checkNotNull(it.value) }
         profiled(tables.map { it to started.getValue(it.rule) }) {
-            observeArrivals(label = "resumed matches", games = tables.map { it to started.getValue(it.rule) }) {
-                if (accelerationRequested && !accelerateUntilReturned(worldTest().server, tables.map { it to started.getValue(it.rule) }, label = "resumed matches")) return@profiled
+            observeArrivals(label = "resumed matches", games = tables.map { it to started.getValue(it.rule) }, ordinal = 1) { windowId ->
+                val accelerated = accelerationRequested &&
+                    accelerateUntilReturned(worldTest().server, tables.map { it to started.getValue(it.rule) }, label = "resumed matches", windowId = windowId)
+                if (accelerationRequested && !accelerated) return@profiled
                 waitForMatchesToFinish(started, matchIndex = 1)
             }
         }
-        recordOutcomes(started, expectedReason = null)
+        recordOutcomes(started, ordinal = 1, expectedReason = null)
         val beforeRestart = earlierResults.flatMap { it.timings }.firstOrNull { it.name == SECOND_MATCH_BEFORE_RESTART }?.let(AutotestAiDecisionCounter.Count::fromTiming)
         if (!check("The AI decisions of the matches before the restart were recorded", beforeRestart != null)) return
         checkAiDecisions(label = "resumed matches", count = checkNotNull(beforeRestart) + (aiDecisions.read() - resumedAiStart))
@@ -1576,6 +1683,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         withServerConfig({ it.copy(inactiveRoundLimit = 1) }) {
             val aiBefore = aiDecisions.read()
             val game = startMatch(table, matchIndex = 2) ?: return@withServerConfig
+            planAiSegments(mapOf(table.rule to game), ordinal = 2, step = stepId, segment = AutotestAiSegment.WHOLE)
             val names = (INACTIVE_GUEST_NAMES + table.botName).associateBy(AutotestBotPlayer::playerIdOf)
             val activityByRound = linkedMapOf<Int, String>()
             profiled(listOf(table to game)) {
@@ -1587,8 +1695,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
                             "timedOut=${activity.timedOutPlayerIds.map(names::get)} streak=${current.inactiveRoundStreak}"
                     }
                 }
-                observeArrivals(label = "idle match", games = listOf(table to game)) {
-                    if (accelerationRequested && !accelerateUntilReturned(worldTest().server, listOf(table to game), label = "idle match", observe = recordActivity)) {
+                observeArrivals(label = "idle match", games = listOf(table to game), ordinal = 2) { windowId ->
+                    val accelerated = accelerationRequested &&
+                        accelerateUntilReturned(worldTest().server, listOf(table to game), label = "idle match", windowId = windowId, observe = recordActivity)
+                    if (accelerationRequested && !accelerated) {
                         check("The idle match activity observed before the failure is recorded", true, "ended ${worldTest().endedMatches.containsKey(game.matchId)}; rounds $activityByRound")
                         return@profiled
                     }
@@ -1602,6 +1712,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     name = "The match ends normally because nobody acted for a round",
                     passed = event.completion == MatchCompletion.COMPLETED && event.reasonId == BuiltInMatchEndReasonIds.PLAYERS_INACTIVE,
                     detail = "${event.completion} ${event.reasonId}; rounds $activityByRound",
+                )
+                val outcome = recordOutcome(table, game, ordinal = 2, event)
+                check(
+                    name = "The ${table.rule} match outcome is recorded for comparison",
+                    passed = outcome.round != null && outcome.scores != null,
+                    detail = "round ${outcome.round ?: "missing"} seat scores ${outcome.scores ?: "unmatched"}",
                 )
                 if (checkArchived("The ${table.rule} match is archived", game.matchId)) recordReplay(table, game.matchId, matchIndex = 2)
             }
@@ -1622,6 +1738,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         table.approach(bot)
         val members = checkNotNull(world().roomRepository.getRoom(tableId)).playerIds
         val matchId = Uuid.random()
+        // 在這一場的決策可能開始之前登記，它的 AI 決策從頭分開累計。呼叫端決定是否把它寫進報告的每場證據，例如離線過久中止的那一場不寫。
+        aiDecisions.track(tableId, matchId)
         val job = AutotestServerTable.rooms(world()).start(player = bot, seatOrder = listOf(bot.playerId()) + (members - bot.playerId()), matchSeed = table.matchSeed(matchIndex), matchId = matchId)
         return startedMatch("The ${table.rule} table starts a match", tableId, matchId, job)
     }
@@ -1662,6 +1780,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 null
             }
             val matchId = Uuid.random()
+            // 在這一場的決策可能開始之前登記，它的 AI 決策從頭分開累計。
+            aiDecisions.track(checkNotNull(table.tableId), matchId)
             starts += Triple(table, matchId, AutotestServerTable.rooms(world()).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(matchIndex), matchId = matchId))
         }
         val games = starts.map { (table, matchId, job) -> table.rule to startedMatch("The ${table.rule} table starts a match", checkNotNull(table.tableId), matchId, job) }
@@ -1821,6 +1941,16 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 )
             }
             replays += recorded
+            replayEvidence += AutotestReplayEvidence(
+                rule = table.rule,
+                ordinal = matchIndex,
+                matchId = matchId.toString(),
+                step = stepId,
+                normalization = recorded.normalization,
+                transactionCount = recorded.transactionCount,
+                sha256 = recorded.sha256,
+                file = recorded.file,
+            )
             registered = true
             check(name, true, "${recorded.transactionCount} transactions, sha256 ${recorded.sha256}")
             recorded
@@ -1882,7 +2012,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         // 第二場在重啟前的次數到此為止，帶到第二段合計。沒有結束時不帶，第二段的檢查失敗。
         if (phase == PHASE_START) {
             secondMatchAiStart?.let { start ->
-                val job = secondMatchAppJob
+                val job = appJob
                 val settled = job?.let { aiDecisions.settledSince(start, it) }
                 val detail = "completed ${job?.isCompleted}, cancelled ${job?.isCancelled}"
                 if (context.check("The AI decisions of the second match settled before the restart", settled != null, detail)) {
@@ -1900,7 +2030,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
             context.timings += timing
             context.check("The /tick sprint left running by a cancelled first match is stopped at shutdown", stopped != AutotestSprint.StopResult.STOP_FAILED, "$stopped")
         }
-        interruptedArrivals?.let { context.recordArrivals(it) }
+        context.recordAiSegments()
+        interruptedArrivals?.let { context.recordArrivals(it, AutotestWindowState.INTERRUPTED, SERVER_STOPPING) }
         for (record in arrivals.restoreRecords()) {
             val confirmed = record.confirmedAtSample
             context.check(
@@ -1911,6 +2042,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         accelerationAtShutdown?.let { active ->
             // 再停止一次：改回原速失敗時重試，已改回時回傳同一個結果。
+            // 關服時重試成功不算這段等待已確認回到原速：確認只看步驟中的改回與之後的原速排程。
             val stopped = active.acceleration.stop()
             context.timings += active.acceleration.timing()
             context.check("The tick acceleration of the ${active.label} running when the server stopped is restored", stopped == AutotestAcceleration.StopResult.RESTORED, "$stopped")
@@ -1920,6 +2052,86 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val passed = context.checks.all { it.passed }
         results += result("$phase-shutdown", if (passed) AutotestStatus.PASSED else AutotestStatus.FAILED, elapsed ?: Duration.ZERO, context, null)
         writeReport()
+    }
+
+    /**
+     * 關服後記下這一段登記的每場 AI 決策區段。
+     *
+     * - 回報決策結果的伺服器權威工作自行結束（沒有因關服逾時被取消）時才讀，之後不會再有結果；沒有結束時檢查失敗，不寫任何區段。
+     * - 區段的場次沒有登記時檢查失敗，不寫零列。
+     * - 受測牌桌上有不屬於任何登記場次的結果時檢查失敗，例如場次識別碼傳錯。
+     */
+    private fun AutotestServerContext.recordAiSegments() {
+        val job = appJob
+        val settled = job != null && job.isCompleted && !job.isCancelled
+        val detail = "completed ${job?.isCompleted}, cancelled ${job?.isCancelled}"
+        if (check("The AI decisions of the tracked matches settled before the $phase shutdown", settled, detail)) {
+            val unread = plannedAiSegments.filter { aiDecisions.read(it.matchId) == null }
+            if (check("Every AI decision segment belongs to a tracked match", unread.isEmpty(), unread.joinToString { "${it.rule} ${it.ordinal}" }.ifEmpty { null })) {
+                aiSegmentEvidence = plannedAiSegments.map { planned ->
+                    val count = checkNotNull(aiDecisions.read(planned.matchId))
+                    AutotestAiSegmentEvidence(
+                        rule = planned.rule,
+                        ordinal = planned.ordinal,
+                        matchId = planned.matchId.toString(),
+                        step = planned.step,
+                        segment = planned.segment,
+                        decided = count.of(AiDecisionOutcome.DECIDED),
+                        timedOut = count.of(AiDecisionOutcome.TIMED_OUT),
+                        previousStillRunning = count.of(AiDecisionOutcome.PREVIOUS_STILL_RUNNING),
+                        strategyFailed = count.of(AiDecisionOutcome.STRATEGY_FAILED),
+                    )
+                }
+            }
+        }
+        check("Every AI decision on the test tables belongs to a tracked match", aiDecisions.untracked == 0L, "untracked ${aiDecisions.untracked}")
+    }
+
+    /**
+     * 這一段的每場證據。
+     *
+     * @return 證據。
+     */
+    private fun matchEvidence(): AutotestReportEvidence {
+        val sampledWindows = arrivals.restoreRecords().filter { it.confirmedAtSample != null }.mapTo(mutableSetOf()) { it.windowId }
+        return AutotestReportEvidence(
+            schema = AutotestReportEvidence.SCHEMA,
+            outcomes = outcomeEvidence.toList(),
+            aiSegments = aiSegmentEvidence,
+            windows = closedWindows.map { closed ->
+                val window = closed.window
+                AutotestWindowEvidence(
+                    windowId = window.windowId.toString(),
+                    step = window.step,
+                    mode = window.mode,
+                    state = closed.state,
+                    closeReason = closed.reason,
+                    loopSamples = window.tracker.samplesWhileOpen,
+                    restore = AutotestRestoreState.of(
+                        mode = window.mode,
+                        state = closed.state,
+                        controllerRestored = window.windowId in restoredWindows,
+                        sampledNormal = window.windowId in sampledWindows,
+                    ),
+                )
+            },
+            arrivals = closedWindows.flatMap { closed ->
+                val window = closed.window
+                val samples = window.tracker.samples()
+                window.tracker.counts().map { (matchId, count) ->
+                    AutotestArrivalEvidence(
+                        rule = window.rules.getValue(matchId),
+                        ordinal = window.ordinal,
+                        matchId = matchId.toString(),
+                        windowId = window.windowId.toString(),
+                        samplesWhileOpen = samples.getValue(matchId),
+                        fastArrivals = count,
+                        closeReason = window.tracker.closeReason(matchId) ?: closed.reason,
+                    )
+                }
+            },
+            replays = replayEvidence.toList(),
+        )
     }
 
     /** 寫出包含前一段與這一段的報告，兩個報告檔都寫好之後才記下這一段已完成。 */
@@ -1950,6 +2162,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 },
                 handoffId = handoffId,
             ),
+            evidence = matchEvidence(),
             startedAt = startedAt,
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
@@ -2109,6 +2322,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
         /** 報告的 JSON 格式。 */
         private val JSON = Json { prettyPrint = true }
 
+        /** 等待的一方結束觀察時，其餘場次的關閉原因。 */
+        private const val WAIT_ENDED = "The wait ended"
+
+        /** 關服時中斷觀察的關閉原因。 */
+        private const val SERVER_STOPPING = "The server is stopping"
+
         /** 第一段關服時記下的、第二場在重啟前的 AI 決策次數的量測名稱。 */
         private const val SECOND_MATCH_BEFORE_RESTART = "second match AI decisions before the restart"
 
@@ -2172,27 +2391,46 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 }
 
-/** 一段牌局等待的觀察模式。 */
-private enum class ArrivalMode {
-    /** 加速：每一場都要有快刻抵達。 */
-    ACCELERATED,
-
-    /** 原速：每一場都必須沒有快刻抵達。 */
-    NORMAL,
-
-    /** sprint 試驗：只記錄。 */
-    SPRINT_TRIAL,
-}
-
 /**
  * 一段觀察中的牌局等待。
  *
+ * @property windowId 這段等待的識別碼。
+ * @property step 開始等待的步驟。
  * @property label 牌局步驟名稱。
- * @property mode 觀察模式。
+ * @property mode 這段等待要求的刻模式：加速時每一場都要有快刻抵達，原速時每一場都必須沒有，sprint 試驗只記錄。
+ * @property ordinal 這些牌局是各自牌桌的第幾場，從 0 起算。
  * @property rules 每一場所屬牌桌的規則，報告以它標示場次。
  * @property tracker 每場的計數。
  */
-private class ArrivalWindow(val label: String, val mode: ArrivalMode, val rules: Map<Uuid, String>, val tracker: AutotestFastArrivals)
+private class ArrivalWindow(
+    val windowId: Uuid,
+    val step: String,
+    val label: String,
+    val mode: AutotestTickMode,
+    val ordinal: Int,
+    val rules: Map<Uuid, String>,
+    val tracker: AutotestFastArrivals,
+)
+
+/**
+ * 一段結束觀察的等待。
+ *
+ * @property window 等待。
+ * @property state 等待的一方結束觀察，還是關服時中斷。
+ * @property reason 結束觀察時其餘場次的關閉原因。
+ */
+private class ClosedArrivalWindow(val window: ArrivalWindow, val state: AutotestWindowState, val reason: String)
+
+/**
+ * 一段要寫進報告的 AI 決策區段。
+ *
+ * @property rule 規則識別碼。
+ * @property ordinal 這是這張牌桌的第幾場，從 0 起算。
+ * @property matchId 場次識別碼，已以 [AutotestAiDecisionCounter.track] 登記。
+ * @property step 區段所屬的步驟。
+ * @property segment 區段涵蓋的期間。
+ */
+private class PlannedAiSegment(val rule: String, val ordinal: Int, val matchId: Uuid, val step: String, val segment: AutotestAiSegment)
 
 /**
  * 一個牌局步驟正在進行的刻加速。
@@ -2200,9 +2438,16 @@ private class ArrivalWindow(val label: String, val mode: ArrivalMode, val rules:
  * @property acceleration 刻加速。
  * @property gameIds 判斷是否有牌局在推進時要看的對局。
  * @property label 所屬步驟的說明，寫進關機報告的檢查名稱。
+ * @property windowId 所在的觀察窗口。
  * @property outcome 在伺服器主執行緒的刻結束時讀：各桌都回到房間時就緒，任一桌不可能再回房時失敗，其他情況還在等。
  */
-private class ActiveAcceleration(val acceleration: AutotestAcceleration, val gameIds: List<Uuid>, val label: String, val outcome: () -> AutotestWaitOutcome<Unit>) {
+private class ActiveAcceleration(
+    val acceleration: AutotestAcceleration,
+    val gameIds: List<Uuid>,
+    val label: String,
+    val windowId: Uuid,
+    val outcome: () -> AutotestWaitOutcome<Unit>,
+) {
     /** 回到原速的確認；控制器還沒要求改回原速時為 null。 */
     private var restore: AutotestArrivalObservation.RestoreRecord? = null
 
@@ -2212,7 +2457,7 @@ private class ActiveAcceleration(val acceleration: AutotestAcceleration, val gam
      * @param arrivals 主迴圈的觀察。
      */
     fun awaitRestore(arrivals: AutotestArrivalObservation) {
-        if (restore == null) restore = arrivals.awaitRestore(label)
+        if (restore == null) restore = arrivals.awaitRestore(label, windowId)
     }
 }
 

@@ -89,6 +89,7 @@ class AutotestReportIdentityTest {
                 tickMode = AutotestTickMode.SPRINT_TRIAL,
                 handoffId = null,
             ),
+            evidence = null,
             startedAt = "2026-12-12T23:22",
             durationMillis = 10,
             status = AutotestStatus.ABORTED,

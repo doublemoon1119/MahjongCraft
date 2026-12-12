@@ -234,6 +234,7 @@ internal class AutotestClientRunner(
             target = target(),
             runId = evidence?.runId,
             identity = null,
+            evidence = null,
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,

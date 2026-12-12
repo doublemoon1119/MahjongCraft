@@ -5,32 +5,64 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecision
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import kotlinx.coroutines.Job
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
- * 依結果累計測試牌桌上每次有結果的 AI 決策，供步驟比較前後兩次讀數。全部牌桌合計之外，也依建立決策請求時的場次分開累計。
+ * 依結果累計受測牌桌上每次有結果的 AI 決策，供步驟比較前後兩次讀數。
  *
- * 合計與各場的累計數分別更新，每種結果也逐項讀取；讀取期間仍有回報時，各數值可能來自不同時點。需要一致的讀數時，先等回報決策
- * 結果的工作結束（[settledSince]）。
- *
- * 只計 AI 決策執行器回報的結果：策略算出、等待逾時、先前的呼叫仍未結束與策略失敗。指令驗證失敗後改用預設指令的情況不在其中。
- * 回報可能來自任何執行緒，計數以原子操作累計。
- *
- * @property tracked 判斷一張牌桌是否為受測牌桌。
+ * - 受測牌桌是以 [track] 登記過場次的牌桌；其他牌桌的結果不計。
+ * - 全部受測牌桌合計之外，也依建立決策請求時的場次分開累計。結果的牌桌必須是那一場登記時的牌桌才算進那一場；否則只算進合計與
+ *   [untracked]，例如場次識別碼傳錯、或忘了登記。換場後前一場晚到的結果仍算進前一場。
+ * - 合計與各場的累計數分別更新，每種結果也逐項讀取；讀取期間仍有回報時，各數值可能來自不同時點。需要一致的讀數時，先等回報決策
+ *   結果的工作結束（[settledSince]）。
+ * - 只計 AI 決策執行器回報的結果：策略算出、等待逾時、先前的呼叫仍未結束與策略失敗。指令驗證失敗後改用預設指令的情況不在其中。
+ * - 回報可能來自任何執行緒；登記與計數都使用並行容器與原子操作，不讀其他可變狀態。
  */
-internal class AutotestAiDecisionCounter(private val tracked: (Uuid) -> Boolean) : AiDecisionObserver {
+internal class AutotestAiDecisionCounter : AiDecisionObserver {
+    /**
+     * 一場登記的牌桌與依 [AiDecisionOutcome] 順序排列的累計數。
+     *
+     * @property tableId 登記時的牌桌。
+     */
+    private class MatchCounts(val tableId: Uuid) {
+        /** 依 [AiDecisionOutcome] 順序排列的累計數。 */
+        val counts = AtomicLongArray(AiDecisionOutcome.entries.size)
+    }
+
     /** 依 [AiDecisionOutcome] 順序排列的累計數。 */
     private val counts = AtomicLongArray(AiDecisionOutcome.entries.size)
 
-    /** 每一場依 [AiDecisionOutcome] 順序排列的累計數。 */
-    private val countsByMatch = ConcurrentHashMap<Uuid, AtomicLongArray>()
+    /** 登記過場次的牌桌。 */
+    private val tables = ConcurrentHashMap.newKeySet<Uuid>()
+
+    /** 登記的每一場。 */
+    private val countsByMatch = ConcurrentHashMap<Uuid, MatchCounts>()
+
+    /** 受測牌桌上不屬於登記場次、或牌桌與登記時不同的結果數。 */
+    private val untrackedCount = AtomicLong()
+
+    /** 受測牌桌上不屬於登記場次、或牌桌與登記時不同的結果數。 */
+    val untracked: Long get() = untrackedCount.get()
+
+    /**
+     * 登記一場，之後它的結果分開累計。已登記時保留原本的牌桌與累計數。在那一場的決策可能開始之前呼叫。
+     *
+     * @param tableId 這一場的牌桌。
+     * @param matchId 場次識別碼。
+     */
+    fun track(tableId: Uuid, matchId: Uuid) {
+        tables += tableId
+        countsByMatch.putIfAbsent(matchId, MatchCounts(tableId))
+    }
 
     override fun onDecision(gameId: Uuid, matchId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
-        if (!tracked(gameId)) return
+        if (gameId !in tables) return
         counts.incrementAndGet(outcome.ordinal)
-        countsByMatch.computeIfAbsent(matchId) { AtomicLongArray(AiDecisionOutcome.entries.size) }.incrementAndGet(outcome.ordinal)
+        val match = countsByMatch[matchId]?.takeIf { it.tableId == gameId }
+        if (match == null) untrackedCount.incrementAndGet() else match.counts.incrementAndGet(outcome.ordinal)
     }
 
     /**
@@ -43,10 +75,10 @@ internal class AutotestAiDecisionCounter(private val tracked: (Uuid) -> Boolean)
     /**
      * 一場目前的累計數。
      *
-     * @param matchId 那一場。
-     * @return 讀數。這一場沒有任何有結果的決策時，每種結果都是 0。
+     * @param matchId 場次識別碼。
+     * @return 讀數。登記後還沒有任何有結果的決策時，每種結果都是 0；沒有登記時為 null。
      */
-    fun read(matchId: Uuid): Count = countsByMatch[matchId]?.toCount() ?: Count(AiDecisionOutcome.entries.associateWith { 0L })
+    fun read(matchId: Uuid): Count? = countsByMatch[matchId]?.counts?.toCount()
 
     /**
      * 把累計數轉成讀數。

@@ -94,6 +94,21 @@ class AutotestArrivalObservationTest {
         assertEquals(0L, tracker.counts().getValue(first))
     }
 
+    /** 每一場只在觀察中時累計主迴圈通知數；回到房間之後不再增加，窗口的總數照算到最後一場關閉。 */
+    @Test
+    fun `each match counts loop samples only while it is observed`() {
+        val tracker = begin(first, second)
+        loop(arrival = null, scheduled = NORMAL)
+        returned += first
+        loop(arrival = NORMAL, scheduled = NORMAL)
+        loop(arrival = NORMAL, scheduled = NORMAL)
+        returned += second
+        loop(arrival = NORMAL, scheduled = NORMAL)
+
+        assertEquals(mapOf(first to 1L, second to 3L), tracker.samples())
+        assertEquals(3L, tracker.samplesWhileOpen)
+    }
+
     /** 新一段觀察不繼承上一段的排程；同一桌的新場次是另一個識別碼，從 0 開始。 */
     @Test
     fun `a new window starts without a prior schedule`() {
@@ -146,20 +161,22 @@ class AutotestArrivalObservationTest {
         assertEquals("The wait ended", next.closeReason(second))
     }
 
-    /** 回到原速的確認：第一個以原速排程的一輪；之前還是快間隔的輪不算。關服前都沒有時沒有確認。兩次加速各自記錄。 */
+    /** 回到原速的確認：第一個以原速排程的一輪；之前還是快間隔的輪不算。關服前都沒有時沒有確認。兩次加速各自記錄所屬的窗口。 */
     @Test
     fun `restores are confirmed by the first loop scheduled at the normal rate`() {
-        val firstRestore = observation.awaitRestore("first")
+        val firstWindow = Uuid.random()
+        val firstRestore = observation.awaitRestore("first", firstWindow)
         observation.onLoopSample(FAST, FAST, frozen = false)
         observation.onLoopSample(FAST, NORMAL, frozen = false)
         assertEquals(2L, firstRestore.confirmedAtSample)
 
-        val secondRestore = observation.awaitRestore("second")
+        val secondRestore = observation.awaitRestore("second", Uuid.random())
         assertNull(secondRestore.confirmedAtSample, "The server stopped before another loop")
         observation.onLoopSample(NORMAL, NORMAL, frozen = false)
         assertEquals(1L, secondRestore.confirmedAtSample)
         assertEquals(2L, firstRestore.confirmedAtSample)
         assertEquals(listOf("first", "second"), observation.restoreRecords().map { it.label })
+        assertEquals(firstWindow, observation.restoreRecords().first().windowId)
     }
 
     private companion object {

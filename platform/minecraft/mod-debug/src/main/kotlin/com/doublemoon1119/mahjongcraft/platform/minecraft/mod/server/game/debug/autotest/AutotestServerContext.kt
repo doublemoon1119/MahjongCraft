@@ -13,13 +13,13 @@ import kotlinx.coroutines.Job
 /**
  * 伺服器自動測試一個步驟的檢查紀錄與等待條件的操作。全部操作都在伺服器主執行緒上執行。
  *
- * @property stepId 步驟識別碼，寫進等待紀錄。
+ * @property stepId 步驟識別碼，寫進等待紀錄與報告的每場證據。
  * @property pendingWaits 這一段的等待紀錄。
  * @property lifetime 等待已不可能結束的原因，例如伺服器停止或測試存檔換掉。還可以等時為 null。
  * @property gameTime 目前的伺服器遊戲刻數，寫進等待紀錄。
  */
 internal class AutotestServerContext(
-    private val stepId: String,
+    val stepId: String,
     private val pendingWaits: AutotestPendingWaits,
     private val lifetime: () -> String?,
     private val gameTime: () -> Long?,

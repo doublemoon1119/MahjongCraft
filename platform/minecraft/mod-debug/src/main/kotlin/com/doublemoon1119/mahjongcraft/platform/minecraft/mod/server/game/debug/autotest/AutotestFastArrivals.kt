@@ -31,6 +31,9 @@ internal class AutotestFastArrivals(private val normalIntervalNanos: Long = NORM
     /** 這一輪抵達的刻得分的場次，刻結束時記進計數。 */
     private var pending: Set<Uuid> = emptySet()
 
+    /** 每一場在觀察中時收到的主迴圈通知數，依第一次開始觀察的順序。 */
+    private val samples = LinkedHashMap<Uuid, Long>()
+
     /** 有場次在觀察中時收到的主迴圈通知數。 */
     var samplesWhileOpen: Long = 0L
         private set
@@ -42,7 +45,10 @@ internal class AutotestFastArrivals(private val normalIntervalNanos: Long = NORM
      */
     fun open(matchIds: Collection<Uuid>) {
         for (matchId in matchIds) {
-            if (counts.putIfAbsent(matchId, 0L) == null) open += matchId
+            if (counts.putIfAbsent(matchId, 0L) == null) {
+                samples[matchId] = 0L
+                open += matchId
+            }
         }
     }
 
@@ -77,6 +83,7 @@ internal class AutotestFastArrivals(private val normalIntervalNanos: Long = NORM
      */
     fun onLoopSample(arrivalIntervalNanos: Long?, scheduledIntervalNanos: Long, frozen: Boolean) {
         if (open.isNotEmpty()) samplesWhileOpen++
+        for (matchId in open) samples[matchId] = samples.getValue(matchId) + 1
         val arrivedFast = !frozen && arrivalIntervalNanos != null && arrivalIntervalNanos < normalIntervalNanos
         pending = if (arrivedFast) scheduledFast.intersect(open) else emptySet()
         scheduledFast = if (!frozen && scheduledIntervalNanos < normalIntervalNanos) open.toSet() else emptySet()
@@ -90,6 +97,9 @@ internal class AutotestFastArrivals(private val normalIntervalNanos: Long = NORM
 
     /** @return 每一場的計數，依開始觀察的順序。 */
     fun counts(): Map<Uuid, Long> = LinkedHashMap(counts)
+
+    /** @return 每一場在觀察中時收到的主迴圈通知數，依開始觀察的順序。 */
+    fun samples(): Map<Uuid, Long> = LinkedHashMap(samples)
 
     /**
      * @param matchId 場次。

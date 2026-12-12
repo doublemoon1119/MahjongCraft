@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
 /**
- * 把報告轉成給人閱讀的 Markdown：先列整體結果、提醒事項與各步驟摘要，再列每個步驟的檢查、截圖與聲音。
+ * 把報告轉成給人閱讀的 Markdown：先列整體結果、執行身分、每場證據的筆數、提醒事項與各步驟摘要，再列每個步驟的檢查、截圖與聲音。
+ * 每場證據的內容只在 JSON 報告。
  *
  * @param report 自動測試報告。
  * @return Markdown 文字。
@@ -18,6 +19,12 @@ internal fun autotestReportMarkdown(report: AutotestReport): String = buildStrin
             value = "- Identity: run ${identity.runId}, revision ${identity.revision ?: "unknown"} (${identity.worktree.wireName()}), " +
                 "scenario ${identity.scenario} v${identity.scenarioVersion}, phase ${identity.phase}, tick mode ${identity.tickMode.wireName()}, " +
                 "handoff ${identity.handoffId ?: "none"}",
+        )
+    }
+    report.evidence?.let { evidence ->
+        appendLine(
+            value = "- Evidence: ${evidence.outcomes.size} outcomes, ${evidence.aiSegments.size} AI segments, ${evidence.windows.size} windows, " +
+                "${evidence.arrivals.size} arrivals, ${evidence.replays.size} replays",
         )
     }
     report.notes.forEach { appendLine("- Note: $it") }

@@ -23,8 +23,9 @@ internal class AutotestArrivalObservation : ServerLoopSampleListener {
      * 一次加速結束後回到原速的確認。
      *
      * @property label 加速的牌局步驟名稱。
+     * @property windowId 加速所在的觀察窗口。
      */
-    class RestoreRecord(val label: String) {
+    class RestoreRecord(val label: String, val windowId: Uuid) {
         /** 開始等確認之後收到的主迴圈通知數。 */
         var samples: Long = 0L
             private set
@@ -99,9 +100,10 @@ internal class AutotestArrivalObservation : ServerLoopSampleListener {
      * 一次加速的控制器要求改回原速：開始等主迴圈以原速排程。
      *
      * @param label 加速的牌局步驟名稱。
+     * @param windowId 加速所在的觀察窗口。
      * @return 這次的確認紀錄。
      */
-    fun awaitRestore(label: String): RestoreRecord = RestoreRecord(label).also { restores += it }
+    fun awaitRestore(label: String, windowId: Uuid): RestoreRecord = RestoreRecord(label, windowId).also { restores += it }
 
     /** @return 開始等確認的加速，依開始等的順序。 */
     fun restoreRecords(): List<RestoreRecord> = restores.toList()
