@@ -1,9 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history
 
+import kotlin.uuid.Uuid
+
 /** 開始生成的安全結果，不含 SQL 或原始例外。 */
 sealed interface HistoryGenerationStartResult {
-    /** 已啟動一批工作。 */
-    data object Started : HistoryGenerationStartResult
+    /**
+     * 已啟動一批工作。
+     *
+     * @property batchId 這一批的識別碼，與進度中的批次識別碼相同。
+     */
+    data class Started(val batchId: Uuid) : HistoryGenerationStartResult
 
     /** 原有批次仍執行中。 */
     data object Busy : HistoryGenerationStartResult

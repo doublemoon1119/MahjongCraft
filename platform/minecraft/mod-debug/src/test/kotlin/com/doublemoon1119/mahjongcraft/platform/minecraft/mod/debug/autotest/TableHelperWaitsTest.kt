@@ -58,6 +58,34 @@ class TableHelperWaitsTest {
         failures.forEach { assertTrue(TableHelperWaits.matchReturn(it, matchId) is AutotestWaitOutcome.Failed, "$it") }
     }
 
+    /** 等某一場裡的條件：還在進行或在等回房時能等；換成別場、回到房間、被移除或結束卻沒有排定回房時不能。 */
+    @Test
+    fun `a match wait stops once the match is gone or over without a return`() {
+        assertNull(TableHelperWaits.matchGoneReason(venue(game = game), matchId))
+        assertNull(TableHelperWaits.matchGoneReason(venue(game = game.copy(isMatchOver = true, pendingTransition = PendingGameTransition.ReturnToRoom)), matchId))
+        val gone = listOf(
+            venue(game = game.copy(matchId = Uuid.random())),
+            venue(room = returnedRoom),
+            venue(),
+            venue(game = game.copy(isMatchOver = true, pendingTransition = null)),
+        )
+
+        gone.forEach { assertNotNull(TableHelperWaits.matchGoneReason(it, matchId), "$it") }
+    }
+
+    /** 離開：沒有對局時等到；還在或在等回房時繼續等；換成別場或結束卻沒有排定回房時失敗。 */
+    @Test
+    fun `a match departure is ready once no game is at the table`() {
+        assertEquals(AutotestWaitOutcome.Ready(Unit), TableHelperWaits.matchDeparture(venue(), matchId))
+        assertEquals(AutotestWaitOutcome.Ready(Unit), TableHelperWaits.matchDeparture(venue(room = returnedRoom), matchId))
+        assertTrue(TableHelperWaits.matchDeparture(venue(game = game), matchId) is AutotestWaitOutcome.Pending)
+        val returning = game.copy(isMatchOver = true, pendingTransition = PendingGameTransition.ReturnToRoom)
+        assertTrue(TableHelperWaits.matchDeparture(venue(game = returning), matchId) is AutotestWaitOutcome.Pending)
+        assertTrue(TableHelperWaits.matchDeparture(venue(game = game.copy(matchId = Uuid.random())), matchId) is AutotestWaitOutcome.Failed)
+        val stuck = game.copy(isMatchOver = true, pendingTransition = null)
+        assertTrue(TableHelperWaits.matchDeparture(venue(game = stuck), matchId) is AutotestWaitOutcome.Failed)
+    }
+
     /** 對局或房間：可以操作的對局或任何房間算等到；不能操作的對局繼續等；什麼都沒有時失敗。 */
     @Test
     fun `a game or a room settles on a ready game or any room`() {

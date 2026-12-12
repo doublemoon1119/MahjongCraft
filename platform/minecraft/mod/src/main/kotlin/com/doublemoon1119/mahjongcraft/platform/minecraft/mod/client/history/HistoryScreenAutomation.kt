@@ -19,6 +19,13 @@ interface HistoryScreenAutomation {
     fun automationSnapshot(): HistoryScreenAutomationSnapshot?
 
     /**
+     * 是否有還沒處理的開啟要求。要求在下一個用戶端 tick 結束時處理：開啟牌譜瀏覽，或因連線、畫面已改變而放棄。
+     *
+     * @return 有還沒處理的開啟要求時為 true。
+     */
+    fun automationOpenPending(): Boolean
+
+    /**
      * 讓列表顯示所有人的對局，與在篩選條件選擇「全部」相同。需要有查閱全部對局的權限。
      *
      * @return 是否已接受並重新查詢。

@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 /** 驗證歷史生成 debug 進度訊息只公開安全摘要。 */
 class HistoryGenerationChatFormattingTest {
@@ -57,6 +58,7 @@ class HistoryGenerationChatFormattingTest {
      * @return 含生成、封存、清理與磁碟用量數字的測試進度。
      */
     private fun progress(): HistoryGenerationProgress = HistoryGenerationProgress(
+        batchId = Uuid.random(),
         scenarioId = "small",
         requested = 7,
         generated = 4,

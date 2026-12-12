@@ -119,6 +119,43 @@ internal object TableHelperWaits {
     }
 
     /**
+     * 等 [matchId] 這一場裡的某個條件時，讀到的場地是否還能等下去。
+     *
+     * - 場地上已經不是這一場（回到房間、被移除或換成別的場次）時不能。
+     * - 這一場已經結束卻沒有排定回房時不能：之後不會再有變化。
+     *
+     * @param venue 讀到的場地。
+     * @param matchId 要等的那一場。
+     * @return 還能等時為 null；否則為原因。
+     */
+    fun matchGoneReason(venue: VenueSnapshot, matchId: Uuid): String? = when {
+        venue.matchId != matchId -> "The table no longer has match $matchId: $venue"
+        checkNotNull(venue.game).isMatchOver && !venue.returnPending -> "Match $matchId is over without a pending return: $venue"
+        else -> null
+    }
+
+    /**
+     * 等 [matchId] 這一場離開場地，場地上沒有任何對局。
+     *
+     * - 沒有對局時等到，不論有沒有房間。
+     * - 換成別的場次，或這一場已經結束卻沒有排定回房時失敗。
+     * - 這一場還在場地上時繼續等。
+     *
+     * @param venue 讀到的場地。
+     * @param matchId 要離開的那一場。
+     * @return 判斷結果。
+     */
+    fun matchDeparture(venue: VenueSnapshot, matchId: Uuid): AutotestWaitOutcome<Unit> {
+        val game = venue.game
+        return when {
+            game == null -> AutotestWaitOutcome.Ready(Unit)
+            game.matchId != matchId -> AutotestWaitOutcome.Failed("Another match replaced match $matchId: $venue")
+            game.isMatchOver && !venue.returnPending -> AutotestWaitOutcome.Failed("Match $matchId is over without a pending return: $venue")
+            else -> AutotestWaitOutcome.Pending("Match $matchId is at the table: $venue")
+        }
+    }
+
+    /**
      * 準備期間讀到的場地與已確認的那一場相比。
      *
      * @param venue 讀到的場地。

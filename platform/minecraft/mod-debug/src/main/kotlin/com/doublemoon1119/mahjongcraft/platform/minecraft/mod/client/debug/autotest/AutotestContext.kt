@@ -74,13 +74,19 @@ internal class AutotestContext(
     /**
      * 在單人世界的伺服器執行緒上執行一段程式，等它執行完。
      *
+     * 程式還沒執行完而那個伺服器已停止，或用戶端換了整合伺服器時，丟出例外：排入的程式可能永遠不會執行。
+     *
      * @param action 要執行的程式。
      * @return [action] 的結果。
+     * @throws IllegalStateException 沒有整合伺服器，或等待期間伺服器停止或換掉時丟出。
      */
     suspend fun <T> onServer(action: (MinecraftServer) -> T): T {
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
         val result = CompletableFuture.supplyAsync({ action(server) }, server)
-        while (!result.isDone) autotestPollPause()
+        while (!result.isDone) {
+            check(server.isRunning && client.singleplayerServer === server) { "The integrated server stopped before running the action" }
+            autotestPollPause()
+        }
         return result.join()
     }
 

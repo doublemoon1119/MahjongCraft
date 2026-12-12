@@ -2,10 +2,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDiskUsage
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 /**
  * 一批隔離對局的生成及正式保存進度，不包含玩家或牌面資料。
  *
+ * @property batchId 這一批的識別碼。每次開始新的一批都不同。
  * @property scenarioId 此批選用的場長情境。牌局沿用正式隨機初始化。
  * @property requested 要求生成的完整場數。
  * @property generated 已由 Flow 完整完成的場數。
@@ -25,6 +27,7 @@ import kotlin.time.Duration
  * @property archivedMatchIds 已證實封存的對局識別碼，依封存順序排列。
  */
 internal data class HistoryGenerationProgress(
+    val batchId: Uuid,
     val scenarioId: String,
     val requested: Int,
     val generated: Int = 0,
