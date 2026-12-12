@@ -129,6 +129,30 @@ class GameEventDeliveryTest {
         assertEquals(listOf(game.matchId), received)
     }
 
+    /** 提交之後，等交易釋放、排入佇列與交付期間都算沒交付完；交付結束後才不算。 */
+    @Test
+    fun `undelivered events include the wait for release and the queued and running delivery`() {
+        val scheduler = ManualScheduler()
+        val deliveringSeen = mutableListOf<Boolean>()
+        lateinit var subject: GameEventDelivery
+        val endpoint = MahjongCraftEvent.create<MatchStartedListener>().also {
+            it.register(MatchStartedListener { _, _ -> deliveringSeen += subject.hasUndeliveredEvents() })
+        }
+        subject = delivery(scheduler, endpoint)
+        assertFalse(subject.hasUndeliveredEvents())
+        val session = subject.startSession()
+        assertFalse(subject.hasUndeliveredEvents())
+
+        subject.onCommitted(session, 1, startFacts())
+        assertTrue(subject.hasUndeliveredEvents())
+        subject.onReleased(session, 1)
+        assertTrue(subject.hasUndeliveredEvents())
+        scheduler.runNext()
+
+        assertEquals(listOf(true), deliveringSeen)
+        assertFalse(subject.hasUndeliveredEvents())
+    }
+
     /** 已成立的規則結果會交付給規則結果訂閱者。 */
     @Test
     fun `resolved rule results are delivered`() {

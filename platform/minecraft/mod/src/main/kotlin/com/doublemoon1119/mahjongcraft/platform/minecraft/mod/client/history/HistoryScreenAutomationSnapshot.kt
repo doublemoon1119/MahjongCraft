@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTra
  * @property roundCount 摘要中的局數。還沒開啟或還沒載入摘要時為 null。
  * @property replayStep 回放目前的步數：0 是初始牌面，k 是第 k - 1 筆交易完成後。不在回放時為 null。
  * @property replayStepReady 回放目前這一步的牌面是否已經載入。
- * @property replayTransactions 回放這一局已取得的全部交易。整局事件還沒全部取得時為空。
+ * @property replayTransactions 回放這一局的全部交易。全部取得而這局沒有交易時為空；還沒全部取得或不在回放時為 null。
  */
 data class HistoryScreenAutomationSnapshot(
     val page: HistoryScreenAutomationPage,
@@ -22,5 +22,5 @@ data class HistoryScreenAutomationSnapshot(
     val roundCount: Int?,
     val replayStep: Int?,
     val replayStepReady: Boolean,
-    val replayTransactions: List<HistoryReplayTransactionDto>,
+    val replayTransactions: List<HistoryReplayTransactionDto>?,
 )

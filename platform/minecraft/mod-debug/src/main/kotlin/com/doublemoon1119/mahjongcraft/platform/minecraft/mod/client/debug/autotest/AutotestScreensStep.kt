@@ -58,7 +58,7 @@ internal object AutotestScreensStep : AutotestStep {
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("unsaved-changes")
         if (!check("The change is discarded", pressButton(MinecraftClientConfigScreenKeys.DISCARD_CHANGES))) return
-        check("Discarding closes the config screen", waitUntil(SCREEN_TIMEOUT) { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
+        check("Discarding closes the config screen", waitUntil { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
     }
 
     /**
@@ -91,7 +91,7 @@ internal object AutotestScreensStep : AutotestStep {
         screen.mouseReleased(againX + SCENE_DRAG_PIXELS, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
         if (!check("A new press on a guide scene rotates it", rotated != null && rotated != start, "yaw $start -> $rotated")) return false
         screen.onClose()
-        return check("The guide closes after the scene drag check", waitUntil(SCREEN_TIMEOUT) { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
+        return check("The guide closes after the scene drag check", waitUntil { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
     }
 
     /**
@@ -102,7 +102,7 @@ internal object AutotestScreensStep : AutotestStep {
      */
     private suspend fun AutotestContext.tour(screen: TourScreen): Boolean {
         screen.open()
-        val opened = waitUntil(SCREEN_TIMEOUT) { client.screen?.javaClass?.simpleName == screen.className }
+        val opened = waitUntil { client.screen?.javaClass?.simpleName == screen.className }
         if (!check("The ${screen.name} screen opens", opened, "screen ${client.screen?.javaClass?.simpleName}")) return false
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("${screen.name}-opened")
@@ -111,7 +111,7 @@ internal object AutotestScreensStep : AutotestStep {
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("${screen.name}-scrolled")
         current.onClose()
-        return check("The ${screen.name} screen closes back to the game", waitUntil(SCREEN_TIMEOUT) { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
+        return check("The ${screen.name} screen closes back to the game", waitUntil { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
     }
 
     /**

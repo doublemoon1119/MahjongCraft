@@ -21,8 +21,6 @@ import org.koin.core.context.GlobalContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -86,14 +84,14 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
         val tableId = checkNotNull(AutotestTable.tableId)
         val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
         // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!check("The unsorted replacements scenario loads", answered && feedback.succeeded, detail)) return
 
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val repository = AutotestWorldServices.services().gameRepository
         var opened: Pair<Uuid, Uuid>? = null
-        waitUntil(WINDOW_TIMEOUT) {
+        waitUntil {
             val game = repository.getGame(tableId)
             val decision = game?.pendingRuleDecision?.takeIf { it.timing == RuleDecisionTiming.ROUND_START && it.step.inputSpecsByPlayerId.keys == setOf(playerId) }
             opened = decision?.let { game.matchId to it.id }
@@ -122,7 +120,7 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
 
         if (!setAutoSort(preferences, enabled = true)) return
         var sorted: List<Uuid>? = null
-        val serverSorted = waitUntil(SORT_TIMEOUT) {
+        val serverSorted = waitUntil {
             val standing = repository.getGame(tableId)?.takeIf { it.matchId == matchId }?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.standingTiles?.map { it.id }
             sorted = standing?.takeIf { it.toSet() == beforeStanding.toSet() && it != beforeStanding }
             sorted != null || !choiceWaits()
@@ -142,7 +140,7 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
         val expectedRow = PublicHandOrder.arrange(authoritative)
         var rowAfter: List<Uuid>? = null
         var stillWaiting = true
-        waitUntil(SORT_TIMEOUT) {
+        waitUntil {
             stillWaiting = choiceWaits()
             rowAfter = sharedTargets(tableId, authoritative)?.let(::rowOrder)
             rowAfter == expectedRow || !stillWaiting
@@ -223,13 +221,4 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
 
     /** 場景中本人起手的花牌數，也就是局首補進的牌數。 */
     private const val ALL_FLOWERS = 8
-
-    /** 等場景載入結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
-    private val LOAD_TIMEOUT = 3.minutes
-
-    /** 等局首補花之後開始等待選擇的最長時間。 */
-    private val WINDOW_TIMEOUT = 60.seconds
-
-    /** 等伺服器整理手牌的最長時間。 */
-    private val SORT_TIMEOUT = 30.seconds
 }

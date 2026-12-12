@@ -129,6 +129,9 @@ mahjongcraft:
   # Arguments of calls that span several lines must be named.
   MultilineCallArgumentName:
     active: true
+  # Autotest code waits on explicit conditions and counts game ticks, never real time.
+  AutotestTimedWait:
+    active: true
 
 style:
   active: true

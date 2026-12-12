@@ -21,8 +21,6 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -43,14 +41,13 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         val client = context.client
         val holder = GlobalContext.get().get<WorldRuntimeHolder>()
         if (!leave(context, "Left the shared test world")) return
-        AutotestWorld.createAndEnter(client, FIRST_LEVEL_ID)
-        if (!enter(context, "Entered the first new world")) return
+        if (!context.waitToEnterWorld("Entered the first new world", AutotestWorld.createAndEnter(client, FIRST_LEVEL_ID))) return
         val first = context.onServer { server -> AutotestWorldServices.runtime(server).takeIf { it.server === server } }
         if (!context.check("The first world has a runtime of its own server", first != null)) return
         val firstWorld = checkNotNull(first)
         if (!leave(context, "Left the first world")) return
         // 第一個世界的撤除可能在伺服器結束後才完成；等它離開發布槽再模擬漏收 stopped。
-        val cleared = context.waitUntil(LEAVE_TIMEOUT) { holder.findOwnedBy(firstWorld.server) == null }
+        val cleared = context.waitUntil { holder.findOwnedBy(firstWorld.server) == null }
         if (!context.check("No world runtime is open after the first world stopped", cleared)) return
 
         holder.publish(firstWorld)
@@ -60,8 +57,7 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         firstWorld.events.onPlayerJoin { staleJoins.incrementAndGet() }
         AutotestWorldOpenings.onNextOpening { runtime -> runtime.events.onPlayerJoin { freshJoins.incrementAndGet() } }
         try {
-            AutotestWorld.createAndEnter(client, SECOND_LEVEL_ID)
-            if (!enter(context, "Entered the second new world")) return
+            if (!context.waitToEnterWorld("Entered the second new world", AutotestWorld.createAndEnter(client, SECOND_LEVEL_ID))) return
         } finally {
             AutotestWorldOpenings.cancel()
         }
@@ -87,19 +83,19 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         player.inventory.selected = 0
         if (!context.clearInventory()) return
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return
-        if (!context.check("Holding a wooden table", context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return
+        if (!context.check("Holding a wooden table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return
         val below = position.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        val placed = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(position).block).toString() == TABLE_ITEM }
+        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(position).block).toString() == TABLE_ITEM }
         if (!context.check("Placed a table in the second world", placed)) return
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
-        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen })) return
+        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil { client.screen is RoomScreen })) return
         val tableId = checkNotNull(client.screen as? RoomScreen).tableId
         client.setScreen(null)
         val koin = GlobalContext.get()
         val states = koin.get<ClientMahjongStateStore>()
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Create(tableId.toString()))
-        if (!context.check("The room snapshot shows the player in the room", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.isInRoom == true })) return
+        if (!context.check("The room snapshot shows the player in the room", context.waitUntil { states.roomSnapshot(tableId)?.isInRoom == true })) return
         // 回覆只代表伺服器處理了封包，再到伺服器上查證：查找表仍是第二個世界的執行環境，房間與牌桌位置在它的服務中。
         val current = context.onServer { server -> holder().findOwnedBy(server) }
         if (!context.check("The second world's runtime is still the open one", current === second)) return
@@ -116,24 +112,12 @@ internal object AutotestReopenWorldsStep : AutotestStep {
      *
      * @param context 自動測試的環境。
      * @param name 檢查的名稱。
-     * @return 在時限內離開時為 true。
+     * @return 離開時為 true。
      */
     private suspend fun leave(context: AutotestContext, name: String): Boolean {
         val client = context.client
         AutotestWorld.saveAndQuit(client)
-        return context.check(name, context.waitUntil(LEAVE_TIMEOUT) { client.level == null && client.singleplayerServer == null })
-    }
-
-    /**
-     * 等本機玩家進入世界，畫面與載入都結束。
-     *
-     * @param context 自動測試的環境。
-     * @param name 檢查的名稱。
-     * @return 在時限內進入時為 true。
-     */
-    private suspend fun enter(context: AutotestContext, name: String): Boolean {
-        val client = context.client
-        return context.check(name, context.waitUntil(ENTER_TIMEOUT) { client.level != null && client.player != null && client.screen == null && client.overlay == null })
+        return context.waitToLeaveWorld(name)
     }
 
     /** @return 保存目前執行環境的查找表。 */
@@ -157,13 +141,4 @@ internal object AutotestReopenWorldsStep : AutotestStep {
 
     /** 放下的麻將桌物品。 */
     private const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"
-
-    /** 離開世界的最長等待時間。 */
-    private val LEAVE_TIMEOUT = 1.minutes
-
-    /** 進入世界的最長等待時間。 */
-    private val ENTER_TIMEOUT = 3.minutes
-
-    /** 等伺服器狀態同步的最長時間。 */
-    private val SYNC_TIMEOUT = 30.seconds
 }

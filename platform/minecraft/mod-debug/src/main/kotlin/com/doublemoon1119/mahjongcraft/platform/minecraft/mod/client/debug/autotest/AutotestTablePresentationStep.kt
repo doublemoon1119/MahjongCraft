@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
@@ -21,8 +20,6 @@ import net.minecraft.world.level.entity.Visibility
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -79,7 +76,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         }
         check("A sound timeline past its last expiry is removed on its first tick", removed.first)
         check("A sound timeline on its last expiry tick is removed after playing", removed.second)
-        val played = waitUntil(SYNC_TIMEOUT) { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
+        val played = waitUntil { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
         check("A sound timeline plays its sound on the last expiry tick", played)
         check("A sound timeline past its last expiry plays nothing", played && soundsSince(baseline).none { it == EXPIRED_SOUND_ID })
     }
@@ -143,7 +140,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             }
         }
         val ids = spawned.mapValues { (_, entity) -> entity.uuid }
-        val shown = waitUntil(SYNC_TIMEOUT) { ids.values.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
+        val shown = waitUntil { ids.values.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
         if (!check("The client has the spawned sound timelines confirmed", shown)) return
         val firstPairing = ids.values.associateWith { id -> checkNotNull(clientTablePresentation(id)) }
 
@@ -166,7 +163,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             check("The client never shows a re-tracked sound timeline of an invalidated key", !retrack.anyConfirmed(listOf(stale)))
 
             val live = checkNotNull(ids[liveTable])
-            val reconfirmed = waitUntil(SYNC_TIMEOUT) { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
+            val reconfirmed = waitUntil { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
             check("A re-tracked sound timeline of an active key is confirmed again", reconfirmed)
             check("The re-tracking confirmation record has the active key's sound timeline", retrack.allConfirmed(listOf(live)))
             onServer { _ -> active.endPreview(liveTable) }
@@ -201,7 +198,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             }
         }
         try {
-            val shown = waitUntil(SYNC_TIMEOUT) { clientTablePresentation(entity.uuid)?.displayConfirmed == true }
+            val shown = waitUntil { clientTablePresentation(entity.uuid)?.displayConfirmed == true }
             if (!check("The client has the sound timeline confirmed", shown)) return
             val untickedAt = onServer { server ->
                 val manager = entitySectionManager(server.overworld())
@@ -222,11 +219,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
                     if (!removedByNextTickEnd.isCompleted && ticking.overworld().gameTime >= endedAt + 1) removedByNextTickEnd.complete(entity.isRemoved)
                 }
             }
-            val removedInTime = withTimeoutOrNull(SYNC_TIMEOUT) { removedByNextTickEnd.await() }
-            if (!check("The tick after the next one starts", removedInTime != null)) return
-            check("An unticked presentation is removed by the end of the next tick once its key ends", removedInTime == true)
+            if (!check("The tick after the next one starts", waitUntil { removedByNextTickEnd.isCompleted })) return
+            check("An unticked presentation is removed by the end of the next tick once its key ends", removedByNextTickEnd.await())
             check("It was removed without ticking", onServer { _ -> entity.tickCount == untickedAt })
-            check("The client receives the removal", waitUntil(SYNC_TIMEOUT) { clientTablePresentation(entity.uuid) == null })
+            check("The client receives the removal", waitUntil { clientTablePresentation(entity.uuid) == null })
         } finally {
             withContext(NonCancellable) {
                 onServer { server ->
@@ -269,9 +265,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
             key to saveTablePresentation(template)
         }
         try {
-            val invalidated = waitUntil(MISSING_TABLE_TIMEOUT) { onServer { _ -> !services.activeTablePresentations.isActive(missingTableId, key) } }
+            val invalidated = waitUntil { onServer { _ -> !services.activeTablePresentations.isActive(missingTableId, key) } }
             check("A table confirmed missing has its presentation key invalidated", invalidated)
-            val unindexed = waitUntil(SYNC_TIMEOUT) { onServer { _ -> services.tableLocationRegistry.get(missingTableId) == null } }
+            val unindexed = waitUntil { onServer { _ -> services.tableLocationRegistry.get(missingTableId) == null } }
             check("A table confirmed missing leaves the location index", unindexed)
             checkReloadedTablePresentationsNeverShown(listOf(saved), "of a table confirmed missing")
             val baseline = AutotestRuntime.peekSounds().size
@@ -281,7 +277,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
                 stale.isRemoved
             }
             check("A due sound timeline of a table confirmed missing is removed on its first tick", staleRemoved)
-            val controlled = waitUntil(SYNC_TIMEOUT) { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
+            val controlled = waitUntil { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
             check("The control sound after the missing table's sound plays", controlled)
             check("A due sound timeline of a table confirmed missing plays nothing", controlled && soundsSince(baseline).none { it == STALE_SOUND_ID })
         } finally {
@@ -307,8 +303,8 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkHeldWorkAfterClear(tableId: Uuid) {
         if (!check("A game is ready before the held-work scenario", ensureGameRunning())) return
         val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        val answered = waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!check("The held-work scenario loads", answered && feedback.succeeded, detail)) return
         if (!check("The held-work scenario presentation finishes", waitUntilTableIdle())) return
         val riichi = waitForAction(RiichiGameAction.Riichi.id)
@@ -323,7 +319,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         spawnFault.fail(tableId, ACTION_SOUND_SOURCE) { actionSoundSpawns.incrementAndGet() }
         try {
             if (!check("Riichi is accepted", submit(riichi))) return
-            val held = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.operation == TABLE_STEPS_OPERATION } }
+            val held = waitUntil { gate.held(tableId).any { it.operation == TABLE_STEPS_OPERATION } }
             if (!check("The riichi table steps wait before their check", held, gate.held(tableId).toString())) return
             onServer { _ -> active.invalidate(tableId, checkNotNull(AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]).matchId) }
             gate.open(tableId)
@@ -338,14 +334,14 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
         if (!check("Tsumo is offered on the ippatsu draw", tsumo != null, offeredActions()) || tsumo == null) return
         if (!check("Tsumo is accepted", submit(tsumo))) return
-        check("The tsumo call is voiced", waitUntil(SYNC_TIMEOUT) { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
-        val settled = waitUntil(SETTLEMENT_TIMEOUT) { clientWinSettlements(tableId).any { it.displayConfirmed } }
+        check("The tsumo call is voiced", waitUntil { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
+        val settled = waitUntil { clientWinSettlements(tableId).any { it.displayConfirmed } }
         if (!check("The win settlement is confirmed and shown", settled)) return
 
         val saved = onServer { server -> winSettlements(server, tableId).map(::saveTablePresentation) }
         if (!check("The win settlement is on the server", saved.isNotEmpty())) return
         if (!check("The table returns to its room", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest aborts during the win settlement"))) return
-        check("The win settlement is removed with the match", waitUntil(SYNC_TIMEOUT) { onServer { server -> winSettlements(server, tableId).isEmpty() } })
+        check("The win settlement is removed with the match", waitUntil { onServer { server -> winSettlements(server, tableId).isEmpty() } })
         checkReloadedTablePresentationsNeverShown(saved, "of an aborted match")
     }
 
@@ -370,7 +366,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         returnGate.arm(tableId)
         try {
             val started = startAutomaticOneHandMatch(tableId, checkNotNull(original)) ?: return
-            val held = waitUntil(NATURAL_MATCH_TIMEOUT) { returnGate.heldMatch(tableId) == started.matchId }
+            val held = waitUntil { returnGate.heldMatch(tableId) == started.matchId }
             if (!check("[$name] The match ends and waits before returning to the room", held, "held ${returnGate.heldMatch(tableId)}")) return
             val key = onServer { _ -> services.activeTablePresentations.current(tableId) }
             if (!check("[$name] The ended match has a presentation key", key != null)) return
@@ -378,10 +374,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
             val recorded = recordTableContent(name, tableId, started.matchId) ?: return
             check("[$name] The match has table objects before the room return", recorded.props.isNotEmpty())
             returnGate.release(tableId)
-            if (!check("[$name] The table returns to its room", waitUntil(SYNC_TIMEOUT) { services.roomRepository.getRoom(tableId) != null })) return
+            if (!check("[$name] The table returns to its room", waitUntil { services.roomRepository.getRoom(tableId) != null })) return
             // 回房提交之後才排入正式清除，先等到它對這一場執行過。
             val clears = AutotestWorldServices.debug().removedMatchClears
-            if (!check("[$name] The ended match's resources are cleared", waitUntil(SYNC_TIMEOUT) { onServer { _ -> clears.wasCleared(tableId, started.matchId) } })) return
+            if (!check("[$name] The ended match's resources are cleared", waitUntil { onServer { _ -> clears.wasCleared(tableId, started.matchId) } })) return
             if (!checkTableCleared(name, tableId, key, recorded)) return
             checkReloadedTablePresentationsNeverShown(listOf(saved), "of a match that returned to its room")
         } finally {
@@ -473,24 +469,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
     /** 重新追蹤檢查的實體離所在區塊靠牌桌那一側邊界的距離。 */
     private const val RETRACK_INSET = 1.5
 
-    /** 自動操作打完一局戰的最長時間。 */
-    private val NATURAL_MATCH_TIMEOUT = 15.minutes
-
     /** 不存在的桌子所在區塊與牌桌區塊的距離，以區塊計，在玩家的載入範圍之外。 */
     private const val MISSING_TABLE_CHUNK_OFFSET = 64
 
     /** 找桌旁和牌結算的水平與垂直範圍。 */
     private const val SEARCH_RADIUS = 16.0
-
-    /** 等伺服器處理與用戶端收到變化的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
-
-    /** 等位置驗證確認桌子消失的最長時間。 */
-    private val MISSING_TABLE_TIMEOUT = 30.seconds
-
-    /** 等場景載入結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
-    private val LOAD_TIMEOUT = 3.minutes
-
-    /** 自摸後等和牌結算出現的最長時間。 */
-    private val SETTLEMENT_TIMEOUT = 60.seconds
 }

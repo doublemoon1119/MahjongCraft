@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.readCompressedNbtFile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnChunkRadius
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongTableLocationsSavedData
@@ -19,7 +20,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
@@ -140,9 +140,8 @@ internal class AutotestEarlyTableLoads {
      * 判定早期載入與位置索引的補回。
      *
      * @param server 目前伺服器。
-     * @param timeout 等待前兩次 tick 結束的最長時間。
      */
-    suspend fun AutotestServerContext.verify(server: MinecraftServer, timeout: Duration) {
+    suspend fun AutotestServerContext.verify(server: MinecraftServer) {
         val failure = preparationFailure
         if (!check("The table location index was removed before the server started", failure == null, failure)) return
         val spawn = ChunkPos(server.overworld().sharedSpawnPos)
@@ -158,7 +157,10 @@ internal class AutotestEarlyTableLoads {
         }
         val startedIndex = atStarted
         check("No table is indexed when the server starts", startedIndex != null && startedIndex.values.all { it == null }, "$startedIndex")
-        if (!check("The server ticks twice", waitUntil(timeout) { atTickEnds.size == TICKS_TO_REGISTER })) return
+        val ticked = awaitCheck("The server ticks twice", "the first two tick ends") {
+            if (atTickEnds.size >= TICKS_TO_REGISTER) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("${atTickEnds.size} tick ends")
+        }
+        if (ticked == null) return
         val (first, second) = atTickEnds
         check("No table is indexed after the first tick", first.values.all { it == null }, "$first")
         check("Every table is indexed at its place after the second tick", tables.all { (id, table) -> second[id] == table.location() }, "$second")

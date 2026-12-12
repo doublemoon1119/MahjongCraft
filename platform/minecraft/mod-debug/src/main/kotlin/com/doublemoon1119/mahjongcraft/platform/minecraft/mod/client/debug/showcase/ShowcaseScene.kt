@@ -60,8 +60,6 @@ import java.util.concurrent.CompletableFuture
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.sqrt
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
@@ -204,7 +202,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     private suspend fun leaveWorld(): Boolean {
         val client = context.client
         ShowcaseWorld.leave(client)
-        return context.check("Left the showcase world", context.waitUntil(ENTER_TIMEOUT) { client.level == null && client.singleplayerServer == null })
+        return context.waitToLeaveWorld("Left the showcase world")
     }
 
     /**
@@ -229,12 +227,10 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      */
     private suspend fun enterWorld(): Boolean {
         val client = context.client
-        ShowcaseWorld.createAndEnter(client)
-        val entered = context.waitUntil(ENTER_TIMEOUT) { client.level != null && client.player != null && client.screen == null && client.overlay == null }
-        if (!context.check("Entered the showcase world", entered)) return false
+        if (!context.waitToEnterWorld("Entered the showcase world", ShowcaseWorld.createAndEnter(client))) return false
         if (!SETUP_COMMANDS.all { context.runCheckedCommand(it) }) return false
         val level = checkNotNull(client.level)
-        return context.check("The client shows the fixed time and clear weather", context.waitUntil(SYNC_TIMEOUT) { level.dayTime == FIXED_TIME && !level.isRaining })
+        return context.check("The client shows the fixed time and clear weather", context.waitUntil { level.dayTime == FIXED_TIME && !level.isRaining })
     }
 
     /**
@@ -261,7 +257,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val maxChunkX = (found.x + LOAD_RADIUS) shr CHUNK_SHIFT
         val minChunkZ = (found.z - LOAD_RADIUS) shr CHUNK_SHIFT
         val maxChunkZ = (found.z + LOAD_RADIUS) shr CHUNK_SHIFT
-        val loaded = context.waitUntil(TERRAIN_TIMEOUT) {
+        val loaded = context.waitUntil {
             context.onServer { server ->
                 val level = server.overworld()
                 (minChunkX..maxChunkX).all { x -> (minChunkZ..maxChunkZ).all { z -> level.hasChunk(x, z) } }
@@ -270,7 +266,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("The chunks around the cherry grove are loaded", loaded)) return null
         // 新生成的地形裡，泉水還會往下流、樹葉還會更新，等地表停下來再檢查位置。
         var settledTicks = 0
-        val settled = context.waitUntil(TERRAIN_TIMEOUT) {
+        val settled = context.waitUntil {
             val quiet = context.onServer { server ->
                 val level = server.overworld()
                 (minChunkX..maxChunkX).all { x ->
@@ -342,13 +338,13 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     private suspend fun startFlying(target: BlockPos): Boolean {
         val player = checkNotNull(context.client.player)
         if (!context.runCheckedCommand("tp @s ${target.x + 0.5} $SURVEY_HEIGHT ${target.z + PLAYER_DISTANCE}")) return false
-        if (!context.check("Arrived above the cherry grove", context.waitUntil(SYNC_TIMEOUT) { player.y > SURVEY_HEIGHT - SURVEY_TOLERANCE })) return false
+        if (!context.check("Arrived above the cherry grove", context.waitUntil { player.y > SURVEY_HEIGHT - SURVEY_TOLERANCE })) return false
         player.abilities.flying = true
         player.onUpdateAbilities()
         // 傳送後下落的速度在開始飛行後仍會延續一段距離，停下來讓之後的傳送停在指定的位置。
         player.deltaMovement = Vec3.ZERO
         val playerId = player.uuid
-        val flying = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.playerList.getPlayer(playerId)?.abilities?.flying == true } }
+        val flying = context.waitUntil { context.onServer { server -> server.playerList.getPlayer(playerId)?.abilities?.flying == true } }
         return context.check("The player is flying", flying)
     }
 
@@ -408,15 +404,15 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         player.inventory.selected = 0
         if (!context.clearInventory()) return false
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return false
-        val holding = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM }
+        val holding = context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM }
         if (!context.check("Holding a wooden table", holding)) return false
         val below = site.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        val placed = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(client.level!!.getBlockState(site).block).toString() == TABLE_ITEM }
+        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(client.level!!.getBlockState(site).block).toString() == TABLE_ITEM }
         if (!context.check("Placed a wooden table", placed)) return false
         if (!context.clearInventory()) return false
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(site), Direction.UP, site, false))
-        val opened = context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen }
+        val opened = context.waitUntil { client.screen is RoomScreen }
         if (!opened) {
             val serverBlock = context.onServer { server ->
                 val level = server.overworld()
@@ -437,20 +433,20 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val states = koin.get<ClientMahjongStateStore>()
         val venueId = tableId.toString()
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(venueId))
-        if (!context.check("Created a room", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.isInRoom == true })) return false
+        if (!context.check("Created a room", context.waitUntil { states.roomSnapshot(tableId)?.isInRoom == true })) return false
         for (index in 1..AI_COUNT) {
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AddAi(venueId))
-            if (!context.check("Added AI player $index", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 })) return false
+            if (!context.check("Added AI player $index", context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 })) return false
         }
         if (startWithFixedSeat(site, tableId, checkNotNull(states.roomSnapshot(tableId)).playerIds) == null) return false
-        val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
+        val started = context.waitUntil { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
         if (!context.check("Started a game", started)) return false
         client.setScreen(null)
         if (!context.check("The deal finishes", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
         val level = checkNotNull(client.level)
         val stools = Direction.Plane.HORIZONTAL.map { site.relative(it, SEAT_DISTANCE) }
         val occupied = { stools.count { stool -> MahjongStoolSeatEntity.seatsAt(level, stool).any { it.isVehicle } } }
-        val seated = context.waitUntil(SYNC_TIMEOUT) { occupied() == stools.size }
+        val seated = context.waitUntil { occupied() == stools.size }
         return context.check("Everyone sits on a stool", seated, "${occupied()} of ${stools.size} stools occupied")
     }
 
@@ -564,8 +560,8 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
         val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
         // 指令只排程載入，結果之後才以回饋送回。
-        val answered = context.waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = context.waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!context.check("Scenario $name loads", answered && feedback.succeeded, detail)) return false
         return context.check("Scenario $name presentation finishes", context.waitUntilTableIdle())
     }
@@ -610,13 +606,13 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val client = context.client
         val chunkX = floor(eye.x / CHUNK_SIZE).toInt()
         val chunkZ = floor(eye.z / CHUNK_SIZE).toInt()
-        val loaded = context.waitUntil(TERRAIN_TIMEOUT) {
+        val loaded = context.waitUntil {
             val level = client.level ?: return@waitUntil false
             (-TERRAIN_RADIUS..TERRAIN_RADIUS).all { dx -> (-TERRAIN_RADIUS..TERRAIN_RADIUS).all { dz -> level.chunkSource.hasChunk(chunkX + dx, chunkZ + dz) } }
         }
         context.check("Chunks around the $name camera are loaded", loaded)
         var stableTicks = 0
-        val built = context.waitUntil(TERRAIN_TIMEOUT) {
+        val built = context.waitUntil {
             stableTicks = if (hasRenderedAllTerrain(client)) stableTicks + 1 else 0
             stableTicks >= STABLE_TICKS
         }
@@ -643,7 +639,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         shoot(WIN_SHOT, unobstructedEye(hero, site), center.add(0.0, hero.lookHeight, 0.0)) {
             if (!context.check("Tsumo is accepted", context.submit(tsumo))) return@shoot
             val level = checkNotNull(context.client.level)
-            val struck = context.waitUntil(WIN_EFFECT_TIMEOUT) {
+            val struck = context.waitUntil {
                 val effect = level.entitiesForRendering().filterIsInstance<WinCelebrationEffectEntity>().maxByOrNull { it.startGameTime }
                 effect != null && level.gameTime - effect.startGameTime >= WIN_CAPTURE_TICK
             }
@@ -690,17 +686,6 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     }
 
     private companion object {
-        /** 進入世界的最長等待時間。一般地形的生成比超平坦久。 */
-        val ENTER_TIMEOUT = 5.minutes
-
-        /** 等用戶端收到伺服器變化的最長時間。 */
-        val SYNC_TIMEOUT = 10.seconds
-
-        /** 等場景載入結果的最長時間。 */
-        val LOAD_TIMEOUT = 3.minutes
-
-        /** 等地形載入與畫好的最長時間。 */
-        val TERRAIN_TIMEOUT = 3.minutes
 
         /** 固定的時間，接近日落的傍晚。 */
         const val FIXED_TIME = 12000L
@@ -829,9 +814,6 @@ internal class ShowcaseScene(private val context: AutotestContext) {
 
         /** 和牌特效開始後第幾個遊戲刻截圖，對應閃電落下、電流往外擴散的畫面。 */
         const val WIN_CAPTURE_TICK = MahjongTileTableLayout.WIN_LIGHTNING_START_TICK + LIGHTNING_CAPTURE_DELAY_TICKS
-
-        /** 等和牌特效出現並播到閃電的最長時間。 */
-        val WIN_EFFECT_TIMEOUT = 30.seconds
 
         /** 一個區塊的寬度，單位為方塊。 */
         const val CHUNK_SIZE = 16.0

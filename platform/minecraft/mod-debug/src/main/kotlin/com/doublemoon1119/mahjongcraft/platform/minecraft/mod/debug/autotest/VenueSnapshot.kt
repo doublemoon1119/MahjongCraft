@@ -1,12 +1,13 @@
 @file:OptIn(MahjongCraftInternalApi::class)
 
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import kotlin.uuid.Uuid
 
 /**
@@ -44,6 +45,23 @@ internal data class VenueSnapshot(val game: Game?, val room: Room?, val readyGam
             val room = state.rooms[venueId]
             val ready = game?.takeIf { !it.isMatchOver && it.pendingTransition == null && !presentationBusy }
             return VenueSnapshot(game = game, room = room, readyGame = ready)
+        }
+
+        /**
+         * 讀一個場地目前的樣子。只在伺服器主執行緒上呼叫。
+         *
+         * - 對局與房間取自同一份權威狀態。
+         * - 讀完狀態後對局又換了一份時，視為還在播演出：下一次讀取會看到新的那份。
+         *
+         * @param services 場地所屬存檔的伺服器端服務。
+         * @param venueId 場地識別碼。
+         * @return 快照。
+         */
+        fun read(services: WorldEntryServices, venueId: Uuid): VenueSnapshot {
+            val state = services.authoritativeStore.state.value
+            val busy = services.presentationBusyTracker.isBusy(venueId)
+            val changed = services.authoritativeStore.state.value.games[venueId] !== state.games[venueId]
+            return of(state = state, venueId = venueId, presentationBusy = busy || changed)
         }
     }
 }

@@ -116,6 +116,12 @@ build check for it.
     `Thread.State`.
   - Check "X did not happen" only after every producer of X has finished or signalled that it can no
     longer produce X: joined, drained, or stepped on a test scheduler.
+  - In-game autotests follow the same rules. Their waits (`waitUntil`, `awaitOutcome`) have no
+    deadline; they end on the condition or when the world, connection or server they depend on goes
+    away, and an open wait is listed in the run's pending-wait record. Time that must pass is counted
+    in game ticks, so tick acceleration speeds it up. The `AutotestTimedWait` detekt rule rejects
+    `delay`, `sleep` and `withTimeout` in autotest packages; the wait loop's poll pause is the only
+    exception.
   - Use `runTest` virtual time only when no real thread competes with a deadline in the case under test.
     When real threads can still post work, drive a separate `TestCoroutineScheduler` with
     `runCurrentUntil`, keeping virtual time frozen until the caller has observed the expected condition;

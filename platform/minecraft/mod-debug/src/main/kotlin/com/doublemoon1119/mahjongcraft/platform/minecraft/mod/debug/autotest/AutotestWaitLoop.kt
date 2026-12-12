@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 沒有時限的等待：反覆檢查到等到或不可能等到為止。
@@ -18,7 +20,7 @@ import java.util.concurrent.CompletionException
  * @param lifetime 等待已不可能結束的原因。還可以結束時為 null。
  * @param gameTime 目前的世界遊戲時間。不在世界中時為 null。
  * @param pause 兩次檢查之間的暫停。
- * @param poll 每次檢查。只讀已保留或只會往前的資料，不暫停，也不等待產生資料的一方。
+ * @param poll 每次檢查。只讀已保留或只會往前的資料，不等待產生資料的一方；可以為了取得已保留的資料而暫停，例如讀權威狀態。
  * @return 等到的值或失敗原因。
  */
 internal suspend fun <T> awaitWaitOutcome(
@@ -26,7 +28,7 @@ internal suspend fun <T> awaitWaitOutcome(
     lifetime: () -> String?,
     gameTime: () -> Long?,
     pause: suspend () -> Unit,
-    poll: () -> AutotestWaitOutcome<T>,
+    poll: suspend () -> AutotestWaitOutcome<T>,
 ): AutotestWaitResult<T> {
     try {
         while (true) {
@@ -86,3 +88,15 @@ internal fun <T> futureOutcome(operation: String, future: CompletableFuture<T>):
         AutotestWaitOutcome.Failed("$operation failed: ${failure.cause ?: failure}")
     }
 }
+
+/** 兩次檢查之間的實際時間，約一個遊戲刻。只決定檢查的頻率，不決定結果。 */
+internal val AUTOTEST_POLL_INTERVAL = 50.milliseconds
+
+/**
+ * 兩次檢查之間的暫停，見 [AUTOTEST_POLL_INTERVAL]。
+ *
+ * - 自動測試唯一的實際時間暫停：等待一律等明確的條件，經過的時間以遊戲刻計，刻加速時跟著變快。
+ * - 程式檢查規則禁止自動測試的程式直接暫停或設時限，這裡是唯一的例外。
+ */
+@Suppress("AutotestTimedWait")
+internal suspend fun autotestPollPause() = delay(AUTOTEST_POLL_INTERVAL)

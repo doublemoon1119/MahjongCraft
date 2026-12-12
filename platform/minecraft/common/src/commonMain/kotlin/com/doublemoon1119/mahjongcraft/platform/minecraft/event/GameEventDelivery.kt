@@ -146,6 +146,13 @@ class GameEventDelivery(
     }
 
     /**
+     * 目前 session 是否還有已提交、尚未交付完的事件：在等交易釋放、排在主執行緒佇列中，或正在交付。
+     *
+     * @return 還有沒交付完的事件時為 true。沒有 session 時為 false。
+     */
+    fun hasUndeliveredEvents(): Boolean = state.load().let { it.sessionId != null && (it.events.isNotEmpty() || it.deliveryActive) }
+
+    /**
      * 判斷事件情境是否仍屬於指定的有效 session。
      *
      * @param context 第三方收到的情境。

@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import org.koin.core.context.GlobalContext
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -28,10 +26,10 @@ internal object AutotestPlayStep : AutotestStep {
         val discardsBefore = localDiscardCount(tableId, playerId)
         if (!context.enableAutomaticPlay(tableId)) return
 
-        val discarded = context.waitUntil(ROUND_TIMEOUT) { localDiscardCount(tableId, playerId) > discardsBefore || context.isRoundOver() }
+        val discarded = context.waitUntil { localDiscardCount(tableId, playerId) > discardsBefore || context.isRoundOver() }
         if (!context.check("The player's turn passes without input", discarded)) return
         context.tableScreenshots("playing")
-        val roundOver = context.waitUntil(ROUND_TIMEOUT) { context.isRoundOver() }
+        val roundOver = context.waitUntil { context.isRoundOver() }
         if (!context.check("The round plays to its end", roundOver)) return
         context.tableScreenshots("round-over")
 
@@ -59,9 +57,6 @@ internal object AutotestPlayStep : AutotestStep {
         val game = AutotestWorldServices.services().gameRepository.getGame(tableId) ?: return true
         return game.isMatchOver || game.pendingTransition != null
     }
-
-    /** 等這一局進行到某個狀態的最長時間。 */
-    private val ROUND_TIMEOUT = 5.minutes
 }
 
 /**
@@ -72,19 +67,18 @@ internal object AutotestPlayStep : AutotestStep {
  */
 internal suspend fun AutotestContext.enableAutomaticPlay(tableId: Uuid): Boolean {
     val controls = GlobalContext.get().get<ClientAutomaticControlStateStore>()
-    val received = waitUntil(AUTOMATIC_CONTROL_TIMEOUT) { controls.snapshot()?.gameId == tableId.toString() }
+    val received = waitUntil { controls.snapshot()?.gameId == tableId.toString() }
     if (!check("The seated player receives the table's automatic controls with the view", received)) return false
     for (control in AUTOMATIC_CONTROLS) {
         // 同一時間只能有一個更新要求在等伺服器回覆，等前一個生效再送下一個。
         runClientCommand("mahjongcraft_client automatic_control $control on")
-        val enabled = waitUntil(AUTOMATIC_CONTROL_TIMEOUT) { controls.pendingRequest() == null && control in controls.snapshot()?.enabledControlIds.orEmpty() }
-        if (!check("Automatic control $control is on", enabled)) return false
+        // 指令在用戶端立即送出要求；伺服器回覆或要求失效時才清掉，之後的狀態就是這次要求的結果。
+        if (!waitUntil { controls.pendingRequest() == null }) return false
+        val enabled = controls.snapshot()?.enabledControlIds.orEmpty()
+        if (!check("Automatic control $control is on", control in enabled, "enabled $enabled for ${controls.snapshot()?.gameId}")) return false
     }
     return true
 }
-
-/** 等伺服器回覆自動操作更新的最長時間。 */
-private val AUTOMATIC_CONTROL_TIMEOUT = 10.seconds
 
 /** 替本機玩家開啟的自動操作：自動摸切、自動和牌、不吃碰槓。 */
 private val AUTOMATIC_CONTROLS = listOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")

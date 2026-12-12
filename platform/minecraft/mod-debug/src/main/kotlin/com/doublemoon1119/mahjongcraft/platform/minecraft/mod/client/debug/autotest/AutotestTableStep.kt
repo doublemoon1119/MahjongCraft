@@ -20,7 +20,6 @@ import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
 import kotlin.math.abs
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * 像玩家一樣開一場牌局。
@@ -41,15 +40,15 @@ internal object AutotestTableStep : AutotestStep {
         player.inventory.selected = 0
         if (!context.clearInventory()) return
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return
-        val holding = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM }
+        val holding = context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM }
         if (!context.check("Holding a wooden table", holding)) return
         val below = position.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
         // 放下後不等待就右鍵，伺服器通常在同一個 tick 處理兩者：桌子還沒等到延後的位置登記，也要能開啟房間畫面。
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
-        val placed = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(client.level!!.getBlockState(position).block).toString() == TABLE_ITEM }
+        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(client.level!!.getBlockState(position).block).toString() == TABLE_ITEM }
         if (!context.check("Placed a wooden table like a player", placed)) return
-        val openedAtOnce = context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen }
+        val openedAtOnce = context.waitUntil { client.screen is RoomScreen }
         if (!context.check("Right-clicking the table right after placing it opens the room screen", openedAtOnce)) return
         client.setScreen(null)
         if (!context.clearInventory()) return
@@ -57,7 +56,7 @@ internal object AutotestTableStep : AutotestStep {
         context.screenshot("placed")
 
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
-        val opened = context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen }
+        val opened = context.waitUntil { client.screen is RoomScreen }
         if (!context.check("Right-clicking the table opens the room screen", opened)) return
         val tableId = (client.screen as? RoomScreen)?.tableId ?: error("The room screen closed before its table ID was read")
         AutotestTable.tableId = tableId
@@ -68,10 +67,10 @@ internal object AutotestTableStep : AutotestStep {
         val states = koin.get<ClientMahjongStateStore>()
         val venueId = tableId.toString()
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(venueId))
-        if (!context.check("Created a room", context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.isInRoom == true })) return
+        if (!context.check("Created a room", context.waitUntil { states.roomSnapshot(tableId)?.isInRoom == true })) return
         for (index in 1..AI_COUNT) {
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AddAi(venueId))
-            val added = context.waitUntil(SYNC_TIMEOUT) { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 }
+            val added = context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 }
             if (!context.check("Added AI player $index", added)) return
         }
         context.screenshot("room-full")
@@ -79,9 +78,9 @@ internal object AutotestTableStep : AutotestStep {
 
         if (!context.check("The room screen is still open before starting", (client.screen as? RoomScreen)?.tableId == tableId)) return
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Start(venueId))
-        val started = context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
+        val started = context.waitUntil { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
         if (!context.check("Started a game", started)) return
-        if (!context.check("Starting the game closes the seated player's room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen !is RoomScreen })) return
+        if (!context.check("Starting the game closes the seated player's room screen", context.waitUntil { client.screen !is RoomScreen })) return
         if (!context.check("The deal finishes", context.ensureGameRunning())) return
         context.tableScreenshots("dealt")
     }
@@ -97,26 +96,26 @@ internal object AutotestTableStep : AutotestStep {
      */
     private suspend fun AutotestContext.tourRoomSettings(): Boolean {
         if (!check("The room settings button is pressed", pressButton(MinecraftRoomScreenKeys.PAGE_SETTINGS))) return false
-        if (!check("The room settings page shows its categories", waitUntil(SCREEN_TIMEOUT) { tabs().isNotEmpty() })) return false
+        if (!check("The room settings page shows its categories", waitUntil { tabs().isNotEmpty() })) return false
         if (!check("The rule catalogue button is pressed", pressButtonShowing(RULE_CATALOGUE_LABEL))) return false
         if (!check("The rule catalogue opens from the room settings", waitForScreen("RuleCatalogueScreen"))) return false
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("room-rule-catalogue")
         checkNotNull(client.screen).onClose()
-        if (!check("The rule catalogue returns to the room settings", waitUntil(SCREEN_TIMEOUT) { client.screen is RoomScreen && tabs().isNotEmpty() })) return false
+        if (!check("The rule catalogue returns to the room settings", waitUntil { client.screen is RoomScreen && tabs().isNotEmpty() })) return false
         for (index in tabs().indices) {
             // 設定頁打開時已經選在第一個分類；之後每切換一次分頁都會重建畫面上的元件，舊的分頁按鈕消失代表新的分頁已經畫好。
             if (index > 0) {
                 val tab = tabs()[index]
                 tab.onPress()
-                if (!check("Room settings category ${index + 1} opens", waitUntil(SCREEN_TIMEOUT) { tab !in screenButtons() })) return false
+                if (!check("Room settings category ${index + 1} opens", waitUntil { tab !in screenButtons() })) return false
             }
             waitTicks(SCREEN_SETTLE_TICKS)
             screenshot("room-settings-${index + 1}")
         }
         if (!tourMultiChoice()) return false
         checkNotNull(client.screen).onClose()
-        return check("The room settings return to the member page", waitUntil(SCREEN_TIMEOUT) { client.screen is RoomScreen && tabs().isEmpty() })
+        return check("The room settings return to the member page", waitUntil { client.screen is RoomScreen && tabs().isEmpty() })
     }
 
     /**
@@ -153,24 +152,24 @@ internal object AutotestTableStep : AutotestStep {
         val key = if (targetIndex > currentIndex) GLFW.GLFW_KEY_DOWN else GLFW.GLFW_KEY_UP
         repeat(abs(targetIndex - currentIndex)) { screen.keyPressed(key, 0, 0) }
         screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
-        val switched = waitUntil(SCREEN_TIMEOUT) { screenButtons().any { it.message.usesKey(targetKey) } }
+        val switched = waitUntil { screenButtons().any { it.message.usesKey(targetKey) } }
         if (!check("The settings page switches to a rule with a multi-choice setting", switched)) return false
 
         // 改選規則後顯示第一個分類；多選欄位不在這個分類時依序切換分頁直到出現。
         for (tab in tabs()) {
             if (screenButtons().any { it.message.usesKey(MinecraftRoomScreenKeys.SELECTED_COUNT) }) break
             tab.onPress()
-            waitUntil(SCREEN_TIMEOUT) { tab !in screenButtons() }
+            waitUntil { tab !in screenButtons() }
         }
         if (!check("The multi-choice setting button is pressed", pressButton(MinecraftRoomScreenKeys.SELECTED_COUNT))) return false
         if (!check("The multi-choice screen opens", waitForScreen("MultiChoiceScreen"))) return false
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("room-multi-choice")
         checkNotNull(client.screen).onClose()
-        if (!check("Cancelling the multi-choice screen returns to the room settings", waitUntil(SCREEN_TIMEOUT) { client.screen is RoomScreen && tabs().isNotEmpty() })) return false
+        if (!check("Cancelling the multi-choice screen returns to the room settings", waitUntil { client.screen is RoomScreen && tabs().isNotEmpty() })) return false
 
         if (!check("The undo button is pressed", pressButton(MinecraftRoomScreenKeys.UNDO))) return false
-        val restored = waitUntil(SCREEN_TIMEOUT) { screenButtons().any { it.message.usesKey(currentKey) } }
+        val restored = waitUntil { screenButtons().any { it.message.usesKey(currentKey) } }
         return check("Undo returns the settings page to the room's rule", restored)
     }
 
@@ -189,7 +188,4 @@ internal object AutotestTableStep : AutotestStep {
 
     /** 放下的麻將桌物品。 */
     private const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"
-
-    /** 等用戶端收到伺服器變化的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
 }

@@ -14,12 +14,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationEntitySpawn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRecordingMark
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
@@ -27,9 +27,8 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
+import java.lang.ref.WeakReference
 import java.util.UUID
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -52,16 +51,48 @@ internal suspend fun <T> AutotestContext.cleanupStep(name: String, step: String,
 }
 
 /**
- * 同步界線：伺服器在牌桌旁播一個對照聲音，等客戶端收到。伺服器在這之前送出的封包，客戶端都已處理。
+ * 同步界線：伺服器在下一個遊戲刻結束時，在牌桌旁播一個對照聲音，等客戶端收到。
  *
- * @return 時限內收到對照聲音時為 true。
+ * - 呼叫之前伺服器已做的變化，包括實體追蹤在那一刻送出的封包，客戶端都已處理。
+ * - 還在排隊、尚未送出的發布（例如還在等演出佇列的牌桌狀態）不在保證內，呼叫端要先等到它送出。
+ *
+ * @return 收到對照聲音時為 true。
  */
 internal suspend fun AutotestContext.awaitSyncBoundary(): Boolean {
     val baseline = syncSoundCount()
-    onServer { server ->
-        server.overworld().playSound(null, AutotestTable.POSITION, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 1f)
+    // 在下一個遊戲刻結束時才播：那一刻的實體追蹤已把之前的實體變化送出，對照聲音排在它們之後。
+    onServer { server -> SyncChime.request(AutotestWorldServices.runtime(server)) }
+    return waitUntil { syncSoundCount() > baseline }
+}
+
+/**
+ * 同步界線的對照聲音：每個存檔的執行環境只登記一個遊戲刻結束的監聽，要求之後的第一個遊戲刻結束時播一次。只在伺服器執行緒上使用。
+ */
+private object SyncChime {
+    /** 已登記監聽的執行環境。存檔換掉後不保留舊的。 */
+    private var registeredFor: WeakReference<WorldRuntime>? = null
+
+    /** 下一個遊戲刻結束時是否要播。 */
+    private var requested = false
+
+    /**
+     * 要求在下一個遊戲刻結束時播一次。
+     *
+     * @param runtime 目前存檔的執行環境。
+     */
+    fun request(runtime: WorldRuntime) {
+        if (registeredFor?.get() !== runtime) {
+            registeredFor = WeakReference(runtime)
+            requested = false
+            runtime.events.onServerTickEnd { server ->
+                if (requested && registeredFor?.get() === runtime) {
+                    requested = false
+                    server.overworld().playSound(null, AutotestTable.POSITION, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 1f)
+                }
+            }
+        }
+        requested = true
     }
-    return waitUntil(SYNC_BOUNDARY_TIMEOUT) { syncSoundCount() > baseline }
 }
 
 /**
@@ -137,12 +168,11 @@ internal suspend fun AutotestContext.tableRecordingAfterNow(tableId: Uuid): Debu
  *
  * @param tableId 牌桌。
  * @param gameTime 至少要取樣到的遊戲時間。
- * @param timeout 最長等待時間。
- * @return 紀錄。牌桌沒有在記錄，或時限內沒有取樣到時為 null。
+ * @return 紀錄。等待沒能結束時為 null，原因已記為一項檢查。
  */
-internal suspend fun AutotestContext.tableRecordingUntil(tableId: Uuid, gameTime: Long, timeout: Duration = TICK_RECORD_TIMEOUT): DebugTableTickRecording? {
+internal suspend fun AutotestContext.tableRecordingUntil(tableId: Uuid, gameTime: Long): DebugTableTickRecording? {
     var recording: DebugTableTickRecording? = null
-    waitUntil(timeout) {
+    waitUntil {
         recording = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)?.takeIf { (it.lastSampleAt ?: Long.MIN_VALUE) >= gameTime }
         recording != null
     }
@@ -333,7 +363,7 @@ internal suspend fun AutotestContext.recordTableContent(name: String, tableId: U
         RecordedTableContent(tiles = tiles.map(Entity::getUUID).toSet(), props = props.map(Entity::getUUID).toSet())
     }
     if (!check("[$name] The match has tiles at the table before the room return", recorded.tiles.isNotEmpty())) return null
-    val tracked = waitUntil(TABLE_CLEAR_TIMEOUT) { recorded.all.all(::clientHasEntity) }
+    val tracked = waitUntil { recorded.all.all(::clientHasEntity) }
     val missing = recorded.all.count { !clientHasEntity(it) }
     return recorded.takeIf { check("[$name] The client tracks the recorded tiles and table props", tracked, "$missing of ${recorded.all.size} missing") }
 }
@@ -354,7 +384,7 @@ internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uu
     val gate = AutotestWorldServices.debug().presentationGate
     if (!check("[$name] The presentation queue reaches a barrier after the room return", awaitPresentationQueueBarrier())) return false
     var leftover: String? = null
-    val cleared = waitUntil(TABLE_CLEAR_TIMEOUT) {
+    val cleared = waitUntil {
         leftover = onServer { server ->
             val area = AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS)
             val level = server.overworld()
@@ -370,7 +400,7 @@ internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uu
         leftover == null
     }
     if (!check("[$name] The table is cleared for the room", cleared, leftover)) return false
-    val clientCleared = waitUntil(TABLE_CLEAR_TIMEOUT) { recorded.all.none(::clientHasEntity) }
+    val clientCleared = waitUntil { recorded.all.none(::clientHasEntity) }
     return check("[$name] The client removes the recorded tiles and table props", clientCleared, "${recorded.all.count(::clientHasEntity)} remain")
 }
 
@@ -385,14 +415,14 @@ private fun AutotestContext.clientHasEntity(id: UUID): Boolean = client.level?.e
 /**
  * 在呈現佇列加入一個空的項目，等它開始。佇列依加入順序開始項目，所以之前加入、本體不暫停的項目（例如回房清桌）都已執行完。
  *
- * @return 項目被接受且在時限內開始時為 true。
+ * @return 項目被接受而且開始時為 true。
  */
 internal suspend fun AutotestContext.awaitPresentationQueueBarrier(): Boolean {
     val reached = CompletableDeferred<Unit>()
     val accepted = AutotestWorldServices.services().presentationQueue.submit(BARRIER_OPERATION) { _ ->
         PresentationAdmission(body = { _ -> reached.complete(Unit) })
     }
-    return accepted && withTimeoutOrNull(TABLE_CLEAR_TIMEOUT) { reached.await() } != null
+    return accepted && waitUntil { reached.isCompleted }
 }
 
 /** 佇列界線項目的診斷名稱。 */
@@ -400,15 +430,6 @@ private const val BARRIER_OPERATION = "autotestQueueBarrier"
 
 /** 對照聲音的識別碼。 */
 private const val SYNC_SOUND_ID = "minecraft:block.amethyst_block.chime"
-
-/** 等對照聲音的最長時間。 */
-private val SYNC_BOUNDARY_TIMEOUT = 10.seconds
-
-/** 等回房清桌的最長時間。 */
-private val TABLE_CLEAR_TIMEOUT = 10.seconds
-
-/** 等伺服器取樣到指定遊戲時間的預設最長時間。 */
-private val TICK_RECORD_TIMEOUT = 10.seconds
 
 /**
  * 列出兩份牌局不同的欄位名稱，牌桌狀態另外列出局序與玩家，供寫入被拒時說明牌局哪裡變了。只列名稱，不列內容。

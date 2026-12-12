@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.crea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.leaveWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.openExistingWorld
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
@@ -28,10 +29,12 @@ internal object AutotestWorld {
      *
      * @param client 目前客戶端。
      * @param levelId 存檔名稱。預設是其他步驟共用的測試世界。
+     * @return 進入失敗時原版回到的畫面，交給 [AutotestContext.waitToEnterWorld]。
      */
-    fun createAndEnter(client: Minecraft, levelId: String = LEVEL_ID) {
+    fun createAndEnter(client: Minecraft, levelId: String = LEVEL_ID): Screen {
         val storage = client.levelSource
         if (storage.levelExists(levelId)) storage.createAccess(levelId).use { it.deleteLevel() }
+        val returnScreen = TitleScreen()
         val settings = LevelSettings(levelId, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, GameRules(), WorldDataConfiguration.DEFAULT)
         createFreshWorld(
             client = client,
@@ -39,8 +42,9 @@ internal object AutotestWorld {
             settings = settings,
             options = WorldOptions(SEED, false, false),
             dimensions = { registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions() },
-            returnScreen = TitleScreen(),
+            returnScreen = returnScreen,
         )
+        return returnScreen
     }
 
     /**
@@ -58,8 +62,7 @@ internal object AutotestWorld {
      * 重新進入測試世界。進入的過程由原版的載入畫面接手。
      *
      * @param client 目前客戶端。
+     * @return 進入失敗或取消時原版回到的畫面，交給 [AutotestContext.waitToEnterWorld]。
      */
-    fun reenter(client: Minecraft) {
-        openExistingWorld(client, LEVEL_ID, TitleScreen())
-    }
+    fun reenter(client: Minecraft): Screen = TitleScreen().also { returnScreen -> openExistingWorld(client, LEVEL_ID, returnScreen) }
 }

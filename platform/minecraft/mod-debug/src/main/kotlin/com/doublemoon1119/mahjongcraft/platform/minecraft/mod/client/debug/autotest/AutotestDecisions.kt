@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import org.koin.core.context.GlobalContext
-import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -42,7 +41,7 @@ internal fun AutotestContext.offeredActions(): String = currentPrompt?.actions?.
  */
 internal suspend fun AutotestContext.waitForAction(actionId: String): AutotestDecision? {
     var decision: AutotestDecision? = null
-    waitUntil(DECISION_TIMEOUT) {
+    waitUntil {
         val prompt = currentPrompt
         decision = prompt?.actions?.firstOrNull { it.actionId == actionId }?.let { AutotestDecision(prompt, it) }
         decision != null
@@ -72,7 +71,7 @@ internal suspend fun AutotestContext.serverDecisionKey(): String? {
  *
  * @return 時限內一致時為 true。
  */
-internal suspend fun AutotestContext.waitUntilDecisionSynced(): Boolean = waitUntil(DECISION_TIMEOUT) { currentPrompt?.decisionKey == serverDecisionKey() }
+internal suspend fun AutotestContext.waitUntilDecisionSynced(): Boolean = waitUntil { currentPrompt?.decisionKey == serverDecisionKey() }
 
 /**
  * 以操作介面相同的方式送出動作，並等伺服器換到下一個操作提示，表示已經接受。
@@ -100,8 +99,5 @@ internal suspend fun AutotestContext.submit(decision: AutotestDecision): Boolean
             panelMatchId = null,
         ),
     )
-    return waitUntil(DECISION_TIMEOUT) { currentPrompt?.decisionKey != decision.prompt.decisionKey }
+    return waitUntil { currentPrompt?.decisionKey != decision.prompt.decisionKey }
 }
-
-/** 等伺服器給動作或接受動作的最長時間。 */
-private val DECISION_TIMEOUT = 2.minutes

@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
-import kotlin.time.Duration.Companion.seconds
 
 /** 把本 mod 的每個物品放進快捷欄截圖，並放下各種麻將桌與凳子截圖。 */
 internal object AutotestItemsStep : AutotestStep {
@@ -19,13 +18,13 @@ internal object AutotestItemsStep : AutotestStep {
         itemIds.chunked(HOTBAR_SIZE).forEachIndexed { page, ids ->
             if (!context.clearInventory()) return
             if (!ids.all { context.runCheckedCommand("give @s $it") }) return
-            val received = context.waitUntil(SYNC_TIMEOUT) { hotbarItemIds(player) == ids }
+            val received = context.waitUntil { hotbarItemIds(player) == ids }
             if (!context.check("Hotbar page ${page + 1} holds its items", received, hotbarItemIds(player).joinToString())) return
             context.screenshot("hotbar-${page + 1}")
         }
         if (!context.clearInventory()) return
         if (!BLOCKS.all { (position, block) -> context.runCheckedCommand("setblock $position ${MinecraftModMetadata.MOD_ID}:$block") }) return
-        val placed = context.waitUntil(SYNC_TIMEOUT) {
+        val placed = context.waitUntil {
             BLOCKS.all { (position, block) ->
                 val (x, y, z) = position.split(' ').map(String::toInt)
                 val state = context.client.level?.getBlockState(BlockPos(x, y, z))
@@ -45,9 +44,6 @@ internal object AutotestItemsStep : AutotestStep {
     private fun hotbarItemIds(player: Player): List<String> = (0 until HOTBAR_SIZE).map(player.inventory::getItem)
         .filterNot(ItemStack::isEmpty)
         .map { BuiltInRegistries.ITEM.getKey(it.item).toString() }
-
-    /** 等用戶端收到伺服器變化的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
 
     /** 快捷欄的格數。 */
     private const val HOTBAR_SIZE = 9

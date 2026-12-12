@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
 import kotlin.math.sqrt
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -36,7 +35,7 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
 ): SeatedHandFrame? {
     val tableId = AutotestTable.tableId ?: return null.also { check("A table is ready ($label)", passed = false) }
     if (!check("The table is idle ($label)", waitUntilTableIdle())) return null
-    val settled = waitUntil(SETTLE_TIMEOUT) { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
+    val settled = waitUntil { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
     if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return null
     val frame = checkTilePositions(label, tableId) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && accept(it) } ?: return null
     val sample = frame.sample
@@ -77,7 +76,7 @@ internal suspend fun AutotestContext.checkTilePositions(
     val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
     var rendered: SeatedHandFrame? = null
     var detail = "no frame rendered"
-    val ready = waitUntil(SETTLE_TIMEOUT) {
+    val ready = waitUntil {
         if (!waitForWorldRenderStart()) return@waitUntil false
         val inspected = controller.seatedHandFrame(tableId)
         val tiles = tileEntities()
@@ -176,6 +175,3 @@ internal fun AutotestContext.worldTime(): Long = client.level?.gameTime ?: Long.
 
 /** 比對牌位時允許的誤差（格）。 */
 private const val POSITION_TOLERANCE = 1.0e-3
-
-/** 等本人的手牌排列沒有待生效項目的最長時間。 */
-private val SETTLE_TIMEOUT = 30.seconds
