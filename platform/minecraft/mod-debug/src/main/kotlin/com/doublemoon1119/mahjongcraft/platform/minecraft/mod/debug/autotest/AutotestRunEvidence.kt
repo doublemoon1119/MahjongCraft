@@ -13,9 +13,11 @@ import java.time.Clock
  *
  * @property runId 這一輪的識別碼。
  * @property startedAt 這一輪開始的時間，ISO 8601 格式。
+ * @property revision 這一輪所測的提交的完整雜湊。Gradle 取不到 Git 資訊時為 null。
+ * @property worktree 這一輪開始時工作樹的狀態。
  */
 @Serializable
-internal data class AutotestRunManifest(val runId: String, val startedAt: String)
+internal data class AutotestRunManifest(val runId: String, val startedAt: String, val revision: String?, val worktree: AutotestWorktreeState)
 
 /**
  * 一段遊戲執行的進度。
@@ -69,19 +71,22 @@ internal data class AutotestPhaseRecord(
  * - 紀錄寫在清單旁的 `phases/<模組>-<段>.json`，每次以暫存檔整個取代，讀的一方不會讀到寫一半的檔案。
  * - 寫入失敗時拋出例外，不重試；紀錄停在前一個進度。
  *
- * @property runId 這一輪的識別碼。
+ * @property manifest 這一輪的清單。
  * @property recordFile 這一段的紀錄檔。
  * @property target 測試的模組名稱。
  * @property phase 哪一段。
  * @property clock 紀錄時間的時鐘。
  */
 internal class AutotestRunEvidence private constructor(
-    val runId: String,
+    val manifest: AutotestRunManifest,
     private val recordFile: Path,
     private val target: String,
     private val phase: String,
     private val clock: Clock,
 ) {
+    /** 這一輪的識別碼。 */
+    val runId: String get() = manifest.runId
+
     /** 記下遊戲已啟動。 */
     fun launched() = write(AutotestPhaseState.LAUNCHED, reportFolder = null)
 
@@ -155,9 +160,8 @@ internal class AutotestRunEvidence private constructor(
          */
         fun open(target: String, phase: String, clock: Clock): AutotestRunEvidence? {
             val manifest = System.getProperty(MANIFEST_PROPERTY)?.let(Path::of) ?: return null
-            val runId = readManifest(manifest).runId
             return AutotestRunEvidence(
-                runId = runId,
+                manifest = readManifest(manifest),
                 recordFile = recordFile(manifest = manifest, target = target, phase = phase),
                 target = target,
                 phase = phase,

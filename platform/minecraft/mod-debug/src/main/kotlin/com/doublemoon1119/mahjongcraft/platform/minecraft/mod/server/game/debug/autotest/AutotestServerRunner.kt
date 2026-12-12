@@ -24,10 +24,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEven
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -168,6 +170,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 這一段開始時的單調時間。 */
     private val startMark = TimeSource.Monotonic.markNow()
+
+    /**
+     * 第二段的重開紀錄：第一次需要時讀出並驗證（[readRecord]），之後整段沿用同一份結果，包括驗證失敗的原因。紀錄在第二段中途被
+     * 換掉也不影響。只在第二段使用。
+     */
+    private val restart: Result<AutotestServerRestartRecord?> by lazy { runCatching { readRecord(startPhaseFolder()) } }
+
+    /** 關服重開交接的識別碼：第一段寫進重開紀錄時產生，第二段從通過驗證的重開紀錄讀出（[restart]）。沒有交接時為 null。 */
+    private var handoffId: String? = null
 
     /** 第二段開機時立刻取得的牌局，在牌局繼續進行前保留讀回的樣子。 */
     private var restoredGames: Map<String, Game?> = emptyMap()
@@ -417,7 +428,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         if (phase != PHASE_RESUME) return
         earlyLoads.attach(runtime)
-        collisionConfig.attach(runtime) { readRun().record?.collisionTile?.let(UUID::fromString) }
+        // 在實體載入時才取值；重開紀錄驗證失敗時不拋出，原因由還原步驟記為失敗的檢查。
+        collisionConfig.attach(runtime) { restart.getOrNull()?.collisionTile?.let { runCatching { UUID.fromString(it) }.getOrNull() } }
     }
 
     /**
@@ -444,7 +456,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val report = JSON.decodeFromString(AutotestReport.serializer(), Files.readString(folder.resolve(REPORT_JSON)))
         return AutotestEarlyTableLoads.Run(
             outputDirectory = folder,
-            record = readRecord(folder),
+            record = restart.getOrThrow(),
             resumed = report.steps.any { it.id == "$PHASE_RESUME-shutdown" },
         )
     }
@@ -499,7 +511,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
             earlierResults = earlier.steps
             earlyLoads.onStarted()
             // 先填回受測牌桌，計數才認得它們；之後才讀起算點，第二場重啟後的決策都從這裡算起。
-            readRecord()?.tables?.forEach { record -> tables.first { it.rule == record.rule }.tableId = Uuid.parse(record.tableId) }
+            // 重開紀錄不屬於這一輪時不使用它的內容；原因在還原步驟記為失敗的檢查。
+            val restart = runCatching { readRecord() }.getOrNull()
+            restart?.tables?.forEach { record -> tables.first { it.rule == record.rule }.tableId = Uuid.parse(record.tableId) }
+            handoffId = restart?.handoffId
             resumedAiStart = aiDecisions.read()
             // 牌局在第一個遊戲刻就可能繼續進行，開機後立刻取得讀回的樣子。
             captureRestored()
@@ -1339,7 +1354,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
         check("Every table has a match in progress", records.size == tables.size)
         val spawn = ChunkPos(worldTest().server.overworld().sharedSpawnPos)
+        val handoff = Uuid.random().toString()
         val record = AutotestServerRestartRecord(
+            schema = AutotestServerRestartRecord.SCHEMA,
+            runId = evidence.runId,
+            target = target(),
+            handoffId = handoff,
             tables = records,
             decision = AutotestServerDecisionRecord(
                 tableId = tableId.toString(),
@@ -1353,6 +1373,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             waitingSeat = AutotestServerSeatRecord(tableId = checkNotNull(waitingSeat.tableId).toString(), playerId = checkNotNull(waitingSeatBotId).toString()),
         )
         Files.writeString(outputDirectory.resolve(RESTART_JSON), JSON.encodeToString(AutotestServerRestartRecord.serializer(), record))
+        handoffId = handoff
     }
 
     /**
@@ -1430,7 +1451,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 第二段開機時立刻取得讀回的牌局與決策時間。 */
     private fun captureRestored() {
-        val record = readRecord() ?: return
+        val record = runCatching { readRecord() }.getOrNull() ?: return
         runBlocking {
             restoredGames = record.tables.associate { it.tableId to world().gameRepository.getGame(Uuid.parse(it.tableId)) }
             val decision = record.decision
@@ -1440,9 +1461,16 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 比對讀回的牌局、房間成員與決策時間。 */
     private fun AutotestServerContext.checkRestored() {
-        val record = readRecord()
-        if (!check("The first phase left its records", record != null)) return
-        for (table in checkNotNull(record).tables) {
+        val read = runCatching { readRecord() }
+        val failure = read.exceptionOrNull()
+        val readable = check(
+            name = "The restart record belongs to this run, target and handoff",
+            passed = failure == null,
+            detail = failure?.message ?: read.getOrNull()?.let { "schema ${it.schema}, run ${it.runId}, target ${it.target}, handoff ${it.handoffId}" },
+        )
+        val record = read.getOrNull()
+        if (!readable || !check("The first phase left its records", record != null) || record == null) return
+        for (table in record.tables) {
             val game = restoredGames[table.tableId]
             if (!check("The ${table.rule} match is restored", game != null && game.matchId.toString() == table.matchId)) continue
             val restored = checkNotNull(game)
@@ -1906,6 +1934,22 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val report = AutotestReport(
             target = target(),
             runId = evidence.runId,
+            identity = AutotestReportIdentity(
+                schema = AutotestReportIdentity.SCHEMA,
+                runId = evidence.runId,
+                target = target(),
+                revision = evidence.manifest.revision,
+                worktree = evidence.manifest.worktree,
+                scenario = SCENARIO,
+                scenarioVersion = SCENARIO_VERSION,
+                phase = phase,
+                tickMode = when {
+                    sprintTrial -> AutotestTickMode.SPRINT_TRIAL
+                    accelerationRequested -> AutotestTickMode.ACCELERATED
+                    else -> AutotestTickMode.NORMAL
+                },
+                handoffId = handoffId,
+            ),
             startedAt = startedAt,
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
@@ -1926,11 +1970,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 讀第一段記下的狀態。
+     * 第二段的重開紀錄（[restart]）。
      *
      * @return 記下的狀態。沒有時為 null。
+     * @throws IllegalStateException 紀錄無法解讀或不屬於這一輪時拋出，每次拋出同一個原因。
      */
-    private fun readRecord(): AutotestServerRestartRecord? = readRecord(outputDirectory)
+    private fun readRecord(): AutotestServerRestartRecord? = restart.getOrThrow()
 
     /**
      * 讀第一段通過關服寫入檢查時留下的那一場識別碼與應得牌譜的指紋。
@@ -1950,13 +1995,25 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 讀報告資料夾中第一段記下的狀態。
+     * 讀報告資料夾中第一段記下的狀態，並驗證它屬於這一輪。
+     *
+     * - 以 [AutotestServerRestartRecord.requireHandoff] 驗證格式版本、runId、模組名稱，以及交接識別碼與第一段報告的執行身分相同。
+     * - 第一段報告優先讀第二段保留的 `start-report.json`，還沒有保留時讀 `report.json`（此時仍是第一段寫的）。
      *
      * @param folder 報告所在的資料夾。
      * @return 記下的狀態。沒有時為 null。
+     * @throws IllegalStateException 紀錄或第一段報告無法解讀，或紀錄不屬於這一輪時拋出，訊息寫明原因。
      */
-    private fun readRecord(folder: Path): AutotestServerRestartRecord? = folder.resolve(RESTART_JSON).takeIf(Files::exists)
-        ?.let { JSON.decodeFromString(AutotestServerRestartRecord.serializer(), Files.readString(it)) }
+    private fun readRecord(folder: Path): AutotestServerRestartRecord? {
+        val file = folder.resolve(RESTART_JSON).takeIf(Files::exists) ?: return null
+        val record: AutotestServerRestartRecord? = runCatching { JSON.decodeFromString(AutotestServerRestartRecord.serializer(), Files.readString(file)) }.getOrNull()
+        checkNotNull(record) { "The restart record $file cannot be read" }
+        val startReport = folder.resolve("start-$REPORT_JSON").takeIf(Files::exists) ?: folder.resolve(REPORT_JSON)
+        val report: AutotestReport? = runCatching { JSON.decodeFromString(AutotestReport.serializer(), Files.readString(startReport)) }.getOrNull()
+        val expected = checkNotNull(report) { "The start phase report $startReport cannot be read" }.identity?.handoffId
+        record.requireHandoff(runId = evidence.runId, target = target(), startHandoffId = expected)
+        return record
+    }
 
     /** 只算指紋、不保留內容的輸出。 */
     private object DiscardingAppendable : Appendable {
@@ -2032,6 +2089,12 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 第一段記下狀態的檔名。 */
         private const val RESTART_JSON = "restart.json"
+
+        /** 報告執行身分中的情境名稱。 */
+        private const val SCENARIO = "server-matches"
+
+        /** 情境的版本。規則、桌、座位、AI 策略、亂數來源或關服重開的流程改變時遞增。 */
+        private const val SCENARIO_VERSION = 1
 
         /** 應得牌譜指紋的格式：64 個小寫十六進位字元。 */
         private val SHA256_PATTERN = Regex("[0-9a-f]{64}")

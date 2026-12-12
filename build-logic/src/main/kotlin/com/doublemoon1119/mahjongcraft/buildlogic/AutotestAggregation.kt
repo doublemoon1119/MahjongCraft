@@ -53,6 +53,7 @@ private fun Project.autotestStart(): TaskProvider<AutotestStartTask> = if (AUTOT
     tasks.register(AUTOTEST_START_TASK, AutotestStartTask::class.java) {
         startFile.set(layout.buildDirectory.file("autotest/start.txt"))
         manifestFile.set(layout.buildDirectory.file(AutotestRun.MANIFEST_PATH))
+        repositoryDirectory.set(layout.projectDirectory)
         runId.set(providers.gradleProperty("mahjongcraftAutotestRunId"))
     }
 }

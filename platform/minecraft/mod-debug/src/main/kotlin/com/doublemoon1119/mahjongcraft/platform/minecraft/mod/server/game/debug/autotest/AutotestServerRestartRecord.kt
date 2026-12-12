@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
 /**
  * 伺服器自動測試第一段關機前記下的狀態，第二段讀回世界後拿來比對。
  *
+ * @property schema 這個格式的版本，目前為 [SCHEMA]。
+ * @property runId 寫下這份紀錄的那一輪的識別碼。
+ * @property target 寫下這份紀錄的模組名稱。
+ * @property handoffId 這次關服重開交接的識別碼，兩段報告的執行身分都帶同一個值。
  * @property tables 各張牌桌進行中的牌局。
  * @property decision 關機時正在倒數的機器人決策時間。
  * @property spawnChunkX 主世界出生點所在區塊的 X 座標。
@@ -15,13 +19,37 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 internal data class AutotestServerRestartRecord(
+    val schema: Int,
+    val runId: String,
+    val target: String,
+    val handoffId: String,
     val tables: List<AutotestServerTableRecord>,
     val decision: AutotestServerDecisionRecord,
     val spawnChunkX: Int,
     val spawnChunkZ: Int,
     val waitingSeat: AutotestServerSeatRecord,
     val collisionTile: String,
-)
+) {
+    /**
+     * 確認這份紀錄屬於指定的這一輪與交接。
+     *
+     * @param runId 這一段的 runId。
+     * @param target 這一段的模組名稱。
+     * @param startHandoffId 第一段報告的執行身分中的交接識別碼。
+     * @throws IllegalStateException 格式版本不是 [SCHEMA]，或 runId、模組名稱、交接識別碼任何一個不同時拋出，訊息寫明哪一項不同。
+     */
+    fun requireHandoff(runId: String, target: String, startHandoffId: String?) {
+        check(schema == SCHEMA) { "The restart record has schema $schema, not $SCHEMA" }
+        check(this.runId == runId) { "The restart record belongs to run ${this.runId}, not $runId" }
+        check(this.target == target) { "The restart record is for ${this.target}, not $target" }
+        check(handoffId == startHandoffId) { "The restart record has handoff $handoffId, but the start phase report has $startHandoffId" }
+    }
+
+    companion object {
+        /** 目前的格式版本。 */
+        const val SCHEMA: Int = 1
+    }
+}
 
 /**
  * 關機時仍在線、坐在等待室的機器人。離線政策是立即離開，但關服造成的離線不套用政策，重開後席位仍在。

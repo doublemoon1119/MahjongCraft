@@ -16,7 +16,7 @@ import java.time.Instant
 /**
  * 一輪自動測試的清單與各段遊戲的執行紀錄。
  *
- * - 清單 `manifest.json` 由 [AutotestStartTask] 在任何遊戲啟動前寫出，記下這一輪的識別碼與開始時間。
+ * - 清單 `manifest.json` 由 [AutotestStartTask] 在任何遊戲啟動前寫出，記下這一輪的識別碼、開始時間與所測的版本（[AutotestRevision]）。
  * - 每段遊戲在清單旁的 `phases/<模組>-<段>.json` 記下自己的進度（遊戲端的 `AutotestRunEvidence`），欄位見 [PhaseRecord]。
  * - 檔案都以同一資料夾中的暫存檔整個取代，讀的一方只會讀到舊的或新的內容。
  */
@@ -114,9 +114,10 @@ internal object AutotestRun {
      * @param manifest 清單檔。
      * @param runId 新的一輪的識別碼。
      * @param startedAt 開始時間。
+     * @param revision 這一輪所測的版本。
      * @throws GradleException 上一輪有遊戲還在執行時拋出。
      */
-    fun start(manifest: File, runId: String, startedAt: Instant) {
+    fun start(manifest: File, runId: String, startedAt: Instant, revision: AutotestRevision) {
         val folder = manifest.parentFile
         val alive = folder.resolve(PHASES_FOLDER).listFiles { file -> file.extension == "json" }.orEmpty()
             .mapNotNull(::readRecord)
@@ -133,6 +134,8 @@ internal object AutotestRun {
             text = buildJsonObject {
                 put("runId", JsonPrimitive(runId))
                 put("startedAt", JsonPrimitive(startedAt.toString()))
+                put("revision", JsonPrimitive(revision.revision))
+                put("worktree", JsonPrimitive(revision.worktree))
             }.toString(),
         )
     }

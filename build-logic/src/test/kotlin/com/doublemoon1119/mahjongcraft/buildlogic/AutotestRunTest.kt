@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.gradle.api.GradleException
 import java.io.File
 import java.time.Instant
@@ -21,7 +24,7 @@ class AutotestRunTest {
         for (state in listOf("running", AutotestRun.FINISHED)) {
             writeRecord(manifest, state = state, pid = current.pid(), processStart = current.info().startInstant().get())
 
-            val failure = assertFailsWith<GradleException> { AutotestRun.start(manifest, runId = "next", startedAt = Instant.EPOCH) }
+            val failure = assertFailsWith<GradleException> { AutotestRun.start(manifest, runId = "next", startedAt = Instant.EPOCH, revision = REVISION) }
 
             assertTrue(failure.message.orEmpty().contains("pid ${current.pid()}"), failure.message)
             assertEquals("previous", AutotestRun.readRunId(manifest))
@@ -35,10 +38,23 @@ class AutotestRunTest {
         val current = ProcessHandle.current()
         writeRecord(manifest, state = "running", pid = current.pid(), processStart = current.info().startInstant().get().minusSeconds(60))
 
-        AutotestRun.start(manifest, runId = "next", startedAt = Instant.EPOCH)
+        AutotestRun.start(manifest, runId = "next", startedAt = Instant.EPOCH, revision = REVISION)
 
         assertEquals("next", AutotestRun.readRunId(manifest))
         assertFalse(AutotestRun.recordFile(manifest, RECORD).exists())
+    }
+
+    /** 新的清單記下這一輪的識別碼、開始時間與所測的版本。 */
+    @Test
+    fun `the manifest records the revision of the run`() = withManifest { manifest ->
+        AutotestRun.start(manifest, runId = "next", startedAt = Instant.EPOCH, revision = REVISION)
+
+        val written = Json.parseToJsonElement(manifest.readText()).jsonObject
+
+        assertEquals("next", written.getValue("runId").jsonPrimitive.content)
+        assertEquals(Instant.EPOCH.toString(), written.getValue("startedAt").jsonPrimitive.content)
+        assertEquals(REVISION.revision, written.getValue("revision").jsonPrimitive.content)
+        assertEquals(AutotestRevision.CLEAN, written.getValue("worktree").jsonPrimitive.content)
     }
 
     /**
@@ -77,5 +93,8 @@ class AutotestRunTest {
     private companion object {
         /** 測試用的紀錄名稱。 */
         const val RECORD = "minecraft_test_fabric-client"
+
+        /** 測試用的版本。 */
+        val REVISION = AutotestRevision(revision = "0123456789abcdef0123456789abcdef01234567", worktree = AutotestRevision.CLEAN)
     }
 }

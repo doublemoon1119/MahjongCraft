@@ -233,6 +233,7 @@ internal class AutotestClientRunner(
         val report = AutotestReport(
             target = target(),
             runId = evidence?.runId,
+            identity = null,
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,

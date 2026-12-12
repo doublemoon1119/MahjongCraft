@@ -13,6 +13,13 @@ internal fun autotestReportMarkdown(report: AutotestReport): String = buildStrin
     appendLine("- Started: ${report.startedAt}")
     appendLine("- Duration: ${report.durationMillis} ms")
     appendLine("- Result: ${report.status.label()}")
+    report.identity?.let { identity ->
+        appendLine(
+            value = "- Identity: run ${identity.runId}, revision ${identity.revision ?: "unknown"} (${identity.worktree.wireName()}), " +
+                "scenario ${identity.scenario} v${identity.scenarioVersion}, phase ${identity.phase}, tick mode ${identity.tickMode.wireName()}, " +
+                "handoff ${identity.handoffId ?: "none"}",
+        )
+    }
     report.notes.forEach { appendLine("- Note: $it") }
     appendLine()
     report.steps.forEach { step -> appendLine("- ${step.status.label()} `${step.id}` (${step.durationMillis} ms)") }
@@ -66,3 +73,17 @@ private fun AutotestStatus.label(): String = when (this) {
     AutotestStatus.SKIPPED -> "SKIPPED"
     AutotestStatus.ABORTED -> "ABORTED"
 }
+
+/**
+ * 列舉值在報告 JSON 中的名稱。
+ *
+ * @return 名稱，例如 `clean`。
+ */
+private fun AutotestWorktreeState.wireName(): String = AutotestWorktreeState.serializer().descriptor.getElementName(ordinal)
+
+/**
+ * 列舉值在報告 JSON 中的名稱。
+ *
+ * @return 名稱，例如 `sprint-trial`。
+ */
+private fun AutotestTickMode.wireName(): String = AutotestTickMode.serializer().descriptor.getElementName(ordinal)
